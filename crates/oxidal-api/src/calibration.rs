@@ -45,6 +45,10 @@ fn measurement_content(content: &str, mono: bool) -> String {
     format!("{FACTORY_REFERENCE_REVISION}:{mode}:{content}")
 }
 
+fn correction(target: f32, lufs: f32) -> f32 {
+    (((target - lufs) * 2.0).round() / 2.0 + 0.0).clamp(-MAX_OFFSET_DB, MAX_OFFSET_DB)
+}
+
 /// One measured preset or scene, keyed like boosts (`boosts.rs`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -98,8 +102,7 @@ impl Calibration {
     pub fn offset(&self, key: &str) -> Option<f32> {
         let target = self.target()?;
         let lufs = self.measured.get(key)?.lufs;
-        Some(((target - lufs) * 2.0).round() / 2.0 + 0.0)
-            .map(|db| db.clamp(-MAX_OFFSET_DB, MAX_OFFSET_DB))
+        Some(correction(target, lufs))
     }
     /// Offsets for what is playing: the TONE3000 preset, or the sounding scene.
     pub fn total(&self, playing: &[String]) -> f32 {
@@ -177,6 +180,7 @@ pub(crate) struct Store {
     path: PathBuf,
     value: Mutex<Calibration>,
     progress: Mutex<Progress>,
+    command: tokio::sync::Mutex<()>,
     cancel: AtomicBool,
 }
 impl Store {
@@ -190,6 +194,7 @@ impl Store {
             path,
             value: Mutex::new(value),
             progress: Mutex::new(Progress::default()),
+            command: tokio::sync::Mutex::new(()),
             cancel: AtomicBool::new(false),
         }
     }
@@ -256,10 +261,21 @@ impl Store {
         calibration.measured.extend(copied);
         self.save(calibration)
     }
-    fn state(&self) -> CalibrationState {
-        let calibration = self.current();
+    /// Measurements from another output mode or an older reference must never
+    /// contribute to the displayed target or the gain applied to a playing rig.
+    pub(crate) fn for_output(&self, mono: bool) -> Calibration {
+        let prefix = measurement_content("", mono);
+        let mut calibration = self.current();
+        calibration
+            .measured
+            .retain(|_, m| m.content.starts_with(&prefix));
+        calibration
+    }
+    fn state(&self, mono: bool) -> CalibrationState {
+        let calibration = self.for_output(mono);
+        let target = calibration.target();
         CalibrationState {
-            target_lufs: calibration.target(),
+            target_lufs: target,
             entries: calibration
                 .measured
                 .iter()
@@ -267,7 +283,7 @@ impl Store {
                     key: key.clone(),
                     name: m.name.clone(),
                     lufs: m.lufs,
-                    offset_db: calibration.offset(key).unwrap_or(0.0),
+                    offset_db: target.map_or(0.0, |t| correction(t, m.lufs)),
                 })
                 .collect(),
             progress: self.progress(),
@@ -613,8 +629,7 @@ fn reading(shared: &Shared) -> Option<oxidal_audio::reference::ReferenceReading>
     };
     telemetry?.monitoring?.reference
 }
-/// Plays the riff into whatever is loaded and returns its loudness.
-async fn measure(shared: &Shared, peak_db: f32) -> Result<f32, String> {
+async fn check_transport(shared: &Shared) -> Result<(), String> {
     // The riff is measured at the outputs; a playing track would be mixed in.
     if shared.player.playing().await {
         return Err("Pause the backing track to calibrate".into());
@@ -622,6 +637,12 @@ async fn measure(shared: &Shared, peak_db: f32) -> Result<f32, String> {
     if shared.captures.busy().await {
         return Err("Finish the recording or reamp to calibrate".into());
     }
+    Ok(())
+}
+
+/// Plays the riff into whatever is loaded and returns its loudness.
+async fn measure(shared: &Shared, peak_db: f32) -> Result<f32, String> {
+    check_transport(shared).await?;
     host(
         shared,
         HostUtility::Reference {
@@ -747,34 +768,6 @@ async fn run(shared: Arc<Shared>, all: bool) {
     crate::boosts::follow(&shared).await;
 }
 async fn run_inner(shared: &Shared, all: bool) -> Result<(), String> {
-    if shared.graph_playback.snapshot().device_owned {
-        return Err("Stop the effects preset before evening out".into());
-    }
-    let native = shared.playback.snapshot();
-    let rig = shared.rig_playback.snapshot();
-    let mut stream = native
-        .configured
-        .as_ref()
-        .map(|c| c.stream.clone())
-        .or_else(|| rig.configured.as_ref().map(|c| c.stream.clone()))
-        .ok_or("Choose the input, output and buffer in Settings → Audio first")?;
-    let playing = if native.phase == AudioPhase::Running
-        && let Some(c) = native.configured.as_ref().filter(|c| !c.draft)
-    {
-        Playing::Tone3000 {
-            id: c.preset_id.clone(),
-            owned: c.owned,
-        }
-    } else if rig.phase == AudioPhase::Running
-        && let Some(c) = rig.configured.clone()
-    {
-        Playing::Scenes {
-            start: Box::new(c),
-            scene: rig.control.and_then(|c| c.scene),
-        }
-    } else {
-        Playing::Nothing
-    };
     let root = shared.config.preset_dir.clone();
     let items = tokio::task::spawn_blocking(move || inventory(&root))
         .await
@@ -808,6 +801,44 @@ async fn run_inner(shared: &Shared, all: bool) -> Result<(), String> {
     if todo.is_empty() {
         return Ok(());
     }
+    check_transport(shared).await?;
+    if shared.graph_playback.snapshot().device_owned {
+        return Err("Stop the effects preset before evening out".into());
+    }
+    let native = shared.playback.snapshot();
+    let rig = shared.rig_playback.snapshot();
+    let native_stream = native.configured.as_ref().map(|c| &c.stream);
+    let rig_stream = rig.configured.as_ref().map(|c| &c.stream);
+    let mut stream = if rig.phase == AudioPhase::Running {
+        rig_stream.or(native_stream)
+    } else {
+        native_stream.or(rig_stream)
+    }
+    .cloned()
+    .ok_or("Choose the input, output and buffer in Settings → Audio first")?;
+    let playing = if native.phase == AudioPhase::Running
+        && let Some(c) = native.configured.as_ref().filter(|c| !c.draft)
+    {
+        Playing::Tone3000 {
+            id: c.preset_id.clone(),
+            owned: c.owned,
+        }
+    } else if rig.phase == AudioPhase::Running
+        && let Some(c) = rig.configured.clone()
+    {
+        Playing::Scenes {
+            start: Box::new(c),
+            scene: rig.control.as_ref().and_then(|c| c.scene.clone()),
+        }
+    } else {
+        Playing::Nothing
+    };
+    if (native.phase == AudioPhase::Running
+        && (native.modified || native.configured.as_ref().is_some_and(|c| c.draft)))
+        || (rig.phase == AudioPhase::Running && rig.control.as_ref().is_some_and(|c| c.modified))
+    {
+        return Err("Save your rig edits before measuring loudness".into());
+    }
     // Measure preset content, not a previously stored calibration offset or
     // intentional scene boost. Starts during this run inherit the same neutral
     // value. The store is restored from boost/calibration state after playback
@@ -825,6 +856,10 @@ async fn run_inner(shared: &Shared, all: bool) -> Result<(), String> {
     for item in todo {
         if shared.calibration.cancel.load(Ordering::Acquire) {
             outcome = Err("Cancelled".to_string());
+            break;
+        }
+        if let Err(error) = check_transport(shared).await {
+            outcome = Err(error);
             break;
         }
         shared
@@ -882,7 +917,7 @@ async fn run_inner(shared: &Shared, all: bool) -> Result<(), String> {
 pub(super) async fn state(State(shared): State<Arc<Shared>>) -> Response {
     (
         [(header::CACHE_CONTROL, "no-store")],
-        Json(shared.calibration.state()),
+        Json(shared.calibration.state(shared.levels.current().mono)),
     )
         .into_response()
 }
@@ -907,12 +942,16 @@ pub(super) async fn command(
     State(shared): State<Arc<Shared>>,
     body: Result<Json<CalibrationCommand>, JsonRejection>,
 ) -> Response {
-    if let Some(reason) = shared.protect.refuse(false) {
-        return crate::protect::locked(reason).into_response();
-    }
     let Ok(Json(command)) = body else {
         return failure(StatusCode::BAD_REQUEST, "Invalid calibration command");
     };
+    // Cancel releases the audio device even if Protect was enabled during a run.
+    if !matches!(command.action, CalibrationAction::Cancel)
+        && let Some(reason) = shared.protect.refuse(false)
+    {
+        return crate::protect::locked(reason).into_response();
+    }
+    let _command = shared.calibration.command.lock().await;
     let running = shared.calibration.progress().running;
     match command.action {
         CalibrationAction::Run | CalibrationAction::RunAll => {
@@ -946,7 +985,7 @@ pub(super) async fn command(
     }
     (
         [(header::CACHE_CONTROL, "no-store")],
-        Json(shared.calibration.state()),
+        Json(shared.calibration.state(shared.levels.current().mono)),
     )
         .into_response()
 }
@@ -971,6 +1010,23 @@ mod tests {
                 .collect(),
         }
     }
+    #[test]
+    fn playback_and_levels_exclude_old_reference_and_other_output_measurements() {
+        let store = Store::load(PathBuf::new());
+        let mut data = measured(&[("old", -2.0), ("stereo", -8.0), ("mono", -20.0)]);
+        data.measured.get_mut("mono").unwrap().content = measurement_content("a", true);
+        data.measured.get_mut("stereo").unwrap().content = measurement_content("a", false);
+        *store.value.lock().unwrap() = data;
+        for (mono, key, expected) in [(true, "mono", -20.0), (false, "stereo", -8.0)] {
+            let state = store.state(mono);
+            assert_eq!(state.target_lufs, Some(expected));
+            assert_eq!(state.entries.len(), 1);
+            assert_eq!(state.entries[0].key, key);
+            assert_eq!(store.for_output(mono).offset("old"), None);
+        }
+        assert_eq!(store.current().measured.len(), 3);
+    }
+
     #[test]
     fn a_run_that_cannot_start_audio_names_the_buffer() {
         let output = oxidal_audio::AudioProbe {

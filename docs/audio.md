@@ -43,6 +43,12 @@ interrupted preview restores the previous configuration, and does not enable
 startup playback or replace the selected startup preset. Effects **Resume**
 uses its last confirmed configuration independently of startup playback.
 
+When startup playback or a confirmed playing session loses its interface,
+Oxidal waits for the configured hardware endpoint. It retries after two
+seconds and spaces repeated failed opens up to 32 seconds apart. A mixed
+rig resumes when its worker confirms processed audio frames. Stop cancels
+the pending restart.
+
 The settings dialog distinguishes calculated buffer times from measurements.
 The one-way buffer time is period frames multiplied by periods and divided by
 sample rate. It does not include converter or transport delay. Recovered xruns,
@@ -149,6 +155,11 @@ reference pitch from 430 to 450 Hz. On E-paper nothing animates. The
 tuner stays available under Protect.
 
 ## Even out measurement boundary
+
+Current corrections apply when a preset plays. Before a measurement run,
+the Levels page shows how long the reference takes and asks the player to
+start measuring. New measurements switch the live rig and occupy the audio
+interface. Save rig edits and finish recording or backing playback first.
 
 Even out measures its built-in reference riff before master volume and venue EQ,
 with the same Mono or Stereo fold as playback. Measurements from an older

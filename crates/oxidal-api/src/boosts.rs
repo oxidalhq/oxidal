@@ -244,10 +244,10 @@ pub(crate) async fn follow(shared: &Shared) -> BoostState {
         crate::guitars::follow_preset(shared, &playing).await;
     }
     let boosts = shared.boosts.current();
-    let calibrated_db = shared.calibration.current().total(&playing);
+    let current = shared.levels.current();
+    let calibrated_db = shared.calibration.for_output(current.mono).total(&playing);
     let (lo, hi) = HostLevels::OFFSET_RANGE;
     let desired_db = (boosts.total(&playing) + calibrated_db).clamp(lo, hi);
-    let current = shared.levels.current();
     // Even Out owns a deliberately neutral output while its reference riff is
     // measuring. A health/boost status read must remain read-only during that
     // window instead of advancing the audio revision or biasing the result.

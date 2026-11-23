@@ -1830,10 +1830,14 @@ impl Owner {
     }
     /// Starts the waiting session once its interface is listed again.
     async fn resume_after_fault(&mut self) {
-        if self.state.phase == AudioPhase::Running || self.worker.is_some() {
+        if self.state.phase == AudioPhase::Running {
             if self.resume.is_some() {
                 self.cancel_wait();
             }
+            return;
+        }
+        if self.worker.is_some() {
+            // A spawned worker still has to open ALSA and confirm processed frames.
             return;
         }
         let Some(wait) = self.resume.as_mut() else {
@@ -1848,17 +1852,8 @@ impl Owner {
             return;
         };
         self.state.waiting_for_device = false;
-        if self.start(settings).await.is_ok() {
-            self.cancel_wait();
-            return;
-        }
-        if !self.resume.as_mut().is_some_and(|w| w.failed()) {
-            self.cancel_wait();
-            self.changed();
-        }
-        // Failure keeps the Failed phase and its error; the next interval retries.
-        if self.state.phase != AudioPhase::Failed {
-            self.fault("Automatic restart failed".into()).await;
+        if let Err(error) = self.start(settings).await {
+            self.fault(error).await;
         }
     }
     async fn poll(&mut self) {
@@ -2030,12 +2025,10 @@ impl RigPlayback {
         tokio::spawn(async move {
             match boot {
                 Ok(Some(Choice::Mixed { settings })) if owner.executable.is_some() => {
-                    let saved = settings.clone();
+                    owner.wait_for_device(settings.clone());
                     if let Err(error) = owner.start(settings).await {
                         owner.fault(error).await;
-                        if !crate::device_wait::present(&saved.stream.output.endpoint) {
-                            // Not a fault: the interface is not connected yet.
-                            owner.wait_for_device(saved);
+                        if owner.state.waiting_for_device {
                             owner.phase(AudioPhase::Stopped, None);
                         }
                     }
@@ -2361,7 +2354,8 @@ mod tests {
             let executable = root.join("worker");
             let reply = serde_json::to_string(&reply).unwrap();
             // Real subprocess/IPC with delayed startup; no PCM or external runtime needed.
-            std::fs::write(&executable, format!("#!/bin/sh\nwhile IFS= read -r request; do\nsleep 0.3\nprintf '%s\\n' '{reply}'\ndone\n")).unwrap();
+            let offline = root.join("interface-offline");
+            std::fs::write(&executable, format!("#!/bin/sh\nwhile IFS= read -r request; do\nif test -e '{}' ; then exit 1; fi\nsleep 0.3\nprintf '%s\\n' '{reply}'\ndone\n", offline.display())).unwrap();
             std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).unwrap();
             let (shutdown, signal) = watch::channel(false);
             let policy = Arc::new(Policy::new(root.join("presets/boot-audio.json")));
@@ -2468,6 +2462,46 @@ mod tests {
                         .as_deref()
                         .is_some_and(|e| e.contains("startup could not be saved"))
                 );
+            }
+            // The portable backend lets the fake device stay enumerated while opens fail.
+            #[cfg(not(all(target_os = "linux", feature = "alsa")))]
+            if mode == "follow" {
+                for manual_stop in [false, true] {
+                    std::fs::write(&offline, "").unwrap();
+                    tokio::time::timeout(Duration::from_secs(5), async {
+                        while rig.snapshot().phase != AudioPhase::Failed {
+                            tokio::time::sleep(Duration::from_millis(25)).await;
+                        }
+                    })
+                    .await
+                    .unwrap();
+                    // Keep it offline through at least one replacement worker's startup.
+                    tokio::time::sleep(Duration::from_millis(3200)).await;
+                    if manual_stop {
+                        let s = rig.snapshot();
+                        rig.dispatch(RigAudioCommand {
+                            session: s.session,
+                            expected_revision: s.revision,
+                            action: RigAudioAction::Stop,
+                        })
+                        .await
+                        .unwrap();
+                    }
+                    std::fs::remove_file(&offline).unwrap();
+                    if manual_stop {
+                        tokio::time::sleep(Duration::from_secs(4)).await;
+                        assert_eq!(rig.snapshot().phase, AudioPhase::Stopped);
+                    } else {
+                        tokio::time::timeout(Duration::from_secs(10), async {
+                            while rig.snapshot().phase != AudioPhase::Running {
+                                tokio::time::sleep(Duration::from_millis(25)).await;
+                            }
+                        })
+                        .await
+                        .unwrap();
+                        assert_eq!(rig.snapshot().configured.unwrap().revision, "b".repeat(64));
+                    }
+                }
             }
             shutdown.send_replace(true);
             let mut done = rig.finished.clone();

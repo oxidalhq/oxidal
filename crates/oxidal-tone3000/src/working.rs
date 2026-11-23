@@ -239,6 +239,26 @@ fn read_history(
     };
     Ok((load(history.undo)?, load(history.redo)?))
 }
+/// Bind the original's verified edit history to the automatically created Mine copy.
+pub fn copy_history(
+    root: &Path,
+    settings: &StartAudio,
+    copy: &str,
+    current: &State,
+) -> Result<Option<String>, String> {
+    let Some(receipt) = &settings.working else {
+        return Ok(None);
+    };
+    let (undo, redo) = read_history(root, receipt, &origin(settings))?;
+    write_history(
+        root,
+        &format!("owned:{copy}"),
+        current,
+        undo.iter().collect(),
+        redo.iter().collect(),
+    )
+    .map(Some)
+}
 fn write_history(
     root: &Path,
     source: &str,

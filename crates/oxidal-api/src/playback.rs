@@ -1415,7 +1415,8 @@ impl Owner {
         &mut self,
         name: String,
         target: Option<oxidal_audio::lifecycle::VersionTarget>,
-    ) -> Reply {
+        keep_history: bool,
+    ) -> Result<Option<String>, String> {
         if self.model_pending() {
             return Err("Wait for model audition or cancel before saving".into());
         }
@@ -1459,7 +1460,11 @@ impl Owner {
                 .as_ref()
                 .ok_or("Native worker unavailable")?,
         )
-        .arg("--save-copy")
+        .arg(if keep_history {
+            "--save-edit-copy"
+        } else {
+            "--save-copy"
+        })
         .env("OXIDAL_PRESET_DIR", &root)
         .env("OXIDAL_QUALIFICATION_DATA", &data)
         .stdin(Stdio::piped())
@@ -1477,11 +1482,13 @@ impl Owner {
                 .stdout
                 .take()
                 .ok_or("Save output unavailable")?
-                .take(66)
+                .take(131)
                 .read_to_end(&mut output)
                 .await
                 .map_err(|e| e.to_string())?;
-            if output.len() != 65 || output.last() != Some(&b'\n') {
+            if !(output.len() == 65 || keep_history && output.len() == 130 && output[64] == b' ')
+                || output.last() != Some(&b'\n')
+            {
                 return Err(
                     "Could not save a verified native copy; sounding audio was not changed"
                         .to_owned(),
@@ -1499,7 +1506,17 @@ impl Owner {
             if info.preset.name != name.trim() {
                 return Err("Saved name differs".into());
             }
-            Ok(id)
+            let receipt = if output.len() == 130 {
+                let value =
+                    std::str::from_utf8(&output[65..129]).map_err(|_| "Invalid history receipt")?;
+                if !oxidal_audio::structure::valid_receipt(value) {
+                    return Err("Invalid history receipt".into());
+                }
+                Some(value.to_owned())
+            } else {
+                None
+            };
+            Ok((id, receipt))
         })
         .await
         .map_err(|_| "Save timed out; check Library before retrying".to_owned())
@@ -1509,11 +1526,11 @@ impl Owner {
             let _ = child.start_kill();
             let _ = tokio::time::timeout(Duration::from_secs(2), child.wait()).await;
         }
-        let id = result?;
+        let (id, receipt) = result?;
         self.check_exit();
         self.state.saved_copy = Some(id);
         self.publish(self.state.phase, self.state.error.clone());
-        Ok(self.state.clone())
+        Ok(receipt)
     }
     async fn load_preset(
         &mut self,
@@ -1521,6 +1538,7 @@ impl Owner {
         owned: bool,
         retain_previous: bool,
         restore_target: bool,
+        working: Option<String>,
     ) -> Reply {
         if self.model_pending() {
             return Err("Finish model audition before loading another rig".into());
@@ -1534,7 +1552,7 @@ impl Owner {
         proposed.preset_id = preset_id;
         proposed.owned = owned;
         proposed.draft = false;
-        proposed.working = None;
+        proposed.working = working;
         proposed.validate()?;
         if self.state.phase == AudioPhase::Running
             && previous.preset_id == proposed.preset_id
@@ -1593,7 +1611,7 @@ impl Owner {
                 .unwrap_or((None, vec![], None));
         let restored_edits = proposed.working.is_some();
         let mut result = self.start(proposed.clone(), controls, models, eq).await;
-        if result.is_err() && restored_edits {
+        if result.is_err() && restored_edits && restore_target {
             // Edits kept by an older TONE3000 build cannot load into this one
             // (the worker refuses the checkpoint). Play the saved preset rather
             // than leave it unloadable.
@@ -1614,7 +1632,7 @@ impl Owner {
             Ok(()) => {
                 if retain_previous {
                     self.state.copy_on_edit = None;
-                    self.publish(AudioPhase::Running, None);
+                    self.publish(AudioPhase::Running, self.state.error.clone());
                 }
                 Ok(self.state.clone())
             }
@@ -1682,13 +1700,14 @@ impl Owner {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(format!("Cannot clear source recovery: {error}")),
         }
-        self.save_copy(name, None).await?;
+        self.flush_trial_history().await?;
+        let history = self.save_copy(name, None, true).await?;
         let copy_id = self
             .state
             .saved_copy
             .clone()
             .ok_or("Saved copy identity missing")?;
-        self.load_preset(copy_id.clone(), true, false, false)
+        self.load_preset(copy_id.clone(), true, false, false, history)
             .await?;
         self.state.copy_on_edit = Some(oxidal_audio::lifecycle::CopyOnEdit {
             copy_id: copy_id.clone(),
@@ -1696,6 +1715,7 @@ impl Owner {
             source_name,
         });
         self.state.saved_copy = Some(copy_id);
+        self.state.modified = false;
         // Publish the Mine identity as the crash-recovery target immediately;
         // no later timer may put the immutable source back into recovery.
         self.recovery_due = Some(std::time::Instant::now());
@@ -2032,7 +2052,7 @@ impl Owner {
                 return Ok(self.state.clone());
             }
             AudioAction::LoadPreset { preset_id, owned } => {
-                return self.load_preset(preset_id, owned, true, true).await;
+                return self.load_preset(preset_id, owned, true, true, None).await;
             }
             AudioAction::Create { stream, name } => return self.create(stream, name).await,
             AudioAction::Authoring {
@@ -2089,9 +2109,13 @@ impl Owner {
                 return self.model_command(ModelOperation::Cancel).await;
             }
             AudioAction::SaveVersion { name, target } => {
-                return self.save_copy(name, Some(target)).await;
+                self.save_copy(name, Some(target), false).await?;
+                return Ok(self.state.clone());
             }
-            AudioAction::SaveCopy { name } => return self.save_copy(name, None).await,
+            AudioAction::SaveCopy { name } => {
+                self.save_copy(name, None, false).await?;
+                return Ok(self.state.clone());
+            }
             AudioAction::ResolveCopy { keep } => {
                 let copy = self
                     .state
@@ -2102,7 +2126,7 @@ impl Owner {
                     self.state.copy_on_edit = None;
                     self.publish(self.state.phase, None);
                 } else {
-                    self.load_preset(copy.source_id, false, false, false)
+                    self.load_preset(copy.source_id, false, false, false, None)
                         .await?;
                     self.state.copy_on_edit = None;
                     self.publish(AudioPhase::Running, None);
@@ -2283,9 +2307,6 @@ impl Owner {
         };
         self.state.waiting_for_device = false;
         if let Err(error) = self.start(settings, controls, models, eq).await {
-            if !self.wait.as_mut().is_some_and(|w| w.failed()) {
-                self.cancel_wait();
-            }
             self.publish(AudioPhase::Failed, Some(error));
         } else {
             self.cancel_wait();
@@ -2432,11 +2453,11 @@ impl Playback {
                         eq.clone(),
                     );
                     if let Err(error) = owner.start(settings, controls, models, eq).await {
-                        if crate::device_wait::present(&start.0.stream.output.endpoint) {
+                        owner.wait_for_device(start);
+                        if !owner.state.waiting_for_device {
                             owner.publish(AudioPhase::Failed, Some(error));
                         } else {
                             // Not a fault: the interface is not connected yet.
-                            owner.wait_for_device(start);
                             owner.publish(AudioPhase::Stopped, None);
                         }
                     }

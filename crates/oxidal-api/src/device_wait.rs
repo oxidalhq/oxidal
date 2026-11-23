@@ -2,14 +2,13 @@
 //! no interface, or after a playing session lost it (for example an unplugged
 //! or late-powered USB interface). Presence is checked by enumeration only, so
 //! waiting never opens or claims a device. Any command from a player cancels
-//! the wait; a device that is present but keeps failing gives up after a few
-//! attempts instead of retrying forever.
+//! the wait. Enumeration continues while the interface is absent.
 //! @see docs/audio.md
 use oxidal_audio::StreamConfig;
 use std::time::{Duration, Instant};
 
 const INTERVAL: Duration = Duration::from_secs(2);
-const MAX_FAILURES: u8 = 5;
+const MAX_BACKOFF_SHIFT: u8 = 4;
 
 /// A pending automatic start of `T` (the engine's own start arguments).
 pub(crate) struct Wait<T> {
@@ -48,12 +47,13 @@ impl<T: Clone> Wait<T> {
         }
         self.next = now + INTERVAL;
         self.missing = !present(&self.endpoint);
-        (!self.missing).then(|| self.start.clone())
-    }
-    /// Records a failed attempt; false when the wait should end.
-    pub fn failed(&mut self) -> bool {
-        self.failures += 1;
-        self.failures < MAX_FAILURES
+        if self.missing {
+            self.failures = 0;
+            return None;
+        }
+        self.failures = self.failures.saturating_add(1);
+        self.next = now + INTERVAL * (1 << self.failures.saturating_sub(1).min(MAX_BACKOFF_SHIFT));
+        Some(self.start.clone())
     }
 }
 
@@ -92,12 +92,21 @@ mod tests {
     }
 
     #[test]
-    fn gives_up_after_repeated_failures_with_the_device_present() {
-        let mut wait = Wait::new((), &stream(), false);
-        for _ in 1..MAX_FAILURES {
-            assert!(wait.failed());
+    fn a_late_interface_resumes_even_after_several_failed_opens() {
+        let mut wait = Wait::new(7, &stream(), false);
+        let mut now = Instant::now();
+        for _ in 0..10 {
+            now += Duration::from_secs(60);
+            assert_eq!(wait.due(now, |_| true), Some(7));
         }
-        assert!(!wait.failed());
+        now += Duration::from_secs(60);
+        assert_eq!(wait.due(now, |_| true), Some(7));
+        now += Duration::from_secs(60);
+        assert_eq!(wait.due(now, |_| false), None);
+        for _ in 0..10 {
+            now += Duration::from_secs(60);
+            assert_eq!(wait.due(now, |_| true), Some(7));
+        }
     }
 
     #[cfg(not(all(target_os = "linux", feature = "alsa")))]

@@ -29,39 +29,49 @@ export function EvenOut({ connected }: { connected: boolean }) {
   );
   const [error, setError] = useState('');
   const [coverage, setCoverage] = useState<CalibrationCoverage | null>(null);
+  const [review, setReview] = useState<'run' | 'run_all' | null>(null);
   const [details, setDetails] = useState(false);
+  const [refresh, setRefresh] = useState(0);
   const alive = useRef(true);
   const running = state !== 'unsupported' && !!state?.progress.running;
   useEffect(() => {
     alive.current = true;
+    let active = true;
     let timer: ReturnType<typeof setTimeout>;
     const read = async () => {
       try {
         const [next, nextCoverage] = await Promise.all([
           calibration(),
-          calibrationCoverage(),
+          running ? Promise.resolve(null) : calibrationCoverage(),
         ]);
-        if (!alive.current) return;
+        if (!active) return;
         setState(next ?? 'unsupported');
-        setCoverage(nextCoverage);
+        if (nextCoverage) setCoverage(nextCoverage);
         // Poll while a run is going; one read otherwise.
         if (next?.progress.running) timer = setTimeout(() => void read(), 500);
       } catch (cause) {
-        if (alive.current) setError(friendlyError(cause, 'measure the levels'));
+        if (active) {
+          setError(friendlyError(cause, 'measure the levels'));
+          if (running) timer = setTimeout(() => void read(), 1000);
+        }
       }
     };
     void read();
     return () => {
+      active = false;
       alive.current = false;
       clearTimeout(timer);
     };
-  }, [running]);
+  }, [running, refresh]);
   if (state === 'unsupported' || state == null) return null;
   async function send(action: 'run' | 'run_all' | 'cancel' | 'reset') {
     setError('');
     try {
       const next = await calibration(action);
-      if (next && alive.current) setState(next);
+      if (next && alive.current) {
+        setState(next);
+        if (action === 'reset') setRefresh((v) => v + 1);
+      }
     } catch (cause) {
       setError(friendlyError(cause, 'even out the levels'));
     }
@@ -77,6 +87,12 @@ export function EvenOut({ connected }: { connected: boolean }) {
     ? Math.max(...levels) - Math.min(...levels)
     : null;
   const pending = (coverage?.stale ?? 0) + (coverage?.unmeasured ?? 0);
+  const measurementSeconds =
+    4 * (review === 'run_all' ? (coverage?.total ?? 0) : pending);
+  const duration =
+    measurementSeconds >= 60
+      ? `${Math.floor(measurementSeconds / 60)} min`
+      : `${measurementSeconds} seconds`;
   const summary =
     target_lufs == null
       ? 'Not evened out yet: each preset plays at its own level.'
@@ -92,13 +108,41 @@ export function EvenOut({ connected }: { connected: boolean }) {
         {!running && (
           <Button
             variant="outline"
-            disabled={!connected}
-            onClick={() => void send('run')}
+            disabled={!connected || (coverage != null && pending === 0)}
+            onClick={() => setReview('run')}
           >
             {pending ? `Even out ${pending} new or changed` : 'Even out all'}
           </Button>
         )}
       </div>
+      {review && !running && (
+        <div
+          className="grid gap-2"
+          role="group"
+          aria-label="Measure preset loudness"
+        >
+          <Caption>
+            Measuring uses the audio interface and switches presets. You can
+            play again when it finishes or you stop measuring.
+            {measurementSeconds > 0 &&
+              ` Allow at least ${duration}, plus preset loading time.`}
+          </Caption>
+          <ActionRow>
+            <Button
+              disabled={!connected}
+              onClick={() => {
+                setReview(null);
+                void send(review);
+              }}
+            >
+              Start measuring
+            </Button>
+            <Button variant="outline" onClick={() => setReview(null)}>
+              Keep playing
+            </Button>
+          </ActionRow>
+        </div>
+      )}
       {running ? (
         <>
           <p role="status">
@@ -129,7 +173,7 @@ export function EvenOut({ connected }: { connected: boolean }) {
               <Button
                 variant="outline"
                 disabled={!connected}
-                onClick={() => void send('run_all')}
+                onClick={() => setReview('run_all')}
               >
                 Measure all again
               </Button>
@@ -154,14 +198,13 @@ export function EvenOut({ connected }: { connected: boolean }) {
             <summary>How it works</summary>
             <Caption>
               Plays a built-in riff through each new or changed preset and scene
-              at Oxidal's fixed factory level for about four seconds, silently,
-              then puts back what you were playing. Measurements follow the Mono
-              or Stereo output setting. Changing it requires measuring again.
-              Your guitar profile does not change the result. Oxidal chooses a
-              reachable common level within its correction range. Boost remains
-              a separate control. This is a reference-riff estimate; playing
-              dynamics and long effect tails can still change perceived
-              loudness.
+              at Oxidal's fixed factory level for about four seconds, then puts
+              back what you were playing. Measurements follow the Mono or Stereo
+              output setting. Changing it requires measuring again. Your guitar
+              profile does not change the result. Oxidal chooses a reachable
+              common level within its correction range. Boost remains a separate
+              control. This is a reference-riff estimate; playing dynamics and
+              long effect tails can still change perceived loudness.
             </Caption>
           </details>
 

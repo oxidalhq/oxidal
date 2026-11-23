@@ -26,8 +26,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if std::env::args().nth(1).as_deref() == Some("--prepare-parameter") {
         return prepare_parameter();
     }
-    if std::env::args().nth(1).as_deref() == Some("--save-copy") {
-        return save_copy();
+    if let Some(mode @ ("--save-copy" | "--save-edit-copy")) = std::env::args().nth(1).as_deref() {
+        return save_copy(mode == "--save-edit-copy");
     }
     let mut bytes = vec![];
     let mut input = std::io::stdin().lock();
@@ -509,7 +509,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 /// Export runs in a separate process and never opens PCM or changes the sounding engine.
 #[cfg(target_os = "linux")]
-fn save_copy() -> Result<(), Box<dyn std::error::Error>> {
+fn save_copy(keep_history: bool) -> Result<(), Box<dyn std::error::Error>> {
     use oxidal_audio::lifecycle::{SavePlayback, valid_controls, valid_preset_name};
     use std::io::{BufRead, Read, Write};
     let mut bytes = vec![];
@@ -620,7 +620,18 @@ fn save_copy() -> Result<(), Box<dyn std::error::Error>> {
         publish()?;
         id
     };
-    println!("{saved_id}");
+    if keep_history
+        && let Some(receipt) = oxidal_tone3000::working::copy_history(
+            &root,
+            &request.settings,
+            &saved_id,
+            &engine.capture()?,
+        )?
+    {
+        println!("{saved_id} {receipt}");
+    } else {
+        println!("{saved_id}");
+    }
     std::io::stdout().flush()?;
     Ok(())
 }
