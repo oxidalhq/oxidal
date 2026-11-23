@@ -145,3 +145,43 @@ test('Mine sorts saved presets with owned native rows, stars an entry and rememb
   expect(soundingAfter.session).toBe(soundingBefore.session);
   expect(soundingAfter.revision).toBe(soundingBefore.revision);
 });
+
+test('duplicating an owned tone shows its playable copy in Mine immediately', async ({
+  page,
+}) => {
+  const original = {
+    kind: 'owned',
+    id: 'a'.repeat(64),
+    origin: 'mine',
+    name: 'My amp',
+    source_name: 'My amp',
+    archived: false,
+  };
+  const copy = { ...original, id: 'b'.repeat(64), name: 'My amp copy' };
+  let duplicated = false;
+  await page.route('**/api/v1/presets/catalog', async (route) => {
+    if (route.request().method() === 'POST') {
+      expect(route.request().postDataJSON()).toMatchObject({
+        entry_kind: 'owned',
+        id: original.id,
+        action: { kind: 'duplicate' },
+      });
+      duplicated = true;
+    }
+    await route.fulfill({
+      json: {
+        revision: duplicated ? 'after' : 'before',
+        items: duplicated ? [original, copy] : [original],
+        ...(duplicated ? { created: { kind: 'owned', id: copy.id } } : {}),
+      },
+    });
+  });
+  await page.goto('/#library/mine');
+  await page
+    .getByRole('button', { name: 'More for My amp', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Play My amp copy', exact: true }),
+  ).toBeVisible();
+});
