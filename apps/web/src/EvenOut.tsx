@@ -29,7 +29,6 @@ export function EvenOut({ connected }: { connected: boolean }) {
   );
   const [error, setError] = useState('');
   const [coverage, setCoverage] = useState<CalibrationCoverage | null>(null);
-  const [review, setReview] = useState<'run' | 'run_all' | null>(null);
   const [details, setDetails] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const alive = useRef(true);
@@ -87,12 +86,6 @@ export function EvenOut({ connected }: { connected: boolean }) {
     ? Math.max(...levels) - Math.min(...levels)
     : null;
   const pending = (coverage?.stale ?? 0) + (coverage?.unmeasured ?? 0);
-  const measurementSeconds =
-    4 * (review === 'run_all' ? (coverage?.total ?? 0) : pending);
-  const duration =
-    measurementSeconds >= 60
-      ? `${Math.floor(measurementSeconds / 60)} min`
-      : `${measurementSeconds} seconds`;
   const summary =
     target_lufs == null
       ? 'Not evened out yet: each preset plays at its own level.'
@@ -108,46 +101,18 @@ export function EvenOut({ connected }: { connected: boolean }) {
         {!running && (
           <Button
             variant="outline"
-            disabled={!connected || (coverage != null && pending === 0)}
-            onClick={() => setReview('run')}
+            disabled={!connected}
+            onClick={() => void send('run')}
           >
             {pending ? `Even out ${pending} new or changed` : 'Even out all'}
           </Button>
         )}
       </div>
-      {review && !running && (
-        <div
-          className="grid gap-2"
-          role="group"
-          aria-label="Measure preset loudness"
-        >
-          <Caption>
-            Measuring uses the audio interface and switches presets. You can
-            play again when it finishes or you stop measuring.
-            {measurementSeconds > 0 &&
-              ` Allow at least ${duration}, plus preset loading time.`}
-          </Caption>
-          <ActionRow>
-            <Button
-              disabled={!connected}
-              onClick={() => {
-                setReview(null);
-                void send(review);
-              }}
-            >
-              Start measuring
-            </Button>
-            <Button variant="outline" onClick={() => setReview(null)}>
-              Keep playing
-            </Button>
-          </ActionRow>
-        </div>
-      )}
       {running ? (
         <>
           <p role="status">
-            Measuring {Math.min(progress.done + 1, progress.total)} of{' '}
-            {progress.total}
+            Measuring in the background:{' '}
+            {Math.min(progress.done + 1, progress.total)} of {progress.total}
             {progress.current ? `: ${progress.current}` : ''}…
           </p>
           <Progress
@@ -173,7 +138,7 @@ export function EvenOut({ connected }: { connected: boolean }) {
               <Button
                 variant="outline"
                 disabled={!connected}
-                onClick={() => setReview('run_all')}
+                onClick={() => void send('run_all')}
               >
                 Measure all again
               </Button>
@@ -198,13 +163,14 @@ export function EvenOut({ connected }: { connected: boolean }) {
             <summary>How it works</summary>
             <Caption>
               Plays a built-in riff through each new or changed preset and scene
-              at Oxidal's fixed factory level for about four seconds, then puts
-              back what you were playing. Measurements follow the Mono or Stereo
-              output setting. Changing it requires measuring again. Your guitar
-              profile does not change the result. Oxidal chooses a reachable
-              common level within its correction range. Boost remains a separate
-              control. This is a reference-riff estimate; playing dynamics and
-              long effect tails can still change perceived loudness.
+              at Oxidal's fixed factory level in a separate background worker.
+              You can keep playing your current rig while it measures.
+              Measurements follow the Mono or Stereo output setting. Changing it
+              requires measuring again. Your guitar profile does not change the
+              result. Oxidal chooses a reachable common level within its
+              correction range. Boost remains a separate control. This is a
+              reference-riff estimate; playing dynamics and long effect tails
+              can still change perceived loudness.
             </Caption>
           </details>
 

@@ -2597,9 +2597,6 @@ async fn calibration_reports_progress_and_refuses_without_audio_setup() {
     assert_eq!(coverage["measured"], 0);
     assert_eq!(coverage["stale"], 0);
     assert_eq!(coverage["total"], coverage["unmeasured"]);
-    oxidal_presets::Store::new(path.with_extension("presets"))
-        .import(CURRENT_PRESET)
-        .unwrap();
     // Nothing has ever played, so there is no audio setup to calibrate with.
     let mut state: Value = client
         .post(&endpoint)

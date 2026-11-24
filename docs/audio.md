@@ -156,11 +156,6 @@ tuner stays available under Protect.
 
 ## Even out measurement boundary
 
-Current corrections apply when a preset plays. Before a measurement run,
-the Levels page shows how long the reference takes and asks the player to
-start measuring. New measurements switch the live rig and occupy the audio
-interface. Save rig edits and finish recording or backing playback first.
-
 Even out measures its built-in reference riff before master volume and venue EQ,
 with the same Mono or Stereo fold as playback. Measurements from an older
 algorithm or the other channel mode need remeasurement. A scene's correction
@@ -173,3 +168,9 @@ style or long effect tail. The mono measurement regression checks one-sided and
 phase-opposed signals, because summing channels can change loudness. See
 [EBU Tech 3343](https://tech.ebu.ch/docs/tech/tech3343v4_1.pdf) for the relationship
 between downmix coefficients, channel correlation and resulting loudness.
+
+Calibration uses a separate low-priority worker that renders the reference riff
+to memory. It never opens an audio or MIDI device, replaces the playing preset,
+or changes live master levels. Only one measurement runs at a time, paced below
+realtime. Cancellation kills and reaps that worker; live playback continues.
+Measurements use the saved preset and selected scene, not unsaved live edits.

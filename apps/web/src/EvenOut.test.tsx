@@ -38,7 +38,7 @@ beforeEach(() => {
 it('summarises the evened-out level, runs, and lists each offset', async () => {
   let current = idle;
   vi.mocked(calibration).mockImplementation(async (action) => {
-    if (action === 'run_all')
+    if (action === 'run')
       current = {
         ...idle,
         progress: {
@@ -61,17 +61,11 @@ it('summarises the evened-out level, runs, and lists each offset', async () => {
   expect(
     screen.getByRole('list', { name: 'Measured levels' }),
   ).toHaveTextContent('Bogner Fullstack−6.0 dBDumble Spread+6.0 dB');
-  expect(screen.getByRole('button', { name: 'Even out all' })).toBeDisabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Measure all again' }));
-  expect(calibration).not.toHaveBeenCalledWith('run_all');
-  fireEvent.click(screen.getByRole('button', { name: 'Keep playing' }));
-  expect(screen.queryByRole('button', { name: 'Start measuring' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Measure all again' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Start measuring' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Even out all' }));
   await act(async () => {});
-  expect(calibration).toHaveBeenCalledWith('run_all');
+  expect(calibration).toHaveBeenCalledWith('run');
   expect(screen.getByRole('status')).toHaveTextContent(
-    'Measuring 2 of 3: Heavy…',
+    'Measuring in the background: 2 of 3: Heavy…',
   );
   expect(screen.getByRole('progressbar')).toHaveAttribute(
     'aria-valuetext',
