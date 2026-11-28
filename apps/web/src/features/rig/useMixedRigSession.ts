@@ -568,7 +568,13 @@ export function useMixedRigSession({
       setSceneDraft({ session: control.session, scene: control.scene });
     generation.current++;
     sending.current = true;
-    setBusy(true);
+    // Live performance commands return confirmed state without rebuilding the
+    // Rig. Keeping the global busy flag for them disabled the canvas and made
+    // every slider step or scene recall flash the whole screen.
+    const holdRig = !['control', 'scene', 'branch', 'stomp_group'].includes(
+      action.kind,
+    );
+    if (holdRig) setBusy(true);
     setError('');
     try {
       let next: RigAudioState;
@@ -642,7 +648,7 @@ export function useMixedRigSession({
       return false;
     } finally {
       sending.current = false;
-      if (alive.current) setBusy(false);
+      if (alive.current && holdRig) setBusy(false);
     }
   }
   /** Saves the scene draft in one publish; `withMix` also updates the scene

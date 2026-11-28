@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import {
@@ -34,6 +34,7 @@ import { ControlGrid } from './ControlGrid';
 import { LiveLv2Panel } from './LiveLv2Panel';
 import { key, rigBusy, rigLocked } from './mixedRigViewModel';
 import { NativeLoad } from './NativeLoad';
+import { sceneFollowTarget } from './sceneFollow';
 import { SelectedBlockPanel as RoutingPanel } from './SelectedBlockPanel';
 import { SelectedModelControls } from './SelectedModelControls';
 import { useLv2Controls } from './useLv2Controls';
@@ -97,29 +98,65 @@ export function BlockBox({ rig, vm }: RigViewProps) {
   // slider shows where it was dragged, and the newest value waits and goes
   // next. Disabling them for each step made the whole box flicker.
   const [dragged, setDragged] = useState<Record<string, number>>({});
+  const followedScene = useRef<string | null | undefined>(state.control?.scene);
   const waiting = useRef<{
     target: RigControl['target'];
     value: number;
   } | null>(null);
-  const inFlight = vm.disabled && !vm.controlsHeld;
+  const sendingControl = useRef(false);
+  const flushControl = useCallback(async () => {
+    if (sendingControl.current || rig.sending.current || vm.controlsHeld)
+      return;
+    sendingControl.current = true;
+    try {
+      while (waiting.current) {
+        const next = waiting.current;
+        waiting.current = null;
+        const control = rig.current.current?.control;
+        if (!control) break;
+        await command({
+          kind: 'control',
+          command: {
+            session: control.session,
+            expected_revision: control.revision,
+            target: next.target,
+            value: next.value,
+          },
+        });
+      }
+    } finally {
+      sendingControl.current = false;
+      if (waiting.current) void Promise.resolve().then(flushControl);
+      else
+        setDragged((current) => (Object.keys(current).length ? {} : current));
+    }
+  }, [command, rig, vm.controlsHeld]);
   useEffect(() => {
-    if (inFlight) return;
-    const next = waiting.current;
-    waiting.current = null;
-    const control = vm.state.control;
-    if (next && control)
-      void command({
-        kind: 'control',
-        command: {
-          session: control.session,
-          expected_revision: control.revision,
-          target: next.target,
-          value: next.value,
-        },
-      });
-    // The device has the last value: show what it reports.
-    else setDragged((d) => (Object.keys(d).length ? {} : d));
-  }, [inFlight, command, vm.state.control]);
+    void flushControl();
+  }, [flushControl, vm.state.control]);
+  useEffect(() => {
+    const scene = state.control?.scene;
+    const previous = followedScene.current;
+    followedScene.current = scene;
+    if (!scene || scene === previous || !selected) return;
+
+    // A scene-based parallel preset owns a different block instance on each
+    // path. Keep the editor on the sounding path when the player changes
+    // scenes; otherwise it continues to show the now-silent path's values and
+    // looks as if scene recall did nothing.
+    const next = sceneFollowTarget(
+      [...vm.sceneLanes, ...vm.effectLanes],
+      vm.selectedLaneTile,
+    );
+    if (next && next !== vm.selectedLaneTile) selectLaneTile(next);
+  }, [
+    selectLaneTile,
+    selected,
+    state.control?.scene,
+    vm.effectLanes,
+    vm.sceneLanes,
+    vm.selectedLaneTile,
+  ]);
   if (!running || !selected || !selectedView) return null;
   const busy = rigBusy(vm, rig);
   /** Held for anything but a value in flight. */
@@ -200,19 +237,8 @@ export function BlockBox({ rig, vm }: RigViewProps) {
     const target = targetOf(id);
     if (!target || !state.control || controlsBusy) return;
     setDragged((d) => ({ ...d, [key(target)]: value }));
-    if (inFlight) {
-      waiting.current = { target: target.target, value };
-      return;
-    }
-    void command({
-      kind: 'control',
-      command: {
-        session: state.control.session,
-        expected_revision: state.control.revision,
-        target: target.target,
-        value,
-      },
-    });
+    waiting.current = { target: target.target, value };
+    void flushControl();
   };
   const toggle = (next: boolean) => {
     if (!state.control || busy) return;
@@ -276,24 +302,28 @@ export function BlockBox({ rig, vm }: RigViewProps) {
   // narrower screen.
   const everything = (
     <>
-      <BlockFullEditor
-        block={{
-          id: selected.id,
-          label,
-          kind,
-          on,
-          controls: fullControls,
-        }}
-        onControl={setValue}
-        disabled={controlsBusy}
-        // In place, the panel already draws the block beside its values.
-        visual={allControls.inPlace ? null : undefined}
-      />
-      <NativeLoad load={vm.nativeLoad} />
+      {/* LV2 has one authoritative editor. The old generic editor repeated
+          every plugin control above PluginPanel and could show a different
+          pending value. Native blocks still need the generic tone controls;
+          their authoring and EQ tools below are separate controls. */}
       {selected.kind === 'lv2' ? (
         <LiveLv2Panel rig={rig} vm={vm} />
       ) : (
         <>
+          <BlockFullEditor
+            block={{
+              id: selected.id,
+              label,
+              kind,
+              on,
+              controls: fullControls,
+            }}
+            onControl={setValue}
+            disabled={controlsBusy}
+            // In place, the panel already draws the block beside its values.
+            visual={allControls.inPlace ? null : undefined}
+          />
+          <NativeLoad load={vm.nativeLoad} />
           <SelectedModelControls rig={rig} vm={vm} inPanel />
           <ControlGrid rig={rig} vm={vm} values={false} />
         </>

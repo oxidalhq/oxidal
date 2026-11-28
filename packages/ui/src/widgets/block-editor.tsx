@@ -272,6 +272,40 @@ function ControlGroup({
   );
 }
 
+/** A full-editor slider previews in the browser and sends one value when the
+ * gesture ends. Sending every pointer step made the whole Rig enter and leave
+ * its command state repeatedly. */
+function CommittedSlider({
+  control,
+  disabled,
+  onControl,
+}: {
+  control: BlockControl;
+  disabled?: boolean;
+  onControl: (control: string, value: number) => void;
+}) {
+  const [draft, setDraft] = React.useState<number>();
+  const value = draft ?? control.value;
+  return (
+    <Slider
+      disabled={disabled}
+      label={control.label}
+      min={control.min}
+      max={control.max}
+      step={control.step ?? 0.5}
+      value={[value]}
+      onValueChange={([next]) => setDraft(next)}
+      onValueCommit={([next]) => {
+        setDraft(undefined);
+        if (next !== undefined && next !== control.value)
+          onControl(control.id, next);
+      }}
+      onPointerCancel={() => setDraft(undefined)}
+      readout={`${value.toFixed(control.step && control.step >= 1 ? 0 : 1)}${control.unit ? ` ${control.unit}` : ''}`}
+    />
+  );
+}
+
 /** Every control of the block, grouped, as sliders with readouts. */
 export function BlockFullEditor({
   block,
@@ -300,7 +334,9 @@ export function BlockFullEditor({
   return (
     <div data-slot="block-full-editor" className="@container/editor grid gap-5">
       {block.kind === 'cab' && <IrFacts source={block.origin} hint />}
-      {visual !== undefined ? visual : (
+      {visual !== undefined ? (
+        visual
+      ) : (
         <VisualControl
           kind={block.kind}
           role={block.role}
@@ -333,18 +369,11 @@ export function BlockFullEditor({
                 {renderSlider(control)}
               </React.Fragment>
             ) : (
-              <Slider
-                disabled={disabled}
+              <CommittedSlider
                 key={control.id}
-                label={control.label}
-                min={control.min}
-                max={control.max}
-                step={control.step ?? 0.5}
-                value={[control.value]}
-                onValueChange={([value]) =>
-                  value !== undefined && onControl(control.id, value)
-                }
-                readout={`${control.value.toFixed(control.step && control.step >= 1 ? 0 : 1)}${control.unit ? ` ${control.unit}` : ''}`}
+                control={control}
+                disabled={disabled}
+                onControl={onControl}
               />
             ),
           )}

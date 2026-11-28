@@ -2,11 +2,7 @@ import { useState } from 'react';
 
 import { Slider } from '@oxidal/design-system/components/slider';
 import { controlLabel } from '@oxidal/design-system/lib/plugin';
-import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
-import {
-  PluginAdjustValue,
-  type PluginControl,
-} from '@oxidal/design-system/patterns/plugin-panel';
+import { type PluginControl } from '@oxidal/design-system/patterns/plugin-panel';
 import { BlockQuickEditor } from '@oxidal/design-system/widgets/block-editor';
 import { VisualControl } from '@oxidal/design-system/widgets/visual-control';
 
@@ -61,7 +57,6 @@ export function QuickLv2Panel({
   onControl,
   onGesture,
   onToggle,
-  onAdjust,
   onAll,
 }: {
   id: string;
@@ -73,10 +68,8 @@ export function QuickLv2Panel({
   onControl: (symbol: string, value: number) => void;
   onGesture: (values: [string, number][]) => void;
   onToggle: (on: boolean) => void;
-  onAdjust: (symbol: string) => void;
   onAll: () => void;
 }) {
-  const narrow = useVerticalRig();
   const ranges = new Map(
     controls
       .filter((control) => !control.hidden && control.kind === 'range')
@@ -116,7 +109,7 @@ export function QuickLv2Panel({
   return (
     <BlockQuickEditor
       block={block}
-      layout={narrow ? 'sheet' : 'popover'}
+      layout="sheet"
       onControl={onControl}
       onToggle={onToggle}
       onAll={onAll}
@@ -138,13 +131,6 @@ export function QuickLv2Panel({
           step={control.step ?? 1}
           disabled={disabled}
           onCommit={(value) => onControl(control.id, value)}
-        />
-      )}
-      renderValue={(control) => (
-        <PluginAdjustValue
-          control={ranges.get(control.id)!}
-          disabled={disabled}
-          onAdjust={onAdjust}
         />
       )}
     />

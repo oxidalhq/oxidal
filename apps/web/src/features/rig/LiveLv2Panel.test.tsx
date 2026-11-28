@@ -19,6 +19,55 @@ vi.mock('../../api', () => ({
 }));
 afterEach(cleanup);
 
+it('shows one directly editable control set and refreshes it after scene recall', async () => {
+  const plugin = (catalog as Lv2Plugin[]).find(
+    (item) => item.uri === 'http://drobilla.net/plugins/fomp/cs_chorus2',
+  )!;
+  vi.mocked(installedLv2).mockResolvedValue([plugin]);
+  const ports = plugin.ports.filter((port) => port.input && port.control);
+  const makeProps = (scene: string, delay: number) =>
+    ({
+      vm: {
+        state: {
+          phase: 'running',
+          control: { session: 'scene-session', revision: 4, scene },
+        },
+        selected: { id: 'chorus' },
+        selectedPluginUri: plugin.uri,
+        selectedView: { label: 'CS Chorus 2', bypass: { value: 0 } },
+        visibleControls: ports.map((port) => ({
+          target: { kind: 'lv2', node: 'chorus', symbol: port.symbol },
+          label: port.name ?? port.symbol,
+          value: port.symbol === 'delay' ? delay : port.default,
+          minimum: port.minimum,
+          maximum: port.maximum,
+          integer: port.integer,
+          toggle: port.toggled,
+          display: String(port.symbol === 'delay' ? delay : port.default),
+        })),
+      },
+      rig: {
+        connected: true,
+        command: vi.fn(),
+        setControlsTogether: vi.fn(),
+      },
+    }) as unknown as RigViewProps;
+
+  const view = render(<LiveLv2Panel {...makeProps('plain', 12)} />);
+  const delay = await screen.findByRole('slider', { name: /delay/i });
+  expect(delay).toHaveAttribute('aria-valuenow', '12');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(
+    screen.getAllByRole('region', { name: /CS Chorus 2 controls/i }),
+  ).toHaveLength(1);
+
+  view.rerender(<LiveLv2Panel {...makeProps('velvet', 18)} />);
+  expect(await screen.findByRole('slider', { name: /delay/i })).toHaveAttribute(
+    'aria-valuenow',
+    '18',
+  );
+});
+
 it('sends one checked batch to the running node and reports a refused recall without changing the controls', async () => {
   const plugin = (catalog as Lv2Plugin[]).find(
     (p) => p.uri === 'urn:oxidal:plugin:moment#stereo',
