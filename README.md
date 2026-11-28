@@ -52,7 +52,7 @@ playing.
 | macOS and Windows    | Not supported as audio appliances. Their browsers can control Oxidal running on a Linux device.                            |
 
 Hardware support is still being qualified. See the [audio guide](docs/audio.md)
-and [capacity notes](docs/capacity.md) for the current limits.
+and [capacity notes](docs/capacity.md) for Raspberry Pi measurements.
 
 ## Presets and library
 
@@ -77,9 +77,9 @@ tails continue.
 
 Nine more Extreme rigs cover full-size captured drive chains, clean and funk
 multi-amp setups, classic and modern gain, progressive and ambient work,
-guitar-plus-bass splitting and pitched arrangements. These are intentionally
-large 256-frame rigs; the Library marks them **Too heavy** at smaller buffers
-instead of trying to run them unsafely. See the
+guitar-plus-bass splitting and pitched arrangements. The Library shows
+Raspberry Pi 5 guidance but does not impose a NAM count or block playback;
+larger Linux systems can use their available CPU. See the
 [Extreme collection](docs/factory-collection.md#extreme-rigs).
 
 ## TONE3000 engine, browser and imports

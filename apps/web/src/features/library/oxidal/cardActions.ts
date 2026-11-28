@@ -103,8 +103,6 @@ export function cardLine(
       return `Needs ${state.missing.length} ${state.missing.length === 1 ? 'tone' : 'tones'} from your TONE3000 account.`;
     case 'pack':
       return `Needs: ${state.packs.map(unit.packName).join(' · ')}`;
-    case 'heavy':
-      return `${state.count} captures; your stream fits ${state.limit}.`;
     case 'unavailable':
       return state.plugins.every((name) => name.startsWith('Oxidal '))
         ? `Needs ${state.plugins.join(', ')}, which comes with a newer Oxidal system. Update this unit to play it.`

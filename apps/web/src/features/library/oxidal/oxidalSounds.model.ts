@@ -291,20 +291,11 @@ export type CardState =
   | { kind: 'tone'; missing: MissingTone[] }
   | { kind: 'signed-out'; missing: MissingTone[] }
   | { kind: 'pack'; packs: string[] }
-  | { kind: 'heavy'; count: number; limit: number; fitsAt: number | null }
   | { kind: 'unavailable'; plugins: string[] };
 
 /** The one state a card is in; its primary action follows from it. */
 export function cardState(item: SoundItem, facts: UnitFacts): CardState {
   if (!facts.ready) return { kind: 'loading' };
-  const count = captureCount(item);
-  if (facts.frames && count > captureLimit(item.meta.engine, facts.frames))
-    return {
-      kind: 'heavy',
-      count,
-      limit: captureLimit(item.meta.engine, facts.frames),
-      fitsAt: bufferThatFits(item.meta.engine, count),
-    };
   if (item.built) return { kind: 'ready' };
   const packs = missingPacks(item, facts);
   if (packs.length) return { kind: 'pack', packs };
@@ -327,6 +318,38 @@ const needsAttention = (state: CardState) =>
 /** @see docs/factory-collection.md */
 export const isPlayable = (state: CardState) =>
   state.kind === 'ready' || state.kind === 'build';
+
+export type LoadAdvisory = {
+  count: number;
+  frames: number;
+  piGuide: number;
+  suggestedFrames: number | null;
+};
+
+/** Raspberry Pi 5 planning guidance. It never blocks download, build or play;
+ * other Linux machines can have much more CPU headroom. */
+export function loadAdvisory(
+  item: SoundItem,
+  facts: Pick<UnitFacts, 'frames'>,
+): LoadAdvisory | null {
+  if (!facts.frames) return null;
+  const count = captureCount(item);
+  const piGuide = captureLimit(item.meta.engine, facts.frames);
+  if (count <= piGuide) return null;
+  return {
+    count,
+    frames: facts.frames,
+    piGuide,
+    suggestedFrames: bufferThatFits(item.meta.engine, count),
+  };
+}
+
+export function loadAdvisoryLine(advisory: LoadAdvisory): string {
+  const suggestion = advisory.suggestedFrames
+    ? ` Pi 5 starting point: ${advisory.suggestedFrames} frames.`
+    : ' This is beyond the measured Pi 5 range.';
+  return `${advisory.count} captures is above the Raspberry Pi 5 guidance of ${advisory.piGuide} at ${advisory.frames} frames.${suggestion} Play is allowed; watch DSP and xruns.`;
+}
 
 export type Filters = {
   query: string;
@@ -447,7 +470,7 @@ export function loadEstimate(item: SoundItem, frames: number | null): string {
   const count = captureCount(item);
   if (count > 0) {
     const at = frames ?? CAPTURE_BUDGET.frames;
-    return `${count} ${count === 1 ? 'capture' : 'captures'}; a ${at}-frame stream carries ${captureLimit(item.meta.engine, at)}`;
+    return `${count} ${count === 1 ? 'capture' : 'captures'} · Raspberry Pi 5 guidance at ${at} frames: ${captureLimit(item.meta.engine, at)}`;
   }
   return `about ${Math.max(1, Math.round(item.meta.blockCount * LV2_BLOCK_LOAD_PERCENT))} % of a buffer`;
 }

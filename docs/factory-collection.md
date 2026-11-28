@@ -17,19 +17,20 @@ flowchart LR
 
 ## Card states
 
-| State          | Primary action      | Meaning                                                            |
-| -------------- | ------------------- | ------------------------------------------------------------------ |
-| Ready          | Play                | Everything it needs is installed. The card lists its scenes.       |
-| Tones needed   | Get tones           | Needs tones from your TONE3000 account.                            |
-| Sign-in needed | Sign in to TONE3000 | Tones are needed and no account is connected.                      |
-| Packs needed   | Install pack        | Needs an [effect pack](device-service.md#effect-packs).            |
-| Too heavy      | none                | More captures than the audio stream carries at the current buffer. |
-| Not available  | none                | This unit does not have a plugin the sound uses.                   |
+| State          | Primary action      | Meaning                                                  |
+| -------------- | ------------------- | -------------------------------------------------------- |
+| Ready          | Play                | Everything it needs is installed. The card lists scenes. |
+| Tones needed   | Get tones           | Needs tones from your TONE3000 account.                  |
+| Sign-in needed | Sign in to TONE3000 | Tones are needed and no account is connected.            |
+| Packs needed   | Install pack        | Needs an [effect pack](device-service.md#effect-packs).  |
+| Not available  | none                | This unit does not have a required plugin.               |
 
 - **Install pack** is disabled, with the reason, while Protect is on or audio is running.
 - When **Install pack** or **Get tones** finishes, every sound that install completed is saved and its level matched (silently, a few seconds per scene).
 - A sound that already had everything is saved the first time you play it and starts at once; match its level later with **Even out** in Levels.
-- **Capture budget** (measured on a Pi 5): at 96 frames, four A2 Lite or three A2 Full instances, in proportion to the buffer. The LV2 load in Details (about 1.5 % of a buffer per block) is a planning figure. See [capacity](capacity.md).
+- **Pi load guidance:** measured Raspberry Pi 5 figures appear as warnings,
+  not limits. Oxidal never hides Get tones or Play because of NAM count. Watch
+  DSP and xruns on the target system. See [capacity](capacity.md).
 
 ## Recipe metadata
 
@@ -56,9 +57,10 @@ flowchart LR
 ## Extreme rigs
 
 Extreme rigs keep a large parallel NAM-and-LV2 graph prepared for all eight
-scenes. Every rig exceeds the conservative 128-frame capture budget and fits
-the 256-frame planning budget. Actual live use still requires the device load
-check and listening test.
+scenes. They deliberately exceed conservative Raspberry Pi guidance at smaller
+buffers. This is advisory only: Oxidal does not impose a NAM count, and other
+Linux systems may have far more CPU. Check DSP, xruns and the sound on the
+target machine.
 
 | ID     | Name                | Size    | NAM | Parallel voices | Main use                                      |
 | ------ | ------------------- | ------- | --- | --------------- | --------------------------------------------- |

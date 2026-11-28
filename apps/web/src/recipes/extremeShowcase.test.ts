@@ -71,7 +71,7 @@ describe('Extreme showcase recipes', () => {
     ).toHaveLength(5);
   });
 
-  it('makes every rig a large 256-frame parallel graph', () => {
+  it('makes every rig a large parallel graph with Pi load guidance', () => {
     for (const recipe of extremeShowcaseRecipes) {
       const count = namInstances(recipe);
       expect(validateFactoryMetadata(recipe), recipe.name).toEqual([]);
@@ -81,9 +81,6 @@ describe('Extreme showcase recipes', () => {
       expect(count, recipe.name).toBeGreaterThanOrEqual(5);
       expect(count, recipe.name).toBeGreaterThan(
         captureLimit(recipe.engine, 128),
-      );
-      expect(count, recipe.name).toBeLessThanOrEqual(
-        captureLimit(recipe.engine, 256),
       );
       expect(
         factoryPluginNames(recipe).length,

@@ -520,20 +520,36 @@ it('with Protect on, Install pack is disabled and says why', async () => {
   expect(changeEffectPack).not.toHaveBeenCalled();
 });
 
-it('Too heavy shows the reason and the buffer that fits, with no Play or Build', async () => {
+it('Pi load guidance does not hide Get tones needed to prepare the sound', async () => {
   vi.mocked(rigAudioState).mockResolvedValue({
     configured: { stream: { input: { period_frames: 16 } } },
     phase: 'running',
   } as never);
   const { card } = await openBrown();
-  expect(card).toHaveAttribute('data-state', 'heavy');
+  expect(card).toHaveAttribute('data-state', 'tone');
   expect(
-    within(card).getByText(/captures?; your stream fits 0\./),
+    within(card).getByRole('button', { name: `Get tones: ${BROWN}` }),
   ).toBeVisible();
-  expect(within(card).getByText(/Fits at a \d+-frame buffer/)).toBeVisible();
+  expect(within(card).queryByRole('button', { name: /Play|Build/ })).toBeNull();
+});
+
+it('Pi load guidance warns but keeps Play available after the tone is installed', async () => {
+  vi.mocked(voiceCaptures).mockResolvedValue({
+    captures: [{ tone_id: 65578, model_id: 418470, source }],
+    downloaded: [],
+  });
+  vi.mocked(rigAudioState).mockResolvedValue({
+    configured: { stream: { input: { period_frames: 16 } } },
+    phase: 'running',
+  } as never);
+  const { card } = await openBrown();
+  expect(card).toHaveAttribute('data-state', 'build');
   expect(
-    within(card).queryByRole('button', { name: /Play|Build|Get tones/ }),
-  ).toBeNull();
+    within(card).getByText(/above the Raspberry Pi 5 guidance/),
+  ).toBeVisible();
+  expect(
+    within(card).getByRole('button', { name: `Play: ${BROWN}` }),
+  ).toBeEnabled();
   expect(
     within(card).getByRole('button', { name: `Details: ${BROWN}` }),
   ).toBeVisible();

@@ -22,6 +22,8 @@ import {
   chainNames,
   complexityLabel,
   engineLabel,
+  loadAdvisory,
+  loadAdvisoryLine,
   loadEstimate,
   roleLabel,
   sceneGuide,
@@ -56,6 +58,7 @@ export function SoundDetails({
     () => document.activeElement as HTMLElement | null,
   );
   const primary = primaryFor(item, state, unit, handlers);
+  const advisory = loadAdvisory(item, unit.facts);
   const copyable = state.kind === 'ready' || state.kind === 'build';
   const needs =
     state.kind === 'ready' || state.kind === 'build'
@@ -204,9 +207,7 @@ export function SoundDetails({
         <dt>Load</dt>
         <dd>{loadEstimate(item, unit.facts.frames)}</dd>
       </dl>
-      {state.kind === 'heavy' && (
-        <p role="status">Play is not offered: {cardLine(item, state, unit)}</p>
-      )}
+      {advisory && <p role="status">{loadAdvisoryLine(advisory)}</p>}
       {!copyable && state.kind !== 'loading' && (
         <Caption>
           Install what it needs first; then it can join the set list or be

@@ -10,6 +10,7 @@ import {
   cardState,
   filterItems,
   groupItems,
+  loadAdvisory,
   missingTones,
   noFilters,
   sceneLine,
@@ -66,19 +67,34 @@ describe('capture budget', () => {
     expect(bufferThatFits('tone3000-a2-full', 4)).toBe(128);
     expect(bufferThatFits('tone3000-a2-full', 99)).toBeNull();
   });
-  it('four instances on a stream that fits three is Too heavy with the fitting buffer', () => {
-    const heavy = item({ namInstances: 4 });
-    const state = cardState(heavy, facts());
-    expect(state).toEqual({ kind: 'heavy', count: 4, limit: 3, fitsAt: 128 });
-    const fits = cardState(heavy, facts({ frames: 128 }));
-    expect(fits.kind).not.toBe('heavy');
+  it('warns about Pi guidance without blocking an unbuilt sound', () => {
+    const large = item({ namInstances: 4 });
+    expect(cardState(large, facts()).kind).toBe('build');
+    expect(loadAdvisory(large, facts())).toEqual({
+      count: 4,
+      frames: 96,
+      piGuide: 3,
+      suggestedFrames: 128,
+    });
+    expect(loadAdvisory(large, facts({ frames: 128 }))).toBeNull();
   });
-  it('is Too heavy even when already built, so Play is never offered', () => {
+  it('keeps Play available for a built sound above Pi guidance', () => {
     const built = {
       ...item({ namInstances: 4 }),
       built: { name: 'Test', revision: 'r', scenes: [] },
     };
-    expect(cardState(built, facts()).kind).toBe('heavy');
+    expect(cardState(built, facts()).kind).toBe('ready');
+    expect(loadAdvisory(built, facts())).not.toBeNull();
+  });
+  it('offers missing tones regardless of the Pi guidance', () => {
+    const recipe = allFactoryRecipes.find(
+      (candidate) => candidate.engine === 'tone3000-a2-full',
+    )!;
+    const sound = {
+      ...item({ engine: recipe.engine, namInstances: 1 }),
+      recipe,
+    };
+    expect(cardState(sound, facts({ frames: 16 })).kind).toBe('tone');
   });
 });
 
