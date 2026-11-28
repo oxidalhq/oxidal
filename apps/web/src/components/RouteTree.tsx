@@ -30,8 +30,8 @@ import { pathMix, type RouteAt } from '../rigRoute';
  */
 const LINK = [
   // `route-link`: the theme moves its dashes while the sound flows.
-  'route-link group/gap relative grid min-h-touch w-11 shrink-0 place-items-center',
-  'before:absolute before:inset-x-0 before:top-1/2 before:h-0 before:border-t before:border-dashed before:border-wire',
+  'route-link group/gap relative grid min-h-touch w-20 shrink-0 place-items-center',
+  'before:absolute before:inset-x-0 before:top-1/2 before:h-px before:-translate-y-1/2 before:border-t before:border-dashed before:border-wire',
   'after:absolute after:top-1/2 after:right-0 after:-translate-y-1/2 after:border-y-4 after:border-l-[6px] after:border-y-transparent after:border-l-wire',
   'group-data-[orientation=vertical]/route:min-h-5 group-data-[orientation=vertical]/route:w-13 group-data-[orientation=vertical]/route:has-[button]:min-h-touch',
   'group-data-[orientation=vertical]/route:before:inset-x-auto group-data-[orientation=vertical]/route:before:inset-y-0 group-data-[orientation=vertical]/route:before:h-auto group-data-[orientation=vertical]/route:before:left-1/2 group-data-[orientation=vertical]/route:before:border-t-0 group-data-[orientation=vertical]/route:before:border-l',
@@ -285,7 +285,7 @@ function RowSteps(
         key={`gap-${key}`}
         className={
           last && owner
-            ? `${LINK} min-w-11 flex-1 group-data-[orientation=vertical]/route:flex-none group-data-[orientation=vertical]/route:after:hidden`
+            ? `${LINK} min-w-20 flex-1 group-data-[orientation=vertical]/route:flex-none group-data-[orientation=vertical]/route:after:hidden`
             : LINK
         }
         // A place a dragged block can land, even where nothing can be added.
@@ -366,7 +366,7 @@ function RowSteps(
               </span>
               <div
                 data-line
-                className="flex min-w-max shrink-0 items-center group-data-[orientation=vertical]/route:w-full group-data-[orientation=vertical]/route:min-w-0 group-data-[orientation=vertical]/route:flex-col group-data-[orientation=vertical]/route:items-stretch"
+                className="flex w-full min-w-max shrink-0 items-center group-data-[orientation=vertical]/route:min-w-0 group-data-[orientation=vertical]/route:flex-col group-data-[orientation=vertical]/route:items-stretch"
               >
                 {branch.length ? (
                   <RowSteps
@@ -396,7 +396,7 @@ function RowSteps(
                       </span>
                     )}
                     <span
-                      className={`${LINK} min-w-11 flex-1 group-data-[orientation=vertical]/route:flex-none group-data-[orientation=vertical]/route:after:hidden`}
+                      className={`${LINK} min-w-20 flex-1 group-data-[orientation=vertical]/route:flex-none group-data-[orientation=vertical]/route:after:hidden`}
                       aria-hidden="true"
                     />
                   </>

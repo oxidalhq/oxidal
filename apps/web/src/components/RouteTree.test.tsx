@@ -72,6 +72,19 @@ it('puts a + in every allowed gap, naming its place', () => {
   expect(screen.getAllByRole('button', { name: /^Add or split/ })).toHaveLength(
     10,
   );
+  // Every path fills the widest split lane so short paths keep their line to
+  // the join bus. Gaps reserve enough room for the arrow and + target.
+  for (const line of screen
+    .getByRole('group', { name: 'Signal chain' })
+    .querySelectorAll('[data-line]'))
+    expect(line).toHaveClass('w-full');
+  expect(
+    screen
+      .getByRole('button', {
+        name: 'Add or split on path 1 at position 2',
+      })
+      .closest('.route-link'),
+  ).toHaveClass('w-20', 'before:h-px');
   fireEvent.click(
     screen.getByRole('button', {
       name: 'Add or split on path 1 at position 2',
