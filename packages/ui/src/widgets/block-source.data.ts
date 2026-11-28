@@ -64,6 +64,7 @@ export const SOURCES = {
       package: 'calf-plugins',
       website: 'https://calf-studio-gear.org',
       licence: 'LGPL-2.1',
+      copyright: '/api/v1/packs/calf/copyright',
       qualification: 'Passes the ARM64 check; Pi run pending',
     },
   },

@@ -10,7 +10,6 @@ import {
   quickEffectLayout,
 } from '../../lv2PluginPanel';
 import { MomentMemoryNotice } from '../../MomentMemoryNotice';
-import { PluginSourceDetails } from '../../PluginSourceDetails';
 import { NamedSettings } from '../library/NamedSettings';
 import { supportsNamedSettings } from '../library/namedSettingValues';
 import { rigBusy } from './mixedRigViewModel';
@@ -196,7 +195,6 @@ export function LiveLv2Panel({ rig, vm }: RigViewProps) {
           }}
         />
       )}
-      {plugin && <PluginSourceDetails key={plugin.uri} plugin={plugin} />}
       <MomentMemoryNotice uri={selectedPluginUri} />
     </>
   );

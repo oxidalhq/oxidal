@@ -6025,6 +6025,89 @@ async function mockCanvasUnit(
   };
 }
 
+test('tree keeps sparse parallel wires and path labels clear', async ({
+  page,
+  request,
+}, info) => {
+  test.skip(
+    info.project.name !== 'chromium',
+    'The horizontal laptop tree exposes the long parallel connector lanes.',
+  );
+  await useTreeChain(page);
+  const block = (name: string, id: string) => ({
+    ...canvasEffect(name),
+    id,
+  });
+  const route: Route = [
+    {
+      kind: 'split',
+      split: 'sparse-split',
+      merge: 'sparse-merge',
+      gains: [1, 0.8, 0.6, 0.4],
+      branches: [
+        [block('Echo', 'echo-a')],
+        [block('Echo', 'echo-b'), block('Hall', 'hall-b')],
+        [
+          block('Echo', 'echo-c'),
+          block('Hall', 'hall-c'),
+          block('Verb', 'verb-c'),
+        ],
+        [block('Verb', 'verb-d')],
+      ],
+    },
+    block('Hall', 'shared-hall'),
+  ];
+  await mockCanvasUnit(
+    page,
+    request,
+    JSON.parse(
+      buildRoute('canvas', 'Sparse parallel', route, 'prof').manifest_json,
+    ),
+  );
+  await page.goto('/#rig');
+  const rig = page.getByRole('region', { name: 'Sounding mixed rig' });
+  const split = rig.getByRole('group', { name: 'Split · 4 paths' });
+  await expect(split).toBeVisible();
+
+  const lanes = split.locator(':scope > .route-path > [data-line]');
+  await expect(lanes).toHaveCount(4);
+  const laneBoxes = await lanes.evaluateAll((elements) =>
+    elements.map((element) => {
+      const box = element.getBoundingClientRect();
+      return { left: box.left, right: box.right, top: box.top };
+    }),
+  );
+  expect(Math.max(...laneBoxes.map((box) => box.right))).toBeCloseTo(
+    Math.min(...laneBoxes.map((box) => box.right)),
+    0,
+  );
+
+  const joins = split.locator(
+    ':scope > .route-path > [data-line] > .route-link:last-child',
+  );
+  await expect(joins).toHaveCount(4);
+  const joinRights = await joins.evaluateAll((elements) =>
+    elements.map((element) => element.getBoundingClientRect().right),
+  );
+  expect(Math.max(...joinRights)).toBeCloseTo(Math.min(...joinRights), 0);
+
+  const labels = split.locator(':scope > .route-path > [data-path-label]');
+  const labelBoxes = await labels.evaluateAll((elements) =>
+    elements.map((element) => {
+      const box = element.getBoundingClientRect();
+      return { left: box.left, bottom: box.bottom };
+    }),
+  );
+  labelBoxes.forEach((label, index) => {
+    expect(label.left).toBeGreaterThan(laneBoxes[index]!.left);
+    expect(laneBoxes[index]!.top - label.bottom).toBeGreaterThan(2);
+  });
+  await page.screenshot({
+    path: info.outputPath('tree-sparse-parallel-wires.png'),
+    fullPage: true,
+  });
+});
+
 test('rig controls add a searched effect after the native chain', async ({
   page,
   request,

@@ -285,6 +285,81 @@ export function SourceLine({
 }
 
 /**
+ * Technical source facts for the selected block's identity column. The full
+ * source card remains useful in Library; the rig keeps these facts beside the
+ * block instead of repeating its picture and name below every control.
+ */
+export function SourceFacts({
+  source,
+  className,
+}: {
+  source: BlockSource;
+  className?: string;
+}) {
+  if (source.kind !== 'lv2' && source.kind !== 'oxidal') return null;
+  return (
+    <div
+      data-slot="source-facts"
+      className={cn('grid gap-1.5 border-t border-border pt-2', className)}
+    >
+      <dl className="m-0 grid divide-y divide-border border-y border-border">
+        {source.kind === 'lv2' ? (
+          <>
+            <CompactFact label="Pack">
+              {source.pack.name}
+              {source.pack.version ? ` ${source.pack.version}` : ''}
+              {source.pack.package ? ` · ${source.pack.package}` : ''}
+            </CompactFact>
+            {source.pack.licence && (
+              <CompactFact label="Licence">{source.pack.licence}</CompactFact>
+            )}
+            {source.pack.qualification && (
+              <CompactFact label="Tested">
+                {source.pack.qualification}
+              </CompactFact>
+            )}
+            {source.uri && (
+              <CompactFact label="Plugin">
+                <code className="block truncate text-xs" title={source.uri}>
+                  {source.uri}
+                </code>
+              </CompactFact>
+            )}
+          </>
+        ) : (
+          <>
+            <CompactFact label="Code">
+              <code className="text-xs">{source.crate}</code> · Rust
+            </CompactFact>
+            <CompactFact label="Licence">{source.licence}</CompactFact>
+          </>
+        )}
+      </dl>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+        {source.kind === 'lv2' && source.pack.copyright && (
+          <Out
+            href={
+              /^\/api\/v1\/packs\/[a-z0-9-]+\/copyright$/.test(
+                source.pack.copyright,
+              )
+                ? source.pack.copyright
+                : undefined
+            }
+          >
+            Licence and copyright <ArrowSquareOut aria-hidden="true" />
+          </Out>
+        )}
+        {source.kind === 'oxidal' && source.references && (
+          <Out href={safeLink(source.referencesUrl)}>
+            <BookOpen aria-hidden="true" /> REFERENCES.md
+          </Out>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
  * The picture of what a block is: a TONE3000 tone's own picture (the device
  * fetches it once and keeps it, so it shows offline), Oxidal's mark for our
  * own effects, or the block's glyph. A picture that fails falls back to the
@@ -441,6 +516,21 @@ function Fact({
   return (
     <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2 py-1 text-sm">
       <dt className="small-caps text-xs text-muted-foreground">{label}</dt>
+      <dd className="m-0 min-w-0 break-words">{children}</dd>
+    </div>
+  );
+}
+
+function CompactFact({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="grid grid-cols-[3.75rem_minmax(0,1fr)] gap-2 py-1 text-xs">
+      <dt className="small-caps text-2xs text-muted-foreground">{label}</dt>
       <dd className="m-0 min-w-0 break-words">{children}</dd>
     </div>
   );

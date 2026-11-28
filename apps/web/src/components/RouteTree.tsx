@@ -347,7 +347,7 @@ function RowSteps(
           return (
             <div
               key={`${step.split}-${path}`}
-              className="route-path grid min-w-0 gap-0.5 data-dim:opacity-60"
+              className="route-path grid w-full min-w-0 gap-2 py-1 group-data-[orientation=vertical]/route:gap-0.5 group-data-[orientation=vertical]/route:py-0 data-dim:opacity-60"
               role="group"
               aria-label={
                 scene
@@ -357,7 +357,10 @@ function RowSteps(
               data-dim={(scene && !sounding) || undefined}
             >
               {/* The chain map's path label: a small rounded tag. */}
-              <span className="shadow-sm w-fit max-w-full rounded-full border border-border bg-card px-2 py-0.5 text-[11px] whitespace-nowrap group-data-[orientation=vertical]/route:wrap-anywhere group-data-[orientation=vertical]/route:whitespace-normal">
+              <span
+                data-path-label
+                className="shadow-sm ml-3 w-fit max-w-full rounded-full border border-border bg-card px-2 py-0.5 text-[11px] whitespace-nowrap group-data-[orientation=vertical]/route:ml-0 group-data-[orientation=vertical]/route:wrap-anywhere group-data-[orientation=vertical]/route:whitespace-normal"
+              >
                 {scene
                   ? `${path + 1} ${scene.names[path] ?? ''}${sounding ? ' · Sounding' : ''}`
                   : props.plain
@@ -366,7 +369,7 @@ function RowSteps(
               </span>
               <div
                 data-line
-                className="flex w-full min-w-max shrink-0 items-center group-data-[orientation=vertical]/route:min-w-0 group-data-[orientation=vertical]/route:flex-col group-data-[orientation=vertical]/route:items-stretch"
+                className="flex min-w-max items-center justify-self-stretch group-data-[orientation=vertical]/route:min-w-0 group-data-[orientation=vertical]/route:flex-col group-data-[orientation=vertical]/route:items-stretch"
               >
                 {branch.length ? (
                   <RowSteps
@@ -438,7 +441,7 @@ function SplitFrame({
   return (
     <div
       ref={frame}
-      className="relative grid shrink-0 gap-2 py-1 group-data-[orientation=vertical]/route:min-w-0 group-data-[orientation=vertical]/route:border-l group-data-[orientation=vertical]/route:border-dashed group-data-[orientation=vertical]/route:border-wire group-data-[orientation=vertical]/route:pl-3"
+      className="relative grid shrink-0 gap-3 py-2 group-data-[orientation=vertical]/route:min-w-0 group-data-[orientation=vertical]/route:gap-2 group-data-[orientation=vertical]/route:border-l group-data-[orientation=vertical]/route:border-dashed group-data-[orientation=vertical]/route:border-wire group-data-[orientation=vertical]/route:py-1 group-data-[orientation=vertical]/route:pl-3"
       role="group"
       aria-label={label}
     >

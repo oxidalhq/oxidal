@@ -14,7 +14,12 @@ import { Caption, Eyebrow, Label, Title } from '../components/ui/text';
 import type { GlyphKey } from '../lib/block-glyphs';
 import { cn } from '../lib/cn';
 import { BlockDock } from './block-dock';
-import { type BlockSource, SourceLine, SourcePicture } from './block-source';
+import {
+  type BlockSource,
+  SourceFacts,
+  SourceLine,
+  SourcePicture,
+} from './block-source';
 
 export function SelectedBlockPanel({
   title,
@@ -184,6 +189,7 @@ export function SelectedBlockPanel({
               {source && <SourceLine source={source} />}
             </div>
           </div>
+          {source && <SourceFacts source={source} />}
         </div>
         {beforeBypass}
         <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-1.5">

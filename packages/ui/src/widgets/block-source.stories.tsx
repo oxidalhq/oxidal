@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
-import { type BlockSource, SourceCard, SourceLine } from './block-source';
+import {
+  type BlockSource,
+  SourceCard,
+  SourceFacts,
+  SourceLine,
+} from './block-source';
 import { SOURCES } from './block-source.data';
 
 /**
@@ -36,6 +41,25 @@ export const Lines: StoryObj = {
       ))}
     </ul>
   ),
+};
+
+/** Technical facts used in the selected block's top-left identity column. */
+export const Facts: StoryObj = {
+  name: 'Facts beside selected block',
+  render: () => (
+    <div className="grid max-w-sm gap-4">
+      <SourceFacts source={SOURCES.gate} />
+      <SourceFacts source={SOURCES.bloom} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Calf 0.90.3 · calf-plugins')).toBeVisible();
+    await expect(canvas.getByText('oxidal-bloom')).toBeVisible();
+    await expect(
+      canvas.getByRole('link', { name: /Licence and copyright/ }),
+    ).toHaveAttribute('href', '/api/v1/packs/calf/copyright');
+  },
 };
 
 /** The full card for each kind of source. */

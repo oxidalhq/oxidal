@@ -77,7 +77,15 @@ it('puts a + in every allowed gap, naming its place', () => {
   for (const line of screen
     .getByRole('group', { name: 'Signal chain' })
     .querySelectorAll('[data-line]'))
-    expect(line).toHaveClass('w-full');
+    expect(line).toHaveClass('justify-self-stretch');
+  for (const path of screen
+    .getByRole('group', { name: 'Signal chain' })
+    .querySelectorAll('.route-path'))
+    expect(path).toHaveClass('w-full', 'gap-2', 'py-1');
+  for (const label of screen
+    .getByRole('group', { name: 'Signal chain' })
+    .querySelectorAll('[data-path-label]'))
+    expect(label).toHaveClass('ml-3');
   expect(
     screen
       .getByRole('button', {
