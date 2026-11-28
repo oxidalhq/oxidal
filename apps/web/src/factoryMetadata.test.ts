@@ -29,7 +29,9 @@ describe('recipe metadata', () => {
       if (derived === 'tone3000-a2-lite')
         expect(recipe.engine).toMatch(/^tone3000-a2-(lite|full)$/);
       else if (derived === 'hybrid')
-        expect(recipe.engine).toMatch(/^(hybrid|tone3000-a2-(lite|full))$/);
+        expect(recipe.engine).toMatch(
+          /^(hybrid|hybrid-a2-(lite|full)|tone3000-a2-(lite|full))$/,
+        );
       else expect(recipe.engine).toBe(derived);
       expect(recipe.engine === 'lv2').toBe(factoryRoles(recipe).length === 0);
     }
@@ -46,9 +48,14 @@ describe('recipe metadata', () => {
     expect(count('tone3000-a2-lite')).toBeGreaterThanOrEqual(12);
     expect(count('tone3000-a2-full')).toBeGreaterThanOrEqual(8);
     expect(count('hybrid')).toBeGreaterThanOrEqual(16);
+    expect(count('hybrid-a2-lite')).toBe(5);
+    expect(count('hybrid-a2-full')).toBe(5);
     expect(
       allFactoryRecipes.filter((r) => r.complexity === 'complex').length,
     ).toBeGreaterThanOrEqual(10);
+    expect(
+      allFactoryRecipes.filter((r) => r.complexity === 'extreme'),
+    ).toHaveLength(10);
   });
 
   it('keeps technique tags out of genres and never names a style in a genre by accident', () => {
@@ -89,6 +96,9 @@ describe('recipe metadata', () => {
     expect(
       validateFactoryMetadata({ ...base, complexity: 'epic' as never }),
     ).toContain('Unknown complexity');
+    expect(
+      validateFactoryMetadata({ ...base, complexity: 'extreme' }),
+    ).toContain('Extreme needs an explicit Hybrid A2 size');
     const lv2 = allFactoryRecipes.find((r) => r.engine === 'lv2')!;
     expect(
       validateFactoryMetadata({ ...lv2, engine: 'tone3000-a2-lite' }),

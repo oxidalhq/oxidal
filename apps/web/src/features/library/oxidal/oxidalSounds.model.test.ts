@@ -59,6 +59,8 @@ describe('capture budget', () => {
     expect(captureLimit('tone3000-a2-lite', CAPTURE_BUDGET.frames)).toBe(4);
     expect(captureLimit('tone3000-a2-full', CAPTURE_BUDGET.frames)).toBe(3);
     expect(captureLimit('hybrid', 96)).toBe(4);
+    expect(captureLimit('hybrid-a2-lite', 96)).toBe(4);
+    expect(captureLimit('hybrid-a2-full', 96)).toBe(3);
   });
   it('names the smallest buffer that carries a heavy sound', () => {
     expect(bufferThatFits('tone3000-a2-full', 4)).toBe(128);
@@ -121,6 +123,14 @@ describe('filters, groups and summary', () => {
       { genres: ['Hard rock'], engine: 'hybrid', complexity: 'layered' },
       'Brown',
     ),
+    item(
+      {
+        genres: ['Progressive'],
+        engine: 'hybrid-a2-lite',
+        complexity: 'extreme',
+      },
+      'All-Night Atlas',
+    ),
   ];
   it('filters by genre, engine, complexity and search together', () => {
     expect(filterItems(items, { ...noFilters, genre: 'Funk' })).toHaveLength(1);
@@ -128,6 +138,9 @@ describe('filters, groups and summary', () => {
     expect(
       filterItems(items, { ...noFilters, complexity: 'complex' })[0]!.name,
     ).toBe('Slow Weather');
+    expect(
+      filterItems(items, { ...noFilters, complexity: 'extreme' })[0]!.name,
+    ).toBe('All-Night Atlas');
     expect(
       filterItems(items, { ...noFilters, query: 'post-rock' }),
     ).toHaveLength(1);
@@ -139,11 +152,13 @@ describe('filters, groups and summary', () => {
     expect(groupItems(items, 'genre').map((g) => g.label)).toEqual([
       'Funk',
       'Hard rock',
+      'Progressive',
       'Ambient',
     ]);
     expect(groupItems(items, 'engine').map((g) => g.label)).toEqual([
       'LV2 only',
       'Hybrid',
+      'Hybrid · A2 Lite',
     ]);
   });
   it('writes the summary line', () => {

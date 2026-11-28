@@ -28,8 +28,13 @@ import { type BlockSource, SourceLine } from '../widgets/block-source';
 import type { BlockKind } from '../widgets/chain';
 
 export type SoundEngine =
-  'lv2' | 'tone3000-a2-lite' | 'tone3000-a2-full' | 'hybrid';
-export type SoundComplexity = 'simple' | 'layered' | 'complex';
+  | 'lv2'
+  | 'tone3000-a2-lite'
+  | 'tone3000-a2-full'
+  | 'hybrid'
+  | 'hybrid-a2-lite'
+  | 'hybrid-a2-full';
+export type SoundComplexity = 'simple' | 'layered' | 'complex' | 'extreme';
 export type SoundReadiness =
   | { state: 'checking' }
   | { state: 'ready' }
@@ -73,11 +78,14 @@ const ENGINE: Record<SoundEngine, string> = {
   'tone3000-a2-lite': 'TONE3000 · A2 Lite',
   'tone3000-a2-full': 'TONE3000 · A2 Full',
   hybrid: 'Hybrid',
+  'hybrid-a2-lite': 'Hybrid · A2 Lite',
+  'hybrid-a2-full': 'Hybrid · A2 Full',
 };
 const COMPLEXITY: Record<SoundComplexity, string> = {
   simple: 'Simple',
   layered: 'Layered',
   complex: 'Complex',
+  extreme: 'Extreme',
 };
 
 const KIND_VAR: Record<BlockKind, string> = {

@@ -1,4 +1,5 @@
 import { type FactoryRecipe, factoryRecipes } from './factoryRecipes.ts';
+import { extremeShowcaseRecipes } from './recipes/extremeShowcase.ts';
 import { hybridShowcaseRecipes } from './recipes/hybridShowcase.ts';
 import { lv2ShowcaseRecipes } from './recipes/lv2Showcase.ts';
 import { oxidalEffectsShowcaseRecipes } from './recipes/oxidalEffectsShowcase.ts';
@@ -31,6 +32,7 @@ export const allFactoryRecipes: FactoryRecipe[] = [
   ...lv2ShowcaseRecipes,
   ...tone3000ShowcaseRecipes,
   ...hybridShowcaseRecipes,
+  ...extremeShowcaseRecipes,
   ...oxidalEffectsShowcaseRecipes,
   ...factoryRecipes.filter((recipe) => !retiredRecipeIds.has(recipe.id)),
   ...songbookRecipes,

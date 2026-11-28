@@ -57,7 +57,7 @@ and [capacity notes](docs/capacity.md) for the current limits.
 
 | Area             | What Oxidal supports                                                                                                                                      |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Oxidal sounds    | 185 read-only rigs with serial, parallel or scene-based routing. Each sound names the tones and optional effect packs it needs.                           |
+| Oxidal sounds    | 195 read-only rigs with serial, parallel or scene-based routing. The Extreme filter finds the largest parallel NAM-and-LV2 rigs.                          |
 | Mine             | Editable personal presets containing NAM tones, LV2 effects, scenes, MIDI assignments and named versions.                                                 |
 | TONE3000 presets | Compatible `.t3kpreset` files are checked, imported and kept in their native format. Editing creates an Oxidal-owned copy.                                |
 | Set list         | Ordered and repeated preset entries with independent scene, backing-track, stem-mix and chord-sheet links.                                                |
@@ -65,6 +65,21 @@ and [capacity notes](docs/capacity.md) for the current limits.
 
 See [Library](docs/library.md), [Oxidal sounds](docs/factory-collection.md) and
 the [preset format](docs/presets/format.md).
+
+### Extreme rigs
+
+**All-Night Atlas** is the flagship showband rig: ten A2 Lite NAM instances
+form eight parallel voices, with scenes for Studio Clean, Funk, Chime, Edge,
+Classic Rock, Modern Rock, Lead and Big Finish. It keeps the complete graph
+prepared so a scene can change the NAM blend while the shared Echo and Bloom
+tails continue.
+
+Nine more Extreme rigs cover full-size captured drive chains, clean and funk
+multi-amp setups, classic and modern gain, progressive and ambient work,
+guitar-plus-bass splitting and pitched arrangements. These are intentionally
+large 256-frame rigs; the Library marks them **Too heavy** at smaller buffers
+instead of trying to run them unsafely. See the
+[Extreme collection](docs/factory-collection.md#extreme-rigs).
 
 ## TONE3000 engine, browser and imports
 

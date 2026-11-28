@@ -51,6 +51,7 @@ export const complexityLabels = {
   simple: 'Simple',
   layered: 'Layered',
   complex: 'Complex',
+  extreme: 'Extreme',
 } as const;
 
 /** What filters and cards read, from a recipe or from a built preset. */
@@ -167,7 +168,9 @@ function captureCount(item: SoundItem): number {
 /** Captures one stream carries; A2 Full models are heavier than Lite. */
 export function captureLimit(engine: string, frames: number): number {
   const base =
-    engine === 'tone3000-a2-full' ? CAPTURE_BUDGET.full : CAPTURE_BUDGET.lite;
+    engine === 'tone3000-a2-full' || engine === 'hybrid-a2-full'
+      ? CAPTURE_BUDGET.full
+      : CAPTURE_BUDGET.lite;
   return Math.floor((base * frames) / CAPTURE_BUDGET.frames);
 }
 

@@ -1,6 +1,6 @@
 # Oxidal sounds
 
-The factory collection: 185 finished rigs authored by Oxidal, in **Library → Oxidal sounds**. Each ships its chain, settings, scenes and levels. Oxidal ships no third-party captures, presets or effect packs; a sound names what it needs and installs it in one step. Oxidal's own effects are described in [Oxidal effects](native-effects.md).
+The factory collection: 195 finished rigs authored by Oxidal, in **Library → Oxidal sounds**. Each ships its chain, settings, scenes and levels. Oxidal ships no third-party captures, presets or effect packs; a sound names what it needs and installs it in one step. Oxidal's own effects are described in [Oxidal effects](native-effects.md).
 
 - Read-only examples: **Make my copy** puts an editable copy in **Mine**.
 - Search by name; filter by **Genre**, **Engine** and **Complexity**; group by genre or engine.
@@ -38,18 +38,54 @@ flowchart LR
 | Genres                | One to three from a fixed list of 17.                                                                                                       |
 | Techniques            | Routing and effect techniques, such as parallel routing or Hold.                                                                            |
 | Era                   | Songbook sounds only: 80s, 90s, 2000s or Modern.                                                                                            |
-| Engine                | LV2 only, A2 Lite, A2 Full (TONE3000 tones) or Hybrid.                                                                                      |
-| Complexity            | Simple, Layered or Complex.                                                                                                                 |
+| Engine                | LV2 only, A2 Lite, A2 Full (TONE3000 tones), Hybrid, Hybrid A2 Lite or Hybrid A2 Full.                                                      |
+| Complexity            | Simple, Layered, Complex or Extreme. Extreme identifies the largest parallel NAM-and-LV2 rigs.                                              |
 | Inspiration           | A style and an era. The separate listening guide may name an artist and song as a musical comparison, without claiming an exact recreation. |
 | Performance           | How the scenes are meant to be used live.                                                                                                   |
 | Required packs, tones | Derived from the sound's blocks and voices.                                                                                                 |
 
-| Engine   | Sounds |
-| -------- | ------ |
-| LV2 only | 57     |
-| A2 Lite  | 29     |
-| A2 Full  | 23     |
-| Hybrid   | 76     |
+| Engine           | Sounds |
+| ---------------- | ------ |
+| LV2 only         | 57     |
+| A2 Lite          | 29     |
+| A2 Full          | 23     |
+| Hybrid           | 76     |
+| Hybrid · A2 Lite | 5      |
+| Hybrid · A2 Full | 5      |
+
+## Extreme rigs
+
+Extreme rigs keep a large parallel NAM-and-LV2 graph prepared for all eight
+scenes. Every rig exceeds the conservative 128-frame capture budget and fits
+the 256-frame planning budget. Actual live use still requires the device load
+check and listening test.
+
+| ID     | Name                | Size    | NAM | Parallel voices | Main use                                      |
+| ------ | ------------------- | ------- | --- | --------------- | --------------------------------------------- |
+| EXT-01 | All-Night Atlas     | A2 Lite | 10  | 8               | One showband rig from clean and funk to lead  |
+| EXT-02 | Four-Circuit Studio | A2 Full | 8   | 4               | Four captured pedal-and-amp circuits          |
+| EXT-03 | Clean Constellation | A2 Lite | 8   | 8               | Clean, funk, chime and jazz multi-amp blends  |
+| EXT-04 | Classic Gain Board  | A2 Full | 8   | 4               | Roots, crunch, hard-rock rhythm and lead      |
+| EXT-05 | Heavy Quadrant      | A2 Lite | 8   | 5               | Clean break and four modern heavy voices      |
+| EXT-06 | Ambient Choir       | A2 Full | 6   | 6               | Clean, swell, held, shimmer and singing paths |
+| EXT-07 | Progressive Array   | A2 Lite | 8   | 5               | Clean, heavy rhythm and octave leads          |
+| EXT-08 | Funk And Soul Grid  | A2 Full | 6   | 6               | Pocket, auto-wah, chime, jazz and disco       |
+| EXT-09 | Dual-Range Stage    | A2 Lite | 9   | 7               | Guitar, pitch-down bass and lead together     |
+| EXT-10 | Octave Orchestra    | A2 Full | 6   | 6               | Direct, octave, fifth, lead and held voices   |
+
+All-Night Atlas is the README showcase. Its ten NAM instances are not ten
+copies of one sound: two paths are complete captured drive-and-amp chains, and
+the other six supply distinct clean, chime, crunch and stack voices. Scenes
+blend complementary paths at controlled power rather than turning every path
+up at once.
+
+The scene layout follows the live-modeler pattern documented by
+[Fractal Audio](https://www.fractalaudio.com/downloads/manuals/axe-fx-3/Axe-Fx-III-Owners-Manual.pdf),
+[Line 6](https://line6.com/data/6/0a00051afda2673ccc1cc8e68/application/pdf/Helix%203.80%20Owner%27s%20Manual%20-%20English%20.pdf)
+and [Neural DSP](https://neuraldsp.com/manual/quad-cortex): keep one graph
+loaded, change several paths and controls together, and use scenes for the
+jobs needed inside a song. Shared Echo and Bloom sit after the NAM mixer so
+their tails are not cut by a scene change.
 
 ## Set lists
 
@@ -82,7 +118,9 @@ One setup per genre:
 | Lo-fi           | Warped Cassette (OX-41)  |
 | Experimental    | Bell Machine (OX-42)     |
 
-- **Limit rigs:** Everything On (OX-LIMIT) fills the A2 Lite capture budget: Sustain and a boost feed four amps side by side, then Motion, Echo and Bloom; eight scenes re-mix the amps and change all four effects. Everything On Full (OX-LIMIT-F) is the same with three amps for A2 Full. Check the load in Details before playing live.
+- **Limit rigs:** Everything On (OX-LIMIT) and Everything On Full
+  (OX-LIMIT-F) are smaller effect stress rigs retained in Complex. Use the ten
+  Extreme rigs for large, performance-focused NAM combinations.
 - **Service rig** (Sunday Morning, OX-25): eight scenes from clean verse, dotted-eighth echo and lead to swell pad, shimmer pad, frozen tail and soft tremolo. Set its echo BPM to the song.
 - **Rhythm and lead rigs** (OX-27, OX-28): a short echo and a room for rhythm; Sustain, a longer echo and a bigger reverb for lead.
 
@@ -335,7 +373,7 @@ Earlier effects recipes and utility rigs.
 
 - [Recipe catalog](../apps/web/src/factoryCatalog.ts)
 - [Oxidal effects sounds](../apps/web/src/recipes/oxidalEffectsShowcase.ts)
-- [LV2 showcase](../apps/web/src/recipes/lv2Showcase.ts), [TONE3000 showcase](../apps/web/src/recipes/tone3000Showcase.ts), [Hybrid showcase](../apps/web/src/recipes/hybridShowcase.ts)
+- [LV2 showcase](../apps/web/src/recipes/lv2Showcase.ts), [TONE3000 showcase](../apps/web/src/recipes/tone3000Showcase.ts), [Hybrid showcase](../apps/web/src/recipes/hybridShowcase.ts), [Extreme showcase](../apps/web/src/recipes/extremeShowcase.ts)
 - [Recipe metadata](../apps/web/src/factoryMetadata.ts)
 - [Appliance image setup](../os/README.md)
 

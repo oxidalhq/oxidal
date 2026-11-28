@@ -39,6 +39,8 @@ const factoryEngines = [
   'tone3000-a2-lite',
   'tone3000-a2-full',
   'hybrid',
+  'hybrid-a2-lite',
+  'hybrid-a2-full',
 ] as const;
 export type FactoryEngine = (typeof factoryEngines)[number];
 /** Display names for the engine tiers; engine ids never appear in text. */
@@ -47,8 +49,15 @@ export const factoryEngineLabels: Record<FactoryEngine, string> = {
   'tone3000-a2-lite': 'TONE3000 · A2 Lite',
   'tone3000-a2-full': 'TONE3000 · A2 Full',
   hybrid: 'Hybrid',
+  'hybrid-a2-lite': 'Hybrid · A2 Lite',
+  'hybrid-a2-full': 'Hybrid · A2 Full',
 };
-const factoryComplexities = ['simple', 'layered', 'complex'] as const;
+const factoryComplexities = [
+  'simple',
+  'layered',
+  'complex',
+  'extreme',
+] as const;
 export type FactoryComplexity = (typeof factoryComplexities)[number];
 
 const packByPrefix: [RegExp, string][] = [
@@ -127,9 +136,15 @@ function factoryRequiredTones(recipe: FactoryRecipe): number[] {
 const factoryBlockCount = (recipe: FactoryRecipe) =>
   recipeEffects(recipe).length;
 
-/** Derived: simultaneous NAM instances (a shared role is loaded once). */
+/** Derived: simultaneous NAM instances. Every capture block is one running
+ * instance; cabinet and room IRs are not NAM. */
 const factoryNamInstances = (recipe: FactoryRecipe) =>
-  factoryRoles(recipe).length;
+  recipeEffects(recipe).filter(
+    (effect) =>
+      'native' in effect &&
+      (factoryVoices as Record<string, { kind?: string }>)[effect.native]
+        ?.kind !== 'ir',
+  ).length;
 
 /** Engine family implied by a recipe's blocks. A2 Lite versus Full is
  * authored on the recipe (voices list both sizes), so a capture-only recipe
@@ -196,13 +211,36 @@ export function validateFactoryMetadata(recipe: FactoryRecipe): string[] {
     problems.push('Invalid techniques');
   if (!(factoryComplexities as readonly string[]).includes(recipe.complexity))
     problems.push('Unknown complexity');
+  if (
+    recipe.complexity === 'extreme' &&
+    recipe.engine !== 'hybrid-a2-lite' &&
+    recipe.engine !== 'hybrid-a2-full'
+  )
+    problems.push('Extreme needs an explicit Hybrid A2 size');
+  if (
+    recipe.complexity === 'extreme' &&
+    (recipe.topology !== 'routed' ||
+      factoryNamInstances(recipe) < 5 ||
+      factoryPluginNames(recipe).length < 5)
+  )
+    problems.push(
+      'Extreme needs parallel routing, at least five NAM instances and five LV2 plugins',
+    );
+  if (
+    recipe.complexity !== 'extreme' &&
+    (recipe.engine === 'hybrid-a2-lite' || recipe.engine === 'hybrid-a2-full')
+  )
+    problems.push('Sized Hybrid engines are reserved for Extreme sounds');
   if (!(factoryEngines as readonly string[]).includes(recipe.engine))
     problems.push('Unknown engine');
   else {
     const namStages = factoryNamInstances(recipe);
     if ((recipe.engine === 'lv2') !== (namStages === 0))
       problems.push('Engine disagrees with the NAM roles');
-    if (recipe.engine === 'hybrid' && factoryPluginNames(recipe).length === 0)
+    if (
+      recipe.engine.startsWith('hybrid') &&
+      factoryPluginNames(recipe).length === 0
+    )
       problems.push('Hybrid needs LV2 blocks');
   }
   if (recipe.inspiration.length > 600) problems.push('Inspiration too long');
