@@ -1,3 +1,4 @@
+import { Info, Stack } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import { Button } from '../components/ui/button';
@@ -32,6 +33,18 @@ import {
 } from './four-captures.fixtures';
 
 const PRESETS = ['Rhythm section', 'Echo lead', 'Parallel amps'] as const;
+const CHOOSER_PRESETS = [
+  ...PRESETS,
+  'Arena Chime',
+  'Bell Clean',
+  'Bell Foundry',
+  'Blue Hour',
+  'Breakup Point',
+  'Glass and Teeth',
+  'Low Gravity',
+  'Night Conveyor',
+  'Rotor Choir',
+] as const;
 
 /**
  * The Rig screen: the rig surface, or the card that says why audio is not
@@ -42,16 +55,20 @@ export function Rig({
   audio = true,
   chainView = 'route',
   className,
+  presetChooserOpen = false,
 }: {
   audio?: boolean;
   chainView?: 'route' | 'map';
   className?: string;
+  /** Opens the long preset list for its Storybook visual contract. */
+  presetChooserOpen?: boolean;
 }) {
   const [muted, setMuted] = useState(false);
   const [protectedPreset, setProtected] = useState(false);
   const [position, setPosition] = useState(0);
-  const [searching, setSearching] = useState(false);
+  const [searching, setSearching] = useState(presetChooserOpen);
   const [query, setQuery] = useState('');
+  const [details, setDetails] = useState('');
   const presetName = PRESETS[position]!;
   const [stomp, saveStomp] = useRemembered<StompAssignment | null>(
     CAPTURE_STOMP_KEY,
@@ -77,23 +94,48 @@ export function Rig({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          {PRESETS.map(
+          {CHOOSER_PRESETS.map(
             (name, i) =>
               name.toLowerCase().includes(query.toLowerCase().trim()) && (
-                <Button
+                <div
                   key={name}
-                  variant="outline"
-                  aria-pressed={i === position}
-                  onClick={() => {
-                    setSearching(false);
-                    setPosition(i);
-                  }}
+                  className="flex min-w-0 items-center gap-2 border-b border-border"
                 >
-                  {name}
-                </Button>
+                  <span
+                    data-slot="preset-thumb"
+                    className="grid size-11 shrink-0 place-items-center rounded-md border border-border text-muted-foreground"
+                    aria-hidden="true"
+                  >
+                    <Stack />
+                  </span>
+                  <Button
+                    variant="ghost"
+                    className="h-auto min-w-0 flex-1 justify-start py-2 text-left"
+                    aria-pressed={i === position}
+                    onClick={() => {
+                      const next = PRESETS.indexOf(
+                        name as (typeof PRESETS)[number],
+                      );
+                      if (next >= 0) setPosition(next);
+                      setSearching(false);
+                    }}
+                  >
+                    {name}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="shrink-0"
+                    aria-label={`Details: ${name}`}
+                    onClick={() => setDetails(name)}
+                  >
+                    <Info aria-hidden="true" />
+                  </Button>
+                </div>
               ),
           )}
-          {!PRESETS.some((name) =>
+          {details && <p role="status">Details for {details}</p>}
+          {!CHOOSER_PRESETS.some((name) =>
             name.toLowerCase().includes(query.toLowerCase().trim()),
           ) && <p>No matching presets.</p>}
         </DialogBody>

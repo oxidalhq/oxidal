@@ -32,7 +32,12 @@ import { artworkPath, presetArtwork } from './api';
 import { CueLinkedMix } from './components/media/SongLinkControls';
 import type { FactoryRecipe } from './factoryRecipes';
 import { LibrarySearch } from './features/library/LibrarySearch';
-import { builtName } from './features/library/oxidal/oxidalSounds.model';
+import {
+  builtName,
+  complexityLabel,
+  engineLabel,
+  sceneGuide,
+} from './features/library/oxidal/oxidalSounds.model';
 import {
   saveReadySound,
   unsavedReadySounds,
@@ -103,6 +108,10 @@ export function RigPresetSelector({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [preview, setPreview] = useState<Choice | null>(null);
+  const [recipePreview, setRecipePreview] = useState<FactoryRecipe | null>(
+    null,
+  );
+  const searchInput = useRef<HTMLInputElement>(null);
   /** Oxidal sounds ready on this unit but not saved yet: saved when chosen. */
   const [unsaved, setUnsaved] = useState<FactoryRecipe[]>([]);
   const [saving, setSaving] = useState<string | null>(null);
@@ -196,6 +205,7 @@ export function RigPresetSelector({
     try {
       const revision = await saveReadySound(recipe);
       setOpen(false);
+      setRecipePreview(null);
       onSelect({
         kind: 'scenes',
         revision,
@@ -499,12 +509,22 @@ export function RigPresetSelector({
           )}
         </PresetDetailsDialog>
       )}
-      {open && !preview && (
+      {recipePreview && (
+        <RecipeDetailsDialog
+          recipe={recipePreview}
+          disabled={disabled || !!saving}
+          saving={saving === recipePreview.id}
+          onCancel={() => setRecipePreview(null)}
+          onPlay={() => void saveAndChoose(recipePreview)}
+        />
+      )}
+      {open && !preview && !recipePreview && (
         <AdjustmentDialog
           title="Choose a preset"
           // Room for each preset's picture, name and contents on a laptop.
           className="sm:max-w-2xl"
           onCancel={() => setOpen(false)}
+          initialFocus={() => searchInput.current}
         >
           <LibrarySearch
             label="Find a preset"
@@ -512,6 +532,7 @@ export function RigPresetSelector({
             placeholder="Find a preset or sound…"
             value={query}
             onChange={setQuery}
+            inputRef={searchInput}
           />
 
           <Tabs
@@ -620,6 +641,7 @@ export function RigPresetSelector({
                         className="min-w-[2ch] shrink-0 text-center font-mono text-sm tabular-nums"
                         aria-hidden="true"
                       />
+                      <PresetThumb recipe={recipe} />
                       <Button
                         variant="ghost"
                         className="grid h-auto min-w-0 flex-1 grid-cols-[minmax(0,1fr)] justify-stretch justify-items-start gap-1 p-2 text-left whitespace-normal [&>span:first-child]:w-full [&>span:first-child]:break-words"
@@ -634,6 +656,16 @@ export function RigPresetSelector({
                             : `${recipe.scenes.length} scenes · saved when chosen`}
                           {found && ' · Oxidal sounds'}
                         </span>
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="shrink-0"
+                        aria-label={`Details: ${builtName(recipe)}`}
+                        title="Details"
+                        onClick={() => setRecipePreview(recipe)}
+                      >
+                        <Info aria-hidden="true" />
                       </Button>
                     </li>
                   ))}
@@ -771,10 +803,16 @@ export function RigPresetSelector({
  * A chooser row's picture: a TONE3000 preset's model pictures as a small
  * mosaic, or for a preset with scenes or paths a glyph of how it is built.
  */
-function PresetThumb({ choice }: { choice: Choice }) {
+function PresetThumb({
+  choice,
+  recipe,
+}: {
+  choice?: Choice;
+  recipe?: FactoryRecipe;
+}) {
   const [art, setArt] = useState<{ src: string; title: string }[]>([]);
-  const toneId = choice.kind === 'tone3000' ? choice.id : null;
-  const owned = choice.kind === 'tone3000' && choice.owned;
+  const toneId = choice?.kind === 'tone3000' ? choice.id : null;
+  const owned = choice?.kind === 'tone3000' && choice.owned;
   useEffect(() => {
     if (!toneId) return;
     const abort = new AbortController();
@@ -792,8 +830,13 @@ function PresetThumb({ choice }: { choice: Choice }) {
     );
     return () => abort.abort();
   }, [toneId, owned]);
-  const Glyph =
-    choice.kind === 'scenes'
+  const Glyph = recipe
+    ? recipe.topology === 'serial'
+      ? ArrowRight
+      : recipe.topology === 'routed'
+        ? ArrowsSplit
+        : Stack
+    : choice?.kind === 'scenes'
       ? choice.topology === 'scenes'
         ? Stack
         : choice.topology === 'parallel'
@@ -802,6 +845,7 @@ function PresetThumb({ choice }: { choice: Choice }) {
       : null;
   return (
     <span
+      data-slot="preset-thumb"
       aria-hidden={!art.length || undefined}
       className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-md border border-border bg-card text-muted-foreground [&_svg]:size-5"
     >
@@ -811,9 +855,52 @@ function PresetThumb({ choice }: { choice: Choice }) {
         <Glyph />
       ) : (
         <span className="font-display text-lg font-semibold">
-          {choice.name.slice(0, 1)}
+          {(choice?.name ?? (recipe ? builtName(recipe) : '')).slice(0, 1)}
         </span>
       )}
     </span>
+  );
+}
+
+/** Details for a ready Oxidal sound that has not been saved on this unit yet. */
+function RecipeDetailsDialog({
+  recipe,
+  disabled,
+  saving,
+  onCancel,
+  onPlay,
+}: {
+  recipe: FactoryRecipe;
+  disabled: boolean;
+  saving: boolean;
+  onCancel: () => void;
+  onPlay: () => void;
+}) {
+  return (
+    <AdjustmentDialog title={builtName(recipe)} onCancel={onCancel}>
+      <div className="grid min-w-0 gap-4 [overflow-wrap:anywhere]">
+        <Caption>
+          {recipe.genres.join(' · ')} · {engineLabel(recipe.engine)} ·{' '}
+          {complexityLabel(recipe.complexity)}
+        </Caption>
+        <p>{recipe.description}</p>
+        <Button disabled={disabled} onClick={onPlay}>
+          {saving ? 'Saving…' : `Save and play ${recipe.name}`}
+        </Button>
+        {recipe.inspiration && <p>{recipe.inspiration}</p>}
+        <section aria-label="How to play it">
+          <h3 className="font-semibold">How to play it</h3>
+          {recipe.performance && <p>{recipe.performance}</p>}
+          <ol className="ml-5 list-decimal">
+            {sceneGuide(recipe).map((scene) => (
+              <li key={scene.name}>
+                <strong>{scene.name}</strong>
+                <span> · {scene.detail}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
+    </AdjustmentDialog>
   );
 }

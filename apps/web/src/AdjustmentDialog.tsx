@@ -23,6 +23,7 @@ export function AdjustmentDialog({
   className = '',
   sideSheet = false,
   returnFocus,
+  initialFocus,
 }: {
   title: string;
   /** One quiet line under the title saying what the dialog is for. */
@@ -34,6 +35,8 @@ export function AdjustmentDialog({
   sideSheet?: boolean;
   /** Where focus goes on close, when not back to what opened the dialog. */
   returnFocus?: () => HTMLElement | null;
+  /** A useful first control, when the dialog should not start on its title. */
+  initialFocus?: () => HTMLElement | null;
 }) {
   const [dialog, setDialog] = useState<HTMLDivElement | null>(null);
   const previous = useRef(document.activeElement as HTMLElement | null);
@@ -94,9 +97,10 @@ export function AdjustmentDialog({
         {...(description ? {} : { 'aria-describedby': undefined })}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
-          (event.currentTarget as HTMLElement | null)
-            ?.querySelector<HTMLElement>('h2')
-            ?.focus({ preventScroll: true });
+          const content = event.currentTarget as HTMLElement | null;
+          (
+            initialFocus?.() ?? content?.querySelector<HTMLElement>('h2')
+          )?.focus({ preventScroll: true });
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();

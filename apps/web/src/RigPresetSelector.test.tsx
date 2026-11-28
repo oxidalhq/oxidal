@@ -577,12 +577,36 @@ it('offers ready Oxidal sounds that are not saved yet, and saves one before play
   });
   await waitFor(() => expect(picker).toBeEnabled());
   fireEvent.click(picker);
+  await waitFor(() =>
+    expect(
+      screen.getByRole('searchbox', { name: 'Find a preset' }),
+    ).toHaveFocus(),
+  );
   await userEvent.click(
     await screen.findByRole('tab', { name: /Oxidal sounds 1/ }),
   );
   const row = screen.getByRole('button', { name: /saved when chosen/ });
   expect(row).toHaveTextContent(recipe.name);
-  fireEvent.click(row);
+  expect(
+    row.closest('li')?.querySelector('[data-slot="preset-thumb"]'),
+  ).toBeInTheDocument();
+  const details = screen.getByRole('button', {
+    name: `Details: Oxidal · ${recipe.name}`,
+  });
+  fireEvent.click(details);
+  expect(
+    screen.queryByRole('dialog', { name: 'Choose a preset' }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByText(recipe.description)).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: `Save and play ${recipe.name}` }),
+  ).toBeEnabled();
+  expect(select).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+  expect(
+    screen.getByRole('dialog', { name: 'Choose a preset' }),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /saved when chosen/ }));
   await waitFor(() =>
     expect(select).toHaveBeenCalledWith(
       expect.objectContaining({

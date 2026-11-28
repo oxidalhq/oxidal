@@ -88,6 +88,27 @@ export const RigDetailedStatus: StoryObj = {
   ),
 };
 
+export const RigPresetChooser: StoryObj = {
+  name: 'Rig · preset chooser · long list',
+  render: () => (
+    <RigScreen>
+      <Rig chainView="map" className="min-h-0 flex-1" presetChooserOpen />
+    </RigScreen>
+  ),
+};
+
+RigPresetChooser.play = async ({ canvasElement }) => {
+  const page = within(canvasElement.ownerDocument.body);
+  const panel = page.getByRole('dialog', { name: 'Choose a preset' });
+  const dialog = within(panel);
+  await expect(
+    panel.querySelectorAll('[data-slot="preset-thumb"]'),
+  ).toHaveLength(12);
+  await expect(
+    dialog.getByRole('button', { name: 'Details: Rotor Choir' }),
+  ).toBeVisible();
+};
+
 export const RigNoAudio: StoryObj = {
   name: 'Rig · audio unavailable',
   render: () => (
