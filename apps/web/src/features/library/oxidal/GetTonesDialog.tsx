@@ -13,7 +13,14 @@ import {
 import { Caption } from '@oxidal/design-system/components/text';
 
 import { AdjustmentDialog } from '../../../AdjustmentDialog';
-import { downloadVoice, tone3000Models, tone3000Tone } from '../../../api';
+import {
+  downloadVoice,
+  type ModelDownloadProgress,
+  modelDownloadProgress,
+  tone3000Models,
+  tone3000Tone,
+  toneImage,
+} from '../../../api';
 import { type FactoryRole, factoryRoles } from '../../../factoryRecipes';
 import { factoryVoices, isFactoryVoice } from '../../../factoryVoices';
 import type { RigNativeSource } from '../../../generated/contract';
@@ -41,6 +48,7 @@ type Info =
       size: string;
       model: number;
       modelName: string;
+      image: boolean;
     }
   | { state: 'removed' }
   | { state: 'error'; message: string; detail: string };
@@ -86,6 +94,7 @@ async function describeTone(
       size: found.size ?? '',
       model: found.id,
       modelName: found.name,
+      image: !!tone.images?.length,
     };
   } catch (cause) {
     if (removedError(cause)) return { state: 'removed' };
@@ -140,6 +149,7 @@ export function GetTonesDialog({
   const [rows, setRows] = useState<Partial<Record<FactoryRole, Row>>>({});
   const [phase, setPhase] = useState<Phase>({ name: 'pick' });
   const [attempt, setAttempt] = useState(0);
+  const [download, setDownload] = useState<ModelDownloadProgress | null>(null);
   const chosen = useRef<Partial<Record<FactoryRole, RigNativeSource>>>({});
   const closed = useRef(false);
   const total = new Set(item.recipe ? factoryRoles(item.recipe) : []).size;
@@ -232,6 +242,34 @@ export function GetTonesDialog({
       infos[keyOf(capture)]?.state === 'removed'
     );
   };
+
+  const activeTone = named.find((tone) => rows[tone.role]?.state === 'working');
+  const activeModel = activeTone ? modelOf(activeTone) : undefined;
+  useEffect(() => {
+    if (!activeTone || activeModel === undefined) {
+      setDownload(null);
+      return;
+    }
+    const controller = new AbortController();
+    const poll = () => {
+      void modelDownloadProgress(controller.signal).then(
+        (next) => {
+          if (
+            next?.tone_id === activeTone.tone &&
+            next.model_id === activeModel
+          )
+            setDownload(next);
+        },
+        () => {},
+      );
+    };
+    poll();
+    const timer = window.setInterval(poll, 250);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [activeModel, activeTone]);
 
   /** Fetch one tone and turn it into a capture. Resolves to whether it worked. */
   async function addOne(tone: MissingTone): Promise<boolean> {
@@ -348,10 +386,20 @@ export function GetTonesDialog({
                   >
                     {capture ? (
                       <>
+                        {info?.state === 'ok' && info.image && (
+                          <img
+                            src={toneImage(capture.tone)}
+                            alt=""
+                            className="size-16 shrink-0 rounded-md border border-border object-cover"
+                          />
+                        )}
                         <div className="grid min-w-0 gap-0.5">
                           <Caption as="span">
                             For: {roleLabel(tone.role)}
                           </Caption>
+                          {row?.state === 'working' && (
+                            <ToneDownloadProgress progress={download} />
+                          )}
                           <span>
                             <ToneLink
                               tone={capture.tone}
@@ -647,5 +695,45 @@ export function GetTonesDialog({
         )}
       </div>
     </AdjustmentDialog>
+  );
+}
+
+function bytes(value: number) {
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KiB`;
+  return `${(value / 1024 / 1024).toFixed(1)} MiB`;
+}
+
+function ToneDownloadProgress({
+  progress,
+}: {
+  progress: ModelDownloadProgress | null;
+}) {
+  const total = progress?.total_bytes;
+  const exact =
+    progress?.phase === 'downloading' &&
+    total !== null &&
+    total !== undefined &&
+    total > 0;
+  const percent = exact
+    ? Math.min(100, Math.round((progress.downloaded_bytes / total) * 100))
+    : null;
+  const label =
+    progress?.phase === 'saving'
+      ? 'Saving capture…'
+      : percent !== null && progress && total
+        ? `${percent}% · ${bytes(progress.downloaded_bytes)} of ${bytes(total)}`
+        : 'Starting download…';
+  return (
+    <span className="grid gap-1" role="status">
+      <progress
+        aria-label="Tone download progress"
+        className="h-1.5 w-full accent-brand"
+        {...(exact && progress?.total_bytes
+          ? { max: progress.total_bytes, value: progress.downloaded_bytes }
+          : {})}
+      />
+      <Caption as="span">{label}</Caption>
+    </span>
   );
 }

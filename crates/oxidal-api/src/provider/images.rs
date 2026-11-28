@@ -30,14 +30,14 @@ fn paths(root: &std::path::Path, id: u64, n: usize) -> (PathBuf, PathBuf) {
         dir.join(format!("{name}.type")),
     )
 }
-fn cached(root: &std::path::Path, id: u64, n: usize) -> Option<(Vec<u8>, String)> {
+pub(crate) fn cached(root: &std::path::Path, id: u64, n: usize) -> Option<(Vec<u8>, String)> {
     let (image, kind) = paths(root, id, n);
     let kind = std::fs::read_to_string(kind).ok()?;
     let bytes = std::fs::read(image).ok()?;
     (TYPES.contains(&kind.as_str()) && !bytes.is_empty() && bytes.len() <= MAX_IMAGE)
         .then_some((bytes, kind))
 }
-fn store(
+pub(crate) fn store(
     root: &std::path::Path,
     id: u64,
     n: usize,

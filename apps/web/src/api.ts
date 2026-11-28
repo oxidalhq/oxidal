@@ -614,6 +614,26 @@ export async function stageTone3000(
   return body;
 }
 
+export type ModelDownloadProgress = Contract['model_download_progress'];
+const modelDownloadProgressValidator = ajv.compile<ModelDownloadProgress>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/ModelDownloadProgress',
+});
+/** Current device-side TONE3000 transfer, polled while a capture is downloading. */
+export async function modelDownloadProgress(
+  signal?: AbortSignal,
+): Promise<ModelDownloadProgress | null> {
+  const response = await fetch('/api/v1/tone3000/download-progress', {
+    signal,
+    cache: 'no-store',
+  });
+  if (response.status === 404 || response.status === 405) return null;
+  const body: unknown = await response.json();
+  if (!response.ok || !modelDownloadProgressValidator(body))
+    throw new Error('Download progress is unavailable');
+  return body;
+}
+
 export type VoiceReady = Contract['voice_ready'];
 const voiceReadyValidator = ajv.compile<VoiceReady>({
   $defs: schema.$defs,

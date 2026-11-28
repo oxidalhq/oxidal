@@ -43,6 +43,10 @@ async fn entitled_download_is_verified_and_recalls_without_account_or_network() 
         )
         .await
         .unwrap();
+    let progress = account.download.borrow().clone();
+    assert_eq!(progress.phase, ModelDownloadPhase::Complete);
+    assert!(progress.downloaded_bytes > 0);
+    assert_eq!(progress.total_bytes, Some(progress.downloaded_bytes));
     server.abort();
     drop(account);
     let (asset, path) = ModelStore::new(cached).read(&staged.id).unwrap();
@@ -195,9 +199,14 @@ async fn empty_download_and_disconnect_during_transfer_leave_no_selectable_asset
         revision: 0,
     };
     assert_eq!(
-        download(&access, &format!("{origin}/api/v1/models/9/download"), 9)
-            .await
-            .unwrap_err(),
+        download(
+            &access,
+            &format!("{origin}/api/v1/models/9/download"),
+            9,
+            |_, _| {},
+        )
+        .await
+        .unwrap_err(),
         "Model download was empty"
     );
     server.abort();

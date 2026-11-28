@@ -169,6 +169,9 @@
     "midi_test": {
       "$ref": "#/$defs/MidiTest"
     },
+    "model_download_progress": {
+      "$ref": "#/$defs/ModelDownloadProgress"
+    },
     "model_page": {
       "$ref": "#/$defs/Page2"
     },
@@ -516,6 +519,7 @@
     "graph_presets",
     "stage_model",
     "staged_model",
+    "model_download_progress",
     "tone_page",
     "model_page",
     "tone_query",
@@ -7881,6 +7885,47 @@
       },
       "additionalProperties": false,
       "required": ["session", "expected_revision", "node", "operation"]
+    },
+    "ModelDownloadPhase": {
+      "type": "string",
+      "enum": [
+        "idle",
+        "preparing",
+        "downloading",
+        "saving",
+        "complete",
+        "failed"
+      ]
+    },
+    "ModelDownloadProgress": {
+      "type": "object",
+      "properties": {
+        "downloaded_bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "model_id": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "phase": {
+          "$ref": "#/$defs/ModelDownloadPhase"
+        },
+        "tone_id": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "total_bytes": {
+          "type": ["integer", "null"],
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["tone_id", "model_id", "phase", "downloaded_bytes"]
     },
     "ModelOperation": {
       "oneOf": [

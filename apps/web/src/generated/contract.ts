@@ -765,6 +765,8 @@ export type ImportPhase =
  */
 export type AssignmentKind = 'scene' | 'branch' | 'parameter';
 export type MidiDirection = 'previous' | 'next';
+export type ModelDownloadPhase =
+  'idle' | 'preparing' | 'downloading' | 'saving' | 'complete' | 'failed';
 export type TempoSource = 'tap' | 'song' | 'preset';
 /**
  * Delay repeat selected for the device's Tap tempo action.
@@ -1424,6 +1426,7 @@ export interface Contract {
   midi_position: MidiPosition;
   midi_template_apply: MidiTemplateApply;
   midi_test: MidiTest;
+  model_download_progress: ModelDownloadProgress;
   model_page: Page2;
   model_query: ModelQuery;
   model_removal_preview: ModelRemovalPreview;
@@ -3363,6 +3366,13 @@ export interface MidiTest {
    * None tests global preset recall. A message tests the playing preset's map.
    */
   message?: Message | null;
+}
+export interface ModelDownloadProgress {
+  downloaded_bytes: number;
+  model_id: number;
+  phase: ModelDownloadPhase;
+  tone_id: number;
+  total_bytes?: number | null;
 }
 export interface Page2 {
   data: Model[];

@@ -15,7 +15,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{path::PathBuf, sync::Arc};
-#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct StageModel {
     pub tone_id: u64,
@@ -31,6 +31,26 @@ pub struct StagedModel {
     pub name: String,
     pub sha256: String,
 }
+#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ModelDownloadPhase {
+    #[default]
+    Idle,
+    Preparing,
+    Downloading,
+    Saving,
+    Complete,
+    Failed,
+}
+#[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ModelDownloadProgress {
+    pub tone_id: u64,
+    pub model_id: u64,
+    pub phase: ModelDownloadPhase,
+    pub downloaded_bytes: u64,
+    pub total_bytes: Option<u64>,
+}
 #[derive(Deserialize)]
 struct DownloadModel {
     #[serde(flatten)]
@@ -39,6 +59,42 @@ struct DownloadModel {
 }
 impl Account {
     pub(super) async fn stage_model(
+        &self,
+        request: StageModel,
+        root: PathBuf,
+        library_access: Option<Arc<tokio::sync::RwLock<()>>>,
+    ) -> Result<StagedModel, &'static str> {
+        self.publish_download(request, ModelDownloadPhase::Preparing, 0, None);
+        let result = self.stage_model_inner(request, root, library_access).await;
+        let previous = self.download.borrow().clone();
+        self.publish_download(
+            request,
+            if result.is_ok() {
+                ModelDownloadPhase::Complete
+            } else {
+                ModelDownloadPhase::Failed
+            },
+            previous.downloaded_bytes,
+            previous.total_bytes,
+        );
+        result
+    }
+    fn publish_download(
+        &self,
+        request: StageModel,
+        phase: ModelDownloadPhase,
+        downloaded_bytes: u64,
+        total_bytes: Option<u64>,
+    ) {
+        self.download.send_replace(ModelDownloadProgress {
+            tone_id: request.tone_id,
+            model_id: request.model_id,
+            phase,
+            downloaded_bytes,
+            total_bytes,
+        });
+    }
+    async fn stage_model_inner(
         &self,
         request: StageModel,
         root: PathBuf,
@@ -71,7 +127,16 @@ impl Account {
         if !self.current(&access) {
             return Err("Account changed; retry the selection");
         }
-        let bytes = download(&access, &model.model_url, model.model.id).await?;
+        let bytes = download(&access, &model.model_url, model.model.id, |done, total| {
+            self.publish_download(request, ModelDownloadPhase::Downloading, done, total);
+        })
+        .await?;
+        self.publish_download(
+            request,
+            ModelDownloadPhase::Saving,
+            bytes.len() as u64,
+            Some(bytes.len() as u64),
+        );
         if !self.current(&access) {
             return Err("Account changed; retry the selection");
         }
@@ -157,7 +222,12 @@ pub(crate) fn trusted_redirect(url: &reqwest::Url) -> bool {
         && url.password().is_none()
         && url.fragment().is_none()
 }
-async fn download(access: &Access, value: &str, model: u64) -> Result<Vec<u8>, &'static str> {
+async fn download(
+    access: &Access,
+    value: &str,
+    model: u64,
+    mut progress: impl FnMut(u64, Option<u64>),
+) -> Result<Vec<u8>, &'static str> {
     let mut url = valid_initial(access, value, model)?;
     for hop in 0..4 {
         let mut request = access
@@ -197,6 +267,8 @@ async fn download(access: &Access, value: &str, model: u64) -> Result<Vec<u8>, &
         {
             return Err("Model exceeds the supported file size");
         }
+        let total = response.content_length();
+        progress(0, total);
         let mut bytes = Vec::new();
         while let Some(chunk) = response
             .chunk()
@@ -207,6 +279,7 @@ async fn download(access: &Access, value: &str, model: u64) -> Result<Vec<u8>, &
                 return Err("Model exceeds the supported file size");
             }
             bytes.extend_from_slice(&chunk);
+            progress(bytes.len() as u64, total);
         }
         if bytes.is_empty() {
             return Err("Model download was empty");
@@ -214,6 +287,9 @@ async fn download(access: &Access, value: &str, model: u64) -> Result<Vec<u8>, &
         return Ok(bytes);
     }
     Err("Too many model download redirects")
+}
+pub(crate) async fn progress(State(shared): State<Arc<Shared>>) -> Response {
+    Json(shared.account.download.borrow().clone()).into_response()
 }
 pub(crate) async fn stage(
     State(shared): State<Arc<Shared>>,

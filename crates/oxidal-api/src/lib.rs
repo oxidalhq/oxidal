@@ -221,6 +221,7 @@ pub struct Contract {
     pub graph_presets: Vec<oxidal_presets::SavedGraph>,
     pub stage_model: provider::download::StageModel,
     pub staged_model: provider::download::StagedModel,
+    pub model_download_progress: provider::download::ModelDownloadProgress,
     pub tone_page: provider::catalog::Page<provider::catalog::Tone>,
     pub model_page: provider::catalog::Page<provider::catalog::Model>,
     pub tone_query: provider::catalog::ToneQuery,
@@ -587,6 +588,10 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
             get(library_removal::preview_model).post(library_removal::remove_model),
         )
         .route("/tone3000/stage", post(provider::download::stage))
+        .route(
+            "/tone3000/download-progress",
+            get(provider::download::progress),
+        )
         .route(
             "/tone3000/voice",
             get(provider::voice::list).post(provider::voice::create),

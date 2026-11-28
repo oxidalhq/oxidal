@@ -14,6 +14,7 @@ import {
   effectPacks,
   installedLv2,
   libraryCatalog,
+  modelDownloadProgress,
   presetDetails,
   protectState,
   publishRig,
@@ -47,6 +48,8 @@ vi.mock('../../../api', () => ({
   tone3000Tone: vi.fn(),
   tone3000Models: vi.fn(),
   downloadVoice: vi.fn(),
+  modelDownloadProgress: vi.fn(),
+  toneImage: (id: number) => `/api/v1/tone3000/tones/${id}/image`,
   effectPacks: vi.fn(),
   changeEffectPack: vi.fn(),
   protectState: vi.fn(),
@@ -165,6 +168,13 @@ beforeEach(() => {
     page: 1,
     total_pages: 1,
   });
+  vi.mocked(modelDownloadProgress).mockResolvedValue({
+    tone_id: 0,
+    model_id: 0,
+    phase: 'idle',
+    downloaded_bytes: 0,
+    total_bytes: null,
+  });
   vi.mocked(publishRig).mockResolvedValue({
     revision: 'a'.repeat(64),
   } as never);
@@ -266,6 +276,48 @@ it('Get tones: lists the missing tone with its size, downloads, builds, then Pla
   expect(publishRig).toHaveBeenCalledOnce();
   await user.click(within(dialog).getByRole('button', { name: 'Play' }));
   await waitFor(() => expect(playScenes).toHaveBeenCalledWith('a'.repeat(64)));
+});
+
+it('shows exact NAM download progress and loads tone artwork into the offline cache', async () => {
+  vi.mocked(tone3000Tone).mockResolvedValue({
+    ...tone,
+    images: ['https://images.example.invalid/plexi.jpg'],
+  });
+  vi.mocked(modelDownloadProgress).mockResolvedValue({
+    tone_id: 65578,
+    model_id: 418470,
+    phase: 'downloading',
+    downloaded_bytes: 9 * 1024 * 1024,
+    total_bytes: 18 * 1024 * 1024,
+  });
+  let finish!: (value: Awaited<ReturnType<typeof downloadVoice>>) => void;
+  vi.mocked(downloadVoice).mockImplementation(
+    () => new Promise((resolve) => (finish = resolve)),
+  );
+  const { user, card } = await openBrown();
+  await user.click(
+    within(card).getByRole('button', { name: `Get tones: ${BROWN}` }),
+  );
+  const dialog = await screen.findByRole('dialog');
+  await within(dialog).findByText('Plexi test capture');
+  expect(dialog.querySelector('img')).toHaveAttribute(
+    'src',
+    '/api/v1/tone3000/tones/65578/image',
+  );
+  await user.click(within(dialog).getByRole('button', { name: 'Download' }));
+  expect(
+    await within(dialog).findByRole('progressbar', {
+      name: 'Tone download progress',
+    }),
+  ).toHaveAttribute('value', String(9 * 1024 * 1024));
+  expect(
+    await within(dialog).findByText('50% · 9.0 MiB of 18.0 MiB'),
+  ).toBeVisible();
+  finish({
+    downloaded: true,
+    capture: { tone_id: 65578, model_id: 418470, source },
+  });
+  await within(dialog).findByText('Ready.');
 });
 
 it('a tone removed from TONE3000 fails cleanly, names it and offers another tone', async () => {
