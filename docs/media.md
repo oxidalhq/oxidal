@@ -115,15 +115,18 @@ the full player, Perform and Library never disagree. Source:
   advances locally from `frame` and the track rate until the next snapshot.
   Buttons show a pending state for at most 300 ms, then the device's state.
 - **Safe retries.** Each action has a fresh request ID; a lost response is
-  retried once with the same ID. Next, Previous, seek and skip carry the cued
-  track, so a command from a screen that missed a change is refused.
+  retried once with the same ID. Clear, Next, Previous, seek and skip carry the
+  cued track, so a command from a screen that missed a change is refused.
 - **Where it shows.** A cued track appears in the bottom dock on desktop, tablet and phone. Perform uses its own backing row with the Next control. The title opens the full player. Library also has a Backing tracks section.
+- **Clear.** The × on the phone mini-player stops playback and unloads the cue.
+  It does not delete the backing file. With no cue, the mini-player disappears.
 - **Imports.** Files go up in 8 MiB chunks. A refused offset resumes from the
   offset the device confirmed, and a lost connection pauses the file until the
   browser is back online. The import queue lives for the whole app session, so
   leaving Library does not stop an upload.
-- **Protect.** Play, pause, stop, skip, seek, Next/Previous and level work with
-  Protect on. Import, rename, reorder, trim, delete and MIDI learn need it off.
+- **Protect.** Play, pause, stop, clear, skip, seek, Next/Previous and level
+  work with Protect on. Import, rename, reorder, trim, delete and MIDI learn
+  need it off.
 - **MIDI.** Settings › MIDI has a Backing player group: Play/Pause, Stop track,
   Next track, Previous track, Back 10 s, Forward 10 s and a level knob CC.
 

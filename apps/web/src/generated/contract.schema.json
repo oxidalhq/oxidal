@@ -9196,6 +9196,18 @@
           "required": ["kind"]
         },
         {
+          "description": "Stop playback and unload the cued track. The backing file stays in the\nLibrary and can be cued again later.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "clear"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind"]
+        },
+        {
           "type": "object",
           "properties": {
             "kind": {

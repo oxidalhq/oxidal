@@ -322,6 +322,7 @@ export function PhoneMiniPlayer() {
       playing={playing}
       onPlay={() => void send({ kind: 'play' })}
       onPause={() => void send({ kind: 'pause' })}
+      onClear={() => void send({ kind: 'clear' })}
       onOpen={() => requestTool('player')}
       note={note || undefined}
     />

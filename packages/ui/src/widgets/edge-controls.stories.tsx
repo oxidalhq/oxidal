@@ -120,11 +120,12 @@ export const Stream: StoryObj = {
 };
 
 export const NowPlaying: StoryObj = {
-  name: 'Phone now-playing strip',
+  name: 'Phone now-playing strip: play, pause and clear',
   globals: { viewport: { value: 'iphoneXr', isRotated: false } },
   render: function Render() {
     const [playing, setPlaying] = useState(true);
-    return (
+    const [loaded, setLoaded] = useState(true);
+    return loaded ? (
       <MiniPlayer
         title="Slow Burn"
         position="1:12"
@@ -133,9 +134,14 @@ export const NowPlaying: StoryObj = {
         playing={playing}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
+        onClear={() => setLoaded(false)}
         onOpen={() => undefined}
         note="Splitting 64%"
       />
+    ) : (
+      <p className="text-sm text-muted-foreground">
+        No backing track is cued. The strip is removed.
+      </p>
     );
   },
 };

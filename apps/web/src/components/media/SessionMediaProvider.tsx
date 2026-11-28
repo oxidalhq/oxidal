@@ -42,6 +42,7 @@ const PENDING_MS = 300;
 const STALL_MS = 3000;
 /** Commands that act on "the cued track" carry it, so a stale one is refused. */
 const cueBound = new Set<PlayerCommand['kind']>([
+  'clear',
   'previous',
   'next',
   'seek_to',

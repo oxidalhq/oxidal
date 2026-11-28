@@ -228,6 +228,14 @@ it('explains a silent track and an unplayable one on the phone, and opens the Pl
   );
 });
 
+it('stops and unloads the cued track from the phone mini player', () => {
+  asPhone();
+  const value = media({ player: snapshot('ready', 0) });
+  withMedia(value, <PhoneMiniPlayer />);
+  fireEvent.click(screen.getByRole('button', { name: 'Clear backing track' }));
+  expect(value.send).toHaveBeenCalledWith({ kind: 'clear' });
+});
+
 it('full player: seek keys, repeat, level and the refusal', () => {
   const value = media({
     player: snapshot('paused'),

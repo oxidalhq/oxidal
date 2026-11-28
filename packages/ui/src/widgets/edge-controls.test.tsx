@@ -167,6 +167,7 @@ describe('MiniPlayer', () => {
   it('plays, pauses and opens the player', async () => {
     const user = userEvent.setup();
     const onPause = vi.fn();
+    const onClear = vi.fn();
     const onOpen = vi.fn();
     render(
       <MiniPlayer
@@ -177,6 +178,7 @@ describe('MiniPlayer', () => {
         playing
         onPlay={() => {}}
         onPause={onPause}
+        onClear={onClear}
         onOpen={onOpen}
         note="Splitting 64%"
       />,
@@ -185,6 +187,10 @@ describe('MiniPlayer', () => {
     expect(strip).toHaveTextContent('1:12 / 3:42 · Splitting 64%');
     await user.click(screen.getByRole('button', { name: 'Pause' }));
     expect(onPause).toHaveBeenCalled();
+    await user.click(
+      screen.getByRole('button', { name: 'Clear backing track' }),
+    );
+    expect(onClear).toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: /Slow Burn/ }));
     expect(onOpen).toHaveBeenCalled();
   });

@@ -938,6 +938,9 @@ export type PlayerCommand =
       kind: 'stop';
     }
   | {
+      kind: 'clear';
+    }
+  | {
       kind: 'skip_by';
       seconds: number;
     }

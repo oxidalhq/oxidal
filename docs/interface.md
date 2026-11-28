@@ -31,10 +31,11 @@ audio stream runs, and **Hide** for the panel. Drag its grip to give the chain
 more or less room; the height and Hide are kept in this browser. **Save a
 copy…** is in **More**. The edge lanes beside the chain show the input and
 output meters, the guitar (under IN), the output level with Mono and boost
-(under OUT), the input peak and the MIDI controller, and DSP, CPU, xruns and
-clips. A folded dock's icons sit in the lanes' bottom rows, never over a
-meter. The scene row's **⋯** holds Edit scenes, Scene settings and Scene
-change.
+(under OUT), the input and output peaks, the MIDI controller, DSP, CPU,
+temperature, xruns and clips. Signal and active processing come forward while
+normal idle readings stay quiet; clipping, xruns, DSP pressure and heat light up.
+A folded dock's icons sit in the lanes' bottom rows, never over a meter. The
+scene row's **⋯** holds Edit scenes, Scene settings and Scene change.
 
 Map and Tree draw the same block cards (type and main values) and differ only
 in their lines. While audio runs, the dashes move along the lines the sound
@@ -49,7 +50,8 @@ dock at the left, right or bottom of the screen; each tool's **⋯** docks it
 elsewhere, floats it or closes it, and the dock remembers where tools are.
 Moving or closing a tool sends nothing to the device: a playing track keeps
 playing. On a phone the tools share one bottom sheet, and a cued track shows a
-mini player above the bottom tabs.
+mini player above the bottom tabs. Its × stops and clears the cue; the backing
+file remains in Library, and the mini player disappears when no track is cued.
 
 ## Navigation and recovery
 

@@ -1,4 +1,4 @@
-import { Pause, Play } from '@phosphor-icons/react';
+import { Pause, Play, X } from '@phosphor-icons/react';
 
 import { Button } from '../components/ui/button';
 import { cn } from '../lib/cn';
@@ -18,6 +18,7 @@ export function MiniPlayer({
   playing,
   onPlay,
   onPause,
+  onClear,
   onOpen,
   note,
   className,
@@ -32,6 +33,8 @@ export function MiniPlayer({
   playing: boolean;
   onPlay: () => void;
   onPause: () => void;
+  /** Stops and unloads the cued track, removing this strip. */
+  onClear?: () => void;
   /** Opens the player, stems and sheet. */
   onOpen: () => void;
   /** Beside the time, such as "Splitting 64%". */
@@ -68,6 +71,17 @@ export function MiniPlayer({
       >
         {playing ? <Pause /> : <Play />}
       </Button>
+      {onClear && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Clear backing track"
+          title="Stop and clear the backing track"
+          onClick={onClear}
+        >
+          <X />
+        </Button>
+      )}
       <span
         aria-hidden="true"
         className="absolute inset-x-0 top-0 h-0.5 bg-border"
