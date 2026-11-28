@@ -1,6 +1,6 @@
 # Oxidal sounds
 
-The factory collection: 195 finished rigs authored by Oxidal, in **Library → Oxidal sounds**. Each ships its chain, settings, scenes and levels. Oxidal ships no third-party captures, presets or effect packs; a sound names what it needs and installs it in one step. Oxidal's own effects are described in [Oxidal effects](native-effects.md).
+The factory collection: 205 finished rigs authored by Oxidal, in **Library → Oxidal sounds**. Each ships its chain, settings, scenes and levels. Oxidal ships no third-party captures, presets or effect packs; a sound names what it needs and installs it in one step. Oxidal's own effects are described in [Oxidal effects](native-effects.md).
 
 - Read-only examples: **Make my copy** puts an editable copy in **Mine**.
 - Search by name; filter by **Genre**, **Engine** and **Complexity**; group by genre or engine.
@@ -50,9 +50,40 @@ flowchart LR
 | LV2 only         | 57     |
 | A2 Lite          | 29     |
 | A2 Full          | 23     |
-| Hybrid           | 76     |
+| Hybrid           | 86     |
 | Hybrid · A2 Lite | 5      |
 | Hybrid · A2 Full | 5      |
+
+## Bass rigs
+
+Ten regular presets cover different bass jobs. They are not stress rigs, and
+none is marked Extreme. Each uses one or two NAM captures; cabinet impulses do
+not count as NAM captures.
+
+| ID   | Name               | Main use                          | Signal path                                              | Scenes |
+| ---- | ------------------ | --------------------------------- | -------------------------------------------------------- | ------ |
+| BS01 | Session Foundation | Pop, country, soul and stage      | Tube amp and clean direct blend                          | 4      |
+| BS02 | Motown Pocket      | Soul and R&B                      | Compression, vintage amp, tape and low-pass filter       | 4      |
+| BS03 | Disco Pulse        | Disco and dance-pop               | Clean amp with octave and high-passed chorus lanes       | 4      |
+| BS04 | Funk Machine       | Funk rhythm and fills             | Dry, envelope, phaser and light-grit lanes               | 4      |
+| BS05 | Dub Depth          | Reggae, dub and sparse parts      | Dark amp with sub and filtered echo lanes                | 4      |
+| BS06 | Fretless Air       | Jazz fusion and melodic bass      | Stable low centre with high-passed chorus and room       | 4      |
+| BS07 | Punk Pick          | Punk and alternative rock         | Clean bass, driven bass and high-passed fuzz             | 4      |
+| BS08 | Modern Split       | Modern rock and metal             | Compressed lows, driven upper band and attack lane       | 4      |
+| BS09 | Synth Club         | Synth-pop and electronic music    | Clean bass, sub, resonant filter and fuzz                | 5      |
+| BS10 | Downshift Stage    | Standard, D, C-sharp and C tuning | Prepared pitch lanes feeding shared clean and drive amps | 5      |
+
+The designs use common bass-rig patterns, adapted to Oxidal's available NAM
+and LV2 blocks:
+
+- [BOSS bass signal-chain guide](https://articles.boss.info/order-of-operation-a-guide-to-bass-effects-signal-chain/): compression before filters and octave effects, with modulation and delay later.
+- [Neural DSP Parallax](https://neuraldsp.com/plugins/parallax): clean compressed lows beside separately driven upper bands.
+- [Origin Effects BASSRIG Super Vintage](https://origineffects.com/product/bassrig-super-vintage/): an amp-and-cab path blended with a clean parallel signal.
+- [Tech 21 Bass Fly Rig v2](https://www.tech21nyc.com/products/flyrig/bass-fly-rig-v2/): clean and dirty bass channels with compression, octave, filter, fuzz and chorus as separate musical tools.
+
+These are starting points, not copies of those products or their presets. The
+separate preset-science sprint will cover listening tests, capture choices and
+further level matching across the wider collection.
 
 ## Extreme rigs
 
