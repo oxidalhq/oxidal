@@ -16,6 +16,7 @@ import { useDockParts } from '../dock/dockParts';
 import type { RigViewProps } from './useMixedRigSession';
 
 const minus = (text: string) => text.replace('-', '−');
+const SIGNAL_DB = -50;
 const loudest = (pair?: [number | null, number | null] | null) => {
   const values = (pair ?? []).flatMap((v) => (v == null ? [] : [v]));
   return values.length ? Math.max(...values) : null;
@@ -88,10 +89,11 @@ function useMidiMessage(midi: RigMidi | undefined) {
 /**
  * The Rig's edge lanes over the chain: the IN meter with the guitar under it
  * and the input peak and foot controller beside it; the OUT meter with the
- * output level (Mono and the preset's boost) under it and DSP, CPU, xruns
- * and clips beside it, with memory and temperature only when they need
- * attention. Every figure is one the device already reports; a phone has
- * no lanes and keeps the guitar and level in the panel.
+ * output level (Mono and the preset's boost) under it and output peak, DSP,
+ * CPU, temperature, xruns and clips beside it. Signal and active processing
+ * come forward; zero counters and normal heat stay quiet. Every figure is one
+ * the device already reports; a phone has no lanes and keeps the guitar and
+ * level in the panel.
  * @see docs/interface.md
  */
 export function DeviceEdgeLanes({
@@ -121,11 +123,16 @@ export function DeviceEdgeLanes({
   const { readings, levels, running } = resource;
   const input = loudest(levels?.input);
   const output = loudest(levels?.output);
+  const inputLive = input != null && input > SIGNAL_DB;
+  const outputLive = output != null && output > SIGNAL_DB;
+  const signalLive = inputLive || outputLive;
   const left: EdgeFigure[] = [];
   if (input != null)
     left.push({
       label: 'Input',
       value: minus(`${Math.round(input)} dBFS`),
+      active: inputLive,
+      light: inputLive ? 'on' : 'off',
       attention: input > -3,
     });
   // A port missing from the device list is a controller that is not
@@ -135,22 +142,43 @@ export function DeviceEdgeLanes({
       label: 'MIDI',
       value: message ?? midiName ?? 'Not connected',
       light: midi?.connected ? 'on' : 'off',
+      active: !!message,
       attention: !!midi?.error,
       title: `${midiName ?? midiPort} ${midi?.connected ? 'connected' : 'not connected'}. Open Settings › MIDI`,
       onOpen: () => requestScreen({ screen: 'settings', section: 'midi' }),
     });
   const right: EdgeFigure[] = [];
+  if (output != null)
+    right.push({
+      label: 'Output',
+      value: minus(`${Math.round(output)} dBFS`),
+      active: outputLive,
+      light: outputLive ? 'on' : 'off',
+      attention: output > -3,
+    });
   if (readings.dsp)
     right.push({
       label: 'DSP',
       value: `${Math.round(readings.dsp.p95 * 100)}%`,
+      active: signalLive,
       attention: readings.dsp.peak > 0.9,
     });
   if (readings.cpu != null)
     right.push({
       label: 'CPU',
       value: `${Math.round(readings.cpu)}%`,
+      active: signalLive,
       attention: readings.cpu > 85,
+    });
+  if (readings.temperature != null)
+    right.push({
+      label: 'Temp',
+      value: `${Math.round(readings.temperature)} °C`,
+      attention: readings.temperature >= 75,
+      title:
+        readings.temperature >= 75
+          ? 'The device is running hot. Check airflow and cooling.'
+          : 'Device temperature',
     });
   if (readings.xruns != null)
     right.push({
@@ -169,12 +197,6 @@ export function DeviceEdgeLanes({
     right.push({
       label: 'RAM',
       value: `${Math.round((100 * readings.ram.used) / readings.ram.total)}%`,
-      attention: true,
-    });
-  if (readings.temperature != null && readings.temperature >= 80)
-    right.push({
-      label: 'Temp',
-      value: `${Math.round(readings.temperature)} °C`,
       attention: true,
     });
   return (

@@ -9,9 +9,9 @@ import { type EdgeFigure, EdgeLanes } from './edge-lanes';
 /**
  * The lanes along the chain's edges: IN on the left (the guitar, input peak,
  * calibration, the foot controller), OUT on the right (the output level,
- * DSP, CPU, xruns, clips). Meters rest at 60 % until a signal comes
- * through; figures are faint while you play and step aside when the lanes
- * are too narrow.
+ * output peak, DSP, CPU, temperature, xruns and clips). Active signal and
+ * processing come forward; idle readings remain quiet, and pressure or heat
+ * lights up in oxide. The figures step aside when the lanes are too narrow.
  */
 const meta: Meta = {
   title: 'Patterns/Edge lanes',
@@ -42,8 +42,15 @@ function Lanes({
   const [guitar, setGuitar] = useState('telecaster');
   const [level, setLevel] = useState(-6);
   const [mono, setMono] = useState(false);
+  const signal = inputLevel != null && inputLevel > -50;
+  const output = outputLevel != null && outputLevel > -50;
   const left: EdgeFigure[] = [
-    { label: 'Input', value: '−12 dBFS' },
+    {
+      label: 'Input',
+      value: signal ? '−12 dBFS' : '−84 dBFS',
+      active: signal,
+      light: signal ? 'on' : 'off',
+    },
     attention
       ? { label: 'Calibration', value: 'Not set', attention: true }
       : { label: 'Calibrated', value: '−12 dBu' },
@@ -56,13 +63,26 @@ function Lanes({
     },
   ];
   const right: EdgeFigure[] = [
-    { label: 'DSP', value: attention ? '86%' : '31%', attention },
-    { label: 'CPU', value: '18%' },
+    {
+      label: 'Output',
+      value: output ? '−8 dBFS' : '−84 dBFS',
+      active: output,
+      light: output ? 'on' : 'off',
+    },
+    {
+      label: 'DSP',
+      value: attention ? '86%' : '31%',
+      active: signal || output,
+      attention,
+    },
+    { label: 'CPU', value: '18%', active: signal || output },
+    {
+      label: 'Temp',
+      value: attention ? '78 °C' : '53 °C',
+      attention,
+    },
     { label: 'Xruns', value: '0' },
     { label: 'Clips', value: '0' },
-    ...(attention
-      ? [{ label: 'Temp', value: '81 °C', attention: true } as EdgeFigure]
-      : []),
   ];
   return (
     <div
@@ -108,7 +128,7 @@ function Lanes({
 }
 
 export const Playing: StoryObj = {
-  name: 'Playing: meters forward, figures faint',
+  name: 'Playing: signal and processing light up',
   render: () => <Lanes inputLevel={-16} outputLevel={-10} />,
 };
 

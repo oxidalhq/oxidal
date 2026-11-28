@@ -16,10 +16,11 @@ import { Meter } from '../widgets/meter';
  * peak, calibration and the foot controller. The right lane is processing
  * and what goes out: the OUT meter, the output level under it, and DSP, CPU,
  * xruns and clips. The meters rest at 60 % until a signal comes through and
- * ease back a few seconds after it stops. The figures are faint while you
- * play and fainter while something moves; a figure that needs attention
- * lights up and glows once. When the lanes are narrower than `figuresFrom`
- * the figures step aside and only the meters and their controls stay.
+ * ease back a few seconds after it stops. Idle figures are faint, active ones
+ * come forward, and a figure that needs attention lights up and glows once.
+ * Pointer movement quiets only the inactive figures further. When the lanes
+ * are narrower than `figuresFrom` the figures step aside and only the meters
+ * and their controls stay.
  * @see docs/interface.md
  */
 
@@ -35,6 +36,8 @@ export type EdgeFigure = {
   value: string;
   /** Needs attention: lit in oxide, glows once. */
   attention?: boolean;
+  /** Live now: shown at full strength while the signal or control is active. */
+  active?: boolean;
   /** A small light before the value, such as a controller being connected. */
   light?: 'on' | 'off';
   /** Makes the figure a button, such as MIDI opening Settings › MIDI. */
@@ -61,6 +64,7 @@ function Figure({
   label,
   value,
   attention,
+  active,
   light,
   faint,
   order,
@@ -73,8 +77,10 @@ function Figure({
   const glow = useGlowOnce<SVGSVGElement>(!!attention);
   const x = align === 'left' ? 0 : 96;
   const anchor = align === 'left' ? 'start' : 'end';
-  const dim = !attention && faint !== 'full';
-  const lit = light !== undefined && align === 'left';
+  const dim = !attention && !active && faint !== 'full';
+  const lit = light !== undefined;
+  const lightX = align === 'left' ? 4 : 92;
+  const valueX = lit ? (align === 'left' ? 13 : 83) : x;
   return (
     <svg
       ref={glow}
@@ -82,6 +88,7 @@ function Figure({
       height="40"
       aria-hidden="true"
       data-attention={attention || undefined}
+      data-active={active || undefined}
       style={{
         // Fading out to faint is slow and drifts a little; waking up is quick.
         transitionDuration: duration(dim ? 700 : 200),
@@ -89,7 +96,11 @@ function Figure({
       }}
       className={cn(
         'overflow-visible transition-[opacity,translate] ease-out',
-        attention ? 'text-brand opacity-100' : 'text-foreground',
+        attention
+          ? 'text-brand opacity-100'
+          : active
+            ? 'text-foreground opacity-100'
+            : 'text-foreground',
         dim && faint === 'idle' && 'translate-y-px opacity-35',
         dim && faint === 'busy' && 'translate-y-0.5 opacity-15',
         STILL,
@@ -106,7 +117,7 @@ function Figure({
       </text>
       {lit && (
         <circle
-          cx="4"
+          cx={lightX}
           cy="29"
           r="3.5"
           className={
@@ -117,7 +128,7 @@ function Figure({
         />
       )}
       <text
-        x={lit ? 13 : x}
+        x={valueX}
         y="34"
         textAnchor={anchor}
         fill="currentColor"
@@ -238,6 +249,7 @@ export function EdgeLane({
                   label={f.label}
                   value={f.value}
                   attention={f.attention}
+                  active={f.active}
                   light={f.light}
                   faint={faint}
                   order={i}
@@ -257,7 +269,7 @@ export function EdgeLane({
                   <span className="sr-only">{words}</span>
                 </button>
               ) : (
-                <span key={f.label} className="block">
+                <span key={f.label} title={f.title} className="block">
                   {figure}
                   <span className="sr-only">{words}</span>
                 </span>
@@ -307,7 +319,7 @@ export function EdgeLanes({
   /** The OUT lane: processing and what goes out. */
   output: EdgeSide;
   stopped?: boolean;
-  /** Audio is running: the figures sit faint. */
+  /** Audio is running: inactive figures sit faint while active ones stay clear. */
   playing?: boolean;
   /** The pointer or a drag is moving: the figures fade further. */
   moving?: boolean;

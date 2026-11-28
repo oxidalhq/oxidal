@@ -175,26 +175,32 @@ export function ChainWorkspace({
           chain
         )}
       </div>
-      <ChainBar
-        className={collapsed ? 'mx-2 mb-2' : 'mx-2'}
-        canvas={canvas}
-        chainView={chainView}
-        onChainView={onChainView}
-        height={height}
-        minHeight={chainMin}
-        maxHeight={maxHeight}
-        defaultHeight={defaultHeight}
-        onHeight={setChosen}
-        collapsed={collapsed}
-        onCollapsedChange={setCollapsed}
-        selected={selected}
-        onAdd={onAdd}
-        addWaits={addWaits}
-        edits={edits}
-        lead={barLead}
-        trail={barTrail}
-        centre={barCentre}
-      />
+      {/* The opaque row masks the chain and panel edges behind the rounded bar.
+          Without it, their one-pixel rules can escape at the left and right. */}
+      <div
+        data-slot="chain-bar-row"
+        className={cn('relative z-20 bg-background px-2', collapsed && 'pb-2')}
+      >
+        <ChainBar
+          canvas={canvas}
+          chainView={chainView}
+          onChainView={onChainView}
+          height={height}
+          minHeight={chainMin}
+          maxHeight={maxHeight}
+          defaultHeight={defaultHeight}
+          onHeight={setChosen}
+          collapsed={collapsed}
+          onCollapsedChange={setCollapsed}
+          selected={selected}
+          onAdd={onAdd}
+          addWaits={addWaits}
+          edits={edits}
+          lead={barLead}
+          trail={barTrail}
+          centre={barCentre}
+        />
+      </div>
       {!collapsed && (
         <div
           role="region"

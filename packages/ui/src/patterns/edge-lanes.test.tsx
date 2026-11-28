@@ -18,7 +18,12 @@ const lanes = (more: Partial<Parameters<typeof EdgeLanes>[0]> = {}) => (
       peak: -12,
       control: <button type="button">IN Telecaster</button>,
       figures: [
-        { label: 'Input', value: '−12 dBFS' },
+        {
+          label: 'Input',
+          value: '−12 dBFS',
+          active: true,
+          light: 'on',
+        },
         { label: 'Calibration', value: 'Not set', attention: true },
       ],
     }}
@@ -26,7 +31,10 @@ const lanes = (more: Partial<Parameters<typeof EdgeLanes>[0]> = {}) => (
       level: -10,
       peak: -6,
       control: <button type="button">OUT −6.0 dB</button>,
-      figures: [{ label: 'DSP', value: '31%' }],
+      figures: [
+        { label: 'Output', value: '−8 dBFS', active: true, light: 'on' },
+        { label: 'DSP', value: '31%', active: true },
+      ],
     }}
     {...more}
   />
@@ -44,13 +52,15 @@ describe('EdgeLanes', () => {
   });
 
   it('says each figure in words, and which need attention', () => {
-    render(lanes());
+    const { container } = render(lanes());
     const input = screen.getByRole('group', { name: 'Input' });
     expect(input).toHaveTextContent('Input −12 dBFS');
     expect(input).toHaveTextContent('Calibration Not set, needs attention');
     expect(
       screen.getByRole('group', { name: 'Processing and output' }),
     ).toHaveTextContent('DSP 31%');
+    expect(container.querySelectorAll('svg[data-active=true]')).toHaveLength(3);
+    expect(container.querySelectorAll('circle.fill-led-pedal')).toHaveLength(2);
   });
 
   it('makes a figure with an action a button', async () => {
