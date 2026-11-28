@@ -75,6 +75,7 @@ describe('capture budget', () => {
       frames: 96,
       piGuide: 3,
       suggestedFrames: 128,
+      tryLite: true,
     });
     expect(loadAdvisory(large, facts({ frames: 128 }))).toBeNull();
   });

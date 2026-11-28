@@ -120,9 +120,12 @@ function graph() {
   return document;
 }
 
-function show(matching: RigDocument) {
+function show(
+  matching: RigDocument,
+  phase: RigAudioState['phase'] = 'running',
+) {
   const state = {
-    phase: 'running',
+    phase,
     configured: { revision, stream: { input: { sample_rate: 48000 } } },
     control: { controls: [], eq: [], slots: [] },
   } as unknown as RigAudioState;
@@ -184,6 +187,13 @@ it('draws a straight chain with a + in every gap', () => {
   expect(
     screen.queryByRole('region', { name: 'Mixed signal chain' }),
   ).toBeNull();
+});
+
+it('keeps stopped-audio guidance out of the canvas header', () => {
+  show(serial(), 'stopped');
+  expect(
+    screen.queryByText('Resume audio to hear this chain and edit its blocks.'),
+  ).not.toBeInTheDocument();
 });
 
 it('draws a split as paths, with its levels in the split row', () => {

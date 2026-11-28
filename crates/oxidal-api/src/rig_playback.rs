@@ -413,9 +413,14 @@ impl Owner {
             && self.resume.is_none()
         {
             // A device that returns (for example a replugged USB interface)
-            // restarts the last confirmed session without a manual Start.
+            // restarts the last confirmed session without a manual Start. A
+            // worker/DSP failure while the interface is still present stays
+            // stopped; retrying it here would loop through Start and Failed.
             if let Some(confirmed) = self.confirmed.clone() {
-                self.wait_for_device(confirmed);
+                let missing = !crate::device_wait::present(&confirmed.stream.output.endpoint);
+                if missing {
+                    self.wait_for_device(confirmed);
+                }
             }
         }
         let error = match self.release().await {

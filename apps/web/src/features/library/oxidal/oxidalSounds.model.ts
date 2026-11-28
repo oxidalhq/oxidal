@@ -324,6 +324,7 @@ export type LoadAdvisory = {
   frames: number;
   piGuide: number;
   suggestedFrames: number | null;
+  tryLite: boolean;
 };
 
 /** Raspberry Pi 5 planning guidance. It never blocks download, build or play;
@@ -341,14 +342,18 @@ export function loadAdvisory(
     frames: facts.frames,
     piGuide,
     suggestedFrames: bufferThatFits(item.meta.engine, count),
+    tryLite: item.meta.engine.includes('full'),
   };
 }
 
 export function loadAdvisoryLine(advisory: LoadAdvisory): string {
-  const suggestion = advisory.suggestedFrames
-    ? ` Pi 5 starting point: ${advisory.suggestedFrames} frames.`
-    : ' This is beyond the measured Pi 5 range.';
-  return `${advisory.count} captures is above the Raspberry Pi 5 guidance of ${advisory.piGuide} at ${advisory.frames} frames.${suggestion} Play is allowed; watch DSP and xruns.`;
+  const buffer = advisory.suggestedFrames
+    ? `increase the audio buffer to at least ${advisory.suggestedFrames} frames on a Pi 5`
+    : 'increase the audio buffer or use a faster Linux machine';
+  const recommendation = advisory.tryLite
+    ? `Use Lite NAM processing, or ${buffer}`
+    : `${buffer[0]!.toUpperCase()}${buffer.slice(1)}`;
+  return `${advisory.count} captures are above the Raspberry Pi 5 guidance of ${advisory.piGuide} at ${advisory.frames} frames. ${recommendation}. Play is allowed; if audio fails, Oxidal keeps the rig open.`;
 }
 
 export type Filters = {

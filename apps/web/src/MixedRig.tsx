@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Button } from '@oxidal/design-system/components/button';
 import { Card } from '@oxidal/design-system/components/card';
 import {
+  ActionRow,
   FormField,
   FormGrid,
 } from '@oxidal/design-system/components/form-layout';
@@ -12,6 +13,7 @@ import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
 import { AdjustmentDialog } from './AdjustmentDialog';
 import { rigAudioCommand, rigAudioState } from './api';
 import { BoostControl } from './BoostControl';
+import { BUFFER_SIZES } from './bufferTiming';
 import { FailureNotice } from './FailureNotice';
 import { SaveSoundVersion } from './features/library/SaveSoundVersion';
 import { BlockBox } from './features/rig/BlockBox';
@@ -47,6 +49,7 @@ export function MixedRig(props: {
   onPlaying: (name: string | null) => void;
   onPresent: (present: boolean) => void;
   otherPlaying: boolean;
+  onAudioSetup?: () => void;
 }) {
   const rig = useMixedRigSession(props);
   const phone = useVerticalRig();
@@ -286,7 +289,19 @@ export function MixedRig(props: {
         >
           <RigHeader rig={rig} vm={vm} />
           <RecoveryNotice message={state.recovery_error} />
-          {(error || readError || state.error) && (
+          {state.phase === 'failed' && (
+            <AudioFailureRecovery
+              error={state.error}
+              frames={state.configured?.stream.output.period_frames}
+              full={nativeLoad.full}
+              busy={busy}
+              onAudioSetup={props.onAudioSetup}
+              onRetry={() => void command({ kind: 'restart' })}
+            />
+          )}
+          {(error ||
+            readError ||
+            (state.phase === 'failed' ? null : state.error)) && (
             <p
               role="alert"
               className="mb-4 min-w-0 rounded-lg border border-destructive px-3 py-2.5 wrap-anywhere text-destructive"
@@ -508,5 +523,58 @@ export function MixedRig(props: {
         </Card>
       </div>
     </>
+  );
+}
+
+function AudioFailureRecovery({
+  error,
+  frames,
+  full,
+  busy,
+  onAudioSetup,
+  onRetry,
+}: {
+  error?: string | null;
+  frames?: number;
+  full: number;
+  busy: boolean;
+  onAudioSetup?: () => void;
+  onRetry: () => void;
+}) {
+  const recommended = frames
+    ? BUFFER_SIZES.find((value) => value >= frames * 2)
+    : undefined;
+  return (
+    <Card
+      className="border-warning bg-warning/5 grid gap-2 p-3 shadow-none"
+      role="status"
+      aria-label="Audio recovery"
+    >
+      <strong>Audio stopped; the rig is still open</strong>
+      {error && <p className="wrap-anywhere">{error}</p>}
+      <ul className="ml-5 list-disc text-sm">
+        {full > 0 && (
+          <li>
+            This rig has {full} Full NAM {full === 1 ? 'capture' : 'captures'}.
+            Try Lite processing for a lower DSP load.
+          </li>
+        )}
+        <li>
+          {frames
+            ? `Increase the audio buffer from ${frames} to ${recommended ?? 'a larger value'} frames${recommended ? ' or higher' : ''}.`
+            : 'Increase the audio buffer before retrying.'}
+        </li>
+      </ul>
+      <ActionRow>
+        {onAudioSetup && (
+          <Button variant="outline" onClick={onAudioSetup}>
+            Audio settings
+          </Button>
+        )}
+        <Button disabled={busy} onClick={onRetry}>
+          Retry audio
+        </Button>
+      </ActionRow>
+    </Card>
   );
 }

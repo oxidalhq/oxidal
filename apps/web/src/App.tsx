@@ -991,6 +991,10 @@ function InstrumentApp() {
                       connected={connected}
                       onPlaying={setMixedName}
                       onPresent={setMixedPresent}
+                      onAudioSetup={() => {
+                        showSettings();
+                        setSettingsSection('audio');
+                      }}
                       otherPlaying={
                         playingName !== null ||
                         graphName !== null ||

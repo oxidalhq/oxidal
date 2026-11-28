@@ -135,6 +135,8 @@ function setup(
   }> = [],
   withScenes = false,
   withRoutingNodes = false,
+  stateOverride: Record<string, unknown> = {},
+  onAudioSetup = () => {},
 ) {
   const controls = [
     ['outputLevel', 'Output', '0 dB', false],
@@ -165,6 +167,7 @@ function setup(
       slots: [{ node: 'amp', slots: [] }],
       prepared,
     },
+    ...stateOverride,
   } as unknown as Awaited<ReturnType<typeof rigAudioState>>;
   vi.mocked(rigAudioState).mockResolvedValue(state);
   vi.mocked(rigAudioCommand).mockResolvedValue(state);
@@ -223,10 +226,50 @@ function setup(
       onPlaying={() => {}}
       onPresent={() => {}}
       otherPlaying={false}
+      onAudioSetup={onAudioSetup}
     />,
   );
   return state;
 }
+it('keeps a failed extreme rig open and offers buffer recovery without retrying automatically', async () => {
+  const audioSettings = vi.fn();
+  const state = setup(
+    'oxidal_example',
+    [],
+    true,
+    false,
+    {
+      phase: 'failed',
+      error: 'Audio processing deadline missed',
+      configured: {
+        revision: 'rig',
+        stream: { output: { period_frames: 128 } },
+      },
+    },
+    audioSettings,
+  );
+  expect(
+    await screen.findByRole('region', { name: 'Sounding mixed rig' }),
+  ).toBeVisible();
+  const recovery = await screen.findByRole('status', {
+    name: 'Audio recovery',
+  });
+  expect(recovery).toHaveTextContent('Audio stopped; the rig is still open');
+  expect(recovery).toHaveTextContent(
+    'Increase the audio buffer from 128 to 256 frames or higher.',
+  );
+  expect(rigAudioCommand).not.toHaveBeenCalled();
+  fireEvent.click(
+    within(recovery).getByRole('button', { name: 'Audio settings' }),
+  );
+  expect(audioSettings).toHaveBeenCalledOnce();
+  fireEvent.click(
+    within(recovery).getByRole('button', { name: 'Retry audio' }),
+  );
+  await waitFor(() =>
+    expect(rigAudioCommand).toHaveBeenCalledWith(state, { kind: 'restart' }),
+  );
+});
 it('keeps gapless-ready presets on the chain bar, distinct from scenes', async () => {
   setup('mine', [
     {
