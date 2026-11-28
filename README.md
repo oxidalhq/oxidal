@@ -22,6 +22,7 @@
   <a href="https://rust-lang.org/"><img alt="Rust audio engine" src="https://img.shields.io/badge/Rust-audio_engine-000000?style=flat-square&amp;logo=rust&amp;logoColor=white"></a>
   <a href="https://www.raspberrypi.com/products/raspberry-pi-5/"><img alt="Tested on Raspberry Pi 5" src="https://img.shields.io/badge/Raspberry_Pi_5-tested-A22846?style=flat-square&amp;logo=raspberrypi&amp;logoColor=white"></a>
   <a href="https://lv2plug.in/"><img alt="LV2 plugin host" src="https://img.shields.io/badge/LV2-plugin_host-2E7D32?style=flat-square"></a>
+  <a href="https://agenticflowx.github.io/"><img alt="Built with AgenticFlowX" src="https://img.shields.io/badge/Built_with-AgenticFlowX-6E56CF?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -266,6 +267,10 @@ together. See [chord sheets](docs/media.md#chord-sheets).
 | Build and checks      | pnpm, Cargo, CMake, Docker                        |
 
 ## Development
+
+Oxidal is built with
+[AgenticFlowX](https://agenticflowx.github.io/) to keep planning,
+implementation and verification aligned across development sessions.
 
 Requirements: Node.js 22.21, pnpm 10.32.1 and Rust 1.95.
 
