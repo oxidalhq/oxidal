@@ -267,18 +267,11 @@ function RowSteps(
   const at = (index: number): RouteAt =>
     owner ? { split: owner.split.split, path: owner.path, index } : top(index);
   // A path's last connection runs on to the join bar, so its arrow lands there.
-  // A block's free slot beside this place already offers a +: one is enough.
-  const besideSlot = (index: number) => {
-    const before = steps[index - 1];
-    const after = steps[index];
-    return (
-      (typeof before === 'string' && !!props.tiles(before).at(-1)?.empty) ||
-      (typeof after === 'string' && !!props.tiles(after)[0]?.empty)
-    );
-  };
+  // A free NAM slot edits the native chain; the adjacent routing gap adds an
+  // LV2 effect or split outside that chain. Both actions must stay available.
   const gap = (index: number, last = false) => {
     const here = at(index);
-    const open = !!props.onGap && !!props.gaps?.(here) && !besideSlot(index);
+    const open = !!props.onGap && !!props.gaps?.(here);
     const key = gapKey(here);
     return (
       <span

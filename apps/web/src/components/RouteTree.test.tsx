@@ -101,6 +101,46 @@ it('puts a + in every allowed gap, naming its place', () => {
   expect(gap).toHaveBeenCalledWith({ split: 'split-a', path: 0, index: 1 });
 });
 
+it('keeps effect insertion beside free NAM slots on parallel paths', () => {
+  const gap = vi.fn();
+  const slot = vi.fn();
+  render(
+    <RouteTree
+      route={[
+        {
+          split: 'parallel',
+          merge: 'merge',
+          gains: [1, 1],
+          branches: [['nam'], ['nam-two', 'chorus']],
+        },
+      ]}
+      tiles={(id) =>
+        id.startsWith('nam')
+          ? [...tiles(id), { ...tiles(`${id}-slot`)[0]!, empty: true }]
+          : tiles(id)
+      }
+      onSelect={() => {}}
+      onSlot={slot}
+      gaps={() => true}
+      onGap={gap}
+    />,
+  );
+  // A native free slot must not hide either the end-of-path effect action
+  // or the action between the native chain and a following LV2 effect.
+  for (const path of [1, 2]) {
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: `Add or split on path ${path} at position 2`,
+      }),
+    );
+  }
+  expect(gap.mock.calls).toEqual([
+    [{ split: 'parallel', path: 0, index: 1 }],
+    [{ split: 'parallel', path: 1, index: 1 }],
+  ]);
+  expect(slot).not.toHaveBeenCalled();
+});
+
 it('moves a focused block with Alt+arrow keys, only when it can move', () => {
   const key = vi.fn();
   render(

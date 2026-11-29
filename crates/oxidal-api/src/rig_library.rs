@@ -708,14 +708,12 @@ pub async fn publish(
                 source,
             )?;
         }
-        if working && !replaces {
-            if let Some(source) = working_source {
-                oxidal_presets::CatalogStore::open(root.clone())?.mark_working(
-                    oxidal_presets::LibraryKind::Rig,
-                    &revision,
-                    &source,
-                )?;
-            }
+        if working && !replaces && let Some(source) = working_source {
+            oxidal_presets::CatalogStore::open(root.clone())?.mark_working(
+                oxidal_presets::LibraryKind::Rig,
+                &revision,
+                &source,
+            )?;
         }
         if !replaces && oxidal_presets::LibraryOrigin::from_manifest(&manifest)?
             == oxidal_presets::LibraryOrigin::Mine

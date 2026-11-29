@@ -463,6 +463,9 @@
     [data-orientation='horizontal'][data-flowing]
     .route-link::before {
     border-top-color: transparent;
+    /* The one-pixel border fills the line's height. Paint the moving dashes
+       in that border box; the default padding box has no height here. */
+    background-origin: border-box;
     background-image: repeating-linear-gradient(
       90deg,
       var(--wire) 0 5px,
