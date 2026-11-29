@@ -12,7 +12,12 @@ import { blocksOf } from '../lib/route';
 import { useRemembered } from '../lib/use-remembered';
 import { EFFECTS } from '../patterns/block-chooser.data';
 import { NamBlockToolsDemo } from '../patterns/nam-block.demo';
-import { PARALLEL_ROUTE, SCENES, SERIAL_ROUTE } from '../patterns/rig.fixtures';
+import {
+  PARALLEL_ROUTE,
+  pitch,
+  SCENES,
+  SERIAL_ROUTE,
+} from '../patterns/rig.fixtures';
 import { RigAudioUnavailable } from '../patterns/rig-audio-unavailable';
 import { RigSurface } from '../patterns/rig-surface';
 import { PresetRow } from '../patterns/rig-top-bar';
@@ -20,7 +25,12 @@ import { useModelDownloads } from '../patterns/swap.demo';
 import { BLOCK_TYPES, MODELS } from '../patterns/swap.fixtures';
 import { useRigDemo } from '../patterns/use-rig.demo';
 import { ParallelListeningDemo } from '../widgets/parallel-listening.demo';
-import { PresetNameButton, PresetSteps } from '../widgets/preset-steps';
+import {
+  MidiPrograms,
+  MidiProgramToggle,
+  PresetNameButton,
+  PresetSteps,
+} from '../widgets/preset-steps';
 import {
   type StompAssignment,
   StompAssignmentDialog,
@@ -63,6 +73,10 @@ export function Rig({
   /** Opens the long preset list for its Storybook visual contract. */
   presetChooserOpen?: boolean;
 }) {
+  const [showPrograms, setShowPrograms] = useRemembered(
+    'oxidal.show-preset-pc',
+    false,
+  );
   const [muted, setMuted] = useState(false);
   const [protectedPreset, setProtected] = useState(false);
   const [position, setPosition] = useState(0);
@@ -76,7 +90,7 @@ export function Rig({
   );
   const [assigning, setAssigning] = useState(false);
   const rhythm = useRigDemo(CAPTURE_ROUTE, CAPTURE_SCENES);
-  const echo = useRigDemo(SERIAL_ROUTE);
+  const echo = useRigDemo([...SERIAL_ROUTE, pitch('pitch')]);
   const parallel = useRigDemo(PARALLEL_ROUTE);
   const rig = [rhythm, echo, parallel][position]!;
   const store = useModelDownloads(MODELS);
@@ -94,6 +108,7 @@ export function Rig({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <MidiProgramToggle shown={showPrograms} onChange={setShowPrograms} />
           {CHOOSER_PRESETS.map(
             (name, i) =>
               name.toLowerCase().includes(query.toLowerCase().trim()) && (
@@ -121,6 +136,9 @@ export function Rig({
                     }}
                   >
                     {name}
+                    {showPrograms && i < PRESETS.length && (
+                      <MidiPrograms positions={[i]} />
+                    )}
                   </Button>
                   <Button
                     variant="ghost"

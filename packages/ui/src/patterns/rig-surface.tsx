@@ -64,9 +64,10 @@ import {
 import { SourceCard } from '../widgets/block-source';
 import { ChainCanvas } from '../widgets/chain-canvas';
 import { ChangeScope } from '../widgets/change-scope';
-import { IrFacts } from '../widgets/ir-facts';
+import { BlockOutputLevels, IrFacts, IrStereo } from '../widgets/ir-facts';
 import { MidiTarget } from '../widgets/midi';
 import { ModelStepper } from '../widgets/model-stepper';
+import { NativeBandGraph } from '../widgets/native-band-graph';
 import { PanZoom } from '../widgets/pan-zoom';
 import { RouteView } from '../widgets/route-view';
 import { SceneChange, type SceneChangeSettings } from '../widgets/scene-change';
@@ -425,6 +426,18 @@ export function RigSurface({
   React.useEffect(() => {
     latest.current = route;
   }, [route]);
+  const editNativeBlock = (
+    id: string,
+    fields: Pick<BlockModel, 'irImage' | 'bands' | 'outputDb'>,
+  ) => {
+    const next = updateBlock(latest.current, id, (b) => ({
+      ...b,
+      ...fields,
+      unsaved: true,
+    }));
+    latest.current = next;
+    onRoute(next);
+  };
   const control = (id: string, controlId: string, value: number) => {
     // In "This scene", a value belongs to the playing scene (H-1).
     if (sceneModel) {
@@ -880,17 +893,47 @@ export function RigSurface({
             }
             visual={
               <>
-                <VisualControl
-                  kind={block.kind}
-                  role={block.role}
-                  controls={block.controls}
-                  onControl={(c, v) => control(block.id, c, v)}
-                  disabled={reading}
-                  className={cn(
-                    blockPanelVisualClass,
-                    !block.on && 'text-muted-foreground',
-                  )}
-                />
+                {block.bands ? (
+                  <NativeBandGraph
+                    bands={block.bands}
+                    enabled={block.on}
+                    disabled={reading}
+                    onBand={(index, band) =>
+                      editNativeBlock(block.id, {
+                        bands: block.bands!.map((b, i) =>
+                          i === index ? band : b,
+                        ),
+                      })
+                    }
+                  />
+                ) : (
+                  <VisualControl
+                    kind={block.kind}
+                    role={block.role}
+                    controls={block.controls}
+                    onControl={(c, v) => control(block.id, c, v)}
+                    disabled={reading}
+                    className={cn(
+                      blockPanelVisualClass,
+                      !block.on && 'text-muted-foreground',
+                    )}
+                  />
+                )}
+                {block.outputDb && (
+                  <BlockOutputLevels levels={block.outputDb} />
+                )}
+                {block.irImage && (
+                  <IrStereo
+                    image={block.irImage}
+                    disabled={reading}
+                    onChange={(stereo) =>
+                      editNativeBlock(block.id, {
+                        irImage: stereo ? 'stereo' : 'mono-user',
+                        outputDb: stereo ? [-12, -18] : [-15, -15],
+                      })
+                    }
+                  />
+                )}
                 {block.kind === 'cab' && (
                   <IrFacts source={block.origin} hint className="pt-2" />
                 )}

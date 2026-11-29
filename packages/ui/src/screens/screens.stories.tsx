@@ -79,6 +79,45 @@ RigPlaying.play = async ({ canvasElement }) => {
   ).toBeVisible();
 };
 
+export const CabinetControls: StoryObj = {
+  name: 'Rig · stereo cabinet and EQ',
+  render: RigPlaying.render,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', { name: /^Optional cabinet/ }),
+    );
+    const stereo = await canvas.findByRole('switch', { name: 'Stereo IR' });
+    await expect(stereo).toBeChecked();
+    await userEvent.click(stereo);
+    await expect(stereo).not.toBeChecked();
+    const handle = canvas.getByRole('button', { name: /^EQ band 3,/ });
+    handle.focus();
+    await userEvent.keyboard('{ArrowUp}');
+    await expect(handle).toHaveAccessibleName(/0\.5 dB/);
+  },
+};
+
+export const RigPitch: StoryObj = {
+  name: 'Rig · pitch mix',
+  render: RigPlaying.render,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Next preset: Echo lead' }),
+    );
+    await userEvent.click(
+      canvas.getByRole('button', { name: /^Pitch TONE3000/ }),
+    );
+    const mix = canvas.getByRole('slider', {
+      name: 'Pitch Pitch mix',
+    });
+    mix.focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect(mix).toHaveAttribute('aria-valuenow', '99');
+  },
+};
+
 export const RigDetailedStatus: StoryObj = {
   name: 'Rig · detailed status strip',
   render: () => (
@@ -101,6 +140,11 @@ RigPresetChooser.play = async ({ canvasElement }) => {
   const page = within(canvasElement.ownerDocument.body);
   const panel = page.getByRole('dialog', { name: 'Choose a preset' });
   const dialog = within(panel);
+  const toggle = dialog.getByRole('button', { name: 'MIDI PC numbers' });
+  if (toggle.getAttribute('aria-pressed') !== 'true')
+    await userEvent.click(toggle);
+  await expect(dialog.getByText('PC 0')).toBeVisible();
+  await userEvent.click(toggle);
   await expect(
     panel.querySelectorAll('[data-slot="preset-thumb"]'),
   ).toHaveLength(12);

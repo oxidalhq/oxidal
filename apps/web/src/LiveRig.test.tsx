@@ -489,7 +489,14 @@ it('edits a desktop block using the shared field and the native gesture cursor',
     'data-slot',
     'sheet-content',
   );
-  expect(screen.getByRole('slider', { name: 'Input gain' })).toBeVisible();
+  expect(
+    within(screen.getByRole('group', { name: 'Block parameters' })).getByRole(
+      'slider',
+      {
+        name: 'Input gain',
+      },
+    ),
+  ).toBeVisible();
 });
 
 it('opens the shared phone block sheet with a scrim and commits its slider through native readback', async () => {
@@ -526,7 +533,9 @@ it('opens the shared phone block sheet with a scrim and commits its slider throu
     expect(sheet).toHaveAttribute('data-side', 'bottom');
     expect(document.querySelector('[data-slot="sheet-overlay"]')).toBeVisible();
     expect(container.querySelector('.rig-sheet')).toBeNull();
-    const field = screen.getByRole('slider', { name: 'Input gain' });
+    const field = within(
+      within(sheet).getByRole('group', { name: 'Quick block parameters' }),
+    ).getByRole('slider', { name: 'Input gain' });
     fireEvent.keyDown(field, { key: 'ArrowRight' });
     await waitFor(() => expect(field).toHaveAttribute('aria-valuenow', '0.5'));
     expect(playbackCommand).toHaveBeenCalledTimes(2);

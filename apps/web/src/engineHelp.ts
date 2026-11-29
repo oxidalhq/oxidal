@@ -6,7 +6,7 @@
  */
 export const settingHelp: Record<string, string> = {
   targetLoudness:
-    'Loudness the models are normalised to, so different captures sit at a similar level.',
+    'Target loudness for normalized captures. The engine can adjust their gain by up to 24 dB in either direction.',
   calibrateInput:
     'Matches the input level to the reference the captures expect from your interface.',
   inputCalibrationLevel:
@@ -14,7 +14,8 @@ export const settingHelp: Record<string, string> = {
   osEnabled:
     'Runs the models at a higher internal rate to reduce aliasing. Uses more DSP.',
   osFactor: 'How much higher the internal rate is. Higher costs more DSP.',
-  pitchEnabled: 'Turns on the pitch engine used by Pitch shift. Off saves DSP.',
+  pitchEnabled:
+    'Enables pitch shifting. Use Pitch Mix in the rig to blend the time-aligned dry and shifted signals.',
   pitchWindow:
     'Analysis window for the pitch engine. Longer tracks low notes better but adds latency.',
 };

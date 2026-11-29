@@ -7,6 +7,7 @@ import {
   DialogContent,
   DialogHeader,
 } from '@oxidal/design-system/components/dialog';
+import { Slider } from '@oxidal/design-system/components/slider';
 import { Switch } from '@oxidal/design-system/components/switch';
 import { glyphFor } from '@oxidal/design-system/lib/block-glyphs';
 import { cn } from '@oxidal/design-system/lib/cn';
@@ -18,6 +19,7 @@ import {
   BlockFullEditor,
 } from '@oxidal/design-system/widgets/block-editor';
 import { SourceCard } from '@oxidal/design-system/widgets/block-source';
+import { IrStereo } from '@oxidal/design-system/widgets/ir-facts';
 import {
   BlockPanelControl,
   blockPanelVisualClass,
@@ -27,8 +29,8 @@ import { VisualControl } from '@oxidal/design-system/widgets/visual-control';
 
 import type { RigControl } from '../../api';
 import { controlLabel } from '../../lv2Control';
-import { usePluginSource } from '../../PluginSourceDetails';
 import type { IdStep } from '../../rigChain';
+import { usePluginSource } from '../../usePluginSource';
 import { useToneSource } from '../../useToneSource';
 import { ControlGrid } from './ControlGrid';
 import { LiveLv2Panel } from './LiveLv2Panel';
@@ -99,22 +101,46 @@ export function BlockBox({ rig, vm }: RigViewProps) {
   // next. Disabling them for each step made the whole box flicker.
   const [dragged, setDragged] = useState<Record<string, number>>({});
   const followedScene = useRef<string | null | undefined>(state.control?.scene);
-  const waiting = useRef<{
-    target: RigControl['target'];
-    value: number;
-  } | null>(null);
+  const waiting = useRef(
+    new Map<
+      string,
+      {
+        target: RigControl['target'];
+        session: string;
+        scene: string | null | undefined;
+        preset: string | undefined;
+        value: number;
+      }
+    >(),
+  );
   const sendingControl = useRef(false);
+  useEffect(() => {
+    const pending = waiting.current;
+    return () => pending.clear();
+  }, []);
   const flushControl = useCallback(async () => {
-    if (sendingControl.current || rig.sending.current || vm.controlsHeld)
+    if (
+      sendingControl.current ||
+      rig.sending.current ||
+      vm.controlsHeld ||
+      !waiting.current.size
+    )
       return;
     sendingControl.current = true;
     try {
-      while (waiting.current) {
-        const next = waiting.current;
-        waiting.current = null;
-        const control = rig.current.current?.control;
-        if (!control) break;
-        await command({
+      for (const [id, next] of waiting.current) {
+        waiting.current.delete(id);
+        const current = rig.current.current;
+        const control = current?.control;
+        if (
+          !control ||
+          control.session !== next.session ||
+          control.scene !== next.scene ||
+          current?.configured?.revision !== next.preset ||
+          !control.controls.some((c) => key(c) === id)
+        )
+          continue;
+        const confirmed = await command({
           kind: 'control',
           command: {
             session: control.session,
@@ -123,17 +149,19 @@ export function BlockBox({ rig, vm }: RigViewProps) {
             value: next.value,
           },
         });
+        if (!confirmed) {
+          waiting.current.clear();
+          break;
+        }
       }
     } finally {
       sendingControl.current = false;
-      if (waiting.current) void Promise.resolve().then(flushControl);
-      else
-        setDragged((current) => (Object.keys(current).length ? {} : current));
+      setDragged({});
     }
   }, [command, rig, vm.controlsHeld]);
   useEffect(() => {
     void flushControl();
-  }, [flushControl, vm.state.control]);
+  }, [flushControl]);
   useEffect(() => {
     const scene = state.control?.scene;
     const previous = followedScene.current;
@@ -196,8 +224,13 @@ export function BlockBox({ rig, vm }: RigViewProps) {
   const ordinary = visibleControls.filter((c) => !c.toggle);
   const plain = ordinary.slice(0, 4);
   /** The value a control shows: where it was dragged, until the device has it. */
+  const scope = JSON.stringify([
+    state.control?.session,
+    state.configured?.revision,
+    state.control?.scene,
+  ]);
   const shown = (c: { target: unknown; value: number }) =>
-    dragged[JSON.stringify(c.target)] ?? c.value;
+    dragged[scope + JSON.stringify(c.target)] ?? c.value;
   const asTile = (c: (typeof vm.controls)[number]): BlockControl => ({
     id: idOf(c),
     label: controlLabel(c.label),
@@ -225,7 +258,7 @@ export function BlockBox({ rig, vm }: RigViewProps) {
   // The drawing sees every ordinary control, not only the four tiles.
   const drawn = effect
     ? tiles
-    : vm.controls
+    : visibleControls
         .filter((c) => !c.toggle && c.target.kind === 'native')
         .map(asTile);
   const targetOf = (id: string) =>
@@ -233,13 +266,20 @@ export function BlockBox({ rig, vm }: RigViewProps) {
       ? lv2.live.get(id)
       : (visibleControls.find((c) => idOf(c) === id || key(c) === id) ??
         vm.controls.find((c) => idOf(c) === id || key(c) === id));
-  const setValue = (id: string, value: number) => {
-    const target = targetOf(id);
+  const writeControl = (target: RigControl | undefined, value: number) => {
     if (!target || !state.control || controlsBusy) return;
-    setDragged((d) => ({ ...d, [key(target)]: value }));
-    waiting.current = { target: target.target, value };
+    setDragged((d) => ({ ...d, [scope + key(target)]: value }));
+    waiting.current.set(key(target), {
+      target: target.target,
+      value,
+      session: state.control.session,
+      scene: state.control.scene,
+      preset: state.configured?.revision,
+    });
     void flushControl();
   };
+  const setValue = (id: string, value: number) =>
+    writeControl(targetOf(id), value);
   const toggle = (next: boolean) => {
     if (!state.control || busy) return;
     if (selectedView.branch)
@@ -273,6 +313,7 @@ export function BlockBox({ rig, vm }: RigViewProps) {
     id: key(c),
     label: controlLabel(c.label),
     value: shown(c),
+    display: shown(c) === c.value ? c.display : undefined,
     min: c.minimum,
     max: c.maximum,
     step: c.integer ? 1 : (c.maximum - c.minimum) / 1000,
@@ -307,7 +348,7 @@ export function BlockBox({ rig, vm }: RigViewProps) {
           pending value. Native blocks still need the generic tone controls;
           their authoring and EQ tools below are separate controls. */}
       {selected.kind === 'lv2' ? (
-        <LiveLv2Panel rig={rig} vm={vm} />
+        <LiveLv2Panel rig={rig} vm={vm} onRange={writeControl} shown={shown} />
       ) : (
         <>
           <BlockFullEditor
@@ -319,6 +360,21 @@ export function BlockBox({ rig, vm }: RigViewProps) {
               controls: fullControls,
             }}
             onControl={setValue}
+            renderSlider={(c) => (
+              <Slider
+                label={c.label}
+                aria-valuetext={c.display}
+                value={[c.value]}
+                min={c.min}
+                max={c.max}
+                step={c.step}
+                readout={c.display ?? Number(c.value.toFixed(3))}
+                disabled={controlsBusy}
+                onValueChange={([next]) => {
+                  if (next !== undefined) setValue(c.id, next);
+                }}
+              />
+            )}
             disabled={controlsBusy}
             // In place, the panel already draws the block beside its values.
             visual={allControls.inPlace ? null : undefined}
@@ -383,19 +439,48 @@ export function BlockBox({ rig, vm }: RigViewProps) {
           </Button>
         }
         visual={
-          tiles.length ? (
-            <VisualControl
-              kind={kind}
-              role={lv2.layout?.role}
-              controls={drawn}
-              onControl={setValue}
-              disabled={controlsBusy}
-              className={cn(
-                blockPanelVisualClass,
-                !on && 'text-muted-foreground',
-              )}
-            />
-          ) : null
+          <>
+            {vm.selectedCapture?.ir_image && eqBlock ? (
+              <ControlGrid rig={rig} vm={vm} graphOnly />
+            ) : tiles.length ? (
+              <VisualControl
+                kind={kind}
+                role={lv2.layout?.role}
+                controls={drawn}
+                onControl={setValue}
+                disabled={controlsBusy}
+                className={cn(
+                  blockPanelVisualClass,
+                  !on && 'text-muted-foreground',
+                )}
+              />
+            ) : null}
+            {vm.selectedCapture?.ir_image && state.control && (
+              <IrStereo
+                image={vm.selectedCapture.ir_image}
+                disabled={busy}
+                onChange={(enabled) => {
+                  if (!vm.selectedCapture || !state.control) return;
+                  void command({
+                    kind: 'authoring',
+                    command: {
+                      session: state.control.session,
+                      expected_revision: state.control.revision,
+                      node: selected.id,
+                      action: {
+                        kind: 'edit',
+                        edit: {
+                          kind: 'ir_stereo',
+                          block_id: vm.selectedCapture.id,
+                          enabled,
+                        },
+                      },
+                    },
+                  });
+                }}
+              />
+            )}
+          </>
         }
         controls={tiles.map((c) => (
           <BlockPanelControl

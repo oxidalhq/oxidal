@@ -43,6 +43,8 @@ export type BlockControl = {
   max: number;
   step?: number;
   unit?: string;
+  /** Confirmed value in the device’s display units. */
+  display?: string;
   /** The first `main` controls show first and in the quick strip. */
   main?: boolean;
   /** Group heading in the full editor (Tone, Time, Mix…). */
@@ -57,6 +59,9 @@ export type BlockModel = ChainBlockModel & {
   /** Narrower than kind, for the drawing and the layout: delay, reverb, drive, gate. */
   role?: string;
   controls: BlockControl[];
+  irImage?: string;
+  outputDb?: [number, number];
+  bands?: import('./native-band-graph').NativeBand[];
   /** For amps and cabs: the model or impulse response, chosen from a list. */
   source?: { label: string; value: string; options: ComboboxOption[] };
   /** Where the block comes from: its maker, provider and links. */
@@ -170,7 +175,11 @@ export function BlockQuickEditor({
         </div>
       )}
       {layout === 'sheet' ? (
-        <div className="grid gap-4">
+        <div
+          role="group"
+          aria-label="Quick block parameters"
+          className="grid gap-4"
+        >
           {main.map((control) => (
             <React.Fragment key={control.id}>
               {renderSlider ? (
@@ -284,24 +293,42 @@ function CommittedSlider({
   disabled?: boolean;
   onControl: (control: string, value: number) => void;
 }) {
+  const pointerDown = React.useRef(false);
   const [draft, setDraft] = React.useState<number>();
   const value = draft ?? control.value;
   return (
     <Slider
       disabled={disabled}
       label={control.label}
+      aria-valuetext={draft === undefined ? control.display : undefined}
       min={control.min}
       max={control.max}
       step={control.step ?? 0.5}
       value={[value]}
-      onValueChange={([next]) => setDraft(next)}
+      onPointerDownCapture={() => {
+        pointerDown.current = true;
+      }}
+      onPointerUpCapture={() => {
+        pointerDown.current = false;
+        setDraft(undefined);
+      }}
+      onValueChange={([next]) => {
+        if (pointerDown.current) setDraft(next);
+      }}
       onValueCommit={([next]) => {
         setDraft(undefined);
         if (next !== undefined && next !== control.value)
           onControl(control.id, next);
       }}
-      onPointerCancel={() => setDraft(undefined)}
-      readout={`${value.toFixed(control.step && control.step >= 1 ? 0 : 1)}${control.unit ? ` ${control.unit}` : ''}`}
+      onPointerCancel={() => {
+        pointerDown.current = false;
+        setDraft(undefined);
+      }}
+      readout={
+        draft === undefined && control.display
+          ? control.display
+          : `${value.toFixed(control.step && control.step >= 1 ? 0 : 1)}${control.unit ? ` ${control.unit}` : ''}`
+      }
     />
   );
 }
@@ -346,39 +373,41 @@ export function BlockFullEditor({
           className="h-28 rounded-lg border border-border bg-background px-2 py-1"
         />
       )}
-      {[...groups.entries()].map(([group, controls]) => (
-        <ControlGroup key={group} title={group}>
-          {controls.map((control) =>
-            control.toggle ? (
-              <label
-                key={control.id}
-                className="flex min-h-touch items-center justify-between gap-3 text-sm font-medium"
-              >
-                {control.label}
-                <Switch
-                  aria-label={control.label}
-                  checked={control.value >= 0.5}
+      <div role="group" aria-label="Block parameters" className="grid gap-5">
+        {[...groups.entries()].map(([group, controls]) => (
+          <ControlGroup key={group} title={group}>
+            {controls.map((control) =>
+              control.toggle ? (
+                <label
+                  key={control.id}
+                  className="flex min-h-touch items-center justify-between gap-3 text-sm font-medium"
+                >
+                  {control.label}
+                  <Switch
+                    aria-label={control.label}
+                    checked={control.value >= 0.5}
+                    disabled={disabled}
+                    onCheckedChange={(on) =>
+                      onControl(control.id, on ? control.max : control.min)
+                    }
+                  />
+                </label>
+              ) : renderSlider ? (
+                <React.Fragment key={control.id}>
+                  {renderSlider(control)}
+                </React.Fragment>
+              ) : (
+                <CommittedSlider
+                  key={control.id}
+                  control={control}
                   disabled={disabled}
-                  onCheckedChange={(on) =>
-                    onControl(control.id, on ? control.max : control.min)
-                  }
+                  onControl={onControl}
                 />
-              </label>
-            ) : renderSlider ? (
-              <React.Fragment key={control.id}>
-                {renderSlider(control)}
-              </React.Fragment>
-            ) : (
-              <CommittedSlider
-                key={control.id}
-                control={control}
-                disabled={disabled}
-                onControl={onControl}
-              />
-            ),
-          )}
-        </ControlGroup>
-      ))}
+              ),
+            )}
+          </ControlGroup>
+        ))}
+      </div>
       {details}
       {onReset && (
         <Button variant="outline" size="sm" className="w-fit" onClick={onReset}>

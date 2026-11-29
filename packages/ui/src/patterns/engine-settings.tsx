@@ -406,7 +406,7 @@ export function NamEngineSettings({
       <SettingGroup title="Loudness">
         <SettingRow
           label="Model loudness"
-          caption="Every capture is levelled to this, so swapping amps keeps the volume. Trying a model in the rig matches loudness on top of it."
+          caption="Target loudness for normalized captures. The engine can adjust their gain by up to 24 dB in either direction."
           stacked
         >
           <SegmentedControl
@@ -501,8 +501,8 @@ export function NamEngineSettings({
           label="Pitch engine"
           caption={
             pitch
-              ? 'On: the Pitch effect works. Off saves processing.'
-              : 'Off: the Pitch effect is silent until you turn this on.'
+              ? 'On. Use Pitch Mix in the rig to blend the time-aligned dry and shifted signals.'
+              : 'Off. The pitch shifter passes the dry sound.'
           }
         >
           <Switch

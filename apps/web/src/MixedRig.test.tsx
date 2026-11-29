@@ -107,10 +107,6 @@ afterEach(() => {
 /** The block box's full control list: every control, models and the plugin panel. */
 async function openAllControls() {
   fireEvent.click(await screen.findByRole('button', { name: /^All controls/ }));
-  const more = (await screen.findByText('More for this block')).closest(
-    'details',
-  )!;
-  more.open = true;
 }
 /** Close the sheet or dialog on top so the chain can be pressed again. */
 function closeTop() {
@@ -501,24 +497,31 @@ it('hides the old Rig chain behind a loader while a preset prepares', async () =
 it('groups native controls in hybrid rigs and toggles booleans without a slider', async () => {
   const state = setup();
   await openAllControls();
-  await screen.findByRole('button', { name: /^Adjust\s*Output/ });
+  await screen.findByRole('slider', {
+    name: 'Output',
+    value: { text: '0 dB' },
+  });
   expect(
-    screen.queryByRole('button', { name: /^Adjust\s*Pitch/ }),
+    screen.queryByRole('slider', { name: 'Pitch', value: { text: '-12 st' } }),
   ).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Pitch' }));
   expect(
-    screen.getByRole('button', { name: /^Adjust\s*Pitch/ }),
-  ).toHaveTextContent('-12 st');
+    screen.getByRole('slider', { name: 'Pitch', value: { text: '-12 st' } }),
+  ).toHaveAttribute('aria-valuenow', '0');
+  expect(screen.getByText('-12 st')).toBeVisible();
   expect(
-    screen.queryByRole('button', { name: /^Adjust\s*Output/ }),
+    screen.queryByRole('slider', { name: 'Output', value: { text: '0 dB' } }),
   ).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Stereo' }));
   expect(
-    screen.getByRole('button', { name: /^Adjust\s*Alignment offset/ }),
+    screen.getByRole('slider', {
+      name: 'Alignment offset',
+      value: { text: '0 ms' },
+    }),
   ).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Gate' }));
-  const toggle = screen.getByRole('button', { name: /^Adjust\s*Gate enabled/ });
-  expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  const toggle = screen.getByRole('switch', { name: 'Gate enabled' });
+  expect(toggle).not.toBeChecked();
   // A toggle switches at once: no adjustment dialog opens over the sheet.
   const sheets = screen.queryAllByRole('dialog').length;
   fireEvent.click(toggle);
@@ -982,9 +985,7 @@ it('keeps an edit of a read-only example as an unsaved working copy until Save a
   );
   await openAllControls();
   fireEvent.click(await screen.findByRole('button', { name: 'Gate' }));
-  fireEvent.click(
-    screen.getByRole('button', { name: /^Adjust\s*Gate enabled/ }),
-  );
+  fireEvent.click(screen.getByRole('switch', { name: 'Gate enabled' }));
   expect(
     await screen.findByText('Changes to Test rig are not saved yet'),
   ).toBeVisible();
@@ -1140,9 +1141,9 @@ function twoPaths(
 it('copies a path into a third path through the routing tree (7.26)', async () => {
   const { manifest } = twoPaths();
   fireEvent.click(
-    await screen.findByRole('button', {
-      name: /^dirt (?:pedal|lv2)(?: Off)?$/i,
-    }),
+    await within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).findByRole('button', { name: /^dirt(?: |$)/i }),
   );
   await openRouting();
   const routing = await screen.findByRole('group', {
@@ -1241,7 +1242,7 @@ it('copies a path into a third path through the routing tree (7.26)', async () =
     }),
   );
   expect(
-    await screen.findByRole('dialog', { name: 'Add or split here' }),
+    await screen.findByRole('dialog', { name: 'On this line' }),
   ).toBeVisible();
   narrow = false;
 });
@@ -1257,9 +1258,9 @@ it('puts the first side back when the second side of a pan fails', async () => {
           : [],
       );
   fireEvent.click(
-    await screen.findByRole('button', {
-      name: /^dirt (?:pedal|lv2)(?: Off)?$/i,
-    }),
+    await within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).findByRole('button', { name: /^dirt(?: |$)/i }),
   );
   await openRouting();
   const level = await screen.findByLabelText('Path 2 level');
@@ -1464,27 +1465,22 @@ it('opens the shared LV2 panel and keeps a live adjustment on the selected node 
     return live;
   });
   fireEvent.click(
-    await screen.findByRole('button', {
-      name: /^dirt (?:pedal|lv2)(?: Off)?$/i,
-    }),
+    await within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).findByRole('button', { name: /^dirt(?: |$)/i }),
   );
   await openAllControls();
   const panel = await screen.findByRole('region', { name: 'Verb controls' });
-  const adjust = within(panel).getByRole('button', {
-    name: 'Adjust Wet level',
+  const adjust = within(panel).getByRole('slider', {
+    name: 'Wet level',
   });
-  expect(adjust).toHaveTextContent('2 dB');
-  expect(
-    within(panel).queryByRole('button', { name: 'Adjust Hidden' }),
-  ).toBeNull();
+  expect(adjust).toHaveAttribute('aria-valuenow', '2');
+  expect(within(panel).getByText('2 dB')).toBeVisible();
+  expect(within(panel).queryByRole('slider', { name: 'Hidden' })).toBeNull();
   expect(within(panel).queryByText('Catalog only')).toBeNull();
   expect(rigAudioCommand).not.toHaveBeenCalled();
 
-  fireEvent.click(adjust);
-  const dialog = screen.getByRole('dialog', { name: 'Wet level' });
-  fireEvent.click(
-    within(dialog).getByRole('button', { name: 'Increase Wet level' }),
-  );
+  fireEvent.keyDown(adjust, { key: 'ArrowRight' });
   await waitFor(() => expect(rigAudioCommand).toHaveBeenCalledTimes(1));
   expect(rigAudioCommand).toHaveBeenLastCalledWith(expect.anything(), {
     kind: 'control',
@@ -1495,8 +1491,8 @@ it('opens the shared LV2 panel and keeps a live adjustment on the selected node 
       value: 2.004,
     },
   });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-  await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  fireEvent.keyDown(adjust, { key: 'ArrowLeft' });
+  await waitFor(() => expect(rigAudioCommand).toHaveBeenCalledTimes(2));
   expect(rigAudioCommand).toHaveBeenLastCalledWith(expect.anything(), {
     kind: 'control',
     command: {
@@ -1541,8 +1537,8 @@ it('opens the shared LV2 panel and keeps a live adjustment on the selected node 
   );
   await waitFor(() =>
     expect(
-      within(panel).getByRole('button', { name: 'Adjust Wet level' }),
-    ).toHaveTextContent('1 dB'),
+      within(panel).getByRole('slider', { name: 'Wet level' }),
+    ).toHaveAttribute('aria-valuenow', '1'),
   );
   expect(rigAudioCommand).toHaveBeenLastCalledWith(expect.anything(), {
     kind: 'restore_plugin_defaults',
@@ -1558,12 +1554,16 @@ it('opens the shared LV2 panel and keeps a live adjustment on the selected node 
   ).toBe(1);
 
   closeTop();
-  fireEvent.click(await screen.findByRole('button', { name: 'clean lv2' }));
+  fireEvent.click(
+    await within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).findByRole('button', { name: /^clean(?: |$)/i }),
+  );
   await openAllControls();
   const other = await screen.findByRole('region', { name: 'Verb controls' });
   expect(
-    within(other).getByRole('button', { name: 'Adjust Wet level' }),
-  ).toHaveTextContent('1 dB');
+    within(other).getByRole('slider', { name: 'Wet level' }),
+  ).toHaveAttribute('aria-valuenow', '1');
   expect(within(other).getByRole('switch', { name: 'clean on' })).toBeChecked();
 });
 
@@ -1586,15 +1586,15 @@ it('shows live symbol controls when discovery is unavailable', async () => {
   );
   vi.mocked(installedLv2).mockRejectedValue(new Error('Catalog unavailable'));
   fireEvent.click(
-    await screen.findByRole('button', {
-      name: /^dirt (?:pedal|lv2)(?: Off)?$/i,
-    }),
+    await within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).findByRole('button', { name: /^dirt(?: |$)/i }),
   );
   await openAllControls();
   const panel = await screen.findByRole('region', { name: 'dirt controls' });
   expect(
-    within(panel).getByRole('button', { name: 'Adjust Wet mix' }),
-  ).toHaveTextContent('0.625');
+    within(panel).getByRole('slider', { name: 'Wet mix' }),
+  ).toHaveAttribute('aria-valuenow', '0.625');
   expect(within(panel).queryByText(/factory defaults/)).toBeNull();
   expect(rigAudioCommand).not.toHaveBeenCalled();
 });
@@ -1646,14 +1646,22 @@ it('keeps a delayed bypass reply on the original block after selecting another b
       }),
   );
 
-  fireEvent.click(await screen.findByRole('button', { name: 'dirt lv2' }));
+  fireEvent.click(
+    await within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).findByRole('button', { name: /^dirt(?: |$)/i }),
+  );
   fireEvent.click(await screen.findByRole('switch', { name: 'dirt on' }));
   await waitFor(() => expect(command).toHaveBeenCalledTimes(1));
   expect(command.mock.calls[0]?.[1]).toMatchObject({
     kind: 'control',
     command: { target: { kind: 'bypass', node: 'dirt' }, value: 1 },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'clean lv2' }));
+  fireEvent.click(
+    within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).getByRole('button', { name: /^clean(?: |$)/i }),
+  );
   expect(await screen.findByRole('switch', { name: 'clean on' })).toBeChecked();
 
   const control = state.control!;
@@ -1672,7 +1680,11 @@ it('keeps a delayed bypass reply on the original block after selecting another b
   vi.mocked(rigAudioState).mockResolvedValue(next);
   await act(async () => reply(next));
   expect(screen.getByRole('switch', { name: 'clean on' })).toBeChecked();
-  fireEvent.click(screen.getByRole('button', { name: /^dirt lv2(?: Off)?$/i }));
+  fireEvent.click(
+    within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).getByRole('button', { name: /^dirt(?: |$)/i }),
+  );
   expect(
     await screen.findByRole('switch', { name: 'dirt on' }),
   ).not.toBeChecked();
@@ -1728,9 +1740,9 @@ it('on a wide screen shows the selected block as one box and opens every control
     [control('clean', 'wet_mix', 1), control('dirt', 'wet_mix', 2)],
   );
   fireEvent.click(
-    await screen.findByRole('button', {
-      name: /^dirt (?:pedal|lv2)(?: Off)?$/i,
-    }),
+    await within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).findByRole('button', { name: /^dirt(?: |$)/i }),
   );
   const box = await screen.findByRole('region', { name: 'dirt controls' });
   expect(within(box).getByText(/Block on/)).toBeVisible();

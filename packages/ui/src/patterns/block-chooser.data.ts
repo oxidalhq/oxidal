@@ -2,7 +2,7 @@ import type { BlockSource } from '../widgets/block-source';
 import { SOURCES } from '../widgets/block-source.data';
 import type { EffectChoice } from './block-chooser';
 import { moment } from './moment.fixture';
-import { delay, drive, gate, mod, reverb } from './rig.fixtures';
+import { delay, drive, gate, mod, pitch, reverb } from './rig.fixtures';
 
 const named =
   (label: string, caption: string) => (b: ReturnType<typeof drive>) => ({
@@ -66,7 +66,7 @@ const LIST: EffectChoice[] = [
     label: 'Pitch',
     kind: 'Pitch',
     from: 'engine',
-    make: (id) => named('Pitch', 'Pitch shift')(mod(id)),
+    make: pitch,
   },
   {
     id: 'gx-ts',

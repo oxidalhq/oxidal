@@ -784,9 +784,10 @@ test('native editor loads real A2, previews/cancels, commits, saves and reloads 
   const writable = catalog.parameters.filter(
     (p: { writable: boolean }) => p.writable,
   );
-  expect(writable).toHaveLength(39);
+  expect(writable).toHaveLength(40);
   expect(writable.map((p: { id: string }) => p.id)).toEqual(
     expect.arrayContaining([
+      'pitchMix',
       'outputBalance',
       'spreadEnabled',
       'spreadOffset',
@@ -1025,6 +1026,7 @@ test('native editor loads real A2, previews/cancels, commits, saves and reloads 
     'normalized 0',
   );
   await page.keyboard.press('Escape');
+  await expect(touch).toBeHidden();
   await goTo(page, 'Rig');
   await expect
     .poll(async () => (await (await request.get('/api/v1/native')).json()).edit)
@@ -4059,11 +4061,17 @@ test('native editor loads draft structure commands and preserves history', async
   ).toBe(true);
   await editor.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect
-    .poll(async () =>
-      (await (await request.get('/api/v1/native')).json()).layout.left.some(
-        (b: { id: string }) => b.id === block.block_id,
-      ),
-    )
+    .poll(async () => {
+      const response = await request.get('/api/v1/native');
+      if ([409, 503].includes(response.status())) return false;
+      expect(response.ok()).toBe(true);
+      const status = await response.json();
+      return (
+        status.layout?.left.some(
+          (b: { id: string }) => b.id === block.block_id,
+        ) ?? false
+      );
+    })
     .toBe(true);
   await editor.getByRole('button', { name: 'Redo', exact: true }).click();
   await expect
@@ -5942,6 +5950,17 @@ async function mockCanvasUnit(
       },
       control: {
         session: 'canvas',
+        prepared:
+          revision === 'canvas-0'
+            ? []
+            : [
+                {
+                  revision: 'canvas-0',
+                  name: 'Plain',
+                  modified: false,
+                  error: null,
+                },
+              ],
         revision: controlRevision,
         source_revision: revision,
         modified: false,
@@ -5989,6 +6008,8 @@ async function mockCanvasUnit(
   await page.route('**/api/v1/rig-audio', async (route) => {
     if (route.request().method() === 'POST') {
       const action = route.request().postDataJSON().action;
+      if (action.kind === 'start') revision = action.settings.revision;
+      if (action.kind === 'switch') revision = action.command.revision;
       if (action.kind === 'control' && action.command.target.kind === 'merge') {
         const { node, port } = action.command.target;
         writes.push({ node, port, value: action.command.value });
@@ -6068,6 +6089,69 @@ test('tree keeps sparse parallel wires and path labels clear', async ({
   const rig = page.getByRole('region', { name: 'Sounding mixed rig' });
   const split = rig.getByRole('group', { name: 'Split · 4 paths' });
   await expect(split).toBeVisible();
+
+  // Geometry alone missed disappearing wires: while audio runs, the border
+  // becomes transparent and its background must still have room to paint.
+  const canvas = split.locator('xpath=ancestor::*[@data-orientation][1]');
+  await expect(canvas).toHaveAttribute('data-flowing');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const wires = split.locator('.route-link');
+  const paintedWires = await wires.evaluateAll((elements) =>
+    elements.map((element) => {
+      const style = getComputedStyle(element, '::before');
+      const height = parseFloat(style.height);
+      const border =
+        parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+      return {
+        width: parseFloat(style.width),
+        paintHeight:
+          style.backgroundOrigin === 'border-box' ? height : height - border,
+        background: style.backgroundImage,
+      };
+    }),
+  );
+  for (const wire of paintedWires) {
+    expect(wire.width).toBeGreaterThan(0);
+    expect(wire.paintHeight).toBeGreaterThan(0);
+    expect(wire.background).toContain('repeating-linear-gradient');
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect
+    .poll(() =>
+      wires.evaluateAll(
+        (elements) =>
+          elements.length > 0 &&
+          elements.every((element) => {
+            const style = getComputedStyle(element, '::before');
+            return (
+              parseFloat(style.borderTopWidth) > 0 &&
+              !['transparent', 'rgba(0, 0, 0, 0)'].includes(
+                style.borderTopColor,
+              ) &&
+              style.animationName === 'none'
+            );
+          }),
+      ),
+    )
+    .toBe(true);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await canvas.evaluate((element) => element.removeAttribute('data-flowing'));
+  for (const wire of await wires.evaluateAll((elements) =>
+    elements.map((element) => {
+      const style = getComputedStyle(element, '::before');
+      return {
+        color: style.borderTopColor,
+        width: parseFloat(style.borderTopWidth),
+      };
+    }),
+  )) {
+    expect(wire.width).toBeGreaterThan(0);
+    expect(wire.color).not.toBe('rgba(0, 0, 0, 0)');
+    expect(wire.color).not.toBe('transparent');
+  }
+  await canvas.evaluate((element) =>
+    element.setAttribute('data-flowing', 'true'),
+  );
 
   const lanes = split.locator(':scope > .route-path > [data-line]');
   await expect(lanes).toHaveCount(4);
@@ -6235,7 +6319,9 @@ test('mixed rig authoring splits inside scene lanes and asks before removing a p
   await page.goto('/#rig');
   if (info.project.name === 'boox-air3c') await setDisplayMode(page, 'epaper');
   const rig = page.getByRole('region', { name: 'Sounding mixed rig' });
-  await rig.getByRole('button', { name: /^Echo(?: (?:time|lv2|Delay · Reverb))?$/i }).click();
+  await rig
+    .getByRole('button', { name: /^Echo(?: (?:time|lv2|Delay · Reverb))?$/i })
+    .click();
   let routing = await openRouting(page, rig, 'Echo');
   await expect(routing).toContainText('Scene 2 · Lead');
   // No hidden routing actions: all four are shown; Split here works here.
@@ -6263,7 +6349,9 @@ test('mixed rig authoring splits inside scene lanes and asks before removing a p
     },
   ]);
   // removing a path with effects names the path and how many.
-  await rig.getByRole('button', { name: /^Echo(?: (?:time|lv2|Delay · Reverb))?$/i }).click();
+  await rig
+    .getByRole('button', { name: /^Echo(?: (?:time|lv2|Delay · Reverb))?$/i })
+    .click();
   routing = await openRouting(page, rig, 'Echo');
   await expect(routing).toContainText('Path 1 of 2');
   await routing.getByRole('button', { name: 'Remove path' }).click();
@@ -6341,103 +6429,149 @@ test('mixed rig authoring builds a split and changes a level with buttons only o
   });
 });
 
-test('an edit of an Oxidal sound plays at once and stays unsaved until Save a copy', async ({
-  page,
-  request,
-}, info) => {
-  test.skip(
-    info.project.name === 'chromium',
-    'The wide screen opens routing from the block box (Routing…); the phone project covers this sheet.',
-  );
-  const manifest = JSON.parse(
-    buildRoute(
-      'canvas',
-      'Plain',
-      [canvasEffect('Echo'), canvasEffect('Verb')],
-      'prof',
-    ).manifest_json,
-  );
-  manifest.extensions['urn:oxidal:authoring'] = {
-    ...(manifest.extensions['urn:oxidal:authoring'] ?? {}),
-    origin: 'oxidal_example',
-  };
-  const unit = await mockCanvasUnit(page, request, manifest);
-  const bodies: Record<string, unknown>[] = [];
-  await page.route(/\/api\/v1\/presets\/rigs(\?.*)?$/, async (route) => {
-    if (route.request().method() === 'POST')
-      bodies.push(route.request().postDataJSON());
-    await route.fallback();
-  });
-  // The device's catalog: the edit's copy is a working copy until kept.
-  let kept: Record<string, unknown> | null = null;
-  const row = (id: string, origin: string, extra = {}) => ({
-    kind: 'rig',
-    id,
-    name: 'Plain',
-    source_name: 'Plain',
-    origin,
-    archived: false,
-    superseded: false,
-    in_set_list: false,
-    ...extra,
-  });
-  await page.route('**/api/v1/presets/catalog', async (route) => {
-    if (route.request().method() === 'POST')
-      kept = route.request().postDataJSON();
-    const copy = `canvas-${unit.published.length}`;
-    await route.fulfill({
-      json: {
-        revision: 'catalog-1',
-        starter_offered: true,
-        items: [
-          row('canvas-0', 'oxidal_example'),
-          ...(unit.published.length
-            ? [
-                kept
-                  ? row(copy, 'mine', { name: 'My plain', in_set_list: true })
-                  : row(copy, 'mine', {
-                      superseded: true,
-                      working_of: 'canvas-0',
-                    }),
-              ]
-            : []),
-        ],
-      },
+for (const finish of ['Save a copy', 'Discard changes'] as const)
+  test(`an added effect on an Oxidal sound plays as an unsaved copy until ${finish}`, async ({
+    page,
+    request,
+  }) => {
+    await useTreeChain(page);
+    const manifest = JSON.parse(
+      buildRoute(
+        'canvas',
+        'Plain',
+        [canvasEffect('Echo'), canvasEffect('Verb')],
+        'prof',
+      ).manifest_json,
+    );
+    manifest.extensions['urn:oxidal:authoring'] = {
+      ...(manifest.extensions['urn:oxidal:authoring'] ?? {}),
+      origin: 'oxidal_example',
+    };
+    const unit = await mockCanvasUnit(page, request, manifest);
+    const bodies: Record<string, unknown>[] = [];
+    await page.route(/\/api\/v1\/presets\/rigs(\?.*)?$/, async (route) => {
+      if (route.request().method() === 'POST')
+        bodies.push(route.request().postDataJSON());
+      await route.fallback();
     });
-  });
-  await page.goto('/#rig');
-  const rig = page.getByRole('region', { name: 'Sounding mixed rig' });
-  await rig.getByRole('button', { name: /^Echo(?: (?:time|lv2|Delay · Reverb))?$/i }).click();
-  const routing = await openRouting(page, rig, 'Echo');
-  await routing.getByRole('button', { name: 'Split here' }).click();
-  await expect.poll(() => unit.published.length).toBe(1);
-  await closeRouting(page, routing);
-  // The edit plays at once as a working copy of the Oxidal sound.
-  expect(bodies[0]).toMatchObject({
-    working: true,
-    source: { kind: 'rig', id: 'canvas-0' },
-  });
-  expect(unit.route()).toMatchObject([{ branches: [['echo'], []] }, 'verb']);
-  const notice = page
-    .getByRole('status')
-    .filter({ hasText: 'Changes to Plain are not saved yet' });
-  await expect(notice).toBeVisible();
-  await notice.getByRole('button', { name: 'Save a copy…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Save a copy' });
-  const name = dialog.getByRole('textbox', { name: 'Name' });
-  await expect(name).toHaveValue('Plain copy');
-  await name.fill('My plain');
-  await dialog.getByRole('button', { name: 'Save a copy' }).click();
-  await expect
-    .poll(() => kept)
-    .toMatchObject({
-      entry_kind: 'rig',
-      id: 'canvas-1',
-      action: { kind: 'keep', name: 'My plain' },
+    // The device's catalog: the edit's copy is a working copy until kept.
+    let kept: Record<string, unknown> | null = null;
+    const row = (id: string, origin: string, extra = {}) => ({
+      kind: 'rig',
+      id,
+      name: 'Plain',
+      source_name: 'Plain',
+      origin,
+      archived: false,
+      superseded: false,
+      in_set_list: false,
+      ...extra,
     });
-  await expect(dialog).toHaveCount(0);
-  await expect(notice).toHaveCount(0);
-});
+    await page.route('**/api/v1/presets/catalog', async (route) => {
+      if (route.request().method() === 'POST')
+        kept = route.request().postDataJSON();
+      const copy = `canvas-${unit.published.length}`;
+      await route.fulfill({
+        json: {
+          revision: 'catalog-1',
+          starter_offered: true,
+          items: [
+            row('canvas-0', 'oxidal_example'),
+            ...(unit.published.length
+              ? [
+                  kept
+                    ? row(copy, 'mine', { name: 'My plain', in_set_list: true })
+                    : row(copy, 'mine', {
+                        superseded: true,
+                        working_of: 'canvas-0',
+                      }),
+                ]
+              : []),
+          ],
+        },
+      });
+    });
+    await page.goto('/#rig');
+    const rig = page.getByRole('region', { name: 'Sounding mixed rig' });
+    await rig
+      .getByRole('button', { name: 'Add or split at position 1' })
+      .click();
+    await page.getByRole('button', { name: /Add a block here/ }).click();
+    await page.getByRole('button', { name: 'Effect', exact: true }).click();
+    await page.getByRole('button', { name: /^Add Hall/ }).click();
+    await expect.poll(() => unit.published.length).toBe(1);
+    // The edit plays at once as a working copy of the Oxidal sound.
+    expect(bodies[0]).toMatchObject({
+      working: true,
+      source: { kind: 'rig', id: 'canvas-0' },
+    });
+    expect(unit.route()).toEqual([
+      expect.stringMatching(/^fx-/),
+      'echo',
+      'verb',
+    ]);
+    await expect(
+      rig.getByRole('button', { name: /^Hall(?: |$)/i }),
+    ).toBeVisible();
+    const notice = page
+      .getByRole('status')
+      .filter({ hasText: 'Changes to Plain are not saved yet' });
+    await expect(notice).toBeVisible();
+    if (finish === 'Discard changes') {
+      let removed: unknown;
+      await page.route('**/api/v1/presets/removal**', async (route) => {
+        if (route.request().method() === 'POST') {
+          removed = route.request().postDataJSON();
+          return route.fulfill({
+            json: {
+              cleanup_pending: false,
+              deleted: { kind: 'rig', id: 'canvas-1' },
+              model_files_deleted: 0,
+            },
+          });
+        }
+        return route.fulfill({
+          json: {
+            entry: row('canvas-1', 'mine'),
+            blocked: null,
+            embedded_bytes: 0,
+            preset_bytes: 128,
+            remembered_bytes: 0,
+            remembered_files: 0,
+            models: [],
+            token: 'discard-copy',
+          },
+        });
+      });
+      await notice.getByRole('button', { name: finish }).click();
+      await expect
+        .poll(() => removed)
+        .toMatchObject({
+          entry_kind: 'rig',
+          id: 'canvas-1',
+          expected_preview: 'discard-copy',
+          delete_models: false,
+        });
+      await expect(notice).toHaveCount(0);
+      expect(unit.route()).toEqual(['echo', 'verb']);
+      return;
+    }
+    await notice.getByRole('button', { name: 'Save a copy…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Save a copy' });
+    const name = dialog.getByRole('textbox', { name: 'Name' });
+    await expect(name).toHaveValue('Plain copy');
+    await name.fill('My plain');
+    await dialog.getByRole('button', { name: 'Save a copy' }).click();
+    await expect
+      .poll(() => kept)
+      .toMatchObject({
+        entry_kind: 'rig',
+        id: 'canvas-1',
+        action: { kind: 'keep', name: 'My plain' },
+      });
+    await expect(dialog).toHaveCount(0);
+    await expect(notice).toHaveCount(0);
+  });
 
 test('mixed rig authoring moves blocks across paths by keys, buttons and drag', async ({
   page,
@@ -6479,7 +6613,9 @@ test('mixed rig authoring moves blocks across paths by keys, buttons and drag', 
     ]);
   }
   // Buttons: the same moves without a pointer or keys (and on E-paper).
-  await rig.getByRole('button', { name: /^Verb(?: (?:time|lv2|Effect))?$/i }).click();
+  await rig
+    .getByRole('button', { name: /^Verb(?: (?:time|lv2|Effect))?$/i })
+    .click();
   let routing = await openRouting(page, rig, 'Verb');
   await page
     .getByRole('group', { name: 'Arrange' })
@@ -6495,7 +6631,9 @@ test('mixed rig authoring moves blocks across paths by keys, buttons and drag', 
         : [['verb'], ['echo', 'hall']],
     },
   ]);
-  await rig.getByRole('button', { name: /^Verb(?: (?:time|lv2|Effect))?$/i }).click();
+  await rig
+    .getByRole('button', { name: /^Verb(?: (?:time|lv2|Effect))?$/i })
+    .click();
   routing = await openRouting(page, rig, 'Verb');
   await page
     .getByRole('group', { name: 'Arrange' })
@@ -6506,7 +6644,9 @@ test('mixed rig authoring moves blocks across paths by keys, buttons and drag', 
   expect(JSON.stringify(unit.route())).toContain('verb');
   // Drag: a mouse drops a block on the gap nearest the pointer.
   if (info.project.name === 'chromium') {
-    const verb = rig.getByRole('button', { name: /^Verb(?: (?:time|lv2|Effect))?$/i });
+    const verb = rig.getByRole('button', {
+      name: /^Verb(?: (?:time|lv2|Effect))?$/i,
+    });
     const first = rig.getByRole('button', {
       name: 'Add or split at position 1',
     });
@@ -6676,7 +6816,9 @@ test('wide screen: the block box opens routing and every control from its own bu
   const unit = await mockCanvasUnit(page, request, manifest, 'lead');
   await page.goto('/#rig');
   const rig = page.getByRole('region', { name: 'Sounding mixed rig' });
-  await rig.getByRole('button', { name: /^Echo(?: (?:time|lv2|Delay · Reverb))?$/i }).click();
+  await rig
+    .getByRole('button', { name: /^Echo(?: (?:time|lv2|Delay · Reverb))?$/i })
+    .click();
   const box = rig.getByRole('region', { name: /Echo controls$/ });
   await expect(box.getByText('Block on')).toBeVisible();
   await box.getByRole('button', { name: 'Routing…' }).click();

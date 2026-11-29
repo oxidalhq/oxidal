@@ -15,9 +15,11 @@ export function ControlGrid({
   rig,
   vm,
   values = true,
+  graphOnly = false,
 }: RigViewProps & {
   /** The value buttons; false where the block panel's sliders show them. */
   values?: boolean;
+  graphOnly?: boolean;
 }) {
   const {
     accept,
@@ -48,7 +50,7 @@ export function ControlGrid({
   } = vm;
   return (
     <>
-      {running && values && (
+      {running && !graphOnly && values && (
         <div
           className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4"
           aria-label="Selected effect controls"
@@ -88,6 +90,7 @@ export function ControlGrid({
         </div>
       )}
       {running &&
+        !graphOnly &&
         selected &&
         state.control?.authoring?.find((row) => row.node === selected.id) && (
           <NativeAuthoring
@@ -120,9 +123,10 @@ export function ControlGrid({
       {running && selected && eqBlock && (
         <div className="space-y-2">
           <LiveEq
-            key={`${state.control!.session}:${selected.id}:${eqBlock.block_id}`}
+            key={`${state.control!.session}:${state.control?.scene ?? ''}:${state.configured?.revision}:${selected.id}:${eqBlock.block_id}`}
             state={{ ...state, eq: eqBlocks }}
             blockId={eqBlock.block_id}
+            graphOnly={graphOnly ? 'full' : undefined}
             disabled={
               !connected ||
               busy ||

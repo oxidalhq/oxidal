@@ -290,7 +290,7 @@ export function mixedRigViewModel({
       ? nativeSelection.target
       : 'global';
   /** The TONE3000 tone behind the selected block of a TONE3000 node, when known. */
-  const selectedToneId = (() => {
+  const selectedCapture = (() => {
     if (selected?.kind !== 'tone3000') return null;
     const layout = state.control?.authoring?.find((a) => a.node === selected.id)
       ?.status.layout;
@@ -303,8 +303,9 @@ export function mixedRigViewModel({
       (nativeTarget === 'global' && blocks.length === 1
         ? blocks[0]
         : undefined);
-    return block?.tone_id ?? null;
+    return block;
   })();
+  const selectedToneId = selectedCapture?.tone_id ?? null;
   const eqBlock = wholeNative
     ? eqBlocks.find((e) => e.block_id === nativeTarget)
     : eqBlocks[0];
@@ -847,6 +848,7 @@ export function mixedRigViewModel({
     eqBlocks,
     nativeTarget,
     selectedToneId,
+    selectedCapture,
     eqBlock,
     selectedModel,
     visibleControls,

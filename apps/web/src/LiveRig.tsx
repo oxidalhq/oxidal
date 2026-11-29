@@ -33,6 +33,7 @@ import {
   type BlockModel,
 } from '@oxidal/design-system/widgets/block-editor';
 import { SourceCard } from '@oxidal/design-system/widgets/block-source';
+import { IrStereo } from '@oxidal/design-system/widgets/ir-facts';
 import {
   BlockPanelControl,
   SelectedBlockPanel,
@@ -56,7 +57,6 @@ import {
   rigNativeSources,
 } from './api';
 import { ArtworkDeck } from './AssetArtwork';
-import { BlockBandGains } from './BlockBandGains';
 import { BoostControl } from './BoostControl';
 import { EditQueue } from './editQueue';
 import { SaveSoundVersion } from './features/library/SaveSoundVersion';
@@ -1123,36 +1123,60 @@ export function LiveRig({
         opening: state,
       });
   }
-  function editBlockEq(blockId: string) {
+  function editBlockEq(
+    blockId: string,
+    graphOnly?: 'compact' | 'full',
+    onOpen?: () => void,
+  ) {
     if (!state) return null;
+    const layout = state.authoring?.layout;
+    const image = [...(layout?.left ?? []), ...(layout?.right ?? [])].find(
+      (b) => b.id === blockId,
+    )?.ir_image;
     return (
-      <LiveEq
-        key={`${state.session}:${blockId}`}
-        state={state}
-        blockId={blockId}
-        send={(current, edit) =>
-          playbackCommand(current, {
-            kind: 'authoring',
-            action: { kind: 'eq', block_id: blockId, edit },
-          })
-        }
-        gesture={(current, edit) =>
-          playbackCommand(current, {
-            kind: 'authoring',
-            action: { kind: 'gesture', edit },
-          })
-        }
-        disabled={!connected || busy || !!draft || modelPending}
-        onEditing={setEqEditing}
-        onChange={(next) => {
-          generation.current += 1;
-          setState((old) =>
-            old?.session === next.session && old.revision > next.revision
-              ? old
-              : next,
-          );
-        }}
-      />
+      <>
+        <LiveEq
+          key={`${state.session}:${blockId}`}
+          state={state}
+          blockId={blockId}
+          graphOnly={graphOnly}
+          onOpen={onOpen}
+          send={(current, edit) =>
+            playbackCommand(current, {
+              kind: 'authoring',
+              action: { kind: 'eq', block_id: blockId, edit },
+            })
+          }
+          gesture={(current, edit) =>
+            playbackCommand(current, {
+              kind: 'authoring',
+              action: { kind: 'gesture', edit },
+            })
+          }
+          disabled={!connected || busy || !!draft || modelPending}
+          onEditing={setEqEditing}
+          onChange={(next) => {
+            generation.current += 1;
+            setState((old) =>
+              old?.session !== next.session || old.revision > next.revision
+                ? old
+                : next,
+            );
+          }}
+        />
+        {graphOnly && image && (
+          <IrStereo
+            image={image}
+            disabled={disabled || eqEditing}
+            onChange={(enabled) =>
+              void author({
+                kind: 'edit',
+                edit: { kind: 'ir_stereo', block_id: blockId, enabled },
+              })
+            }
+          />
+        )}
+      </>
     );
   }
   const artDetails = selectedBlock &&
@@ -1319,17 +1343,11 @@ export function LiveRig({
       onToggle={(_block, on) => void apply(selectedEnabled.target, on ? 1 : 0)}
       onSwap={changeBlockModel}
       visual={
-        selectedEq && (
-          <BlockBandGains
-            bands={selectedEq.eq.bands}
-            enabled={selectedEq.eq.enabled}
-            compact
-            onOpen={() => {
-              setQuickBlock(null);
-              setNativeFull(true);
-            }}
-          />
-        )
+        selectedEq &&
+        editBlockEq(selectedEq.block_id, 'compact', () => {
+          setQuickBlock(null);
+          setNativeFull(true);
+        })
       }
       fullVisual={selectedEq && editBlockEq(selectedEq.block_id)}
       details={
@@ -1474,13 +1492,11 @@ export function LiveRig({
         }
         actions={blockActions}
         visual={
-          selectedEq ? (
-            <BlockBandGains
-              bands={selectedEq.eq.bands}
-              enabled={selectedEq.eq.enabled}
-              onOpen={() => setNativeFull(true)}
-            />
-          ) : null
+          selectedEq
+            ? editBlockEq(selectedEq.block_id, 'full', () =>
+                setNativeFull(true),
+              )
+            : null
         }
         controls={blockFields
           .filter((field) => field.main)

@@ -3,10 +3,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@oxidal/design-system/components/button';
 import { Slider } from '@oxidal/design-system/components/slider';
 import { controlLabel } from '@oxidal/design-system/lib/plugin';
-import {
-  type PluginControl,
-  PluginPanel,
-} from '@oxidal/design-system/patterns/plugin-panel';
+import { PluginPanel } from '@oxidal/design-system/patterns/plugin-panel';
 
 import { installedLv2, type Lv2Plugin, type RigControl } from '../../api';
 import {
@@ -21,38 +18,16 @@ import { rigBusy } from './mixedRigViewModel';
 import { QuickLv2Panel } from './QuickLv2Panel';
 import type { RigViewProps } from './useMixedRigSession';
 
-function PluginRangeSlider({
-  control,
-  disabled,
-  onCommit,
-}: {
-  control: PluginControl;
-  disabled: boolean;
-  onCommit: (value: number) => void;
-}) {
-  const [draft, setDraft] = useState<number>();
-  const value = draft ?? control.value;
-  return (
-    <Slider
-      label={controlLabel(control)}
-      value={[value]}
-      min={control.min}
-      max={control.max}
-      step={control.integer ? 1 : (control.max - control.min) / 1000}
-      readout={`${Number(value.toPrecision(5))}${control.unit ? ` ${control.unit}` : ''}`}
-      disabled={disabled}
-      onValueChange={([next]) => setDraft(next)}
-      onValueCommit={([next]) => {
-        setDraft(undefined);
-        if (next !== undefined && next !== control.value) onCommit(next);
-      }}
-      onPointerCancel={() => setDraft(undefined)}
-    />
-  );
-}
-
 /** Live controls addressed by worker node and symbol. @see docs/lv2.md */
-export function LiveLv2Panel({ rig, vm }: RigViewProps) {
+export function LiveLv2Panel({
+  rig,
+  vm,
+  onRange,
+  shown,
+}: RigViewProps & {
+  onRange: (control: RigControl | undefined, value: number) => void;
+  shown: (control: RigControl) => number;
+}) {
   const { connected, command, setControlsTogether } = rig;
   const [expanded, setExpanded] = useState<string>();
   const { state, selected, selectedPluginUri, selectedView, visibleControls } =
@@ -182,13 +157,24 @@ export function LiveLv2Panel({ rig, vm }: RigViewProps) {
               }
             : undefined
         }
-        renderRange={(control) => (
-          <PluginRangeSlider
-            control={control}
-            disabled={disabled}
-            onCommit={(value) => onControl(control.symbol, value)}
-          />
-        )}
+        renderRange={(control) => {
+          const target = live.get(control.symbol);
+          const value = target ? shown(target) : control.value;
+          return (
+            <Slider
+              label={controlLabel(control)}
+              value={[value]}
+              min={control.min}
+              max={control.max}
+              step={control.integer ? 1 : (control.max - control.min) / 1000}
+              readout={`${Number(value.toPrecision(5))}${control.unit ? ` ${control.unit}` : ''}`}
+              disabled={vm.controlsHeld || !target}
+              onValueChange={([next]) => {
+                if (next !== undefined) onRange(target, next);
+              }}
+            />
+          );
+        }}
         disabled={disabled}
       />
       {plugin && state.control && supportsNamedSettings(plugin.uri) && (

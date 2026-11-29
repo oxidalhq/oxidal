@@ -12,6 +12,11 @@ import catalog from '../../fixtures/factory-lv2.json';
 import { LiveLv2Panel } from './LiveLv2Panel';
 import type { RigViewProps } from './useMixedRigSession';
 
+const rangeProps: Pick<
+  React.ComponentProps<typeof LiveLv2Panel>,
+  'shown' | 'onRange'
+> = { shown: (control) => control.value, onRange: vi.fn() };
+
 vi.mock('../../api', () => ({
   installedLv2: vi.fn(),
   blockSettings: vi.fn(),
@@ -53,7 +58,9 @@ it('shows one directly editable control set and refreshes it after scene recall'
       },
     }) as unknown as RigViewProps;
 
-  const view = render(<LiveLv2Panel {...makeProps('plain', 12)} />);
+  const view = render(
+    <LiveLv2Panel {...rangeProps} {...makeProps('plain', 12)} />,
+  );
   const delay = await screen.findByRole('slider', { name: /delay/i });
   expect(delay).toHaveAttribute('aria-valuenow', '12');
   expect(screen.queryByRole('dialog')).toBeNull();
@@ -61,7 +68,7 @@ it('shows one directly editable control set and refreshes it after scene recall'
     screen.getAllByRole('region', { name: /CS Chorus 2 controls/i }),
   ).toHaveLength(1);
 
-  view.rerender(<LiveLv2Panel {...makeProps('velvet', 18)} />);
+  view.rerender(<LiveLv2Panel {...rangeProps} {...makeProps('velvet', 18)} />);
   expect(await screen.findByRole('slider', { name: /delay/i })).toHaveAttribute(
     'aria-valuenow',
     '18',
@@ -114,12 +121,12 @@ it('sends one checked batch to the running node and reports a refused recall wit
     },
     rig: { connected: true, command },
   } as unknown as RigViewProps;
-  const view = render(<LiveLv2Panel {...props} />);
+  const view = render(<LiveLv2Panel {...rangeProps} {...props} />);
   fireEvent.click(
     await screen.findByText('Named settings', { selector: 'summary' }),
   );
   for (let i = 0; i < 12; i++) {
-    view.rerender(<LiveLv2Panel {...props} />);
+    view.rerender(<LiveLv2Panel {...rangeProps} {...props} />);
     expect(
       screen.getAllByRole('region', { name: `${plugin.name} controls` }),
     ).toHaveLength(1);

@@ -162,17 +162,21 @@ export function SelectedModelControls({
                 Change model
               </Button>
             )}
-            {slots.length > 0 && (
-              <Button
-                variant="outline"
-                aria-label="Add block"
-                disabled={waiting}
-                onClick={() => setAdding(true)}
-              >
-                Add
-              </Button>
-            )}
           </div>
+        </div>
+      )}
+      {running && selected && wholeNative && (
+        <>
+          {slots.length > 0 && (
+            <Button
+              variant="outline"
+              aria-label="Add block"
+              disabled={waiting}
+              onClick={() => setAdding(true)}
+            >
+              Add
+            </Button>
+          )}
           {adding && selected && (
             <AddBlockChooser
               onCancel={() => setAdding(false)}
@@ -182,9 +186,9 @@ export function SelectedModelControls({
               }}
             />
           )}
-        </div>
+        </>
       )}
-      {running && selectedModel && !inPanel && (
+      {running && selectedModel && (
         <ArtworkDeck model id={selectedModel.asset} />
       )}
       {running && selectedToneId != null && !inPanel && (
