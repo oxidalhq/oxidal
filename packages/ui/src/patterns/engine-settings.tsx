@@ -51,7 +51,9 @@ export function EffectCard({ effect }: { effect: BuiltInEffect }) {
   const [open, setOpen] = useState(false);
   const facts = [
     effect.channels?.join(' and '),
-    effect.controls ? `${effect.controls} controls` : undefined,
+    effect.controls
+      ? `${effect.controls} ${effect.controls === 1 ? 'control' : 'controls'}`
+      : undefined,
     effect.latency === undefined
       ? undefined
       : effect.latency
@@ -90,11 +92,29 @@ export function EffectCard({ effect }: { effect: BuiltInEffect }) {
           ))}
         </ul>
       )}
-      {(facts.length > 0 || effect.details) && (
+      {(facts.length > 0 || effect.details || effect.maker) && (
         <footer className="mt-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
           {facts.map((fact) => (
             <span key={fact}>{fact}</span>
           ))}
+          {effect.maker && (
+            <span>
+              Made by {effect.maker}
+              {effect.licence && ` · ${effect.licence}`}
+            </span>
+          )}
+          {effect.website && (
+            <a
+              href={effect.website}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`${effect.name} website`}
+              className="inline-flex items-center gap-1 underline"
+            >
+              Website
+              <ArrowSquareOut aria-hidden="true" className="size-3.5" />
+            </a>
+          )}
           {effect.details && (
             <Button
               variant="ghost"
@@ -137,11 +157,14 @@ export function EffectGrid({ effects }: { effects: BuiltInEffect[] }) {
 export function BuiltInEffects({
   own,
   engine,
+  bundled = [],
 }: {
   /** Oxidal's own effects. */
   own: BuiltInEffect[];
   /** Effects that are part of the TONE3000 engine. */
   engine: BuiltInEffect[];
+  /** Plugins made by others that ship with Oxidal, such as LittleFly. */
+  bundled?: BuiltInEffect[];
 }) {
   return (
     <>
@@ -157,8 +180,18 @@ export function BuiltInEffects({
           <EffectGrid effects={engine} />
         </SettingGroup>
       )}
+      {bundled.length > 0 && (
+        <SettingGroup title="Bundled from other projects">
+          <Caption className="mb-3 max-w-prose text-xs">
+            Made by other people and shipped with Oxidal under their own
+            licences. Nothing to install, and they are in the block chooser of
+            every preset.
+          </Caption>
+          <EffectGrid effects={bundled} />
+        </SettingGroup>
+      )}
       <Caption>
-        LV2 effects made by others are in Settings › LV2. You install those
+        More LV2 effects made by others are in Settings › LV2. You install those
         yourself.
       </Caption>
     </>

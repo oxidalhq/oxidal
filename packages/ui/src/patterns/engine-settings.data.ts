@@ -1,4 +1,5 @@
 import {
+  BUNDLED_EFFECTS as BUNDLED_EFFECT_LIST,
   ENGINE_EFFECTS as ENGINE_EFFECT_LIST,
   oxidalEffectsFromCatalogue,
 } from '../lib/oxidal-effects';
@@ -47,6 +48,23 @@ export const PACKS: Pack[] = [
 export const OWN_EFFECTS: BuiltInEffect[] =
   oxidalEffectsFromCatalogue(OXIDAL_CATALOGUE);
 export const ENGINE_EFFECTS: BuiltInEffect[] = [...ENGINE_EFFECT_LIST];
+
+/** Plugins made by others that ship with Oxidal; the device lists the ones installed. */
+export const BUNDLED_EFFECTS: BuiltInEffect[] = BUNDLED_EFFECT_LIST.map(
+  ({ id, name, kind, summary, glyph, maker, licence, website }) => ({
+    id,
+    name,
+    kind,
+    summary,
+    glyph,
+    maker,
+    licence,
+    website,
+    channels: ['Mono'],
+    controls: 1,
+    latency: false,
+  }),
+);
 
 export const NAM_ENGINE: NamEngine = {
   loudness: '-18',

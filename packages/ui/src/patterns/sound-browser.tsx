@@ -10,7 +10,6 @@ import * as React from 'react';
 
 import { Badge, Led } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
-import { FilterSelect } from '../components/ui/filter-select';
 import { List, ListRow } from '../components/ui/list-row';
 import {
   Sheet,
@@ -26,6 +25,7 @@ import { useMedia } from '../lib/use-media';
 import { BlockGlyph } from '../widgets/block-glyph';
 import { type BlockSource, SourceLine } from '../widgets/block-source';
 import type { BlockKind } from '../widgets/chain';
+import { SoundFilters } from './sound-filters';
 
 export type SoundEngine =
   | 'lv2'
@@ -419,17 +419,22 @@ export function SoundSearch({
 export function ReadySoundsFilter({
   checked,
   onChange,
+  label = 'Ready to play only',
+  className = 'ml-auto',
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
+  /** The switch's text; the default asks for sounds that play now. */
+  label?: string;
+  className?: string;
 }) {
   const id = React.useId();
   return (
     <label
       htmlFor={id}
-      className="ml-auto inline-flex min-h-touch items-center gap-2 text-sm"
+      className={`${className} inline-flex min-h-touch items-center gap-2 text-sm`}
     >
-      Ready to play only
+      {label}
       <Switch id={id} checked={checked} onCheckedChange={onChange} />
     </label>
   );
@@ -485,12 +490,6 @@ export function SoundBrowser({
   );
   const ready = sounds.filter((s) => s.readiness.state === 'ready').length;
   const needs = sounds.filter((s) => s.readiness.state === 'needs').length;
-  const filtered =
-    genre !== 'all' ||
-    engine !== 'all' ||
-    complexity !== 'all' ||
-    readyOnly ||
-    query !== '';
   const sound =
     shown.find((s) => s.id === selected) ?? (wide ? shown[0] : undefined);
 
@@ -516,29 +515,54 @@ export function SoundBrowser({
       />
 
       <div className="grid gap-2">
-        <SoundSearch query={query} onQuery={setQuery} />
-
-        <div className="flex flex-wrap items-center gap-2">
-          <FilterSelect
-            label="Genre"
-            value={genre}
-            onValue={setGenre}
-            options={genres.map((g) => [g, g])}
-          />
-          <FilterSelect
-            label="Engine"
-            value={engine}
-            onValue={setEngine}
-            options={Object.entries(ENGINE)}
-          />
-          <FilterSelect
-            label="Complexity"
-            value={complexity}
-            onValue={setComplexity}
-            options={Object.entries(COMPLEXITY)}
-          />
-          <ReadySoundsFilter checked={readyOnly} onChange={setReadyOnly} />
-        </div>
+        <SoundFilters
+          query={query}
+          onQuery={setQuery}
+          filters={[
+            {
+              id: 'genre',
+              label: 'Genre',
+              group: 'Style',
+              value: genre,
+              options: genres.map((g) => [g, g]),
+            },
+            {
+              id: 'engine',
+              label: 'Engine',
+              group: 'How it is built',
+              value: engine,
+              options: Object.entries(ENGINE),
+            },
+            {
+              id: 'complexity',
+              label: 'Complexity',
+              group: 'How it is built',
+              value: complexity,
+              options: Object.entries(COMPLEXITY),
+            },
+          ]}
+          onFilter={(id, value) => {
+            if (id === 'genre') setGenre(value);
+            else if (id === 'engine') setEngine(value);
+            else setComplexity(value);
+          }}
+          quick={[
+            {
+              id: 'ready',
+              label: 'Ready to play',
+              kind: 'ready',
+              pressed: readyOnly,
+            },
+          ]}
+          onQuick={(_id, on) => setReadyOnly(on)}
+          onClear={() => {
+            setQuery('');
+            setGenre('all');
+            setEngine('all');
+            setComplexity('all');
+            setReadyOnly(false);
+          }}
+        />
         <div className="flex flex-wrap items-baseline gap-x-3 text-sm">
           <span>
             {shown.length === sounds.length
@@ -549,22 +573,6 @@ export function SoundBrowser({
             <Caption as="span" className="text-xs">
               {ready} ready · {needs} need a tone or pack
             </Caption>
-          )}
-          {filtered && (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="ml-auto"
-              onClick={() => {
-                setQuery('');
-                setGenre('all');
-                setEngine('all');
-                setComplexity('all');
-                setReadyOnly(false);
-              }}
-            >
-              Clear filters
-            </Button>
           )}
         </div>
       </div>
@@ -597,7 +605,7 @@ export function SoundBrowser({
               No sounds match these filters
             </span>
             <Caption className="text-xs">
-              Try another genre or engine, or turn off Ready to play only.
+              Try another genre or engine, or turn off Ready to play.
             </Caption>
           </div>
         )}

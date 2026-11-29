@@ -130,7 +130,54 @@ export type EffectSummary = {
   controls?: number;
   latency?: boolean;
   details?: string;
+  /** For a plugin made by others and shipped with Oxidal. */
+  maker?: string;
+  licence?: string;
+  website?: string;
 };
+
+/**
+ * Plugins made by other people that ship inside Oxidal's own image, under
+ * their own licences. Nothing to install, and not an effect pack.
+ * @see docs/lv2-plugins.md
+ */
+export const BUNDLED_EFFECTS: readonly (EffectSummary & { uri: string })[] = [
+  {
+    id: 'littlefly',
+    uri: 'https://github.com/brummer10/LittleFly.lv2#_LittleFly_',
+    name: 'LittleFly',
+    kind: 'Overdrive',
+    summary:
+      'A small, simple overdrive with one Volume control. Put it before an amp for a light push.',
+    glyph: 'od',
+    maker: 'brummer10',
+    licence: '0BSD',
+    website: 'https://github.com/brummer10/LittleFly.lv2',
+  },
+];
+
+/** The bundled plugins the device reports as installed and usable. */
+export function bundledEffectsFromCatalogue(
+  plugins: readonly CatalogueEffect[],
+): EffectSummary[] {
+  return BUNDLED_EFFECTS.flatMap(({ uri, ...effect }) => {
+    const found = plugins.find((p) => p.uri === uri && !p.unsupported);
+    if (!found) return [];
+    return [
+      {
+        ...effect,
+        channels: [
+          found.ports.some((p) => p.audio && p.input && p.symbol === 'in_r') ||
+          found.ports.filter((p) => p.audio && p.input).length > 1
+            ? 'Stereo'
+            : 'Mono',
+        ],
+        controls: found.ports.filter((p) => p.control && p.input).length - 1,
+        latency: found.ports.some((p) => p.latency),
+      },
+    ];
+  });
+}
 
 /**
  * Oxidal's own effects from the device's LV2 catalogue: one card per effect

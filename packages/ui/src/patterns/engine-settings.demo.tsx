@@ -8,6 +8,7 @@ import {
   PluginPacks,
 } from './engine-settings';
 import {
+  BUNDLED_EFFECTS,
   ENGINE_EFFECTS,
   NAM_ENGINE,
   OWN_EFFECTS,
@@ -15,7 +16,11 @@ import {
 } from './engine-settings.data';
 
 export const BuiltInEffectsDemo = () => (
-  <BuiltInEffects own={OWN_EFFECTS} engine={ENGINE_EFFECTS} />
+  <BuiltInEffects
+    own={OWN_EFFECTS}
+    engine={ENGINE_EFFECTS}
+    bundled={BUNDLED_EFFECTS}
+  />
 );
 
 /** Stands in for the device: installs in a moment; removing clears its users. */
