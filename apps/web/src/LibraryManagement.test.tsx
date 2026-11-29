@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { type LibraryCatalog, libraryCatalog } from './api';
+import { finishStarter } from './features/library/oxidal/finish';
 import { LibraryManagement } from './LibraryManagement';
 vi.mock('./presetChoices', () => ({
   playScenes: vi.fn(),
@@ -16,6 +17,14 @@ vi.mock('./presetChoices', () => ({
 }));
 vi.mock('./features/library/oxidal/finish', () => ({
   finishEffectsOnly: vi.fn(async () => 0),
+}));
+// The starter's packs and tones are the device's business; this file tests
+// how the set list takes the entries.
+vi.mock('./features/library/oxidal/finish', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('./features/library/oxidal/finish')
+  >()),
+  finishStarter: vi.fn().mockResolvedValue({ saved: 0, waiting: [] }),
 }));
 vi.mock('./api', () => ({
   libraryCatalog: vi.fn(),
@@ -52,8 +61,8 @@ const outside = {
 const example = {
   kind: 'rig' as const,
   id: 'd'.repeat(64),
-  name: 'Two Rooms',
-  source_name: 'Two Rooms',
+  name: 'Slow Weather',
+  source_name: 'Slow Weather',
   archived: false,
   origin: 'oxidal_example' as const,
   in_set_list: false,
@@ -197,7 +206,7 @@ it('lists only set-list members, numbered, and keeps the rest of Mine in its own
   );
   expect(screen.queryByRole('heading', { name: 'Spare rig' })).toBeNull();
   // A read-only Oxidal sound that is not in the set list is not shown here.
-  expect(screen.queryByText('Two Rooms')).toBeNull();
+  expect(screen.queryByText('Slow Weather')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Show' }));
   vi.mocked(libraryCatalog).mockResolvedValueOnce(catalog);
   vi.mocked(libraryCatalog).mockResolvedValueOnce({
@@ -259,6 +268,9 @@ it('the ⋯ menu removes a preset from the set list and keeps it in Mine', async
 });
 it('Add starter set list appends after the existing entries', async () => {
   await view();
+  vi.mocked(finishStarter).mockResolvedValue({ saved: 0, waiting: [] });
+  // Only the starter's own three reads, whatever the earlier tests queued.
+  vi.mocked(libraryCatalog).mockReset();
   vi.mocked(libraryCatalog).mockResolvedValueOnce(catalog);
   vi.mocked(libraryCatalog).mockResolvedValueOnce(catalog);
   vi.mocked(libraryCatalog).mockResolvedValueOnce({

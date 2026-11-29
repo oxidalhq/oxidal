@@ -673,17 +673,20 @@ it('search, filters and group persist across a reload, and the summary counts th
     /^Showing \d+ of \d+ · \d+ ready to play · \d+ need a tone or pack$/,
   );
   await user.type(search, 'crunch');
+  await user.click(screen.getByRole('button', { name: 'Filters' }));
   await user.click(screen.getByRole('combobox', { name: 'Genre' }));
   await user.click(screen.getByRole('option', { name: 'Hard rock' }));
+  await user.keyboard('{Escape}');
   await user.click(screen.getByRole('radio', { name: 'Engine' }));
   view.unmount();
   render(<OxidalSounds connected onChanged={() => {}} />);
   expect(
     await screen.findByRole('searchbox', { name: 'Search Oxidal sounds' }),
   ).toHaveValue('crunch');
-  expect(screen.getByRole('combobox', { name: 'Genre' })).toHaveTextContent(
-    'Hard rock',
-  );
+  // The narrowing filter shows as a chip you can remove.
+  expect(
+    screen.getByRole('button', { name: 'Remove filter Genre Hard rock' }),
+  ).toBeVisible();
   expect(screen.getByRole('radio', { name: 'Engine' })).toBeChecked();
   expect(await screen.findByRole('article', { name: BROWN })).toBeVisible();
 });

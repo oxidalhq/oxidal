@@ -8,10 +8,17 @@ import {
   libraryCatalog,
   presetDetails,
   publishRig,
+  voiceCaptures,
 } from '../../../api';
 import catalog from '../../../fixtures/factory-lv2.json';
+import { effectsOnly } from '../../../recipes/ampAndCab';
 import { lv2ShowcaseRecipes } from '../../../recipes/lv2Showcase';
-import { effectsOnlyNeeds, finishEffectsOnly, matchLevels } from './finish';
+import {
+  effectsOnlyNeeds,
+  finishEffectsOnly,
+  finishStarter,
+  matchLevels,
+} from './finish';
 
 /** @see docs/factory-collection.md */
 vi.mock('../../../api', () => ({
@@ -27,6 +34,7 @@ vi.mock('../../../api', () => ({
     presets: [],
     next: null,
   })),
+  voiceCaptures: vi.fn(),
   nativeDefaults: vi.fn(async () => ({
     revision: 'd',
     settings: { nam_size: 1, multi_core: true, parameters: {} },
@@ -53,7 +61,8 @@ const packs = (installed: boolean, patch = {}) => ({
   ),
   ...patch,
 });
-const sounds = lv2ShowcaseRecipes.slice(0, 3);
+// Effects-only chains: saved with no tones.
+const sounds = lv2ShowcaseRecipes.slice(0, 3).map(effectsOnly);
 
 beforeEach(() => {
   vi.mocked(libraryCatalog).mockResolvedValue({
@@ -170,4 +179,42 @@ it('says why a level could not be matched, without failing', async () => {
   );
   vi.mocked(calibration).mockRejectedValueOnce(new Error('offline'));
   expect(await matchLevels()).toContain('offline');
+});
+
+it('the starter saves the sounds whose tones are on the unit and names the rest', async () => {
+  vi.mocked(changeEffectPack).mockImplementation(async (id) => {
+    vi.mocked(installedLv2).mockResolvedValue(catalog as never);
+    return { ...packs(false), packs: [pack(id, true)] } as never;
+  });
+  const source = (tone: number) => ({
+    preset: {
+      sha256: String(tone).padStart(64, 'a'),
+      name: `Tone ${tone}`,
+      size_bytes: 100,
+      framing: 'current',
+      block_count: 1,
+      embedded_bytes: 20,
+      parameter_count: 1,
+      playback_available: true,
+    },
+    source: { kind: 'original', preset: String(tone).padStart(64, 'a') },
+  });
+  // Only the JC-style amp and its cabinet are on this unit.
+  vi.mocked(voiceCaptures).mockResolvedValue({
+    captures: [127, 74560].map((tone) => ({
+      tone_id: tone,
+      model_id: tone + 1,
+      source: source(tone),
+    })),
+    downloaded: [],
+  } as never);
+  const find = (id: string) => lv2ShowcaseRecipes.find((r) => r.id === id)!;
+  const steps: string[] = [];
+  const result = await finishStarter([find('L05'), find('L01')], (s) =>
+    steps.push(s),
+  );
+  expect(result.saved).toBe(1);
+  expect(result.waiting.map((r) => r.id)).toEqual(['L01']);
+  expect(publishRig).toHaveBeenCalledTimes(1);
+  expect(steps.some((s) => s.startsWith('Saving Pocket Wire'))).toBe(true);
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { allFactoryRecipes } from '../../../factoryCatalog';
+import { factoryPluginNames } from '../../../factoryMetadata';
 import { factoryRoles } from '../../../factoryRecipes';
 import { factoryVoices, isFactoryVoice } from '../../../factoryVoices';
 import {
@@ -43,6 +44,9 @@ const item = (
   meta: {
     genres: ['Funk'],
     techniques: [],
+    layout: 'scenes',
+    showBand: false,
+    chug: false,
     engine: 'tone3000-a2-full',
     complexity: 'simple',
     inspiration: '',
@@ -89,7 +93,9 @@ describe('capture budget', () => {
   });
   it('offers missing tones regardless of the Pi guidance', () => {
     const recipe = allFactoryRecipes.find(
-      (candidate) => candidate.engine === 'tone3000-a2-full',
+      (candidate) =>
+        candidate.engine === 'tone3000-a2-full' &&
+        factoryPluginNames(candidate).length === 0,
     )!;
     const sound = {
       ...item({ engine: recipe.engine, namInstances: 1 }),

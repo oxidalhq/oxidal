@@ -9,6 +9,7 @@ import {
   presetDetails,
   publishRig,
   rigLibrary,
+  voiceCaptures,
 } from '../../../api';
 import { factoryMetadata, factoryMissingPacks } from '../../../factoryMetadata';
 import {
@@ -17,11 +18,12 @@ import {
   type FactoryRole,
   factoryRoles,
 } from '../../../factoryRecipes';
+import { factoryVoices, isFactoryVoice } from '../../../factoryVoices';
 import type {
   NativeDefaultSettings,
   RigNativeSource,
 } from '../../../generated/contract';
-import { builtName } from './oxidalSounds.model';
+import { builtName, installedKey } from './oxidalSounds.model';
 
 /**
  * Finishing an Oxidal sound on this unit. The collection ships every preset
@@ -204,4 +206,61 @@ export async function finishEffectsOnly(
     await matchLevels();
   }
   return saved;
+}
+
+/**
+ * The starter set list: install the packs its sounds need, then save the sounds
+ * whose tones are already on this unit. A sound still waiting for a tone is not
+ * saved and is named so the player can get it in Oxidal sounds first. Nothing
+ * is downloaded here.
+ */
+export async function finishStarter(
+  recipes: FactoryRecipe[],
+  progress: (label: string) => void,
+): Promise<{ saved: number; waiting: FactoryRecipe[] }> {
+  const needs = await effectsOnlyNeeds(recipes);
+  if (needs.blocked) throw new Error(needs.blocked);
+  for (const pack of needs.packs) {
+    progress(`Installing ${pack.name}…`);
+    await installPack(pack.id);
+  }
+  if (!needs.unsaved.length) return { saved: 0, waiting: [] };
+  const [plugins, library, defaults, caps] = await Promise.all([
+    installedLv2(48000),
+    rigLibrary(),
+    nativeDefaults().catch(() => null),
+    voiceCaptures().catch(() => null),
+  ]);
+  const captures = Object.fromEntries(
+    (caps?.captures ?? []).map((c) => [`${c.tone_id}:${c.model_id}`, c.source]),
+  );
+  const sourceFor = (role: FactoryRole): RigNativeSource | undefined => {
+    if (!isFactoryVoice(role)) return undefined;
+    for (const capture of factoryVoices[role].captures) {
+      const key = installedKey(Object.keys(captures), capture);
+      if (key) return captures[key];
+    }
+    return undefined;
+  };
+  const ready = needs.unsaved.filter((recipe) =>
+    factoryRoles(recipe).every((role) => sourceFor(role)),
+  );
+  const waiting = needs.unsaved.filter((recipe) => !ready.includes(recipe));
+  const context: FinishContext = {
+    plugins,
+    profile: library.native_profile,
+    defaults: defaults?.settings,
+    source: sourceFor,
+  };
+  let saved = 0;
+  for (const recipe of ready) {
+    progress(`Saving ${recipe.name}…`);
+    await saveRecipe(recipe, context);
+    saved++;
+  }
+  if (saved) {
+    progress('Matching levels…');
+    await matchLevels();
+  }
+  return { saved, waiting };
 }

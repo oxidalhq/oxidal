@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { Loading } from '@oxidal/design-system/components/states';
 import {
+  bundledEffectsFromCatalogue,
   ENGINE_EFFECTS,
   oxidalEffectsFromCatalogue,
 } from '@oxidal/design-system/lib/oxidal-effects';
@@ -17,6 +18,7 @@ export function InstalledEffects({ connected }: { connected: boolean }) {
   const [inventory, setInventory] = useState<{
     own: BuiltInEffect[];
     engine: BuiltInEffect[];
+    bundled: BuiltInEffect[];
   }>();
   const [error, setError] = useState('');
   useEffect(() => {
@@ -31,6 +33,7 @@ export function InstalledEffects({ connected }: { connected: boolean }) {
         setInventory({
           own: oxidalEffectsFromCatalogue(effects),
           engine: device.native_editor ? [...ENGINE_EFFECTS] : [],
+          bundled: bundledEffectsFromCatalogue(effects),
         });
         setError('');
       })

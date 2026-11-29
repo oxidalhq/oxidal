@@ -90,10 +90,13 @@ export function StarterOffer({
       <div className="min-w-0 grow basis-72">
         <CardTitle>Start with a set list?</CardTitle>
         <Caption>
-          Nine Oxidal sounds, one per core genre, in a playable order.{' '}
+          {starterRecipes().length} Oxidal sounds, one per core genre, in a
+          playable order. Each needs its TONE3000 tones first: use Get tones in
+          Oxidal sounds. The ones that are ready are added now; add the rest
+          later from Set list.{' '}
           {packs.length
             ? `They use ${packs.length === 1 ? 'one effect pack' : `${packs.length} effect packs`} this unit does not have yet (${packs.map((p) => p.name).join(', ')}; about ${packs.reduce((sum, p) => sum + p.sizeMib, 0)} MB). Oxidal downloads and installs ${packs.length === 1 ? 'it' : 'them'} for you.`
-            : !blocked && 'Everything they need is on this unit.'}
+            : ''}
         </Caption>
         {blocked && <Caption>{blocked}</Caption>}
       </div>

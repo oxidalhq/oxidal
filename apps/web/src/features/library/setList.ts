@@ -5,12 +5,11 @@ import {
 } from '../../api';
 import { allFactoryRecipes } from '../../factoryCatalog';
 import type { FactoryRecipe } from '../../factoryRecipes';
-import { lv2ShowcaseRecipes } from '../../recipes/lv2Showcase';
 import {
   oxidalEffectsSetList,
   oxidalWorshipSetList,
 } from '../../recipes/oxidalEffectsShowcase';
-import { finishEffectsOnly } from './oxidal/finish';
+import { finishEffectsOnly, finishStarter } from './oxidal/finish';
 import { builtName } from './oxidal/oxidalSounds.model';
 import { saveReadySound, unsavedReadySounds } from './oxidal/readySounds';
 
@@ -24,33 +23,43 @@ export type CatalogItem = LibraryCatalog['items'][number];
 type Entry = Pick<CatalogItem, 'kind' | 'id'>;
 
 /**
- * The starter set list: nine effects-only Oxidal sounds, one per core genre,
- * in a playable order. Referenced, never copied. They use no captures; the
- * effect packs they need are installed when the player asks for the starter.
+ * The starter set list: sixteen Oxidal sounds, one per core genre, in a playable
+ * order. Referenced, never copied. Each needs its TONE3000 tones first (Get
+ * tones in Oxidal sounds) and some need effect packs, which are installed when
+ * the player asks for the starter. Sounds that are ready are added; the rest
+ * are named, and the same action adds them once their tones are on the unit.
+ * The choice is a first pass to refine by ear.
  */
 const STARTER_RECIPES = [
-  'L09', // Two Rooms
-  'L05', // Pocket Wire
-  'L06', // Dust Road
-  'L10', // Offbeat
-  'L11', // Ducked Lead
-  'L01', // Slow Weather
-  'L03', // Reed Circuit
-  'L04', // Low Lantern
-  'L07', // Broken Radio
+  'CL-13', // Glass House: clean
+  'CR-02', // Beefy Blues Stack: blues
+  'CL-15', // Wide Open: country
+  'L20', // Warm Hour: jazz
+  'CL-12', // Sixteenth Chop: funk
+  'CR-12', // Desert Highway: classic rock
+  'RK-01', // Sunset Riff: hard rock
+  'CR-13', // Twin Gallop: heavy metal
+  'MT-04', // Deep Water: modern metal
+  'L01', // Slow Weather: ambient
+  'PL-01', // Studio Two Chime: pop
+  'CL-06', // Velvet Hollow: soul and R&B
+  'RK-09', // Basement Show: punk
+  'BX-12', // Stage Bass: bass
+  'L03', // Reed Circuit: synth
+  'L07', // Broken Radio: lo-fi
 ] as const;
 
 /** The starter sounds as shipped, in starter order. */
 export const starterRecipes = () =>
   STARTER_RECIPES.flatMap((id) => {
-    const recipe = lv2ShowcaseRecipes.find((r) => r.id === id);
+    const recipe = allFactoryRecipes.find((r) => r.id === id);
     return recipe ? [recipe] : [];
   });
 
 /** The starter presets saved on this unit, in starter order. */
 function starterEntries(catalog: LibraryCatalog): CatalogItem[] {
   return STARTER_RECIPES.flatMap((id) => {
-    const recipe = lv2ShowcaseRecipes.find((r) => r.id === id);
+    const recipe = allFactoryRecipes.find((r) => r.id === id);
     if (!recipe) return [];
     const name = builtName(recipe);
     const item = catalog.items.find(
@@ -112,15 +121,15 @@ async function addStarter(): Promise<{
 
 /**
  * The whole starter in one step: install the effect packs its sounds need,
- * save the sounds, then append them to the set list.
+ * save the sounds whose tones are already on this unit, then append the ones
+ * that are saved to the set list. A sound still waiting for a tone is named in
+ * the result; Oxidal never downloads a tone without being asked.
  */
 export async function setUpStarter(progress: (label: string) => void) {
-  await finishEffectsOnly(starterRecipes(), progress);
+  const { waiting } = await finishStarter(starterRecipes(), progress);
   progress('Adding to the set list…');
   const result = await addStarter();
-  if (!result.added && result.missing === STARTER_RECIPES.length)
-    throw new Error('The starter sounds could not be saved on this unit.');
-  return result;
+  return { ...result, waiting: waiting.map((recipe) => recipe.name) };
 }
 
 /** "Not now": the starter is not offered again on this unit. */
@@ -144,10 +153,16 @@ export function starterMessage(result: {
   added: number;
   before: number;
   missing: number;
+  waiting?: string[];
 }): string {
-  const missing = result.missing
-    ? ` ${result.missing} starter preset${result.missing === 1 ? ' is' : 's are'} not on this unit yet.`
+  const waiting = result.waiting?.length
+    ? ` Waiting for tones: ${result.waiting.join(', ')}. Use Get tones in Oxidal sounds, then add the starter again.`
     : '';
+  const missing = waiting
+    ? waiting
+    : result.missing
+      ? ` ${result.missing} starter preset${result.missing === 1 ? ' is' : 's are'} not on this unit yet.`
+      : '';
   if (!result.added)
     return `The starter set list is already in your set list.${missing}`;
   return result.before
