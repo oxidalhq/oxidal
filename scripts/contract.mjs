@@ -1,8 +1,8 @@
-import { format, resolveConfig } from 'prettier';
 import { compile } from 'json-schema-to-typescript';
 import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { format, resolveConfig } from 'prettier';
 
 import { rustEnv } from './process.mjs';
 
