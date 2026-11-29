@@ -11,6 +11,7 @@ import {
 } from './factoryMetadata.ts';
 import { factoryPackFor, factoryPluginNames } from './factoryMetadata.ts';
 import { factoryRecipes, factoryRoles } from './factoryRecipes.ts';
+import { effectsOnly } from './recipes/ampAndCab.ts';
 
 /**
  * @see docs/factory-collection.md
@@ -42,8 +43,10 @@ describe('recipe metadata', () => {
     const names = allFactoryRecipes.map((r) => r.name);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(names).size).toBe(names.length);
+    // Counted as they were before their amp and cabinet were added, where
+    // they have one: the effects-only tier is still part of the design.
     const count = (engine: string) =>
-      allFactoryRecipes.filter((r) => r.engine === engine).length;
+      allFactoryRecipes.filter((r) => effectsOnly(r).engine === engine).length;
     expect(count('lv2')).toBeGreaterThanOrEqual(24);
     expect(count('tone3000-a2-lite')).toBeGreaterThanOrEqual(12);
     expect(count('tone3000-a2-full')).toBeGreaterThanOrEqual(8);
@@ -99,7 +102,9 @@ describe('recipe metadata', () => {
     expect(
       validateFactoryMetadata({ ...base, complexity: 'extreme' }),
     ).toContain('Extreme needs an explicit Hybrid A2 size');
-    const lv2 = allFactoryRecipes.find((r) => r.engine === 'lv2')!;
+    const lv2 = effectsOnly(
+      allFactoryRecipes.find((r) => effectsOnly(r).engine === 'lv2')!,
+    );
     expect(
       validateFactoryMetadata({ ...lv2, engine: 'tone3000-a2-lite' }),
     ).toContain('Engine disagrees with the NAM roles');
@@ -116,7 +121,8 @@ describe('recipe metadata', () => {
   it('derives packs, tones and counts from the blocks', () => {
     for (const recipe of allFactoryRecipes)
       for (const name of factoryPluginNames(recipe))
-        if (!name.startsWith('Oxidal '))
+        // Oxidal's own plugins and the bundled LittleFly need no effect pack.
+        if (!name.startsWith('Oxidal ') && name !== 'LittleFly')
           expect(factoryPackFor(name), name).toBeDefined();
     const brown = allFactoryRecipes.find((r) => r.id === 'E80-01')!;
     const meta = factoryMetadata(brown);

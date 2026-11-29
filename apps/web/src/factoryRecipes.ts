@@ -3,6 +3,7 @@ import type { Lv2Plugin, RigDocument } from './api';
 import type {
   FactoryComplexity,
   FactoryEngine,
+  FactoryEra,
   FactoryGenre,
 } from './factoryMetadata.ts';
 import type { FactoryVoiceId } from './factoryVoices.ts';
@@ -42,6 +43,7 @@ const pluginUris: Record<string, string> = {
   GxRat: 'http://guitarix.sourceforge.net/plugins/gx_aclipper_#_aclipper_',
   GxTremolo: 'http://guitarix.sourceforge.net/plugins/gx_tremolo#_tremolo',
   GxTubeScreamer: 'http://guitarix.sourceforge.net/plugins/gxts9#ts9sim',
+  LittleFly: 'https://github.com/brummer10/LittleFly.lv2#_LittleFly_',
   'Invada High Pass Filter (stereo)':
     'http://invadarecords.com/plugins/lv2/filter/hpf/stereo',
   'Invada Low Pass Filter (stereo)':
@@ -85,6 +87,8 @@ const pluginUris: Record<string, string> = {
   'Oxidal Echo (Stereo)': 'urn:oxidal:plugin:echo#stereo',
   'Oxidal Motion (Stereo)': 'urn:oxidal:plugin:motion#stereo',
   'Oxidal Moment (Stereo)': 'urn:oxidal:plugin:moment#stereo',
+  'Oxidal Fuzz (Stereo)': 'urn:oxidal:plugin:fuzz#stereo',
+  'Oxidal Wah (Stereo)': 'urn:oxidal:plugin:wah#stereo',
 };
 
 /** The original four shared roles, or one of the named factory voices. */
@@ -131,8 +135,10 @@ function routedEffects(steps: RoutedStep[]): Effect[] {
 export type FactoryRecipe = {
   id: string;
   name: string;
-  /** Songbook presets carry an era and use their own name without a prefix. */
-  era?: '80s' | '90s' | '2000s' | 'Modern';
+  /** The period of music the sound draws on. Every sound may carry one. */
+  era?: FactoryEra;
+  /** Songbook presets use their own name without the "Oxidal ·" prefix. */
+  songbook?: true;
   description: string;
   categories: string[];
   /** One to three entries from the fixed genre list. */
@@ -2348,7 +2354,7 @@ export function buildFactoryRecipe(
 ) {
   const rig = rigBuilder(
     id,
-    recipe.era ? recipe.name : `Oxidal · ${recipe.name}`,
+    recipe.songbook ? recipe.name : `Oxidal · ${recipe.name}`,
     profile,
     false,
   );

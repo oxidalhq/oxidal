@@ -15,16 +15,32 @@ import {
   factoryRoles,
 } from '../factoryRecipes';
 import catalog from '../fixtures/factory-lv2.json';
+import type { RigNativeSource } from '../generated/contract';
+import { ampAndCabRigs } from './ampAndCab';
 import { lv2ShowcaseRecipes } from './lv2Showcase';
 
 const plugins = catalog as Lv2Plugin[];
+const toneSource: RigNativeSource = {
+  preset: {
+    sha256: 'a'.repeat(64),
+    name: 'User tone',
+    size_bytes: 100,
+    framing: 'current',
+    block_count: 1,
+    embedded_bytes: 20,
+    parameter_count: 1,
+    playback_available: true,
+  },
+  source: { kind: 'original', preset: 'a'.repeat(64) },
+};
 const existing = allFactoryRecipes.filter((r) => r.engine === 'lv2');
 
 it('has valid metadata and unique ids and names', () => {
   expect(lv2ShowcaseRecipes.length).toBeGreaterThanOrEqual(24);
   for (const recipe of lv2ShowcaseRecipes) {
     expect(validateFactoryMetadata(recipe), recipe.id).toEqual([]);
-    expect(recipe.engine).toBe('lv2');
+    // The guitar and bass rigs with an amp and a cabinet are hybrid.
+    expect(recipe.engine).toBe(ampAndCabRigs.has(recipe.id) ? 'hybrid' : 'lv2');
     expect(recipe.inspiration).not.toMatch(/TODO/);
     expect(recipe.performance).not.toMatch(/TODO/);
   }
@@ -44,10 +60,22 @@ it('has valid metadata and unique ids and names', () => {
 
 it('builds every preset with installed plugins and valid controls', () => {
   for (const recipe of lv2ShowcaseRecipes) {
-    expect(factoryRoles(recipe), recipe.id).toEqual([]);
+    expect(factoryRoles(recipe).length > 0, recipe.id).toBe(
+      ampAndCabRigs.has(recipe.id),
+    );
     expect(factoryMissingPlugins(recipe, plugins), recipe.id).toEqual([]);
+    // A rig with an amp and a cabinet needs a tone chosen for each.
+    const tones = Object.fromEntries(
+      factoryRoles(recipe).map((role) => [role, toneSource]),
+    );
     expect(() =>
-      buildFactoryRecipe(recipe, plugins, {}, 'profile', crypto.randomUUID()),
+      buildFactoryRecipe(
+        recipe,
+        plugins,
+        tones,
+        'profile',
+        crypto.randomUUID(),
+      ),
     ).not.toThrow();
   }
 });

@@ -8,7 +8,7 @@ import {
   buildFactoryRecipe,
   factoryMissingPlugins,
   type FactoryRecipe,
-  factoryRecipes,
+  factoryRecipes as factoryRecipeList,
   factoryRoles,
   keyed,
   pitch,
@@ -24,6 +24,7 @@ import {
 } from './factoryVoices';
 import catalog from './fixtures/factory-lv2.json';
 import type { RigNativeSource } from './generated/contract';
+import { effectsOnly } from './recipes/ampAndCab';
 import { chainRoute } from './rigChain';
 import { scenesKey } from './sceneFormat';
 import { songbookRecipes } from './songbookRecipes';
@@ -52,6 +53,8 @@ const defaults = {
     calibrateInput: 1,
   },
 };
+/** The effects-only chains: these tests build them with no tones. */
+const factoryRecipes = factoryRecipeList.map(effectsOnly);
 const validate = new Ajv({ strict: false }).compile(schema);
 it('builds portable scene instruments and complex serial chains from installed metadata', () => {
   expect(factoryRecipes).toHaveLength(50);
@@ -414,7 +417,7 @@ it('lets scenes set effect controls the engine admits, on blocks that exist', ()
 });
 
 it('rejects scene controls the engine would refuse', () => {
-  const base = allFactoryRecipes.find((r) => r.id === 'L01')!;
+  const base = effectsOnly(allFactoryRecipes.find((r) => r.id === 'L01')!);
   const withScene = (controls: SceneSettings): FactoryRecipe => ({
     ...base,
     scenes: base.scenes.map((scene, index) =>
@@ -512,7 +515,7 @@ it('switches Hold on in a scene wherever a preset uses it, on a block that hears
   expect(presets).toBeGreaterThanOrEqual(9);
 });
 
-it('gives every preset in the collection at least four scenes', () => {
+it('gives every preset four to eight scenes, or none for a plain rig', () => {
   for (const recipe of allFactoryRecipes) {
     // No scene repeats another's mix and settings at a different level: the
     // fourth scene is a sound of its own, not the lead a little quieter.
@@ -520,6 +523,11 @@ it('gives every preset in the collection at least four scenes', () => {
       JSON.stringify([s.mix, s.controls ?? {}]),
     );
     expect(new Set(sounds).size, recipe.id).toBe(sounds.length);
+    // A plain rig is one chain with no scenes; every other rig has four to eight.
+    if (recipe.topology === 'serial') {
+      expect(recipe.scenes, recipe.id).toHaveLength(0);
+      continue;
+    }
     expect(recipe.scenes.length, recipe.id).toBeGreaterThanOrEqual(4);
     expect(recipe.scenes.length, recipe.id).toBeLessThanOrEqual(8);
     expect(new Set(recipe.scenes.map((s) => s.name)).size, recipe.id).toBe(

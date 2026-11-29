@@ -203,7 +203,11 @@ export const extremeShowcaseRecipes: FactoryRecipe[] = [
       path('Vocal crunch', 0.45, [nam('bluesbreaker-crunch')]),
       path('Classic stack', -0.7, [nam('jcm800-v30')]),
       path('Hot stack', 0.7, [nam('friedman-be100')]),
-      path('Singing lead', 0, [nam('drive-kot'), nam('dumble-ods')]),
+      path('Singing lead', 0, [
+        nam('drive-kot'),
+        nam('dumble-ods'),
+        nam('ir-twin'),
+      ]),
     ],
     scenes: [
       scene('Studio Clean', [0.9, 0.35, 0, 0, 0, 0, 0, 0], controls()),
@@ -271,7 +275,11 @@ export const extremeShowcaseRecipes: FactoryRecipe[] = [
         nam('super-reverb-65'),
       ]),
       path('Classic rhythm', -0.55, [nam('drive-ts9'), nam('jcm800-v30')]),
-      path('Smooth lead', 0.55, [nam('drive-kot'), nam('dumble-ods')]),
+      path('Smooth lead', 0.55, [
+        nam('drive-kot'),
+        nam('dumble-ods'),
+        nam('ir-twin'),
+      ]),
     ],
     scenes: [
       scene('Clean Push', [1, 0, 0, 0], controls()),
@@ -504,7 +512,7 @@ export const extremeShowcaseRecipes: FactoryRecipe[] = [
       path('Shimmer left', -0.65, [nam('match-brave')]),
       path('Chime right', 0.65, [nam('ac30-chime')]),
       path('Swell pad', -0.35, [nam('super-reverb-77'), swell(1500)]),
-      path('Singing centre', 0.25, [nam('dumble-ods')]),
+      path('Singing centre', 0.25, [nam('dumble-ods'), nam('ir-twin')]),
       path('Held round', 0.35, [nam('polytone-jazz'), hold()]),
     ],
     scenes: [
@@ -575,7 +583,7 @@ export const extremeShowcaseRecipes: FactoryRecipe[] = [
         nam('vh4-high'),
         pitch(12),
       ]),
-      path('Smooth lead', 0.3, [nam('dumble-ods')]),
+      path('Smooth lead', 0.3, [nam('dumble-ods'), nam('ir-twin')]),
     ],
     scenes: [
       scene('Glass', [1, 0, 0, 0, 0], controls()),
@@ -688,7 +696,11 @@ export const extremeShowcaseRecipes: FactoryRecipe[] = [
         nam('drive-sansamp'),
         nam('darkglass-rig'),
       ]),
-      path('Lead guitar', 0, [nam('drive-kot'), nam('dumble-ods')]),
+      path('Lead guitar', 0, [
+        nam('drive-kot'),
+        nam('dumble-ods'),
+        nam('ir-twin'),
+      ]),
     ],
     scenes: [
       scene('Clean Guitar', [1, 0, 0, 0, 0, 0, 0], controls()),
@@ -739,7 +751,7 @@ export const extremeShowcaseRecipes: FactoryRecipe[] = [
       path('High octave', -0.55, [nam('ac30-chime'), pitch(12)]),
       path('Low octave', 0.55, [nam('super-reverb-77'), pitch(-12)]),
       path('Fifth voice', -0.3, [nam('match-brave'), pitch(7)]),
-      path('Singing voice', 0.3, [nam('dumble-ods')]),
+      path('Singing voice', 0.3, [nam('dumble-ods'), nam('ir-twin')]),
       path('Held voice', 0, [nam('polytone-jazz'), hold()]),
     ],
     scenes: [

@@ -11,7 +11,7 @@ import schema from '../../../../docs/presets/manifest.schema.json';
 import type { Lv2Plugin } from '../api';
 import { allFactoryRecipes } from '../factoryCatalog';
 import {
-  factoryGenres,
+  type FactoryGenre,
   factoryPackFor,
   factoryPluginNames,
   validateFactoryMetadata,
@@ -28,6 +28,7 @@ import { factoryVoices, isFactoryVoice } from '../factoryVoices';
 import catalog from '../fixtures/factory-lv2.json';
 import type { RigNativeSource } from '../generated/contract';
 import { scenesKey } from '../sceneFormat';
+import { effectsOnly } from './ampAndCab';
 import {
   oxidalEffectPlugins,
   oxidalEffectsFeatured,
@@ -39,7 +40,7 @@ import {
   oxidalMomentSounds,
   oxidalWorshipSetList,
 } from './oxidalEffectsShowcase';
-import { tone3000CaptureBudget } from './tone3000Showcase';
+import { tone3000CaptureBudget } from './refreshKit';
 
 const plugins = catalog as Lv2Plugin[];
 const source: RigNativeSource = {
@@ -137,8 +138,10 @@ describe('Oxidal effects showcase', () => {
   });
 
   it('meets the tier minimums and each tier keeps to its effects', () => {
+    // As they were before their amp and cabinet were added, where they have
+    // one: the effects-only tier is still part of the showcase design.
     const count = (engine: string) =>
-      sounds.filter((r) => r.engine === engine).length;
+      sounds.filter((r) => effectsOnly(r).engine === engine).length;
     expect(count('lv2')).toBeGreaterThanOrEqual(8);
     expect(count('hybrid')).toBeGreaterThanOrEqual(6);
     expect(count('tone3000-a2-lite')).toBeGreaterThanOrEqual(4);
@@ -147,11 +150,13 @@ describe('Oxidal effects showcase', () => {
       allFactoryRecipes
         .filter(
           (r) =>
-            r.engine === 'lv2' && !oxidalEffectsShowcaseRecipes.includes(r),
+            effectsOnly(r).engine === 'lv2' &&
+            !oxidalEffectsShowcaseRecipes.includes(r),
         )
         .flatMap(factoryPluginNames),
     );
-    for (const recipe of sounds) {
+    for (const full of sounds) {
+      const recipe = effectsOnly(full);
       const names = factoryPluginNames(recipe);
       const thirdParty = names.filter((n) => factoryPackFor(n));
       // LV2-only: Oxidal's own effects and effects other LV2-only sounds use.
@@ -170,13 +175,15 @@ describe('Oxidal effects showcase', () => {
   });
 
   it('uses named voices built for the tier, inside the capture budget', () => {
-    for (const recipe of oxidalEffectsShowcaseRecipes) {
+    for (const full of oxidalEffectsShowcaseRecipes) {
+      const recipe = effectsOnly(full);
       const roles = factoryRoles(recipe);
       expect(recipe.engine === 'lv2', recipe.id).toBe(roles.length === 0);
       for (const role of roles) {
         expect(isFactoryVoice(role), `${recipe.id} ${role}`).toBe(true);
         const voice = factoryVoices[role as keyof typeof factoryVoices];
-        if (recipe.engine !== 'hybrid')
+        // A cabinet impulse has no tone size.
+        if (voice.kind !== 'ir' && recipe.engine !== 'hybrid')
           expect(voice.tiers, `${recipe.id} ${role}`).toContain(
             recipe.engine === 'tone3000-a2-lite' ? 'a2-lite' : 'a2-full',
           );
@@ -305,8 +312,9 @@ describe('Oxidal effects showcase', () => {
       expect(validate(manifest), JSON.stringify(validate.errors)).toBe(true);
       const built = manifest.extensions[scenesKey(manifest)!].scenes;
       expect(built, recipe.id).toHaveLength(recipe.scenes.length);
+      // The manifest lists the cabinet impulses as well as the captures.
       expect(manifest.tone3000.instances, recipe.id).toHaveLength(
-        instances(recipe),
+        recipeEffects(recipe).filter((e) => 'native' in e).length,
       );
     }
   });
@@ -322,7 +330,18 @@ describe('Oxidal effects showcase', () => {
         (e) => 'plugin' in e && e.plugin === oxidalEffectPlugins.Sustain,
       );
       if (at >= 0) expect(at, recipe.id).toBe(0);
-      const last = order.at(-1)!;
+      // A closing cabinet impulse is the very last block: it can be turned
+      // off to play through a real cabinet.
+      const last = order
+        .filter(
+          (e) =>
+            !(
+              'native' in e &&
+              isFactoryVoice(e.native) &&
+              factoryVoices[e.native].kind === 'ir'
+            ),
+        )
+        .at(-1)!;
       expect('plugin' in last && last.plugin, recipe.id).toBe(
         oxidalEffectPlugins.Bloom,
       );
@@ -331,7 +350,7 @@ describe('Oxidal effects showcase', () => {
     // with a dotted-eighth and a quarter-note echo locked to the BPM.
     const [service, direct] = [byId('OX-25'), byId('OX-26')];
     expect(service.engine).toBe('tone3000-a2-lite');
-    expect(direct.engine).toBe('lv2');
+    expect(effectsOnly(direct).engine).toBe('lv2');
     expect(direct.scenes).toEqual(service.scenes);
     expect(service.scenes).toHaveLength(8);
     const echo = blocks(service).find((b) => b.key === 'echo')!;
@@ -354,14 +373,15 @@ describe('Oxidal effects showcase', () => {
       expect(lead.echo!.time, id).toBeGreaterThan(own_('echo').time!);
       expect(lead.bloom!.decay, id).toBeGreaterThan(own_('bloom').decay!);
     }
-    expect(byId('OX-27').engine).not.toBe('lv2');
-    expect(byId('OX-28').engine).toBe('lv2');
+    // As built before the amp and cabinet were added to the second one.
+    expect(effectsOnly(byId('OX-27')).engine).not.toBe('lv2');
+    expect(effectsOnly(byId('OX-28')).engine).toBe('lv2');
   });
 
   it('walks through Moment on one caught loop', () => {
     const [recipe] = oxidalMomentSounds as [FactoryRecipe];
     expect(recipe.id).toBe('OX-43');
-    expect(recipe.engine).toBe('lv2');
+    expect(effectsOnly(recipe).engine).toBe('lv2');
     expect(factoryPluginNames(recipe)).toContain('Oxidal Moment (Stereo)');
     expect(
       factoryPluginNames(recipe).every((n) => n.startsWith('Oxidal ')),
@@ -380,21 +400,21 @@ describe('Oxidal effects showcase', () => {
   });
 
   it('has one setup for every genre', () => {
-    expect(Object.keys(oxidalGenreSet).sort()).toEqual(
-      [...factoryGenres].sort(),
-    );
-    const ids = Object.values(oxidalGenreSet);
+    const genres = Object.keys(oxidalGenreSet) as FactoryGenre[];
+    expect(genres).toHaveLength(17);
+    const ids = Object.values(oxidalGenreSet) as string[];
     expect(new Set(ids).size).toBe(ids.length);
-    for (const genre of factoryGenres) {
-      const recipe = byId(oxidalGenreSet[genre]);
+    for (const genre of genres) {
+      const recipe = byId(oxidalGenreSet[genre]!);
       expect(recipe, genre).toBeDefined();
       expect(recipe.genres, genre).toContain(genre);
     }
     // Every sound after the two rigs is some genre's setup.
     for (const recipe of sounds.slice(28))
       expect(ids, recipe.id).toContain(recipe.id);
+    // The guitar setups have an amp and a cabinet; the rest stay effects-only.
     expect(
-      ids.filter((id) => byId(id).engine === 'lv2').length,
+      ids.filter((id) => effectsOnly(byId(id)).engine === 'lv2').length,
     ).toBeGreaterThanOrEqual(6);
   });
 
@@ -450,8 +470,10 @@ describe('Oxidal effects showcase', () => {
         list.some((id) => oxidalEffectsFeatured[effect].includes(id)),
         effect,
       ).toBe(true);
-    // Everything after the limit rig plays without tones.
-    for (const id of list.slice(1)) expect(byId(id).engine, id).toBe('lv2');
+    // After the limit rig, every sound is an effects chain: as built before
+    // the amp and cabinet were added, it needs no tones.
+    for (const id of list.slice(1))
+      expect(effectsOnly(byId(id)).engine, id).toBe('lv2');
 
     const worship: readonly string[] = oxidalWorshipSetList;
     expect(worship[0]).toBe('OX-25');
@@ -460,7 +482,9 @@ describe('Oxidal effects showcase', () => {
     for (const id of worship) {
       expect(byId(id), id).toBeDefined();
       // One capture size for the whole list, or no captures.
-      expect(['lv2', 'tone3000-a2-lite'], id).toContain(byId(id).engine);
+      expect(['lv2', 'tone3000-a2-lite'], id).toContain(
+        effectsOnly(byId(id)).engine,
+      );
     }
   });
 });
