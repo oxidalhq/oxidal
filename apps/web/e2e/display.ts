@@ -53,6 +53,11 @@ export async function goTo(page: Page, name: Destination) {
   // The screen switches between the capsule and the phone navigation when its
   // width crosses 768 px, so try again if it changes while we click.
   await expect(async () => {
+    const menu = page.getByRole('menu', { name: 'Menu', exact: true });
+    if (await menu.isVisible()) {
+      await page.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
+    }
     const tabs = page.getByRole('navigation', {
       name: 'Instrument navigation',
     });
@@ -67,7 +72,20 @@ export async function goTo(page: Page, name: Destination) {
     // With a preset, a screen narrower than a laptop keeps the page names in
     // the ☰ menu.
     if (await button.isVisible()) await button.click({ timeout: 3000 });
-    else await capsuleMenu(page, name);
+    else {
+      if (await tabs.isVisible()) {
+        await tabs
+          .getByRole('button', { name, exact: true })
+          .click({ timeout: 2000 });
+        return;
+      }
+      await capsule(page)
+        .getByRole('button', { name: 'Menu', exact: true })
+        .click({ timeout: 2000 });
+      await page
+        .getByRole('menuitem', { name, exact: true })
+        .click({ timeout: 2000 });
+    }
   }).toPass({ timeout: 20000 });
 }
 

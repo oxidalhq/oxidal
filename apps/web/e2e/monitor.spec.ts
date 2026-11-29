@@ -438,17 +438,13 @@ test('monitor shows redacted control audit with filters and reload persistence',
   await page.goto('/#rig');
   await goTo(page, 'Levels');
   await selectWorkspaceSection(page, 'Levels', 'Diagnostics');
-  await page
-    .getByRole('tab', { name: 'Control changes', exact: true })
-    .click();
+  await page.getByRole('tab', { name: 'Control changes', exact: true }).click();
   const recent = page.getByRole('list', { name: 'Audit log entries' });
   await page.getByRole('radio', { name: 'Refused' }).click();
   await expect(recent).toContainText('Wi-Fi / device');
   await expect(recent).toContainText('Refused');
   await page.getByRole('radio', { name: 'All', exact: true }).click();
-  await page
-    .getByRole('tab', { name: 'Control changes', exact: true })
-    .click();
+  await page.getByRole('tab', { name: 'Control changes', exact: true }).click();
   await page.getByText('Control audit', { exact: true }).click();
   const panel = page.getByRole('region', { name: 'Control request history' });
   await expect(panel.getByText(/Accepted means/)).toBeVisible();
@@ -517,9 +513,7 @@ test('monitor shows redacted control audit with filters and reload persistence',
   await page.reload();
   await goTo(page, 'Levels');
   await selectWorkspaceSection(page, 'Levels', 'Diagnostics');
-  await page
-    .getByRole('tab', { name: 'Control changes', exact: true })
-    .click();
+  await page.getByRole('tab', { name: 'Control changes', exact: true }).click();
   await page.getByText('Control audit', { exact: true }).click();
   await expect(page.getByRole('list', { name: 'Audit entries' })).toContainText(
     'Wi-Fi / device',

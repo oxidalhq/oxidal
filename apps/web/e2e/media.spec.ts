@@ -250,7 +250,12 @@ test('backing mini-player stays on every page and opens the full player', async 
   }
   // Close the Player (a sheet, or a panel pinned beside the page) before
   // changing the display mode: a pinned panel narrows Settings.
-  if (await page.getByRole('dialog').isVisible().catch(() => false))
+  if (
+    await page
+      .getByRole('dialog')
+      .isVisible()
+      .catch(() => false)
+  )
     await page.keyboard.press('Escape');
   // ☰ › Player is a toggle: choosing it again puts the Player away.
   if (

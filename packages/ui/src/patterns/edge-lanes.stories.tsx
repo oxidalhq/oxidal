@@ -87,7 +87,7 @@ function Lanes({
   return (
     <div
       className="relative h-[28rem] border-b border-border bg-background"
-      style={width ? { width } : undefined}
+      style={width ? { maxWidth: width, width: '100%' } : undefined}
     >
       <EdgeLanes
         stopped={stopped}

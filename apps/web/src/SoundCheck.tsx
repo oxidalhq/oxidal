@@ -8,10 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { Badge } from '@oxidal/design-system/components/badge';
 import { Button } from '@oxidal/design-system/components/button';
-import {
-  Card,
-  CardHeader,
-} from '@oxidal/design-system/components/card';
+import { Card, CardHeader } from '@oxidal/design-system/components/card';
 import { StateNotice } from '@oxidal/design-system/components/states';
 import {
   Caption,

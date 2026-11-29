@@ -549,17 +549,22 @@ function FloatingWindow({
     <section
       aria-label={`${tool.title}, floating`}
       data-slot="dock-float"
-      style={{ left: x, top: y }}
+      style={{ left: `clamp(0px, ${x}px, 100% - 20rem)`, top: y }}
       className={cn(
         GLASS,
-        'absolute z-30 flex max-h-[min(30rem,calc(100%-6rem))] w-80 flex-col',
+        'absolute z-30 flex max-h-[min(30rem,calc(100%-6rem))] w-80 max-w-full flex-col',
       )}
     >
       <header
         onPointerDown={(e) => {
           if ((e.target as HTMLElement).closest('button')) return;
+          const floating = e.currentTarget.parentElement;
+          if (!floating) return;
           e.currentTarget.setPointerCapture?.(e.pointerId);
-          grab.current = { dx: e.clientX - x, dy: e.clientY - y };
+          grab.current = {
+            dx: e.clientX - floating.offsetLeft,
+            dy: e.clientY - floating.offsetTop,
+          };
         }}
         onPointerMove={(e) => {
           if (grab.current)

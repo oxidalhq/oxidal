@@ -28,8 +28,8 @@ import { Caption } from '../components/ui/text';
 import { Toggle } from '../components/ui/toggle';
 import { glyphForBlock } from '../lib/block-glyphs';
 import { cn } from '../lib/cn';
-import { ArtworkMosaic } from '../widgets/artwork-mosaic';
 import { useMedia } from '../lib/use-media';
+import { ArtworkMosaic } from '../widgets/artwork-mosaic';
 import { BlockGlyph } from '../widgets/block-glyph';
 import {
   type BlockSource,

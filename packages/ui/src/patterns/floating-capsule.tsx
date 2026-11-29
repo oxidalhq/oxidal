@@ -415,6 +415,7 @@ export function FloatingCapsule({
       {/* The wordmark slides in towards the bubble as the header squeezes. */}
       <span
         ref={mark}
+        inert={bubble || crowded}
         aria-hidden={bubble || crowded || undefined}
         style={{
           transitionDuration: T(300),
