@@ -77,6 +77,6 @@ They remain supplied by their own projects and Debian packages.
 | Calf Studio Gear | Multi Chorus, Reverse Delay, Saturator, Vintage Delay                                                                                                                                                                                          |
 | DISTRHO Ports    | 3 Band EQ, Cycle Shifter, MaFreeverb, MaGigaverb, MVerb, Ping Pong Pan, Soul Force                                                                                                                                                             |
 
-ZamAudio and LittleFly are supported but are not currently used by a factory
-sound. The exact plugin URIs are kept in
+LittleFly is used by the factory drive-plugin rigs and is the small overdrive in
+them. ZamAudio is supported but is not currently used by a factory sound. The exact plugin URIs are kept in
 [`apps/web/src/factoryRecipes.ts`](../apps/web/src/factoryRecipes.ts).
