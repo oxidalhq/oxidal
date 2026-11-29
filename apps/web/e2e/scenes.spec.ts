@@ -12,7 +12,6 @@ import type { RigPublish } from '../src/generated/contract';
 import { sceneRig } from '../src/rigDraft';
 import {
   chooseBoard,
-  expectWorkspaceSection,
   minePresetAction,
   openCapsule,
   selectWorkspaceSection,
