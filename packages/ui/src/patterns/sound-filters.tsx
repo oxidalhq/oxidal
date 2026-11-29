@@ -92,7 +92,7 @@ export function SoundFilters({
   return (
     <div data-slot="sound-filters" className="grid gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <label className="relative order-1 min-w-0 flex-1 basis-40">
+        <label className="relative min-w-0 flex-1">
           <span className="sr-only">Search Oxidal sounds</span>
           <MagnifyingGlass
             aria-hidden="true"
@@ -106,27 +106,9 @@ export function SoundFilters({
             className="min-h-touch w-full rounded-md border border-input bg-background pr-3 pl-9 text-sm focus-visible:outline-2 focus-visible:outline-ring"
           />
         </label>
-        <div
-          role="group"
-          aria-label="Quick filters"
-          className="order-3 flex basis-full flex-wrap items-center gap-1.5 md:order-2 md:basis-auto"
-        >
-          {quick.map((q) => (
-            <Toggle
-              key={q.id}
-              size="xs"
-              className={PILL}
-              pressed={q.pressed}
-              onPressedChange={(on) => onQuick(q.id, on)}
-            >
-              {q.kind && ICONS[q.kind]}
-              {q.label}
-            </Toggle>
-          ))}
-        </div>
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="outline" className="order-2 md:order-3">
+            <Button variant="outline" className="shrink-0">
               <Sliders aria-hidden="true" />
               Filters
               {active.length > 0 && <Badge size="sm">{active.length}</Badge>}
@@ -187,6 +169,24 @@ export function SoundFilters({
             </div>
           </PopoverContent>
         </Popover>
+      </div>
+      <div
+        role="group"
+        aria-label="Quick filters"
+        className="flex flex-wrap items-center gap-1.5"
+      >
+        {quick.map((q) => (
+          <Toggle
+            key={q.id}
+            size="xs"
+            className={PILL}
+            pressed={q.pressed}
+            onPressedChange={(on) => onQuick(q.id, on)}
+          >
+            {q.kind && ICONS[q.kind]}
+            {q.label}
+          </Toggle>
+        ))}
       </div>
 
       {active.length > 0 && (
