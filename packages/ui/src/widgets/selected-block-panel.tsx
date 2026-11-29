@@ -20,6 +20,7 @@ import {
   SourceLine,
   SourcePicture,
 } from './block-source';
+import { ResizableVisual } from './resizable-visual';
 
 export function SelectedBlockPanel({
   title,
@@ -229,13 +230,8 @@ export function SelectedBlockPanel({
           {actions}
         </div>
       </div>
-      {/* On a laptop the drawing fills its column's height: no empty band
-          under it beside a taller block column. */}
-      <div
-        className="min-w-0 lg:relative lg:min-h-32 lg:self-stretch lg:[&>*]:absolute lg:[&>*]:inset-0 lg:[&>*]:h-auto"
-        data-slot="block-panel-visual"
-      >
-        {visual}
+      <div className="min-w-0" data-slot="block-panel-visual">
+        {visual && <ResizableVisual>{visual}</ResizableVisual>}
       </div>
       <div
         className="grid min-w-0 grid-cols-2 content-start gap-x-3 gap-y-2"

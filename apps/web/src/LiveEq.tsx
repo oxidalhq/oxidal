@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import { RelativeAdjustment as TouchAdjust } from '@oxidal/design-system/components/number-field';
+import { NativeBandGraph } from '@oxidal/design-system/widgets/native-band-graph';
 
 import { AdjustmentDialog } from './AdjustmentDialog';
 import { type AudioAction, type AudioState } from './api';
@@ -33,6 +34,8 @@ export function LiveEq<S extends EqSession>({
   onEditing,
   send,
   gesture,
+  graphOnly,
+  onOpen,
 }: {
   state: S;
   blockId: string;
@@ -40,6 +43,8 @@ export function LiveEq<S extends EqSession>({
   onChange: (state: S) => void;
   onEditing: (editing: boolean) => void;
   send: (state: S, edit: Edit) => Promise<S>;
+  graphOnly?: 'compact' | 'full';
+  onOpen?: () => void;
   gesture?: (state: S, edit: Gesture) => Promise<S>;
 }) {
   const [index, setIndex] = useState(1);
@@ -57,6 +62,12 @@ export function LiveEq<S extends EqSession>({
   const mounted = useRef(false);
   const cursor = useRef(state);
   const notify = useRef(onEditing);
+  const ownsEdit = useRef(false);
+  function markEditing(active: boolean) {
+    if (ownsEdit.current === active) return;
+    ownsEdit.current = active;
+    notify.current(active);
+  }
   useEffect(() => {
     notify.current = onEditing;
   }, [onEditing]);
@@ -65,7 +76,10 @@ export function LiveEq<S extends EqSession>({
     return () => {
       mounted.current = false;
       void queue.current?.finish(latest.current).catch(() => {});
-      notify.current(false);
+      if (ownsEdit.current) {
+        ownsEdit.current = false;
+        notify.current(false);
+      }
     };
   }, []);
   const row = state.eq?.find((item) => item.block_id === blockId);
@@ -89,7 +103,7 @@ export function LiveEq<S extends EqSession>({
   async function apply(edit: Edit) {
     if (locked || draft) return;
     setBusy(true);
-    onEditing(true);
+    markEditing(true);
     setError('');
     try {
       accept(await send(state, edit));
@@ -97,7 +111,7 @@ export function LiveEq<S extends EqSession>({
       setError(friendlyError(cause, 'change the EQ'));
     } finally {
       setBusy(false);
-      onEditing(false);
+      markEditing(false);
     }
   }
   function open(field: Field) {
@@ -114,7 +128,7 @@ export function LiveEq<S extends EqSession>({
       revision: state.revision,
     });
     setError('');
-    onEditing(true);
+    markEditing(true);
     const token = crypto.randomUUID();
     const ready = gesture
       ? gesture(cursor.current, {
@@ -169,9 +183,68 @@ export function LiveEq<S extends EqSession>({
       queue.current = null;
       setBusy(false);
       setDraft(null);
-      onEditing(false);
+      markEditing(false);
     }
   }
+  function dragBand(index: number, initial: Band) {
+    let current = state;
+    let confirmed = initial;
+    let pending: Band | undefined;
+    let inFlight = false;
+    let finished = false;
+    let failed = false;
+    setIndex(index);
+    setError('');
+    markEditing(true);
+    // One request at a time. Each reply supplies the revision for the next
+    // write. A recall, disconnect or refused edit ends this gesture.
+    async function drain() {
+      if (inFlight || failed || !mounted.current) return;
+      inFlight = true;
+      try {
+        while (pending && mounted.current) {
+          const band = pending;
+          pending = undefined;
+          if (band !== confirmed) {
+            current = await send(current, { kind: 'band', index, band });
+            confirmed = band;
+            if (mounted.current) onChange(current);
+          }
+        }
+      } catch (cause) {
+        failed = true;
+        if (mounted.current) setError(friendlyError(cause, 'change the EQ'));
+      } finally {
+        inFlight = false;
+        if ((finished || failed) && mounted.current) markEditing(false);
+      }
+    }
+    return (band: Band, end: boolean) => {
+      if (failed) return;
+      pending = band;
+      finished = end;
+      void drain();
+    };
+  }
+  const graph = (
+    <NativeBandGraph
+      key={`${state.session}:${blockId}`}
+      bands={row.eq.bands}
+      enabled={row.eq.enabled}
+      compact={graphOnly === 'compact'}
+      onOpen={onOpen}
+      disabled={locked || !!draft}
+      onDrag={dragBand}
+      onBand={(i, b) => void apply({ kind: 'band', index: i, band: b })}
+    />
+  );
+  if (graphOnly)
+    return (
+      <>
+        {graph}
+        {error && <p role="alert">{error}</p>}
+      </>
+    );
   return (
     <section
       className="space-y-2 rounded-md border border-border p-2"
@@ -205,6 +278,7 @@ export function LiveEq<S extends EqSession>({
           Reset EQ
         </Button>
       </div>
+      {graph}
       <div className="grid grid-cols-6 gap-1" aria-label="EQ bands">
         {bandNames.map((name, i) => (
           <Button
