@@ -254,3 +254,43 @@ it('uses one cross-kind catalog order and ignores archived stale source rows', a
   expect(result.items[0]?.name).toBe('First');
   expect(result.error).toBe('');
 });
+
+it('reads every page of saved rigs, so the picker lists the whole set list', async () => {
+  const entry = (revision: string, name: string) => ({
+    revision,
+    id: name,
+    name,
+    origin: 'oxidal_example' as const,
+    native_instances: 0,
+    lv2_instances: 1,
+    topology: 'serial' as const,
+    scenes: [],
+  });
+  vi.mocked(presetLibrary).mockResolvedValue([]);
+  vi.mocked(nativeState).mockResolvedValue({ owned: [] } as never);
+  vi.mocked(rigLibrary).mockImplementation(async (after) =>
+    after === 'first-last'
+      ? { presets: [entry(b, 'Second page')], next: null, native_profile: 'p' }
+      : {
+          presets: [entry(a, 'First page')],
+          next: 'first-last',
+          native_profile: 'p',
+        },
+  );
+  vi.mocked(libraryCatalog).mockResolvedValue({
+    revision: 'r',
+    items: [a, b].map((id, i) => ({
+      kind: 'rig',
+      id,
+      name: `Sound ${i}`,
+      source_name: `Sound ${i}`,
+      archived: false,
+      origin: 'oxidal_example',
+      in_set_list: true,
+    })),
+  } as never);
+  const { items } = await loadPresetChoices();
+  expect(items.map((item) => item.name)).toEqual(['Sound 0', 'Sound 1']);
+  expect(items.every((item) => item.inSetList)).toBe(true);
+  expect(vi.mocked(rigLibrary)).toHaveBeenCalledWith('first-last');
+});

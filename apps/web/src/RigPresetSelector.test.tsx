@@ -737,3 +737,35 @@ it('shows wire program numbers for each occurrence even when the preset list is 
   fireEvent.click(screen.getByRole('button', { name: 'MIDI PC numbers' }));
   expect(screen.queryByText('PC 0, PC 2')).toBeNull();
 });
+
+it('steps through the set list when the playing preset is not in the list', async () => {
+  library();
+  vi.mocked(libraryCatalog).mockResolvedValue({
+    revision: 'set-two',
+    items: [
+      {
+        kind: 'original',
+        id: 'b',
+        name: 'Amp B',
+        source_name: 'Amp B',
+        archived: false,
+        origin: 'tone3000',
+        in_set_list: true,
+      },
+    ],
+  } as never);
+  const select = vi.fn();
+  render(
+    <RigPresetSelector
+      current={{ key: 'scenes:unlisted', name: 'Draft', modified: false }}
+      disabled={false}
+      onSelect={select}
+    />,
+  );
+  const next = await screen.findByRole('button', {
+    name: 'Next preset: Amp B',
+  });
+  await waitFor(() => expect(next).toBeEnabled());
+  fireEvent.click(next);
+  expect(select).toHaveBeenCalledWith(tone('b', false));
+});

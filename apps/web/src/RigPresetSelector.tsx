@@ -426,9 +426,12 @@ export function RigPresetSelector({
       ? setList
       : items.filter((item) => inSource(item, shownSource));
   // Step in set-list order for members, or within the playing preset's source.
-  const neighbours = current?.inSetList
-    ? setList
-    : items.filter((item) => item.origin === (current?.origin ?? 'mine'));
+  // A playing preset the list does not know (a draft, or one still being
+  // saved) steps through the set list rather than jumping into Mine.
+  const neighbours =
+    current?.inSetList || (!current && setList.length)
+      ? setList
+      : items.filter((item) => item.origin === (current?.origin ?? 'mine'));
   const cursor = neighbours.findIndex((item) => key(item) === selected);
   const previous = cursor > 0 ? neighbours[cursor - 1] : undefined;
   const next = neighbours[cursor + 1];

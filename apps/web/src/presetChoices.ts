@@ -115,6 +115,20 @@ export const choiceSource = (choice: PresetChoice) =>
       ? 'Oxidal sounds'
       : 'TONE3000';
 
+/** Every saved rig: the device lists them 20 at a time. */
+async function allRigs() {
+  const first = await rigLibrary();
+  const presets = [...first.presets];
+  let next = first.next;
+  // A bound keeps a device that never ends a list from looping forever.
+  for (let pages = 1; next && pages < 100; pages++) {
+    const page = await rigLibrary(next);
+    presets.push(...page.presets);
+    next = page.next;
+  }
+  return { ...first, presets, next: null };
+}
+
 /** One device set list; source failures remain visible and do not hide other formats. */
 export async function loadPresetChoices(): Promise<{
   items: PresetChoice[];
@@ -123,7 +137,7 @@ export async function loadPresetChoices(): Promise<{
   const [originals, native, rigs, catalog, details] = await Promise.allSettled([
     presetLibrary(),
     nativeState(),
-    rigLibrary(),
+    allRigs(),
     libraryCatalog(),
     presetDetails(),
   ]);
