@@ -10600,11 +10600,11 @@
           "minimum": 0
         },
         "complexity": {
-          "description": "`simple`, `layered` or `complex`.",
+          "description": "`simple`, `layered`, `complex` or `extreme`.",
           "type": "string"
         },
         "engine": {
-          "description": "`lv2`, `tone3000-a2-lite`, `tone3000-a2-full` or `hybrid`.",
+          "description": "`lv2`, `tone3000-a2-lite`, `tone3000-a2-full`, `hybrid`,\n`hybrid-a2-lite` or `hybrid-a2-full`.",
           "type": "string"
         },
         "era": {

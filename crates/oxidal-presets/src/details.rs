@@ -23,28 +23,49 @@ pub struct CopyCredit {
     pub name: String,
 }
 /// The fixed genre list for Oxidal sounds; 1–3 per preset.
-pub const GENRES: [&str; 17] = [
+pub const GENRES: [&str; 31] = [
     "Clean",
+    "Folk",
     "Edge of breakup",
+    "Soul and R&B",
     "Funk",
     "Blues",
     "Country",
     "Jazz",
+    "Surf",
     "Pop",
+    "Indie",
+    "Reggae and dub",
     "Classic rock",
+    "Punk",
+    "Grunge",
     "Hard rock",
+    "Heavy metal",
+    "Thrash",
     "Modern metal",
+    "Death metal",
+    "Black metal",
+    "Doom and sludge",
     "Progressive",
+    "Shoegaze",
     "Ambient",
     "Post-rock",
+    "Worship",
     "Synth",
-    "Bass",
     "Lo-fi",
     "Experimental",
+    "Bass",
 ];
-const ENGINES: [&str; 4] = ["lv2", "tone3000-a2-lite", "tone3000-a2-full", "hybrid"];
-const COMPLEXITIES: [&str; 3] = ["simple", "layered", "complex"];
-const ERAS: [&str; 4] = ["80s", "90s", "2000s", "Modern"];
+const ENGINES: [&str; 6] = [
+    "lv2",
+    "tone3000-a2-lite",
+    "tone3000-a2-full",
+    "hybrid",
+    "hybrid-a2-lite",
+    "hybrid-a2-full",
+];
+const COMPLEXITIES: [&str; 4] = ["simple", "layered", "complex", "extreme"];
+const ERAS: [&str; 6] = ["60s", "70s", "80s", "90s", "2000s", "Modern"];
 /// Filterable sound metadata that travels with a built preset. Optional on
 /// read: presets built before it existed carry none.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -56,9 +77,10 @@ pub struct RecipeMetadata {
     pub techniques: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub era: Option<String>,
-    /// `lv2`, `tone3000-a2-lite`, `tone3000-a2-full` or `hybrid`.
+    /// `lv2`, `tone3000-a2-lite`, `tone3000-a2-full`, `hybrid`,
+    /// `hybrid-a2-lite` or `hybrid-a2-full`.
     pub engine: String,
-    /// `simple`, `layered` or `complex`.
+    /// `simple`, `layered`, `complex` or `extreme`.
     pub complexity: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub inspiration: String,
@@ -517,6 +539,31 @@ mod tests {
             categories: vec![],
             metadata: m,
         })
+    }
+    #[test]
+    fn sound_metadata_accepts_the_wider_genres_eras_extreme_and_sized_hybrid() {
+        let f = Fixture::new();
+        let store = f.store();
+        let id = "b".repeat(64);
+        for genre in GENRES {
+            let saved = with_meta(&store, &id, Some(meta(&[genre], "hybrid", 1)));
+            assert!(saved.is_ok(), "{genre} should be a listed genre");
+        }
+        for era in ERAS {
+            let mut m = meta(&["Folk"], "lv2", 0);
+            m.era = Some(era.into());
+            assert!(with_meta(&store, &id, Some(m)).is_ok(), "{era}");
+        }
+        for engine in ENGINES {
+            let nam = u32::from(engine != "lv2");
+            assert!(with_meta(&store, &id, Some(meta(&["Pop"], engine, nam))).is_ok());
+        }
+        let mut extreme = meta(&["Black metal", "Doom and sludge"], "hybrid-a2-full", 5);
+        extreme.complexity = "extreme".into();
+        assert!(with_meta(&store, &id, Some(extreme)).is_ok());
+        let mut bad_era = meta(&["Folk"], "lv2", 0);
+        bad_era.era = Some("50s".into());
+        assert!(with_meta(&store, &id, Some(bad_era)).is_err());
     }
     #[test]
     fn sound_metadata_is_validated_kept_across_plain_edits_and_optional_on_read() {

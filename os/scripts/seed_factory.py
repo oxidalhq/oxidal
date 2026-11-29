@@ -25,9 +25,11 @@ def request(path, body=None, port=3210):
         return json.load(response)
 
 
-GENRES = {'Clean', 'Edge of breakup', 'Funk', 'Blues', 'Country', 'Jazz', 'Pop', 'Classic rock',
-    'Hard rock', 'Modern metal', 'Progressive', 'Ambient', 'Post-rock', 'Synth', 'Bass', 'Lo-fi',
-    'Experimental'}
+GENRES = {'Clean', 'Folk', 'Edge of breakup', 'Soul and R&B', 'Funk', 'Blues', 'Country', 'Jazz',
+    'Surf', 'Pop', 'Indie', 'Reggae and dub', 'Classic rock', 'Punk', 'Grunge', 'Hard rock',
+    'Heavy metal', 'Thrash', 'Modern metal', 'Death metal', 'Black metal', 'Doom and sludge',
+    'Progressive', 'Shoegaze', 'Ambient', 'Post-rock', 'Worship', 'Synth', 'Lo-fi', 'Experimental',
+    'Bass'}
 ENGINES = {'lv2', 'tone3000-a2-lite', 'tone3000-a2-full', 'hybrid'}
 COMPLEXITIES = {'simple', 'layered', 'complex'}
 

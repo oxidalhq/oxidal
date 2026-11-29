@@ -3775,11 +3775,12 @@ export interface RecipeMetadata {
    */
   block_count?: number;
   /**
-   * `simple`, `layered` or `complex`.
+   * `simple`, `layered`, `complex` or `extreme`.
    */
   complexity: string;
   /**
-   * `lv2`, `tone3000-a2-lite`, `tone3000-a2-full` or `hybrid`.
+   * `lv2`, `tone3000-a2-lite`, `tone3000-a2-full`, `hybrid`,
+   * `hybrid-a2-lite` or `hybrid-a2-full`.
    */
   engine: string;
   era?: string | null;
