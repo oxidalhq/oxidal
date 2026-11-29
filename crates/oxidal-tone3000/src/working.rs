@@ -662,6 +662,7 @@ impl Authoring {
                     .map_err(|e| e.to_string())?;
                 self.tools.spectrum = Some(oxidal_audio::tools::Spectrum {
                     block_id: block_id.clone(),
+                    output_db: engine.block_output_db(block_id).ok(),
                     bins,
                 });
             } else if self

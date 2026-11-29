@@ -23,9 +23,9 @@ function(check_pitch_hash path expected)
         message(FATAL_ERROR "Pinned pitch source hash differs: ${path}")
     endif()
 endfunction()
-# TONE3000 ab5e5ae (v0.0.12): the engine is used unmodified.
-check_pitch_hash("${engine_header}" 6dfbd00a6c74b0020ba72e6a5f58c0b98d2c98f4c7975a7fcb9d1be6c36d0c30)
-check_pitch_hash("${engine_source}" 069b6c62b96063c04d8fa574c7c8e5e249801acc65fb5e600eefe96194f63e3a)
+# TONE3000 929a400: the engine is used unmodified.
+check_pitch_hash("${engine_header}" 1fce9ec1c87c1d5ffe8557c8f30f4cfa65127917a5c87e8c803fc4aa78f81db4)
+check_pitch_hash("${engine_source}" f22a287541209f02203bad3083a05837a86b91ff08721bc6c7431ead6698ead9)
 set(JUCE_MODULES_ONLY ON CACHE BOOL "" FORCE)
 set(JUCE_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(JUCE_BUILD_EXTRAS OFF CACHE BOOL "" FORCE)

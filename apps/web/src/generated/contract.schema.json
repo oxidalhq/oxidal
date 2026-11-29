@@ -3474,6 +3474,10 @@
         "insert": {
           "type": "boolean"
         },
+        "ir_image": {
+          "description": "Upstream IR playback mode, including the reason stereo is unavailable.",
+          "type": ["string", "null"]
+        },
         "tone_id": {
           "type": ["integer", "null"],
           "format": "uint64",
@@ -13126,6 +13130,16 @@
         },
         "block_id": {
           "type": "string"
+        },
+        "output_db": {
+          "description": "Measured output peaks in dBFS, left then right.",
+          "type": ["array", "null"],
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "maxItems": 2,
+          "minItems": 2
         }
       },
       "additionalProperties": false,
@@ -14038,6 +14052,23 @@
           },
           "additionalProperties": false,
           "required": ["kind", "block_id", "lane", "index"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "block_id": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "kind": {
+              "type": "string",
+              "const": "ir_stereo"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "block_id", "enabled"]
         },
         {
           "type": "object",

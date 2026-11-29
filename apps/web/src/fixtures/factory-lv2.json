@@ -3755,6 +3755,23 @@
         "minimum": null,
         "maximum": null,
         "default": null
+      },
+      {
+        "index": 11,
+        "symbol": "mix",
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": 0,
+        "maximum": 1,
+        "default": 1,
+        "name": "Pitch mix"
       }
     ],
     "unsupported": null

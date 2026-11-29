@@ -1042,6 +1042,11 @@
         "symbol": "input_mode",
         "control": true,
         "input": true
+      },
+      {
+        "symbol": "mix",
+        "control": true,
+        "input": true
       }
     ]
   },
@@ -1083,6 +1088,11 @@
       },
       {
         "symbol": "input_mode",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "mix",
         "control": true,
         "input": true
       }

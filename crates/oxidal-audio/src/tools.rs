@@ -68,12 +68,17 @@ pub struct State {
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Spectrum {
+    /// Measured output peaks in dBFS, left then right.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_db: Option<[f32; 2]>,
     pub block_id: String,
     pub bins: Vec<f64>,
 }
 impl Spectrum {
     pub fn valid(&self) -> bool {
-        !self.block_id.is_empty()
+        self.output_db
+            .is_none_or(|pair| pair.iter().all(|value| value.is_finite()))
+            && !self.block_id.is_empty()
             && self.block_id.len() <= 128
             && !self.block_id.chars().any(char::is_control)
             && self.bins.len() == 64

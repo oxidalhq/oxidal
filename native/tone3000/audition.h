@@ -31,8 +31,13 @@ public:
   using Reader = std::function<Payloads()>;
   static juce::var chain(TONE3000Processor& p) {
     auto state = p.getChainState(-1);
+    const auto* spreadEnabled = p.getParameters().getRawParameterValue("spreadEnabled");
+    const bool spread = spreadEnabled != nullptr && spreadEnabled->load() >= 0.5f;
     for (const auto* lane : {"chain", "chainRight"}) {
       if (auto* blocks = state[lane].getArray()) for (auto& row : *blocks) {
+        const auto image = row["irImage"].toString();
+        if (spread && (image == "stereo" || image == "mono-user"))
+          row.getDynamicObject()->setProperty("irImage", "mono-spread");
         auto* block = p.findBlockById(row["blockId"].toString().toStdString());
         if (!block || !static_cast<bool>(block->toneVar["local"])) continue;
         juce::Array<juce::var> choices;

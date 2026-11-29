@@ -487,6 +487,11 @@ export type StructureEdit =
       lane: ChainLane;
     }
   | {
+      block_id: string;
+      enabled: boolean;
+      kind: 'ir_stereo';
+    }
+  | {
       enabled: boolean;
       kind: 'stereo';
     };
@@ -1992,6 +1997,10 @@ export interface ChainBlock {
   active_model?: number | null;
   id: string;
   insert: boolean;
+  /**
+   * Upstream IR playback mode, including the reason stereo is unavailable.
+   */
+  ir_image?: string | null;
   tone_id?: number | null;
   variants?: ModelVariant[];
 }
@@ -2030,6 +2039,13 @@ export interface Measurement {
 export interface Spectrum {
   bins: number[];
   block_id: string;
+  /**
+   * Measured output peaks in dBFS, left then right.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  output_db?: [number, number] | null;
 }
 export interface TunerReading {
   confidence: number;

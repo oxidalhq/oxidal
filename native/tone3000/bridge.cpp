@@ -485,6 +485,13 @@ EXPORT int oxidal_t3k_structure(void* ptr, const char* request) noexcept {
     if (!edit.isObject()) throw std::runtime_error("Invalid structural edit");
     auto& p = engine(ptr).processor;
     const auto kind = edit["kind"].toString();
+    if (kind == "ir_stereo") {
+      const auto id = edit["block_id"].toString();
+      if (id.isEmpty() || id.length() > 128 || !edit["enabled"].isBool() ||
+          !p.setBlockIrStereo(id.toStdString(), static_cast<bool>(edit["enabled"])))
+        throw std::runtime_error("Cannot change stereo playback for this IR");
+      return;
+    }
     if (kind == "stereo") {
       if (!edit["enabled"].isBool()) throw std::runtime_error("Invalid stereo mode");
       p.setStereoMode(static_cast<bool>(edit["enabled"]));
@@ -593,6 +600,18 @@ EXPORT int oxidal_t3k_refresh_metadata(void* ptr,const char* target,const char* 
   // Upstream retains each block's stored model list/cache and only refreshes metadata.
   p.refreshToneMetadata(juce::JSON::toString(fresh));
  });
+}
+EXPORT int oxidal_t3k_block_levels(void* ptr, const char* id, float* left, float* right) noexcept {
+  return guard([&] {
+    if (!id || !*id || std::strlen(id) > 128 || !left || !right)
+      throw std::runtime_error("Invalid block meter request");
+    const auto levels = engine(ptr).processor.getMeterLevels();
+    const auto channels = levels["blocks"][juce::Identifier(id)]["outLR"];
+    if (!channels.isArray() || channels.size() != 2)
+      throw std::runtime_error("Block has no output meter");
+    *left = static_cast<float>(channels[0]);
+    *right = static_cast<float>(channels[1]);
+  });
 }
 EXPORT int oxidal_t3k_spectrum(void* ptr,const char* id,int mode,char* out,size_t capacity,size_t* written) noexcept {
  return guard([&] {

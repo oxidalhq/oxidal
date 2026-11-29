@@ -428,5 +428,15 @@
     "interval": 1,
     "scope": "tone+instance",
     "apply": "latency-aware"
+  },
+  {
+    "id": "pitchMix",
+    "type": "float",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "interval": 0.0001,
+    "scope": "tone+instance",
+    "apply": "live"
   }
 ]

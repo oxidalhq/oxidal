@@ -10,7 +10,7 @@
 namespace oxidal_pitch {
 inline constexpr const char* MonoUri = "urn:oxidal:plugin:pitch#mono";
 inline constexpr const char* StereoUri = "urn:oxidal:plugin:pitch#stereo";
-enum Port : uint32_t { Enabled, Semitones, Step, Tonality, Window, Latency, InputMode, InputL, OutputL, InputR, OutputR, PortCount };
+enum Port : uint32_t { Enabled, Semitones, Step, Tonality, Window, Latency, InputMode, InputL, OutputL, InputR, OutputR, Mix, PortCount };
 inline constexpr uint32_t FallbackBlock = 4096, MaximumBlock = 65536;
 }
 LV2_SYMBOL_EXPORT const LV2_Descriptor* lv2_descriptor(uint32_t index);

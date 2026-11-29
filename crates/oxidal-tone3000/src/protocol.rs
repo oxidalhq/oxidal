@@ -195,6 +195,7 @@ pub fn live_writable(id: &str) -> bool {
             | "chainPanLinked"
             | "chainInvertLeft"
             | "chainInvertRight"
+            | "pitchMix"
             | "pitchSemitones"
             | "pitchStep"
             | "pitchTonality"
@@ -399,6 +400,12 @@ pub fn legacy_image_gap(missing: &[&str]) -> bool {
         "pitchTonality",
     ];
     const AMP: [&str; 3] = ["pitchSemitones", "pitchStep", "pitchTonality"];
+    // Pre-mix snapshots inherit the preset's fully wet pitch default.
+    let missing: Vec<_> = missing
+        .iter()
+        .copied()
+        .filter(|id| *id != "pitchMix")
+        .collect();
     let exact = |expected: &[&str]| {
         missing.len() == expected.len() && expected.iter().all(|id| missing.contains(id))
     };

@@ -56,7 +56,7 @@ public:
     std::vector<float> scratch;
     std::array<float*, 2> pointers{};
     std::array<float*, PortCount> ports{};
-    std::array<float, InputL> controls{0, 0, 1, 20000, 1, 0, 0};
+    std::array<float, PortCount> controls{0, 0, 1, 20000, 1, 0, 0, 0, 0, 0, 0, 1};
     bool active = false;
 
     void activate() noexcept {
@@ -83,6 +83,7 @@ public:
         const auto inputMode = int(std::lround(control(InputMode, 0, 2)));
         PitchShift::Params params;
         params.semitones = stepped ? std::round(semitones) : semitones;
+        params.mix = control(Mix, 0, 1);
         params.tonalityHz = tonality >= PitchShift::kTonalityOffHz ? 0 : tonality;
         params.window = window;
         engine.setEnabled(enabled);
@@ -120,7 +121,11 @@ LV2_Handle instantiate(const LV2_Descriptor* descriptor, double rate, const char
     catch (...) { return nullptr; }
 }
 void connect(LV2_Handle handle, uint32_t port, void* data) noexcept {
-    if (handle && port < PortCount) static_cast<Instance*>(handle)->ports[port] = static_cast<float*>(data);
+    if (!handle) return;
+    auto& instance = *static_cast<Instance*>(handle);
+    // Each descriptor appends Mix after its existing audio ports.
+    if (instance.channels == 1 && port == InputR) port = Mix;
+    if (port < PortCount) instance.ports[port] = static_cast<float*>(data);
 }
 void activate(LV2_Handle handle) noexcept { if (handle) static_cast<Instance*>(handle)->activate(); }
 void run(LV2_Handle handle, uint32_t count) noexcept { if (handle) static_cast<Instance*>(handle)->run(count); }
