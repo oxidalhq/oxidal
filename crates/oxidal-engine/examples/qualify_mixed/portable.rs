@@ -81,8 +81,12 @@ pub fn qualify(world: &World, original: &[u8], root: &Path) -> Result<(), Box<dy
     drop(author);
     let source = root.join("portable-working.t3kpreset");
     std::fs::write(&source, &current)?;
+    // Exercise a portable rig saved before the Pitch Mix update.
+    let mut saved = declaration(&current)?;
+    saved["tone3000"]["instances"][0]["profile"] =
+        json!("tone3000-plugin:ab5e5ae4388753184687d67816815aa481f2cea9");
     let bundle = Bundle::from_parts(
-        serde_json::to_vec(&declaration(&current)?)?,
+        serde_json::to_vec(&saved)?,
         BTreeMap::from([("current".into(), std::fs::read(&source)?)]),
     )?;
     let store = BundleStore::new(root.join("portable-rigs"));

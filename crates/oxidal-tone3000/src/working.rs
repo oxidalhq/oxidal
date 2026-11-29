@@ -53,10 +53,10 @@ fn profile() -> String {
     )
 }
 fn compatible_profile(candidate: &str) -> bool {
-    // The distributed-convolution overlay changes scheduling/partition size,
-    // never the captured state codec. Keep the exact preceding profile readable
-    // across this upgrade; unknown profiles still fail closed.
+    // Source manifests from the previous release and its convolution update.
+    // Both wrote the same checkpoint envelope and embedded preset format.
     candidate == profile()
+        || candidate == "5f058810dfa42809f7227d5441426688070f61a1b2f87ce26979002271c82908"
         || candidate == "3d1597be8cdb3d5e021d0534ee2766839e875029803d62b1d3835d8010555c82"
 }
 pub fn origin(settings: &StartAudio) -> String {
@@ -1044,6 +1044,10 @@ mod tests {
         let split = original.iter().position(|b| *b == b'\n').unwrap();
         let mut header: Header = serde_json::from_slice(&original[..split]).unwrap();
         for (old_profile, accepted) in [
+            (
+                "5f058810dfa42809f7227d5441426688070f61a1b2f87ce26979002271c82908",
+                true,
+            ),
             (
                 "3d1597be8cdb3d5e021d0534ee2766839e875029803d62b1d3835d8010555c82",
                 true,

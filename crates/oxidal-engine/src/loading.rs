@@ -109,7 +109,10 @@ impl PreparedPorts {
         }
         let profile = native_profile_id()?;
         for native in &manifest.tone3000.instances {
-            if native.profile != profile {
+            // Rigs written before Pitch Mix use the same embedded preset codec.
+            if native.profile != profile
+                && native.profile != "tone3000-plugin:ab5e5ae4388753184687d67816815aa481f2cea9"
+            {
                 return Err("Unsupported native preset profile".into());
             }
             if native.role() != ProcessingRole::Whole && native.partition.is_none() {
