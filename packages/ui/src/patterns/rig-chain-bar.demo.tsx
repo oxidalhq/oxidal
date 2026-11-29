@@ -35,7 +35,7 @@ import { VisualControl } from '../widgets/visual-control';
 import { ChainWorkspace } from './chain-workspace';
 import { amp, delay, drive, gate, mod, reverb } from './rig.fixtures';
 import { SCENES, useRigSample } from './rig-samples.data';
-import { SceneTabs } from './rig-samples.parts';
+import { SceneTabs } from './rig-samples.parts.demo';
 
 /**
  * The Rig with the chain bar: the chain map on top, the bar as the divider,

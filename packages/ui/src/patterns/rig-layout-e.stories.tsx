@@ -1,12 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
-import { PhoneSample } from './rig-samples';
+import { PhoneSample } from './rig-samples.demo';
 
 /**
  * Phone: scene chips pinned above a bottom sheet, chain scrolls sideways. Design samples with fixed example data; nothing is saved.
  */
 const meta: Meta = {
-  title: 'Rig layouts/Layout E - Phone',
+  title: 'Archive/Rig layouts/Layout E - Phone',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

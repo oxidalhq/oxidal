@@ -1,12 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
-import { PedalboardSample } from './rig-samples';
+import { PedalboardSample } from './rig-samples.demo';
 
 /**
  * Large tiles that wrap into rows; the editor slides in from the right. Design samples with fixed example data; nothing is saved.
  */
 const meta: Meta = {
-  title: 'Rig layouts/Layout C - Pedalboard',
+  title: 'Archive/Rig layouts/Layout C - Pedalboard',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

@@ -26,12 +26,12 @@ import {
   Tile,
   TopBar,
   Wire,
-} from './rig-samples.parts';
+} from './rig-samples.parts.demo';
 
 /**
  * Five layouts for the Rig screen, built from the same example rig so they
  * can be compared. Design samples only: the data is fixed and nothing is
- * saved. See docs/specs/00-sprint/16-product-adoption/research/res-ux-inventory.md.
+ * saved. See docs/interface.md.
  */
 
 function Panel({

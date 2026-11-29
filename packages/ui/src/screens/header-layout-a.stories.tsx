@@ -6,7 +6,7 @@ import { OptionA } from './header-layouts.demo';
  * Header layout A - Open header. The header has no band of its own: wordmark left, the menu centred as small-caps labels with a short bar under each, search, peaks and health on the right. On the Rig the chain runs under it and the preset floats over the chain like a product title. Works: light and calm, the chain gets the most room. Watch: the header needs a fade or a solid state to stay readable over the chain; Mute sits in the preset row, so it is only on the Rig.
  */
 const meta: Meta = {
-  title: 'Header layouts/A - Open header',
+  title: 'Archive/Header layouts/A - Open header',
   parameters: {
     layout: 'fullscreen',
     docs: {

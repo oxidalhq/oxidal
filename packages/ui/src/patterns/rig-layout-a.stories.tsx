@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
-import { CanvasRigSample } from './rig-canvas';
-import { WorkbenchSample } from './rig-samples';
-import { InstrumentSample, PanelsSample } from './rig-samples-2';
+import { CanvasRigSample } from './rig-canvas.demo';
+import { WorkbenchSample } from './rig-samples.demo';
+import { InstrumentSample, PanelsSample } from './rig-samples-2.demo';
 
 /**
  * Chain in the middle, scene tabs between it and the docked editor, side panels that minimise, peek and pin. Instrument adds the display bar and footswitch badges. Design samples with fixed example data; nothing is saved.

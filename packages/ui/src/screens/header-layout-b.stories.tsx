@@ -6,7 +6,7 @@ import { OptionB } from './header-layouts.demo';
  * Header layout B - Side rail. No menu across the top. A slim icon rail on the left holds the menu (names on hover and focus), with search, Mute, the peaks and health at its foot, so Mute is in the same place on every screen. The Rig keeps only the floating preset at the top and the chain gets the full height. Phones keep the bottom tabs. Works: most room for the chain, familiar from editors. Watch: icons alone are harder for new players, and the rail costs width on a tablet.
  */
 const meta: Meta = {
-  title: 'Header layouts/B - Side rail',
+  title: 'Archive/Header layouts/B - Side rail',
   parameters: {
     layout: 'fullscreen',
     docs: {

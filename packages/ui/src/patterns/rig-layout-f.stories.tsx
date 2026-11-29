@@ -5,13 +5,13 @@ import {
   PerformSongSample,
   SongPracticeSample,
   TryPresetsSample,
-} from './rig-song';
+} from './rig-song.demo';
 
 /**
  * A song is a list of sections, each linked to a preset and a scene, with the chord sheet as the page you play from. Practice, try presets without committing, perform, and compose. Design samples with fixed example data; nothing is saved.
  */
 const meta: Meta = {
-  title: 'Rig layouts/Layout F - Song workspace',
+  title: 'Archive/Rig layouts/Layout F - Song workspace',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

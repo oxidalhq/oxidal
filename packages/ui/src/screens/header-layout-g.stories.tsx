@@ -6,7 +6,7 @@ import { OptionG } from './header-layouts.demo';
  * Header layout G - Bottom dock everywhere. The menu lives in a slim dock along the bottom on every screen size, as the phone's tabs already do, with Mute, the peaks and health at its right. The top holds only the floating preset on the Rig, or the page title elsewhere, so nothing is fixed across the top of the chain. Works: one layout for every device, and a thumb reaches it on a tablet. Watch: the dock sits next to the chain bar on the Rig, and desktop users expect the menu at the top.
  */
 const meta: Meta = {
-  title: 'Header layouts/G - Bottom dock everywhere',
+  title: 'Archive/Header layouts/G - Bottom dock everywhere',
   parameters: {
     layout: 'fullscreen',
     docs: {

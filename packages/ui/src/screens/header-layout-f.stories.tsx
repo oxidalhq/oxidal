@@ -6,7 +6,7 @@ import { OptionF } from './header-layouts.demo';
  * Header layout F - Stage title. The playing preset's name set very large across the top of the Rig, readable from a metre away, with the menu as a small line above it and the scene and version under it. Other pages use the same large title for the page name. Mute and health sit on the menu line on every screen. Works: strong on a music stand and on stage. Watch: the title takes height from the chain, and long names have to shrink on smaller screens.
  */
 const meta: Meta = {
-  title: 'Header layouts/F - Stage title',
+  title: 'Archive/Header layouts/F - Stage title',
   parameters: {
     layout: 'fullscreen',
     docs: {

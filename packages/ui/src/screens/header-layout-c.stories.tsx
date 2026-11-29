@@ -6,7 +6,7 @@ import { OptionC } from './header-layouts.demo';
  * Header layout C - Floating capsule. The menu is a pill floating at the top centre, like a dock; a second small pill at the top right holds search, Mute and health. Everything else is the page. On the Rig both float over the chain on a solid soft surface, with the preset under them. Works: playful and modern, the chain stays edge to edge. Watch: the pills cover part of the chain, and the centred pill needs a wide screen (tablets and phones fall back to the bottom tabs).
  */
 const meta: Meta = {
-  title: 'Header layouts/C - Floating capsule',
+  title: 'Archive/Header layouts/C - Floating capsule',
   parameters: {
     layout: 'fullscreen',
     docs: {

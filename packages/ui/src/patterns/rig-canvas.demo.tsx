@@ -25,7 +25,7 @@ import {
   MiniRail,
   PresetsPanel,
   SceneTabs,
-} from './rig-samples.parts';
+} from './rig-samples.parts.demo';
 
 /**
  * Layout A with the chain canvas: seven parallel paths, or two that simply

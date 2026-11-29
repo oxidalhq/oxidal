@@ -1,12 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
-import { ConsoleSample } from './rig-samples';
+import { ConsoleSample } from './rig-samples.demo';
 
 /**
  * Every block is a channel strip, so the main control needs no editor. Design samples with fixed example data; nothing is saved.
  */
 const meta: Meta = {
-  title: 'Rig layouts/Layout D - Console',
+  title: 'Archive/Rig layouts/Layout D - Console',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

@@ -4,7 +4,7 @@ import {
   CommandPaletteSample,
   SceneOverviewSample,
   TopBarOptionsSample,
-} from './rig-samples-2';
+} from './rig-samples-2.demo';
 
 /**
  * Pieces any layout can use: three top bar designs, a scene overview, and one search for everything. Design samples with fixed example data; nothing is saved.

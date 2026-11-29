@@ -6,7 +6,7 @@ import { OptionD } from './header-layouts.demo';
  * Header layout D - Breadcrumb and search. A minimal row: the wordmark, where you are as a menu (Rig, or Settings › Audio) that opens every destination, and a wide search field as the main way around, then Mute and status. The Rig adds the slim preset row under it. Works: fast for players who type, and the place is always named. Watch: the destinations are one click further away, and the Rig has two rows above the chain.
  */
 const meta: Meta = {
-  title: 'Header layouts/D - Breadcrumb and search',
+  title: 'Archive/Header layouts/D - Breadcrumb and search',
   parameters: {
     layout: 'fullscreen',
     docs: {

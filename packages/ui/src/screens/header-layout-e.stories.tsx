@@ -6,7 +6,7 @@ import { OptionE } from './header-layouts.demo';
  * Header layout E - One row for everything. One 48 px row: compact menu tabs next to the wordmark, the playing preset with previous and next in the centre, and Tuner, Mute, Perform and health on the right, on every screen. No separate preset row, so the chain starts right under it. Works: the most chain height with everything visible, and Mute never moves. Watch: the row is busy and needs a desktop; on a phone the tabs move to the bottom.
  */
 const meta: Meta = {
-  title: 'Header layouts/E - One row for everything',
+  title: 'Archive/Header layouts/E - One row for everything',
   parameters: {
     layout: 'fullscreen',
     docs: {

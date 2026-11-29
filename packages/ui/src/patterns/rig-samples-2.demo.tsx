@@ -13,7 +13,7 @@ import { cn } from '../lib/cn';
 import { sceneColour } from '../lib/scene-colours';
 import { BlockGlyph } from '../widgets/block-glyph';
 import { ALL_BLOCKS, SCENES, useRigSample } from './rig-samples.data';
-import { DisplayBar, Note } from './rig-samples.display';
+import { DisplayBar, Note } from './rig-samples.display.demo';
 import { SampleWorkspace } from './rig-samples.map.demo';
 import {
   BackingPanel,
@@ -21,7 +21,7 @@ import {
   MiniRail,
   PresetsPanel,
   SceneTabs,
-} from './rig-samples.parts';
+} from './rig-samples.parts.demo';
 
 /**
  * Second set of Rig samples: the top bar as a live display, the full

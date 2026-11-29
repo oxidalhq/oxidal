@@ -28,9 +28,9 @@ import { cn } from '../lib/cn';
 import { sceneColour } from '../lib/scene-colours';
 import { BlockGlyph } from '../widgets/block-glyph';
 import { SCENES, useRigSample } from './rig-samples.data';
-import { DisplayBar } from './rig-samples.display';
+import { DisplayBar } from './rig-samples.display.demo';
 import { SampleWorkspace } from './rig-samples.map.demo';
-import { Editor, MiniRail } from './rig-samples.parts';
+import { Editor, MiniRail } from './rig-samples.parts.demo';
 import {
   INITIAL_RIGS,
   type Line,
