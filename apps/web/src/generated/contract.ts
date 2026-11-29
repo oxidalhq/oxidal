@@ -724,10 +724,16 @@ export type LibraryAction =
   | {
       entries: LibraryReference[];
       kind: 'starter';
+      waiting?: WaitingRequest[];
     }
   | {
       entries: LibraryReference[];
       kind: 'append_set';
+      waiting?: WaitingRequest[];
+    }
+  | {
+      kind: 'drop_waiting';
+      sound: string;
     }
   | {
       kind: 'duplicate';
@@ -2896,6 +2902,29 @@ export interface LibraryUpdate {
   expected_revision: string;
   id?: string;
 }
+/**
+ * A sound the player asked to add that is not saved on this unit yet.
+ */
+export interface WaitingRequest {
+  /**
+   * The saved entry it follows in the list being added. Without one it
+   * follows the last entry the set list had before this request.
+   */
+  after?: LibraryReference | null;
+  /**
+   * The name shown in the set list while it waits.
+   */
+  name: string;
+  /**
+   * The names the saved sound has on a unit. The sound is ready when a
+   * saved Oxidal sound has one of them.
+   */
+  saved_names: string[];
+  /**
+   * Oxidal's own id for the sound, such as `CL-13`.
+   */
+  sound: string;
+}
 export interface LocalModel {
   /**
    * Actual bounded WAV-header readings; absent for NAM/unsupported headers.
@@ -4515,6 +4544,20 @@ export interface SceneDraftUpdate {
 export interface SetOrder {
   entries: ResolvedOccurrence[];
   revision: string;
+  /**
+   * Oxidal sounds that wait for tones or an effect pack. They are not in
+   * `entries`, so they take no program number and cannot be played.
+   */
+  waiting?: WaitingEntry[];
+}
+/**
+ * A waiting sound in the set list, with the number of playable entries that
+ * come before it. Sounds with the same slot keep the order they were added in.
+ */
+export interface WaitingEntry {
+  name: string;
+  slot: number;
+  sound: string;
 }
 export interface SheetArchive {
   links: SheetLink[];

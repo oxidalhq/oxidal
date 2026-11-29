@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { Button } from '@oxidal/design-system/components/button';
@@ -54,12 +54,10 @@ export function OxidalSounds({
   connected,
   onChanged,
   onOpenRig,
-  starterOffer,
 }: {
   connected: boolean;
   onChanged: () => void;
   onOpenRig?: () => void;
-  starterOffer?: ReactNode;
 }) {
   const unit = useOxidalSounds({ connected, onChanged, onOpenRig });
   const [filters, setFilters] = useSessionState<Filters>(
@@ -164,7 +162,6 @@ export function OxidalSounds({
 
   return (
     <section className="grid min-w-0 gap-3" aria-label="Oxidal sounds">
-      {connected && starterOffer}
       <SoundBrowserStatus
         status={
           offline

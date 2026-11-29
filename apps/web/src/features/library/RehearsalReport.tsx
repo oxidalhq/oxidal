@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import { RehearsalSet } from '@oxidal/design-system/patterns/rehearsal-set';
@@ -11,11 +11,17 @@ export function RehearsalReport({
   stage,
   playing,
   disabled,
+  start,
+  onClose,
 }: {
   revision?: string;
   stage?: boolean;
   playing?: string;
   disabled?: boolean;
+  /** Run the check as soon as this opens (from the Set list menu). */
+  start?: boolean;
+  /** Called by Close report; the report is then removed by its owner. */
+  onClose?: () => void;
 }) {
   const [report, setReport] =
     useState<Awaited<ReturnType<typeof rehearsalReport>>>();
@@ -32,6 +38,10 @@ export function RehearsalReport({
       setBusy(false);
     }
   }
+  useEffect(() => {
+    if (start) void Promise.resolve().then(check);
+    // Only when opened; Close report ends it.
+  }, [start]);
   const [pending, setPending] = useState('');
   async function recall(id: string) {
     if (!report || pending || disabled) return;
@@ -75,7 +85,13 @@ export function RehearsalReport({
               disabled={disabled}
               onRecall={stage ? (id) => void recall(id) : undefined}
             />
-            <Button variant="outline" onClick={() => setReport(undefined)}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setReport(undefined);
+                onClose?.();
+              }}
+            >
               Close report
             </Button>
           </>

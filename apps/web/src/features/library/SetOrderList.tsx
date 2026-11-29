@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import {
@@ -16,6 +16,7 @@ import { Label } from '@oxidal/design-system/components/text';
 import {
   type Choice,
   SetListEditor,
+  type WaitingRow,
 } from '@oxidal/design-system/widgets/set-list-editor';
 
 import {
@@ -33,8 +34,13 @@ import {
 } from '../../api';
 import { CueEntryBacking } from '../../components/media/SongLinkControls';
 import { friendlyError } from '../../lib/friendlyError';
+import { setReturnTarget, useSessionState } from '../../lib/sessionState';
 import { readScenes } from '../../sceneFormat';
+import { GetTonesDialog } from './oxidal/GetTonesDialog';
+import { cardState } from './oxidal/oxidalSounds.model';
+import { useOxidalSounds } from './oxidal/useOxidalSounds';
 import { RehearsalReport } from './RehearsalReport';
+import { dropWaiting } from './setList';
 
 type Row = SetOrder['entries'][number];
 type Settings = Row['entry']['settings'];
@@ -277,13 +283,29 @@ export function SetOrderList({
   onChanged,
   onReady,
   onPlay,
+  menu,
+  onAddStarter,
+  notice,
 }: {
   catalog: LibraryCatalog;
   connected: boolean;
   onChanged: () => void;
   onReady: (ready: boolean) => void;
   onPlay: () => void;
+  /** The ⋯ menu items; `check` opens the rehearsal check. */
+  menu: (check?: () => void) => ReactNode;
+  onAddStarter: () => void;
+  /** What the last action did, shown under the list. */
+  notice?: ReactNode;
 }) {
+  const unit = useOxidalSounds({ connected, onChanged });
+  const [tones, setTones] = useState<string | null>(null);
+  const [signIn, setSignIn] = useSessionState<string | null>(
+    'oxidal-sounds-signin',
+    null,
+  );
+  const [checking, setChecking] = useState(false);
+  const tried = useRef(new Set<string>());
   const [order, setState] = useState<SetOrder>();
   const [tracks, setTracks] = useState<Choice[]>([]);
   const [sheets, setSheets] = useState<Choice[]>([]);
@@ -432,6 +454,57 @@ export function SetOrderList({
       onPlay();
     });
   }
+  // What each waiting sound still needs, from what this unit has now.
+  const waitingItems = (order?.waiting ?? []).map((w) => {
+    const item = unit.items.find((i) => i.recipe?.id === w.sound);
+    return { w, item, state: item ? cardState(item, unit.facts) : null };
+  });
+  const waitingRows: WaitingRow[] = waitingItems.map(({ w, item, state }) => ({
+    key: w.sound,
+    name: w.name,
+    caption: item?.recipe?.genres.join(' · '),
+    slot: w.slot,
+    state:
+      state?.kind === 'pack'
+        ? 'needs-pack'
+        : state?.kind === 'tone' ||
+            state?.kind === 'signed-out' ||
+            state?.kind === 'unavailable'
+          ? 'needs-tones'
+          : 'getting-ready',
+  }));
+  // A waiting sound that has everything it needs is saved here, once, so it
+  // joins the play order without another step.
+  useEffect(() => {
+    if (!connected || unit.busy) return;
+    const next = waitingItems.find(
+      ({ item, state }) =>
+        item && state?.kind === 'build' && !tried.current.has(item.key),
+    )?.item;
+    if (!next) return;
+    tried.current.add(next.key);
+    void unit.build(next).then((revision) => {
+      if (revision) void unit.finishReady();
+    });
+    // waitingItems follows order, unit.items and unit.facts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order, unit.items, unit.facts, unit.busy, connected]);
+  function fix(sound: string) {
+    const found = waitingItems.find(({ w }) => w.sound === sound);
+    const state = found?.state;
+    if (!found?.item || !state) return;
+    if (state.kind === 'pack') void unit.installPacks(state.packs);
+    else if (state.kind === 'signed-out') {
+      setSignIn(found.item.key);
+      setReturnTarget({ hash: '#library/setlist', label: 'Set list' });
+      window.location.hash = 'settings/accounts';
+    } else setTones(found.item.key);
+  }
+  const tonesItem =
+    unit.items.find((i) => i.key === tones) ??
+    (unit.facts.ready && unit.facts.signedIn === true
+      ? unit.items.find((i) => i.key === signIn)
+      : undefined);
   const failure = error && (
     <div role="alert" className="grid gap-2">
       {error}
@@ -481,6 +554,17 @@ export function SetOrderList({
         error={failure}
         onPlay={() => play(order.entries[0]!.entry.id)}
         onPlayFrom={play}
+        waiting={waitingRows}
+        onFix={fix}
+        onDropWaiting={(sound) =>
+          void run('take this sound out of the set list', async () => {
+            await dropWaiting(sound);
+            onChanged();
+            setState(await setOrder());
+          })
+        }
+        menu={menu(() => setChecking(true))}
+        starter={{ count: 16, onAdd: onAddStarter }}
         actions={{
           add: (ids) =>
             run('add presets to the set list', async () => {
@@ -544,7 +628,34 @@ export function SetOrderList({
           },
         }}
       />
-      <RehearsalReport revision={order.revision} />
+      {unit.progress && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {unit.progress.label}…
+        </p>
+      )}
+      {unit.error && <p role="alert">{unit.error}</p>}
+      {(unit.notice || notice) && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {unit.notice || notice}
+        </p>
+      )}
+      {checking && (
+        <RehearsalReport
+          revision={order.revision}
+          start
+          onClose={() => setChecking(false)}
+        />
+      )}
+      {tonesItem && (
+        <GetTonesDialog
+          item={tonesItem}
+          unit={unit}
+          onClose={() => {
+            setTones(null);
+            setSignIn(null);
+          }}
+        />
+      )}
     </div>
   );
 }

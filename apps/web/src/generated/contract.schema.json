@@ -6508,7 +6508,7 @@
           "required": ["kind", "member"]
         },
         {
-          "description": "Append these entries to the set list in order, after the existing\nentries; members keep their place and nothing is replaced. An empty\nlist declines the offer. Either way the starter is no longer offered.\nThe request's own `entry_kind` and `id` are not used.",
+          "description": "Append these entries to the set list in order, after the existing\nentries; members keep their place and nothing is replaced. An empty\nlist declines the offer. Either way the starter is no longer offered.\nThe request's own `entry_kind` and `id` are not used.\n\n`waiting` lists Oxidal sounds that are not saved on this unit yet\nbecause their tones or effect pack are missing. The unit keeps them in\nthe set list, unplayable, and they join in their place once saved.",
           "type": "object",
           "properties": {
             "entries": {
@@ -6520,6 +6520,13 @@
             "kind": {
               "type": "string",
               "const": "starter"
+            },
+            "waiting": {
+              "type": "array",
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/WaitingRequest"
+              }
             }
           },
           "additionalProperties": false,
@@ -6538,10 +6545,32 @@
             "kind": {
               "type": "string",
               "const": "append_set"
+            },
+            "waiting": {
+              "type": "array",
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/WaitingRequest"
+              }
             }
           },
           "additionalProperties": false,
           "required": ["kind", "entries"]
+        },
+        {
+          "description": "Take a waiting Oxidal sound out of the set list. The request's own\n`entry_kind` and `id` are not used.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "drop_waiting"
+            },
+            "sound": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "sound"]
         },
         {
           "description": "Make \"Name copy\" in Mine with the preset's scenes, MIDI and levels.\nThe copy is not in the set list; the reply names it in `created`.",
@@ -12201,6 +12230,13 @@
         },
         "revision": {
           "type": "string"
+        },
+        "waiting": {
+          "description": "Oxidal sounds that wait for tones or an effect pack. They are not in\n`entries`, so they take no program number and cannot be played.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WaitingEntry"
+          }
         }
       },
       "additionalProperties": false,
@@ -15566,6 +15602,60 @@
       },
       "additionalProperties": false,
       "required": ["tone_id", "model_id", "name"]
+    },
+    "WaitingEntry": {
+      "description": "A waiting sound in the set list, with the number of playable entries that\ncome before it. Sounds with the same slot keep the order they were added in.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "slot": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "sound": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["sound", "name", "slot"]
+    },
+    "WaitingRequest": {
+      "description": "A sound the player asked to add that is not saved on this unit yet.",
+      "type": "object",
+      "properties": {
+        "after": {
+          "description": "The saved entry it follows in the list being added. Without one it\nfollows the last entry the set list had before this request.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LibraryReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "name": {
+          "description": "The name shown in the set list while it waits.",
+          "type": "string"
+        },
+        "saved_names": {
+          "description": "The names the saved sound has on a unit. The sound is ready when a\nsaved Oxidal sound has one of them.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sound": {
+          "description": "Oxidal's own id for the sound, such as `CL-13`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["sound", "name", "saved_names"]
     },
     "WavInfo": {
       "type": "object",

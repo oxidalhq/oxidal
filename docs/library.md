@@ -52,16 +52,25 @@ picker and MIDI program changes follow. Membership is explicit:
 - Read-only [Oxidal sounds](factory-collection.md) join by reference, never by
   copy, and appear at the end of the list until you move them. Removing one
   takes it out of the set list and leaves the sound in Oxidal sounds.
-- Presets outside the set list are shown under **Not in the set list**, each
-  with an add button.
-- **Add starter set list** appends nine LV2-only Oxidal sounds, one per core
-  genre, after your existing entries and never in their place. A fresh unit
-  offers it once; **Not now** stops the offer. Starter entries that are not
-  installed are skipped and reported.
-- **Add Oxidal effects tour** and **Add Worship service** append those
-  suggested sets the same way: effect packs for their effects-only sounds are
-  installed, every sound with what it needs is saved, and sounds still waiting
-  for tones are named.
+- Presets outside the set list are shown under **Not in the set list** in
+  **Manage presets**, each with an add button.
+- **Add the starter set list** (in the ⋯ menu, or the one card an empty set
+  list shows) adds all sixteen starter sounds, one per core genre, after your
+  existing entries and never in their place. Sounds that already have what
+  they need on this unit are saved and play at once. The others are added too
+  and wait: a waiting row has no number, cannot be played, says **Needs tones**
+  or **Needs an effect pack**, and has the fix on the row (**Get tones**,
+  **Install pack**). The unit remembers the waiting sounds, not the browser.
+  When the tones or pack arrive the sound is saved and takes its place in the
+  play order, with no second add. **Remove** on a waiting row takes it out.
+- Waiting sounds are not part of the play order. They take no MIDI program
+  number and are skipped by Previous and Next, Stage and the rehearsal check.
+  When one is ready it takes its place, so the program numbers of the entries
+  after it move up by one. Reorder entries once the set is ready.
+- **Add Oxidal effects tour** and **Add Worship service** work the same way.
+- The ⋯ menu also holds **Check set for rehearsal**, **Manage presets**
+  (rename, hide, and the presets outside the set list), **Show removed** and
+  **Download backup**. **Add presets** and **Play this set** stay in view.
 
 - Previous and Next stop at the ends of the set list. From a preset outside
   it, Next goes to the first entry and Previous to the last.

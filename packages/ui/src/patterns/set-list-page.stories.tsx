@@ -3,13 +3,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { type SetListEntry, SetListPage } from './set-list-page';
 
 /**
- * A draft for the Set list page, for review: one heading, two actions in
- * view and the rest in a menu, one card when the list is empty, and a starter
- * that adds the whole list with each sound's missing tones or pack marked on
- * its own row. Not used by the app until approved.
+ * The Set list page: one heading, two actions in view and the rest in a menu,
+ * one card when the list is empty, and a starter that adds the whole list with
+ * each sound's missing tones or pack marked on its own row. A waiting sound
+ * has no number and cannot be played; it takes its place when it is ready.
  */
 const meta: Meta = {
-  title: 'Patterns/Set list page (draft)',
+  title: 'Patterns/Set list page',
   parameters: { layout: 'padded' },
 };
 export default meta;
@@ -19,10 +19,9 @@ const page = (entries: SetListEntry[]) => (
   <SetListPage
     entries={entries}
     onAddStarter={noop}
-    onAddPresets={noop}
     onPlaySet={noop}
-    onPlayEntry={noop}
     onFix={noop}
+    onRemoveWaiting={noop}
   />
 );
 
@@ -52,6 +51,11 @@ const starter = (ready: number): SetListEntry[] =>
     state: i < ready ? 'ready' : i === 9 ? 'needs-pack' : 'needs-tones',
   }));
 
+const withSaving = (): SetListEntry[] =>
+  starter(6).map((e, i) =>
+    i === 6 ? { ...e, state: 'getting-ready' as const } : e,
+  );
+
 export const Empty: StoryObj = { render: () => page([]) };
 export const StarterJustAdded: StoryObj = {
   name: 'Starter just added: one ready',
@@ -65,4 +69,8 @@ export const AllReady: StoryObj = {
   name: 'All ready',
   render: () =>
     page(starter(16).map((e) => ({ ...e, state: 'ready' as const }))),
+};
+export const SavingOne: StoryObj = {
+  name: 'One is getting ready',
+  render: () => page(withSaving()),
 };

@@ -21,8 +21,7 @@ import {
 
 /**
  * Set list, Duplicate and scene management against the real daemon: Duplicate leaves "Name copy" outside the set list and opens it
- * stopped, the starter set list appends and is offered once on
- * a fresh unit, and the scene menu reorders with MIDI bindings following
+ * stopped, the starter set list adds every sound (waiting ones included), and the scene menu reorders with MIDI bindings following
  * the scene, refuses to delete the last scene and shows what
  * Copy to preset… skips before copying. Rig audio is a transport
  * fixture; publishing, the library catalog and the MIDI map are real.
@@ -294,7 +293,7 @@ async function installStarter(request: APIRequestContext) {
   return ids;
 }
 
-test('library sections: Add starter set list appends after the existing entries', async ({
+test('library sections: Add the starter set list adds every sound, waiting ones included', async ({
   page,
   request,
 }, info) => {
@@ -312,92 +311,48 @@ test('library sections: Add starter set list appends after the existing entries'
   );
   const before = await members(request);
   expect(before.length).toBeGreaterThan(0);
+  const waiting = async () =>
+    (await (await request.get('/api/v1/presets/set-list')).json()).waiting?.map(
+      (w: { sound: string }) => w.sound,
+    ) ?? [];
   try {
     await page.goto('/#library/setlist');
     const list = page.getByRole('region', { name: 'Set list', exact: true });
-    await list.getByRole('button', { name: 'Add starter set list' }).click();
+    await list.getByRole('button', { name: 'More set list actions' }).click();
+    await page
+      .getByRole('menuitem', { name: 'Add the starter set list' })
+      .click();
     await expect(
-      list.getByRole('status').filter({ hasText: 'Added 9 after' }),
-    ).toHaveText(
-      `Added 9 after your ${before.length} existing entries. Nothing was replaced.`,
+      list.getByRole('status').filter({ hasText: 'Starter set list added' }),
+    ).toContainText(
+      `Starter set list added: 16 sounds after your ${before.length} existing entries. Nothing was replaced.`,
     );
     const after = await members(request);
     expect(after.slice(0, before.length)).toEqual(before);
-    expect(after.slice(before.length)).toEqual(starter);
-    // Manage presets exposes each catalog entry and its set position.
-    await list
-      .getByRole('button', { name: 'Manage presets', exact: true })
-      .click();
-    // The first starter preset is numbered after the existing entries.
-    await expect(
-      list
-        .locator(`[data-library-entry="${starter[0]}"]`)
-        .getByLabel(`Set-list position ${before.length + 1}`),
-    ).toBeVisible();
+    // The starter sounds this unit has are in the play order; the rest wait.
+    const sounds = await waiting();
+    expect(sounds.length + (after.length - before.length)).toBe(16);
+    expect(sounds.length).toBeGreaterThan(0);
+    // A waiting row says what it needs and cannot be played.
+    const row = list.locator('[data-waiting]').first();
+    await expect(row).toContainText(/Needs|Getting ready/);
+    await expect(row.getByRole('button', { name: /^Play/ })).toHaveCount(0);
     // Adding again replaces nothing and adds nothing.
-    await list.getByRole('button', { name: 'Add starter set list' }).click();
+    await list.getByRole('button', { name: 'More set list actions' }).click();
+    await page
+      .getByRole('menuitem', { name: 'Add the starter set list' })
+      .click();
     await expect(
       list.getByRole('status').filter({ hasText: 'already in your set list' }),
     ).toHaveText('The starter set list is already in your set list.');
     expect(await members(request)).toEqual(after);
+    expect(await waiting()).toEqual(sounds);
   } finally {
     // Leave the shared unit's set list and Mine as other journeys expect them.
+    for (const sound of await waiting())
+      await edit(request, '', { kind: 'drop_waiting', sound });
     await remove(request, [existing, ...starter]);
   }
-});
-
-test('library sections: a fresh unit offers the starter set list once', async ({
-  page,
-}) => {
-  const example = (name: string, i: number) => ({
-    kind: 'rig',
-    id: String(i).repeat(64).slice(0, 64),
-    name,
-    source_name: name,
-    origin: 'oxidal_example',
-    archived: false,
-    in_set_list: false,
-  });
-  let fresh = {
-    revision: 'fresh',
-    starter_offered: false,
-    items: STARTER.map((name, i) => example(name, (i + 1) % 10)),
-  };
-  const posts: unknown[] = [];
-  await page.route('**/api/v1/presets/catalog', async (route) => {
-    if (route.request().method() === 'POST') {
-      posts.push(route.request().postDataJSON());
-      fresh = {
-        revision: 'added',
-        starter_offered: true,
-        items: fresh.items.map((i) => ({ ...i, in_set_list: true })),
-      };
-    }
-    await route.fulfill({ json: fresh });
-  });
-  await page.goto('/#library/oxidal');
-  const offer = page.getByRole('region', { name: 'Starter set list' });
-  await expect(offer).toContainText('Start with a set list?');
-  await offer.getByRole('button', { name: 'Add starter set list' }).click();
-  await expect(
-    page.getByText('Starter set list added: 9 presets.'),
-  ).toBeVisible();
-  await expect(offer).toHaveCount(0);
-  expect(posts).toEqual([
-    {
-      expected_revision: 'fresh',
-      action: {
-        kind: 'starter',
-        entries: fresh.items.map(({ kind, id }) => ({ kind, id })),
-      },
-    },
-  ]);
-  // Offered once: it does not come back.
-  await page.reload();
-  await expectWorkspaceSection(page, 'Library', 'Oxidal sounds');
-  await expect(
-    page.getByRole('region', { name: 'Starter set list' }),
-  ).toHaveCount(0);
 });
 
 /** A running rig transport fixture that follows Stop and Start of real revisions. */

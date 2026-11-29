@@ -6,6 +6,7 @@ pub use occurrences::{
     EntrySettings, OccurrenceAction, OccurrenceEdit, ResolvedOccurrence, SetOccurrence, SetOrder,
 };
 mod versions;
+mod waiting;
 use crate::{Error, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -17,6 +18,7 @@ use std::{
     path::PathBuf,
 };
 pub use versions::{PresetFamily, PresetVersion, VersionAction, VersionEdit, VersionView};
+pub use waiting::{WaitingEntry, WaitingRequest, WaitingSound};
 
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
@@ -156,12 +158,25 @@ pub enum LibraryAction {
     /// entries; members keep their place and nothing is replaced. An empty
     /// list declines the offer. Either way the starter is no longer offered.
     /// The request's own `entry_kind` and `id` are not used.
+    ///
+    /// `waiting` lists Oxidal sounds that are not saved on this unit yet
+    /// because their tones or effect pack are missing. The unit keeps them in
+    /// the set list, unplayable, and they join in their place once saved.
     Starter {
         entries: Vec<crate::LibraryReference>,
+        #[serde(default)]
+        waiting: Vec<WaitingRequest>,
     },
     /// Append saved presets in selection order without changing first-use setup.
     AppendSet {
         entries: Vec<crate::LibraryReference>,
+        #[serde(default)]
+        waiting: Vec<WaitingRequest>,
+    },
+    /// Take a waiting Oxidal sound out of the set list. The request's own
+    /// `entry_kind` and `id` are not used.
+    DropWaiting {
+        sound: String,
     },
     /// Make "Name copy" in Mine with the preset's scenes, MIDI and levels.
     /// The copy is not in the set list; the reply names it in `created`.
@@ -216,6 +231,9 @@ struct Preferences {
     /// revision each was made from.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     working: BTreeMap<String, String>,
+    /// Oxidal sounds in the set list that are not saved on this unit yet.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    waiting: Vec<WaitingSound>,
 }
 impl Preferences {
     fn revision(&self) -> Result<String> {
@@ -264,7 +282,9 @@ impl CatalogStore {
         }
         let first_inventory = candidate.added_at.is_none() && self.preferences.order.is_empty();
         candidate.added_at.get_or_insert_with(BTreeMap::new);
-        if first_inventory || candidate.order != self.preferences.order {
+        // Waiting sounds that were saved since join the list in their place.
+        let settled = self.settle_waiting(&catalog, &mut candidate)?;
+        if first_inventory || settled || candidate.order != self.preferences.order {
             if candidate.order.len() > 4096 {
                 return Err(Error::Invalid("Set list exceeds library capacity"));
             }
@@ -432,6 +452,8 @@ impl CatalogStore {
             || preferences.order.len() > 4096
             || preferences.left_out.len() > 4096
             || preferences.added.len() > 4096
+            || preferences.waiting.len() > 4096
+            || !preferences.waiting.iter().all(WaitingSound::valid)
         {
             return Err(Error::Invalid("Library preferences exceed limit"));
         }
@@ -607,11 +629,15 @@ impl CatalogStore {
         }
         let catalog = self.view(items)?;
         let mut candidate = self.preferences.clone();
-        if let LibraryAction::Starter { entries } | LibraryAction::AppendSet { entries } =
-            &request.action
+        if let LibraryAction::DropWaiting { sound } = &request.action {
+            Self::drop_waiting(&mut candidate, sound)?;
+            return self.commit(candidate, catalog.items);
+        }
+        if let LibraryAction::Starter { entries, waiting }
+        | LibraryAction::AppendSet { entries, waiting } = &request.action
         {
             let starter = matches!(request.action, LibraryAction::Starter { .. });
-            if starter && entries.len() > 64 {
+            if starter && entries.len() + waiting.len() > 64 {
                 return Err(Error::Invalid("A starter set list has at most 64 presets"));
             }
             if entries.len() > 4096 {
@@ -641,6 +667,7 @@ impl CatalogStore {
                 }
                 Self::join(&catalog, &mut candidate, &mut order, item)?;
             }
+            self.add_waiting(&catalog, &mut candidate, waiting)?;
             candidate.order = order;
             candidate.starter_offered |= starter;
             return self.commit(candidate, catalog.items);
@@ -818,7 +845,9 @@ impl CatalogStore {
                     candidate.added.remove(&key);
                 }
             }
-            LibraryAction::Starter { .. } | LibraryAction::AppendSet { .. } => {
+            LibraryAction::Starter { .. }
+            | LibraryAction::AppendSet { .. }
+            | LibraryAction::DropWaiting { .. } => {
                 unreachable!("handled above")
             }
             LibraryAction::Duplicate => {
@@ -837,6 +866,7 @@ impl CatalogStore {
             || candidate.order.len() > 4096
             || candidate.left_out.len() > 4096
             || candidate.added.len() > 4096
+            || candidate.waiting.len() > 4096
         {
             return Err(Error::Invalid("Library preferences exceed limit"));
         }
@@ -1786,7 +1816,10 @@ mod tests {
             expected_revision: revision,
             entry_kind: LibraryKind::default(),
             id: String::new(),
-            action: LibraryAction::AppendSet { entries },
+            action: LibraryAction::AppendSet {
+                entries,
+                waiting: vec![],
+            },
         };
 
         // A rejected batch must not partially add earlier valid entries.
@@ -1918,6 +1951,7 @@ mod tests {
                     id: String::new(),
                     action: LibraryAction::Starter {
                         entries: vec![reference("c"), reference("d"), reference("a")],
+                        waiting: vec![],
                     },
                 },
             )
@@ -1977,7 +2011,10 @@ mod tests {
                     expected_revision: view.revision,
                     entry_kind: LibraryKind::default(),
                     id: String::new(),
-                    action: LibraryAction::Starter { entries: vec![] },
+                    action: LibraryAction::Starter {
+                        entries: vec![],
+                        waiting: vec![],
+                    },
                 },
             )
             .unwrap();

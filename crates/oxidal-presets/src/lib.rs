@@ -11,7 +11,7 @@ pub use catalog::{
     CatalogStore, EntrySettings, KeepReady, LibraryAction, LibraryCatalog, LibraryItem,
     LibraryKind, LibraryOrigin, LibraryUpdate, OccurrenceAction, OccurrenceEdit, PresetFamily,
     PresetVersion, ResolvedOccurrence, SetOccurrence, SetOrder, VersionAction, VersionEdit,
-    VersionView,
+    VersionView, WaitingEntry, WaitingRequest, WaitingSound,
 };
 mod bundle;
 mod graph;

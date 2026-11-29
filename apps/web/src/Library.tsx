@@ -50,7 +50,6 @@ import { OxidalSounds } from './features/library/oxidal';
 import { PresetRow } from './features/library/PresetRow';
 import { duplicatePreset } from './features/library/setList';
 import { Songbook } from './features/library/Songbook';
-import { StarterOffer } from './features/library/StarterOffer';
 import { Tone3000Browser } from './features/library/Tone3000Browser';
 import { GraphAuthor } from './GraphAuthor';
 import { friendlyError } from './lib/friendlyError';
@@ -604,11 +603,6 @@ export function Library({
         />
         {section === 'mine' && (
           <div>
-            <StarterOffer
-              connected={connected}
-              refresh={refresh}
-              onChanged={() => setRefresh((v) => v + 1)}
-            />
             {created && (
               <CreatedPreset
                 key={created.revision}
@@ -731,13 +725,6 @@ export function Library({
         {section === 'oxidal' && (
           <div>
             <OxidalSounds
-              starterOffer={
-                <StarterOffer
-                  connected={connected}
-                  refresh={refresh}
-                  onChanged={() => setRefresh((v) => v + 1)}
-                />
-              }
               connected={connected}
               onOpenRig={onOpenRig}
               onChanged={() => setRefresh((v) => v + 1)}
@@ -943,11 +930,6 @@ export function Library({
         )}
         {section === 'setlist' && (
           <div>
-            <Caption>
-              The order of presets here is the order MIDI program changes and
-              Previous/Next follow. Presets you remove from the list stay in
-              Mine and can be restored.
-            </Caption>
             <LibraryManagement
               connected={connected}
               onOpenRig={onOpenRig}

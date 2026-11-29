@@ -3,10 +3,12 @@ import {
   ArrowUp,
   Copy,
   DotsSixVertical,
+  DotsThree,
   PencilSimple,
   Play,
   Plus,
   Trash,
+  X,
 } from '@phosphor-icons/react';
 import * as React from 'react';
 
@@ -14,6 +16,11 @@ import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Checkbox } from '../components/ui/checkbox';
 import { CollapsibleSection } from '../components/ui/collapsible';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu';
 import { Segment, SegmentedControl } from '../components/ui/segmented';
 import {
   Select,
@@ -50,6 +57,26 @@ export type SetListEntry = {
   sheet?: string;
 };
 export type Choice = { id: string; label: string };
+
+/** What a sound in the set list still needs before it can play. */
+export type WaitingState = 'needs-tones' | 'needs-pack' | 'getting-ready';
+/**
+ * A sound that is in the set list but cannot play yet. It sits in its place
+ * (`slot` playable songs come before it), takes no position number and says
+ * what it needs; the fix is on its own row.
+ */
+export type WaitingRow = {
+  key: string;
+  name: string;
+  caption?: string;
+  slot: number;
+  state: WaitingState;
+};
+const WAITING_TEXT: Record<WaitingState, string> = {
+  'needs-tones': 'Needs tones',
+  'needs-pack': 'Needs an effect pack',
+  'getting-ready': 'Getting ready',
+};
 type EntryActions = {
   add: (ids: string[]) => Promise<boolean>;
   move: (key: string, before: string | null) => void;
@@ -83,6 +110,11 @@ export function SetListEditor({
   disabled = false,
   error,
   className,
+  waiting,
+  onFix,
+  onDropWaiting,
+  menu,
+  starter,
 }: {
   name: string;
   entries: SetListEntry[];
@@ -97,6 +129,18 @@ export function SetListEditor({
   disabled?: boolean;
   error?: React.ReactNode;
   className?: string;
+  /** Sounds waiting for tones or an effect pack, shown in their place. */
+  waiting?: WaitingRow[];
+  /** Get tones or install the pack for a waiting sound. */
+  onFix?: (key: string) => void;
+  onDropWaiting?: (key: string) => void;
+  /** The items of the ⋯ menu: everything that is not Add presets or Play. */
+  menu?: React.ReactNode;
+  /**
+   * Offer the starter set list. An empty set is then one card with that
+   * action, and the page has no separate help section.
+   */
+  starter?: { count: number; onAdd: () => void };
 }) {
   const [adding, setAdding] = React.useState(false);
   const [editing, setEditing] = React.useState<string | null>(null);
@@ -111,6 +155,7 @@ export function SetListEditor({
   );
   const rows = React.useRef<Map<string, HTMLLIElement>>(new Map());
   const flip = useFlip(list, entries.map((e) => e.key).join('|'));
+  const total = entries.length + (waiting?.length ?? 0);
   const presetOf = (id: string) => presets.find((p) => p.id === id);
   const entry = entries.find((e) => e.key === editing);
   const nameOf = (entry: SetListEntry) =>
@@ -170,6 +215,62 @@ export function SetListEditor({
     }
     return index;
   };
+  /** The waiting sounds that sit before song `index` (or after the last). */
+  const waitingAt = (index: number) =>
+    (waiting ?? [])
+      .filter((w) =>
+        index === entries.length ? w.slot >= index : w.slot === index,
+      )
+      .map((w) => (
+        <li
+          key={w.key}
+          data-waiting={w.key}
+          className="grid min-h-touch grid-cols-[auto_2rem_minmax(0,1fr)_auto] items-center gap-x-2 rounded-lg border border-dashed border-border bg-card py-1.5 pr-3"
+        >
+          <span aria-hidden="true" className="size-touch" />
+          <span
+            aria-hidden="true"
+            className="mx-auto grid size-7 place-items-center rounded-full border border-dashed border-border text-xs text-muted-foreground"
+          >
+            –
+          </span>
+          <span className="grid min-w-0 gap-0.5 py-1">
+            <span className="truncate text-md font-semibold">{w.name}</span>
+            {w.caption && (
+              <span className="truncate text-xs text-muted-foreground">
+                {w.caption}
+              </span>
+            )}
+          </span>
+          <span className="flex items-center gap-1">
+            <Badge size="sm" tone="warning">
+              {WAITING_TEXT[w.state]}
+            </Badge>
+            {w.state !== 'getting-ready' && onFix && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={disabled}
+                aria-label={`${w.state === 'needs-pack' ? 'Install pack' : 'Get tones'} for ${w.name}`}
+                onClick={() => onFix(w.key)}
+              >
+                {w.state === 'needs-pack' ? 'Install pack' : 'Get tones'}
+              </Button>
+            )}
+            {onDropWaiting && (
+              <Button
+                size="icon"
+                variant="ghost"
+                disabled={disabled}
+                aria-label={`Remove ${w.name} from the set list`}
+                onClick={() => onDropWaiting(w.key)}
+              >
+                <X aria-hidden="true" />
+              </Button>
+            )}
+          </span>
+        </li>
+      ));
   const describe = (e: SetListEntry) =>
     [
       e.version !== 'Default' && `${e.version} version`,
@@ -186,7 +287,7 @@ export function SetListEditor({
   return (
     <section
       data-slot="set-list-editor"
-      aria-label={`Set list ${name}`}
+      aria-label={starter ? name : `Set list ${name}`}
       className={cn('grid gap-3', className)}
     >
       <div className="flex flex-wrap items-end justify-between gap-2">
@@ -195,41 +296,85 @@ export function SetListEditor({
             {name}
           </Title>
           <Caption>
-            {entries.length ? `${entries.length} songs` : 'Empty'}
+            {total
+              ? waiting
+                ? `${total} ${total === 1 ? 'sound' : 'sounds'} · ${entries.length} ready`
+                : `${entries.length} songs`
+              : starter
+                ? 'The order your footswitch and MIDI program changes step through.'
+                : 'Empty'}
           </Caption>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={disabled} onClick={openAdd}>
-            <Plus /> Add presets
-          </Button>
-          <Button disabled={disabled || !entries.length} onClick={onPlay}>
-            <Play weight="fill" /> Play this set
-          </Button>
+          {(total > 0 || !starter) && (
+            <>
+              <Button variant="outline" disabled={disabled} onClick={openAdd}>
+                <Plus /> Add presets
+              </Button>
+              <Button disabled={disabled || !entries.length} onClick={onPlay}>
+                <Play weight="fill" /> Play this set
+              </Button>
+            </>
+          )}
+          {menu && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="More set list actions"
+                >
+                  <DotsThree aria-hidden="true" weight="bold" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">{menu}</DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
 
-      <CollapsibleSection
-        title="How a set list works"
-        defaultOpen={entries.length === 0}
-      >
-        <ol className="m-0 grid gap-1 pl-5 text-sm text-muted-foreground">
-          <li>
-            <strong className="text-foreground">Add presets</strong> in any
-            order — you can pick several at once.
-          </li>
-          <li>
-            <strong className="text-foreground">Drag the handle</strong> to put
-            them in the order you will play.
-          </li>
-          <li>
-            <strong className="text-foreground">Tap a song</strong> to choose
-            its version, the scene it starts on, its backing track and its chord
-            sheet.
-          </li>
-        </ol>
-      </CollapsibleSection>
+      {!starter && (
+        <CollapsibleSection
+          title="How a set list works"
+          defaultOpen={entries.length === 0}
+        >
+          <ol className="m-0 grid gap-1 pl-5 text-sm text-muted-foreground">
+            <li>
+              <strong className="text-foreground">Add presets</strong> in any
+              order — you can pick several at once.
+            </li>
+            <li>
+              <strong className="text-foreground">Drag the handle</strong> to
+              put them in the order you will play.
+            </li>
+            <li>
+              <strong className="text-foreground">Tap a song</strong> to choose
+              its version, the scene it starts on, its backing track and its
+              chord sheet.
+            </li>
+          </ol>
+        </CollapsibleSection>
+      )}
 
-      {entries.length === 0 ? (
+      {total === 0 && starter ? (
+        <EmptyState
+          title="Your set list is empty"
+          action={
+            <span className="flex flex-wrap justify-center gap-2">
+              <Button disabled={disabled} onClick={starter.onAdd}>
+                <Plus aria-hidden="true" /> Add the starter set list
+              </Button>
+              <Button variant="outline" disabled={disabled} onClick={openAdd}>
+                Add presets
+              </Button>
+            </span>
+          }
+        >
+          The starter set list is {starter.count} sounds, one per core genre. It
+          adds all of them. Each one needs its TONE3000 tones, and some need
+          effect packs, before it can play; the list shows which.
+        </EmptyState>
+      ) : total === 0 ? (
         <EmptyState
           title="No songs in this set yet"
           action={
@@ -280,93 +425,100 @@ export function SetListEditor({
             const dragging = drag?.key === e.key;
             const dropHere = drag && !dragging && drag.over === index;
             return (
-              <li
-                key={e.key}
-                ref={(el) => {
-                  if (el) rows.current.set(e.key, el);
-                  else rows.current.delete(e.key);
-                }}
-                data-flip={e.key}
-                data-dragging={dragging || undefined}
-                className={cn(
-                  'relative grid min-h-touch grid-cols-[auto_2rem_minmax(0,1fr)_auto] items-center gap-x-2 rounded-lg border border-border bg-card py-1.5 pr-3',
-                  dragging && 'z-10 rounded-lg bg-raised shadow-raised',
-                  dropHere &&
-                    'before:absolute before:inset-x-0 before:-top-px before:h-0.5 before:bg-foreground',
-                )}
-              >
-                <button
-                  type="button"
-                  aria-label={`Move ${name}, position ${index + 1} of ${entries.length}`}
-                  aria-describedby={moveHint}
-                  aria-disabled={disabled || undefined}
-                  onPointerDown={(event) => {
-                    if (disabled) return;
-                    event.currentTarget.setPointerCapture(event.pointerId);
-                    startY.current = event.clientY;
-                    setDrag({ key: e.key, over: index });
+              <React.Fragment key={e.key}>
+                {waitingAt(index)}
+                <li
+                  ref={(el) => {
+                    if (el) rows.current.set(e.key, el);
+                    else rows.current.delete(e.key);
                   }}
-                  onKeyDown={(event) => {
-                    if (event.key === 'ArrowUp') {
-                      event.preventDefault();
-                      move(index, index - 1);
-                    } else if (event.key === 'ArrowDown') {
-                      event.preventDefault();
-                      move(index, index + 1);
-                    }
-                  }}
-                  className="inline-flex size-touch cursor-grab touch-none items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring active:cursor-grabbing"
+                  data-flip={e.key}
+                  data-dragging={dragging || undefined}
+                  className={cn(
+                    'relative grid min-h-touch grid-cols-[auto_2rem_minmax(0,1fr)_auto] items-center gap-x-2 rounded-lg border border-border bg-card py-1.5 pr-3',
+                    dragging && 'z-10 rounded-lg bg-raised shadow-raised',
+                    dropHere &&
+                      'before:absolute before:inset-x-0 before:-top-px before:h-0.5 before:bg-foreground',
+                  )}
                 >
-                  <DotsSixVertical weight="bold" className="size-5" />
-                </button>
-                <span className="text-center font-mono text-md font-semibold tabular-nums">
-                  {index + 1}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setEditing(e.key)}
-                  className="grid min-w-0 gap-0.5 rounded-md py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  <span className="truncate text-md font-semibold">{name}</span>{' '}
-                  <span className="truncate text-xs text-muted-foreground">
-                    {describe(e)}
-                  </span>
-                </button>
-                <span className="flex items-center gap-1">
-                  <Badge size="sm" className="max-sm:hidden">
-                    {e.track && e.sheet
-                      ? 'Track and sheet'
-                      : e.track
-                        ? 'Track'
-                        : e.sheet
-                          ? 'Sheet'
-                          : 'Preset only'}
-                  </Badge>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    aria-label={`Edit ${name}`}
-                    onClick={() => setEditing(e.key)}
+                  <button
+                    type="button"
+                    aria-label={`Move ${name}, position ${index + 1} of ${entries.length}`}
+                    aria-describedby={moveHint}
+                    aria-disabled={disabled || undefined}
+                    onPointerDown={(event) => {
+                      if (disabled) return;
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                      startY.current = event.clientY;
+                      setDrag({ key: e.key, over: index });
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'ArrowUp') {
+                        event.preventDefault();
+                        move(index, index - 1);
+                      } else if (event.key === 'ArrowDown') {
+                        event.preventDefault();
+                        move(index, index + 1);
+                      }
+                    }}
+                    className="inline-flex size-touch cursor-grab touch-none items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring active:cursor-grabbing"
                   >
-                    <PencilSimple />
-                    <span className="max-sm:sr-only">Edit</span>
-                  </Button>
-                  {onPlayFrom && (
+                    <DotsSixVertical weight="bold" className="size-5" />
+                  </button>
+                  <span className="text-center font-mono text-md font-semibold tabular-nums">
+                    {index + 1}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setEditing(e.key)}
+                    className="grid min-w-0 gap-0.5 rounded-md py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <span className="truncate text-md font-semibold">
+                      {name}
+                    </span>{' '}
+                    <span className="truncate text-xs text-muted-foreground">
+                      {describe(e)}
+                    </span>
+                  </button>
+                  <span className="flex items-center gap-1">
+                    <Badge size="sm" className="max-sm:hidden">
+                      {waiting
+                        ? 'Ready'
+                        : e.track && e.sheet
+                          ? 'Track and sheet'
+                          : e.track
+                            ? 'Track'
+                            : e.sheet
+                              ? 'Sheet'
+                              : 'Preset only'}
+                    </Badge>
                     <Button
                       size="sm"
                       variant="outline"
-                      aria-label={`Play from ${name}`}
-                      disabled={disabled}
-                      onClick={() => onPlayFrom(e.key)}
+                      aria-label={`Edit ${name}`}
+                      onClick={() => setEditing(e.key)}
                     >
-                      <Play />
-                      <span className="max-sm:sr-only">Play</span>
+                      <PencilSimple />
+                      <span className="max-sm:sr-only">Edit</span>
                     </Button>
-                  )}
-                </span>
-              </li>
+                    {onPlayFrom && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        aria-label={`Play from ${name}`}
+                        disabled={disabled}
+                        onClick={() => onPlayFrom(e.key)}
+                      >
+                        <Play />
+                        <span className="max-sm:sr-only">Play</span>
+                      </Button>
+                    )}
+                  </span>
+                </li>
+              </React.Fragment>
             );
           })}
+          {waitingAt(entries.length)}
         </ol>
       )}
       <Caption id={moveHint} className="text-xs">

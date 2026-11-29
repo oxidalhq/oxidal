@@ -2,14 +2,16 @@ import {
   type LibraryCatalog,
   libraryCatalog,
   type LibraryUpdate,
+  setOrder,
 } from '../../api';
 import { allFactoryRecipes } from '../../factoryCatalog';
 import type { FactoryRecipe } from '../../factoryRecipes';
+import type { WaitingRequest } from '../../generated/contract';
 import {
   oxidalEffectsSetList,
   oxidalWorshipSetList,
 } from '../../recipes/oxidalEffectsShowcase';
-import { finishEffectsOnly, finishStarter } from './oxidal/finish';
+import { matchLevels } from './oxidal/finish';
 import { builtName } from './oxidal/oxidalSounds.model';
 import { saveReadySound, unsavedReadySounds } from './oxidal/readySounds';
 
@@ -24,11 +26,11 @@ type Entry = Pick<CatalogItem, 'kind' | 'id'>;
 
 /**
  * The starter set list: sixteen Oxidal sounds, one per core genre, in a playable
- * order. Referenced, never copied. Each needs its TONE3000 tones first (Get
- * tones in Oxidal sounds) and some need effect packs, which are installed when
- * the player asks for the starter. Sounds that are ready are added; the rest
- * are named, and the same action adds them once their tones are on the unit.
- * The choice is a first pass to refine by ear.
+ * order. Referenced, never copied. Each needs its TONE3000 tones first and
+ * some need effect packs. Adding the starter adds all sixteen: the ones that
+ * have what they need are saved and play at once, the rest wait in their
+ * place with what they need named, and play when it arrives. The choice is a
+ * first pass to refine by ear.
  */
 const STARTER_RECIPES = [
   'CL-13', // Glass House: clean
@@ -56,23 +58,6 @@ export const starterRecipes = () =>
     return recipe ? [recipe] : [];
   });
 
-/** The starter presets saved on this unit, in starter order. */
-function starterEntries(catalog: LibraryCatalog): CatalogItem[] {
-  return STARTER_RECIPES.flatMap((id) => {
-    const recipe = allFactoryRecipes.find((r) => r.id === id);
-    if (!recipe) return [];
-    const name = builtName(recipe);
-    const item = catalog.items.find(
-      (i) =>
-        i.kind === 'rig' &&
-        i.origin === 'oxidal_example' &&
-        !i.superseded &&
-        (i.source_name === name || i.source_name === recipe.name),
-    );
-    return item ? [item] : [];
-  });
-}
-
 /** One library edit against the latest catalog; a stale revision is read
  * again once, because these edits do not depend on what changed. */
 async function edit(
@@ -96,45 +81,98 @@ async function edit(
 export const setListMember = (entry: Entry, member: boolean) =>
   edit(entry, { kind: 'set_list', member });
 
-/** Append the installed starter presets after the existing entries. */
-async function addStarter(): Promise<{
-  catalog: LibraryCatalog;
-  added: number;
-  before: number;
-  missing: number;
-}> {
-  const current = await libraryCatalog();
-  const entries = starterEntries(current);
-  const members = (c: LibraryCatalog) =>
-    c.items.filter((i) => i.in_set_list).length;
-  const catalog = await edit(null, {
-    kind: 'starter',
-    entries: entries.map(({ kind, id }) => ({ kind, id })),
-  });
-  return {
-    catalog,
-    added: members(catalog) - members(current),
-    before: members(current),
-    missing: STARTER_RECIPES.length - entries.length,
-  };
+/** The saved, visible catalog entry of an Oxidal sound, if it is on this unit. */
+function savedEntry(
+  catalog: LibraryCatalog,
+  recipe: FactoryRecipe,
+): CatalogItem | undefined {
+  const name = builtName(recipe);
+  return catalog.items.find(
+    (i) =>
+      i.kind === 'rig' &&
+      i.origin === 'oxidal_example' &&
+      !i.superseded &&
+      !i.archived &&
+      (i.source_name === name || i.source_name === recipe.name),
+  );
 }
 
 /**
- * The whole starter in one step: install the effect packs its sounds need,
- * save the sounds whose tones are already on this unit, then append the ones
- * that are saved to the set list. A sound still waiting for a tone is named in
- * the result; Oxidal never downloads a tone without being asked.
+ * Sort a list of Oxidal sounds into the ones saved on this unit and the ones
+ * that are not yet. A sound that is not saved is sent to the unit as waiting,
+ * with the saved sound it follows, so it keeps its place in the list.
  */
-export async function setUpStarter(progress: (label: string) => void) {
-  const { waiting } = await finishStarter(starterRecipes(), progress);
-  progress('Adding to the set list…');
-  const result = await addStarter();
-  return { ...result, waiting: waiting.map((recipe) => recipe.name) };
+function plan(catalog: LibraryCatalog, recipes: FactoryRecipe[]) {
+  const entries: Entry[] = [];
+  const waiting: WaitingRequest[] = [];
+  let after: Entry | null = null;
+  for (const recipe of recipes) {
+    const item = savedEntry(catalog, recipe);
+    if (item) {
+      after = { kind: item.kind, id: item.id };
+      entries.push(after);
+    } else
+      waiting.push({
+        sound: recipe.id,
+        name: recipe.name,
+        saved_names: [...new Set([builtName(recipe), recipe.name])],
+        after,
+      });
+  }
+  return { entries, waiting };
 }
 
-/** "Not now": the starter is not offered again on this unit. */
-export const declineStarter = () =>
-  edit(null, { kind: 'starter', entries: [] });
+/**
+ * Add Oxidal sounds to the end of the set list in one step. Sounds that have
+ * everything they need on this unit are saved first. The rest are added too,
+ * as waiting entries the unit keeps: they cannot be played, each says what it
+ * needs, and each joins the play order in its place once it is saved.
+ */
+async function addSounds(
+  recipes: FactoryRecipe[],
+  kind: 'starter' | 'append_set',
+  progress: (label: string) => void,
+): Promise<{
+  catalog: LibraryCatalog;
+  /** Sounds that joined the play order now. */
+  added: number;
+  /** Sounds added as waiting. */
+  waiting: number;
+  /** Entries the set list had before. */
+  before: number;
+}> {
+  const ready = new Set((await unsavedReadySounds()).map((r) => r.id));
+  let saved = 0;
+  for (const recipe of recipes)
+    if (ready.has(recipe.id)) {
+      progress(`Saving ${recipe.name}…`);
+      await saveReadySound(recipe);
+      saved++;
+    }
+  if (saved) {
+    progress('Matching levels…');
+    await matchLevels();
+  }
+  progress('Adding to the set list…');
+  const before = await setOrder();
+  const { entries, waiting } = plan(await libraryCatalog(), recipes);
+  const catalog = await edit(null, { kind, entries, waiting });
+  const after = await setOrder();
+  return {
+    catalog,
+    added: after.entries.length - before.entries.length,
+    waiting: (after.waiting?.length ?? 0) - (before.waiting?.length ?? 0),
+    before: before.entries.length + (before.waiting?.length ?? 0),
+  };
+}
+
+/** The whole starter set list: all sixteen sounds, ready or waiting. */
+export const setUpStarter = (progress: (label: string) => void) =>
+  addSounds(starterRecipes(), 'starter', progress);
+
+/** Take a waiting sound out of the set list. */
+export const dropWaiting = (sound: string) =>
+  edit(null, { kind: 'drop_waiting', sound });
 
 /** "Name copy" in Mine, not in the set list. Resolves to the copy. */
 export async function duplicatePreset(
@@ -148,26 +186,21 @@ export async function duplicatePreset(
   return { catalog, copy };
 }
 
-/** Plain-language result of Add starter set list. */
-export function starterMessage(result: {
-  added: number;
-  before: number;
-  missing: number;
-  waiting?: string[];
-}): string {
-  const waiting = result.waiting?.length
-    ? ` Waiting for tones: ${result.waiting.join(', ')}. Use Get tones in Oxidal sounds, then add the starter again.`
+type Added = { added: number; waiting: number; before: number };
+
+const waitingNote = (waiting: number) =>
+  waiting
+    ? ` ${waiting} ${waiting === 1 ? 'is' : 'are'} waiting for tones or an effect pack. Each row says what it needs and joins the play order when it is ready.`
     : '';
-  const missing = waiting
-    ? waiting
-    : result.missing
-      ? ` ${result.missing} starter preset${result.missing === 1 ? ' is' : 's are'} not on this unit yet.`
-      : '';
-  if (!result.added)
-    return `The starter set list is already in your set list.${missing}`;
-  return result.before
-    ? `Added ${result.added} after your ${result.before} existing entries. Nothing was replaced.${missing}`
-    : `Starter set list added: ${result.added} presets.${missing}`;
+
+/** Plain-language result of Add starter set list. */
+export function starterMessage(result: Added): string {
+  const total = result.added + result.waiting;
+  if (!total) return 'The starter set list is already in your set list.';
+  const where = result.before
+    ? ` after your ${result.before} existing entries. Nothing was replaced`
+    : '';
+  return `Starter set list added: ${total} sounds${where}.${waitingNote(result.waiting)}`;
 }
 
 /** Suggested set lists built from the Oxidal effects sounds. */
@@ -177,67 +210,22 @@ export const suggestedSets = {
 } as const;
 export type SuggestedSet = keyof typeof suggestedSets;
 
-/** The saved catalog entry of an Oxidal sound, if it is on this unit. */
-function savedEntry(
-  catalog: LibraryCatalog,
-  recipe: FactoryRecipe,
-): CatalogItem | undefined {
-  const name = builtName(recipe);
-  return catalog.items.find(
-    (i) =>
-      i.kind === 'rig' &&
-      i.origin === 'oxidal_example' &&
-      !i.superseded &&
-      (i.source_name === name || i.source_name === recipe.name),
-  );
-}
-
-/**
- * Add a suggested set in one step: install the effect packs its effects-only
- * sounds need, save every sound that has what it needs, then append them to
- * the set list in order. Sounds that still need tones are reported by name.
- */
-export async function addSuggestedSet(
+/** Add a suggested set the same way as the starter: whole, in order. */
+export function addSuggestedSet(
   key: SuggestedSet,
   progress: (label: string) => void,
-): Promise<{ catalog: LibraryCatalog; added: number; waiting: string[] }> {
+) {
   const recipes = suggestedSets[key].ids.flatMap((id) => {
     const recipe = allFactoryRecipes.find((r) => r.id === id);
     return recipe ? [recipe] : [];
   });
-  const effectsOnly = recipes.filter((r) => r.engine === 'lv2');
-  if (effectsOnly.length) await finishEffectsOnly(effectsOnly, progress);
-  const ready = new Set((await unsavedReadySounds()).map((r) => r.id));
-  for (const recipe of recipes)
-    if (ready.has(recipe.id)) {
-      progress(`Saving ${recipe.name}…`);
-      await saveReadySound(recipe);
-    }
-  progress('Adding to the set list…');
-  let catalog = await libraryCatalog();
-  let added = 0;
-  const waiting: string[] = [];
-  for (const recipe of recipes) {
-    const entry = savedEntry(catalog, recipe);
-    if (!entry) waiting.push(recipe.name);
-    else if (!entry.in_set_list) {
-      catalog = await setListMember(entry, true);
-      added++;
-    }
-  }
-  return { catalog, added, waiting };
+  return addSounds(recipes, 'append_set', progress);
 }
 
 /** Plain-language result of adding a suggested set. */
-export function suggestedSetMessage(
-  key: SuggestedSet,
-  result: { added: number; waiting: string[] },
-): string {
+export function suggestedSetMessage(key: SuggestedSet, result: Added): string {
   const name = suggestedSets[key].name;
-  const waiting = result.waiting.length
-    ? ` Not added yet, they need tones or packs first: ${result.waiting.join(', ')}. Get them in Oxidal sounds.`
-    : '';
-  return result.added
-    ? `${name}: added ${result.added} to the end of your set list.${waiting}`
-    : `${name} is already in your set list.${waiting}`;
+  return result.added + result.waiting
+    ? `${name}: added ${result.added + result.waiting} to the end of your set list.${waitingNote(result.waiting)}`
+    : `${name} is already in your set list.`;
 }
