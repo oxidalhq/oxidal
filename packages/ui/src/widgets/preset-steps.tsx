@@ -3,6 +3,41 @@ import type { ReactNode } from 'react';
 
 import { Button } from '../components/ui/button';
 
+export function MidiProgramToggle({
+  shown,
+  onChange,
+}: {
+  shown: boolean;
+  onChange: (shown: boolean) => void;
+}) {
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      aria-pressed={shown}
+      onClick={() => onChange(!shown)}
+    >
+      MIDI PC numbers
+    </Button>
+  );
+}
+
+export function MidiPrograms({ positions }: { positions: readonly number[] }) {
+  if (!positions.length) return null;
+  return (
+    <span className="font-mono text-xs text-muted-foreground">
+      {positions
+        .map((index) =>
+          index >= 128
+            ? `Bank ${Math.floor(index / 128)} · PC ${index % 128}`
+            : `PC ${index}`,
+        )
+        .join(', ')}
+    </span>
+  );
+}
+
 export function PresetNameButton({
   name,
   label = 'Playing preset',

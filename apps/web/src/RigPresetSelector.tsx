@@ -20,15 +20,18 @@ import {
 } from '@oxidal/design-system/components/tabs';
 import { Caption, Title } from '@oxidal/design-system/components/text';
 import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
+import { useRemembered } from '@oxidal/design-system/lib/use-remembered';
 import { BarSlotContext } from '@oxidal/design-system/patterns/dock-context';
 import { ArtworkMosaic } from '@oxidal/design-system/widgets/artwork-mosaic';
 import {
+  MidiPrograms,
+  MidiProgramToggle,
   PresetNameButton,
   PresetSteps,
 } from '@oxidal/design-system/widgets/preset-steps';
 
 import { AdjustmentDialog } from './AdjustmentDialog';
-import { artworkPath, presetArtwork } from './api';
+import { artworkPath, presetArtwork, setOrder } from './api';
 import { CueLinkedMix } from './components/media/SongLinkControls';
 import type { FactoryRecipe } from './factoryRecipes';
 import { LibrarySearch } from './features/library/LibrarySearch';
@@ -106,6 +109,37 @@ export function RigPresetSelector({
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const [showPrograms, setShowPrograms] = useRemembered(
+    'oxidal.show-preset-pc',
+    false,
+  );
+  const [programs, setPrograms] = useState<Map<string, number[]>>();
+  useEffect(() => {
+    if (!open || !showPrograms) return;
+    let active = true;
+    void setOrder().then(
+      (order) => {
+        const byPreset = new Map<string, number[]>();
+        order.entries.forEach(({ entry }, index) => {
+          const { kind, id } = entry.preset;
+          const idKey =
+            kind === 'rig'
+              ? 'scenes:' + id
+              : (kind === 'owned' ? 'copy:' : 'original:') + id;
+          const positions = byPreset.get(idKey) ?? [];
+          positions.push(index);
+          byPreset.set(idKey, positions);
+        });
+        if (active) setPrograms(byPreset);
+      },
+      () => {
+        if (active) setPrograms(undefined);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [open, showPrograms, playing.refresh]);
   const [query, setQuery] = useState('');
   const [preview, setPreview] = useState<Choice | null>(null);
   const [recipePreview, setRecipePreview] = useState<FactoryRecipe | null>(
@@ -535,6 +569,7 @@ export function RigPresetSelector({
             inputRef={searchInput}
           />
 
+          <MidiProgramToggle shown={showPrograms} onChange={setShowPrograms} />
           <Tabs
             value={shownSource}
             onValueChange={(id) => setSource(id as Source)}
@@ -607,6 +642,11 @@ export function RigPresetSelector({
                           }}
                         >
                           <span>{p.name}</span>
+                          {showPrograms && (
+                            <MidiPrograms
+                              positions={programs?.get(key(p)) ?? []}
+                            />
+                          )}
                           <span
                             className={
                               playingRow

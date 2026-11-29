@@ -14,6 +14,7 @@ import {
   presetDetails,
   presetLibrary,
   rigLibrary,
+  setOrder,
 } from './api';
 import { allFactoryRecipes } from './factoryCatalog';
 import {
@@ -40,6 +41,7 @@ vi.mock('./api', () => ({
   nativeState: vi.fn(),
   presetLibrary: vi.fn(),
   rigLibrary: vi.fn(),
+  setOrder: vi.fn(),
   presetDetails: vi.fn().mockResolvedValue({ revision: 'empty', entries: [] }),
   libraryCatalog: vi.fn(),
 }));
@@ -705,4 +707,33 @@ it('lets the player choose the remembered preset when audio is stopped', async (
   fireEvent.click(row);
   expect(select).toHaveBeenCalledTimes(1);
   expect(select).toHaveBeenCalledWith(tone('a', false));
+});
+
+it('shows wire program numbers for each occurrence even when the preset list is filtered', async () => {
+  library();
+  vi.mocked(setOrder).mockResolvedValue({
+    revision: 'order',
+    entries: ['a', 'b', 'a'].map((id, i) => ({
+      entry: {
+        id: String(i),
+        preset: { kind: 'original' as const, id },
+        settings: {},
+      },
+      content: id,
+      name: id,
+    })),
+  });
+  render(
+    <RigPresetSelector current={state} disabled={false} onSelect={vi.fn()} />,
+  );
+  const picker = screen.getByRole('button', { name: /^Playing preset:/ });
+  await waitFor(() => expect(picker).toBeEnabled());
+  fireEvent.click(picker);
+  fireEvent.change(screen.getByRole('searchbox'), {
+    target: { value: 'Amp A' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'MIDI PC numbers' }));
+  expect(await screen.findByText('PC 0, PC 2')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'MIDI PC numbers' }));
+  expect(screen.queryByText('PC 0, PC 2')).toBeNull();
 });
