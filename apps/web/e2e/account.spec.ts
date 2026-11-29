@@ -39,6 +39,9 @@ test('TONE3000 account offers code sign-in and preserves it through rotation', a
     error: null,
   };
   let authorized = false;
+  await page.route('**/api/v1/tone3000/profile', (route) =>
+    route.fulfill({ json: { username: 'fixture.player' } }),
+  );
   await page.route('**/api/v1/account/tone3000', async (route) => {
     if (route.request().method() === 'POST') {
       const body = route.request().postDataJSON() as {
@@ -120,6 +123,9 @@ test('TONE3000 account offers code sign-in and preserves it through rotation', a
   authorized = true;
   await expect(panel.getByRole('status')).toHaveText('Account connected');
   await expect(panel.getByLabel('Sign-in code')).toHaveCount(0);
+  await expect(
+    panel.getByRole('link', { name: 'Profile & Tones' }),
+  ).toHaveAttribute('href', 'https://www.tone3000.com/fixture.player');
   await panel.getByRole('button', { name: 'Sign out' }).click();
   await expect(panel.getByRole('status')).toHaveText('Not connected');
 });

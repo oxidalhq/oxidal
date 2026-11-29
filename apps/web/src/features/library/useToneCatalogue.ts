@@ -38,7 +38,7 @@ const GEAR_LABEL: Record<string, string> = {
   experimental: 'Experimental',
 };
 
-export const isIr = (tone: Tone) => /ir/i.test(tone.format);
+const isIr = (tone: Tone) => /ir/i.test(tone.format);
 
 /** A TONE3000 tone as the shared browser shows it. */
 export function choiceOf(tone: Tone, downloaded: boolean): ModelChoice {

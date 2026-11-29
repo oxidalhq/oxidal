@@ -552,6 +552,20 @@ export async function tone3000Tones(
   if (!tonesValidator(body)) throw new Error('Incompatible tone catalog');
   return body;
 }
+/** Signed-in account's public profile. @see docs/tone3000-account.md */
+export async function tone3000Profile(signal: AbortSignal): Promise<string> {
+  const profile = await presetResponse(
+    await fetch('/api/v1/tone3000/profile', { signal, cache: 'no-store' }),
+  );
+  if (
+    !profile ||
+    typeof profile !== 'object' ||
+    !('username' in profile) ||
+    typeof profile.username !== 'string'
+  )
+    throw new Error('Invalid TONE3000 profile');
+  return profile.username;
+}
 export async function tone3000Tone(
   id: number,
   signal: AbortSignal,

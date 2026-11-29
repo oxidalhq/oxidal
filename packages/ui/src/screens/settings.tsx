@@ -85,20 +85,7 @@ function Audio() {
 }
 
 function Accounts() {
-  return (
-    <>
-      <Tone3000AccountDemo initial="connected" />
-      <SettingGroup title="TONE3000">
-        <SettingRow
-          id="auto"
-          label="Keep auditioned tones"
-          caption="Saves a copy of any tone you audition for ten seconds or more."
-        >
-          <Switch id="auto" />
-        </SettingRow>
-      </SettingGroup>
-    </>
-  );
+  return <Tone3000AccountDemo initial="connected" />;
 }
 
 function Midi() {
