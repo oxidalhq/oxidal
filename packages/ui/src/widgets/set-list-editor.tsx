@@ -225,7 +225,7 @@ export function SetListEditor({
         <li
           key={w.key}
           data-waiting={w.key}
-          className="grid min-h-touch grid-cols-[auto_2rem_minmax(0,1fr)_auto] items-center gap-x-2 rounded-lg border border-dashed border-border bg-card py-1.5 pr-3"
+          className="grid min-h-touch grid-cols-[auto_2rem_minmax(0,1fr)] items-center gap-x-2 rounded-lg border border-dashed border-border bg-card py-1.5 pr-3 sm:grid-cols-[auto_2rem_minmax(0,1fr)_auto]"
         >
           <span aria-hidden="true" className="size-touch" />
           <span
@@ -242,7 +242,7 @@ export function SetListEditor({
               </span>
             )}
           </span>
-          <span className="flex items-center gap-1">
+          <span className="col-span-3 flex flex-wrap items-center gap-1 pb-1 pl-3 sm:col-span-1 sm:p-0">
             <Badge size="sm" tone="warning">
               {WAITING_TEXT[w.state]}
             </Badge>
