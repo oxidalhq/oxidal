@@ -555,7 +555,7 @@ export function useMixedRigSession({
     }
   }
   /** One confirmed command. An edit of an Oxidal sound or a TONE3000 chain
-   * then makes its copy in Mine, unless `promote` is false because the caller
+   * makes an unsaved working copy, unless `promote` is false because the caller
    * sends more commands that belong to the same change and promotes after. */
   async function command(
     action: RigAudioAction,
@@ -737,7 +737,6 @@ export function useMixedRigSession({
     );
     if (result === 'applied') {
       const after = current.current;
-      // Only an Oxidal sound or a TONE3000 chain is copied; Mine is not.
       if (!after || sourceOrigin === 'mine' || copyOnEdit) return;
       setBusy(true);
       try {
@@ -969,6 +968,10 @@ export function useMixedRigSession({
           (i) => i.kind === 'rig' && i.id === opened.revision,
         );
         const origin = listed?.origin ?? sourceOrigin;
+        const workingSource =
+          listed?.working_of ??
+          (copyOnEdit?.copy === opened.revision ? copyOnEdit.source : null);
+        const firstEdit = !workingSource;
         const request = make({
           opened,
           plugins,
@@ -979,7 +982,7 @@ export function useMixedRigSession({
         const manifest = JSON.parse(
           request.manifest_json,
         ) as RigDocument['manifest'];
-        if (origin !== 'mine') {
+        if (firstEdit) {
           manifest.id = crypto.randomUUID();
           manifest.extensions['urn:oxidal:authoring'] = {
             ...(manifest.extensions['urn:oxidal:authoring'] ?? {}),
@@ -988,15 +991,13 @@ export function useMixedRigSession({
           request.manifest_json = JSON.stringify(manifest);
         }
         request.source = { kind: 'rig', id: opened.revision };
-        // The first edit of a preset that is not in Mine makes a working
-        // copy: it plays now and stays out of the Library until kept.
-        if (origin !== 'mine') request.working = true;
+        // The first edit of any saved preset makes a working copy. The source
+        // stays in place until the player explicitly saves the new preset.
+        if (firstEdit) request.working = true;
         const published = await publishRig(request);
         if (!request.prepare_sleep_branches)
           publishedJson.current.set(published.revision, request.manifest_json);
-        // An edit of a preset in Mine replaces it and can be undone; the
-        // first edit of anything else makes an unsaved working copy, kept
-        // with Save a copy or dropped with Discard changes.
+        // Later edits replace only the working revision, not its source.
         setHistory((h) =>
           recordEdit(
             h,
@@ -1006,7 +1007,9 @@ export function useMixedRigSession({
               from: opened.revision,
               to: published.revision,
             },
-            origin === 'mine' && manifest.id === opened.manifest.id,
+            !firstEdit &&
+              origin === 'mine' &&
+              manifest.id === opened.manifest.id,
           ),
         );
         // Keep the current canvas visible during preparation, then install the
@@ -1028,13 +1031,13 @@ export function useMixedRigSession({
           node: added?.id ?? view?.selected?.id ?? '',
         });
         accept(next);
-        // The daemon puts the new revision in the earlier one's place (7.2).
-        if (origin !== 'mine')
-          setCopyOnEdit({
-            copy: published.revision,
-            source: opened.revision,
-            sourceName: listed?.name ?? opened.manifest.name,
-          });
+        setCopyOnEdit({
+          copy: published.revision,
+          source: workingSource ?? opened.revision,
+          sourceName: workingSource
+            ? (copyOnEdit?.sourceName ?? listed?.name ?? opened.manifest.name)
+            : (listed?.name ?? opened.manifest.name),
+        });
       } catch (cause) {
         if (alive.current)
           failEdit(cause, 'change the preset', () => void run());

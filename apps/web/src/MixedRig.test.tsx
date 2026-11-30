@@ -814,10 +814,9 @@ it('keeps a custom branch mix attached to its scene and offers Update scene', as
   expect(publishRig).not.toHaveBeenCalled();
   // The chain bar's Save waits until the scene updates are saved or discarded.
   expect(
-    within(screen.getByRole('toolbar', { name: 'Chain tools' })).getByRole(
-      'button',
-      { name: 'Save' },
-    ),
+    await within(
+      screen.getByRole('toolbar', { name: 'Chain tools' }),
+    ).findByRole('button', { name: 'Save' }, { timeout: 5000 }),
   ).toBeDisabled();
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Save preset' })).toBeEnabled(),
@@ -980,11 +979,11 @@ it('keeps an edit of a read-only example as an unsaved working copy until Save a
     revision: 'catalog',
     items: [{ kind: 'rig', id: copy, origin: 'mine', name: 'Test rig' }],
   } as never);
+  await openAllControls();
+  fireEvent.click(await screen.findByRole('button', { name: 'Gate' }));
   vi.mocked(rigAudioState).mockResolvedValue(
     copied as Awaited<ReturnType<typeof rigAudioState>>,
   );
-  await openAllControls();
-  fireEvent.click(await screen.findByRole('button', { name: 'Gate' }));
   fireEvent.click(screen.getByRole('switch', { name: 'Gate enabled' }));
   expect(
     await screen.findByText('Changes to Test rig are not saved yet'),
@@ -1000,7 +999,13 @@ it('keeps an edit of a read-only example as an unsaved working copy until Save a
   await waitFor(() =>
     expect(screen.queryAllByRole('dialog', { hidden: true })).toHaveLength(0),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Save a copy…' }));
+  fireEvent.click(
+    await screen.findByRole(
+      'button',
+      { name: 'Save a copy…' },
+      { timeout: 5000 },
+    ),
+  );
   const dialog = await screen.findByRole('dialog', { name: 'Save a copy' });
   const name = within(dialog).getByRole('textbox', { name: 'Name' });
   expect(name).toHaveValue('Test rig copy');
@@ -1204,8 +1209,9 @@ it('copies a path into a third path through the routing tree (7.26)', async () =
   await waitFor(() => expect(publishRig).toHaveBeenCalled());
   const request = vi.mocked(publishRig).mock.calls[0]![0];
   const next = JSON.parse(request.manifest_json);
-  // Same identity and split node ids; the copy is a third path.
-  expect(next.id).toBe(manifest.id);
+  // The source stays saved; the edited route is an unsaved working copy.
+  expect(next.id).not.toBe(manifest.id);
+  expect(request.working).toBe(true);
   expect(chainLanes(next.oxidal.graph)).toEqual([
     ['clean'],
     ['dirt'],
