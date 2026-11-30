@@ -1455,12 +1455,18 @@ async fn mixed_worker_http_controls_export_restart_exclusion_and_recovery() {
     let receipt = get(&c, &url, "rig-audio").await;
     assert_eq!(receipt["save"]["source_session"], first_session);
     assert_eq!(receipt["save"]["running"], false);
-    assert!(receipt["save"]["saved_revision"].as_str().is_some());
+    let exported = receipt["save"]["saved_revision"].as_str().unwrap();
     assert!(receipt["save"]["error"].is_null());
+    let removal = format!("presets/removal?kind=rig&id={exported}");
+    assert!(get(&c, &url, &removal).await["blocked"].is_null());
     assert_eq!(pids(&executable), resident_pid);
     let second = apply(&c, &url, set(&second, gain.clone(), -9.0)).await;
     let returned = apply(&c, &url, switch(&second, &revision)).await;
     assert_eq!(returned["control"]["session"], first_session);
+    assert_eq!(
+        get(&c, &url, &removal).await["blocked"],
+        "This preset is playing or being prepared. Stop it before deleting."
+    );
     assert!((control(&returned, &native) - 0.39).abs() < 1e-5);
     assert_eq!(pids(&executable), resident_pid);
     let mut stale = switch(&returned, &saved);

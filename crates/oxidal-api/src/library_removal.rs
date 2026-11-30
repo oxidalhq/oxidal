@@ -107,12 +107,19 @@ fn references(
             id,
         });
     }
+    // The receipt outlives a switch for clients waiting for Save. Only its
+    // sounding source can still be about to adopt the exported revision.
     if active(mixed.phase, mixed.device_owned)
-        && let Some(id) = mixed.save.as_ref().and_then(|s| s.saved_revision.clone())
+        && let Some(save) = &mixed.save
+        && mixed
+            .control
+            .as_ref()
+            .is_some_and(|control| control.session == save.source_session)
+        && let Some(id) = &save.saved_revision
     {
         refs.active.push(LibraryReference {
             kind: LibraryKind::Rig,
-            id,
+            id: id.clone(),
         });
     }
     if active(graph.phase, graph.device_owned) {
