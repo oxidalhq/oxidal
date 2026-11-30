@@ -25,10 +25,12 @@ export function queueArtwork(
   owned: boolean,
   key: string,
   signal: AbortSignal,
+  model = false,
 ) {
   const next = pending.then(async () => {
     if (signal.aborted) return;
-    await saveArtwork(id, owned, key, signal);
+    if (model) await saveArtwork(id, owned, key, signal, true);
+    else await saveArtwork(id, owned, key, signal);
   });
   pending = next.catch(() => {});
   return next;
