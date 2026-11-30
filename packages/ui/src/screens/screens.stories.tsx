@@ -118,6 +118,28 @@ export const RigPitch: StoryObj = {
   },
 };
 
+export const RigEditHistory: StoryObj = {
+  name: 'Rig · Undo and Redo a block adjustment',
+  render: RigPlaying.render,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Next preset: Echo lead' }),
+    );
+    await userEvent.click(
+      canvas.getByRole('button', { name: /^Pitch TONE3000/ }),
+    );
+    const mix = canvas.getByRole('slider', { name: 'Pitch Pitch mix' });
+    mix.focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect(mix).toHaveAttribute('aria-valuenow', '99');
+    await userEvent.click(canvas.getByRole('button', { name: 'Undo edit' }));
+    await expect(mix).toHaveAttribute('aria-valuenow', '100');
+    await userEvent.click(canvas.getByRole('button', { name: 'Redo edit' }));
+    await expect(mix).toHaveAttribute('aria-valuenow', '99');
+  },
+};
+
 export const RigDetailedStatus: StoryObj = {
   name: 'Rig · detailed status strip',
   render: () => (

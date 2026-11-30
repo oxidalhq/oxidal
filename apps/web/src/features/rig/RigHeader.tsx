@@ -17,6 +17,7 @@ import {
 import { Caption } from '@oxidal/design-system/components/text';
 import { useMedia } from '@oxidal/design-system/lib/use-media';
 import { BarSlotContext } from '@oxidal/design-system/patterns/dock-context';
+import { RigEditHistory } from '@oxidal/design-system/patterns/rig-edit-history';
 import { RigHeading } from '@oxidal/design-system/patterns/rig-heading';
 import { PerformButton } from '@oxidal/design-system/patterns/rig-top-bar';
 
@@ -46,15 +47,15 @@ import type { RigViewProps } from './useMixedRigSession';
  */
 export function RigHeader({ rig, vm }: RigViewProps) {
   const waiting = rigBusy(vm, rig);
-  const { redoTarget, setStepping, stepHistory, stepping, undoTarget } = rig;
+  const { setStepping, stepHistory, stepping } = rig;
   const drafts = vm.draftCount;
   const [discardOpening, setDiscardOpening] = useState<RigAudioState | null>(
     null,
   );
   // Scene updates belong to this version; Save or discard them first.
   const historyBlocked = waiting || !rig.connected || drafts > 0;
-  const canUndo = !!undoTarget && !historyBlocked;
-  const canRedo = !!redoTarget && !historyBlocked;
+  const canUndo = rig.canUndo && !historyBlocked;
+  const canRedo = rig.canRedo && !historyBlocked;
   const shortcut = useRef<(event: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     shortcut.current = (event) => {
@@ -167,30 +168,10 @@ export function RigHeader({ rig, vm }: RigViewProps) {
       >
         {/* With the floating capsule, Mute is in the capsule and Protect in its ☰ menu. */}
         {!inCapsule && <StageControls connected={connected} compact grouped />}
-        {(canUndo || canRedo) && (
-          <div role="group" aria-label="Edit history" className="flex">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Undo edit"
-              title={historyTitle('Undo', '⌘Z or Ctrl+Z')}
-              disabled={!canUndo}
-              onClick={() => void stepHistory(-1)}
-            >
-              <ArrowCounterClockwise aria-hidden="true" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Redo edit"
-              title={historyTitle('Redo', '⇧⌘Z or Ctrl+Shift+Z')}
-              disabled={!canRedo}
-              onClick={() => void stepHistory(1)}
-            >
-              <ArrowClockwise aria-hidden="true" />
-            </Button>
-          </div>
-        )}
+        <RigEditHistory
+          undo={canUndo ? () => void stepHistory(-1) : undefined}
+          redo={canRedo ? () => void stepHistory(1) : undefined}
+        />
         {/* Save is on the chain bar; Save a copy stays in More. */}
         {!inCapsule && performButton}
         <div role="group" aria-label="Rig tools" className="flex items-center">

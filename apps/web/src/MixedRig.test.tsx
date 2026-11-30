@@ -462,6 +462,58 @@ it('reports native engines separately from actual blocks and A2 quality', async 
   expect(screen.getByText('Oversampling · 8x')).toBeVisible();
 });
 
+it('undoes and redoes a native adjustment from the mixed rig header', async () => {
+  const state = setup();
+  const authoring = (undone: boolean) =>
+    [
+      {
+        node: 'amp',
+        status: {
+          can_undo: !undone,
+          can_redo: undone,
+          layout: { left: [], right: [], stereo: false },
+          settings: [],
+        },
+      },
+    ] as NonNullable<typeof state.control>['authoring'];
+  state.control!.authoring = authoring(false);
+  const undone = {
+    ...state,
+    revision: 3,
+    control: { ...state.control!, revision: 4, authoring: authoring(true) },
+  };
+  vi.mocked(rigAudioCommand).mockResolvedValueOnce(undone);
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo edit' }));
+  await waitFor(() =>
+    expect(rigAudioCommand).toHaveBeenCalledWith(state, {
+      kind: 'authoring',
+      command: {
+        session: 'audio',
+        expected_revision: 3,
+        node: 'amp',
+        action: { kind: 'undo' },
+      },
+    }),
+  );
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Redo edit' })).toBeEnabled(),
+  );
+  fireEvent.keyDown(window, { key: 'z', ctrlKey: true, shiftKey: true });
+  await waitFor(() =>
+    expect(rigAudioCommand).toHaveBeenCalledWith(undone, {
+      kind: 'authoring',
+      command: {
+        session: 'audio',
+        expected_revision: 4,
+        node: 'amp',
+        action: { kind: 'redo' },
+      },
+    }),
+  );
+  expect(playScenes).not.toHaveBeenCalled();
+});
+
 it('opens an insertion inside a mixed native chain without reordering it', async () => {
   const state = setup();
   const built = serialRig(

@@ -1080,6 +1080,17 @@ export function useMixedRigSession({
   }
   const undoTarget = historyTarget(history, revision, -1);
   const redoTarget = historyTarget(history, revision, 1);
+  const nativeRows = state?.control?.authoring;
+  const selectedNativeHistory =
+    selection?.revision === revision && selection?.node
+      ? nativeRows?.find((row) => row.node === selection.node)
+      : nativeRows?.length === 1
+        ? nativeRows[0]
+        : undefined;
+  const nativeHistory =
+    state?.phase === 'running' && !selectedNativeHistory?.status.gesture
+      ? selectedNativeHistory
+      : undefined;
   /**
    * Undo (-1) or Redo (1): republishes the earlier or later revision with the
    * playing one as its source, so it takes the playing one's place in the
@@ -1089,6 +1100,22 @@ export function useMixedRigSession({
    */
   function stepHistory(step: -1 | 1, confirmed = false) {
     const target = step < 0 ? undoTarget : redoTarget;
+    const control = state?.control;
+    if (
+      !confirmed &&
+      control &&
+      nativeHistory &&
+      (step < 0 ? nativeHistory.status.can_undo : nativeHistory.status.can_redo)
+    )
+      return command({
+        kind: 'authoring',
+        command: {
+          session: control.session,
+          expected_revision: control.revision,
+          node: nativeHistory.node,
+          action: { kind: step < 0 ? 'undo' : 'redo' },
+        },
+      });
     const opened = document?.revision === revision ? document : null;
     if (!target || !opened || editing) return;
     setStepping(null);
@@ -1623,8 +1650,8 @@ export function useMixedRigSession({
     setPerforming,
     unsaved,
     setUnsaved,
-    undoTarget,
-    redoTarget,
+    canUndo: !!undoTarget || !!nativeHistory?.status.can_undo,
+    canRedo: !!redoTarget || !!nativeHistory?.status.can_redo,
     stepHistory,
     stepping,
     setStepping,

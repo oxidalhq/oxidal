@@ -94,10 +94,12 @@ From **Library → New preset**, combine saved native tones with supported
 installed LV2 effects. Compatible saved tones can be split into linked amp and
 cab stages, with effects between them. See [mixed rig setup and limits](mixed-engine.md#separate-ampcab-authoring).
 
-In Rig, **Undo** and **Redo** (in the opened capsule and in **More**) step through the revisions saved
-while you edit this preset (Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z or Ctrl+Y; not while
-typing in a field). Each step asks first and replays the earlier revision, with
-its MIDI assignments. MIDI assignments removed with a block do not come back.
+In Rig, **Undo** and **Redo** work from the header and **More**. Use Cmd/Ctrl+Z,
+Shift+Cmd/Ctrl+Z or Ctrl+Y while the Rig has focus. For a TONE3000 chain, they
+step through confirmed edits in its running engine. That history follows the
+first edit into the unsaved Oxidal preset. Chain routing steps replay the
+earlier or later revision and ask before discarding live adjustments. MIDI
+assignments removed with a block stay removed when you undo.
 Editing a preset that is not yours (an Oxidal sound or a TONE3000 chain) plays
 each change at once but keeps it as an unsaved working copy, hidden from the
 Library and the set list; **Save a copy…** keeps it under a name you choose and

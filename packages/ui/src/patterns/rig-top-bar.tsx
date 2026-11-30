@@ -335,6 +335,7 @@ export function PresetRow({
   onProtect,
   onStopAudio,
   onDiscard,
+  editHistory,
   variant = 'row',
   size,
   controlSize = 'sm',
@@ -363,6 +364,7 @@ export function PresetRow({
   onStopAudio: () => void;
   /** Throw away edits that are not saved; leave out when there are none. */
   onDiscard?: () => void;
+  editHistory?: ReactNode;
   /**
    * `row`: a slim bar with a rule under it. `float`: over the top of the
    * chain map, the name large in the display face with `subtitle` under it;
@@ -551,6 +553,7 @@ export function PresetRow({
 
       <span className="min-w-1 flex-1" />
 
+      {editHistory}
       {!float && !bare && (
         <Button
           variant="ghost"
