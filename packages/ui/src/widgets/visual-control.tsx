@@ -95,7 +95,10 @@ function fromUnit(control: BlockControl, unit: number, log?: boolean) {
   const step = control.step ?? 0.1;
   return Math.min(
     control.max,
-    Math.max(control.min, Math.round(raw / step) * step),
+    Math.max(
+      control.min,
+      control.min + Math.round((raw - control.min) / step) * step,
+    ),
   );
 }
 

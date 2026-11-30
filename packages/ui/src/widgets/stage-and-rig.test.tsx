@@ -246,6 +246,31 @@ it('plots normalized capture controls at their actual positions and follows read
   expect(onControl).toHaveBeenCalledTimes(2);
 });
 
+it('keeps graph adjustments aligned with a control range whose minimum is offset', () => {
+  const onControl = vi.fn();
+  render(
+    <VisualControl
+      kind="amp"
+      controls={[
+        {
+          id: 'gain',
+          label: 'Gain',
+          value: 0.7,
+          min: 0.3,
+          max: 4.3,
+          step: 0.2,
+        },
+      ]}
+      onControl={onControl}
+    />,
+  );
+  fireEvent.keyDown(screen.getByRole('slider', { name: 'Gain' }), {
+    key: 'ArrowUp',
+  });
+  expect(onControl).toHaveBeenCalledWith('gain', expect.any(Number));
+  expect(onControl.mock.calls[0]![1]).toBeCloseTo(0.9);
+});
+
 it('keeps a modulation preview within its graph at real percentage ranges', () => {
   const controls = [
     { id: 'rate', label: 'Rate', value: 2, min: 0.05, max: 12 },

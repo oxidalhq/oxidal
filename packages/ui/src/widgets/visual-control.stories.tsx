@@ -101,3 +101,35 @@ export const CaptureControls: StoryObj = {
     ).toHaveAttribute('aria-valuenow', '0.75');
   },
 };
+
+/** A control whose range does not begin on a step boundary. */
+export const OffsetRange: StoryObj = {
+  render: function Render() {
+    const [gain, setGain] = useState(0.7);
+    return (
+      <div className="grid h-64 gap-3 p-4">
+        <VisualControl
+          kind="amp"
+          controls={[
+            {
+              id: 'gain',
+              label: 'Gain',
+              value: gain,
+              min: 0.3,
+              max: 4.3,
+              step: 0.2,
+            },
+          ]}
+          onControl={(_, value) => setGain(value)}
+        />
+        <p role="status">Gain {gain.toFixed(1)}</p>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    canvas.getByRole('slider', { name: 'Gain' }).focus();
+    await userEvent.keyboard('{ArrowUp}');
+    await expect(canvas.getByRole('status')).toHaveTextContent('Gain 0.9');
+  },
+};
