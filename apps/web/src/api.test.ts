@@ -1,8 +1,67 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { deviceCertificate, deviceNetwork, parseSnapshot } from './api';
+import {
+  deviceCertificate,
+  deviceNetwork,
+  parseSnapshot,
+  publishRig,
+} from './api';
 
 afterEach(() => vi.unstubAllGlobals());
+
+it('retries the identical rig publication after a busy Library read', async () => {
+  const document = {
+    revision: 'a'.repeat(64),
+    manifest: {
+      format: 'oxidal.preset',
+      formatVersion: 1,
+      id: '11111111-1111-4111-8111-111111111111',
+      name: 'Amp',
+      extensions: {},
+      requiredExtensions: [],
+      resources: [],
+      tone3000: { instances: [] },
+    },
+  };
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json(
+        {
+          code: 'busy',
+          error: 'Preset library operation already in progress',
+        },
+        { status: 409 },
+      ),
+    )
+    .mockResolvedValueOnce(Response.json(document));
+  vi.stubGlobal('fetch', fetcher);
+  await expect(
+    publishRig({
+      manifest_json: JSON.stringify(document.manifest),
+      resources: {},
+    }),
+  ).resolves.toEqual(document);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(fetcher.mock.calls[0]).toEqual(fetcher.mock.calls[1]);
+});
+
+it('does not retry a conflicting rig save', async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce(
+    Response.json(
+      {
+        code: 'revision_conflict',
+        error: 'This preset was saved again from another screen.',
+      },
+      { status: 409 },
+    ),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  await expect(
+    publishRig({ manifest_json: '{}', resources: {} }),
+  ).rejects.toThrow('This preset was saved again from another screen.');
+  expect(fetcher).toHaveBeenCalledOnce();
+});
 
 const certificate = {
   schema_version: 1,

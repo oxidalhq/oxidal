@@ -891,16 +891,37 @@ export async function publishRig(
   request: Contract['rig_publish'],
   signal?: AbortSignal,
 ): Promise<RigDocument> {
-  const body = await presetResponse(
-    await fetch('/api/v1/presets/rigs', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
-      signal,
-    }),
-  );
-  if (!rigDocumentValidator(body)) throw new Error('Incompatible saved rig');
-  return body;
+  const body = JSON.stringify(request);
+  const retryAfter = [250, 500, 1000];
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const result = await presetResponse(
+        await fetch('/api/v1/presets/rigs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+          signal,
+        }),
+      );
+      if (!rigDocumentValidator(result))
+        throw new Error('Incompatible saved rig');
+      return result;
+    } catch (cause) {
+      const wait = retryAfter[attempt];
+      // This reply precedes publication. Retry the same request after the read
+      // releases the Library, without retrying conflicts or unknown outcomes.
+      if (
+        wait === undefined ||
+        !(cause instanceof DeviceError) ||
+        cause.status !== 409 ||
+        cause.code !== 'busy' ||
+        cause.message !== 'Preset library operation already in progress'
+      )
+        throw cause;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      signal?.throwIfAborted();
+    }
+  }
 }
 
 export async function publishCaptureRig(
