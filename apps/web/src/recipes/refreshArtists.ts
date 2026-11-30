@@ -278,26 +278,22 @@ export const refreshArtistRecipes: FactoryRecipe[] = [
     genres: ['Modern metal', 'Thrash'],
     era: 'Modern',
     description:
-      'A tight, wide fifty-watt high-gain head with a six-band equaliser and an overdrive in front, a boost for leads and a short delay and reverb after it. Fast, controlled palm-muted rhythm and clear, driving leads.',
+      'A tight fifty-watt high-gain stack with bass trimmed before an overdrive, plus a short delay and reverb for leads. Fast palm-muted rhythm and clear, driving leads.',
     inspiration:
       'Modern metalcore and thrash guitar: an equaliser and an overdrive pushing a tight high-gain head, with a boost for leads and a small delay and reverb after it.',
     performance:
-      'Rhythm is the equaliser and overdrive into the head, for tight palm-muted riffs. Lead adds the level lift and the delay. Open drops the overdrive for chords that ring. Hall opens the reverb behind the open chords.',
-    before: [preEq(2, 3)],
+      'Rhythm trims bass before the overdrive for tight palm-muted riffs. Lead adds a level lift and delay. Open drops the overdrive for ringing chords. Hall adds reverb behind the open chords.',
+    before: [preEq(-3, 0)],
     voices: [
       voice('Rhythm', nam('drive-ts9'), nam('5150-iii-50')),
       voice('Open', nam('5150-iii-50')),
     ],
-    after: [
-      nam('ir-mesa-st'),
-      echo(ECHO.digital, 340, 20, 0),
-      verb(BLOOM.room, 1.2, 8),
-    ],
+    after: [echo(ECHO.digital, 340, 20, 0), verb(BLOOM.room, 1.2, 8)],
     scenes: blends(
-      ['Rhythm', [1, 0], 1.2],
-      ['Lead', [1, 0], LEAD, { echo: { mix: 16 } }],
-      ['Open', [0, 1], 1.2],
-      ['Hall', [0, 1], 1.2, { verb: { mix: 20 } }],
+      ['Rhythm', [1, 0], 0.37],
+      ['Lead', [1, 0], 0.37 * LEAD, { echo: { mix: 16 } }],
+      ['Open', [0, 1], 0.37],
+      ['Hall', [0, 1], 0.37, { verb: { mix: 20 } }],
     ),
   }),
 ];

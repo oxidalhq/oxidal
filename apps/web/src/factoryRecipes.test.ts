@@ -342,12 +342,10 @@ const everyRole = Object.fromEntries(
   ]),
 );
 
-it('lets scenes set effect controls the engine admits, on blocks that exist', () => {
+it('builds every factory preset and verifies the effect controls its scenes set', () => {
   let recipesWithSettings = 0;
   for (const recipe of allFactoryRecipes) {
     expect(sceneControlProblems(recipe, plugins), recipe.id).toEqual([]);
-    if (!recipe.scenes.some((scene) => scene.controls)) continue;
-    recipesWithSettings += 1;
     const m = JSON.parse(
       buildFactoryRecipe(
         recipe,
@@ -358,7 +356,10 @@ it('lets scenes set effect controls the engine admits, on blocks that exist', ()
         defaults,
       ).manifest_json,
     );
-    expect(validate(m), JSON.stringify(validate.errors)).toBe(true);
+    const valid = validate(m);
+    expect(valid, `${recipe.id} ${JSON.stringify(validate.errors)}`).toBe(true);
+    if (!recipe.scenes.some((scene) => scene.controls)) continue;
+    recipesWithSettings += 1;
     type Control = { node: string; symbol: string; value: number };
     const scenes: { controls: Control[] }[] =
       m.extensions[scenesKey(m)!].scenes;
@@ -447,6 +448,63 @@ it('opens Heavy Quadrant on the boosted path and preserves its scene IDs', () =>
   expect(() => build({ ...recipe, openingScene: 'Missing scene' })).toThrow(
     'choose an opening scene from the recipe',
   );
+});
+
+it('uses the intended clean and drive models instead of the first model in a pack', () => {
+  expect(primaryCapture('blackface-clean')).toEqual({
+    tone: 19,
+    model: 379727,
+  });
+  expect(primaryCapture('studio-clean')).toEqual({
+    tone: 104093,
+    model: 858617,
+  });
+  expect(primaryCapture('match-brave')).toEqual({ tone: 80592, model: 694257 });
+  expect(primaryCapture('5150-early')).toEqual({ tone: 2282, model: 419339 });
+  expect(primaryCapture('stealth-5150-rig')).toEqual({
+    tone: 84864,
+    model: 721061,
+  });
+  expect(primaryCapture('uberschall')).toEqual({ tone: 79751, model: 694991 });
+  expect(primaryCapture('rectifier-2025')).toEqual({
+    tone: 45026,
+    model: 382707,
+  });
+});
+
+it('keeps one cabinet on the captured-stack rigs and gives the rhythm scenes distinct low cuts', () => {
+  const recipe = (id: string) =>
+    allFactoryRecipes.find((item) => item.id === id)!;
+  for (const id of ['MT-08', 'MT-19', 'LAB-09', 'AR-10']) {
+    expect(
+      factoryRoles(recipe(id)).some(
+        (role) => factoryVoices[role].kind === 'ir',
+      ),
+      id,
+    ).toBe(false);
+  }
+  const cut = (id: string, name: string) =>
+    recipe(id).scenes.find((scene) => scene.name === name)!.controls!.cut!
+      .freq!;
+  expect(cut('MT-08', 'Thrash')).toBeGreaterThan(cut('MT-08', 'Chug'));
+  expect(cut('MT-08', 'Chug')).toBeGreaterThan(cut('MT-08', 'Break'));
+  expect(cut('MT-19', 'Verse')).toBeGreaterThan(cut('MT-19', 'Breakdown'));
+});
+
+it('tames the driven groove stack after the capture and keeps the clean path intact', () => {
+  const groove = allFactoryRecipes.find((recipe) => recipe.id === 'MT-06')!;
+  const grind = allFactoryRecipes.find((recipe) => recipe.id === 'MT-07')!;
+  const trimmed = [
+    { native: 'cutting-nineties' },
+    { plugin: 'Invada Low Pass Filter (stereo)', controls: { freq: 6800 } },
+  ];
+  expect(primaryCapture('cutting-nineties')).toEqual({
+    tone: 49185,
+    model: 383325,
+  });
+  expect(groove.voices[0]?.effects).toEqual([{ native: 'twin-clean' }]);
+  expect(groove.voices[1]?.effects).toEqual(trimmed);
+  expect(grind.voices[0]?.effects.slice(0, 2)).toEqual(trimmed);
 });
 
 it('rejects scene controls the engine would refuse', () => {

@@ -42,7 +42,7 @@ const voiceData = {
   clean: {
     character: 'Open, bell-like American combo clean',
     gain: 'clean',
-    captures: [{ tone: 65227, model: 385845 }],
+    captures: [{ tone: 19, model: 379727 }],
   },
   crunch: {
     character: 'Raw, dynamic fifty-watt stack crunch',
@@ -64,12 +64,12 @@ const voiceData = {
     tiers: ['a2-lite', 'a2-full'],
     character: 'Open, bell-like American combo clean',
     gain: 'clean',
-    captures: [{ tone: 65227, model: 385845 }],
+    captures: [{ tone: 19, model: 379727 }],
   },
   'studio-clean': {
     character: 'Bright, tight modern clean with headroom',
     gain: 'clean',
-    captures: [{ tone: 62659, model: 576000 }],
+    captures: [{ tone: 104093, model: 858617 }],
   },
   'chime-clean': {
     character: 'Glassy clean with a firm low end',
@@ -191,7 +191,7 @@ const voiceData = {
     character: 'Shimmering class-A-style combo for pop and ambient',
     gain: 'clean',
     tiers: ['a2-lite', 'a2-full'],
-    captures: [{ tone: 80592 }],
+    captures: [{ tone: 80592, model: 694257 }],
   },
   'super-reverb-77': {
     character: 'Open four-by-ten clean that takes a pedal well',
@@ -215,7 +215,7 @@ const voiceData = {
     character: 'Thick, vocal combo crunch',
     gain: 'crunch',
     tiers: ['a2-lite', 'a2-full'],
-    captures: [{ tone: 77706 }],
+    captures: [{ tone: 77706, model: 677999 }],
   },
   'dumble-ods': {
     form: 'head',
@@ -240,20 +240,20 @@ const voiceData = {
     character: 'Aggressive, saturated high-gain rig with its own cabinet',
     gain: 'high',
     tiers: ['a2-lite', 'a2-full'],
-    captures: [{ tone: 32868 }],
+    captures: [{ tone: 32868, model: 418392 }],
   },
   'stealth-5150-rig': {
-    character: 'Three channels of modern metal in one rig',
+    character: 'Saturated red-channel sound for modern metal rhythm',
     gain: 'modern',
     tiers: ['a2-lite', 'a2-full'],
-    captures: [{ tone: 84864 }],
+    captures: [{ tone: 84864, model: 721061 }],
   },
   'rectifier-2025': {
     form: 'head',
     character: 'Scooped wall-of-sound head that needs a cabinet IR',
     gain: 'high',
     tiers: ['a2-lite', 'a2-full'],
-    captures: [{ tone: 45026 }],
+    captures: [{ tone: 45026, model: 382707 }],
   },
   'badlander-head': {
     form: 'head',
@@ -692,20 +692,20 @@ const voiceData = {
     character: 'Raw, mid-forward high gain from the early 1990s',
     gain: 'high',
     tiers: ['a2-lite', 'a2-full'],
-    captures: [{ tone: 2282 }],
+    captures: [{ tone: 2282, model: 419339 }],
   },
   '6505-tight': {
     form: 'head',
     character: 'Tight, articulate high gain with a very controlled low end',
     gain: 'high',
     tiers: ['a2-lite', 'a2-full'],
-    captures: [{ tone: 2014 }],
+    captures: [{ tone: 2014, model: 419788 }],
   },
   '5150-iii-50': {
-    character: 'Modern fifty-watt high-gain head: tight, brutal and wide',
+    character: 'Modern fifty-watt high-gain rig with a close-miked cabinet',
     gain: 'high',
     tiers: ['a2-lite', 'a2-full'],
-    captures: [{ tone: 107382 }],
+    captures: [{ tone: 107382, model: 879336 }],
   },
   '5150-iii-100': {
     character: 'Modern one-hundred-watt head with a big, clean low end',
@@ -729,10 +729,10 @@ const voiceData = {
     captures: [{ tone: 70977 }],
   },
   'dual-rec-g': {
-    character: 'Scooped, huge, saturated high gain with a thick low end',
+    character: 'Scooped, saturated high-gain stack with a close-miked cabinet',
     gain: 'high',
     tiers: ['a2-lite', 'a2-full'],
-    captures: [{ tone: 79103 }],
+    captures: [{ tone: 79103, model: 686161 }],
   },
   'dual-rec-rig': {
     character: 'Full rig with a modern, scooped voicing',
@@ -791,7 +791,7 @@ const voiceData = {
     character: 'Massive, saturated, subsonic wall for low tunings',
     gain: 'modern',
     tiers: ['a2-lite', 'a2-full'],
-    captures: [{ tone: 79751 }],
+    captures: [{ tone: 79751, model: 694991 }],
   },
   'uberschall-ultra': {
     character: 'Ultra-high-gain version: dense, cutting and huge',
@@ -844,7 +844,7 @@ const voiceData = {
     character: 'Cutting, scooped, sharp-edged 1990s metal rhythm',
     gain: 'high',
     tiers: ['a2-lite', 'a2-full'],
-    captures: [{ tone: 49185 }],
+    captures: [{ tone: 49185, model: 383325 }],
   },
   'doom-obliterator': {
     character: 'Obliterating, sub-heavy doom distortion box',

@@ -1,4 +1,4 @@
-import { type FactoryRecipe, nam, voice } from '../factoryRecipes.ts';
+import { type FactoryRecipe, fx, nam, voice } from '../factoryRecipes.ts';
 import {
   blends,
   BLOOM,
@@ -19,6 +19,9 @@ import {
   verb,
   wah,
 } from './refreshKit.ts';
+
+// Keep the upper-mid bite of this capture and roll off its fizzy top end.
+const grooveHighCut = () => highCut(6800);
 
 /**
  * Refreshed collection: thrash, groove, modern and progressive metal, nu and
@@ -149,14 +152,14 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
     genres: ['Modern metal', 'Progressive'],
     era: '2000s',
     description:
-      'A very tight, low-tuned rhythm tone from an extreme-metal head and cabinet, with a low cut you move by scene from open to very tight. Built around the head documented for this style.',
+      'A tight low-tuned rhythm sound with a scene-specific low cut before the amp and a gentle bass trim after the cabinet.',
     inspiration:
       'Hyper-tight, low-tuned, polyrhythmic metal from the 2000s: palm-muted chugs that stop on a pin, from a heavy extreme-metal head.',
     performance:
       'Open lets the low end through. Tight raises the low cut. Chop raises it further for staccato riffs, and Lead lifts the level with a mid low cut for a flat, cutting solo.',
     before: [lowCutScene(40)],
-    voices: [voice('Head', nam('randall-satan'))],
-    after: [verb(BLOOM.room, 0.8, 6)],
+    voices: [voice('Stack', nam('randall-satan'))],
+    after: [fx('ZamEQ2', { boostl: -3, fl: 140 }), verb(BLOOM.room, 0.8, 6)],
     scenes: sends(
       1.25,
       ['Open', 0.85, { cut: { freq: 40 } }],
@@ -180,7 +183,7 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
     before: [wah(50, 55, 75, 0), preEq(3, 3)],
     voices: [
       voice('Clean', nam('twin-clean')),
-      voice('Groove', nam('cutting-nineties')),
+      voice('Groove', nam('cutting-nineties'), grooveHighCut()),
     ],
     after: [
       motion(MOTION.chorus, 0.5, 45, 0),
@@ -206,12 +209,12 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
     era: '90s',
     tier: 'full',
     description:
-      'The sharp, scooped groove-metal amp on its own, with nothing but a small room. Plain rig for heavy, bluesy groove riffs.',
+      'A sharp, scooped groove-metal stack with its top end smoothed and a small room. Plain rig for heavy, bluesy riffs.',
     inspiration:
       'Sharp, scooped, bluesy groove-metal rhythm of the early 1990s, with a hard pick attack.',
     performance:
       'Pick near the bridge and let the open strings ring between chords. The amp does the work; keep the guitar tone up for bite.',
-    chain: [nam('cutting-nineties'), verb(BLOOM.room, 0.9, 6)],
+    chain: [nam('cutting-nineties'), grooveHighCut(), verb(BLOOM.room, 0.9, 6)],
   }),
   sceneRig({
     id: 'MT-08',
@@ -219,26 +222,20 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
     genres: ['Thrash', 'Modern metal'],
     era: '90s',
     description:
-      'A saturated, scooped head through a separate hard impulse with an overdrive boost in front, for chunky 1990s groove and thrash riffs. Follows the head-plus-boost combination documented for this style.',
+      'A saturated, scooped stack with a close-miked cabinet and an overdrive boost in front, for chunky 1990s groove and thrash riffs.',
     inspiration:
       'Tight, chunky groove and thrash metal from the 1990s, with percussive low strings: a saturated head with a tube-screamer-style boost keeping the low end tight.',
     performance:
-      'Chug is the tight, percussive rhythm. Thrash is the tighter, faster setting. Lead adds the level lift and a short echo, and Break backs the boost off for a heavier, looser part.',
-    voices: [
-      voice(
-        'Boosted',
-        nam('drive-ts9'),
-        nam('dual-rec-g'),
-        nam('ir-recto-heavy'),
-      ),
-    ],
+      'Chug trims the low end for percussive rhythm. Thrash cuts more bass for faster riffs. Lead adds a short echo and a level lift. Break lets more bass into the overdrive for a heavier, looser part.',
+    before: [lowCutScene(72)],
+    voices: [voice('Boosted', nam('drive-ts9'), nam('dual-rec-g'))],
     after: [echo(ECHO.digital, 360, 22, 0), verb(BLOOM.room, 0.9, 6)],
     scenes: sends(
-      1.25,
-      ['Chug', 0.9],
-      ['Thrash', 1],
-      ['Lead', 1, { echo: { mix: 16 } }, LEAD],
-      ['Break', 0.6],
+      0.34,
+      ['Chug', 0.9, { cut: { freq: 72 } }],
+      ['Thrash', 1, { cut: { freq: 100 } }],
+      ['Lead', 1, { cut: { freq: 80 }, echo: { mix: 16 } }, LEAD],
+      ['Break', 0.6, { cut: { freq: 45 } }],
     ),
   }),
   sceneRig({
@@ -475,21 +472,21 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
     genres: ['Modern metal', 'Death metal'],
     era: '2000s',
     description:
-      'A scooped, huge head through a separate heavy impulse for metalcore riffs and breakdowns, with a clean section for the singing part.',
+      'A scooped high-gain stack with a close-miked cabinet for metalcore riffs and breakdowns, with a clean section for the singing part.',
     inspiration:
       'Heavy, scooped metalcore of the 2000s: a tight verse riff, a huge breakdown and a clean, singing chorus.',
     performance:
       'Verse is the tight, scooped riff. Breakdown opens the low end for slow, heavy chords. Sing is the clean amp with a chorus for the melodic chorus, and Lead lifts the level.',
     voices: [
       voice('Clean', nam('matchless-clean')),
-      voice('Heavy', nam('dual-rec-g'), nam('ir-recto-heavy')),
+      voice('Heavy', nam('dual-rec-g'), lowCutScene(78)),
     ],
     after: [motion(MOTION.chorus, 0.5, 40, 0), verb(BLOOM.room, 1, 8)],
     scenes: blends(
-      ['Verse', [0, 0.85], 1.3],
-      ['Breakdown', [0, 1], 1.1],
+      ['Verse', [0, 0.85], 0.35, { cut: { freq: 78 } }],
+      ['Breakdown', [0, 1], 0.3, { cut: { freq: 50 } }],
       ['Sing', [1, 0], 1.3, { motion: { mix: 50 } }],
-      ['Lead', [0, 1], 1.12, { verb: { mix: 14 } }],
+      ['Lead', [0, 1], 0.3, { cut: { freq: 65 }, verb: { mix: 14 } }],
     ),
   }),
   sceneRig({

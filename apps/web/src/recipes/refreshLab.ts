@@ -249,7 +249,7 @@ export const refreshLabRecipes: FactoryRecipe[] = [
     techniques: ['Lab'],
     categories: ['Lab', 'Scenes'],
     description:
-      'One scooped, saturated amp head and a separate cabinet impulse, with a different boost pedal in front in each scene and a dry scene to compare. Hear what each boost does to the same amp, the way a boost shootout is done.',
+      'One scooped, saturated amp-and-cabinet capture, with a different boost pedal in front in each scene and a dry scene to compare. Hear what each boost does to the same rig.',
     inspiration:
       'A comparison bench for boost pedals into a saturated, scooped head, from a plain tube-screamer-style boost to a tight, modified one and a dense distortion.',
     performance:
@@ -260,8 +260,8 @@ export const refreshLabRecipes: FactoryRecipe[] = [
       voice('Tight', nam('drive-fortin')),
       voice('Dense', nam('drive-bondi')),
     ],
-    after: [nam('dual-rec-g'), nam('ir-recto-heavy')],
-    scenes: oneEach(['Dry', 'Classic', 'Tight', 'Dense'], 1.15),
+    after: [nam('dual-rec-g')],
+    scenes: oneEach(['Dry', 'Classic', 'Tight', 'Dense'], 0.31),
   }),
 ];
 
