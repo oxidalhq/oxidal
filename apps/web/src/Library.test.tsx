@@ -28,6 +28,8 @@ vi.mock('./api', () => ({
   presetLibrary: vi.fn(async () => []),
   presetArtwork: vi.fn(async () => []),
   saveArtwork: vi.fn(async () => {}),
+  artworkPath: (id: string, _owned: boolean, key: string) =>
+    `/api/v1/presets/${id}/artwork/${key}`,
   playbackState: vi.fn(() => new Promise(() => {})),
   presetDetails: vi.fn(async () => ({ revision: 'r', entries: [] })),
   libraryCatalog: vi.fn(async () => ({
@@ -58,6 +60,10 @@ it('finds imported presets by capture gear and keeps available pictures', async 
     { sha256: 'a', name: 'First', blocks: 1 },
     { sha256: 'b', name: 'Second', blocks: 1 },
   ] as never);
+  const cached = new Set<string>();
+  vi.mocked(saveArtwork).mockImplementation(async (_id, _owned, key) => {
+    cached.add(key);
+  });
   vi.mocked(presetArtwork).mockImplementation(
     async (id) =>
       [
@@ -66,13 +72,13 @@ it('finds imported presets by capture gear and keeps available pictures', async 
           title: id === 'a' ? 'Bright amp' : 'Delay',
           gear: id === 'a' ? 'amp' : 'pedal',
           key: id,
-          cached: false,
+          cached: cached.has(id),
           creator: id === 'a' ? 'Maker' : null,
         },
       ] as never,
   );
   const user = userEvent.setup();
-  render(<Library connected onOpenRig={() => {}} />);
+  const { container } = render(<Library connected onOpenRig={() => {}} />);
   fireEvent.click(
     await screen.findByRole('radio', { name: /^Imported presets/ }),
   );
@@ -88,6 +94,11 @@ it('finds imported presets by capture gear and keeps available pictures', async 
       'a',
       expect.any(AbortSignal),
     ),
+  );
+  await waitFor(() =>
+    expect(
+      container.querySelector('img[src="/api/v1/presets/a/artwork/a"]'),
+    ).toBeInTheDocument(),
   );
 });
 

@@ -191,6 +191,34 @@ export const RigDetailedStatus: StoryObj = {
   ),
 };
 
+export const RigImportedGear: StoryObj = {
+  name: 'Rig · filter imported presets by gear',
+  render: () => (
+    <RigScreen>
+      <Rig
+        chainView="map"
+        className="min-h-0 flex-1"
+        presetChooserOpen
+        importedPresets
+      />
+    </RigScreen>
+  ),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const chooser = within(
+      page.getByRole('dialog', { name: 'Choose a preset' }),
+    );
+    await userEvent.click(chooser.getByRole('combobox', { name: 'Gear' }));
+    await userEvent.click(await page.findByRole('option', { name: 'Cabinet' }));
+    await expect(
+      chooser.getByRole('button', { name: 'Marshall 4×12', exact: true }),
+    ).toBeVisible();
+    await expect(
+      chooser.queryByRole('button', { name: 'Bogner Fullstack', exact: true }),
+    ).toBeNull();
+  },
+};
+
 export const RigPresetChooser: StoryObj = {
   name: 'Rig · preset chooser · long list',
   render: () => (

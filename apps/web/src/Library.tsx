@@ -1,5 +1,5 @@
 import { Play, Plus, UploadSimple } from '@phosphor-icons/react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import {
@@ -18,13 +18,12 @@ import { Caption } from '@oxidal/design-system/components/text';
 import { cn } from '@oxidal/design-system/lib/cn';
 import { useRemembered } from '@oxidal/design-system/lib/use-remembered';
 import { LIBRARY_SECTIONS } from '@oxidal/design-system/patterns/library-sections';
+import { PresetGearFilter } from '@oxidal/design-system/patterns/preset-gear-filter';
 import { SettingNotice } from '@oxidal/design-system/patterns/settings-page';
 import { Workspace } from '@oxidal/design-system/patterns/workspace';
 import { ArtworkMosaic } from '@oxidal/design-system/widgets/artwork-mosaic';
 
 import {
-  artworkPath,
-  type AssetArtwork,
   type AudioState,
   importPreset,
   libraryCatalog,
@@ -35,12 +34,10 @@ import {
   presetLibrary,
   type VersionSelection,
 } from './api';
-import { ArtworkDeck } from './AssetArtwork';
 import { BackingTracks } from './components/media/BackingTracks';
 import { DiReamps } from './components/media/DiReamps';
 import { StemSongs } from './components/media/StemSongs';
 import type { RowAction } from './components/RowMenu';
-import { queueArtwork, readArtwork } from './features/library/artworkQueue';
 import { CreatedPreset } from './features/library/CreatedPreset';
 import { LibrarySearch } from './features/library/LibrarySearch';
 import { MineDialogs, type MineTarget } from './features/library/MineDialogs';
@@ -51,9 +48,15 @@ import { PresetRow } from './features/library/PresetRow';
 import { duplicatePreset } from './features/library/setList';
 import { Songbook } from './features/library/Songbook';
 import { Tone3000Browser } from './features/library/Tone3000Browser';
+import {
+  artworkPresetKey,
+  cachedPresetPictures,
+  matchesArtworkSource,
+  presetGearOptions,
+  usePresetArtwork,
+} from './features/library/usePresetArtwork';
 import { GraphAuthor } from './GraphAuthor';
 import { friendlyError } from './lib/friendlyError';
-import { gearLabel } from './lib/gearLabel';
 import { setReturnTarget } from './lib/sessionState';
 import { useSessionState } from './lib/sessionState';
 import { LibraryManagement } from './LibraryManagement';
@@ -182,59 +185,15 @@ export function Library({
     'oxidal.library.tone3000.tab',
     'browse',
   );
-  const [originalArt, setOriginalArt] = useState<
-    Record<string, AssetArtwork[]>
-  >({});
   const [gear, setGear] = useSessionState('library-tone3000-gear', '');
-  // Read the file's sources and keep its pictures for offline browsing.
-  useEffect(() => {
-    if (section !== 'tone3000' || toneTab !== 'imported') return;
-    const controller = new AbortController();
-    void (async () => {
-      const sources: { id: string; items: AssetArtwork[] }[] = [];
-      let next = 0;
-      const read = async () => {
-        while (!controller.signal.aborted && next < presets.length) {
-          const id = presets[next++]!.sha256;
-          try {
-            const items = await readArtwork(id, false, controller.signal);
-            if (controller.signal.aborted) return;
-            sources.push({ id, items });
-            setOriginalArt((old) => ({ ...old, [id]: items }));
-          } catch {
-            // Source metadata can be retried when the tab opens again.
-          }
-        }
-      };
-      await Promise.all(
-        Array.from({ length: Math.min(4, presets.length) }, read),
-      );
-      for (const { id, items } of sources) {
-        if (controller.signal.aborted) return;
-        try {
-          let downloaded = false;
-          for (const item of items) {
-            if (!item.key || item.cached) continue;
-            try {
-              await queueArtwork(id, false, item.key, controller.signal);
-              downloaded = true;
-            } catch {
-              // Another source can still have an available picture.
-            }
-            if (controller.signal.aborted) return;
-          }
-          if (downloaded) {
-            const updated = await readArtwork(id, false, controller.signal);
-            if (!controller.signal.aborted)
-              setOriginalArt((old) => ({ ...old, [id]: updated }));
-          }
-        } catch {
-          // Source metadata is optional and can be retried when the tab opens again.
-        }
-      }
-    })();
-    return () => controller.abort();
-  }, [section, toneTab, presets]);
+  const imported = useMemo(
+    () => presets.map(({ sha256: id }) => ({ id, owned: false })),
+    [presets],
+  );
+  const originalArt = usePresetArtwork(
+    imported,
+    section === 'tone3000' && toneTab === 'imported',
+  );
   const [busy, setBusy] = useState(true);
   const [importMessage, setImportMessage] = useState('');
   const [importError, setImportError] = useState('');
@@ -417,10 +376,12 @@ export function Library({
       playing.configured.owned === isOwned;
     const inSetList = setList?.badge(id);
     // An imported original's own blocks: their gear and model names.
-    const art = !isOwned ? originalArt[id] : undefined;
+    const preset = { id, owned: isOwned };
+    const art = originalArt[artworkPresetKey(preset)] ?? [];
     return (
       <PresetRow
-        chain={art?.map((block) => {
+        artwork={cachedPresetPictures(preset, art)[0]?.src}
+        chain={art.map((block) => {
           const kind = blockKind(block.gear, block.title);
           return { kind: kind === 'other' ? 'lv2' : kind, label: block.title };
         })}
@@ -443,12 +404,6 @@ export function Library({
                 setPreview({ kind: isOwned ? 'owned' : 'original', id, name })
         }
         actions={toneActions(id, name, isOwned, download, setList)}
-        // Artwork is a view of the TONE3000 tab (shipped and imported
-        // presets); Mine and the set list stay plain lists.
-        extra={
-          showArtwork &&
-          section === 'tone3000' && <ArtworkDeck id={id} owned={isOwned} />
-        }
       />
     );
   }
@@ -507,31 +462,22 @@ export function Library({
       if (request === generation.current) setBusy(false);
     }
   }
-  const gearOptions = [
-    ...new Set(
-      Object.values(originalArt).flatMap((items) =>
-        items.map((item) => item.gear).filter(Boolean),
-      ),
-    ),
-  ].sort((a, b) => gearLabel(a).localeCompare(gearLabel(b)));
-  const activeGear = gearOptions.includes(gear) ? gear : '';
+  const gearOptions = presetGearOptions(
+    imported.map((preset) => originalArt[artworkPresetKey(preset)] ?? []),
+  );
+  const activeGear = gearOptions.some(({ value }) => value === gear)
+    ? gear
+    : '';
   const originalsShown = presets.filter((p) => {
-    const sources = originalArt[p.sha256] ?? [];
+    const sources =
+      originalArt[artworkPresetKey({ id: p.sha256, owned: false })] ?? [];
     const matchesText = detailsMatch(
       p.name,
       details[`original:${p.sha256}`],
       toneQuery,
       category,
     );
-    const matchesSource =
-      !toneQuery.trim() ||
-      sources.some((source) =>
-        [source.title, source.creator, gearLabel(source.gear)].some((value) =>
-          value
-            ?.toLocaleLowerCase()
-            .includes(toneQuery.trim().toLocaleLowerCase()),
-        ),
-      );
+    const matchesSource = matchesArtworkSource(sources, toneQuery);
     return (
       (matchesText ||
         (matchesSource &&
@@ -863,30 +809,11 @@ export function Library({
                   'Find a TONE3000 preset…',
                   <>
                     {categorySelect}
-                    {gearOptions.length > 0 && (
-                      <Select
-                        value={activeGear || '__all__'}
-                        onValueChange={(value) =>
-                          setGear(value === '__all__' ? '' : value)
-                        }
-                      >
-                        <SelectTrigger
-                          aria-label="Gear"
-                          size="sm"
-                          className="w-auto"
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="__all__">All gear</SelectItem>
-                          {gearOptions.map((value) => (
-                            <SelectItem key={value} value={value}>
-                              {gearLabel(value)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
+                    <PresetGearFilter
+                      options={gearOptions}
+                      value={activeGear}
+                      onChange={setGear}
+                    />
                     {viewToggle}
                     <Button
                       size="sm"
@@ -940,8 +867,10 @@ export function Library({
                     className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-4 p-0"
                   >
                     {originalsShown.map((preset) => {
-                      const art = (originalArt[preset.sha256] ?? []).filter(
-                        (item) => item.cached && item.key,
+                      const source = { id: preset.sha256, owned: false };
+                      const art = cachedPresetPictures(
+                        source,
+                        originalArt[artworkPresetKey(source)] ?? [],
                       );
                       const active =
                         playing?.phase === 'running' &&
@@ -959,16 +888,7 @@ export function Library({
                             )}
                           >
                             {art.length ? (
-                              <ArtworkMosaic
-                                sources={art.map((item) => ({
-                                  src: artworkPath(
-                                    preset.sha256,
-                                    false,
-                                    item.key!,
-                                  ),
-                                  title: `${item.title} · ${item.gear}`,
-                                }))}
-                              />
+                              <ArtworkMosaic sources={art} />
                             ) : (
                               <span
                                 aria-hidden="true"

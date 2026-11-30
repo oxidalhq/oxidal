@@ -13,6 +13,7 @@ import { blocksOf } from '../lib/route';
 import { useRemembered } from '../lib/use-remembered';
 import { EFFECTS } from '../patterns/block-chooser.data';
 import { NamBlockToolsDemo } from '../patterns/nam-block.demo';
+import { PresetGearFilter } from '../patterns/preset-gear-filter';
 import {
   PARALLEL_ROUTE,
   pitch,
@@ -57,6 +58,10 @@ const CHOOSER_PRESETS = [
   'Night Conveyor',
   'Rotor Choir',
 ] as const;
+const IMPORTED_PRESETS = [
+  { name: 'Bogner Fullstack', gear: 'amp', label: 'Amp head' },
+  { name: 'Marshall 4×12', gear: 'cab', label: 'Cabinet' },
+];
 
 /**
  * The Rig screen: the rig surface, or the card that says why audio is not
@@ -68,12 +73,15 @@ export function Rig({
   chainView = 'route',
   className,
   presetChooserOpen = false,
+  importedPresets = false,
 }: {
   audio?: boolean;
   chainView?: 'route' | 'map';
   className?: string;
   /** Opens the long preset list for its Storybook visual contract. */
   presetChooserOpen?: boolean;
+  /** Opens the chooser on its imported TONE3000 source in Storybook. */
+  importedPresets?: boolean;
 }) {
   const [showPrograms, setShowPrograms] = useRemembered(
     'oxidal.show-preset-pc',
@@ -84,6 +92,7 @@ export function Rig({
   const [position, setPosition] = useState(0);
   const [searching, setSearching] = useState(presetChooserOpen);
   const [query, setQuery] = useState('');
+  const [gear, setGear] = useState('');
   const [details, setDetails] = useState('');
   const presetName = PRESETS[position]!;
   const [stomp, saveStomp] = useRemembered<StompAssignment | null>(
@@ -97,6 +106,13 @@ export function Rig({
   const rig = [rhythm, echo, parallel][position]!;
   const store = useModelDownloads(MODELS);
   if (!audio) return <RigAudioUnavailable />;
+  const chooserPresets = (
+    importedPresets
+      ? IMPORTED_PRESETS.filter((item) => !gear || item.gear === gear).map(
+          ({ name }) => name,
+        )
+      : CHOOSER_PRESETS
+  ).filter((name) => name.toLowerCase().includes(query.toLowerCase().trim()));
   const search = (
     <Dialog open={searching} onOpenChange={setSearching}>
       <DialogContent>
@@ -110,54 +126,60 @@ export function Rig({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <MidiProgramToggle shown={showPrograms} onChange={setShowPrograms} />
-          {CHOOSER_PRESETS.map(
-            (name, i) =>
-              name.toLowerCase().includes(query.toLowerCase().trim()) && (
-                <div
-                  key={name}
-                  className="flex min-w-0 items-center gap-2 border-b border-border"
-                >
-                  <span
-                    data-slot="preset-thumb"
-                    className="grid size-11 shrink-0 place-items-center rounded-md border border-border text-muted-foreground"
-                    aria-hidden="true"
-                  >
-                    <Stack />
-                  </span>
-                  <Button
-                    variant="ghost"
-                    className="h-auto min-w-0 flex-1 justify-start py-2 text-left"
-                    aria-pressed={i === position}
-                    onClick={() => {
-                      const next = PRESETS.indexOf(
-                        name as (typeof PRESETS)[number],
-                      );
-                      if (next >= 0) setPosition(next);
-                      setSearching(false);
-                    }}
-                  >
-                    {name}
-                    {showPrograms && i < PRESETS.length && (
-                      <MidiPrograms positions={[i]} />
-                    )}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="shrink-0"
-                    aria-label={`Details: ${name}`}
-                    onClick={() => setDetails(name)}
-                  >
-                    <Info aria-hidden="true" />
-                  </Button>
-                </div>
-              ),
+          {importedPresets && (
+            <PresetGearFilter
+              options={IMPORTED_PRESETS.map(({ gear: value, label }) => ({
+                value,
+                label,
+              }))}
+              value={gear}
+              onChange={setGear}
+            />
           )}
+          <MidiProgramToggle shown={showPrograms} onChange={setShowPrograms} />
+          {chooserPresets.map((name) => {
+            const i = PRESETS.indexOf(name as (typeof PRESETS)[number]);
+            return (
+              <div
+                key={name}
+                className="flex min-w-0 items-center gap-2 border-b border-border"
+              >
+                <span
+                  data-slot="preset-thumb"
+                  className="grid size-11 shrink-0 place-items-center rounded-md border border-border text-muted-foreground"
+                  aria-hidden="true"
+                >
+                  <Stack />
+                </span>
+                <Button
+                  variant="ghost"
+                  className="h-auto min-w-0 flex-1 justify-start py-2 text-left"
+                  aria-pressed={i === position}
+                  onClick={() => {
+                    const next = PRESETS.indexOf(
+                      name as (typeof PRESETS)[number],
+                    );
+                    if (next >= 0) setPosition(next);
+                    setSearching(false);
+                  }}
+                >
+                  {name}
+                  {showPrograms && i >= 0 && <MidiPrograms positions={[i]} />}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="shrink-0"
+                  aria-label={`Details: ${name}`}
+                  onClick={() => setDetails(name)}
+                >
+                  <Info aria-hidden="true" />
+                </Button>
+              </div>
+            );
+          })}
           {details && <p role="status">Details for {details}</p>}
-          {!CHOOSER_PRESETS.some((name) =>
-            name.toLowerCase().includes(query.toLowerCase().trim()),
-          ) && <p>No matching presets.</p>}
+          {!chooserPresets.length && <p>No matching presets.</p>}
           <Caption>
             Editing starts an unsaved Oxidal preset. Save to keep your changes.
           </Caption>

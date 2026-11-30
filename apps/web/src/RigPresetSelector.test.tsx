@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   libraryCatalog,
   nativeState,
+  presetArtwork,
   presetDetails,
   presetLibrary,
   rigLibrary,
@@ -82,6 +83,48 @@ function library() {
     owned: [{ id: 'a', preset: { name: 'My A' } }],
   } as Awaited<ReturnType<typeof nativeState>>);
 }
+
+it('finds an imported TONE3000 preset by its capture creator and gear without a picture', async () => {
+  library();
+  vi.mocked(presetArtwork).mockImplementation(async (id, owned) =>
+    owned
+      ? []
+      : [
+          {
+            block_id: 'capture',
+            cached: false,
+            title: id === 'a' ? 'British head' : 'Closed back',
+            gear: id === 'a' ? 'amp' : 'cab',
+            creator: id === 'a' ? 'Maker A' : 'Studio Eleven',
+          },
+        ],
+  );
+  render(
+    <RigPresetSelector current={state} disabled={false} onSelect={vi.fn()} />,
+  );
+  const picker = screen.getByRole('button', {
+    name: /^Playing preset:.*Amp A/,
+  });
+  await waitFor(() => expect(picker).toBeEnabled());
+  fireEvent.click(picker);
+  await userEvent.click(screen.getByRole('tab', { name: /TONE3000/ }));
+  const gear = await screen.findByRole('combobox', { name: 'Gear' });
+  await userEvent.click(gear);
+  await userEvent.click(await screen.findByRole('option', { name: 'Cabinet' }));
+  expect(
+    screen.queryByRole('button', { name: /^Amp A.*NAM chain/ }),
+  ).toBeNull();
+  expect(
+    screen.getByRole('button', { name: /^Amp B.*NAM chain/ }),
+  ).toBeVisible();
+
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Find a preset' }), {
+    target: { value: 'Studio Eleven' },
+  });
+  expect(
+    screen.getByRole('button', { name: /^Amp B.*NAM chain/ }),
+  ).toBeVisible();
+});
 it('selects original and owned identities without optimistically changing the sounding preset', async () => {
   library();
   const select = vi.fn();

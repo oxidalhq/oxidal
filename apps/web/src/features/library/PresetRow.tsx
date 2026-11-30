@@ -11,7 +11,15 @@ import {
 import { type RowAction, RowMenu } from '../../components/RowMenu';
 
 /** The picture a preset row and its details panel share. */
-export function PresetTile() {
+export function PresetTile({ artwork }: { artwork?: string }) {
+  if (artwork)
+    return (
+      <img
+        src={artwork}
+        alt=""
+        className="size-11 rounded-md border border-border object-cover"
+      />
+    );
   return (
     <span className="grid size-11 place-items-center rounded-md border border-border bg-background text-muted-foreground">
       <MusicNotes aria-hidden="true" className="size-5" />
@@ -30,6 +38,7 @@ export function PresetTile() {
 export function PresetRow({
   name,
   meta,
+  artwork,
   playing = false,
   loading = false,
   disabled = false,
@@ -46,6 +55,7 @@ export function PresetRow({
 }: {
   name: string;
   meta: string;
+  artwork?: string;
   playing?: boolean;
   loading?: boolean;
   disabled?: boolean;
@@ -81,7 +91,7 @@ export function PresetRow({
       testId={testId}
       onOpen={onDetails}
       openPrefix={onDetails ? 'Details:' : undefined}
-      leading={<PresetTile />}
+      leading={<PresetTile artwork={artwork} />}
       actions={
         <>
           {extra}
