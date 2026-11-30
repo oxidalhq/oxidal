@@ -11,6 +11,7 @@ import {
 import { Loading } from '@oxidal/design-system/components/states';
 import { Caption } from '@oxidal/design-system/components/text';
 import {
+  BranchChoice,
   EffectChoices,
   EffectFilters,
   type EffectOption,
@@ -53,6 +54,7 @@ export function SlotChooser({
   effectTitle = 'Add an effect',
   onModel,
   onEffect,
+  onBranch,
   onCancel,
 }: {
   sampleRate: number;
@@ -73,10 +75,11 @@ export function SlotChooser({
   effectTitle?: string;
   onModel: (format: 'nam' | 'ir') => void;
   onEffect: (plugin: Lv2Plugin, placement: Placement) => void;
+  onBranch?: () => void;
   onCancel: () => void;
 }) {
   const [step, setStep] = useState<'kind' | 'effect' | 'place' | 'confirm'>(
-    modelsAllowed ? 'kind' : 'effect',
+    modelsAllowed || newPreset || onBranch ? 'kind' : 'effect',
   );
   const [returnFocus] = useState(
     () => document.activeElement as HTMLElement | null,
@@ -172,13 +175,14 @@ export function SlotChooser({
   // Adding an effect makes a new preset that plays on another engine: say
   // so and ask before anything changes the sound.
   const [where, setWhere] = useState<'before' | 'after' | 'split'>('after');
+  const [branch, setBranch] = useState(false);
   const openEffect = (id: string) => {
     const effect = shown.find((item) => item.uri === id);
     if (!effect || !usable(effect)) return;
     if (placement === 'here' && !newPreset) return onEffect(effect, 'after');
     setPlugin(effect);
-    if (placement === 'here') {
-      setWhere('after');
+    if (placement === 'here' || branch) {
+      setWhere(branch ? 'split' : 'after');
       setStep('confirm');
     } else setStep('place');
   };
@@ -211,51 +215,63 @@ export function SlotChooser({
           }
         />
         <SheetBody className="grid content-start gap-3">
-          {(step === 'place' || (step === 'effect' && modelsAllowed)) && (
+          {(step === 'place' ||
+            (step === 'effect' &&
+              (modelsAllowed || newPreset || onBranch))) && (
             <Button
               size="sm"
               variant="ghost"
               className="w-fit"
-              onClick={() => setStep(step === 'place' ? 'effect' : 'kind')}
+              onClick={() => {
+                setBranch(false);
+                setStep(step === 'place' ? 'effect' : 'kind');
+              }}
             >
               <ArrowLeft /> Back
             </Button>
           )}
           {step === 'kind' && (
             <div className="grid divide-y divide-border">
-              <Button
-                variant="ghost"
-                type="button"
-                className="grid h-auto min-h-touch grid-cols-[2rem_minmax(0,1fr)] justify-start gap-3 rounded-none px-0 py-3 text-left whitespace-normal [&_svg]:size-7 [&>span]:grid [&>span]:gap-0.5"
-                aria-label="Add NAM"
-                onClick={() => onModel('nam')}
-              >
-                <GearIcon gear="amp" />
-                <span>
-                  <strong>Amp, pedal or rig capture</strong>
-                  <span>A NAM model, straight into this slot.</span>
-                </span>
-              </Button>
-              <Button
-                variant="ghost"
-                type="button"
-                className="grid h-auto min-h-touch grid-cols-[2rem_minmax(0,1fr)] justify-start gap-3 rounded-none px-0 py-3 text-left whitespace-normal [&_svg]:size-7 [&>span]:grid [&>span]:gap-0.5"
-                aria-label="Add IR"
-                onClick={() => onModel('ir')}
-              >
-                <GearIcon gear="ir" />
-                <span>
-                  <strong>Cabinet or room</strong>
-                  <span>An impulse response, straight into this slot.</span>
-                </span>
-              </Button>
+              {modelsAllowed && (
+                <Button
+                  variant="ghost"
+                  type="button"
+                  className="grid h-auto min-h-touch grid-cols-[2rem_minmax(0,1fr)] justify-start gap-3 rounded-none px-0 py-3 text-left whitespace-normal [&_svg]:size-7 [&>span]:grid [&>span]:gap-0.5"
+                  aria-label="Add NAM"
+                  onClick={() => onModel('nam')}
+                >
+                  <GearIcon gear="amp" />
+                  <span>
+                    <strong>Amp, pedal or rig capture</strong>
+                    <span>A NAM model, straight into this slot.</span>
+                  </span>
+                </Button>
+              )}
+              {modelsAllowed && (
+                <Button
+                  variant="ghost"
+                  type="button"
+                  className="grid h-auto min-h-touch grid-cols-[2rem_minmax(0,1fr)] justify-start gap-3 rounded-none px-0 py-3 text-left whitespace-normal [&_svg]:size-7 [&>span]:grid [&>span]:gap-0.5"
+                  aria-label="Add IR"
+                  onClick={() => onModel('ir')}
+                >
+                  <GearIcon gear="ir" />
+                  <span>
+                    <strong>Cabinet or room</strong>
+                    <span>An impulse response, straight into this slot.</span>
+                  </span>
+                </Button>
+              )}
               {allowEffects && (
                 <Button
                   variant="ghost"
                   type="button"
                   className="grid h-auto min-h-touch grid-cols-[2rem_minmax(0,1fr)] justify-start gap-3 rounded-none px-0 py-3 text-left whitespace-normal [&_svg]:size-7 [&>span]:grid [&>span]:gap-0.5"
                   aria-label="Effect"
-                  onClick={() => setStep('effect')}
+                  onClick={() => {
+                    setBranch(false);
+                    setStep('effect');
+                  }}
                 >
                   <GearIcon gear="" name="Effect" />
                   <span>
@@ -267,6 +283,18 @@ export function SlotChooser({
                     </span>
                   </span>
                 </Button>
+              )}
+              {(onBranch || (newPreset && allowEffects)) && (
+                <BranchChoice
+                  beside={newPreset}
+                  onClick={() => {
+                    if (onBranch) onBranch();
+                    else {
+                      setBranch(true);
+                      setStep('effect');
+                    }
+                  }}
+                />
               )}
             </div>
           )}
@@ -335,7 +363,7 @@ export function SlotChooser({
                 <Button
                   variant="outline"
                   onClick={() =>
-                    setStep(placement === 'here' ? 'effect' : 'place')
+                    setStep(placement === 'here' || branch ? 'effect' : 'place')
                   }
                 >
                   Back

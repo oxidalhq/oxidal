@@ -16,10 +16,12 @@ export function ControlGrid({
   vm,
   values = true,
   graphOnly = false,
+  hideGraph = false,
 }: RigViewProps & {
   /** The value buttons; false where the block panel's sliders show them. */
   values?: boolean;
   graphOnly?: boolean;
+  hideGraph?: boolean;
 }) {
   const {
     accept,
@@ -127,6 +129,7 @@ export function ControlGrid({
             state={{ ...state, eq: eqBlocks }}
             blockId={eqBlock.block_id}
             graphOnly={graphOnly ? 'full' : undefined}
+            hideGraph={hideGraph}
             disabled={
               !connected ||
               busy ||

@@ -186,7 +186,7 @@ export async function loadPresetChoices(): Promise<{
     // end; a confirmed archived entry must not reappear from an older response.
     for (let i = items.length - 1; i >= 0; i--) {
       const row = listed.get(identity(items[i]!));
-      if (row?.item.archived) items.splice(i, 1);
+      if (row?.item.archived || row?.item.superseded) items.splice(i, 1);
       else if (row)
         items[i] = {
           ...items[i]!,

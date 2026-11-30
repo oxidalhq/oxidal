@@ -79,3 +79,18 @@ export const IntoTone3000: StoryObj = {
     );
   },
 };
+
+export const ParallelTone3000: StoryObj = {
+  name: 'Branch beside a TONE3000 chain',
+  render: () => <Demo tone3000 />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await page.findByRole('button', { name: /Branch a parallel path/ }),
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Add Echo delay' }));
+    await expect(within(canvasElement).getByRole('status')).toHaveTextContent(
+      'Added Echo · beside',
+    );
+  },
+};

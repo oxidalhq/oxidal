@@ -24,9 +24,11 @@ export function LiveLv2Panel({
   vm,
   onRange,
   shown,
+  hideVisual = false,
 }: RigViewProps & {
   onRange: (control: RigControl | undefined, value: number) => void;
   shown: (control: RigControl) => number;
+  hideVisual?: boolean;
 }) {
   const { connected, command, setControlsTogether } = rig;
   const [expanded, setExpanded] = useState<string>();
@@ -119,6 +121,7 @@ export function LiveLv2Panel({
             });
         }}
         onAll={() => setExpanded(panelKey)}
+        hideVisual={hideVisual}
       />
     );
   return (

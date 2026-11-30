@@ -23,7 +23,7 @@ import {
 } from '../../../api';
 import { type FactoryRole, factoryRoles } from '../../../factoryRecipes';
 import { factoryVoices, isFactoryVoice } from '../../../factoryVoices';
-import type { RigNativeSource } from '../../../generated/contract';
+import type { Model, RigNativeSource } from '../../../generated/contract';
 import {
   DeviceError,
   errorDetails,
@@ -77,7 +77,7 @@ async function describeTone(
   try {
     const tone = await tone3000Tone(capture.tone, signal);
     let found: { id: number; name: string; size?: string | null } | undefined;
-    for (let page = 1; page <= 5 && !found; page++) {
+    for (let page = 1; page <= 100 && !found; page++) {
       const models = await tone3000Models(capture.tone, page, signal, format);
       found =
         capture.model === undefined
@@ -114,6 +114,7 @@ type Phase =
   | { name: 'build' }
   | { name: 'done'; revision: string }
   | { name: 'fail'; message: string }
+  | { name: 'models'; role: FactoryRole; tone: number }
   | { name: 'alt'; role: FactoryRole };
 
 /** Where one tone's download stands in this dialog. */
@@ -397,6 +398,14 @@ export function GetTonesDialog({
                           <Caption as="span">
                             For: {roleLabel(tone.role)}
                           </Caption>
+                          {capture.model === undefined && (
+                            <Caption>
+                              {kept !== undefined
+                                ? 'A downloaded model was selected.'
+                                : 'The first available model was selected.'}{' '}
+                              Choose a model to match the intended sound.
+                            </Caption>
+                          )}
                           {row?.state === 'working' && (
                             <ToneDownloadProgress progress={download} />
                           )}
@@ -463,6 +472,21 @@ export function GetTonesDialog({
                               </details>
                             )}
                         </div>
+                        {row?.state !== 'done' && (
+                          <Button
+                            variant="ghost"
+                            disabled={working}
+                            onClick={() =>
+                              setPhase({
+                                name: 'models',
+                                role: tone.role,
+                                tone: capture.tone,
+                              })
+                            }
+                          >
+                            Choose model…
+                          </Button>
+                        )}
                         {row?.state !== 'done' &&
                           (removed ||
                           (row?.state === 'failed' && row.removed) ? (
@@ -616,6 +640,20 @@ export function GetTonesDialog({
             </DialogFooter>
           </>
         )}
+        {phase.name === 'models' && (
+          <ToneModelChoices
+            tone={phase.tone}
+            format={formatOf(phase.role)}
+            onBack={() => setPhase({ name: 'pick' })}
+            onChoose={(model) => {
+              setOverrides((previous) => ({
+                ...previous,
+                [phase.role]: { tone: phase.tone, model },
+              }));
+              setPhase({ name: 'pick' });
+            }}
+          />
+        )}
         {phase.name === 'alt' && (
           <>
             <Caption>
@@ -695,6 +733,90 @@ export function GetTonesDialog({
         )}
       </div>
     </AdjustmentDialog>
+  );
+}
+
+function ToneModelChoices({
+  tone,
+  format,
+  onBack,
+  onChoose,
+}: {
+  tone: number;
+  format: 'nam' | 'ir';
+  onBack: () => void;
+  onChoose: (model: number) => void;
+}) {
+  const [page, setPage] = useState(1);
+  const [result, setResult] = useState<{
+    page: number;
+    models: Model[];
+    total: number;
+  }>();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    void tone3000Models(tone, page, controller.signal, format).then(
+      (data) => {
+        if (!controller.signal.aborted) {
+          setResult({
+            page,
+            models: data.data,
+            total: data.total_pages ?? page,
+          });
+          setError('');
+        }
+      },
+      (cause) => {
+        if (!controller.signal.aborted)
+          setError(friendlyError(cause, 'read models'));
+      },
+    );
+    return () => controller.abort();
+  }, [tone, page, format]);
+  return (
+    <div className="grid gap-3">
+      <Caption>
+        Choose the capture that matches the sound. Model names come from
+        TONE3000.
+      </Caption>
+      {error && <p role="alert">{error}</p>}
+      {result?.page !== page && !error && <p role="status">Reading models…</p>}
+      <ul className="grid max-h-80 list-none gap-1 overflow-y-auto p-0">
+        {result?.page === page &&
+          result.models.map((model) => (
+            <li key={model.id}>
+              <Button
+                variant="ghost"
+                className="h-auto min-h-touch w-full justify-start whitespace-normal"
+                onClick={() => onChoose(model.id)}
+              >
+                {model.name}
+              </Button>
+            </li>
+          ))}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={onBack}>
+          Back
+        </Button>
+        <Button
+          variant="outline"
+          disabled={page <= 1}
+          onClick={() => setPage(page - 1)}
+        >
+          Previous page
+        </Button>
+        <Button
+          variant="outline"
+          disabled={!result || result.page !== page || page >= result.total}
+          onClick={() => setPage(page + 1)}
+        >
+          Next page
+        </Button>
+        <Caption>Page {page}</Caption>
+      </div>
+    </div>
   );
 }
 

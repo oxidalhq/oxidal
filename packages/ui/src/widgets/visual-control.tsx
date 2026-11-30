@@ -72,9 +72,13 @@ const HANDLES: Record<string, Handle[]> = {
 function toUnit(control: BlockControl, log?: boolean) {
   if (control.max <= control.min) return 0;
   if (log && control.min > 0)
-    return (
-      Math.log(control.value / control.min) /
-      Math.log(control.max / control.min)
+    return Math.min(
+      1,
+      Math.max(
+        0,
+        Math.log(Math.max(control.min, control.value) / control.min) /
+          Math.log(control.max / control.min),
+      ),
     );
   return Math.min(
     1,
@@ -133,8 +137,30 @@ export function VisualControl({
   const byId = Object.fromEntries(
     controls.map((c) => [c.id, { ...c, value: draft[c.id] ?? c.value }]),
   );
+  // The illustrations use fixed drawing scales. Translate each live port's
+  // range to that scale so a 0–100 depth or size does not leave the canvas.
+  const drawingScale: Record<string, number> = {
+    time: 2000,
+    feedback: 100,
+    mix: 100,
+    decay: 12,
+    size: 10,
+    predelay: 500,
+    rate: 10,
+    depth: 10,
+    drive: 10,
+    tone: 10,
+  };
   const values = Object.fromEntries(
-    Object.values(byId).map((c) => [c.id, c.value]),
+    Object.values(byId).map((c) => [
+      c.id,
+      c.id === 'threshold'
+        ? -80 + 80 * toUnit(c)
+        : drawingScale[c.id] === undefined
+          ? c.value
+          : toUnit(c, c.id === 'time' || c.id === 'decay') *
+            drawingScale[c.id]!,
+    ]),
   );
   const finish = (commit: boolean) => {
     const values = draftRef.current;

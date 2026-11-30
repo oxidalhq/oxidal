@@ -1706,9 +1706,13 @@ export function LiveRig({
           }
           gaps={(at) => freeIn(laneOf(at)).length > 0}
           disabled={disabled || !!draft || making}
-          onAdd={state.slots?.length ? () => setAdding(true) : undefined}
+          onAdd={
+            state.slots?.length || (state.configured && !state.configured.draft)
+              ? () => setAdding(true)
+              : undefined
+          }
           addWaits={
-            state.slots?.length
+            state.slots?.length || (state.configured && !state.configured.draft)
               ? undefined
               : 'This preset has no free position for another block'
           }
@@ -2002,6 +2006,7 @@ export function LiveRig({
                   presetName={state.preset_name ?? 'this preset'}
                   modified={state.modified}
                   allowEffects={!state.configured.draft}
+                  modelsAllowed={!!slot || !!state.slots?.length}
                   newPreset
                   onCancel={() => {
                     setSlot(null);

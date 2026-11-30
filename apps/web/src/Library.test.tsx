@@ -8,7 +8,13 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { importPreset, presetDetails, presetLibrary } from './api';
+import {
+  importPreset,
+  presetArtwork,
+  presetDetails,
+  presetLibrary,
+  saveArtwork,
+} from './api';
 import { Library } from './Library';
 
 vi.mock('./api', () => ({
@@ -20,6 +26,8 @@ vi.mock('./api', () => ({
   toneImage: (id: number) => `/api/v1/tone3000/tones/${id}/image`,
   importPreset: vi.fn(),
   presetLibrary: vi.fn(async () => []),
+  presetArtwork: vi.fn(async () => []),
+  saveArtwork: vi.fn(async () => {}),
   playbackState: vi.fn(() => new Promise(() => {})),
   presetDetails: vi.fn(async () => ({ revision: 'r', entries: [] })),
   libraryCatalog: vi.fn(async () => ({
@@ -41,6 +49,46 @@ afterEach(() => {
   cleanup();
   window.location.hash = '';
   sessionStorage.removeItem('oxidal-page:library-preset-category');
+  sessionStorage.removeItem('oxidal-page:library-tone3000-gear');
+});
+
+it('finds imported presets by capture gear and keeps available pictures', async () => {
+  window.location.hash = '#library/tone3000';
+  vi.mocked(presetLibrary).mockResolvedValueOnce([
+    { sha256: 'a', name: 'First', blocks: 1 },
+    { sha256: 'b', name: 'Second', blocks: 1 },
+  ] as never);
+  vi.mocked(presetArtwork).mockImplementation(
+    async (id) =>
+      [
+        {
+          block_id: id,
+          title: id === 'a' ? 'Bright amp' : 'Delay',
+          gear: id === 'a' ? 'amp' : 'pedal',
+          key: id,
+          cached: false,
+          creator: id === 'a' ? 'Maker' : null,
+        },
+      ] as never,
+  );
+  const user = userEvent.setup();
+  render(<Library connected onOpenRig={() => {}} />);
+  fireEvent.click(
+    await screen.findByRole('radio', { name: /^Imported presets/ }),
+  );
+  const gear = await screen.findByRole('combobox', { name: 'Gear' });
+  await user.click(gear);
+  await user.click(screen.getByRole('option', { name: 'Amp head' }));
+  expect(screen.getByText('First')).toBeVisible();
+  expect(screen.queryByText('Second')).toBeNull();
+  await waitFor(() =>
+    expect(saveArtwork).toHaveBeenCalledWith(
+      'a',
+      false,
+      'a',
+      expect.any(AbortSignal),
+    ),
+  );
 });
 
 it('stops a preset import in flight and says what may still happen', async () => {

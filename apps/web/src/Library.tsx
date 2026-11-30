@@ -30,7 +30,6 @@ import {
   libraryCatalog,
   playbackState,
   type Preset,
-  presetArtwork,
   type PresetDetails,
   presetDetails,
   presetLibrary,
@@ -41,6 +40,7 @@ import { BackingTracks } from './components/media/BackingTracks';
 import { DiReamps } from './components/media/DiReamps';
 import { StemSongs } from './components/media/StemSongs';
 import type { RowAction } from './components/RowMenu';
+import { queueArtwork, readArtwork } from './features/library/artworkQueue';
 import { CreatedPreset } from './features/library/CreatedPreset';
 import { LibrarySearch } from './features/library/LibrarySearch';
 import { MineDialogs, type MineTarget } from './features/library/MineDialogs';
@@ -53,6 +53,7 @@ import { Songbook } from './features/library/Songbook';
 import { Tone3000Browser } from './features/library/Tone3000Browser';
 import { GraphAuthor } from './GraphAuthor';
 import { friendlyError } from './lib/friendlyError';
+import { gearLabel } from './lib/gearLabel';
 import { setReturnTarget } from './lib/sessionState';
 import { useSessionState } from './lib/sessionState';
 import { LibraryManagement } from './LibraryManagement';
@@ -184,25 +185,56 @@ export function Library({
   const [originalArt, setOriginalArt] = useState<
     Record<string, AssetArtwork[]>
   >({});
-  // What each imported original holds, read once when its tab is open.
+  const [gear, setGear] = useSessionState('library-tone3000-gear', '');
+  // Read the file's sources and keep its pictures for offline browsing.
   useEffect(() => {
     if (section !== 'tone3000' || toneTab !== 'imported') return;
-    const missing = presets.filter((p) => !(p.sha256 in originalArt));
-    if (!missing.length) return;
     const controller = new AbortController();
-    void Promise.all(
-      missing.map((p) =>
-        presetArtwork(p.sha256, false, controller.signal).then(
-          (items) => [p.sha256, items] as const,
-          () => [p.sha256, [] as AssetArtwork[]] as const,
-        ),
-      ),
-    ).then((pairs) => {
-      if (!controller.signal.aborted)
-        setOriginalArt((old) => ({ ...old, ...Object.fromEntries(pairs) }));
-    });
+    void (async () => {
+      const sources: { id: string; items: AssetArtwork[] }[] = [];
+      let next = 0;
+      const read = async () => {
+        while (!controller.signal.aborted && next < presets.length) {
+          const id = presets[next++]!.sha256;
+          try {
+            const items = await readArtwork(id, false, controller.signal);
+            if (controller.signal.aborted) return;
+            sources.push({ id, items });
+            setOriginalArt((old) => ({ ...old, [id]: items }));
+          } catch {
+            // Source metadata can be retried when the tab opens again.
+          }
+        }
+      };
+      await Promise.all(
+        Array.from({ length: Math.min(4, presets.length) }, read),
+      );
+      for (const { id, items } of sources) {
+        if (controller.signal.aborted) return;
+        try {
+          let downloaded = false;
+          for (const item of items) {
+            if (!item.key || item.cached) continue;
+            try {
+              await queueArtwork(id, false, item.key, controller.signal);
+              downloaded = true;
+            } catch {
+              // Another source can still have an available picture.
+            }
+            if (controller.signal.aborted) return;
+          }
+          if (downloaded) {
+            const updated = await readArtwork(id, false, controller.signal);
+            if (!controller.signal.aborted)
+              setOriginalArt((old) => ({ ...old, [id]: updated }));
+          }
+        } catch {
+          // Source metadata is optional and can be retried when the tab opens again.
+        }
+      }
+    })();
     return () => controller.abort();
-  }, [section, toneTab, presets, originalArt]);
+  }, [section, toneTab, presets]);
   const [busy, setBusy] = useState(true);
   const [importMessage, setImportMessage] = useState('');
   const [importError, setImportError] = useState('');
@@ -475,9 +507,43 @@ export function Library({
       if (request === generation.current) setBusy(false);
     }
   }
-  const originalsShown = presets.filter((p) =>
-    detailsMatch(p.name, details[`original:${p.sha256}`], toneQuery, category),
-  );
+  const gearOptions = [
+    ...new Set(
+      Object.values(originalArt).flatMap((items) =>
+        items.map((item) => item.gear).filter(Boolean),
+      ),
+    ),
+  ].sort((a, b) => gearLabel(a).localeCompare(gearLabel(b)));
+  const activeGear = gearOptions.includes(gear) ? gear : '';
+  const originalsShown = presets.filter((p) => {
+    const sources = originalArt[p.sha256] ?? [];
+    const matchesText = detailsMatch(
+      p.name,
+      details[`original:${p.sha256}`],
+      toneQuery,
+      category,
+    );
+    const matchesSource =
+      !toneQuery.trim() ||
+      sources.some((source) =>
+        [source.title, source.creator, gearLabel(source.gear)].some((value) =>
+          value
+            ?.toLocaleLowerCase()
+            .includes(toneQuery.trim().toLocaleLowerCase()),
+        ),
+      );
+    return (
+      (matchesText ||
+        (matchesSource &&
+          detailsMatch(
+            p.name,
+            details[`original:${p.sha256}`],
+            '',
+            category,
+          ))) &&
+      (!activeGear || sources.some((source) => source.gear === activeGear))
+    );
+  });
   if (composer)
     return (
       <section className="min-w-0" aria-label="Library">
@@ -786,6 +852,30 @@ export function Library({
                   'Find a TONE3000 preset…',
                   <>
                     {categorySelect}
+                    {gearOptions.length > 0 && (
+                      <Select
+                        value={activeGear || '__all__'}
+                        onValueChange={(value) =>
+                          setGear(value === '__all__' ? '' : value)
+                        }
+                      >
+                        <SelectTrigger
+                          aria-label="Gear"
+                          size="sm"
+                          className="w-auto"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__all__">All gear</SelectItem>
+                          {gearOptions.map((value) => (
+                            <SelectItem key={value} value={value}>
+                              {gearLabel(value)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
                     {viewToggle}
                     <Button
                       size="sm"
@@ -826,7 +916,7 @@ export function Library({
                   />
                 ) : !originalsShown.length ? (
                   <Caption role="status">
-                    {toneQuery.trim() || category
+                    {toneQuery.trim() || category || activeGear
                       ? 'No TONE3000 presets match these filters.'
                       : 'No TONE3000 presets yet. Import a preset file with Import….'}
                   </Caption>

@@ -210,10 +210,11 @@ it('switches inside the loaded live bank without releasing the interface', async
   expect(graphAudioState).not.toHaveBeenCalled();
 });
 
-it('uses one cross-kind catalog order and ignores archived stale source rows', async () => {
+it('uses catalog order and hides archived and superseded source rows', async () => {
   vi.mocked(presetLibrary).mockResolvedValue([
     { sha256: 'a', name: 'Original A' },
     { sha256: 'b', name: 'Original B' },
+    { sha256: 'c', name: 'Old revision' },
   ] as never);
   vi.mocked(nativeState).mockResolvedValue({
     owned: [{ id: 'a', preset: { name: 'Copy' } }],
@@ -243,6 +244,7 @@ it('uses one cross-kind catalog order and ignores archived stale source rows', a
       item('rig', 'r', 'Scenes'),
       item('owned', 'a', 'Copy'),
       item('original', 'a', 'Original A', true),
+      { ...item('original', 'c', 'Old revision'), superseded: true },
     ],
   });
   const result = await loadPresetChoices();

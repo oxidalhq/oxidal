@@ -1,0 +1,35 @@
+import { presetArtwork, saveArtwork } from '../../api';
+
+// The device handles one picture download at a time. Share its queue between
+// Library and the Rig picker so browsing many rows does not lose requests.
+let pending: Promise<void> = Promise.resolve();
+const readers = Array.from({ length: 4 }, () => Promise.resolve());
+let nextReader = 0;
+
+/** Bound preset-file reads while many picker rows are mounted at once. */
+export function readArtwork(id: string, owned: boolean, signal: AbortSignal) {
+  const index = nextReader++ % readers.length;
+  const next = readers[index]!.then(() => {
+    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    return presetArtwork(id, owned, signal);
+  });
+  readers[index] = next.then(
+    () => {},
+    () => {},
+  );
+  return next;
+}
+
+export function queueArtwork(
+  id: string,
+  owned: boolean,
+  key: string,
+  signal: AbortSignal,
+) {
+  const next = pending.then(async () => {
+    if (signal.aborted) return;
+    await saveArtwork(id, owned, key, signal);
+  });
+  pending = next.catch(() => {});
+  return next;
+}

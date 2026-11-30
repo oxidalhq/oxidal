@@ -146,7 +146,9 @@ export function BlockQuickEditor({
           />
         </Toggle>
       </div>
-      {visual ?? (
+      {visual !== undefined ? (
+        visual
+      ) : (
         <VisualControl
           kind={block.kind}
           role={block.role}

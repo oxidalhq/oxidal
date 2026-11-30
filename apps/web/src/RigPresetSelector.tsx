@@ -11,6 +11,13 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@oxidal/design-system/components/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@oxidal/design-system/components/select';
 import { Loading } from '@oxidal/design-system/components/states';
 import {
   Tabs,
@@ -31,9 +38,10 @@ import {
 } from '@oxidal/design-system/widgets/preset-steps';
 
 import { AdjustmentDialog } from './AdjustmentDialog';
-import { artworkPath, presetArtwork, setOrder } from './api';
+import { artworkPath, setOrder } from './api';
 import { CueLinkedMix } from './components/media/SongLinkControls';
 import type { FactoryRecipe } from './factoryRecipes';
+import { queueArtwork, readArtwork } from './features/library/artworkQueue';
 import { LibrarySearch } from './features/library/LibrarySearch';
 import {
   builtName,
@@ -141,6 +149,8 @@ export function RigPresetSelector({
     };
   }, [open, showPrograms, playing.refresh]);
   const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('');
+  const [presetType, setPresetType] = useState('all');
   const [preview, setPreview] = useState<Choice | null>(null);
   const [recipePreview, setRecipePreview] = useState<FactoryRecipe | null>(
     null,
@@ -405,26 +415,49 @@ export function RigPresetSelector({
     item ? setList.findIndex((p) => key(p) === key(item)) + 1 : 0;
   const playingNumber = number(current);
   const found = query.trim().toLowerCase();
-  const foundItems = items.filter((item) =>
-    detailsMatch(item.name, item.details, found),
+  const categories = [
+    ...new Set([
+      ...items.flatMap((item) => item.details?.categories ?? []),
+      ...items.flatMap((item) => item.details?.metadata?.genres ?? []),
+      ...unsaved.flatMap((recipe) => recipe.categories),
+      ...unsaved.flatMap((recipe) => recipe.genres),
+    ]),
+  ].sort((a, b) => a.localeCompare(b));
+  const filteredItems = items.filter(
+    (item) =>
+      (detailsMatch(item.name, item.details, found) ||
+        (item.details?.metadata?.genres ?? []).some((genre) =>
+          genre.toLowerCase().includes(found),
+        )) &&
+      (!category ||
+        [
+          ...(item.details?.categories ?? []),
+          ...(item.details?.metadata?.genres ?? []),
+        ].includes(category)) &&
+      (presetType === 'all' || item.kind === presetType),
   );
   const shownSource: Source =
     source ??
     (current?.inSetList
       ? 'setlist'
       : (current?.origin ?? (setList.length ? 'setlist' : 'mine')));
-  const unsavedShown = found
-    ? unsaved.filter((r) =>
-        `${r.name} ${r.description}`.toLowerCase().includes(found),
-      )
-    : shownSource === 'oxidal_example'
-      ? unsaved
+  const unsavedShown =
+    (found || shownSource === 'oxidal_example') && presetType !== 'tone3000'
+      ? unsaved.filter(
+          (r) =>
+            `${r.name} ${r.description} ${r.categories.join(' ')} ${r.genres.join(' ')}`
+              .toLowerCase()
+              .includes(found) &&
+            (!category ||
+              r.categories.includes(category) ||
+              r.genres.some((genre) => genre === category)),
+        )
       : [];
   const shown = found
-    ? foundItems
+    ? filteredItems
     : shownSource === 'setlist'
-      ? setList
-      : items.filter((item) => inSource(item, shownSource));
+      ? filteredItems.filter((item) => item.inSetList)
+      : filteredItems.filter((item) => inSource(item, shownSource));
   // Step in set-list order for members, or within the playing preset's source.
   // A playing preset the list does not know (a draft, or one still being
   // saved) steps through the set list rather than jumping into Mine.
@@ -571,6 +604,49 @@ export function RigPresetSelector({
             onChange={setQuery}
             inputRef={searchInput}
           />
+
+          <div className="flex flex-wrap gap-2">
+            <Select value={presetType} onValueChange={setPresetType}>
+              <SelectTrigger
+                aria-label="Preset type"
+                size="sm"
+                className="w-auto"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All types</SelectItem>
+                <SelectItem value="scenes">Oxidal rigs</SelectItem>
+                <SelectItem value="tone3000">TONE3000 chains</SelectItem>
+              </SelectContent>
+            </Select>
+            {categories.length > 0 && (
+              <Select
+                value={category || '__all__'}
+                onValueChange={(value) =>
+                  setCategory(value === '__all__' ? '' : value)
+                }
+              >
+                <SelectTrigger
+                  aria-label="Category or genre"
+                  size="sm"
+                  className="w-auto"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__">
+                    All categories and genres
+                  </SelectItem>
+                  {categories.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {value}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
 
           <MidiProgramToggle shown={showPrograms} onChange={setShowPrograms} />
           <Tabs
@@ -853,22 +929,45 @@ function PresetThumb({
   choice?: Choice;
   recipe?: FactoryRecipe;
 }) {
-  const [art, setArt] = useState<{ src: string; title: string }[]>([]);
+  const [picture, setPicture] = useState<{
+    id: string;
+    owned: boolean;
+    art: { src: string; title: string }[];
+  }>();
   const toneId = choice?.kind === 'tone3000' ? choice.id : null;
   const owned = choice?.kind === 'tone3000' && choice.owned;
+  const art =
+    picture?.id === toneId && picture.owned === owned ? picture.art : [];
   useEffect(() => {
     if (!toneId) return;
     const abort = new AbortController();
-    presetArtwork(toneId, owned, abort.signal).then(
-      (items) =>
-        setArt(
-          items
-            .filter((item) => item.cached && item.key)
-            .map((item) => ({
-              src: artworkPath(toneId, owned, item.key!),
-              title: `${item.title} · ${item.gear}`,
-            })),
-        ),
+    void readArtwork(toneId, owned, abort.signal).then(
+      async (items) => {
+        const show = (ready: typeof items) => {
+          if (!abort.signal.aborted)
+            setPicture({
+              id: toneId,
+              owned,
+              art: ready
+                .filter((item) => item.cached && item.key)
+                .map((item) => ({
+                  src: artworkPath(toneId, owned, item.key!),
+                  title: `${item.title} · ${item.gear}`,
+                })),
+            });
+        };
+        show(items);
+        for (const item of items) {
+          if (!item.key || item.cached || abort.signal.aborted) continue;
+          try {
+            await queueArtwork(toneId, owned, item.key, abort.signal);
+            if (!abort.signal.aborted)
+              show(await readArtwork(toneId, owned, abort.signal));
+          } catch {
+            // Other pictures can still be available.
+          }
+        }
+      },
       () => {},
     );
     return () => abort.abort();

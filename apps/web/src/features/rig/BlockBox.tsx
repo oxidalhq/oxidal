@@ -257,7 +257,22 @@ export function BlockBox({ rig, vm }: RigViewProps) {
     : plain.map(asTile);
   // The drawing sees every ordinary control, not only the four tiles.
   const drawn = effect
-    ? tiles
+    ? lv2.layout
+      ? lv2.controls
+          .filter((control) => control.kind === 'range')
+          .map((control) => {
+            const live = lv2.live.get(control.symbol);
+            return {
+              id: control.symbol,
+              label: pluginLabel(control),
+              value: live ? shown(live) : control.value,
+              min: control.min,
+              max: control.max,
+              step: control.integer ? 1 : (control.max - control.min) / 1000,
+              unit: control.unit,
+            };
+          })
+      : tiles
     : visibleControls
         .filter((c) => !c.toggle && c.target.kind === 'native')
         .map(asTile);
@@ -348,7 +363,13 @@ export function BlockBox({ rig, vm }: RigViewProps) {
           pending value. Native blocks still need the generic tone controls;
           their authoring and EQ tools below are separate controls. */}
       {selected.kind === 'lv2' ? (
-        <LiveLv2Panel rig={rig} vm={vm} onRange={writeControl} shown={shown} />
+        <LiveLv2Panel
+          rig={rig}
+          vm={vm}
+          onRange={writeControl}
+          shown={shown}
+          hideVisual={allControls.inPlace}
+        />
       ) : (
         <>
           <BlockFullEditor
@@ -381,7 +402,12 @@ export function BlockBox({ rig, vm }: RigViewProps) {
           />
           <NativeLoad load={vm.nativeLoad} />
           <SelectedModelControls rig={rig} vm={vm} inPanel />
-          <ControlGrid rig={rig} vm={vm} values={false} />
+          <ControlGrid
+            rig={rig}
+            vm={vm}
+            values={false}
+            hideGraph={allControls.inPlace && !!vm.selectedCapture?.ir_image}
+          />
         </>
       )}
     </>
@@ -439,48 +465,51 @@ export function BlockBox({ rig, vm }: RigViewProps) {
           </Button>
         }
         visual={
-          <>
-            {vm.selectedCapture?.ir_image && eqBlock ? (
-              <ControlGrid rig={rig} vm={vm} graphOnly />
-            ) : tiles.length ? (
-              <VisualControl
-                kind={kind}
-                role={lv2.layout?.role}
-                controls={drawn}
-                onControl={setValue}
-                disabled={controlsBusy}
-                className={cn(
-                  blockPanelVisualClass,
-                  !on && 'text-muted-foreground',
-                )}
-              />
-            ) : null}
-            {vm.selectedCapture?.ir_image && state.control && (
-              <IrStereo
-                image={vm.selectedCapture.ir_image}
-                disabled={busy}
-                onChange={(enabled) => {
-                  if (!vm.selectedCapture || !state.control) return;
-                  void command({
-                    kind: 'authoring',
-                    command: {
-                      session: state.control.session,
-                      expected_revision: state.control.revision,
-                      node: selected.id,
-                      action: {
-                        kind: 'edit',
-                        edit: {
-                          kind: 'ir_stereo',
-                          block_id: vm.selectedCapture.id,
-                          enabled,
+          tiles.length || (vm.selectedCapture?.ir_image && eqBlock) ? (
+            <div className="flex h-full min-h-0 flex-col gap-2">
+              {vm.selectedCapture?.ir_image && eqBlock ? (
+                <ControlGrid rig={rig} vm={vm} graphOnly />
+              ) : tiles.length ? (
+                <VisualControl
+                  kind={kind}
+                  role={lv2.layout?.role}
+                  controls={drawn}
+                  onControl={setValue}
+                  disabled={controlsBusy}
+                  className={cn(
+                    blockPanelVisualClass,
+                    'min-h-0 flex-1',
+                    !on && 'text-muted-foreground',
+                  )}
+                />
+              ) : null}
+              {vm.selectedCapture?.ir_image && state.control && (
+                <IrStereo
+                  image={vm.selectedCapture.ir_image}
+                  disabled={busy}
+                  onChange={(enabled) => {
+                    if (!vm.selectedCapture || !state.control) return;
+                    void command({
+                      kind: 'authoring',
+                      command: {
+                        session: state.control.session,
+                        expected_revision: state.control.revision,
+                        node: selected.id,
+                        action: {
+                          kind: 'edit',
+                          edit: {
+                            kind: 'ir_stereo',
+                            block_id: vm.selectedCapture.id,
+                            enabled,
+                          },
                         },
                       },
-                    },
-                  });
-                }}
-              />
-            )}
-          </>
+                    });
+                  }}
+                />
+              )}
+            </div>
+          ) : undefined
         }
         controls={tiles.map((c) => (
           <BlockPanelControl

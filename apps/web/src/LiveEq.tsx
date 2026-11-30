@@ -35,6 +35,7 @@ export function LiveEq<S extends EqSession>({
   send,
   gesture,
   graphOnly,
+  hideGraph = false,
   onOpen,
 }: {
   state: S;
@@ -44,6 +45,7 @@ export function LiveEq<S extends EqSession>({
   onEditing: (editing: boolean) => void;
   send: (state: S, edit: Edit) => Promise<S>;
   graphOnly?: 'compact' | 'full';
+  hideGraph?: boolean;
   onOpen?: () => void;
   gesture?: (state: S, edit: Gesture) => Promise<S>;
 }) {
@@ -278,7 +280,7 @@ export function LiveEq<S extends EqSession>({
           Reset EQ
         </Button>
       </div>
-      {graph}
+      {!hideGraph && graph}
       <div className="grid grid-cols-6 gap-1" aria-label="EQ bands">
         {bandNames.map((name, i) => (
           <Button

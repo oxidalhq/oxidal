@@ -5,6 +5,7 @@ import { AddBlockChooser } from '../../AddBlockChooser';
 import { AdjustmentDialog } from '../../AdjustmentDialog';
 import { rigAudioCommand, rigAudioState } from '../../api';
 import { ModelPicker } from '../../ModelPicker';
+import { routeSpot } from '../../rigChain';
 import { assertAuditionOwner } from '../../rigControls';
 import { lv2Effect, terminalEffect } from '../../rigDraft';
 import { routeAppend, routeInsert, routeLanes } from '../../rigRoute';
@@ -36,17 +37,37 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
     setInsertion,
     setLaneSlot,
     setPicker,
+    setCanvasChoice,
   } = rig;
   const {
     changed,
     disabled,
     effectLanes,
+    editable,
+    fullRoute,
     modelChange,
     modelPending,
     sceneBranches,
     sceneLanes,
     state,
   } = vm;
+  const spot =
+    laneSlot && fullRoute ? routeSpot(fullRoute, laneSlot.node) : null;
+  const branchAfterChain =
+    editable && spot && state.phase === 'running'
+      ? () => {
+          const owner = spot.owners.at(-1);
+          setLaneSlot(null);
+          setCanvasChoice({
+            kind: 'split',
+            at: {
+              split: owner?.split ?? null,
+              path: owner?.path ?? 0,
+              index: spot.index + 1,
+            },
+          });
+        }
+      : undefined;
   return (
     <>
       {laneSlot && effectLanes.length > 0 && state.configured && (
@@ -57,6 +78,7 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
           allowEffects
           modelsAllowed={laneSlot.node !== END && laneSlot.node !== PATH}
           placement="here"
+          onBranch={branchAfterChain}
           onCancel={() => setLaneSlot(null)}
           onModel={(format) => {
             setPicker({
@@ -111,6 +133,7 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
             allowEffects
             modelsAllowed={laneSlot.node !== END}
             placement="here"
+            onBranch={branchAfterChain}
             onCancel={() => setLaneSlot(null)}
             onModel={(format) => {
               setPicker({
@@ -149,6 +172,7 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
       {laneSlot && !effectLanes.length && !sceneLanes.length && (
         <AddBlockChooser
           onCancel={() => setLaneSlot(null)}
+          onBranch={branchAfterChain}
           onChoose={(format) => {
             setPicker({
               opening: state,

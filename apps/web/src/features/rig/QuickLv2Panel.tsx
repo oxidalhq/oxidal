@@ -58,6 +58,7 @@ export function QuickLv2Panel({
   onGesture,
   onToggle,
   onAll,
+  hideVisual = false,
 }: {
   id: string;
   name: string;
@@ -69,6 +70,7 @@ export function QuickLv2Panel({
   onGesture: (values: [string, number][]) => void;
   onToggle: (on: boolean) => void;
   onAll: () => void;
+  hideVisual?: boolean;
 }) {
   const ranges = new Map(
     controls
@@ -115,15 +117,19 @@ export function QuickLv2Panel({
       onAll={onAll}
       disabled={disabled}
       visual={
-        <VisualControl
-          kind={block.kind}
-          role={block.role}
-          controls={block.controls.filter((control) => ranges.has(control.id))}
-          onControl={onControl}
-          onCommit={onGesture}
-          disabled={disabled}
-          className="h-20 rounded-lg border border-border bg-background px-2 py-1 text-foreground"
-        />
+        hideVisual ? null : (
+          <VisualControl
+            kind={block.kind}
+            role={block.role}
+            controls={block.controls.filter((control) =>
+              ranges.has(control.id),
+            )}
+            onControl={onControl}
+            onCommit={onGesture}
+            disabled={disabled}
+            className="min-h-40 rounded-lg border border-border bg-background px-2 py-1 text-foreground"
+          />
+        )
       }
       renderSlider={(control) => (
         <QuickSlider

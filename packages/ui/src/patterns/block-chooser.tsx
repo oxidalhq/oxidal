@@ -1,4 +1,4 @@
-import { ArrowLeft, MagnifyingGlass } from '@phosphor-icons/react';
+import { ArrowLeft, GitFork, MagnifyingGlass } from '@phosphor-icons/react';
 import * as React from 'react';
 
 import { Button } from '../components/ui/button';
@@ -50,6 +50,34 @@ const makerOf = (effect: EffectOption) =>
 
 export type Placement = 'before' | 'after' | 'beside';
 
+/** Branch beside or after a whole TONE3000 chain. */
+export function BranchChoice({
+  onClick,
+  beside = false,
+}: {
+  onClick: () => void;
+  beside?: boolean;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      type="button"
+      className="grid h-auto min-h-touch grid-cols-[2rem_minmax(0,1fr)] justify-start gap-3 rounded-none px-0 py-3 text-left whitespace-normal [&_svg]:size-7 [&>span]:grid [&>span]:gap-0.5"
+      onClick={onClick}
+    >
+      <GitFork aria-hidden="true" />
+      <span>
+        <strong>Branch a parallel path</strong>
+        <Caption as="span">
+          {beside
+            ? 'Put an effect beside the whole TONE3000 chain.'
+            : 'Add a parallel path after this TONE3000 chain.'}
+        </Caption>
+      </span>
+    </Button>
+  );
+}
+
 const GROUPS: { from: EffectChoice['from']; title: string }[] = [
   { from: 'oxidal', title: "Oxidal's own" },
   { from: 'engine', title: 'TONE3000 engine' },
@@ -91,12 +119,14 @@ export function BlockChooser({
   const [effectType, setEffectType] = React.useState<string | null>(null);
   const [effectMaker, setEffectMaker] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState<BlockModel | null>(null);
+  const [branch, setBranch] = React.useState(false);
   // Closing starts the next visit from the first step.
   const close = (next: boolean) => {
     if (!next) {
       setStep('what');
       setQuery('');
       setPending(null);
+      setBranch(false);
     }
     onOpenChange(next);
   };
@@ -133,7 +163,10 @@ export function BlockChooser({
     <Button
       size="sm"
       variant="ghost"
-      onClick={() => setStep(step === 'where' ? 'effect' : 'what')}
+      onClick={() => {
+        setBranch(false);
+        setStep(step === 'where' ? 'effect' : 'what');
+      }}
     >
       <ArrowLeft /> Back
     </Button>
@@ -196,6 +229,15 @@ export function BlockChooser({
                   </span>
                 </button>
               ))}
+              {tone3000Chain && (
+                <BranchChoice
+                  beside
+                  onClick={() => {
+                    setBranch(true);
+                    setStep('effect');
+                  }}
+                />
+              )}
             </div>
           )}
           {(step === 'nam' || step === 'ir') && (
@@ -254,6 +296,7 @@ export function BlockChooser({
                     ? { ...made, origin: effect.origin }
                     : made;
                   if (tone3000Chain) {
+                    if (branch) return finish(block, 'beside');
                     setPending(block);
                     setStep('where');
                   } else finish(block);

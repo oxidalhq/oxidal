@@ -1,5 +1,6 @@
 import { Button } from '@oxidal/design-system/components/button';
 import { Caption } from '@oxidal/design-system/components/text';
+import { BranchChoice } from '@oxidal/design-system/patterns/block-chooser';
 
 import { AdjustmentDialog } from './AdjustmentDialog';
 import { GearIcon } from './GearIcon';
@@ -23,9 +24,11 @@ const kinds = [
 export function AddBlockChooser({
   onChoose,
   onCancel,
+  onBranch,
 }: {
   onChoose: (format: 'nam' | 'ir') => void;
   onCancel: () => void;
+  onBranch?: () => void;
 }) {
   return (
     <AdjustmentDialog title="Add a block" onCancel={onCancel}>
@@ -46,6 +49,7 @@ export function AddBlockChooser({
             </span>
           </Button>
         ))}
+        {onBranch && <BranchChoice onClick={onBranch} />}
       </div>
       <Caption>
         Next you choose where in the chain it goes, then the model.

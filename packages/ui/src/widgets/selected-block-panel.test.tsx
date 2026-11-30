@@ -1,8 +1,44 @@
 import { render, screen, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 
+import { BlockQuickEditor } from './block-editor';
 import { SOURCES } from './block-source.data';
 import { SelectedBlockPanel } from './selected-block-panel';
+
+it('omits the quick editor visual when its containing panel supplies one', () => {
+  const { container, rerender } = render(
+    <BlockQuickEditor
+      block={{
+        id: 'pedal',
+        label: 'Pedal',
+        kind: 'time',
+        on: true,
+        controls: [],
+      }}
+      onControl={() => {}}
+      onToggle={() => {}}
+      onAll={() => {}}
+      visual={null}
+    />,
+  );
+  expect(container.querySelector('[data-slot="visual-control"]')).toBeNull();
+  rerender(
+    <BlockQuickEditor
+      block={{
+        id: 'pedal',
+        label: 'Pedal',
+        kind: 'time',
+        on: true,
+        controls: [],
+      }}
+      onControl={() => {}}
+      onToggle={() => {}}
+      onAll={() => {}}
+      visual={<span>Effect visual</span>}
+    />,
+  );
+  expect(screen.getByText('Effect visual')).toBeVisible();
+});
 
 it('keeps plugin source facts in the top-left block identity', () => {
   render(

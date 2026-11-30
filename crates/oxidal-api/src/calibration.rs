@@ -308,6 +308,16 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
     use oxidal_presets::LibraryKind;
     let text = |e: oxidal_presets::Error| e.to_string();
     let mut items = Vec::new();
+    let catalog = oxidal_presets::CatalogStore::open(root.to_path_buf()).map_err(text)?;
+    let library = catalog
+        .view(crate::presets::catalog_items(root).map_err(text)?)
+        .map_err(text)?;
+    let included = |kind, id: &str| {
+        library
+            .items
+            .iter()
+            .any(|item| item.kind == kind && item.id == id && !item.archived && !item.superseded)
+    };
     let originals = oxidal_presets::Store::new(root.to_path_buf())
         .list()
         .map_err(text)?
@@ -315,6 +325,9 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
     for preset in
         crate::presets::visible_native(root, LibraryKind::Original, originals).map_err(text)?
     {
+        if !included(LibraryKind::Original, &preset.sha256) {
+            continue;
+        }
         items.push(Item {
             key: crate::boosts::key_tone3000(&preset.sha256, false),
             name: preset.name.clone(),
@@ -325,15 +338,11 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
             },
         });
     }
-    let catalog = oxidal_presets::CatalogStore::open(root.to_path_buf()).map_err(text)?;
     for copy in oxidal_presets::OwnedStore::new(root.join("owned"))
         .list()
         .map_err(text)?
     {
-        if !catalog
-            .visible(LibraryKind::Owned, &copy.id)
-            .map_err(text)?
-        {
+        if !included(LibraryKind::Owned, &copy.id) {
             continue;
         }
         items.push(Item {
@@ -351,7 +360,7 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
     }
     let bundles = oxidal_presets::BundleStore::new(root.join("bundles"));
     for revision in bundles.list().map_err(text)? {
-        if !catalog.visible(LibraryKind::Rig, &revision).map_err(text)? {
+        if !included(LibraryKind::Rig, &revision) {
             continue;
         }
         let manifest = bundles.manifest(&revision).map_err(text)?;
@@ -695,6 +704,41 @@ pub(super) async fn command(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn inventory_excludes_superseded_and_working_copies() {
+        use oxidal_presets::{CatalogStore, LibraryKind, OwnedStore};
+        let root = std::env::temp_dir().join(format!(
+            "oxidal-calibration-inventory-{}",
+            std::process::id()
+        ));
+        let owned = OwnedStore::new(root.join("owned"));
+        let fixture =
+            include_bytes!("../../oxidal-presets/tests/fixtures/authored-current.t3kpreset");
+        let copy = |digit: u8| {
+            let mut bytes = fixture.to_vec();
+            let needle = b"oxidal-native-framing-fixture";
+            for index in 0..bytes.len() - needle.len() {
+                if &bytes[index..index + needle.len()] == needle {
+                    bytes[index + needle.len() - 1] = digit;
+                }
+            }
+            owned.save_created(&bytes).unwrap()
+        };
+        let old = copy(b'1');
+        let current = copy(b'2');
+        let working = copy(b'3');
+        let mut catalog = CatalogStore::open(root.clone()).unwrap();
+        catalog
+            .supersede(LibraryKind::Owned, &old.id, &current.id)
+            .unwrap();
+        catalog
+            .mark_working(LibraryKind::Owned, &working.id, &current.id)
+            .unwrap();
+        let items = inventory(&root).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].key, crate::boosts::key_tone3000(&current.id, true));
+        std::fs::remove_dir_all(root).unwrap();
+    }
     #[cfg(unix)]
     #[tokio::test]
     async fn background_reply_and_cancellation_reap_the_worker() {

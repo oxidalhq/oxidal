@@ -246,6 +246,36 @@ it('plots normalized capture controls at their actual positions and follows read
   expect(onControl).toHaveBeenCalledTimes(2);
 });
 
+it('keeps a modulation preview within its graph at real percentage ranges', () => {
+  const controls = [
+    { id: 'rate', label: 'Rate', value: 2, min: 0.05, max: 12 },
+    { id: 'depth', label: 'Depth', value: 100, min: 0, max: 100 },
+  ];
+  const { container, rerender } = render(
+    <VisualControl
+      kind="mod"
+      role="mod"
+      controls={controls}
+      onControl={() => {}}
+    />,
+  );
+  const curve = container.querySelector('path.stroke-current')!;
+  const deep = curve.getAttribute('d')!;
+  const numbers = deep.match(/-?\d+(?:\.\d+)?/g)!.map(Number);
+  const ys = numbers.filter((_, index) => index % 2 === 1);
+  expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
+  expect(Math.max(...ys)).toBeLessThanOrEqual(56);
+  rerender(
+    <VisualControl
+      kind="mod"
+      role="mod"
+      controls={[controls[0]!, { ...controls[1]!, value: 20 }]}
+      onControl={() => {}}
+    />,
+  );
+  expect(curve.getAttribute('d')).not.toBe(deep);
+});
+
 it('holding a block hears the rig without it, and a short tap selects', () => {
   vi.useFakeTimers();
   const audition = vi.fn();

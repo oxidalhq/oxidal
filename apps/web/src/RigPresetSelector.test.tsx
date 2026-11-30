@@ -131,6 +131,48 @@ it('selects original and owned identities without optimistically changing the so
   );
   expect(picker).toBeDisabled();
 });
+
+it('filters the Rig picker by sound genre while keeping preset steps in set order', async () => {
+  library();
+  vi.mocked(presetDetails).mockResolvedValue({
+    revision: 'details',
+    entries: [
+      {
+        entry: { kind: 'original', id: 'a' },
+        details: {
+          categories: [],
+          description: '',
+          metadata: {
+            genres: ['Heavy metal'],
+            complexity: 'simple',
+            engine: 'hybrid',
+          },
+        },
+      },
+    ],
+  } as never);
+  const user = userEvent.setup();
+  render(
+    <RigPresetSelector current={state} disabled={false} onSelect={vi.fn()} />,
+  );
+  const picker = screen.getByRole('button', {
+    name: /^Playing preset: .*Amp A/,
+  });
+  await waitFor(() => expect(picker).toBeEnabled());
+  await user.click(picker);
+  await user.click(screen.getByRole('combobox', { name: 'Category or genre' }));
+  await user.click(screen.getByRole('option', { name: 'Heavy metal' }));
+  expect(
+    screen.getByRole('button', { name: /^Amp A\s*Playing/ }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: /^Amp B\s*NAM chain/ }),
+  ).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Close dialog' }));
+  expect(
+    screen.getByRole('button', { name: 'Next preset: Amp B' }),
+  ).toBeEnabled();
+});
 it('scrolls the playing preset into view once per opening, not on every redraw', async () => {
   library();
   const scroll = vi.fn();

@@ -278,6 +278,43 @@ it('Get tones: lists the missing tone with its size, downloads, builds, then Pla
   await waitFor(() => expect(playScenes).toHaveBeenCalledWith('a'.repeat(64)));
 });
 
+it('lets the player choose a specific model before building a sound', async () => {
+  vi.mocked(tone3000Models).mockImplementation(async (_tone, page) => ({
+    data: [
+      {
+        id: page === 6 ? 999999 : 418470 + page - 1,
+        name: page === 6 ? 'High gain' : `A2 page ${page}`,
+        tone_id: 65578,
+      },
+    ],
+    page,
+    total_pages: 6,
+  }));
+  vi.mocked(downloadVoice).mockResolvedValue({
+    downloaded: true,
+    capture: { tone_id: 65578, model_id: 999999, source },
+  });
+  const { user, card } = await openBrown();
+  await user.click(
+    within(card).getByRole('button', { name: `Get tones: ${BROWN}` }),
+  );
+  const dialog = await screen.findByRole('dialog');
+  await user.click(
+    await within(dialog).findByRole('button', { name: 'Choose model…' }),
+  );
+  for (let page = 1; page < 6; page++) {
+    await within(dialog).findByRole('button', { name: `A2 page ${page}` });
+    await user.click(within(dialog).getByRole('button', { name: 'Next page' }));
+  }
+  await user.click(
+    await within(dialog).findByRole('button', { name: 'High gain' }),
+  );
+  await within(dialog).findByText('Model: High gain (999999)');
+  await user.click(within(dialog).getByRole('button', { name: 'Download' }));
+  await within(dialog).findByText('Ready.');
+  expect(downloadVoice).toHaveBeenCalledWith(65578, 999999, expect.any(String));
+});
+
 it('shows exact NAM download progress and loads tone artwork into the offline cache', async () => {
   vi.mocked(tone3000Tone).mockResolvedValue({
     ...tone,
