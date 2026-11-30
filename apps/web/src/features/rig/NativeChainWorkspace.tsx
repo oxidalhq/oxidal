@@ -234,6 +234,7 @@ export function NativeChainWorkspace({
           : null
       }
       onAdd={onAdd}
+      addFromChain
       addWaits={addWaits}
       edits={
         onSave

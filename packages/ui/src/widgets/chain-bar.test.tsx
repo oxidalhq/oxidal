@@ -144,7 +144,17 @@ it('keeps one row on a phone: no zoom buttons, zoom readout or minimap', () => {
   ).toBeInTheDocument();
 });
 
-function EditBar({ count, compact }: { count: number; compact?: boolean }) {
+function EditBar({
+  count,
+  compact,
+  addFromChain,
+  onAdd = () => undefined,
+}: {
+  count: number;
+  compact?: boolean;
+  addFromChain?: boolean;
+  onAdd?: () => void;
+}) {
   return (
     <ChainBar
       canvas={control()}
@@ -157,9 +167,12 @@ function EditBar({ count, compact }: { count: number; compact?: boolean }) {
       onHeight={() => undefined}
       collapsed={false}
       onCollapsedChange={() => undefined}
-      selected={{ name: 'Fender Super Reverb 1977', on: true }}
+      selected={
+        addFromChain ? null : { name: 'Fender Super Reverb 1977', on: true }
+      }
       compact={compact}
-      onAdd={() => undefined}
+      onAdd={onAdd}
+      addFromChain={addFromChain}
       edits={{
         count,
         list: <p>Treble 5 → 6.5</p>,
@@ -197,11 +210,17 @@ it('shows the count, compare, scope and Save once there are changes, and the cou
   expect(await screen.findByText('Treble 5 → 6.5')).toBeInTheDocument();
 });
 
-it('on a phone drops Add, the compare and the scope, and keeps the count and Save', () => {
-  render(<EditBar count={3} compact />);
+it('on a phone keeps Add, the count and Save in reach', async () => {
+  const add = vi.fn();
+  render(<EditBar count={3} compact onAdd={add} />);
   expect(screen.queryByRole('radiogroup', { name: 'Compare' })).toBeNull();
   expect(screen.queryByText('Changes: Lead only')).toBeNull();
-  expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();
+  await userEvent.click(
+    screen.getByRole('button', {
+      name: 'Add a block after Fender Super Reverb 1977',
+    }),
+  );
+  expect(add).toHaveBeenCalledOnce();
   expect(screen.queryByRole('switch')).toBeNull();
   expect(screen.getByRole('button', { name: '3 changes' })).toHaveTextContent(
     '3',
@@ -211,4 +230,11 @@ it('on a phone drops Add, the compare and the scope, and keeps the count and Sav
   expect(
     screen.getByRole('button', { name: 'Fit the whole chain' }),
   ).toBeInTheDocument();
+});
+
+it('opens the whole-chain chooser on a phone before any block is selected', async () => {
+  const add = vi.fn();
+  render(<EditBar count={0} compact addFromChain onAdd={add} />);
+  await userEvent.click(screen.getByRole('button', { name: 'Add a block' }));
+  expect(add).toHaveBeenCalledOnce();
 });

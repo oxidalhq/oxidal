@@ -33,6 +33,10 @@ it('offers a parallel path when a TONE3000 chain has no free positions', async (
       onCancel={vi.fn()}
     />,
   );
+  expect(screen.getByText(/All model slots are filled/)).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: /Amp, pedal or rig capture/ }),
+  ).toBeNull();
   fireEvent.click(
     screen.getByRole('button', { name: /Branch a parallel path/ }),
   );

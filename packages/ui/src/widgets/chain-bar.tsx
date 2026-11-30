@@ -39,16 +39,14 @@ import { CompareToggle } from './versions';
  * on its top edge that drags the chain taller or shorter, and a button that
  * hides the panel so the chain fills the screen. With the panel hidden the
  * bar sits at the bottom and names the selected block and whether it is on.
- * On a phone it keeps one row: pinch zooms, so the zoom buttons and the
- * minimap go.
+ * On a phone, pinch replaces zoom buttons and the bar keeps Add within reach.
  *
  * Given `edits` and `onAdd`, it also carries the editing tools: Add (a block
  * after the selected one), the change count that opens the change list, the
  * Edited and Saved compare, where changes apply, and Save. The count, the
  * compare and the scope appear only once something has changed. Narrower
  * than a desktop the zoom buttons, the minimap, the compare and the scope
- * step out (the panel keeps the compare and the scope); a phone keeps fit,
- * centre, Map or Tree, the count, Save and Hide.
+ * step out (the panel keeps the compare and the scope).
  * @see docs/interface.md
  */
 
@@ -102,6 +100,7 @@ export function ChainBar({
   onCollapsedChange,
   selected,
   onAdd,
+  addFromChain,
   addWaits,
   edits,
   lead,
@@ -129,6 +128,8 @@ export function ChainBar({
   selected?: { name: string; on: boolean } | null;
   /** Adds a block after the selected one. */
   onAdd?: () => void;
+  /** Opens the chain's Add chooser without requiring a selected block. */
+  addFromChain?: boolean;
   /** Why Add cannot be used now, such as a routing that cannot be rearranged; Add stays in its place, dimmed. */
   addWaits?: string;
   /** Changes since saving, with compare, scope and Save. */
@@ -259,6 +260,7 @@ export function ChainBar({
       data-compact={compact || undefined}
       className={cn(
         'relative flex min-h-9 touch-none items-center gap-0.5 rounded-lg border border-border bg-card px-1 py-1 select-none [@media(pointer:coarse)]:py-0.5',
+        compact && onAdd && 'flex-wrap',
         className,
       )}
       onPointerDown={startDrag}
@@ -385,21 +387,29 @@ export function ChainBar({
           </label>
         </>
       )}
-      {onAdd && !compact && (
+      {onAdd && (
         <>
           {rule}
           <Button
             variant="ghost"
-            size="xs"
-            className="px-2.5"
+            size={compact ? 'icon-xs' : 'xs'}
+            className={cn(!compact && 'px-2.5')}
             aria-label={
-              selected ? `Add a block after ${selected.name}` : 'Add a block'
+              selected && !addFromChain
+                ? `Add a block after ${selected.name}`
+                : 'Add a block'
             }
-            title={addWaits ?? 'Add a block after the selected one'}
-            disabled={!selected || !!addWaits}
+            title={
+              addWaits ??
+              (addFromChain
+                ? 'Add a block'
+                : 'Add a block after the selected one')
+            }
+            aria-description={addWaits}
+            disabled={(!selected && !addFromChain) || !!addWaits}
             onClick={onAdd}
           >
-            <Plus /> Add
+            <Plus /> {!compact && 'Add'}
           </Button>
         </>
       )}

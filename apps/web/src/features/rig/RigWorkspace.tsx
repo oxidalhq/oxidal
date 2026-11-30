@@ -151,9 +151,11 @@ export function RigWorkspace({
             ? 'This preset has no editable connection here'
             : rigLocked(rig)
               ? 'Finish the open change first'
-              : selected && !addAt
-                ? 'This block has no editable connection'
-                : undefined
+              : !selected
+                ? 'Select a block to choose where to add'
+                : !addAt
+                  ? 'This block has no editable connection'
+                  : undefined
       }
       edits={
         matching

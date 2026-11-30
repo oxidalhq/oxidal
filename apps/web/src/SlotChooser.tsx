@@ -247,6 +247,12 @@ export function SlotChooser({
           )}
           {step === 'kind' && (
             <div className="grid divide-y divide-border">
+              {newPreset && !modelsAllowed && (
+                <Caption className="py-2">
+                  All model slots are filled. Effects can still go around the
+                  chain.
+                </Caption>
+              )}
               {modelsAllowed && (
                 <Button
                   variant="ghost"

@@ -40,6 +40,7 @@ export function ChainWorkspace({
   onChainView,
   selected,
   onAdd,
+  addFromChain,
   addWaits,
   edits,
   barLead,
@@ -64,6 +65,7 @@ export function ChainWorkspace({
   onChainView?: (view: 'map' | 'tree') => void;
   selected?: { name: string; on: boolean } | null;
   onAdd?: () => void;
+  addFromChain?: boolean;
   /** Why Add waits; see `ChainBar`. */
   addWaits?: string;
   edits?: ChainBarEdits;
@@ -194,6 +196,7 @@ export function ChainWorkspace({
           onCollapsedChange={setCollapsed}
           selected={selected}
           onAdd={onAdd}
+          addFromChain={addFromChain}
           addWaits={addWaits}
           edits={edits}
           lead={barLead}

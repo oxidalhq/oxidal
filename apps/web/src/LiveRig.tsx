@@ -1,4 +1,4 @@
-import { DotsThree, Plus as PlusIcon } from '@phosphor-icons/react';
+import { DotsThree } from '@phosphor-icons/react';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
@@ -1830,15 +1830,15 @@ export function LiveRig({
             );
           }}
           disabled={disabled || !!draft || making}
-          onAdd={
-            state.slots?.length || (state.configured && !state.configured.draft)
-              ? () => setAdding(true)
-              : undefined
-          }
+          onAdd={state.configured ? () => setAdding(true) : undefined}
           addWaits={
-            state.slots?.length || (state.configured && !state.configured.draft)
-              ? undefined
-              : 'This preset has no free position for another block'
+            state.phase !== 'running'
+              ? 'Resume audio to add blocks'
+              : disabled || draft || making
+                ? 'Finish the open change first'
+                : state.configured?.draft && !state.slots?.length
+                  ? 'This preset has no free model slots'
+                  : undefined
           }
           undo={{
             canUndo: !draft && !!state.authoring?.can_undo,
@@ -1882,7 +1882,7 @@ export function LiveRig({
             ) : undefined
           }
         >
-          {(layout) => (
+          {() => (
             <div
               className="grid min-w-0 content-start gap-3 pt-2"
               data-inspecting={!!selectedBlock}
@@ -2122,20 +2122,6 @@ export function LiveRig({
               )}
               {making && (
                 <p role="status">Preparing an unsaved Oxidal preset…</p>
-              )}
-              {/* The chain bar leaves Add out when it is compact: the panel
-                  has it then, and only then. */}
-              {layout.phone && !!state.slots?.length && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="justify-self-start"
-                  aria-label="Add a block"
-                  disabled={disabled || !!draft || making}
-                  onClick={() => setAdding(true)}
-                >
-                  <PlusIcon aria-hidden="true" /> Add a block
-                </Button>
               )}
               {(slot || adding) && state.configured && (
                 <SlotChooser
