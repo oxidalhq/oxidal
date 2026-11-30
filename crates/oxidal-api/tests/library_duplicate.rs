@@ -74,6 +74,46 @@ fn midi_entry(map: &Value, kind: &str, id: &str) -> Option<Value> {
 }
 
 #[tokio::test]
+async fn capture_assets_are_hidden_from_preset_lists_without_changing_files_or_set_list_preferences()
+ {
+    let (url, task, mapping) = start().await;
+    let root = mapping.with_extension("presets");
+    let store = oxidal_presets::OwnedStore::new(root.join("owned"));
+    let capture = store.save_created(CURRENT).unwrap();
+    let saved = store.save_created(LEGACY).unwrap();
+    let client = reqwest::Client::new();
+    let before = get(&client, format!("{url}/presets/catalog")).await;
+    assert!(row(&before, "owned", &capture.id).is_some());
+    let before_order = get(&client, format!("{url}/presets/set-list")).await;
+    assert_eq!(before_order["entries"].as_array().unwrap().len(), 2);
+
+    std::fs::write(
+        root.join("voice-captures.json"),
+        json!({"1:2":capture.id}).to_string(),
+    )
+    .unwrap();
+    let catalog = get(&client, format!("{url}/presets/catalog")).await;
+    assert!(row(&catalog, "owned", &capture.id).is_none());
+    assert!(row(&catalog, "owned", &saved.id).is_some());
+    let order = get(&client, format!("{url}/presets/set-list")).await;
+    assert_eq!(order["entries"].as_array().unwrap().len(), 1);
+    assert_eq!(order["entries"][0]["entry"]["preset"]["id"], saved.id);
+    assert_eq!(store.read(&capture.id).unwrap().1, CURRENT);
+
+    // Removing the asset classification restores exactly the saved set list;
+    // projection must not delete or rewrite the player's preferences.
+    std::fs::write(root.join("voice-captures.json"), "{}").unwrap();
+    assert_eq!(
+        get(&client, format!("{url}/presets/set-list")).await["entries"],
+        before_order["entries"]
+    );
+    std::fs::write(root.join("voice-captures.json"), "invalid").unwrap();
+    let available = get(&client, format!("{url}/presets/catalog")).await;
+    assert!(row(&available, "owned", &saved.id).is_some());
+    task.abort();
+}
+
+#[tokio::test]
 async fn duplicating_an_owned_tone3000_chain_saves_name_copy_in_mine_outside_the_set_list() {
     let (url, task, mapping) = start().await;
     let root = mapping.with_extension("presets");

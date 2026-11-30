@@ -308,6 +308,7 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
     use oxidal_presets::LibraryKind;
     let text = |e: oxidal_presets::Error| e.to_string();
     let mut items = Vec::new();
+    let captures = crate::provider::voice::capture_ids(root);
     let catalog = oxidal_presets::CatalogStore::open(root.to_path_buf()).map_err(text)?;
     let library = catalog
         .view(crate::presets::catalog_items(root).map_err(text)?)
@@ -342,7 +343,7 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
         .list()
         .map_err(text)?
     {
-        if !included(LibraryKind::Owned, &copy.id) {
+        if captures.contains(&copy.id) || !included(LibraryKind::Owned, &copy.id) {
             continue;
         }
         items.push(Item {
@@ -737,6 +738,13 @@ mod tests {
         let items = inventory(&root).unwrap();
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].key, crate::boosts::key_tone3000(&current.id, true));
+        std::fs::write(
+            root.join("voice-captures.json"),
+            format!(r#"{{"1:2":"{}"}}"#, current.id),
+        )
+        .unwrap();
+        assert!(inventory(&root).unwrap().is_empty());
+        assert!(owned.read(&current.id).is_ok());
         std::fs::remove_dir_all(root).unwrap();
     }
     #[cfg(unix)]

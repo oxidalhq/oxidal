@@ -14,6 +14,7 @@ import {
   rigAudioState,
   rigLibrary,
   setKeepReady,
+  voiceCaptures,
 } from './api';
 
 /**
@@ -134,13 +135,23 @@ export async function loadPresetChoices(): Promise<{
   items: PresetChoice[];
   error: string;
 }> {
-  const [originals, native, rigs, catalog, details] = await Promise.allSettled([
-    presetLibrary(),
-    nativeState(),
-    allRigs(),
-    libraryCatalog(),
-    presetDetails(),
-  ]);
+  const [originals, native, rigs, catalog, details, captures] =
+    await Promise.allSettled([
+      presetLibrary(),
+      nativeState(),
+      allRigs(),
+      libraryCatalog(),
+      presetDetails(),
+      voiceCaptures(),
+    ]);
+  const captureIds = new Set(
+    (captures.status === 'fulfilled'
+      ? (captures.value?.captures ?? [])
+      : []
+    ).flatMap(({ source }) =>
+      source.source.kind === 'owned' ? [source.source.preset] : [],
+    ),
+  );
   const items: PresetChoice[] = [
     ...(rigs.status === 'fulfilled' ? rigs.value.presets : []).map(
       (p): PresetChoice => ({
@@ -154,15 +165,15 @@ export async function loadPresetChoices(): Promise<{
         origin: p.origin,
       }),
     ),
-    ...(native.status === 'fulfilled' ? native.value.owned : []).map(
-      (p): PresetChoice => ({
+    ...(native.status === 'fulfilled' ? native.value.owned : [])
+      .filter((p) => !captureIds.has(p.id))
+      .map((p): PresetChoice => ({
         kind: 'tone3000',
         id: p.id,
         name: p.preset.name,
         owned: true,
         origin: 'mine',
-      }),
-    ),
+      })),
     ...(originals.status === 'fulfilled' ? originals.value : []).map(
       (p): PresetChoice => ({
         kind: 'tone3000',
@@ -222,10 +233,13 @@ export async function loadPresetChoices(): Promise<{
   ].filter(Boolean);
   const metadataWarning =
     details.status === 'rejected' ? 'Preset details unavailable.' : '';
+  const captureWarning =
+    captures.status === 'rejected' ? 'Capture list unavailable.' : '';
   return {
     items,
     error: [
       metadataWarning,
+      captureWarning,
       failed.length === 4
         ? 'Preset list unavailable'
         : failed.length

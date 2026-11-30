@@ -10,6 +10,7 @@ import {
   rigAudioCommand,
   rigAudioState,
   rigLibrary,
+  voiceCaptures,
 } from './api';
 import {
   choiceKey,
@@ -33,6 +34,7 @@ vi.mock('./api', () => ({
   rigAudioCommand: vi.fn(),
   rigAudioState: vi.fn(),
   rigLibrary: vi.fn(),
+  voiceCaptures: vi.fn(),
 }));
 beforeEach(() => {
   vi.mocked(presetDetails).mockResolvedValue({
@@ -255,6 +257,25 @@ it('uses catalog order and hides archived and superseded source rows', async () 
   ]);
   expect(result.items[0]?.name).toBe('First');
   expect(result.error).toBe('');
+});
+
+it('keeps downloaded capture assets out of preset choices but keeps saved copies', async () => {
+  vi.mocked(presetLibrary).mockResolvedValue([]);
+  vi.mocked(nativeState).mockResolvedValue({
+    owned: [
+      { id: 'capture', preset: { name: 'Amp capture' } },
+      { id: 'saved', preset: { name: 'My preset' } },
+    ],
+  } as never);
+  vi.mocked(rigLibrary).mockResolvedValue({ presets: [], next: null } as never);
+  vi.mocked(libraryCatalog).mockResolvedValue({ revision: 'r', items: [] });
+  vi.mocked(voiceCaptures).mockResolvedValue({
+    captures: [{ source: { source: { kind: 'owned', preset: 'capture' } } }],
+    downloaded: [],
+  } as never);
+  expect((await loadPresetChoices()).items.map(choiceKey)).toEqual([
+    'copy:saved',
+  ]);
 });
 
 it('reads every page of saved rigs, so the picker lists the whole set list', async () => {

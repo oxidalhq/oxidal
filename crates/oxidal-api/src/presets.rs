@@ -198,12 +198,19 @@ pub(super) fn catalog_items(
 pub(super) async fn catalog(State(shared): State<Arc<Shared>>) -> Response {
     let root = shared.config.preset_dir.clone();
     job(shared, move |_| {
-        Ok(Json(
-            oxidal_presets::CatalogStore::open(root.clone())?.reconcile(catalog_items(&root)?)?,
-        )
-        .into_response())
+        let mut catalog =
+            oxidal_presets::CatalogStore::open(root.clone())?.reconcile(catalog_items(&root)?)?;
+        hide_capture_assets(&root, &mut catalog);
+        Ok(Json(catalog).into_response())
     })
     .await
+}
+
+fn hide_capture_assets(root: &std::path::Path, catalog: &mut oxidal_presets::LibraryCatalog) {
+    let captures = crate::provider::voice::capture_ids(root);
+    catalog.items.retain(|item| {
+        item.kind != oxidal_presets::LibraryKind::Owned || !captures.contains(&item.id)
+    });
 }
 // Version browsing and metadata edits operate on the catalog without loading audio.
 pub(super) async fn versions(
@@ -279,9 +286,10 @@ pub(super) async fn manage(
     let root = shared.config.preset_dir.clone();
     job(shared, move |_| {
         let items = catalog_items(&root)?;
-        let mut catalog = oxidal_presets::CatalogStore::open(root)?;
+        let mut catalog = oxidal_presets::CatalogStore::open(root.clone())?;
         catalog.reconcile(items.clone())?;
-        let result = catalog.update(items, request)?;
+        let mut result = catalog.update(items, request)?;
+        hide_capture_assets(&root, &mut result);
         Ok(Json(result).into_response())
     })
     .await
@@ -346,6 +354,7 @@ async fn duplicate(shared: Arc<Shared>, request: oxidal_presets::LibraryUpdate) 
             catalog.leave_out_after(LibraryKind::Owned, &made, &from)?;
             let mut result = catalog.view(items)?;
             result.created = Some(to);
+            hide_capture_assets(&root, &mut result);
             return Ok(Json(result).into_response());
         }
         let made = crate::rig_library::duplicate(&root, &request.id, &name)?;
@@ -375,6 +384,7 @@ async fn duplicate(shared: Arc<Shared>, request: oxidal_presets::LibraryUpdate) 
         catalog.leave_out_after(LibraryKind::Rig, &made.revision, &from)?;
         let mut result = catalog.view(items)?;
         result.created = Some(to);
+        hide_capture_assets(&root, &mut result);
         Ok(Json(result).into_response())
     })
     .await

@@ -36,6 +36,11 @@ fn with_links(
     shared: &Shared,
     mut order: oxidal_presets::SetOrder,
 ) -> Result<oxidal_presets::SetOrder, Error> {
+    let captures = crate::provider::voice::capture_ids(&shared.config.preset_dir);
+    order.entries.retain(|row| {
+        row.entry.preset.kind != LibraryKind::Owned
+            || (!captures.contains(&row.entry.preset.id) && !captures.contains(&row.content))
+    });
     if let Ok(media) = &shared.media {
         let links = crate::song_links::set_defaults(media)
             .map_err(|_| Error::Invalid("Set-list backing links are unavailable"))?;

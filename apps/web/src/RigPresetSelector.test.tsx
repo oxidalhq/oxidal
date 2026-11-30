@@ -39,6 +39,7 @@ vi.mock('./api', () => ({
   artworkPath: () => '',
   saveArtwork: vi.fn(),
   nativeState: vi.fn(),
+  voiceCaptures: vi.fn(async () => ({ captures: [], downloaded: [] })),
   presetLibrary: vi.fn(),
   rigLibrary: vi.fn(),
   setOrder: vi.fn(),
