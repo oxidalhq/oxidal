@@ -140,6 +140,48 @@ export const RigEditHistory: StoryObj = {
   },
 };
 
+export const RigAdjustThenAdd: StoryObj = {
+  name: 'Rig · keep a block adjustment when adding an effect',
+  render: RigPlaying.render,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Next preset: Echo lead' }),
+    );
+    const pitch = canvas.getByRole('button', { name: /^Pitch TONE3000/ });
+    await userEvent.click(pitch);
+    const mix = canvas.getByRole('slider', { name: 'Pitch Pitch mix' });
+    mix.focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect(mix).toHaveAttribute('aria-valuenow', '99');
+    const bloomBlocks = () =>
+      canvas.queryAllByRole('button', { name: /^Bloom Reverb/ });
+    const originalBlooms = bloomBlocks().length;
+    await userEvent.click(
+      canvas.getByRole('button', {
+        name: 'Add a block after Pitch',
+        exact: true,
+      }),
+    );
+    const chooser = within(page.getByRole('dialog', { name: 'Add a block' }));
+    await userEvent.click(chooser.getByRole('button', { name: /^Effect / }));
+    await userEvent.type(
+      chooser.getByRole('searchbox', { name: 'Find an effect' }),
+      'Bloom',
+    );
+    await userEvent.click(
+      chooser.getByRole('button', { name: 'Add Bloom reverb', exact: true }),
+    );
+    await expect(bloomBlocks()).toHaveLength(originalBlooms + 1);
+    if (!canvas.queryByRole('slider', { name: 'Pitch Pitch mix' }))
+      await userEvent.click(pitch);
+    await expect(
+      canvas.getByRole('slider', { name: 'Pitch Pitch mix' }),
+    ).toHaveAttribute('aria-valuenow', '99');
+  },
+};
+
 export const RigDetailedStatus: StoryObj = {
   name: 'Rig · detailed status strip',
   render: () => (

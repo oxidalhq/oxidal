@@ -660,6 +660,8 @@ pub struct SaveRequest {
 pub struct SaveState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub copy_id: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub working: bool,
     pub source_session: String,
     pub source_control_revision: u64,
     pub running: bool,

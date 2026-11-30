@@ -18,6 +18,7 @@ import {
   rigAudioCommand,
   rigAudioState,
   type RigControl,
+  type RigDocument,
   rigDocument,
   rigLibrary,
   sceneDraft,
@@ -1278,6 +1279,61 @@ function twoPaths(
     state: state as Awaited<ReturnType<typeof rigAudioState>>,
   };
 }
+it('keeps confirmed path levels and bypass settings when changing routing', async () => {
+  const { state, manifest } = twoPaths();
+  state.control!.modified = true;
+  const confirmed = structuredClone(manifest) as RigDocument['manifest'];
+  confirmed.oxidal!.graph.nodes.find((node) => node.id === 'dirt')!.bypassed =
+    true;
+  confirmed.oxidal!.graph.nodes.find(
+    (node) => node.id === 'merge-left',
+  )!.inputGains![1] = 0.4;
+  const exported = {
+    ...state,
+    save: {
+      working: true,
+      running: false,
+      saved_revision: 'snapshot',
+      source_session: state.control!.session,
+      source_control_revision: state.control!.revision,
+    },
+  };
+  vi.mocked(rigAudioCommand).mockResolvedValueOnce(exported);
+  vi.mocked(rigDocument).mockImplementation(async (revision) => ({
+    revision,
+    manifest: revision === 'snapshot' ? confirmed : manifest,
+  }));
+
+  fireEvent.click(
+    await within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).findByRole('button', { name: /^dirt(?: |$)/i }),
+  );
+  await openRouting();
+  fireEvent.click(
+    within(
+      await screen.findByRole('group', { name: 'Routing for dirt' }),
+    ).getByRole('button', { name: 'Copy path' }),
+  );
+  await waitFor(() => expect(publishRig).toHaveBeenCalledTimes(1));
+  expect(rigAudioCommand).toHaveBeenCalledWith(state, {
+    kind: 'save',
+    name: 'Two paths',
+    working: true,
+  });
+  const request = vi.mocked(publishRig).mock.calls[0]![0];
+  const next = JSON.parse(request.manifest_json) as RigDocument['manifest'];
+  expect(request.source).toEqual({ kind: 'rig', id: 'rig' });
+  expect(request.working).toBe(true);
+  expect(
+    next.oxidal!.graph.nodes.find((node) => node.id === 'dirt')?.bypassed,
+  ).toBe(true);
+  expect(
+    next.oxidal!.graph.nodes.find((node) => node.id === 'merge-left')
+      ?.inputGains?.[1],
+  ).toBe(0.4);
+});
+
 it('copies a path into a third path through the routing tree (7.26)', async () => {
   const { manifest } = twoPaths();
   fireEvent.click(

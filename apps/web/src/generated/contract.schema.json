@@ -11899,6 +11899,9 @@
         },
         "source_session": {
           "type": "string"
+        },
+        "working": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false,

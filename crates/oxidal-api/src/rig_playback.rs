@@ -883,6 +883,7 @@ impl Owner {
         });
         self.state.save = Some(SaveState {
             copy_id,
+            working,
             source_session: control.session.clone(),
             source_control_revision: control.revision,
             running: true,
@@ -990,7 +991,7 @@ impl Owner {
                         },
                     )
                     .map_err(|e| e.to_string())?;
-                if working {
+                if working && revision != source {
                     oxidal_presets::CatalogStore::open(details_root)
                         .and_then(|mut catalog| {
                             let original = catalog

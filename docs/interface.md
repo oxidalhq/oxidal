@@ -103,9 +103,10 @@ assignments removed with a block stay removed when you undo.
 Editing a preset that is not yours (an Oxidal sound or a TONE3000 chain) plays
 each change at once but keeps it as an unsaved working copy, hidden from the
 Library and the set list; **Save a copy…** keeps it under a name you choose and
-**Discard changes** plays the original again. A mixed edit restarts the mixed
-audio briefly; the chain stays on screen meanwhile. **Remove** on a block asks
-before it removes the block and its settings.
+**Discard changes** plays the original again. Adding, moving and splitting
+blocks keeps confirmed controls and the active scene. Mixed audio restarts
+briefly while the chain stays on screen. **Remove** asks before deleting a
+block and its settings.
 
 ## Scenes and ready presets
 

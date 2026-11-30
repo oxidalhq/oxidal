@@ -30,17 +30,18 @@ export const HISTORY_LIMIT = 50;
  */
 export function recordEdit(
   history: RigHistory | null,
-  edit: { preset: string; from: string; to: string },
+  edit: { preset: string; from: string; to: string; before?: string },
   replaced: boolean,
 ): RigHistory {
-  const { preset, from, to } = edit;
+  const { preset, from, to, before = from } = edit;
   if (!replaced) return { preset, revisions: [to], at: 0 };
   const continues =
     !!history &&
     history.preset === preset &&
     history.revisions[history.at] === from;
   // An edit after Undo drops what Redo could have brought back.
-  const base = continues ? history.revisions.slice(0, history.at + 1) : [from];
+  const base = continues ? history.revisions.slice(0, history.at) : [];
+  base.push(before);
   const revisions = base.at(-1) === to ? base : [...base, to];
   const kept = revisions.slice(-HISTORY_LIMIT);
   return { preset, revisions: kept, at: kept.length - 1 };

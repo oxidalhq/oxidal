@@ -4301,6 +4301,7 @@ export interface SaveState {
   saved_revision?: string | null;
   source_control_revision: number;
   source_session: string;
+  working?: boolean;
 }
 export interface RigDocument {
   manifest: PortableManifest;

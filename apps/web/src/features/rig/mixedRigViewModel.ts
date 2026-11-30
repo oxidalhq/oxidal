@@ -200,6 +200,7 @@ export function mixedRigViewModel({
   });
   const currentSave =
     !state.save?.copy_id &&
+    !state.save?.working &&
     state.save?.source_session === state.control?.session
       ? state.save
       : null;
