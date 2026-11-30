@@ -451,14 +451,15 @@ export function MixedRig(props: {
                 <PathLevelsDialog rig={rig} vm={vm} />
                 {saveOpening && (
                   <AdjustmentDialog
-                    title="Save copy"
+                    title={copyOnEdit ? 'Save a copy' : 'Save copy'}
                     onCancel={() => {
                       if (!busy) setSaveOpening(null);
                     }}
                   >
                     <Caption>
-                      Keep this sound for offline use. The original rig stays
-                      unchanged.
+                      {copyOnEdit
+                        ? 'Save the edited sound in Mine.'
+                        : 'Keep this sound for offline use.'}
                     </Caption>
                     <FormGrid>
                       <FormField>
@@ -466,7 +467,7 @@ export function MixedRig(props: {
                         <input
                           disabled={busy}
                           value={name}
-                          maxLength={128}
+                          maxLength={copyOnEdit ? 120 : 128}
                           onChange={(e) => setName(e.target.value)}
                         />
                       </FormField>
@@ -481,26 +482,28 @@ export function MixedRig(props: {
                         }
                         onClick={() => void saveCopy()}
                       >
-                        {busy ? 'Saving…' : 'Save'}
+                        {busy ? 'Saving…' : copyOnEdit ? 'Save a copy' : 'Save'}
                       </Button>
                     </FormGrid>
-                    {rig.sourceOrigin === 'mine' && rig.revision && (
-                      <SaveSoundVersion
-                        key={rig.revision}
-                        kind="rig"
-                        source={rig.revision}
-                        name={name}
-                        disabled={
-                          disabled ||
-                          !matching ||
-                          !!edit ||
-                          busy ||
-                          !!state.save?.running ||
-                          saveStale
-                        }
-                        onSave={saveCopy}
-                      />
-                    )}
+                    {!copyOnEdit &&
+                      rig.sourceOrigin === 'mine' &&
+                      rig.revision && (
+                        <SaveSoundVersion
+                          key={rig.revision}
+                          kind="rig"
+                          source={rig.revision}
+                          name={name}
+                          disabled={
+                            disabled ||
+                            !matching ||
+                            !!edit ||
+                            busy ||
+                            !!state.save?.running ||
+                            saveStale
+                          }
+                          onSave={saveCopy}
+                        />
+                      )}
                     {saveStale && (
                       <p role="status">
                         The rig changed. Close and reopen Save copy.

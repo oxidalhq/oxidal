@@ -9,11 +9,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@oxidal/design-system/components/button';
-import {
-  ActionRow,
-  FormField,
-  FormGrid,
-} from '@oxidal/design-system/components/form-layout';
+import { ActionRow } from '@oxidal/design-system/components/form-layout';
 import { Caption } from '@oxidal/design-system/components/text';
 import { useMedia } from '@oxidal/design-system/lib/use-media';
 import { BarSlotContext } from '@oxidal/design-system/patterns/dock-context';
@@ -38,9 +34,8 @@ import { RigPresetPanel } from './RigPresetPanel';
 import type { RigViewProps } from './useMixedRigSession';
 
 /**
- * Rig header: preset selector, Perform, Save a copy, Duplicate, Undo and Redo,
- * Tuner, preset actions and audio stop/resume, then the switching,
- * copy-on-edit, unsaved-edit and discard prompts and the audio status line.
+ * Rig header: preset selector, Perform, Undo and Redo, Tuner, preset actions,
+ * audio stop/resume and the switching and discard prompts.
  * Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z step through this session's edits, except
  * while typing in a text field.
  * @see docs/interface.md
@@ -87,23 +82,19 @@ export function RigHeader({ rig, vm }: RigViewProps) {
     edit,
     eqBusy,
     matching,
+    openSave,
     picker,
     resolveMixedCopy,
     revision,
     setActionsOpen,
     setDiscarding,
-    setError,
-    setName,
     setPerforming,
-    setSaveOpening,
     setUnsaved,
     switching,
     unsaved,
   } = rig;
   const { changed, disabled, draftCount, performSwitching, running, state } =
     vm;
-  /** The name in Save a copy, while it is open. */
-  const [copyName, setCopyName] = useState<string | null>(null);
   // The dock's Set list tool, while it is open.
   const presetSlot = usePresetSlot();
   // The one search plays a preset through this screen, with its unsaved-edit checks.
@@ -157,7 +148,7 @@ export function RigHeader({ rig, vm }: RigViewProps) {
                   })
                 : '',
               name: matching?.manifest.name,
-              modified: !!changed,
+              modified: !!changed || !!copyOnEdit,
               refresh: revision,
             }}
             disabled={(waiting && !chooseFromStopped) || !!copyOnEdit}
@@ -211,16 +202,16 @@ export function RigHeader({ rig, vm }: RigViewProps) {
                   }
                   onClick={() => {
                     setActionsOpen(false);
-                    setName(matching!.manifest.name);
-                    setSaveOpening(state);
-                    setError('');
+                    openSave(state);
                   }}
                 >
                   <FloppyDisk aria-hidden="true" />
                   <span className="grid gap-0.5">
                     Save a copy…
                     <Caption as="span" className="font-normal">
-                      Keep this sound under a name, changed or not
+                      {copyOnEdit
+                        ? 'Keep the edited sound in Mine'
+                        : 'Keep this sound under a name'}
                     </Caption>
                   </span>
                 </Button>
@@ -262,21 +253,21 @@ export function RigHeader({ rig, vm }: RigViewProps) {
                   variant="ghost"
                   type="button"
                   disabled={
-                    !changed ||
+                    (!changed && !copyOnEdit) ||
                     disabled ||
                     waiting ||
                     !!draftCount ||
-                    !!copyOnEdit ||
                     !!state.save?.running ||
                     !!state.control?.scene_transitioning
                   }
                   onClick={() => {
                     setActionsOpen(false);
-                    setDiscardOpening(state);
+                    if (copyOnEdit) void resolveMixedCopy(false);
+                    else setDiscardOpening(state);
                   }}
                 >
                   <span className="grid gap-0.5">
-                    Discard live edits…
+                    {copyOnEdit ? 'Discard changes' : 'Discard live edits…'}
                     <Caption as="span" className="font-normal">
                       Reload this saved preset version
                     </Caption>
@@ -376,65 +367,10 @@ export function RigHeader({ rig, vm }: RigViewProps) {
         </div>
       )}
       {copyOnEdit && (
-        <div
-          className="rounded-md border border-border bg-card p-3"
-          role="status"
-        >
-          <strong>Changes to {copyOnEdit.sourceName} are not saved yet</strong>
-          <Caption>
-            You hear them now; {copyOnEdit.sourceName} stays as it is. Save a
-            copy to keep them in Mine, or discard them.
-          </Caption>
-          <ActionRow>
-            <Button
-              disabled={busy}
-              onClick={() => setCopyName(`${copyOnEdit.sourceName} copy`)}
-            >
-              Save a copy…
-            </Button>
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => void resolveMixedCopy(false)}
-            >
-              Discard changes
-            </Button>
-          </ActionRow>
-        </div>
-      )}
-      {copyOnEdit && copyName !== null && (
-        <AdjustmentDialog
-          title="Save a copy"
-          onCancel={() => {
-            if (!busy) setCopyName(null);
-          }}
-        >
-          <Caption>
-            The copy goes in Mine with your changes. {copyOnEdit.sourceName}{' '}
-            stays as it is.
-          </Caption>
-          <FormGrid>
-            <FormField>
-              Name
-              <input
-                value={copyName}
-                onChange={(e) => setCopyName(e.target.value)}
-                maxLength={120}
-                disabled={busy}
-              />
-            </FormField>
-            <Button
-              disabled={busy || !copyName.trim()}
-              onClick={() =>
-                void resolveMixedCopy(true, copyName).then((saved) => {
-                  if (saved) setCopyName(null);
-                })
-              }
-            >
-              {busy ? 'Saving…' : 'Save a copy'}
-            </Button>
-          </FormGrid>
-        </AdjustmentDialog>
+        <span className="sr-only" role="status">
+          Unsaved changes to {copyOnEdit.sourceName}. Use Save to keep a copy in
+          Mine, or More to discard changes.
+        </span>
       )}
       {unsaved && (
         <AdjustmentDialog

@@ -1414,6 +1414,14 @@ export function useMixedRigSession({
     (!view || !view.canvasRoute) && (editing || applying)
       ? lastView.current
       : view;
+  function openSave(opening: RigAudioState) {
+    if (!matching) return;
+    setName(
+      copyOnEdit ? `${copyOnEdit.sourceName} copy` : matching.manifest.name,
+    );
+    setSaveOpening(opening);
+    setError('');
+  }
   async function saveCopy(target?: VersionTarget) {
     const cursor = current.current;
     if (
@@ -1425,6 +1433,10 @@ export function useMixedRigSession({
       cursor.control?.revision !== saveOpening.control?.revision
     ) {
       setError('The rig changed. Close and reopen Save copy.');
+      return;
+    }
+    if (copyOnEdit) {
+      if (await resolveMixedCopy(true, name)) setSaveOpening(null);
       return;
     }
     if (
@@ -1631,6 +1643,7 @@ export function useMixedRigSession({
     readError,
     name,
     setName,
+    openSave,
     saveOpening,
     setSaveOpening,
     setSceneDraft,

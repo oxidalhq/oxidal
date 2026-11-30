@@ -6547,11 +6547,14 @@ for (const finish of ['Save a copy', 'Discard changes'] as const)
     });
     await page.goto('/#rig');
     const rig = page.getByRole('region', { name: 'Sounding mixed rig' });
-    await rig
-      .getByRole('button', { name: 'Add or split at position 1' })
-      .click();
-    await page.getByRole('button', { name: /Add a block here/ }).click();
-    await page.getByRole('button', { name: 'Effect', exact: true }).click();
+    const insertion = rig.getByRole('button', {
+      name: 'Add or split at position 1',
+    });
+    await expect(insertion).toBeVisible();
+    const workspace = rig.locator('[data-slot="chain-workspace"]');
+    const before = (await workspace.boundingBox())!;
+    await insertion.click();
+    await page.getByRole('button', { name: /^Effect Pitch/ }).click();
     await page.getByRole('button', { name: /^Add Hall/ }).click();
     await expect.poll(() => unit.published.length).toBe(1);
     // The edit plays at once as a working copy of the Oxidal sound.
@@ -6569,8 +6572,14 @@ for (const finish of ['Save a copy', 'Discard changes'] as const)
     ).toBeVisible();
     const notice = page
       .getByRole('status')
-      .filter({ hasText: 'Changes to Plain are not saved yet' });
-    await expect(notice).toBeVisible();
+      .filter({ hasText: 'Unsaved changes to Plain' });
+    await expect(notice).toHaveClass(/sr-only/);
+    await expect
+      .poll(async () => {
+        const after = (await workspace.boundingBox())!;
+        return { y: after.y, height: after.height };
+      })
+      .toEqual({ y: before.y, height: before.height });
     if (finish === 'Discard changes') {
       let removed: unknown;
       await page.route('**/api/v1/presets/removal**', async (route) => {
@@ -6597,7 +6606,11 @@ for (const finish of ['Save a copy', 'Discard changes'] as const)
           },
         });
       });
-      await notice.getByRole('button', { name: finish }).click();
+      await (await rigButton(page, 'More preset actions')).click();
+      await page
+        .getByRole('dialog', { name: 'Preset actions' })
+        .getByRole('button', { name: /^Discard changes/ })
+        .click();
       await expect
         .poll(() => removed)
         .toMatchObject({
@@ -6610,9 +6623,12 @@ for (const finish of ['Save a copy', 'Discard changes'] as const)
       expect(unit.route()).toEqual(['echo', 'verb']);
       return;
     }
-    await notice.getByRole('button', { name: 'Save a copy…' }).click();
+    await rig
+      .getByRole('toolbar', { name: 'Chain tools' })
+      .getByRole('button', { name: 'Save', exact: true })
+      .click();
     const dialog = page.getByRole('dialog', { name: 'Save a copy' });
-    const name = dialog.getByRole('textbox', { name: 'Name' });
+    const name = dialog.getByRole('textbox', { name: 'Preset name' });
     await expect(name).toHaveValue('Plain copy');
     await name.fill('My plain');
     await dialog.getByRole('button', { name: 'Save a copy' }).click();

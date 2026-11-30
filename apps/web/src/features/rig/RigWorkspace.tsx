@@ -78,7 +78,7 @@ export function RigWorkspace({
   const phone = useVerticalRig();
   const [measure, width] = useWidth();
   const insetSide = phone ? 0 : width >= FIGURES_FROM ? 148 : 56;
-  const { matching, edit, picker, setName, setSaveOpening, setError } = rig;
+  const { matching, copyOnEdit, edit, picker, openSave } = rig;
   const { selected, state, fullRoute, editable, sceneMixRouting, running } = vm;
   const waiting = rigBusy(vm, rig);
 
@@ -165,16 +165,15 @@ export function RigWorkspace({
               compare: changes.compare,
               onCompare: changes.onCompare,
               compareDisabled: changes.compareDisabled,
-              canSave: (changes.count > 0 || vm.changed) && !saveWaits,
+              canSave:
+                (changes.count > 0 || vm.changed || !!copyOnEdit) && !saveWaits,
               saveTitle: draftCount
                 ? 'Save or discard your scene updates first'
-                : undefined,
+                : copyOnEdit
+                  ? 'Save a copy to Mine'
+                  : undefined,
               saving: !!state.save?.running,
-              onSave: () => {
-                setName(matching.manifest.name);
-                setSaveOpening(state);
-                setError('');
-              },
+              onSave: () => openSave(state),
             }
           : undefined
       }

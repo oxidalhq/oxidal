@@ -1121,29 +1121,24 @@ it('keeps an edit of a read-only example as an unsaved working copy until Save a
     copied as Awaited<ReturnType<typeof rigAudioState>>,
   );
   fireEvent.click(screen.getByRole('switch', { name: 'Gate enabled' }));
-  expect(
-    await screen.findByText('Changes to Test rig are not saved yet'),
-  ).toBeVisible();
+  expect(await screen.findByText(/^Unsaved changes to Test rig/)).toHaveClass(
+    'sr-only',
+  );
   expect(rigAudioCommand).toHaveBeenNthCalledWith(2, edited, {
     kind: 'save',
     name: 'Test rig',
     working: true,
   });
   expect(playScenes).toHaveBeenCalledWith(copy);
-  // The copy notice sits under the open All controls sheet: close it first.
+  // The chain tools are behind the open All controls sheet.
   closeTop();
   await waitFor(() =>
     expect(screen.queryAllByRole('dialog', { hidden: true })).toHaveLength(0),
   );
-  fireEvent.click(
-    await screen.findByRole(
-      'button',
-      { name: 'Save a copy…' },
-      { timeout: 5000 },
-    ),
-  );
+  const tools = screen.getByRole('toolbar', { name: 'Chain tools' });
+  fireEvent.click(within(tools).getByRole('button', { name: /^Save$/ }));
   const dialog = await screen.findByRole('dialog', { name: 'Save a copy' });
-  const name = within(dialog).getByRole('textbox', { name: 'Name' });
+  const name = within(dialog).getByRole('textbox', { name: 'Preset name' });
   expect(name).toHaveValue('Test rig copy');
   fireEvent.change(name, { target: { value: 'My rig' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save a copy' }));
@@ -1157,7 +1152,7 @@ it('keeps an edit of a read-only example as an unsaved working copy until Save a
   );
   await waitFor(() =>
     expect(
-      screen.queryByText('Changes to Test rig are not saved yet'),
+      screen.queryByText(/^Unsaved changes to Test rig/),
     ).not.toBeInTheDocument(),
   );
 });
