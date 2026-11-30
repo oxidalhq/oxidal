@@ -2161,11 +2161,18 @@ impl RigPlayback {
             .await
     }
 
-    pub(super) async fn check_rig(&self, settings: &StartRig) -> Result<(), String> {
-        self.check_candidate("--check-rig", encode(settings)?).await
+    pub(super) async fn check_rig(
+        &self,
+        request: &WorkingRigCheck,
+    ) -> Result<Option<Recall>, String> {
+        self.check_candidate("--check-rig", encode(request)?).await
     }
 
-    async fn check_candidate(&self, mode: &str, input_bytes: Vec<u8>) -> Result<(), String> {
+    async fn check_candidate<T: serde::de::DeserializeOwned>(
+        &self,
+        mode: &str,
+        input_bytes: Vec<u8>,
+    ) -> Result<T, String> {
         let root = self.preset_dir.join("bundles");
         let runtime = self.preset_dir.join("rig-runtime/prepare-check");
         std::fs::create_dir_all(&runtime).map_err(|error| error.to_string())?;
@@ -2208,7 +2215,7 @@ impl RigPlayback {
             {
                 return Err("Rig preparation failed".into());
             }
-            serde_json::from_slice::<Result<(), String>>(&output)
+            serde_json::from_slice::<Result<T, String>>(&output)
                 .map_err(|_| "Invalid rig preparation reply")?
         })
         .await

@@ -24,6 +24,8 @@ mod session;
 #[cfg(feature = "native")]
 pub use session::Session;
 #[cfg(feature = "native")]
+pub use session::authoring::origin as native_working_origin;
+#[cfg(feature = "native")]
 mod resident;
 #[cfg(feature = "native")]
 pub use resident::ResidentSet;

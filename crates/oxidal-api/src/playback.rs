@@ -1422,7 +1422,7 @@ impl Owner {
         name: String,
         target: Option<oxidal_audio::lifecycle::VersionTarget>,
         snapshot: bool,
-    ) -> Result<oxidal_presets::OwnedPreset, String> {
+    ) -> Result<(oxidal_presets::OwnedPreset, Option<String>), String> {
         if self.model_pending() {
             return Err("Wait for model audition or cancel before saving".into());
         }
@@ -1488,11 +1488,11 @@ impl Owner {
                 .stdout
                 .take()
                 .ok_or("Save output unavailable")?
-                .take(66)
+                .take(if snapshot { 131 } else { 66 })
                 .read_to_end(&mut output)
                 .await
                 .map_err(|e| e.to_string())?;
-            if output.len() != 65 || output.last() != Some(&b'\n') {
+            if output.len() != 65 && !(snapshot && output.len() == 130) {
                 return Err(
                     "Could not save a verified native copy; sounding audio was not changed"
                         .to_owned(),
@@ -1501,8 +1501,20 @@ impl Owner {
             if !child.wait().await.map_err(|e| e.to_string())?.success() {
                 return Err("Native copy worker failed; sounding audio was not changed".into());
             }
-            let id =
-                String::from_utf8(output[..64].to_vec()).map_err(|_| "Invalid saved identity")?;
+            let mut receipts = output.split_inclusive(|&c| c == b'\n');
+            let receipt = |line: Option<&[u8]>| {
+                line.and_then(|line| line.strip_suffix(b"\n"))
+                    .and_then(|id| std::str::from_utf8(id).ok())
+                    .filter(|id| oxidal_audio::structure::valid_receipt(id))
+                    .map(str::to_owned)
+                    .ok_or("Invalid saved identity")
+            };
+            let id = receipt(receipts.next())?;
+            let history = if output.len() == 130 {
+                Some(receipt(receipts.next())?)
+            } else {
+                None
+            };
             let info = oxidal_presets::OwnedStore::new(root.join(if snapshot {
                 RIG_SNAPSHOT_DIR
             } else {
@@ -1514,7 +1526,7 @@ impl Owner {
             if info.preset.name != name.trim() {
                 return Err("Saved name differs".into());
             }
-            Ok(info)
+            Ok((info, history))
         })
         .await
         .map_err(|_| "Save timed out; check Library before retrying".to_owned())
@@ -1527,7 +1539,16 @@ impl Owner {
         result
     }
     async fn snapshot_for_rig(&mut self, name: String) -> Reply {
-        let info = self.export_native(name, None, true).await?;
+        if let Some(authoring) = &self.state.authoring {
+            if authoring.gesture.is_some() {
+                return Err("Finish the active adjustment before opening the rig".into());
+            }
+            if authoring.can_undo || authoring.can_redo {
+                self.authoring_request(AuthoringAction::Inspect, true)
+                    .await?;
+            }
+        }
+        let (info, history) = self.export_native(name, None, true).await?;
         self.check_exit();
         if self.state.phase != AudioPhase::Running {
             self.remove_rig_snapshot(&info.id);
@@ -1541,6 +1562,7 @@ impl Owner {
         self.state.rig_snapshot = Some(RigSnapshot {
             sha256: info.id,
             size_bytes: info.preset.size_bytes,
+            history,
         });
         self.updates.send_replace(self.state.clone());
         Ok(self.state.clone())
@@ -1556,7 +1578,7 @@ impl Owner {
         target: Option<oxidal_audio::lifecycle::VersionTarget>,
     ) -> Reply {
         let target_was_copy = target.is_none();
-        let id = self.export_native(name.clone(), target, false).await?.id;
+        let id = self.export_native(name.clone(), target, false).await?.0.id;
         self.check_exit();
         // Saving an edited original keeps the copy playing: the chain already
         // sounds as the copy, so it becomes the playing preset without a

@@ -618,7 +618,26 @@ fn save_copy(working_snapshot: bool) -> Result<(), Box<dyn std::error::Error>> {
                 None => store.save_created(&bytes)?,
             };
         }
+        let history = request
+            .settings
+            .working
+            .as_deref()
+            .map(|receipt| {
+                let current = engine.capture().map_err(|error| error.to_string())?;
+                oxidal_tone3000::working::copy_history(
+                    &root,
+                    receipt,
+                    &oxidal_tone3000::working::origin(&request.settings),
+                    &format!("snapshot:{id}"),
+                    Some(&current),
+                )
+            })
+            .transpose()?
+            .flatten();
         println!("{id}");
+        if let Some(history) = history {
+            println!("{history}");
+        }
         std::io::stdout().flush()?;
         return Ok(());
     }

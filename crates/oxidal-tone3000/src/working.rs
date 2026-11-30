@@ -272,6 +272,37 @@ fn write_history(
     };
     write_envelope(root, source, current, Some(history))
 }
+
+/// Copy bounded Undo and Redo stacks into a new session, with its own current
+/// state and source binding. The original checkpoints remain available.
+pub fn copy_history(
+    root: &Path,
+    receipt: &str,
+    from: &str,
+    to: &str,
+    current: Option<&State>,
+) -> Result<Option<String>, String> {
+    let (undo, redo) = read_history(root, receipt, from)?;
+    if undo.is_empty() && redo.is_empty() {
+        return Ok(None);
+    }
+    let state;
+    let current = match current {
+        Some(state) => state,
+        None => {
+            state = read(root, receipt, from)?;
+            &state
+        }
+    };
+    write_history(
+        root,
+        to,
+        current,
+        undo.iter().collect(),
+        redo.iter().collect(),
+    )
+    .map(Some)
+}
 pub fn reconstruct(
     root: &Path,
     request: &oxidal_audio::lifecycle::SavePlayback,

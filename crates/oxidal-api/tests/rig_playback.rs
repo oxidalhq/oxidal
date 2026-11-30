@@ -137,9 +137,33 @@ async fn native_working_rig_keeps_the_confirmed_edit_and_stays_unsaved() {
     .json()
     .await
     .unwrap();
-    let edited: Value = native(
+    let before = playing["controls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|control| control["target"] == "inputLevel")
+        .unwrap()["value"]
+        .as_f64()
+        .unwrap();
+    let adjusted = if before > 0.5 { 0.42 } else { 0.62 };
+    let began: Value = native(
         &playing,
-        json!({"kind":"set_control","target":"inputLevel","value":0.42}),
+        json!({"kind":"authoring","action":{"kind":"gesture","edit":{
+            "phase":"begin","owner":"handoff-test","token":"input","target":"inputLevel"
+        }}}),
+    )
+    .await
+    .unwrap()
+    .error_for_status()
+    .unwrap()
+    .json()
+    .await
+    .unwrap();
+    let edited: Value = native(
+        &began,
+        json!({"kind":"authoring","action":{"kind":"gesture","edit":{
+            "phase":"commit","owner":"handoff-test","token":"input","sequence":1,"value":adjusted
+        }}}),
     )
     .await
     .unwrap()
@@ -149,6 +173,7 @@ async fn native_working_rig_keeps_the_confirmed_edit_and_stays_unsaved() {
     .await
     .unwrap();
     assert_eq!(edited["modified"], true);
+    assert_eq!(edited["authoring"]["can_undo"], true);
     let prepared: Value = native(
         &edited,
         json!({"kind":"snapshot_for_rig","name":"Working rig"}),
@@ -207,11 +232,24 @@ async fn native_working_rig_keeps_the_confirmed_edit_and_stays_unsaved() {
     assert!(status.is_success(), "{status}: {working}");
     assert_eq!(working["phase"], "running");
     assert_eq!(get(&client, &url, "audio").await["phase"], "stopped");
-    let level = control(
-        &working,
-        &json!({"kind":"native","node":"tone","parameter":"inputLevel"}),
+    let target = json!({"kind":"native","node":"tone","parameter":"inputLevel"});
+    assert!((control(&working, &target) - adjusted).abs() < 1e-5);
+    assert_eq!(
+        working["control"]["authoring"][0]["status"]["can_undo"],
+        true
     );
-    assert!((level - 0.42).abs() < 1e-5);
+    let history = |state: &Value, kind: &str| {
+        json!({"kind":"authoring","command":{
+            "session":state["control"]["session"],"expected_revision":state["control"]["revision"],
+            "node":"tone","action":{"kind":kind}
+        }})
+    };
+    let undo = apply(&client, &url, history(&working, "undo")).await;
+    assert!((control(&undo, &target) - before).abs() < 1e-5);
+    assert_eq!(undo["control"]["authoring"][0]["status"]["can_redo"], true);
+    let redo = apply(&client, &url, history(&undo, "redo")).await;
+    assert!((control(&redo, &target) - adjusted).abs() < 1e-5);
+    assert_eq!(redo["configured"]["revision"], published["revision"]);
     let catalog = oxidal_presets::CatalogStore::open(presets.clone()).unwrap();
     assert_eq!(
         catalog

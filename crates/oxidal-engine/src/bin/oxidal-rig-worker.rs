@@ -112,13 +112,43 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         if args == ["--check-occurrence"] || args == ["--check-rig"] {
             let input = frame(&mut std::io::stdin().lock())?;
-            let (settings, scene) = if args == ["--check-occurrence"] {
+            let (mut settings, scene, history) = if args == ["--check-occurrence"] {
                 let request: OccurrenceStart = serde_json::from_slice(&input)?;
-                (request.settings, Some(request.scene))
+                (request.settings, Some(request.scene), None)
             } else {
-                (serde_json::from_slice::<StartRig>(&input)?, None)
+                let request: WorkingRigCheck = serde_json::from_slice(&input)?;
+                (request.settings, None, request.history)
             };
-            let result: Result<(), String> = (|| {
+            let result: Result<Option<Recall>, String> = (|| {
+                let prepared_history = history
+                    .map(|history| {
+                        let receipt = oxidal_tone3000::working::copy_history(
+                            model_root.as_deref().ok_or("Model store unavailable")?,
+                            &history.receipt,
+                            &format!("snapshot:{}", history.snapshot),
+                            &oxidal_engine::native_working_origin(
+                                &settings.revision,
+                                &history.node,
+                            ),
+                            None,
+                        )?
+                        .ok_or("The prepared native history is empty")?;
+                        Ok::<_, String>(Recall {
+                            source_revision: settings.revision.clone(),
+                            values: vec![],
+                            eq: None,
+                            models: vec![],
+                            working: vec![NodeWorking {
+                                node: history.node,
+                                receipt,
+                            }],
+                            sleep_enabled: None,
+                        })
+                    })
+                    .transpose()?;
+                if let Some(recall) = &prepared_history {
+                    settings.recall = Some(recall.clone());
+                }
                 let world = World::discover().map_err(|error| error.to_string())?;
                 let mut resident = ResidentSet::new_with_models(
                     &store,
@@ -136,7 +166,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     &[&zeros, &zeros],
                     &mut [&mut vec![0.0; n], &mut vec![0.0; n]],
                 )?;
-                resident.pump()
+                resident.pump()?;
+                Ok(prepared_history)
             })();
             serde_json::to_writer(std::io::stdout().lock(), &result)?;
             std::io::stdout().flush()?;

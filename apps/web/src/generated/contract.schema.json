@@ -11827,6 +11827,9 @@
       "description": "Confirmed native payload prepared for an Oxidal rig. It is not a Library save.",
       "type": "object",
       "properties": {
+        "history": {
+          "type": ["string", "null"]
+        },
         "sha256": {
           "type": "string"
         },

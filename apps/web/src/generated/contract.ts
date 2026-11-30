@@ -2178,6 +2178,7 @@ export interface ModelProgress {
  * Confirmed native payload prepared for an Oxidal rig. It is not a Library save.
  */
 export interface RigSnapshot {
+  history?: string | null;
   sha256: string;
   size_bytes: number;
 }

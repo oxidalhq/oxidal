@@ -514,6 +514,24 @@ impl StartRig {
         Ok(())
     }
 }
+
+/// Internal preflight request. The worker attaches and checks the handoff
+/// history before the daemon releases the sounding audio owner.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkingRigCheck {
+    pub settings: StartRig,
+    pub history: Option<WorkingRigHistory>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkingRigHistory {
+    pub node: String,
+    pub snapshot: String,
+    pub receipt: String,
+}
+
 pub fn valid_copy_id(id: &str) -> bool {
     id.len() == 32
         && id

@@ -37,8 +37,13 @@ async fn handoff_working_rig(
     shared: Arc<Shared>,
     request: WorkingRigHandoff,
 ) -> Result<oxidal_engine::protocol::RigAudioState, String> {
-    use oxidal_engine::protocol::{RigAudioAction, RigAudioCommand, StartRig};
-    use oxidal_presets::{BundleStore, CatalogStore, LibraryKind};
+    use oxidal_engine::protocol::{
+        RigAudioAction, RigAudioCommand, StartRig, WorkingRigCheck, WorkingRigHistory,
+    };
+    use oxidal_presets::{
+        BundleStore, CatalogStore, LibraryKind,
+        manifest::{NodeKind, ProcessingRole},
+    };
     let _recall = shared.set_recall.lock().await;
     let opening = shared.playback.snapshot();
     if opening.phase != AudioPhase::Running
@@ -56,24 +61,44 @@ async fn handoff_working_rig(
     let revision = target.clone();
     let source = config.preset_id.clone();
     let sha256 = snapshot.sha256.clone();
-    tokio::task::spawn_blocking(move || {
-        let catalog = CatalogStore::open(root.clone())?;
-        let manifest = BundleStore::new(root.join("bundles")).manifest(&revision)?;
-        if catalog.working_source(LibraryKind::Rig, &revision)? != Some(&source)
-            || !manifest
-                .resources
-                .iter()
-                .any(|resource| resource.sha256 == sha256)
+    let history = snapshot.history;
+    let history = tokio::task::spawn_blocking(move || {
+        let catalog = CatalogStore::open(root.clone()).map_err(|error| error.to_string())?;
+        if catalog
+            .working_source(LibraryKind::Rig, &revision)
+            .map_err(|error| error.to_string())?
+            != Some(&source)
         {
-            return Err(oxidal_presets::Error::Invalid(
-                "This working rig does not contain the prepared native sound",
-            ));
+            return Err("This working rig belongs to a different native preset".into());
         }
-        Ok(())
+        let manifest = BundleStore::new(root.join("bundles"))
+            .manifest(&revision)
+            .map_err(|error| error.to_string())?;
+        let node = manifest
+            .oxidal
+            .as_ref()
+            .and_then(|host| {
+                host.graph.nodes.iter().find(|node| {
+                    node.kind == NodeKind::Tone3000
+                        && manifest.tone3000.instances.iter().any(|instance| {
+                            node.instance.as_ref() == Some(&instance.id)
+                                && instance.processing_role.unwrap_or(ProcessingRole::Whole)
+                                    == ProcessingRole::Whole
+                                && manifest.resources.iter().any(|resource| {
+                                    resource.id == instance.preset && resource.sha256 == sha256
+                                })
+                        })
+                })
+            })
+            .ok_or("This working rig does not contain the prepared native sound")?;
+        Ok::<_, String>(history.map(|receipt| WorkingRigHistory {
+            node: node.id.clone(),
+            snapshot: sha256,
+            receipt,
+        }))
     })
     .await
-    .map_err(|_| "Working rig check failed")?
-    .map_err(|error| error.to_string())?;
+    .map_err(|_| "Working rig check failed")??;
     let settings = StartRig {
         revision: target.clone(),
         stream: config.stream,
@@ -82,7 +107,9 @@ async fn handoff_working_rig(
         midi: None,
     };
     settings.validate()?;
-    shared.rig_playback.check_rig(&settings).await?;
+    let mut check = WorkingRigCheck { settings, history };
+    check.settings.recall = shared.rig_playback.check_rig(&check).await?;
+    let settings = check.settings;
     let stopped = shared
         .playback
         .dispatch(AudioCommand {

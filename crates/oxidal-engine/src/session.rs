@@ -330,13 +330,12 @@ impl Session {
             budget,
             NativeRecovery { working, models },
         )?;
-        // Startup's saved-default envelope carries the source revision but no
-        // overrides. A partial recovery remains subject to strict catalog checks.
+        // Native checkpoints were already applied during preparation. A
+        // checkpoint-only startup uses the prepared values for every control.
         let recall = recall.filter(|r| {
             !r.values.is_empty()
                 || r.eq.is_some()
                 || !r.models.is_empty()
-                || !r.working.is_empty()
                 || r.sleep_enabled.is_some()
         });
         if let Some(recall) = recall {

@@ -96,6 +96,8 @@ pub struct CopyOnEdit {
 pub struct RigSnapshot {
     pub sha256: String,
     pub size_bytes: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub history: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
