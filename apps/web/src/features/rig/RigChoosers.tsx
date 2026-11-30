@@ -4,13 +4,10 @@ import { Caption } from '@oxidal/design-system/components/text';
 import { AdjustmentDialog } from '../../AdjustmentDialog';
 import { rigAudioCommand, rigAudioState } from '../../api';
 import { ModelPicker } from '../../ModelPicker';
-import { routeSpot } from '../../rigChain';
+import { routeAfter } from '../../rigChain';
 import { assertAuditionOwner } from '../../rigControls';
-import { lv2Effect, terminalEffect } from '../../rigDraft';
-import { routeAppend, routeInsert, routeLanes } from '../../rigRoute';
-import { addSceneEffect } from '../../sceneEdit';
+import { lv2Effect } from '../../rigDraft';
 import { SlotChooser } from '../../SlotChooser';
-import { END, PATH } from './mixedRigViewModel';
 import type { RigViewProps } from './useMixedRigSession';
 
 /**
@@ -23,13 +20,12 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
     accept,
     alive,
     current,
-    editChain,
     generation: generationRef,
     insertion,
     laneSlot,
     matching,
     picker,
-    rebuild,
+    insertBlock,
     sending: sendingRef,
     setBusy,
     setError,
@@ -41,43 +37,35 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
   const {
     changed,
     disabled,
-    effectLanes,
     editable,
+    sceneMixRouting,
     fullRoute,
     modelChange,
     modelPending,
-    sceneBranches,
-    sceneLanes,
     state,
   } = vm;
-  const spot =
-    laneSlot && fullRoute ? routeSpot(fullRoute, laneSlot.node) : null;
-  const branchAfterChain =
-    editable && spot && state.phase === 'running'
-      ? () => {
-          const owner = spot.owners.at(-1);
-          setLaneSlot(null);
-          setCanvasChoice({
-            kind: 'split',
-            at: {
-              split: owner?.split ?? null,
-              path: owner?.path ?? 0,
-              index: spot.index + 1,
-            },
-          });
-        }
-      : undefined;
+  const afterChain =
+    laneSlot && (editable || sceneMixRouting) && state.phase === 'running'
+      ? routeAfter(fullRoute, laneSlot.node)
+      : null;
   return (
     <>
-      {laneSlot && effectLanes.length > 0 && state.configured && (
+      {laneSlot && state.configured && (
         <SlotChooser
           sampleRate={state.configured.stream.input.sample_rate}
           presetName={matching?.manifest.name ?? 'this preset'}
           modified={!!changed}
-          allowEffects
-          modelsAllowed={laneSlot.node !== END && laneSlot.node !== PATH}
+          allowEffects={!!afterChain}
           placement="here"
-          onBranch={branchAfterChain}
+          afterNativeChain
+          onBranch={
+            afterChain
+              ? () => {
+                  setLaneSlot(null);
+                  setCanvasChoice({ kind: 'split', at: afterChain });
+                }
+              : undefined
+          }
           onCancel={() => setLaneSlot(null)}
           onModel={(format) => {
             setPicker({
@@ -92,111 +80,11 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
             setLaneSlot(null);
           }}
           onEffect={(plugin) => {
-            const slot = laneSlot;
             setLaneSlot(null);
-            void editChain((route) => {
-              if (slot.node === PATH) {
-                const cut = slot.target.lastIndexOf(':');
-                return routeAppend(route, lv2Effect(plugin), {
-                  split: slot.target.slice(0, cut),
-                  path: Number(slot.target.slice(cut + 1)),
-                });
-              }
-              const effect =
-                slot.node === END ? terminalEffect(plugin) : lv2Effect(plugin);
-              if (slot.node === END)
-                return routeInsert(
-                  route,
-                  Number(slot.target),
-                  Infinity,
-                  effect,
-                );
-              // An empty slot inside a TONE3000 chain: the effect goes after it.
-              const lanes = routeLanes(route);
-              const lane = lanes.findIndex((l) =>
-                l.some((b) => b.id === slot.node),
-              );
-              const at = lanes[lane]!.findIndex((b) => b.id === slot.node);
-              return routeInsert(route, lane, at + 1, effect);
-            });
+            if (afterChain) void insertBlock(afterChain, lv2Effect(plugin));
           }}
         />
       )}
-      {laneSlot &&
-        !effectLanes.length &&
-        sceneLanes.length > 0 &&
-        state.configured && (
-          <SlotChooser
-            sampleRate={state.configured.stream.input.sample_rate}
-            presetName={matching?.manifest.name ?? 'this preset'}
-            modified={!!changed}
-            allowEffects
-            modelsAllowed={laneSlot.node !== END}
-            placement="here"
-            onBranch={branchAfterChain}
-            onCancel={() => setLaneSlot(null)}
-            onModel={(format) => {
-              setPicker({
-                opening: laneSlot.opening ?? state,
-                node: laneSlot.node,
-                target: laneSlot.target,
-                name: 'Empty slot',
-                insert: true,
-                format,
-                reorder: laneSlot.reorder,
-              });
-              setLaneSlot(null);
-            }}
-            onEffect={(plugin) => {
-              const slot = laneSlot;
-              setLaneSlot(null);
-              // The effect goes at the end of this scene, after its TONE3000 chain.
-              const branch =
-                slot.node === END
-                  ? sceneBranches[Number(slot.target)]?.id
-                  : slot.node;
-              if (!branch) return;
-              void rebuild(({ opened, live, name }) =>
-                addSceneEffect(
-                  opened,
-                  branch,
-                  slot.node === END
-                    ? terminalEffect(plugin)
-                    : lv2Effect(plugin),
-                  live,
-                  name,
-                ),
-              );
-            }}
-          />
-        )}
-      {laneSlot &&
-        !effectLanes.length &&
-        !sceneLanes.length &&
-        state.configured && (
-          <SlotChooser
-            sampleRate={state.configured.stream.input.sample_rate}
-            presetName={matching?.manifest.name ?? 'this preset'}
-            modified={!!changed}
-            allowEffects={false}
-            placement="here"
-            onCancel={() => setLaneSlot(null)}
-            onBranch={branchAfterChain}
-            onModel={(format) => {
-              setPicker({
-                opening: laneSlot.opening ?? state,
-                node: laneSlot.node,
-                target: laneSlot.target,
-                name: 'Empty slot',
-                insert: true,
-                format,
-                reorder: laneSlot.reorder,
-              });
-              setLaneSlot(null);
-            }}
-            onEffect={() => {}}
-          />
-        )}
       {insertion && (
         <AdjustmentDialog
           title={`Add ${insertion.format.toUpperCase()} · position`}

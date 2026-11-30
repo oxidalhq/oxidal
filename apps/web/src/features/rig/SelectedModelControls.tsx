@@ -12,8 +12,9 @@ import {
 } from '@oxidal/design-system/patterns/settings-page';
 
 import { ArtworkDeck } from '../../AssetArtwork';
-import { routeSpot } from '../../rigChain';
+import { routeAfter } from '../../rigChain';
 import { controlGroup } from '../../rigControls';
+import { lv2Effect } from '../../rigDraft';
 import { SlotChooser } from '../../SlotChooser';
 import { ToneDetails } from '../../ToneDetails';
 import { rigBusy } from './mixedRigViewModel';
@@ -55,9 +56,9 @@ export function SelectedModelControls({
     state,
     wholeNative,
   } = vm;
-  const spot =
-    selected && vm.editable && vm.fullRoute
-      ? routeSpot(vm.fullRoute, selected.id)
+  const after =
+    selected && (vm.editable || vm.sceneMixRouting)
+      ? routeAfter(vm.fullRoute, selected.id)
       : null;
   // The chain's control sets (Tone, Gate, Pitch, Stereo) and its blocks.
   const targets = selected && (
@@ -172,7 +173,7 @@ export function SelectedModelControls({
       )}
       {running && selected && wholeNative && (
         <>
-          {slots.length > 0 && (
+          {(slots.length > 0 || after) && (
             <Button
               variant="outline"
               aria-label="Add block"
@@ -187,23 +188,17 @@ export function SelectedModelControls({
               sampleRate={state.configured.stream?.input?.sample_rate ?? 48000}
               presetName={rig.matching?.manifest.name ?? 'this preset'}
               modified={!!vm.changed}
-              allowEffects={false}
+              allowEffects={!!after}
+              modelsAllowed={slots.length > 0}
               choosePosition
               placement="here"
+              afterNativeChain
               onCancel={() => setAdding(false)}
               onBranch={
-                spot
+                after
                   ? () => {
-                      const owner = spot.owners.at(-1);
                       setAdding(false);
-                      rig.setCanvasChoice({
-                        kind: 'split',
-                        at: {
-                          split: owner?.split ?? null,
-                          path: owner?.path ?? 0,
-                          index: spot.index + 1,
-                        },
-                      });
+                      rig.setCanvasChoice({ kind: 'split', at: after });
                     }
                   : undefined
               }
@@ -211,7 +206,10 @@ export function SelectedModelControls({
                 setAdding(false);
                 setInsertion({ opening: state, node: selected.id, format });
               }}
-              onEffect={() => {}}
+              onEffect={(plugin) => {
+                setAdding(false);
+                if (after) void rig.insertBlock(after, lv2Effect(plugin));
+              }}
             />
           )}
         </>

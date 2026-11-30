@@ -86,7 +86,10 @@ export type IdStep =
  * imported topology is never rewritten by an editor that cannot represent it.
  * @see docs/interface.md
  */
-export function chainRoute(graph: Graph): IdStep[] | null {
+export function chainRoute(
+  graph: Graph,
+  readSceneMixPairs = false,
+): IdStep[] | null {
   const nodes = new Map(graph.nodes.map((n) => [n.id, n]));
   const kind = (id: string) => nodes.get(id)?.kind;
   const edges = graph.edges ?? [];
@@ -101,6 +104,11 @@ export function chainRoute(graph: Graph): IdStep[] | null {
   const block = (id: string) => ['tone3000', 'lv2'].includes(kind(id) ?? '');
   const next = (id: string) => from(id).find((e) => e.from.port === 0)?.to.node;
   const pair = (id: string) => {
+    // Factory snapshots use a numbered pair around the per-path send gains.
+    if (readSceneMixPairs && /^(scene-input|scene-return)-0$/.test(id)) {
+      const base = id.slice(0, -2);
+      return kind(`${base}-1`) === kind(id) ? base : null;
+    }
     const base = id.endsWith('-left') ? id.slice(0, -'-left'.length) : null;
     return base && nodes.has(`${base}-right`) ? base : null;
   };
@@ -123,7 +131,11 @@ export function chainRoute(graph: Graph): IdStep[] | null {
         const merge = pair(join);
         if (!merge || !joins(join)) return null;
         const gains = nodes.get(join)?.inputGains ?? [];
-        const right = nodes.get(`${merge}-right`)?.inputGains ?? gains;
+        const rightNode =
+          readSceneMixPairs && join === 'scene-return-0'
+            ? 'scene-return-1'
+            : `${merge}-right`;
+        const right = nodes.get(rightNode)?.inputGains ?? gains;
         const left = ports.map((_, i) => gains[i] ?? 1);
         const rightGains = ports.map((_, i) => right[i] ?? left[i]!);
         steps.push({
@@ -224,6 +236,18 @@ export function routeSpot(
     return null;
   };
   return route ? look(route, []) : null;
+}
+
+/** The signal connection immediately after a visible block. @see docs/interface.md */
+export function routeAfter(route: IdStep[] | null, id: string) {
+  const spot = routeSpot(route, id);
+  if (!spot) return null;
+  const owner = spot.owners.at(-1);
+  return {
+    split: owner?.split ?? null,
+    path: owner?.path ?? 0,
+    index: spot.index + 1,
+  };
 }
 
 /** Whether block `id` sits inside a split's branch: that split's path count,

@@ -1331,7 +1331,7 @@ it('copies a path into a third path through the routing tree (7.26)', async () =
     }),
   );
   expect(
-    await screen.findByRole('dialog', { name: 'On this line' }),
+    await screen.findByRole('dialog', { name: 'Add a block' }),
   ).toBeVisible();
   narrow = false;
 });

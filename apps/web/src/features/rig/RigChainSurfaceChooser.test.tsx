@@ -8,14 +8,22 @@ import {
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { downloadVoice } from '../../api';
-import type { Route } from '../../rigRoute';
 import { RigChainSurfaceChooser } from './RigChainSurfaceChooser';
 import type { RigViewProps } from './useMixedRigSession';
 
 vi.mock('../../api', () => ({ downloadVoice: vi.fn() }));
 vi.mock('../../SlotChooser', () => ({
-  SlotChooser: ({ onModel }: { onModel: (kind: string) => void }) => (
-    <button onClick={() => onModel('nam')}>Add NAM</button>
+  SlotChooser: ({
+    onModel,
+    onBranch,
+  }: {
+    onModel: (kind: string) => void;
+    onBranch?: () => void;
+  }) => (
+    <>
+      <button onClick={() => onModel('nam')}>Add NAM</button>
+      {onBranch && <button onClick={onBranch}>Branch</button>}
+    </>
   ),
 }));
 let selectTone: (tone: number, model: number, name: string) => Promise<string>;
@@ -28,6 +36,24 @@ vi.mock('../../ModelPicker', () => ({
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+});
+
+it('offers the same chooser and parallel branch on a chain gap', () => {
+  const setCanvasChoice = vi.fn();
+  const at = { split: 'scene', path: 1, index: 1 };
+  render(
+    <RigChainSurfaceChooser
+      {...({
+        rig: { canvasChoice: { kind: 'gap', at }, setCanvasChoice },
+        vm: {
+          state: { configured: { stream: { input: { sample_rate: 48000 } } } },
+        },
+      } as unknown as RigViewProps)}
+    />,
+  );
+  expect(screen.getByRole('button', { name: 'Add NAM' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Branch' }));
+  expect(setCanvasChoice).toHaveBeenCalledWith({ kind: 'split', at });
 });
 
 it('downloads the chosen capture and inserts its saved source at the requested point', async () => {
@@ -43,14 +69,14 @@ it('downloads the chosen capture and inserts its saved source at the requested p
     session: 'session',
     configured: { revision: 'r', stream: { input: { sample_rate: 48000 } } },
   };
-  const editChain = vi.fn();
+  const insertBlock = vi.fn();
   const current = { current: state };
   render(
     <RigChainSurfaceChooser
       {...({
         rig: {
           canvasChoice: { kind: 'add', at: { split: null, path: 0, index: 0 } },
-          editChain,
+          insertBlock,
           setCanvasChoice: vi.fn(),
           current,
         },
@@ -61,13 +87,17 @@ it('downloads the chosen capture and inserts its saved source at the requested p
   fireEvent.click(screen.getByText('Add NAM'));
   await selectTone(10, 20, 'Capture');
   expect(downloadVoice).toHaveBeenCalledWith(10, 20, 'Capture');
-  await waitFor(() => expect(editChain).toHaveBeenCalledOnce());
-  const change = editChain.mock.calls[0]![0] as (route: Route) => Route;
-  expect(change([])[0]).toMatchObject({
-    kind: 'native',
-    preset: source.preset,
-    source: source.source,
-  });
+  await waitFor(() =>
+    expect(insertBlock).toHaveBeenCalledWith(
+      { split: null, path: 0, index: 0 },
+      expect.objectContaining({
+        kind: 'native',
+        preset: source.preset,
+        source: source.source,
+      }),
+      false,
+    ),
+  );
 });
 
 it('refuses to insert into a different rig after the download', async () => {
@@ -75,14 +105,14 @@ it('refuses to insert into a different rig after the download', async () => {
     session: 'before',
     configured: { revision: 'r', stream: { input: { sample_rate: 48000 } } },
   };
-  const editChain = vi.fn();
+  const insertBlock = vi.fn();
   vi.mocked(downloadVoice).mockResolvedValue({} as never);
   render(
     <RigChainSurfaceChooser
       {...({
         rig: {
           canvasChoice: { kind: 'add', at: { split: null, path: 0, index: 0 } },
-          editChain,
+          insertBlock,
           setCanvasChoice: vi.fn(),
           current: { current: { ...state, session: 'after' } },
         },
@@ -94,5 +124,5 @@ it('refuses to insert into a different rig after the download', async () => {
   await expect(selectTone(10, 20, 'Capture')).rejects.toThrow(
     'The playing rig changed',
   );
-  expect(editChain).not.toHaveBeenCalled();
+  expect(insertBlock).not.toHaveBeenCalled();
 });

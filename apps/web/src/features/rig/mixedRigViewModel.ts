@@ -23,7 +23,7 @@ import {
 } from '../../rigChain';
 import { controlGroup } from '../../rigControls';
 import { rigNodeLabel } from '../../rigDraft';
-import { sceneSplitIndex } from '../../rigRoute';
+import { sceneMixRoute, sceneSplitIndex } from '../../rigRoute';
 import type { SceneBypass } from '../../sceneBypass';
 import {
   branchEffects,
@@ -48,8 +48,6 @@ export const key = (c: RigControl) => JSON.stringify(c.target);
 export const laneBlockId = (node: string, block: string) => `${node}::${block}`;
 /** The node part of an end-of-lane + tile. */
 export const END = 'end';
-/** A lane slot at the end of one path of a split: target `split:index`. */
-export const PATH = 'path';
 
 export type SceneGain = { node: string; port: number; value: number };
 
@@ -666,9 +664,12 @@ export function mixedRigViewModel({
       }),
   }));
   // The rig canvas draws the whole routing tree, scene lanes included.
-  const fullRoute = matching?.manifest.oxidal
-    ? chainRoute(matching.manifest.oxidal.graph)
-    : null;
+  const mixRoute = matching && sceneMixRoute(matching.manifest);
+  const fullRoute =
+    mixRoute ??
+    (matching?.manifest.oxidal
+      ? chainRoute(matching.manifest.oxidal.graph)
+      : null);
   const sceneAt = fullRoute ? sceneSplitIndex(fullRoute, sceneBranchIds) : -1;
   const sceneStep = fullRoute?.[sceneAt];
   const sceneCanvas: SceneLanes | null =
@@ -694,7 +695,8 @@ export function mixedRigViewModel({
           })(),
         }
       : null;
-  const editable = !!fullRoute && (!sceneBranchIds.length || sceneAt >= 0);
+  const editable =
+    !mixRoute && !!fullRoute && (!sceneBranchIds.length || sceneAt >= 0);
   /** What the one chain renderer draws: the route, or for any other shape the
    * graph folded into paths for drawing only. */
   const canvasRoute: IdStep[] | null = matching?.manifest.oxidal
@@ -706,6 +708,7 @@ export function mixedRigViewModel({
   const canvasIds = stepIds(canvasRoute ?? []).filter(
     (id) =>
       editable ||
+      !!mixRoute ||
       nodes.find((n) => n.id === id)?.kind !== 'tone3000' ||
       nativeTiles(nodes.find((n) => n.id === id)!).length > 0,
   );
@@ -880,6 +883,7 @@ export function mixedRigViewModel({
     inLane,
     selectedBranch,
     editable,
+    sceneMixRouting: !!mixRoute,
     place,
     laneTarget,
     selectedLaneTile,

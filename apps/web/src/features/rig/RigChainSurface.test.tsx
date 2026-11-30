@@ -8,15 +8,21 @@ import {
 import { afterEach, expect, it, vi } from 'vitest';
 
 import type { Lv2Plugin, Preset, RigAudioState, RigDocument } from '../../api';
+import { buildFactoryRecipe } from '../../factoryRecipes';
+import factoryPlugins from '../../fixtures/factory-lv2.json';
+import { routeSpot } from '../../rigChain';
 import { lv2Effect, type NativeDraft, sceneRig } from '../../rigDraft';
 import {
   buildRoute,
   buildSceneRoute,
+  insertInSceneMixRoute,
   readRoute,
   routeInsertAt,
   routeSplitAt,
 } from '../../rigRoute';
 import { addSceneEffect } from '../../sceneEdit';
+import { readScenes } from '../../sceneFormat';
+import { songbookRecipes } from '../../songbookRecipes';
 import { mixedRigViewModel } from './mixedRigViewModel';
 import { RigChainSurface } from './RigChainSurface';
 import type { RigViewProps } from './useMixedRigSession';
@@ -177,6 +183,79 @@ const blocks = (chain: HTMLElement) =>
   [...chain.querySelectorAll('[data-node]')].map(
     (el) => (el as HTMLElement).dataset.node,
   );
+
+it('inserts after GxRat in the shipped Fuzz Hook topology without rewriting its scenes', () => {
+  const recipe = songbookRecipes.find(({ id }) => id === 'E00-03')!;
+  const sha256 = 'a'.repeat(64);
+  const fuzzHook = doc(
+    buildFactoryRecipe(
+      recipe,
+      factoryPlugins as Lv2Plugin[],
+      {
+        'plexi-crunch': {
+          preset: { sha256, name: 'Plexi', size_bytes: 1 } as Preset,
+          source: { kind: 'original', preset: sha256 },
+        },
+      },
+      'tone3000-plugin:' + 'a'.repeat(40),
+    ).manifest_json,
+  );
+  const { chain, rig, vm } = show(fuzzHook);
+  const before = fuzzHook.manifest.oxidal!;
+  const rat = before.lv2.find((block) =>
+    block.pluginUri.includes('gx_aclipper'),
+  )!.id;
+  const spot = routeSpot(vm.fullRoute, rat)!;
+  const owner = spot.owners.at(-1)!;
+  const at = { split: owner.split, path: owner.path, index: spot.index + 1 };
+  fireEvent.click(
+    within(chain).getByRole('button', {
+      name: `Add or split on path ${at.path + 1} at position ${at.index + 1}`,
+    }),
+  );
+  expect(rig.setCanvasChoice).toHaveBeenCalledWith({ kind: 'gap', at });
+  const added = fx('added-echo');
+  const activeScene = 'scene-3';
+  for (const parallel of [false, true]) {
+    const edited = doc(
+      insertInSceneMixRoute(
+        fuzzHook,
+        at,
+        added,
+        parallel,
+        {},
+        fuzzHook.manifest.name,
+        'profile',
+        activeScene,
+      ).manifest_json,
+    );
+    const after = edited.manifest.oxidal!;
+    expect(readScenes(edited.manifest)).toEqual({
+      ...readScenes(fuzzHook.manifest),
+      initial_scene: activeScene,
+    });
+    expect(after.graph.nodes).toEqual(
+      expect.arrayContaining(before.graph.nodes),
+    );
+    expect(after.lv2).toEqual(expect.arrayContaining(before.lv2));
+    const ratOutput = after.graph.edges.find(
+      (edge) => edge.from.node === `${rat}-stereo` && edge.from.port === 0,
+    );
+    expect(ratOutput?.to.node).toMatch(
+      parallel ? /^split-.*-left$/ : /^added-echo$/,
+    );
+    expect(
+      after.graph.edges.some(
+        (edge) =>
+          edge.to.node === 'scene-return-0' &&
+          edge.to.port === at.path &&
+          (parallel
+            ? edge.from.node.startsWith('merge-')
+            : edge.from.node === added.id),
+      ),
+    ).toBe(true);
+  }
+});
 
 it('draws a straight chain with a + in every gap', () => {
   const { chain } = show(serial());

@@ -50,13 +50,15 @@ const makerOf = (effect: EffectOption) =>
 
 export type Placement = 'before' | 'after' | 'beside';
 
-/** Branch beside or after a whole TONE3000 chain. */
+/** Branch at a connection, or beside or after a whole TONE3000 chain. */
 export function BranchChoice({
   onClick,
   beside = false,
+  atConnection = false,
 }: {
   onClick: () => void;
   beside?: boolean;
+  atConnection?: boolean;
 }) {
   return (
     <Button
@@ -69,9 +71,11 @@ export function BranchChoice({
       <span>
         <strong>Branch a parallel path</strong>
         <Caption as="span">
-          {beside
-            ? 'Put an effect beside the whole TONE3000 chain.'
-            : 'Add a parallel path after this TONE3000 chain.'}
+          {atConnection
+            ? 'Start a parallel path at this connection.'
+            : beside
+              ? 'Put an effect beside the whole TONE3000 chain.'
+              : 'Add a parallel path after this TONE3000 chain.'}
         </Caption>
       </span>
     </Button>

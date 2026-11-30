@@ -13,7 +13,7 @@ import { StreamStatus } from '@oxidal/design-system/widgets/stream-status';
 import { CompareToggle } from '@oxidal/design-system/widgets/versions';
 
 import { useEpaper } from '../../components/RouteTree.display';
-import { routeSpot } from '../../rigChain';
+import { routeAfter } from '../../rigChain';
 import { requestScreen } from '../../screenNavigation';
 import { useDockParts } from '../dock/dockParts';
 import { useChainView } from './chainView';
@@ -79,7 +79,7 @@ export function RigWorkspace({
   const [measure, width] = useWidth();
   const insetSide = phone ? 0 : width >= FIGURES_FROM ? 148 : 56;
   const { matching, edit, picker, setName, setSaveOpening, setError } = rig;
-  const { selected, state, fullRoute, sceneCanvas, editable, running } = vm;
+  const { selected, state, fullRoute, editable, sceneMixRouting, running } = vm;
   const waiting = rigBusy(vm, rig);
 
   // Selecting a block brings the hidden panel back with its settings.
@@ -96,20 +96,10 @@ export function RigWorkspace({
   // + Add opens the same chooser as the + in the gap after the selected block.
   const addAt = (() => {
     if (!selected || !fullRoute) return null;
-    const spot = routeSpot(fullRoute, selected.id);
-    if (!spot) return null;
-    const owner = spot.owners.at(-1);
-    const at = {
-      split: owner?.split ?? null,
-      path: owner?.path ?? 0,
-      index: spot.index + 1,
-    };
-    // Blocks go anywhere but ahead of a scene's tone.
-    if (sceneCanvas && at.split === sceneCanvas.split && at.index === 0)
-      return null;
-    return at;
+    return routeAfter(fullRoute, selected.id);
   })();
-  const canAdd = editable && !!fullRoute && running && !rigLocked(rig);
+  const canAdd =
+    (editable || sceneMixRouting) && !!fullRoute && running && !rigLocked(rig);
 
   const draftCount = vm.draftCount;
   const saveWaits =
@@ -157,12 +147,12 @@ export function RigWorkspace({
       addWaits={
         !running
           ? 'Resume audio to add blocks'
-          : !editable || !fullRoute
-            ? 'This preset’s routing cannot be rearranged here'
+          : (!editable && !sceneMixRouting) || !fullRoute
+            ? 'This preset has no editable connection here'
             : rigLocked(rig)
               ? 'Finish the open change first'
               : selected && !addAt
-                ? 'Blocks go after a scene’s tone, not ahead of it'
+                ? 'This block has no editable connection'
                 : undefined
       }
       edits={

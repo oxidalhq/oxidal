@@ -50,6 +50,8 @@ export function SlotChooser({
   allowEffects,
   modelsAllowed = true,
   choosePosition = false,
+  parallelPath = false,
+  afterNativeChain = false,
   placement,
   newPreset = false,
   effectTitle = 'Add an effect',
@@ -67,6 +69,10 @@ export function SlotChooser({
   modelsAllowed?: boolean;
   /** The player chooses an available native position after the model type. */
   choosePosition?: boolean;
+  /** The selected block will start a new parallel path at this connection. */
+  parallelPath?: boolean;
+  /** Effects and splits start after the native chain when adding at an internal slot. */
+  afterNativeChain?: boolean;
   /** 'here' adds an effect at this slot, with no before/after/split step. */
   placement?: 'here';
   /**
@@ -202,7 +208,9 @@ export function SlotChooser({
         <SheetHeader
           title={
             step === 'kind'
-              ? 'Add a block'
+              ? parallelPath
+                ? 'Add to a parallel path'
+                : 'Add a block'
               : step === 'effect'
                 ? effectTitle
                 : step === 'confirm'
@@ -212,9 +220,13 @@ export function SlotChooser({
           description={
             step === 'place'
               ? 'A TONE3000 chain plays as one piece, so effects go around it.'
-              : placement === 'here'
-                ? 'It goes where you pressed +.'
-                : undefined
+              : parallelPath
+                ? 'The new block goes on a parallel path at this connection.'
+                : afterNativeChain && allowEffects
+                  ? 'Models go inside this chain. Effects go after it.'
+                  : placement === 'here'
+                    ? 'It goes where you pressed +.'
+                    : undefined
           }
         />
         <SheetBody className="grid content-start gap-3">
@@ -285,9 +297,11 @@ export function SlotChooser({
                   <span>
                     <strong>Effect</strong>
                     <span>
-                      {placement === 'here'
-                        ? 'Pitch, Hold, delay and other effects, added here.'
-                        : 'Pitch, Hold, delay and other effects, before, after or beside this chain.'}
+                      {afterNativeChain
+                        ? 'Add a compatible LV2 effect after the TONE3000 chain.'
+                        : placement === 'here'
+                          ? 'Pitch, Hold, delay and other effects, added here.'
+                          : 'Pitch, Hold, delay and other effects, before, after or beside this chain.'}
                     </span>
                   </span>
                 </Button>
@@ -295,6 +309,7 @@ export function SlotChooser({
               {(onBranch || (newPreset && allowEffects)) && (
                 <BranchChoice
                   beside={newPreset}
+                  atConnection={!newPreset && !afterNativeChain}
                   onClick={() => {
                     if (onBranch) onBranch();
                     else {

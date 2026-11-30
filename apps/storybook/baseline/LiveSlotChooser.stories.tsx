@@ -4,6 +4,8 @@ import { expect, userEvent, within } from 'storybook/test';
 
 import { Button } from '@oxidal/design-system/components/button';
 
+import { RigChainSurfaceChooser } from '../../web/src/features/rig/RigChainSurfaceChooser';
+import type { RigViewProps } from '../../web/src/features/rig/useMixedRigSession';
 import { SlotChooser } from '../../web/src/SlotChooser';
 
 /** The actual native Rig chooser, shown with a free model position. */
@@ -86,6 +88,58 @@ export const ChoosePosition: StoryObj = {
     );
     await expect(
       page.getByText('Choose a position and a NAM model.'),
+    ).toBeVisible();
+  },
+};
+
+function OxidalConnectionChooser() {
+  const [choice, setCanvasChoice] =
+    useState<RigViewProps['rig']['canvasChoice']>(null);
+  return (
+    <>
+      <Button
+        onClick={() =>
+          setCanvasChoice({
+            kind: 'gap',
+            at: { split: 'scene-input', path: 1, index: 1 },
+          })
+        }
+      >
+        Add after GxRat
+      </Button>
+      <RigChainSurfaceChooser
+        {...({
+          rig: { canvasChoice: choice, setCanvasChoice },
+          vm: {
+            state: {
+              configured: { stream: { input: { sample_rate: 48000 } } },
+            },
+          },
+        } as unknown as RigViewProps)}
+      />
+    </>
+  );
+}
+
+export const OxidalConnection: StoryObj = {
+  name: 'Oxidal rig connection',
+  render: () => <OxidalConnectionChooser />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Add after GxRat' }),
+    );
+    const sheet = page.getByRole('dialog', { name: 'Add a block' });
+    await expect(
+      within(sheet).getByRole('button', { name: /^Effect/ }),
+    ).toBeVisible();
+    await userEvent.click(
+      within(sheet).getByRole('button', { name: /Branch a parallel path/ }),
+    );
+    const branch = page.getByRole('dialog', { name: 'Add to a parallel path' });
+    await expect(
+      within(branch).getByRole('button', { name: /^Effect/ }),
     ).toBeVisible();
   },
 };

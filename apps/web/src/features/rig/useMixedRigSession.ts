@@ -31,14 +31,18 @@ import {
   type PresetChoice,
   readyRevisions,
 } from '../../presetChoices';
+import type { DraftEffect } from '../../rigDraft';
 import {
   buildRoute,
   buildSceneRoute,
+  insertInSceneMixRoute,
   readRoute,
   type Route,
   type RouteAt,
+  routeInsertAt,
   routeMoveTo,
   routePathStep,
+  routeSplitAt,
   routeStep,
   sceneTones,
 } from '../../rigRoute';
@@ -1124,6 +1128,29 @@ export function useMixedRigSession({
           );
     });
   }
+  /** Insert from any Rig surface using the same connection and apply path. */
+  function insertBlock(at: RouteAt, effect: DraftEffect, parallel = false) {
+    if (view?.sceneMixRouting)
+      return rebuild(
+        ({ opened, live, name, profile }) =>
+          insertInSceneMixRoute(
+            opened,
+            at,
+            effect,
+            parallel,
+            live,
+            name,
+            profile,
+            current.current?.control?.scene,
+          ),
+        { discoverPlugins: false },
+      );
+    return editChain((route) =>
+      parallel
+        ? routeSplitAt(route, at, effect)
+        : routeInsertAt(route, at, effect),
+    );
+  }
   /** Move ◀ / Move ▶: one place, stepping into or out of splits. */
   function shift(id: string, step: -1 | 1) {
     return editChain((route) => routeStep(route, id, step));
@@ -1560,6 +1587,7 @@ export function useMixedRigSession({
     setStepping,
     rebuild,
     editChain,
+    insertBlock,
     shift,
     shiftPath,
     clearSelection,

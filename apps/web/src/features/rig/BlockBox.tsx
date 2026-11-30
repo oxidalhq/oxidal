@@ -29,7 +29,7 @@ import { VisualControl } from '@oxidal/design-system/widgets/visual-control';
 
 import type { RigControl } from '../../api';
 import { controlLabel } from '../../lv2Control';
-import type { IdStep } from '../../rigChain';
+import { type IdStep, routeAfter } from '../../rigChain';
 import { usePluginSource } from '../../usePluginSource';
 import { useToneSource } from '../../useToneSource';
 import { ControlGrid } from './ControlGrid';
@@ -85,6 +85,10 @@ export function BlockBox({ rig, vm }: RigViewProps) {
     state,
     visibleControls,
   } = vm;
+  const addAfter =
+    selected && (vm.editable || vm.sceneMixRouting)
+      ? routeAfter(vm.fullRoute, selected.id)
+      : null;
   const [all, setAll] = useState(false);
   const allControls = useAllControls();
   const [routing, setRouting] = useState(false);
@@ -554,6 +558,18 @@ export function BlockBox({ rig, vm }: RigViewProps) {
           <DialogContent size="lg" aria-describedby={undefined}>
             <DialogHeader title={`${label}: routing`} />
             <DialogBody>
+              {addAfter && (
+                <Button
+                  variant="outline"
+                  disabled={!running || busy}
+                  onClick={() => {
+                    setRouting(false);
+                    rig.setCanvasChoice({ kind: 'gap', at: addAfter });
+                  }}
+                >
+                  Add after {label}
+                </Button>
+              )}
               <RoutingPanel rig={rig} vm={vm} />
             </DialogBody>
           </DialogContent>

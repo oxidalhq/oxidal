@@ -114,10 +114,10 @@ export function RouteMap(
           plusAllowed={(edge) => {
             if (inner.has(edgeKey(edge))) return !!props.onAddBefore;
             const where = at.get(edgeKey(edge));
-            if (!where) return false;
+            if (!where || props.gaps?.(where) === false) return false;
             return emptyPaths.has(edgeKey(edge))
               ? !!props.onAdd
-              : !!props.onGap && (props.gaps?.(where) ?? true);
+              : !!props.onGap;
           }}
           plusLabel={(edge) => {
             const before = inner.get(edgeKey(edge));

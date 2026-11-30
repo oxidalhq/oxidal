@@ -74,6 +74,7 @@ export function RigChainSurface({
     canvasRoute,
     describeNode,
     editable,
+    sceneMixRouting,
     fullRoute,
     laneTarget,
     nativeTiles,
@@ -119,7 +120,8 @@ export function RigChainSurface({
       return;
     void shiftPath(id, step);
   };
-  const open = editing && running && !locked;
+  const canInsert = editing || sceneMixRouting;
+  const open = canInsert && running && !locked;
   const sceneIndex =
     vm.state.control?.scenes?.scenes.findIndex(
       (s) => s.id === vm.state.control?.scene,
@@ -266,12 +268,12 @@ export function RigChainSurface({
             const at = laneTarget(tile);
             if (at?.block) setLaneSlot({ node: at.node, target: at.block });
           }}
-          gaps={editing ? (at) => !inStereo(at) && gaps(at) : undefined}
+          gaps={canInsert ? (at) => !inStereo(at) && gaps(at) : undefined}
           onGap={
             open ? (at) => setCanvasChoice({ kind: 'gap', at }) : undefined
           }
           onAdd={
-            open ? (at) => setCanvasChoice({ kind: 'add', at }) : undefined
+            open ? (at) => setCanvasChoice({ kind: 'gap', at }) : undefined
           }
           movable={
             editing && running
@@ -293,13 +295,15 @@ export function RigChainSurface({
         />
         {!drawn && running && (
           <Caption>
-            {!editing
+            {!canInsert
               ? 'Select a block to edit it. This preset’s routing is shown here but cannot be rearranged.'
               : !selected
                 ? 'Select a block to edit it. Tap + between blocks to add an effect or split the chain there.'
                 : epaper
                   ? 'Select a block, then use Move and Path to move it.'
-                  : 'Tap + to add an effect or split there. Drag a block to move it, within or across paths, or press Alt and an arrow key.'}
+                  : editing
+                    ? 'Tap + to add an effect or split there. Drag a block to move it, within or across paths, or press Alt and an arrow key.'
+                    : 'Tap + on a connection to add a block or a parallel path.'}
           </Caption>
         )}
       </div>
