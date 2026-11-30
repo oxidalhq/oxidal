@@ -491,6 +491,37 @@ fn scenes_as(mut value: Value, key: &str) -> Value {
     value["requiredExtensions"] = json!([key]);
     value
 }
+
+#[test]
+fn legacy_heavy_quadrant_starts_on_tight_rhythm_without_rewriting_the_preset() {
+    let parse = |value: &Value| Manifest::parse(&serde_json::to_vec(value).unwrap()).unwrap();
+    let mut value = scene_controls_manifest();
+    let scenes = &mut value["extensions"][SCENES_EXTENSION]["scenes"];
+    scenes[0]["id"] = json!("scene-1");
+    scenes[0]["name"] = json!("Clean Break");
+    scenes[1]["id"] = json!("scene-3");
+    scenes[1]["name"] = json!("Tight Rhythm");
+    let authoring = "urn:oxidal:authoring";
+    value["extensions"][authoring] =
+        json!({"origin":"oxidal_example","factory_recipe":"EXT-05","factory_version":1});
+    let original = parse(&value);
+    let saved = original.encode().unwrap();
+    let opening = |manifest: &Manifest| manifest.playback_scenes().unwrap().unwrap().initial_scene;
+    assert_eq!(opening(&original).as_deref(), Some("scene-3"));
+    assert_eq!(original.scenes().unwrap().unwrap().initial_scene, None);
+    assert_eq!(original.encode().unwrap(), saved);
+
+    let mut explicit = scenes_as(value.clone(), SCENES_NATIVE_EXTENSION);
+    explicit["extensions"][SCENES_NATIVE_EXTENSION]["initial_scene"] = json!("scene-1");
+    assert_eq!(opening(&parse(&explicit)).as_deref(), Some("scene-1"));
+
+    let mut draft = value.clone();
+    draft["extensions"][authoring]["draft"] = json!(true);
+    assert_eq!(opening(&parse(&draft)), None);
+    value["extensions"][authoring]["origin"] = json!("mine");
+    assert_eq!(opening(&parse(&value)), None);
+}
+
 #[test]
 fn scenes_read_both_versions_and_refuse_an_unknown_one_as_unsupported() {
     let parse = |value: &Value| Manifest::parse(&serde_json::to_vec(value).unwrap());

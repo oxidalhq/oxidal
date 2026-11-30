@@ -156,6 +156,7 @@ type ExtremeSpec = {
   performance: string;
   paths: RoutedPath[];
   scenes: RecipeScene[];
+  openingScene?: FactoryRecipe['openingScene'];
 };
 
 const extreme = (spec: ExtremeSpec): FactoryRecipe => {
@@ -436,6 +437,7 @@ export const extremeShowcaseRecipes: FactoryRecipe[] = [
   extreme({
     id: 'EXT-05',
     name: 'Heavy Quadrant',
+    openingScene: 'Tight Rhythm',
     description:
       'Eight A2 Lite captures provide a clean break, three boosted high-gain circuits and a hot stack, with scenes for tight, wide, breakdown and lead parts.',
     categories: ['Modern metal', 'Hard rock', 'Captured drive chains'],
@@ -452,7 +454,7 @@ export const extremeShowcaseRecipes: FactoryRecipe[] = [
     inspiration:
       'Modern heavy studio rigs where differently voiced high-gain amplifiers share the work: one supplies attack, one supplies width, and one supplies the focused lead midrange.',
     performance:
-      'Clean Break is the only clean path. Hot Crunch is the unboosted stack. Tight Rhythm uses the first captured boost chain. Modern Rhythm is the driest circuit. Wide Rhythm blends two complementary high-gain paths. Breakdown adds an octave-under copy to the focused circuit. Lead uses the mid-forward chain with sustain and echo. Airy Break returns to clean with a long tail.',
+      'Tight Rhythm opens on the first captured boost chain. Clean Break is the dry clean scene. Hot Crunch is the unboosted stack. Modern Rhythm is the driest circuit. Wide Rhythm blends two complementary high-gain paths. Breakdown adds an octave-under copy to the focused circuit. Lead uses the mid-forward chain with sustain and echo. Airy Break returns to clean with a long tail.',
     paths: [
       path('Clean break', 0, [nam('two-rock-clean')]),
       path('Tight circuit', -0.7, [nam('drive-sd1'), nam('peavey-5150-rig')]),

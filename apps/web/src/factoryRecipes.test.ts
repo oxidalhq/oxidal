@@ -400,8 +400,10 @@ it('lets scenes set effect controls the engine admits, on blocks that exist', ()
           expect([port.minimum, port.maximum], where).toContain(control.value);
       }
     }
-    // The blocks start on the first scene's values.
-    for (const control of scenes[0]!.controls)
+    const openingIndex = recipe.openingScene
+      ? recipe.scenes.findIndex((scene) => scene.name === recipe.openingScene)
+      : 0;
+    for (const control of scenes[openingIndex]!.controls)
       expect(block(control.node)!.controls[control.symbol]).toBe(control.value);
     // At least one scene really differs from the first.
     expect(
@@ -414,6 +416,37 @@ it('lets scenes set effect controls the engine admits, on blocks that exist', ()
     ).toBe(true);
   }
   expect(recipesWithSettings).toBeGreaterThanOrEqual(10);
+});
+
+it('opens Heavy Quadrant on the boosted path and preserves its scene IDs', () => {
+  const recipe = allFactoryRecipes.find((item) => item.id === 'EXT-05')!;
+  const build = (item: FactoryRecipe) =>
+    buildFactoryRecipe(
+      item,
+      plugins,
+      everyRole,
+      'profile',
+      crypto.randomUUID(),
+      defaults,
+    );
+  const m = JSON.parse(build(recipe).manifest_json);
+  expect(validate(m), JSON.stringify(validate.errors)).toBe(true);
+  const { initial_scene, scenes } = m.extensions['urn:oxidal:scenes:4'];
+  expect(initial_scene).toBe('scene-3');
+  expect(scenes[0]).toMatchObject({ id: 'scene-1', name: 'Clean Break' });
+  expect(scenes[2]).toMatchObject({ id: 'scene-3', name: 'Tight Rhythm' });
+  const merges = m.oxidal.graph.nodes.filter((node: { id: string }) =>
+    node.id.startsWith('merge-r1-'),
+  );
+  expect(
+    merges.map((node: { inputGains: number[] }) => node.inputGains),
+  ).toEqual([
+    [0, 0.8, 0, 0, 0],
+    [0, expect.closeTo(0.24), 0, 0, 0],
+  ]);
+  expect(() => build({ ...recipe, openingScene: 'Missing scene' })).toThrow(
+    'choose an opening scene from the recipe',
+  );
 });
 
 it('rejects scene controls the engine would refuse', () => {

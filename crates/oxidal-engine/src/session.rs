@@ -197,7 +197,10 @@ impl Session {
                 }));
             }
         }
-        let scenes = bundle.manifest().scenes().map_err(|e| e.to_string())?;
+        let scenes = bundle
+            .manifest()
+            .playback_scenes()
+            .map_err(|e| e.to_string())?;
         let stomp_groups = bundle
             .manifest()
             .stomp_groups()
