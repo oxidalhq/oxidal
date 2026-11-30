@@ -788,6 +788,26 @@ export async function rigAudioState(): Promise<RigAudioState> {
   if (!rigStateValidator(body)) throw new Error('Incompatible rig state');
   return body;
 }
+/** The device validates and starts the working rig against the native snapshot cursor. */
+export async function startOxidalWorkingRig(
+  state: AudioState,
+  revision: string,
+): Promise<RigAudioState> {
+  const body = await presetResponse(
+    await fetch('/api/v1/audio/working-rig', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        session: state.session,
+        expected_revision: state.revision,
+        revision,
+      }),
+    }),
+  );
+  if (!rigStateValidator(body))
+    throw new Error('Incompatible working rig state');
+  return body;
+}
 export async function rigAudioCommand(
   state: RigAudioState,
   action: RigAudioAction,

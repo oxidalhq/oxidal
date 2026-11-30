@@ -396,6 +396,14 @@ impl CatalogStore {
         }
         self.persist(candidate)
     }
+    /// The source of an unsaved working preset, if any.
+    pub fn working_source(&self, kind: LibraryKind, id: &str) -> Result<Option<&str>> {
+        Ok(self
+            .preferences
+            .working
+            .get(&kind.key(id)?)
+            .map(String::as_str))
+    }
     /// Whether a later save of the same preset has replaced this revision.
     pub fn is_superseded(&self, kind: LibraryKind, id: &str) -> Result<bool> {
         Ok(self.preferences.superseded.contains(&kind.key(id)?)

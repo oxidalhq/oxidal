@@ -363,6 +363,16 @@ export async function playTone3000(id: string, owned: boolean) {
   });
 }
 
+/** Starts from the source file when explicitly discarding an Oxidal working preset. */
+export async function playSavedTone3000(id: string, owned: boolean) {
+  const stream = await freeInterface(null);
+  if (!stream) throw new Error('Choose an audio interface in Settings first.');
+  return playbackCommand(await playbackState(), {
+    kind: 'start',
+    settings: { preset_id: id, stream, owned, draft: false, working: null },
+  });
+}
+
 /**
  * Plays a preset with scenes: a gapless switch when it is kept ready, a resume
  * with its unsaved edits when it was the last one playing, else a fresh start.

@@ -1,5 +1,5 @@
 import { DotsThree, Plus as PlusIcon } from '@phosphor-icons/react';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import { Card } from '@oxidal/design-system/components/card';
@@ -54,7 +54,7 @@ import {
   removalPreview,
   removePreset,
   rigLibrary,
-  rigNativeSources,
+  startOxidalWorkingRig,
 } from './api';
 import { ArtworkDeck } from './AssetArtwork';
 import { BoostControl } from './BoostControl';
@@ -97,7 +97,7 @@ import { RigPresetSelector } from './RigPresetSelector';
 import type { RouteAt } from './rigRoute';
 import { MidiControls } from './SceneMidi';
 import { SlotChooser } from './SlotChooser';
-import { type Placement, playingTone, presetWithEffect } from './slotEffects';
+import { type Placement, presetWithEffect } from './slotEffects';
 import { TunerButton } from './TunerButton';
 import { requestTuner } from './tunerNavigation';
 import { useToneSource } from './useToneSource';
@@ -106,6 +106,16 @@ import { useWorkspaceState } from './workspaceMemory';
 /** The sounding worker owns these controls; no simulator or offline editor writes. */
 const blockName = (label: string) =>
   label.replace(/(?: · (?:left|right))? · enabled$/, '');
+
+function nativeSoundKey(state: AudioState) {
+  return JSON.stringify([
+    state.configured?.preset_id,
+    state.configured?.working,
+    state.controls.map(({ target, value }) => [target, value]),
+    state.models,
+    state.eq,
+  ]);
+}
 
 export function LiveRig({
   connected,
@@ -189,6 +199,11 @@ export function LiveRig({
     block_ids: string[];
   } | null>(null);
   const [making, setMaking] = useState(false);
+  const modelPending =
+    !!state?.model_change &&
+    ['verifying', 'preparing', 'ready', 'applying'].includes(
+      state.model_change.phase,
+    );
   const [matching, setMatching] = useState<AudioState | null>(null);
   const [selection, setSelection] = useWorkspaceState('native-selection', {
     session: '',
@@ -249,6 +264,8 @@ export function LiveRig({
   const alive = useRef(false);
   const sending = useRef(false);
   const generation = useRef(0);
+  const attemptedWorkingPreset = useRef('');
+  const workingPresetFailed = useRef(false);
   useEffect(() => {
     alive.current = true;
     let timer: ReturnType<typeof setTimeout>;
@@ -267,7 +284,7 @@ export function LiveRig({
           !sending.current &&
           requested === generation.current
         ) {
-          if (!adjustment.current) setError('');
+          if (!adjustment.current && !workingPresetFailed.current) setError('');
           setState((old) =>
             old?.session === next.session && old.revision > next.revision
               ? old
@@ -397,43 +414,117 @@ export function LiveRig({
       if (alive.current) setBusy(false);
     }
   }
-  /** A TONE3000 chain cannot hold effects: make a new preset with effects
-   * around it, then play that. The original stays as it is. */
-  async function addEffect(plugin: Lv2Plugin, placement: Placement) {
-    const configured = state?.configured;
-    if (!configured || configured.draft) return;
-    if (state.modified) {
-      setError(
-        'Cannot add an effect while this preset has unsaved edits. Your current sound has not been changed.',
-      );
+  const openOxidalWorkingPreset = useCallback(
+    async (opening: AudioState, plugin?: Lv2Plugin, placement?: Placement) => {
+      const configured = opening.configured;
+      if (!configured || configured.draft || sending.current) return;
+      attemptedWorkingPreset.current = nativeSoundKey(opening);
+      workingPresetFailed.current = false;
+      sending.current = true;
+      generation.current += 1;
+      setSlot(null);
+      setAdding(false);
+      setMaking(true);
+      setError('');
+      try {
+        const name = opening.preset_name ?? 'Working rig';
+        // The native writer limits names by byte length. The display name is
+        // independent of the internal snapshot resource name.
+        const [prepared, library] = await Promise.all([
+          playbackCommand(opening, {
+            kind: 'snapshot_for_rig',
+            name: 'Working rig',
+          }),
+          rigLibrary(),
+        ]);
+        const snapshot = prepared.rig_snapshot;
+        if (!snapshot)
+          throw new Error('The device did not return a prepared sound.');
+        const made = presetWithEffect({
+          tone: {
+            preset: { ...snapshot, name },
+            source: { kind: 'working_native', preset: snapshot.sha256 },
+          },
+          name,
+          plugin,
+          placement,
+          profile: library.native_profile,
+        });
+        made.publish.source = {
+          kind: configured.owned ? 'owned' : 'original',
+          id: configured.preset_id,
+        };
+        made.publish.working = true;
+        const document = await publishRig(made.publish);
+        await startOxidalWorkingRig(prepared, document.revision);
+        // The Rig page follows the Mixed worker once it confirms audio.
+        if (alive.current) setState(await playbackState());
+      } catch (cause) {
+        workingPresetFailed.current = true;
+        if (alive.current) setError(friendlyError(cause, 'update the rig'));
+      } finally {
+        sending.current = false;
+        if (alive.current) setMaking(false);
+      }
+    },
+    [],
+  );
+  useEffect(() => {
+    if (state?.phase === 'running' && !state.modified) {
+      attemptedWorkingPreset.current = '';
+      workingPresetFailed.current = false;
+    }
+    if (
+      !connected ||
+      !state?.experimental ||
+      state.phase !== 'running' ||
+      !state.modified ||
+      !state.configured ||
+      state.configured.draft ||
+      busy ||
+      making ||
+      adjusting ||
+      eqEditing ||
+      draft ||
+      picker ||
+      modelPending ||
+      slot ||
+      adding ||
+      insertion ||
+      state.authoring?.gesture ||
+      saveOpening ||
+      leaving ||
+      restoreOpening ||
+      state.copy_on_edit
+    )
       return;
-    }
-    setSlot(null);
-    setAdding(false);
-    setMaking(true);
-    setError('');
-    try {
-      const [sources, library] = await Promise.all([
-        rigNativeSources(),
-        rigLibrary(),
-      ]);
-      const tone = playingTone(sources, configured.preset_id, configured.owned);
-      if (!tone) throw new Error('This preset is not in the library.');
-      const made = presetWithEffect({
-        tone,
-        name: state?.preset_name ?? tone.preset.name,
-        plugin,
-        placement,
-        profile: library.native_profile,
-      });
-      const document = await publishRig(made.publish);
-      await playScenes(document.revision);
-    } catch (cause) {
-      if (alive.current) setError(friendlyError(cause, 'update the rig'));
-    } finally {
-      if (alive.current) setMaking(false);
-    }
-  }
+    const key = nativeSoundKey(state);
+    if (attemptedWorkingPreset.current === key || sending.current) return;
+    // Let a related sequence of control writes settle before preparing one
+    // working rig from its final confirmed values.
+    const timer = setTimeout(() => {
+      if (sending.current) return;
+      void openOxidalWorkingPreset(state);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [
+    adding,
+    adjusting,
+    busy,
+    connected,
+    draft,
+    eqEditing,
+    insertion,
+    leaving,
+    making,
+    modelPending,
+    openOxidalWorkingPreset,
+    picker,
+    restoreOpening,
+    saveOpening,
+    slot,
+    state,
+  ]);
   async function reloadSaved(opening: AudioState) {
     if (
       !opening.configured ||
@@ -833,14 +924,9 @@ export function LiveRig({
     !!activeDraft &&
     (activeDraft.session !== state.session ||
       activeDraft.revision !== state.revision);
-  const modelPending =
-    !!state.model_change &&
-    ['verifying', 'preparing', 'ready', 'applying'].includes(
-      state.model_change.phase,
-    );
   // An unrelated error never locks the rig: commands carry their own session
   // and revision checks, so a stale one fails safely (7.22).
-  const unavailable = !connected || busy || eqEditing || modelPending;
+  const unavailable = !connected || busy || making || eqEditing || modelPending;
   const disabled =
     unavailable ||
     state.authoring?.tools?.balance.state === 'listening' ||
@@ -1761,10 +1847,21 @@ export function LiveRig({
             onRedo: () => void author({ kind: 'redo' }),
           }}
           onSave={() => {
+            if (
+              state.experimental &&
+              state.phase === 'running' &&
+              state.modified &&
+              state.configured &&
+              !state.configured.draft &&
+              !state.copy_on_edit
+            ) {
+              void openOxidalWorkingPreset(state);
+              return;
+            }
             setCopyName(state.preset_name ?? 'My preset');
             setSaveOpening(state);
           }}
-          canSave={!disabled && !draft && !picker}
+          canSave={!disabled && !draft && !picker && !making}
           saveTitle="Save a copy for offline use"
           stream={state.configured?.stream.input}
           midi={state.midi}
@@ -2023,7 +2120,9 @@ export function LiveRig({
                   )}
                 </AdjustmentDialog>
               )}
-              {making && <p role="status">Making a preset with that effect…</p>}
+              {making && (
+                <p role="status">Preparing an unsaved Oxidal preset…</p>
+              )}
               {/* The chain bar leaves Add out when it is compact: the panel
                   has it then, and only then. */}
               {layout.phone && !!state.slots?.length && (
@@ -2075,7 +2174,7 @@ export function LiveRig({
                     setSlotReorder(null);
                   }}
                   onEffect={(plugin, placement) =>
-                    void addEffect(plugin, placement)
+                    void openOxidalWorkingPreset(state, plugin, placement)
                   }
                 />
               )}

@@ -1846,6 +1846,56 @@ async fn qualify_large_frames(worker: &std::path::Path, root: &std::path::Path, 
         .read(id)
         .unwrap();
     assert_eq!(info.preset.name, "Frame 音 regression");
+
+    // A working snapshot uses the same verified export but stays out of Mine.
+    let mut snapshot_bytes = serde_json::to_vec(&json!({
+        "settings": settings,
+        "models": [],
+        "controls": edited["controls"],
+        "eq": ready["eq"],
+        "name": "Working frame 音"
+    }))
+    .unwrap();
+    snapshot_bytes.push(b'\n');
+    for _ in 0..2 {
+        let mut child = tokio::process::Command::new(&worker)
+            .arg("--snapshot-working")
+            .env("OXIDAL_PRESET_DIR", root.join("presets"))
+            .env(
+                "OXIDAL_QUALIFICATION_DATA",
+                root.join("frame-export-runtime"),
+            )
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(&snapshot_bytes)
+            .await
+            .unwrap();
+        let output = tokio::time::timeout(Duration::from_secs(25), child.wait_with_output())
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(output.status.success());
+        let working_id = std::str::from_utf8(&output.stdout).unwrap().trim();
+        let (working, _) = oxidal_presets::OwnedStore::new(
+            root.join("presets")
+                .join(oxidal_audio::lifecycle::RIG_SNAPSHOT_DIR),
+        )
+        .read(working_id)
+        .unwrap();
+        assert_eq!(working.preset.name, "Working frame 音");
+        assert!(
+            oxidal_presets::OwnedStore::new(root.join("presets/owned"))
+                .read(working_id)
+                .is_err()
+        );
+    }
 }
 
 #[tokio::test]

@@ -209,9 +209,20 @@ pub struct RigPage {
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ResourceSource {
-    Original { preset: String },
-    Owned { preset: String },
-    Bundle { revision: String, resource: String },
+    Original {
+        preset: String,
+    },
+    Owned {
+        preset: String,
+    },
+    /// A receipt for the confirmed native session, usable only to open an unsaved rig.
+    WorkingNative {
+        preset: String,
+    },
+    Bundle {
+        revision: String,
+        resource: String,
+    },
 }
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -530,6 +541,49 @@ pub async fn publish(
     {
         return crate::protect::locked(reason);
     }
+    let incoming_native = request
+        .resources
+        .values()
+        .filter_map(|source| match source {
+            ResourceSource::WorkingNative { preset } => Some(preset),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    let native_working = !incoming_native.is_empty();
+    if native_working {
+        use oxidal_presets::LibraryKind;
+        if let Some(reason) = shared.protect.refuse(false) {
+            return crate::protect::locked(reason);
+        }
+        let playing = shared.playback.snapshot();
+        let authorized = playing.phase == oxidal_audio::lifecycle::AudioPhase::Running
+            && request.working
+            && incoming_native.len() == 1
+            && playing
+                .rig_snapshot
+                .as_ref()
+                .is_some_and(|receipt| &receipt.sha256 == incoming_native[0])
+            && request
+                .source
+                .as_ref()
+                .zip(playing.configured.as_ref())
+                .is_some_and(|(source, config)| {
+                    !config.draft
+                        && source.id == config.preset_id
+                        && source.kind
+                            == if config.owned {
+                                LibraryKind::Owned
+                            } else {
+                                LibraryKind::Original
+                            }
+                });
+        if !authorized {
+            return failure(
+                StatusCode::CONFLICT,
+                "Prepare the current native sound before opening an unsaved Oxidal rig",
+            );
+        }
+    }
     job(shared, false, move |root| {
         if request.working && (request.source.is_none() || request.version_target.is_some()) {
             return Err(Error::Invalid("A working copy names its source"));
@@ -542,7 +596,7 @@ pub async fn publish(
         } else {
             request.manifest_json.into_bytes()
         };
-        if let Some(source) = &request.source {
+        if !native_working && let Some(source) = &request.source {
             if source.kind != oxidal_presets::LibraryKind::Rig {
                 return Err(Error::Invalid("A rig copy must name a rig source"));
             }
@@ -585,6 +639,9 @@ pub async fn publish(
                         }
                         ResourceSource::Owned { preset } => {
                             OwnedStore::new(root.join("owned")).read(preset)?.1
+                        }
+                        ResourceSource::WorkingNative { preset } => {
+                            OwnedStore::new(root.join(oxidal_audio::lifecycle::RIG_SNAPSHOT_DIR)).read(preset)?.1
                         }
                         _ => unreachable!(),
                     };
@@ -635,11 +692,11 @@ pub async fn publish(
                 .is_ok_and(|o| o == oxidal_presets::LibraryOrigin::Mine)
         };
         let replaces = match &request.source {
-            Some(source) => {
+            Some(source) if source.kind == oxidal_presets::LibraryKind::Rig => {
                 let earlier = store.manifest(&source.id)?;
                 earlier.id == manifest.id && mine(&earlier) && mine(&manifest)
             }
-            None => false,
+            _ => false,
         };
         let bundle = Bundle::from_parts(manifest_bytes, payloads)?;
         if let Some(target) = request.version_target {
@@ -682,6 +739,15 @@ pub async fn publish(
                 ));
             }
         }
+        // Hide a native conversion before the complete bundle becomes visible.
+        if native_working {
+            let source = request.source.as_ref().ok_or(Error::Invalid("Missing native source"))?;
+            oxidal_presets::CatalogStore::open(root.clone())?.mark_working(
+                oxidal_presets::LibraryKind::Rig,
+                bundle.revision(),
+                &source.id,
+            )?;
+        }
         let revision = store.save(&bundle)?;
         if let Some(source) = &request.source
             && replaces
@@ -708,7 +774,7 @@ pub async fn publish(
                 source,
             )?;
         }
-        if working && !replaces && let Some(source) = working_source {
+        if working && !native_working && !replaces && let Some(source) = working_source {
             oxidal_presets::CatalogStore::open(root.clone())?.mark_working(
                 oxidal_presets::LibraryKind::Rig,
                 &revision,

@@ -993,10 +993,14 @@ impl Owner {
                 if working {
                     oxidal_presets::CatalogStore::open(details_root)
                         .and_then(|mut catalog| {
+                            let original = catalog
+                                .working_source(oxidal_presets::LibraryKind::Rig, &source)?
+                                .unwrap_or(&source)
+                                .to_owned();
                             catalog.mark_working(
                                 oxidal_presets::LibraryKind::Rig,
                                 &revision,
-                                &source,
+                                &original,
                             )
                         })
                         .map_err(|e| e.to_string())?;
@@ -1254,6 +1258,18 @@ impl Owner {
     }
     fn follow_confirmed(&mut self) {
         if let Some(settings) = self.confirmed.clone() {
+            let saved = self.root.parent().is_some_and(|root| {
+                oxidal_presets::CatalogStore::open(root.to_owned())
+                    .and_then(|catalog| {
+                        catalog
+                            .working_source(oxidal_presets::LibraryKind::Rig, &settings.revision)
+                            .map(|source| source.is_none())
+                    })
+                    .unwrap_or(false)
+            });
+            if !saved {
+                return;
+            }
             let settings = crate::audio_boot::saved_mixed(settings);
             if let Err(error) = self.boot.follow(Choice::Mixed { settings }) {
                 self.state.error = Some(format!(
@@ -2141,14 +2157,26 @@ impl RigPlayback {
     }
 
     pub(super) async fn check_occurrence(&self, request: &OccurrenceStart) -> Result<(), String> {
+        self.check_candidate("--check-occurrence", encode(request)?)
+            .await
+    }
+
+    pub(super) async fn check_rig(&self, settings: &StartRig) -> Result<(), String> {
+        self.check_candidate("--check-rig", encode(settings)?).await
+    }
+
+    async fn check_candidate(&self, mode: &str, input_bytes: Vec<u8>) -> Result<(), String> {
         let root = self.preset_dir.join("bundles");
-        let input_bytes = encode(request)?;
+        let runtime = self.preset_dir.join("rig-runtime/prepare-check");
+        std::fs::create_dir_all(&runtime).map_err(|error| error.to_string())?;
+        let runtime = runtime.canonicalize().map_err(|error| error.to_string())?;
         let mut child = tokio::process::Command::new(
             self.executable.as_ref().ok_or("Mixed worker unavailable")?,
         )
-        .arg("--check-occurrence")
+        .arg(mode)
         .env("OXIDAL_BUNDLE_STORE", root)
         .env("OXIDAL_PRESET_DIR", &self.preset_dir)
+        .env("OXIDAL_QUALIFICATION_DATA", runtime)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
@@ -2178,13 +2206,13 @@ impl RigPlayback {
                     .map_err(|error| error.to_string())?
                     .success()
             {
-                return Err("Starting scene preparation failed".into());
+                return Err("Rig preparation failed".into());
             }
             serde_json::from_slice::<Result<(), String>>(&output)
-                .map_err(|_| "Invalid starting scene preparation reply")?
+                .map_err(|_| "Invalid rig preparation reply")?
         })
         .await
-        .unwrap_or_else(|_| Err("Starting scene preparation timed out".into()));
+        .unwrap_or_else(|_| Err("Rig preparation timed out".into()));
         if result.is_err() {
             let _ = child.start_kill();
             let _ = child.wait().await;

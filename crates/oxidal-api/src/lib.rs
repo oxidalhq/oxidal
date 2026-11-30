@@ -35,6 +35,7 @@ mod monitor;
 mod monitor_history;
 mod native_defaults;
 mod native_editor;
+mod native_handoff;
 mod packs;
 mod playback;
 mod playback_recovery;
@@ -623,6 +624,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         .route("/packs/{id}/copyright", get(packs::copyright))
         .route("/packs/{id}/{action}", post(packs::change))
         .route("/audio", get(playback::state).post(playback::command))
+        .route("/audio/working-rig", post(native_handoff::use_working_rig))
         .route(
             "/audio/change",
             get(audio_change::state)

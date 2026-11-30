@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, spyOn, userEvent, within } from 'storybook/test';
 
 import { Button } from '@oxidal/design-system/components/button';
 
 import { RigChainSurfaceChooser } from '../../web/src/features/rig/RigChainSurfaceChooser';
 import type { RigViewProps } from '../../web/src/features/rig/useMixedRigSession';
+import catalog from '../../web/src/fixtures/factory-lv2.json';
 import { SlotChooser } from '../../web/src/SlotChooser';
 
 /** The actual native Rig chooser, shown with a free model position. */
@@ -17,8 +18,10 @@ export default meta;
 
 function NativeChooser({
   choosePosition = false,
+  modified = false,
 }: {
   choosePosition?: boolean;
+  modified?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState('Nothing selected');
@@ -30,7 +33,7 @@ function NativeChooser({
         <SlotChooser
           sampleRate={48000}
           presetName="Bogner Fullstack"
-          modified={false}
+          modified={modified}
           allowEffects
           choosePosition={choosePosition}
           newPreset
@@ -39,7 +42,10 @@ function NativeChooser({
             setChoice(`Selected ${format.toUpperCase()}`);
             setOpen(false);
           }}
-          onEffect={() => setOpen(false)}
+          onEffect={(effect) => {
+            setChoice(`Added ${effect.name}`);
+            setOpen(false);
+          }}
         />
       )}
     </div>
@@ -89,6 +95,52 @@ export const ChoosePosition: StoryObj = {
     await expect(
       page.getByText('Choose a position and a NAM model.'),
     ).toBeVisible();
+  },
+};
+
+export const EditedNativePreset: StoryObj = {
+  name: 'Add an effect to edited TONE3000',
+  render: () => <NativeChooser modified />,
+  beforeEach: () => {
+    const fetch = window.fetch.bind(window);
+    const mock = spyOn(window, 'fetch').mockImplementation((input, init) => {
+      if (typeof input === 'string' && input.startsWith('/api/v1/plugins/lv2?'))
+        return Promise.resolve(
+          Response.json({
+            sample_rate: 48000,
+            plugins: catalog.filter(
+              (plugin) => plugin.uri === 'urn:oxidal:plugin:echo#stereo',
+            ),
+          }),
+        );
+      return fetch(input, init);
+    });
+    return () => mock.mockRestore();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Add at this position' }),
+    );
+    await userEvent.click(
+      page.getByRole('button', { name: /Branch a parallel path/ }),
+    );
+    await userEvent.click(
+      await page.findByRole('button', { name: /Add Oxidal Echo/i }),
+    );
+    const confirm = within(
+      page.getByRole('dialog', { name: 'Play an unsaved Oxidal preset?' }),
+    );
+    await expect(
+      confirm.getByText(/Your current edits go with the sounding chain/),
+    ).toBeVisible();
+    await userEvent.click(
+      confirm.getByRole('button', { name: 'Add and play' }),
+    );
+    await expect(await canvas.findByRole('status')).toHaveTextContent(
+      'Added Oxidal Echo',
+    );
   },
 };
 

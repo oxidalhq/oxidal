@@ -11,7 +11,7 @@ export type DraftEffect =
       id: string;
       kind: 'native';
       name: string;
-      preset: Preset;
+      preset: Pick<Preset, 'sha256' | 'size_bytes' | 'name'>;
       source: ResourceSource;
       stage?: { role: 'amp' | 'cab'; recipe: PortableNativePartition };
     }

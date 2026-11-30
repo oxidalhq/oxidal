@@ -14,10 +14,10 @@ use axum::{
 use oxidal_audio::eq::{BlockEqState, EqEdit, valid_snapshot};
 use oxidal_audio::lifecycle::{
     AudioAction, AudioCommand, AudioPhase, AudioState, LiveControl, LiveRequest, ModelAssignment,
-    ModelOperation, ModelPhase, ModelRequest, PlaybackEvent, PlaybackStart, SavePlayback,
-    StartAudio, valid_controls, valid_models, valid_preset_name, valid_slots,
+    ModelOperation, ModelPhase, ModelRequest, PlaybackEvent, PlaybackStart, RigSnapshot,
+    SavePlayback, StartAudio, valid_controls, valid_models, valid_preset_name, valid_slots,
 };
-use oxidal_audio::lifecycle::{EqRequest, PLAYBACK_FRAME_BYTES};
+use oxidal_audio::lifecycle::{EqRequest, PLAYBACK_FRAME_BYTES, RIG_SNAPSHOT_DIR};
 use oxidal_audio::structure::{AuthoringAction, AuthoringRequest};
 use std::{path::PathBuf, process::Stdio, sync::Arc, time::Duration};
 use tokio::{
@@ -147,6 +147,9 @@ impl Owner {
     }
     fn publish(&mut self, phase: AudioPhase, error: Option<String>) {
         self.state.revision += 1;
+        if let Some(snapshot) = self.state.rig_snapshot.take() {
+            self.remove_rig_snapshot(&snapshot.sha256);
+        }
         self.state.phase = phase;
         if phase != AudioPhase::Running {
             self.state.midi = Default::default();
@@ -1412,11 +1415,14 @@ impl Owner {
         }
         Ok(self.state.clone())
     }
-    async fn save_copy(
+    /// Reconstruct confirmed native state off the sounding worker.
+    /// @see docs/native-tone3000.md#live-working-state-authoring
+    async fn export_native(
         &mut self,
         name: String,
         target: Option<oxidal_audio::lifecycle::VersionTarget>,
-    ) -> Reply {
+        snapshot: bool,
+    ) -> Result<oxidal_presets::OwnedPreset, String> {
         if self.model_pending() {
             return Err("Wait for model audition or cancel before saving".into());
         }
@@ -1437,7 +1443,6 @@ impl Owner {
             name,
         };
         let name = request.name.clone();
-        let target_was_copy = target.is_none();
         let input = match target {
             Some(version_target) if request.settings.owned && !request.settings.draft => {
                 oxidal_audio::lifecycle::SaveInput::Version {
@@ -1461,7 +1466,11 @@ impl Owner {
                 .as_ref()
                 .ok_or("Native worker unavailable")?,
         )
-        .arg("--save-copy")
+        .arg(if snapshot {
+            "--snapshot-working"
+        } else {
+            "--save-copy"
+        })
         .env("OXIDAL_PRESET_DIR", &root)
         .env("OXIDAL_QUALIFICATION_DATA", &data)
         .stdin(Stdio::piped())
@@ -1494,14 +1503,18 @@ impl Owner {
             }
             let id =
                 String::from_utf8(output[..64].to_vec()).map_err(|_| "Invalid saved identity")?;
-            let info = oxidal_presets::OwnedStore::new(root.join("owned"))
-                .read(&id)
-                .map_err(|e| e.to_string())?
-                .0;
+            let info = oxidal_presets::OwnedStore::new(root.join(if snapshot {
+                RIG_SNAPSHOT_DIR
+            } else {
+                "owned"
+            }))
+            .read(&id)
+            .map_err(|e| e.to_string())?
+            .0;
             if info.preset.name != name.trim() {
                 return Err("Saved name differs".into());
             }
-            Ok(id)
+            Ok(info)
         })
         .await
         .map_err(|_| "Save timed out; check Library before retrying".to_owned())
@@ -1511,7 +1524,39 @@ impl Owner {
             let _ = child.start_kill();
             let _ = tokio::time::timeout(Duration::from_secs(2), child.wait()).await;
         }
-        let id = result?;
+        result
+    }
+    async fn snapshot_for_rig(&mut self, name: String) -> Reply {
+        let info = self.export_native(name, None, true).await?;
+        self.check_exit();
+        if self.state.phase != AudioPhase::Running {
+            self.remove_rig_snapshot(&info.id);
+            return Err("Native audio stopped while preparing the rig".into());
+        }
+        if let Some(previous) = self.state.rig_snapshot.as_ref()
+            && previous.sha256 != info.id
+        {
+            self.remove_rig_snapshot(&previous.sha256);
+        }
+        self.state.rig_snapshot = Some(RigSnapshot {
+            sha256: info.id,
+            size_bytes: info.preset.size_bytes,
+        });
+        self.updates.send_replace(self.state.clone());
+        Ok(self.state.clone())
+    }
+    fn remove_rig_snapshot(&self, sha256: &str) {
+        // IDs are obtained from the verified snapshot store. A published
+        // bundle has its own resource bytes, so the export is only a cache.
+        let _ = std::fs::remove_dir_all(self.preset_dir.join(RIG_SNAPSHOT_DIR).join(sha256));
+    }
+    async fn save_copy(
+        &mut self,
+        name: String,
+        target: Option<oxidal_audio::lifecycle::VersionTarget>,
+    ) -> Reply {
+        let target_was_copy = target.is_none();
+        let id = self.export_native(name.clone(), target, false).await?.id;
         self.check_exit();
         // Saving an edited original keeps the copy playing: the chain already
         // sounds as the copy, so it becomes the playing preset without a
@@ -1913,6 +1958,8 @@ impl Owner {
                 &command.action,
                 AudioAction::SaveCopy { .. }
                     | AudioAction::SaveVersion { .. }
+                    | AudioAction::SnapshotForRig { .. }
+                    | AudioAction::ReleaseForRig { .. }
                     | AudioAction::Stop
                     | AudioAction::Restart
                     | AudioAction::Reconfigure { .. }
@@ -1922,6 +1969,17 @@ impl Owner {
         {
             self.midi(oxidal_audio::lifecycle::MidiOperation::Poll)
                 .await?;
+        }
+        if let AudioAction::ReleaseForRig { sha256 } = &command.action
+            && (self.state.phase != AudioPhase::Running
+                || self
+                    .state
+                    .rig_snapshot
+                    .as_ref()
+                    .is_none_or(|r| &r.sha256 != sha256)
+                || command.expected_revision != self.state.revision)
+        {
+            return Err("The native sound changed while preparing the Oxidal rig".into());
         }
         if self.executable.is_none()
             && !matches!(command.action, AudioAction::SetBoot { enabled: false })
@@ -2075,6 +2133,7 @@ impl Owner {
                 return self.save_copy(name, Some(target)).await;
             }
             AudioAction::SaveCopy { name } => return self.save_copy(name, None).await,
+            AudioAction::SnapshotForRig { name } => return self.snapshot_for_rig(name).await,
             AudioAction::ResolveCopy { keep } => {
                 let copy = self
                     .state
@@ -2158,7 +2217,7 @@ impl Owner {
                 )
                 .await
             }
-            AudioAction::Stop => {
+            AudioAction::Stop | AudioAction::ReleaseForRig { .. } => {
                 self.checkpoint();
                 self.publish(AudioPhase::Stopping, None);
                 match self.release().await {
@@ -2347,6 +2406,7 @@ impl Playback {
             modified: false,
             preset_name: None,
             saved_copy: None,
+            rig_snapshot: None,
             copy_on_edit: None,
             models: recovery
                 .as_ref()
@@ -2564,6 +2624,7 @@ impl Playback {
 pub(super) async fn state(State(shared): State<Arc<Shared>>) -> Json<AudioState> {
     Json(shared.playback.snapshot())
 }
+
 pub(super) async fn command(
     State(shared): State<Arc<Shared>>,
     body: Result<Json<AudioCommand>, JsonRejection>,
@@ -2571,6 +2632,10 @@ pub(super) async fn command(
     let Ok(Json(command)) = body else {
         return failure(StatusCode::BAD_REQUEST, "invalid_audio_command");
     };
+    if matches!(command.action, AudioAction::ReleaseForRig { .. }) {
+        return failure(StatusCode::BAD_REQUEST, "Use the working rig handoff");
+    }
+    let snapshot = matches!(command.action, AudioAction::SnapshotForRig { .. });
     let safety_stop = matches!(command.action, AudioAction::Stop)
         && shared.audio_change.allows_stop(AudioChangeOwner::Native);
     if !safety_stop
@@ -2582,6 +2647,12 @@ pub(super) async fn command(
         return crate::protect::locked(reason);
     }
     let result = shared.playback.dispatch(command).await;
+    if snapshot {
+        return match result {
+            Ok(state) => Json(state).into_response(),
+            Err(error) => failure(StatusCode::CONFLICT, &error),
+        };
+    }
     if result.is_ok() {
         // A preset or scene change brings its own boost.
         crate::boosts::follow(&shared).await;

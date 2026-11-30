@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 /// Shared startup/readback/export/recovery frame budget, including its newline.
 /// This bounds serialized control state, not DSP memory or model count.
 pub const PLAYBACK_FRAME_BYTES: usize = 4 * 1024 * 1024;
+/// Short lived payloads used to assemble a working Oxidal bundle.
+pub const RIG_SNAPSHOT_DIR: &str = "rig-snapshots";
 /// Each catalog reserves a bounded share of the common transport/recovery budget.
 pub const CATALOG_BYTES: usize = PLAYBACK_FRAME_BYTES / 8;
 pub fn catalog_fits<T: Serialize + ?Sized>(value: &T) -> bool {
@@ -87,6 +89,15 @@ pub struct CopyOnEdit {
     pub source_id: String,
     pub source_name: String,
 }
+
+/// Confirmed native payload prepared for an Oxidal rig. It is not a Library save.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RigSnapshot {
+    pub sha256: String,
+    pub size_bytes: u32,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AudioState {
@@ -117,6 +128,9 @@ pub struct AudioState {
     pub preset_name: Option<String>,
     /// Last copy saved from this exact control revision; restart still uses configured.
     pub saved_copy: Option<String>,
+    /// Receipt for the current audio revision. A subsequent audio change clears it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rig_snapshot: Option<RigSnapshot>,
     /// A first edit promoted a read-only original into Mine. Keep or Discard
     /// resolves this prompt; the immutable source is never modified.
     #[serde(default)]
@@ -184,6 +198,14 @@ pub enum AudioAction {
     },
     SaveCopy {
         name: String,
+    },
+    /// Prepare the exact sounding chain for Oxidal authoring without opening PCM.
+    SnapshotForRig {
+        name: String,
+    },
+    /// Release Native audio only while the prepared rig snapshot is current.
+    ReleaseForRig {
+        sha256: String,
     },
     SaveVersion {
         name: String,

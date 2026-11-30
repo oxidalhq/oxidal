@@ -1187,6 +1187,36 @@
           "required": ["kind", "name"]
         },
         {
+          "description": "Prepare the exact sounding chain for Oxidal authoring without opening PCM.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "snapshot_for_rig"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "name"]
+        },
+        {
+          "description": "Release Native audio only while the prepared rig snapshot is current.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "release_for_rig"
+            },
+            "sha256": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "sha256"]
+        },
+        {
           "type": "object",
           "properties": {
             "kind": {
@@ -1751,6 +1781,17 @@
           "type": "integer",
           "format": "uint64",
           "minimum": 0
+        },
+        "rig_snapshot": {
+          "description": "Receipt for the current audio revision. A subsequent audio change clears it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RigSnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "saved_copy": {
           "description": "Last copy saved from this exact control revision; restart still uses configured.",
@@ -10972,6 +11013,21 @@
           "required": ["kind", "preset"]
         },
         {
+          "description": "A receipt for the confirmed native session, usable only to open an unsaved rig.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "working_native"
+            },
+            "preset": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "preset"]
+        },
+        {
           "type": "object",
           "properties": {
             "kind": {
@@ -11696,6 +11752,22 @@
       },
       "additionalProperties": false,
       "required": ["inserted_sends"]
+    },
+    "RigSnapshot": {
+      "description": "Confirmed native payload prepared for an Oxidal rig. It is not a Library save.",
+      "type": "object",
+      "properties": {
+        "sha256": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["sha256", "size_bytes"]
     },
     "RigTopology": {
       "type": "string",

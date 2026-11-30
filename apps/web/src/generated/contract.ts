@@ -140,6 +140,14 @@ export type AudioAction =
       name: string;
     }
   | {
+      kind: 'snapshot_for_rig';
+      name: string;
+    }
+  | {
+      kind: 'release_for_rig';
+      sha256: string;
+    }
+  | {
       kind: 'save_version';
       name: string;
       target: VersionTarget;
@@ -1231,6 +1239,10 @@ export type ResourceSource =
       preset: string;
     }
   | {
+      kind: 'working_native';
+      preset: string;
+    }
+  | {
       kind: 'bundle';
       resource: string;
       revision: string;
@@ -1953,6 +1965,10 @@ export interface AudioState {
   preset_name?: string | null;
   revision: number;
   /**
+   * Receipt for the current audio revision. A subsequent audio change clears it.
+   */
+  rig_snapshot?: RigSnapshot | null;
+  /**
    * Last copy saved from this exact control revision; restart still uses configured.
    */
   saved_copy?: string | null;
@@ -2140,6 +2156,13 @@ export interface ModelProgress {
    * Start-command serial within the audio session; rejects cancellation of a newer selection.
    */
   request: number;
+}
+/**
+ * Confirmed native payload prepared for an Oxidal rig. It is not a Library save.
+ */
+export interface RigSnapshot {
+  sha256: string;
+  size_bytes: number;
 }
 export interface NativeSlot {
   position: SlotPosition;

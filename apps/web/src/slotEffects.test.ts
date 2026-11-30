@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 
 import type { Lv2Plugin } from './api';
 import type { RigNativeSource } from './generated/contract';
-import { effectShortName, playingTone, presetWithEffect } from './slotEffects';
+import { effectShortName, presetWithEffect } from './slotEffects';
 
 const port = (
   index: number,
@@ -57,10 +57,8 @@ const tone: RigNativeSource = {
   source: { kind: 'owned', preset: 'copy-1' },
 };
 
-it('names the effect plainly and finds the playing tone in the library', () => {
+it('names the effect plainly', () => {
   expect(effectShortName(hold)).toBe('Hold');
-  expect(playingTone([tone], 'copy-1', true)).toBe(tone);
-  expect(playingTone([tone], 'copy-1', false)).toBeUndefined();
 });
 
 it('puts the effect before, after or beside the TONE3000 chain in a finished preset', () => {

@@ -56,6 +56,178 @@ fn stream() -> Value {
     output["direction"] = json!("playback");
     json!({"input":input,"output":output,"input_map":[0,1],"output_map":[0,1],"hear_yourself":true})
 }
+
+#[tokio::test]
+#[ignore = "requires the Native and Mixed Linux qualification workers with ALSA null"]
+async fn native_working_rig_keeps_the_confirmed_edit_and_stays_unsaved() {
+    let _worker_test = WORKER_TEST.lock().await;
+    let root = std::env::temp_dir().join(format!("oxidal-native-handoff-{}", std::process::id()));
+    let presets = root.join("presets");
+    let worker = std::path::PathBuf::from(std::env::var_os("OXIDAL_TEST_AUDIO_WORKER").unwrap());
+    let bytes = if let Some(fixture) = std::env::var_os("OXIDAL_NATIVE_TEST_PRESET") {
+        std::fs::read(fixture).unwrap()
+    } else {
+        // Generate a small valid chain locally when the embedded fixture isn't available.
+        use std::io::Write;
+        let runtime = root.join("native-fixture");
+        std::fs::create_dir_all(&runtime).unwrap();
+        let mut child = std::process::Command::new(&worker)
+            .arg("--create-draft")
+            .env("OXIDAL_PRESET_DIR", &presets)
+            .env("OXIDAL_QUALIFICATION_DATA", runtime)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(b"\"Native handoff fixture\"\n")
+            .unwrap();
+        let output = child.wait_with_output().unwrap();
+        assert!(output.status.success());
+        let id = std::str::from_utf8(&output.stdout).unwrap().trim();
+        oxidal_presets::OwnedStore::new(presets.join("working-native"))
+            .read(id)
+            .unwrap()
+            .1
+    };
+    let mut store = oxidal_presets::Store::new(presets.clone());
+    let original = store.import(&bytes).unwrap();
+    let (shutdown, signal) = tokio::sync::watch::channel(false);
+    let (app, stopped) = router_with_shutdown(Config {
+        debug_socket: None,
+        device_socket: None,
+        graph_worker: None,
+        audio_worker: Some(worker),
+        native_worker: None,
+        rig_worker: Some(std::env::var_os("OXIDAL_TEST_RIG_WORKER").unwrap().into()),
+        shutdown: Some(signal),
+        simulator: false,
+        mapping_path: root.join("mapping.json"),
+        preset_dir: presets.clone(),
+        media_dir: None,
+        ui_dir: root.join("ui"),
+    })
+    .unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/api/v1", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let client = Client::builder()
+        .timeout(Duration::from_secs(95))
+        .build()
+        .unwrap();
+    let native = |state: &Value, action: Value| {
+        client.post(format!("{url}/audio"))
+            .json(&json!({"session":state["session"],"expected_revision":state["revision"],"action":action}))
+            .send()
+    };
+    let idle = get(&client, &url, "audio").await;
+    let playing: Value = native(
+        &idle,
+        json!({"kind":"start","settings":{
+            "preset_id":original.sha256,"owned":false,"stream":stream()
+        }}),
+    )
+    .await
+    .unwrap()
+    .error_for_status()
+    .unwrap()
+    .json()
+    .await
+    .unwrap();
+    let edited: Value = native(
+        &playing,
+        json!({"kind":"set_control","target":"inputLevel","value":0.42}),
+    )
+    .await
+    .unwrap()
+    .error_for_status()
+    .unwrap()
+    .json()
+    .await
+    .unwrap();
+    assert_eq!(edited["modified"], true);
+    let prepared: Value = native(
+        &edited,
+        json!({"kind":"snapshot_for_rig","name":"Working rig"}),
+    )
+    .await
+    .unwrap()
+    .error_for_status()
+    .unwrap()
+    .json()
+    .await
+    .unwrap();
+    let snapshot = &prepared["rig_snapshot"];
+    assert_eq!(prepared["phase"], "running");
+    let profile = oxidal_engine::native_profile_id().unwrap();
+    let manifest = json!({
+        "format":"oxidal.preset","formatVersion":1,"id":"68448a6d-0168-4fc8-b337-c12959165271",
+        "name":"Working native tone",
+        "tone3000":{"instances":[{"id":"tone","preset":"native","profile":profile,"processingRole":"whole"}]},
+        "resources":[{"id":"native","path":"tone3000/native.t3kpreset","kind":"tone3000-preset","sha256":snapshot["sha256"],"bytes":snapshot["size_bytes"]}],
+        "extensions":{"urn:oxidal:authoring":{"draft":false,"origin":"mine","labels":{"tone":"Working native tone"}}},
+        "requiredExtensions":[],
+        "oxidal":{"graph":{"nodes":[
+            {"id":"in","kind":"input","audioInputs":0,"audioOutputs":2},
+            {"id":"tone","kind":"tone3000","instance":"tone","audioInputs":2,"audioOutputs":2,"bypassed":false},
+            {"id":"out","kind":"output","audioInputs":2,"audioOutputs":0}
+        ],"edges":[
+            {"from":{"node":"in","port":0},"to":{"node":"tone","port":0}},
+            {"from":{"node":"in","port":1},"to":{"node":"tone","port":1}},
+            {"from":{"node":"tone","port":0},"to":{"node":"out","port":0}},
+            {"from":{"node":"tone","port":1},"to":{"node":"out","port":1}}
+        ]},"lv2":[],"recall":{"tails":"cut"}}
+    });
+    let published = client
+        .post(format!("{url}/presets/rigs"))
+        .json(&json!({"manifest_json":manifest.to_string(),"working":true,
+            "source":{"kind":"original","id":original.sha256},
+            "resources":{"native":{"kind":"working_native","preset":snapshot["sha256"]}}
+        }))
+        .send()
+        .await
+        .unwrap();
+    let status = published.status();
+    let published: Value = published.json().await.unwrap();
+    assert!(status.is_success(), "{status}: {published}");
+    let open = |revision: u64| {
+        client.post(format!("{url}/audio/working-rig"))
+            .json(&json!({"session":prepared["session"],"expected_revision":revision,"revision":published["revision"]}))
+            .send()
+    };
+    let revision = prepared["revision"].as_u64().unwrap();
+    assert_eq!(open(revision - 1).await.unwrap().status(), 409);
+    assert_eq!(get(&client, &url, "audio").await["phase"], "running");
+    let working = open(revision).await.unwrap();
+    let status = working.status();
+    let working: Value = working.json().await.unwrap();
+    assert!(status.is_success(), "{status}: {working}");
+    assert_eq!(working["phase"], "running");
+    assert_eq!(get(&client, &url, "audio").await["phase"], "stopped");
+    let level = control(
+        &working,
+        &json!({"kind":"native","node":"tone","parameter":"inputLevel"}),
+    );
+    assert!((level - 0.42).abs() < 1e-5);
+    let catalog = oxidal_presets::CatalogStore::open(presets.clone()).unwrap();
+    assert_eq!(
+        catalog
+            .working_source(
+                oxidal_presets::LibraryKind::Rig,
+                published["revision"].as_str().unwrap()
+            )
+            .unwrap(),
+        Some(original.sha256.as_str())
+    );
+    assert_eq!(store.original(&original.sha256).unwrap(), bytes);
+    shutdown.send_replace(true);
+    stopped.wait().await.unwrap();
+    server.abort();
+    std::fs::remove_dir_all(root).unwrap();
+}
 fn set(s: &Value, target: Value, value: f64) -> Value {
     json!({"kind":"control","command":{"session":s["control"]["session"],"expected_revision":s["control"]["revision"],"target":target,"value":value}})
 }

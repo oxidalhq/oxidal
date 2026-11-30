@@ -6202,6 +6202,8 @@ test('rig controls add a searched effect after the native chain', async ({
   });
   expect(imported.ok()).toBe(true);
   const preset = await imported.json();
+  const snapshot = 'b'.repeat(64);
+  const revision = 'c'.repeat(64);
   const baseline = await (await request.get('/api/v1/audio')).json();
   const input = {
     endpoint: 'fixture',
@@ -6218,6 +6220,10 @@ test('rig controls add a searched effect after the native chain', async ({
         ...baseline,
         phase: 'running',
         preset_name: preset.name,
+        rig_snapshot:
+          route.request().method() === 'POST'
+            ? { sha256: snapshot, size_bytes: preset.size_bytes }
+            : undefined,
         configured: {
           preset_id: preset.sha256,
           owned: false,
@@ -6244,11 +6250,24 @@ test('rig controls add a searched effect after the native chain', async ({
   await page.route('**/api/v1/plugins/lv2?*', (route) =>
     route.fulfill({ json: { sample_rate: 48000, plugins: canvasPlugins } }),
   );
+  await page.route('**/api/v1/presets/rigs', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({
+          json: {
+            revision,
+            manifest: JSON.parse(route.request().postDataJSON().manifest_json),
+          },
+        })
+      : route.continue(),
+  );
+  await page.route('**/api/v1/audio/working-rig', (route) =>
+    route.fulfill({ json: { ...baseline, phase: 'running' } }),
+  );
   await page.goto('/#rig');
   const rig = page.getByRole('region', { name: 'Sounding rig' });
   // Add is on the chain bar, as on a mixed preset.
   await rig.getByRole('button', { name: /^Add a block/ }).click();
-  await page.getByRole('button', { name: 'Effect', exact: true }).click();
+  await page.getByRole('button', { name: /^Effect/ }).click();
   await page.getByRole('searchbox', { name: 'Find an effect' }).fill('echo');
   await expect(page.getByRole('button', { name: 'Add Hall' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Add Echo', exact: true }).click();
@@ -6257,15 +6276,25 @@ test('rig controls add a searched effect after the native chain', async ({
       req.method() === 'POST' &&
       new URL(req.url()).pathname === '/api/v1/presets/rigs',
   );
+  const opening = page.waitForRequest('**/api/v1/audio/working-rig');
   await page.getByRole('button', { name: /^After the TONE3000 chain/ }).click();
   // It makes a new preset on another engine: the player confirms first.
-  await expect(page.getByText(/makes a new preset in Mine/)).toBeVisible();
-  await page.getByRole('button', { name: 'Make and play it' }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'Play an unsaved Oxidal preset?' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Add and play' }).click();
   const command = (await publishing).postDataJSON();
   const manifest = JSON.parse(command.manifest_json);
+  expect(command.working).toBe(true);
+  expect(command.source).toEqual({ kind: 'original', id: preset.sha256 });
   expect(command.resources['preset-0']).toMatchObject({
-    kind: 'original',
-    preset: preset.sha256,
+    kind: 'working_native',
+    preset: snapshot,
+  });
+  expect((await opening).postDataJSON()).toEqual({
+    session: baseline.session,
+    expected_revision: baseline.revision,
+    revision,
   });
   const nodes = manifest.oxidal.graph.nodes;
   const native = nodes.find(

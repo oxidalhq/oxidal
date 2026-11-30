@@ -27,6 +27,7 @@ import { setPerform, usePerform } from '../../performState';
 import {
   discardsSceneEdits,
   playChoice,
+  playSavedTone3000,
   playScenes,
   type PresetChoice,
   readyRevisions,
@@ -171,6 +172,7 @@ export function useMixedRigSession({
     copy: string;
     source: string;
     sourceName: string;
+    sourceKind?: 'original' | 'owned';
   } | null>(() => {
     try {
       const saved: unknown = JSON.parse(
@@ -188,6 +190,11 @@ export function useMixedRigSession({
             copy: saved.copy,
             source: saved.source,
             sourceName: saved.sourceName,
+            sourceKind:
+              'sourceKind' in saved &&
+              (saved.sourceKind === 'original' || saved.sourceKind === 'owned')
+                ? saved.sourceKind
+                : undefined,
           }
         : null;
     } catch {
@@ -450,12 +457,16 @@ export function useMixedRigSession({
           return;
         }
         const from = catalog.items.find(
-          (i) => i.kind === 'rig' && i.id === source,
+          (i) => i.id === source && i.kind !== 'graph',
         );
         setCopyOnEdit({
           copy: revision,
           source,
           sourceName: from?.name ?? item.name,
+          sourceKind:
+            from?.kind === 'original' || from?.kind === 'owned'
+              ? from.kind
+              : undefined,
         });
       })
       .catch(() => {});
@@ -507,6 +518,33 @@ export function useMixedRigSession({
       !!state?.configured && state.phase !== 'unavailable' && !otherPlaying,
     );
   }, [state?.configured, state?.phase, otherPlaying, onPresent]);
+  async function exportWorkingRig(opening: RigAudioState, name: string) {
+    let cursor = await rigAudioCommand(opening, {
+      kind: 'save',
+      name,
+      working: true,
+    });
+    accept(cursor);
+    const until = performance.now() + 65_000;
+    while (cursor.save?.running) {
+      if (performance.now() > until)
+        throw new Error('The working rig took too long to prepare.');
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      cursor = await rigAudioState();
+      accept(cursor);
+    }
+    if (cursor.save?.error) throw new Error(cursor.save.error);
+    const revision = cursor.save?.saved_revision;
+    if (!revision) throw new Error('The device did not return a working rig.');
+    if (
+      cursor.control?.session !== opening.control?.session ||
+      cursor.control?.revision !== opening.control?.revision
+    )
+      throw new Error(
+        'The playing sound changed while preparing the working rig.',
+      );
+    return revision;
+  }
   async function promoteMixedEdit(after: RigAudioState) {
     const source = matching;
     if (
@@ -523,25 +561,7 @@ export function useMixedRigSession({
         Array.from(source.manifest.name).slice(0, 100).join('').trim() ||
         'My preset';
       // Unlisted until the player chooses Save a copy or Discard.
-      let cursor = await rigAudioCommand(after, {
-        kind: 'save',
-        name: copyName,
-        working: true,
-      });
-      accept(cursor);
-      const until = performance.now() + 65_000;
-      while (cursor.save?.running) {
-        if (performance.now() > until)
-          throw new Error(
-            'Automatic copy timed out; check Mine before retrying.',
-          );
-        await new Promise((resolve) => setTimeout(resolve, 150));
-        cursor = await rigAudioState();
-        accept(cursor);
-      }
-      if (cursor.save?.error) throw new Error(cursor.save.error);
-      const copy = cursor.save?.saved_revision;
-      if (!copy) throw new Error('Automatic copy did not return a revision.');
+      const copy = await exportWorkingRig(after, copyName);
       // Held as an edit until the copy's audio reports, so the state
       // between the two never lets the chain disappear.
       setEditing(true);
@@ -1041,6 +1061,7 @@ export function useMixedRigSession({
         setCopyOnEdit({
           copy: published.revision,
           source: workingSource ?? opened.revision,
+          sourceKind: workingSource ? copyOnEdit?.sourceKind : undefined,
           sourceName: workingSource
             ? (copyOnEdit?.sourceName ?? listed?.name ?? opened.manifest.name)
             : (listed?.name ?? opened.manifest.name),
@@ -1367,11 +1388,24 @@ export function useMixedRigSession({
       setBusy(true);
       setError('');
       try {
+        let revision = copy.copy;
+        const opening = current.current;
+        if (
+          opening?.configured?.revision === revision &&
+          opening.control?.modified
+        ) {
+          revision = await exportWorkingRig(
+            opening,
+            matching?.manifest.name ?? copy.sourceName,
+          );
+          await playScenes(revision);
+          setCopyOnEdit({ ...copy, copy: revision });
+        }
         const catalog = await libraryCatalog();
         await libraryCatalog({
           expected_revision: catalog.revision,
           entry_kind: 'rig',
-          id: copy.copy,
+          id: revision,
           action: { kind: 'keep', name: name?.trim() || null },
         });
         setCopyOnEdit(null);
@@ -1386,8 +1420,12 @@ export function useMixedRigSession({
     setBusy(true);
     resolvingCopy.current = true;
     setError('');
+    let sourceRestored = false;
     try {
-      await playScenes(copy.source);
+      if (copy.sourceKind)
+        await playSavedTone3000(copy.source, copy.sourceKind === 'owned');
+      else await playScenes(copy.source);
+      sourceRestored = true;
       accept(await rigAudioState());
       const preview = await removalPreview({
         entry_kind: 'rig',
@@ -1406,8 +1444,13 @@ export function useMixedRigSession({
       setCopyOnEdit(null);
       setHistory((h) => (h?.revisions.includes(copy.copy) ? null : h));
     } catch (cause) {
+      if (!sourceRestored && copy.sourceKind) {
+        await playScenes(copy.copy).catch(() => undefined);
+      }
       setError(
-        `${copy.sourceName} is playing again, but the edited copy could not be removed; it stays out of the Library: ${errorDetails(cause)}`,
+        sourceRestored
+          ? `${copy.sourceName} is playing again, but the edited copy could not be removed: ${errorDetails(cause)}`
+          : friendlyError(cause, 'return to the saved preset'),
       );
     } finally {
       resolvingCopy.current = false;

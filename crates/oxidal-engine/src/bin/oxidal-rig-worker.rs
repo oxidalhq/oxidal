@@ -4,7 +4,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // First, so the engine's own DSP threads started below inherit it.
     if matches!(
         std::env::args().nth(1).as_deref(),
-        Some("--check-built-rig" | "--measure-loudness")
+        Some("--check-built-rig" | "--check-rig" | "--check-occurrence" | "--measure-loudness")
     ) {
         oxidal_audio::realtime::background_owner();
     } else {
@@ -110,20 +110,27 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             std::io::stdout().flush()?;
             return Ok(());
         }
-        if args == ["--check-occurrence"] {
-            let request: OccurrenceStart =
-                serde_json::from_slice(&frame(&mut std::io::stdin().lock())?)?;
+        if args == ["--check-occurrence"] || args == ["--check-rig"] {
+            let input = frame(&mut std::io::stdin().lock())?;
+            let (settings, scene) = if args == ["--check-occurrence"] {
+                let request: OccurrenceStart = serde_json::from_slice(&input)?;
+                (request.settings, Some(request.scene))
+            } else {
+                (serde_json::from_slice::<StartRig>(&input)?, None)
+            };
             let result: Result<(), String> = (|| {
                 let world = World::discover().map_err(|error| error.to_string())?;
                 let mut resident = ResidentSet::new_with_models(
                     &store,
                     &world,
-                    &request.settings,
+                    &settings,
                     BUFFER_BUDGET,
                     model_root.as_deref(),
                 )?;
-                resident.active_mut().prepare_initial_scene(request.scene)?;
-                let n = request.settings.stream.input.period_frames as usize;
+                if let Some(scene) = scene {
+                    resident.active_mut().prepare_initial_scene(scene)?;
+                }
+                let n = settings.stream.input.period_frames as usize;
                 let zeros = vec![0.0; n];
                 resident.process(
                     &[&zeros, &zeros],

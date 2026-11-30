@@ -62,7 +62,7 @@ export function SlotChooser({
 }: {
   sampleRate: number;
   presetName: string;
-  /** Unsaved edits are not carried into a new preset with effects. */
+  /** The sounding native chain has confirmed unsaved edits. */
   modified: boolean;
   allowEffects: boolean;
   /** False at the end of a lane: only an effect fits there. */
@@ -214,7 +214,7 @@ export function SlotChooser({
               : step === 'effect'
                 ? effectTitle
                 : step === 'confirm'
-                  ? 'Make a new preset?'
+                  ? 'Play an unsaved Oxidal preset?'
                   : 'Where should it go?'
           }
           description={
@@ -363,8 +363,8 @@ export function SlotChooser({
             <div className="grid gap-3">
               <Caption>
                 {presetName} is a TONE3000 preset, and its engine plays TONE3000
-                captures only. Adding {plugin.name} makes a new preset in Mine
-                that keeps the whole chain and adds {plugin.name}{' '}
+                captures only. This opens an unsaved Oxidal preset with the
+                whole sounding chain and adds {plugin.name}{' '}
                 {where === 'before'
                   ? 'before it'
                   : where === 'split'
@@ -374,17 +374,15 @@ export function SlotChooser({
               </Caption>
               <Caption>
                 The sound switches to the new preset with a short gap.{' '}
-                {presetName} stays as it is.
+                {presetName} stays as it is. Save when you want to keep the new
+                preset.
                 {modified
-                  ? ' Adding an effect is unavailable while this preset has unsaved edits, because they cannot yet be carried over.'
+                  ? ' Your current edits go with the sounding chain.'
                   : ''}
               </Caption>
               <div className="flex flex-wrap gap-2">
-                <Button
-                  disabled={modified}
-                  onClick={() => onEffect(plugin, where)}
-                >
-                  Make and play it
+                <Button onClick={() => onEffect(plugin, where)}>
+                  Add and play
                 </Button>
                 <Button
                   variant="outline"
@@ -405,7 +403,7 @@ export function SlotChooser({
                 setWhere(at);
                 setStep('confirm');
               }}
-              note={`Makes a new preset with ${plugin.name}. ${presetName} stays as it is.${modified ? ' Adding an effect is unavailable while this preset has unsaved edits.' : ''}`}
+              note={`Opens an unsaved Oxidal preset with ${plugin.name}.`}
             />
           )}
           {error && <p role="alert">{error}</p>}

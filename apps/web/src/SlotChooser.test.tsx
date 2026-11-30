@@ -38,11 +38,11 @@ it('offers a parallel path when a TONE3000 chain has no free positions', async (
   );
   fireEvent.click(await screen.findByRole('button', { name: /Oxidal Echo/i }));
   expect(screen.getByText(/in a split beside it/)).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Make and play it' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add and play' }));
   expect(onEffect).toHaveBeenCalledWith(plugin, 'split');
 });
 
-it('prevents adding an effect when the native chain has unsaved edits', async () => {
+it('offers to add and play an effect with the edited native sound', async () => {
   const plugin = (catalog as Lv2Plugin[]).find(
     (item) => item.uri === 'urn:oxidal:plugin:echo#stereo',
   )!;
@@ -65,9 +65,11 @@ it('prevents adding an effect when the native chain has unsaved edits', async ()
     screen.getByRole('button', { name: /Branch a parallel path/ }),
   );
   fireEvent.click(await screen.findByRole('button', { name: /Oxidal Echo/i }));
-  expect(screen.getByText(/cannot yet be carried over/)).toBeVisible();
-  const action = screen.getByRole('button', { name: 'Make and play it' });
-  expect(action).toBeDisabled();
+  expect(
+    screen.getByText(/Your current edits go with the sounding chain/),
+  ).toBeVisible();
+  const action = screen.getByRole('button', { name: 'Add and play' });
+  expect(action).toBeEnabled();
   fireEvent.click(action);
-  expect(onEffect).not.toHaveBeenCalled();
+  expect(onEffect).toHaveBeenCalledWith(plugin, 'split');
 });

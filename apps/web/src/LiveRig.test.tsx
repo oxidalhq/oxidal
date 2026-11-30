@@ -14,8 +14,11 @@ import {
   playbackCommand,
   playbackState,
   presetArtwork,
+  publishRig,
   removalPreview,
   removePreset,
+  rigLibrary,
+  startOxidalWorkingRig,
 } from './api';
 import { LiveRig } from './LiveRig';
 import type { PresetChoice } from './presetChoices';
@@ -32,6 +35,9 @@ vi.mock('./api', () => ({
   playbackState: vi.fn(),
   removalPreview: vi.fn(),
   removePreset: vi.fn(),
+  publishRig: vi.fn(),
+  rigLibrary: vi.fn(),
+  startOxidalWorkingRig: vi.fn(),
 }));
 vi.mock('./RigPresetSelector', () => ({
   RigPresetSelector: ({
@@ -156,6 +162,45 @@ function show() {
     />,
   );
 }
+it('opens a confirmed native edit as an unsaved Oxidal rig using its prepared payload', async () => {
+  const source = 'a'.repeat(64);
+  const snapshot = 'b'.repeat(64);
+  const revision = 'c'.repeat(64);
+  const edited = {
+    ...opening,
+    experimental: true,
+    configured: { ...opening.configured!, owned: false, preset_id: source },
+  };
+  const prepared = {
+    ...edited,
+    rig_snapshot: { sha256: snapshot, size_bytes: 512 },
+  };
+  vi.mocked(playbackState).mockResolvedValue(edited);
+  vi.mocked(playbackCommand).mockResolvedValue(prepared);
+  vi.mocked(rigLibrary).mockResolvedValue({
+    native_profile: 'profile',
+    presets: [],
+  });
+  vi.mocked(publishRig).mockResolvedValue({ revision } as never);
+  vi.mocked(startOxidalWorkingRig).mockResolvedValue({
+    phase: 'running',
+  } as never);
+  show();
+  await waitFor(() =>
+    expect(startOxidalWorkingRig).toHaveBeenCalledWith(prepared, revision),
+  );
+  expect(playbackCommand).toHaveBeenCalledExactlyOnceWith(edited, {
+    kind: 'snapshot_for_rig',
+    name: 'Working rig',
+  });
+  expect(publishRig).toHaveBeenCalledWith(
+    expect.objectContaining({
+      working: true,
+      source: { kind: 'original', id: source },
+      resources: { 'preset-0': { kind: 'working_native', preset: snapshot } },
+    }),
+  );
+});
 it('keeps bypass in the block detail, opens a single model inspector and retains display preference', async () => {
   show();
   // Save a copy is on the chain bar, as on a mixed preset.

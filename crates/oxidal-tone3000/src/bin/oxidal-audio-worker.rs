@@ -27,7 +27,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return prepare_parameter();
     }
     if std::env::args().nth(1).as_deref() == Some("--save-copy") {
-        return save_copy();
+        return save_copy(false);
+    }
+    if std::env::args().nth(1).as_deref() == Some("--snapshot-working") {
+        return save_copy(true);
     }
     let mut bytes = vec![];
     let mut input = std::io::stdin().lock();
@@ -509,7 +512,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 /// Export runs in a separate process and never opens PCM or changes the sounding engine.
 #[cfg(target_os = "linux")]
-fn save_copy() -> Result<(), Box<dyn std::error::Error>> {
+fn save_copy(working_snapshot: bool) -> Result<(), Box<dyn std::error::Error>> {
     use oxidal_audio::lifecycle::{SavePlayback, valid_controls, valid_preset_name};
     use std::io::{BufRead, Read, Write};
     let mut bytes = vec![];
@@ -523,6 +526,9 @@ fn save_copy() -> Result<(), Box<dyn std::error::Error>> {
     let (request, target) =
         serde_json::from_slice::<oxidal_audio::lifecycle::SaveInput<SavePlayback>>(&bytes)?
             .into_parts();
+    if working_snapshot && target.is_some() {
+        return Err("A working snapshot cannot save a named version".into());
+    }
     if target.is_some() && (!request.settings.owned || request.settings.draft) {
         return Err("Choose an owned preset version".into());
     }
@@ -547,6 +553,11 @@ fn save_copy() -> Result<(), Box<dyn std::error::Error>> {
     let mut engine = oxidal_tone3000::working::reconstruct(&root, &request)?;
     let eq = engine.eq_snapshot()?;
     let model_identities = models::identities(&mut engine)?;
+    let chain = if working_snapshot {
+        Some(engine.chain()?)
+    } else {
+        None
+    };
     let bytes = engine.save_preset(&request.name)?;
     // A fresh engine prevents retained device/session values hiding a lossy export.
     drop(engine);
@@ -562,6 +573,24 @@ fn save_copy() -> Result<(), Box<dyn std::error::Error>> {
     if engine.eq_snapshot()? != eq {
         return Err("Saved EQ readback differs".into());
     }
+    if let Some(chain) = chain {
+        let restored = engine.chain()?;
+        // Compare stable positions rather than runtime cache metadata.
+        let positions = |state: &serde_json::Value, lane: &str| {
+            state[lane]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|block| (block["blockId"].clone(), block["kind"].clone()))
+                .collect::<Vec<_>>()
+        };
+        if ["chain", "chainRight"]
+            .iter()
+            .any(|lane| positions(&restored, lane) != positions(&chain, lane))
+        {
+            return Err("Working snapshot chain differs".into());
+        }
+    }
     let restored = engine.live_controls()?;
     if restored.len() != request.controls.len()
         || request.controls.iter().any(|c| {
@@ -573,6 +602,26 @@ fn save_copy() -> Result<(), Box<dyn std::error::Error>> {
         return Err("Saved control readback differs".into());
     }
     let id = oxidal_presets::inspect(&bytes)?.sha256;
+    if working_snapshot {
+        // The snapshot is an internal resource, not a saved Library preset.
+        // Reuse the verified native export above so no live state is lost.
+        let directory = root.join(oxidal_audio::lifecycle::RIG_SNAPSHOT_DIR);
+        let store = oxidal_presets::OwnedStore::new(directory.clone());
+        if directory.join(&id).try_exists()? {
+            let (existing, existing_bytes) = store.read(&id)?;
+            if existing.source_sha256 != source || existing_bytes != bytes {
+                return Err("Working snapshot differs from existing data".into());
+            }
+        } else {
+            match source {
+                Some(source) => store.save(&source, &bytes)?,
+                None => store.save_created(&bytes)?,
+            };
+        }
+        println!("{id}");
+        std::io::stdout().flush()?;
+        return Ok(());
+    }
     let target_is_version = target.is_some();
     let publish = || -> Result<(), oxidal_presets::Error> {
         if target_is_version && root.join("owned").join(&id).try_exists()? {
