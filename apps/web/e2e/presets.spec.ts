@@ -6505,9 +6505,28 @@ for (const finish of ['Save a copy', 'Discard changes'] as const)
     const unit = await mockCanvasUnit(page, request, manifest);
     const bodies: Record<string, unknown>[] = [];
     await page.route(/\/api\/v1\/presets\/rigs(\?.*)?$/, async (route) => {
-      if (route.request().method() === 'POST')
+      if (route.request().method() === 'POST') {
         bodies.push(route.request().postDataJSON());
-      await route.fallback();
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        json: {
+          native_profile: 'prof',
+          next: null,
+          presets: [
+            {
+              id: manifest.id,
+              revision: 'canvas-0',
+              name: 'Plain',
+              origin: 'oxidal_example',
+              topology: 'serial',
+              native_instances: 0,
+              lv2_instances: 2,
+            },
+          ],
+        },
+      });
     });
     // The device's catalog: the edit's copy is a working copy until kept.
     let kept: Record<string, unknown> | null = null;
@@ -6581,6 +6600,24 @@ for (const finish of ['Save a copy', 'Discard changes'] as const)
         return { y: after.y, height: after.height };
       })
       .toEqual({ y: before.y, height: before.height });
+    const picker = page.getByRole('button', { name: /^Playing preset: Plain/ });
+    await picker.click();
+    const presets = page.getByRole('dialog', { name: 'Choose a preset' });
+    await expect(presets).toBeVisible();
+    await presets
+      .getByRole('searchbox', { name: 'Find a preset' })
+      .fill('Plain');
+    await presets.locator('[data-preset="scenes:canvas-0"]').click();
+    const switchReview = page.getByRole('dialog', {
+      name: 'Discard unsaved changes?',
+    });
+    await switchReview.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(notice).toHaveCount(1);
+    expect(unit.route()).toEqual([
+      expect.stringMatching(/^fx-/),
+      'echo',
+      'verb',
+    ]);
     if (finish === 'Discard changes') {
       let removed: unknown;
       await page.route('**/api/v1/presets/removal**', async (route) => {
@@ -6611,6 +6648,11 @@ for (const finish of ['Save a copy', 'Discard changes'] as const)
       await page
         .getByRole('dialog', { name: 'Preset actions' })
         .getByRole('button', { name: /^Discard changes/ })
+        .click();
+      const confirm = page.getByRole('dialog', { name: 'Discard changes?' });
+      await expect(confirm).toBeVisible();
+      await confirm
+        .getByRole('button', { name: 'Discard edits and reload' })
         .click();
       await expect
         .poll(() => removed)

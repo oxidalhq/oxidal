@@ -18,7 +18,7 @@ export type Together =
   | 'partial';
 
 export async function applyTogether<T>(
-  changes: [T, number][],
+  changes: readonly (readonly [T, number])[],
   read: (target: T) => number | undefined,
   set: (target: T, value: number) => Promise<boolean>,
 ): Promise<Together> {

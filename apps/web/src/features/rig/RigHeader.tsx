@@ -5,7 +5,7 @@ import {
   FloppyDisk,
   Play,
 } from '@phosphor-icons/react';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@oxidal/design-system/components/button';
@@ -18,7 +18,6 @@ import { RigHeading } from '@oxidal/design-system/patterns/rig-heading';
 import { PerformButton } from '@oxidal/design-system/patterns/rig-top-bar';
 
 import { AdjustmentDialog } from '../../AdjustmentDialog';
-import type { RigAudioState } from '../../api';
 import { setPresetChooser } from '../../commandStore';
 import { WAITING_FOR_DEVICE } from '../../lib/deviceWait';
 import { requestMidiAssignments } from '../../midiNavigation';
@@ -44,9 +43,6 @@ export function RigHeader({ rig, vm }: RigViewProps) {
   const waiting = rigBusy(vm, rig);
   const { setStepping, stepHistory, stepping } = rig;
   const drafts = vm.draftCount;
-  const [discardOpening, setDiscardOpening] = useState<RigAudioState | null>(
-    null,
-  );
   // Scene updates belong to this version; Save or discard them first.
   const historyBlocked = waiting || !rig.connected || drafts > 0;
   const canUndo = rig.canUndo && !historyBlocked;
@@ -78,6 +74,7 @@ export function RigHeader({ rig, vm }: RigViewProps) {
     command,
     connected,
     copyOnEdit,
+    discardOpening,
     discarding,
     edit,
     eqBusy,
@@ -88,6 +85,7 @@ export function RigHeader({ rig, vm }: RigViewProps) {
     revision,
     setActionsOpen,
     setDiscarding,
+    setDiscardOpening,
     setPerforming,
     setUnsaved,
     switching,
@@ -151,7 +149,7 @@ export function RigHeader({ rig, vm }: RigViewProps) {
               modified: !!changed || !!copyOnEdit,
               refresh: revision,
             }}
-            disabled={(waiting && !chooseFromStopped) || !!copyOnEdit}
+            disabled={waiting && !chooseFromStopped}
             onSelect={(choice) => void choose(choice)}
           />
         }
@@ -262,12 +260,11 @@ export function RigHeader({ rig, vm }: RigViewProps) {
                   }
                   onClick={() => {
                     setActionsOpen(false);
-                    if (copyOnEdit) void resolveMixedCopy(false);
-                    else setDiscardOpening(state);
+                    setDiscardOpening(state);
                   }}
                 >
                   <span className="grid gap-0.5">
-                    {copyOnEdit ? 'Discard changes' : 'Discard live edits…'}
+                    {copyOnEdit ? 'Discard changes…' : 'Discard live edits…'}
                     <Caption as="span" className="font-normal">
                       Reload this saved preset version
                     </Caption>
@@ -347,7 +344,7 @@ export function RigHeader({ rig, vm }: RigViewProps) {
           <RigPresetPanel
             playingKey={revision ? choiceKey({ kind: 'scenes', revision }) : ''}
             refresh={revision}
-            disabled={(waiting && !chooseFromStopped) || !!copyOnEdit}
+            disabled={waiting && !chooseFromStopped}
             onSelect={(choice) => void choose(choice)}
           />,
           presetSlot,
@@ -421,13 +418,13 @@ export function RigHeader({ rig, vm }: RigViewProps) {
       )}
       {discardOpening && (
         <AdjustmentDialog
-          title="Discard live edits?"
+          title={copyOnEdit ? 'Discard changes?' : 'Discard live edits?'}
           onCancel={() => setDiscardOpening(null)}
         >
           <p>
             Reload the saved version of{' '}
-            {matching?.manifest.name ?? 'this preset'}. Audio will restart and
-            release any caught loop.
+            {copyOnEdit?.sourceName ?? matching?.manifest.name ?? 'this preset'}
+            . Audio will restart and release any caught loop.
           </p>
           <ActionRow>
             <Button variant="outline" onClick={() => setDiscardOpening(null)}>
@@ -444,11 +441,13 @@ export function RigHeader({ rig, vm }: RigViewProps) {
               }
               onClick={() => {
                 setDiscardOpening(null);
-                void command(
-                  { kind: 'discard_changes' },
-                  false,
-                  discardOpening,
-                );
+                if (copyOnEdit) void resolveMixedCopy(false);
+                else
+                  void command(
+                    { kind: 'discard_changes' },
+                    false,
+                    discardOpening,
+                  );
               }}
             >
               Discard edits and reload
@@ -469,9 +468,8 @@ export function RigHeader({ rig, vm }: RigViewProps) {
         >
           <p>
             {matching?.manifest.name ?? 'This preset'} has unsaved changes.
-            Opening {discarding.name} discards them, because only one preset
-            with scenes keeps its edits at a time. Keep both ready to switch
-            without losing either.
+            Opening {discarding.name} will discard these edits. Choose Keep
+            editing to return to the rig and save them.
           </p>
           <ActionRow>
             <Button variant="outline" onClick={() => setDiscarding(null)}>

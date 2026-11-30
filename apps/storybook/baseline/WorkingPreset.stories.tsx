@@ -6,6 +6,7 @@ import { Button } from '@oxidal/design-system/components/button';
 import { useChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
 import { ChainWorkspace } from '@oxidal/design-system/patterns/chain-workspace';
 
+import type { RigAudioState } from '../../web/src/api';
 import { RigHeader } from '../../web/src/features/rig/RigHeader';
 import type { RigViewProps } from '../../web/src/features/rig/useMixedRigSession';
 
@@ -18,12 +19,17 @@ export default meta;
 function WorkingRig() {
   const [working, setWorking] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [discardOpening, setDiscardOpening] = useState<RigAudioState | null>(
+    null,
+  );
   const canvas = useChainCanvasControl();
   const name = 'Oxidal · All-Night Atlas';
   const view = {
     rig: {
       actionsOpen,
       setActionsOpen,
+      discardOpening,
+      setDiscardOpening,
       copyOnEdit: working ? { sourceName: name } : null,
       matching: { manifest: { name } },
       revision: working ? 'working' : 'saved',
@@ -87,6 +93,12 @@ export const EditAndDiscard: StoryObj = {
       within(page.getByRole('dialog', { name: 'Preset actions' })).getByRole(
         'button',
         { name: /^Discard changes/ },
+      ),
+    );
+    await userEvent.click(
+      within(page.getByRole('dialog', { name: 'Discard changes?' })).getByRole(
+        'button',
+        { name: 'Discard edits and reload' },
       ),
     );
     await expect(canvas.queryByText(/^Unsaved changes to Oxidal/)).toBeNull();

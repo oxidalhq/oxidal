@@ -123,7 +123,7 @@ async function openRouting() {
 }
 
 function setup(
-  origin: 'mine' | 'oxidal_example' = 'mine',
+  origin: 'mine' | 'oxidal_example' | 'tone3000' = 'mine',
   prepared: Array<{
     revision: string;
     name: string;
@@ -1083,8 +1083,8 @@ it('performs a preset with effects: a Hold tile engages the hold, other tiles sw
   ).toBeVisible();
 });
 
-it('keeps an edit of a read-only example as an unsaved working copy until Save a copy', async () => {
-  const state = setup('oxidal_example');
+it('keeps an edit of a TONE3000 rig as an unsaved Oxidal working copy until Save a copy', async () => {
+  const state = setup('tone3000');
   const edited = {
     ...state,
     revision: 3,
@@ -2009,6 +2009,92 @@ it('lists what changed since saved, undoes one line and hears the saved sound', 
       }),
     }),
   );
+  fireEvent.click(screen.getByRole('button', { name: 'Discard all changes…' }));
+  const discard = await screen.findByRole('dialog', {
+    name: 'Discard live edits?',
+  });
+  expect(discard).toBeVisible();
+  fireEvent.click(
+    within(discard).getByRole('button', { name: 'Keep editing' }),
+  );
+  expect(rigAudioCommand).toHaveBeenCalledTimes(1);
+});
+
+it('leaves factory controls on their saved baseline and undoes both sides of a real path mix', async () => {
+  const { state, manifest } = twoPaths();
+  manifest.extensions['urn:oxidal:authoring'].origin = 'oxidal_example';
+  const phantom = {
+    ...state.control!.controls[0]!,
+    target: { kind: 'merge', node: 'scene-feed-0-0', port: 0 } as const,
+    value: Math.fround(0.7),
+    saved: 0.7,
+  };
+  const rig = state.control!;
+  rig.controls.push(phantom);
+
+  let readback = state;
+  vi.mocked(rigAudioCommand).mockImplementation(async (_state, action) => {
+    if (action.kind !== 'control') throw new Error('Unexpected rig command');
+    const controls = readback.control!.controls.map((control) => {
+      if (
+        JSON.stringify(control.target) !== JSON.stringify(action.command.target)
+      )
+        return control;
+      return {
+        ...control,
+        value: Math.fround(action.command.value),
+        saved: action.command.value === 1 ? undefined : 1,
+      };
+    });
+    readback = {
+      ...readback,
+      revision: readback.revision + 1,
+      control: { ...rig, revision: readback.control!.revision + 1, controls },
+    };
+    return readback;
+  });
+
+  const bar = await screen.findByRole('toolbar', { name: 'Chain tools' });
+  expect(within(bar).queryByRole('button', { name: /changes?$/ })).toBeNull();
+  fireEvent.click(
+    await within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).findByRole('button', { name: /^dirt(?: |$)/i }),
+  );
+  await openRouting();
+  const level = await screen.findByRole('slider', { name: 'Path 2 level' });
+  fireEvent.change(level, { target: { value: '0.8' } });
+  fireEvent.keyUp(level);
+  await waitFor(() => expect(rigAudioCommand).toHaveBeenCalledTimes(2));
+  closeTop();
+
+  fireEvent.click(await within(bar).findByRole('button', { name: '1 change' }));
+  const changes = await screen.findByRole('list', { name: 'Changes list' });
+  expect(within(changes).getAllByRole('listitem')).toHaveLength(1);
+  const undo = within(changes).getByRole('button', {
+    name: /^Undo: Path 2 mix/,
+  });
+  expect(undo).toHaveAccessibleName(/100%.*80%/);
+  fireEvent.click(undo);
+  await waitFor(() => expect(rigAudioCommand).toHaveBeenCalledTimes(4));
+  expect(
+    vi
+      .mocked(rigAudioCommand)
+      .mock.calls.slice(2)
+      .map(([, action]) => action),
+  ).toEqual(
+    ['left', 'right'].map((side) => ({
+      kind: 'control',
+      command: expect.objectContaining({
+        target: { kind: 'merge', node: `merge-${side}`, port: 1 },
+        value: 1,
+      }),
+    })),
+  );
+  await waitFor(() =>
+    expect(within(bar).queryByRole('button', { name: '1 change' })).toBeNull(),
+  );
+  expect(playScenes).not.toHaveBeenCalled();
 });
 
 it('switches to the saved sound and back to the edits', async () => {

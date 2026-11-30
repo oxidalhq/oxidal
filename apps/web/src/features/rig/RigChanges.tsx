@@ -2,7 +2,6 @@ import { ClockCounterClockwise } from '@phosphor-icons/react';
 import { type ReactNode, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
-import { Caption } from '@oxidal/design-system/components/text';
 
 import { rigBusy } from './mixedRigViewModel';
 import type { RigViewProps } from './useMixedRigSession';
@@ -36,9 +35,14 @@ export type RigChangeTools = {
  */
 export function useRigChangeTools({ rig, vm }: RigViewProps): RigChangeTools {
   const live = useRigChanges({ rig, vm });
-  const session = vm.state.control?.session;
+  const control = vm.state.control;
+  const scope = JSON.stringify([
+    control?.session,
+    control?.source_revision,
+    control?.scene,
+  ]);
   const [kept, setKept] = useState<{
-    session: typeof session;
+    scope: string;
     changes: RigChange[];
   } | null>(null);
   const busy = useRef(false);
@@ -46,39 +50,34 @@ export function useRigChangeTools({ rig, vm }: RigViewProps): RigChangeTools {
 
   // Editing while the saved sound plays starts a new edit, and a different
   // preset or a save ends the comparison: drop the held edits either way.
-  if (kept && (live.length > 0 || kept.session !== session)) setKept(null);
+  if (kept && (live.length > 0 || kept.scope !== scope)) setKept(null);
   const held = kept?.changes ?? null;
   const setHeld = (changes: RigChange[] | null) =>
-    setKept(changes ? { session, changes } : null);
+    setKept(changes ? { scope, changes } : null);
 
   const shown = held ?? live;
   const viewing = held ? 'saved' : 'edited';
 
   const apply = async (
-    values: [RigChange['target'], number][],
+    changes: RigChange[],
+    read: 'saved' | 'current',
     then: () => void,
   ) => {
-    if (busy.current || !values.length) return;
+    if (busy.current || !changes.length) return;
+    const values = changes.flatMap(({ values }) =>
+      values.map(({ target, [read]: value }) => [target, value] as const),
+    );
     busy.current = true;
     try {
-      await rig.setControlsTogether(values, MESSAGES);
-      then();
+      if (await rig.setControlsTogether(values, MESSAGES)) then();
     } finally {
       busy.current = false;
     }
   };
   const compare = (to: 'edited' | 'saved') => {
     if (to === viewing) return;
-    if (to === 'saved')
-      void apply(
-        live.map((c) => [c.target, c.saved]),
-        () => setHeld(live),
-      );
-    else if (held)
-      void apply(
-        held.map((c) => [c.target, c.current]),
-        () => setHeld(null),
-      );
+    if (to === 'saved') void apply(live, 'saved', () => setHeld(live));
+    else if (held) void apply(held, 'current', () => setHeld(null));
   };
 
   return {
@@ -108,18 +107,30 @@ export function useRigChangeTools({ rig, vm }: RigViewProps): RigChangeTools {
                 variant="ghost"
                 disabled={waiting || !!held}
                 aria-label={`Undo: ${change.text}`}
-                onClick={() =>
-                  void apply([[change.target, change.saved]], () => {})
-                }
+                onClick={() => void apply([change], 'saved', () => {})}
               >
                 Undo
               </Button>
             </li>
           ))}
         </ul>
-        <Caption>
-          Discard live edits in More puts everything back at once.
-        </Caption>
+        <Button
+          variant="outline"
+          size="sm"
+          className="justify-self-end"
+          disabled={
+            waiting ||
+            !!vm.draftCount ||
+            !!vm.state.save?.running ||
+            !!control?.scene_transitioning
+          }
+          onClick={() => {
+            if (held && !vm.changed && !rig.copyOnEdit) setHeld(null);
+            else rig.setDiscardOpening(vm.state);
+          }}
+        >
+          Discard all changes…
+        </Button>
       </div>
     ),
   };
