@@ -164,7 +164,11 @@ export function ModelBrowser({
   const [opened, setOpened] = React.useState<string | null>(null);
   const [variants, setVariants] = React.useState<Record<string, string>>({});
 
-  // Ask TONE3000 again a moment after the search changes.
+  // Trending and Latest are single-page feeds. The device can search the
+  // account lists, but the browser filters these two feeds after loading them.
+  const filterLoadedFeed = collection === 'trending' || collection === 'latest';
+  const wordsToFind = query.trim().toLowerCase();
+  const remoteQuery = filterLoadedFeed ? '' : query.trim();
   const search = catalogue?.onSearch;
   const asked = React.useRef(false);
   React.useEffect(() => {
@@ -176,19 +180,19 @@ export function ModelBrowser({
     const timer = setTimeout(
       () =>
         search({
-          query,
+          query: remoteQuery,
           collection,
           gear: gear === 'all' ? null : (gear as ToneGear),
         }),
       250,
     );
     return () => clearTimeout(timer);
-  }, [search, query, collection, gear]);
+  }, [search, remoteQuery, collection, gear]);
 
   const words = (m: ModelChoice) =>
     `${m.label} ${m.caption} ${m.creator ?? ''}`
       .toLowerCase()
-      .includes(query.toLowerCase());
+      .includes(wordsToFind);
   const fits = (m: ModelChoice) =>
     (!kind || m.kind === kind) && (size === 'all' || m.size === size);
   const everyTone =
@@ -197,8 +201,9 @@ export function ModelBrowser({
   const tones = everyTone.filter(
     (m) =>
       fits(m) &&
-      // The catalogue has already searched; a plain list is searched here.
-      (catalogue || (words(m) && (gear === 'all' || m.gear === gear))),
+      (catalogue
+        ? !filterLoadedFeed || words(m)
+        : words(m) && (gear === 'all' || m.gear === gear)),
   );
   const sizes = [
     ...new Set(
@@ -520,9 +525,11 @@ export function ModelBrowser({
                   ) : (
                     <>
                       {tones.length === 0 && (
-                        <Caption>Nothing on TONE3000 matches.</Caption>
+                        <Caption>
+                          Nothing in this TONE3000 list matches.
+                        </Caption>
                       )}
-                      {status.page < status.totalPages && (
+                      {!filterLoadedFeed && status.page < status.totalPages && (
                         <Button
                           variant="outline"
                           className="justify-self-center"

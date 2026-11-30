@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import * as React from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import {
   ModelBrowser,
@@ -44,6 +44,7 @@ export const SearchFilterAndTry: StoryObj = {
   render: () => <Browser />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const results = canvas.getByRole('region', { name: 'From TONE3000' });
     await userEvent.type(
       canvas.getByRole('searchbox', { name: 'Search models' }),
       'plexi',
@@ -53,6 +54,12 @@ export const SearchFilterAndTry: StoryObj = {
     ).toBeVisible();
     await expect(
       canvas.queryByRole('button', { name: 'Try JCM 800 crunch' }),
+    ).not.toBeInTheDocument();
+    await expect(
+      within(results).queryByRole('button', { name: 'Try High gain lead' }),
+    ).not.toBeInTheDocument();
+    await expect(
+      within(results).queryByRole('button', { name: 'Show more' }),
     ).not.toBeInTheDocument();
     await userEvent.click(
       canvas.getByRole('button', { name: /^Plexi lead 1969/ }),
@@ -82,9 +89,24 @@ export const OnlyTone3000: StoryObj = {
     await expect(
       canvas.queryByRole('region', { name: 'On this device' }),
     ).not.toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: 'Show more' }));
+    await userEvent.click(
+      canvas.getByRole('combobox', { name: 'TONE3000 list' }),
+    );
+    await userEvent.click(
+      within(canvasElement.ownerDocument.body).getByRole('option', {
+        name: 'My favourites',
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        canvas.queryByRole('button', { name: 'Try Plexi lead 1969' }),
+      ).not.toBeInTheDocument(),
+    );
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Show more' }),
+    );
     await expect(
-      await canvas.findByRole('button', { name: 'Try Silver anniversary' }),
+      await canvas.findByRole('button', { name: 'Try Plexi lead 1969' }),
     ).toBeVisible();
   },
 };
