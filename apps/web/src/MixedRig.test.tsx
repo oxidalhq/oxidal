@@ -690,7 +690,9 @@ it('offers both hybrid insertion lanes and carries the chosen position to the pi
   ] as NonNullable<typeof state.control>['slots'];
   await openAllControls();
   fireEvent.click(await screen.findByRole('button', { name: 'Add block' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Add NAM' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: /Add NAM|Amp, pedal or rig capture/ }),
+  );
   expect(
     screen.getByRole('button', { name: 'Left chain · position 1' }),
   ).toBeEnabled();

@@ -49,6 +49,7 @@ export function SlotChooser({
   modified,
   allowEffects,
   modelsAllowed = true,
+  choosePosition = false,
   placement,
   newPreset = false,
   effectTitle = 'Add an effect',
@@ -64,6 +65,8 @@ export function SlotChooser({
   allowEffects: boolean;
   /** False at the end of a lane: only an effect fits there. */
   modelsAllowed?: boolean;
+  /** The player chooses an available native position after the model type. */
+  choosePosition?: boolean;
   /** 'here' adds an effect at this slot, with no before/after/split step. */
   placement?: 'here';
   /**
@@ -237,13 +240,16 @@ export function SlotChooser({
                   variant="ghost"
                   type="button"
                   className="grid h-auto min-h-touch grid-cols-[2rem_minmax(0,1fr)] justify-start gap-3 rounded-none px-0 py-3 text-left whitespace-normal [&_svg]:size-7 [&>span]:grid [&>span]:gap-0.5"
-                  aria-label="Add NAM"
                   onClick={() => onModel('nam')}
                 >
                   <GearIcon gear="amp" />
                   <span>
                     <strong>Amp, pedal or rig capture</strong>
-                    <span>A NAM model, straight into this slot.</span>
+                    <span>
+                      {choosePosition
+                        ? 'Choose a position and a NAM model.'
+                        : 'A NAM model, straight into this slot.'}
+                    </span>
                   </span>
                 </Button>
               )}
@@ -252,13 +258,16 @@ export function SlotChooser({
                   variant="ghost"
                   type="button"
                   className="grid h-auto min-h-touch grid-cols-[2rem_minmax(0,1fr)] justify-start gap-3 rounded-none px-0 py-3 text-left whitespace-normal [&_svg]:size-7 [&>span]:grid [&>span]:gap-0.5"
-                  aria-label="Add IR"
                   onClick={() => onModel('ir')}
                 >
                   <GearIcon gear="ir" />
                   <span>
                     <strong>Cabinet or room</strong>
-                    <span>An impulse response, straight into this slot.</span>
+                    <span>
+                      {choosePosition
+                        ? 'Choose a position and an impulse response.'
+                        : 'An impulse response, straight into this slot.'}
+                    </span>
                   </span>
                 </Button>
               )}
@@ -267,7 +276,6 @@ export function SlotChooser({
                   variant="ghost"
                   type="button"
                   className="grid h-auto min-h-touch grid-cols-[2rem_minmax(0,1fr)] justify-start gap-3 rounded-none px-0 py-3 text-left whitespace-normal [&_svg]:size-7 [&>span]:grid [&>span]:gap-0.5"
-                  aria-label="Effect"
                   onClick={() => {
                     setBranch(false);
                     setStep('effect');

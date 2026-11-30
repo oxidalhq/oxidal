@@ -243,11 +243,19 @@ it('shows one insertion control per gap and does not edit when the chooser is op
   fireEvent.click(
     within(chain).getByRole('button', { name: 'Add or split at position 1' }),
   );
-  expect(await screen.findByRole('button', { name: 'Add NAM' })).toBeVisible();
+  expect(
+    await screen.findByRole('button', {
+      name: /Add NAM|Amp, pedal or rig capture/,
+    }),
+  ).toBeVisible();
   expect(playbackCommand).not.toHaveBeenCalled();
   fireEvent.keyDown(document, { key: 'Escape' });
   await waitFor(() =>
-    expect(screen.queryByRole('button', { name: 'Add NAM' })).toBeNull(),
+    expect(
+      screen.queryByRole('button', {
+        name: /Add NAM|Amp, pedal or rig capture/,
+      }),
+    ).toBeNull(),
   );
   expect(playbackCommand).not.toHaveBeenCalled();
 });
@@ -285,7 +293,11 @@ it('offers one slot control when a native lane has no blocks', async () => {
   fireEvent.click(
     within(chain).getByRole('button', { name: 'Add a block here' }),
   );
-  expect(await screen.findByRole('button', { name: 'Add NAM' })).toBeVisible();
+  expect(
+    await screen.findByRole('button', {
+      name: /Add NAM|Amp, pedal or rig capture/,
+    }),
+  ).toBeVisible();
   expect(playbackCommand).not.toHaveBeenCalled();
 });
 it('places the available slot at the selected gap when a model is chosen', async () => {
@@ -318,7 +330,11 @@ it('places the available slot at the selected gap when a model is chosen', async
   fireEvent.click(
     await screen.findByRole('button', { name: 'Add or split at position 1' }),
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Add NAM' }));
+  fireEvent.click(
+    await screen.findByRole('button', {
+      name: /Add NAM|Amp, pedal or rig capture/,
+    }),
+  );
   expect(playbackCommand).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Choose model' }));
   await waitFor(() => expect(playbackCommand).toHaveBeenCalledTimes(2));

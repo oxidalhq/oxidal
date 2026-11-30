@@ -13,7 +13,11 @@ const meta: Meta = {
 };
 export default meta;
 
-function NativeChooser() {
+function NativeChooser({
+  choosePosition = false,
+}: {
+  choosePosition?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState('Nothing selected');
   return (
@@ -26,6 +30,7 @@ function NativeChooser() {
           presetName="Bogner Fullstack"
           modified={false}
           allowEffects
+          choosePosition={choosePosition}
           newPreset
           onCancel={() => setOpen(false)}
           onModel={(format) => {
@@ -48,7 +53,9 @@ export const NativeInsertion: StoryObj = {
     await userEvent.click(
       canvas.getByRole('button', { name: 'Add at this position' }),
     );
-    await expect(page.getByRole('button', { name: 'Add NAM' })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /Add NAM|Amp, pedal or rig capture/ }),
+    ).toBeVisible();
     await expect(
       canvas.getByRole('status', { hidden: true }),
     ).toHaveTextContent('Nothing selected');
@@ -59,9 +66,26 @@ export const NativeInsertion: StoryObj = {
     await userEvent.click(
       canvas.getByRole('button', { name: 'Add at this position' }),
     );
-    await userEvent.click(page.getByRole('button', { name: 'Add NAM' }));
+    await userEvent.click(
+      page.getByRole('button', { name: /Add NAM|Amp, pedal or rig capture/ }),
+    );
     await expect(await canvas.findByRole('status')).toHaveTextContent(
       'Selected NAM',
     );
+  },
+};
+
+export const ChoosePosition: StoryObj = {
+  name: 'Choose a native position',
+  render: () => <NativeChooser choosePosition />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Add at this position' }),
+    );
+    await expect(
+      page.getByText('Choose a position and a NAM model.'),
+    ).toBeVisible();
   },
 };

@@ -11,9 +11,10 @@ import {
   SettingRow,
 } from '@oxidal/design-system/patterns/settings-page';
 
-import { AddBlockChooser } from '../../AddBlockChooser';
 import { ArtworkDeck } from '../../AssetArtwork';
+import { routeSpot } from '../../rigChain';
 import { controlGroup } from '../../rigControls';
+import { SlotChooser } from '../../SlotChooser';
 import { ToneDetails } from '../../ToneDetails';
 import { rigBusy } from './mixedRigViewModel';
 import type { RigViewProps } from './useMixedRigSession';
@@ -54,6 +55,10 @@ export function SelectedModelControls({
     state,
     wholeNative,
   } = vm;
+  const spot =
+    selected && vm.editable && vm.fullRoute
+      ? routeSpot(vm.fullRoute, selected.id)
+      : null;
   // The chain's control sets (Tone, Gate, Pitch, Stereo) and its blocks.
   const targets = selected && (
     <>
@@ -177,13 +182,36 @@ export function SelectedModelControls({
               Add
             </Button>
           )}
-          {adding && selected && (
-            <AddBlockChooser
+          {adding && selected && state.configured && (
+            <SlotChooser
+              sampleRate={state.configured.stream?.input?.sample_rate ?? 48000}
+              presetName={rig.matching?.manifest.name ?? 'this preset'}
+              modified={!!vm.changed}
+              allowEffects={false}
+              choosePosition
+              placement="here"
               onCancel={() => setAdding(false)}
-              onChoose={(format) => {
+              onBranch={
+                spot
+                  ? () => {
+                      const owner = spot.owners.at(-1);
+                      setAdding(false);
+                      rig.setCanvasChoice({
+                        kind: 'split',
+                        at: {
+                          split: owner?.split ?? null,
+                          path: owner?.path ?? 0,
+                          index: spot.index + 1,
+                        },
+                      });
+                    }
+                  : undefined
+              }
+              onModel={(format) => {
                 setAdding(false);
                 setInsertion({ opening: state, node: selected.id, format });
               }}
+              onEffect={() => {}}
             />
           )}
         </>

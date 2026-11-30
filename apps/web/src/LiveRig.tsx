@@ -2039,6 +2039,7 @@ export function LiveRig({
                   modified={state.modified}
                   allowEffects={!state.configured.draft}
                   modelsAllowed={!!slot || !!state.slots?.length}
+                  choosePosition={!slot}
                   newPreset
                   onCancel={() => {
                     setSlot(null);

@@ -1,5 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { rigAudioCommand, rigAudioState } from '../../api';
 import { RigChoosers } from './RigChoosers';
@@ -17,10 +23,20 @@ vi.mock('../../ModelPicker', () => ({
   }) => <button onClick={() => void onAudition('model')}>Select model</button>,
 }));
 vi.mock('../../SlotChooser', () => ({
-  SlotChooser: ({ onBranch }: { onBranch?: () => void }) => (
-    <button onClick={onBranch}>Branch</button>
+  SlotChooser: ({
+    onBranch,
+    onModel,
+  }: {
+    onBranch?: () => void;
+    onModel: (format: 'nam' | 'ir') => void;
+  }) => (
+    <>
+      {onBranch && <button onClick={onBranch}>Branch</button>}
+      <button onClick={() => onModel('nam')}>Add NAM</button>
+    </>
   ),
 }));
+afterEach(() => cleanup());
 
 it('branches after the containing TONE3000 chain at a native slot', () => {
   const setCanvasChoice = vi.fn();
@@ -52,6 +68,45 @@ it('branches after the containing TONE3000 chain at a native slot', () => {
     kind: 'split',
     at: { split: null, path: 0, index: 2 },
   });
+});
+
+it('uses the same slot chooser for a native chain without effect or scene lanes', () => {
+  const setPicker = vi.fn();
+  const setLaneSlot = vi.fn();
+  const state = {
+    phase: 'running',
+    configured: { stream: { input: { sample_rate: 48000 } } },
+  };
+  render(
+    <RigChoosers
+      {...({
+        rig: {
+          laneSlot: { node: 'tone', target: 'empty' },
+          setPicker,
+          setLaneSlot,
+        },
+        vm: {
+          editable: false,
+          fullRoute: null,
+          effectLanes: [],
+          sceneLanes: [],
+          state,
+        },
+      } as unknown as RigViewProps)}
+    />,
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: /Add NAM|Amp, pedal or rig capture/ }),
+  );
+  expect(setPicker).toHaveBeenCalledWith(
+    expect.objectContaining({
+      node: 'tone',
+      target: 'empty',
+      format: 'nam',
+      insert: true,
+    }),
+  );
+  expect(setLaneSlot).toHaveBeenCalledWith(null);
 });
 
 it('moves a free native slot only when a model is selected and uses the new cursor', async () => {

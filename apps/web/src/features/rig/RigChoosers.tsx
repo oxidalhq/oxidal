@@ -1,7 +1,6 @@
 import { Button } from '@oxidal/design-system/components/button';
 import { Caption } from '@oxidal/design-system/components/text';
 
-import { AddBlockChooser } from '../../AddBlockChooser';
 import { AdjustmentDialog } from '../../AdjustmentDialog';
 import { rigAudioCommand, rigAudioState } from '../../api';
 import { ModelPicker } from '../../ModelPicker';
@@ -171,24 +170,33 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
             }}
           />
         )}
-      {laneSlot && !effectLanes.length && !sceneLanes.length && (
-        <AddBlockChooser
-          onCancel={() => setLaneSlot(null)}
-          onBranch={branchAfterChain}
-          onChoose={(format) => {
-            setPicker({
-              opening: laneSlot.opening ?? state,
-              node: laneSlot.node,
-              target: laneSlot.target,
-              name: 'Empty slot',
-              insert: true,
-              format,
-              reorder: laneSlot.reorder,
-            });
-            setLaneSlot(null);
-          }}
-        />
-      )}
+      {laneSlot &&
+        !effectLanes.length &&
+        !sceneLanes.length &&
+        state.configured && (
+          <SlotChooser
+            sampleRate={state.configured.stream.input.sample_rate}
+            presetName={matching?.manifest.name ?? 'this preset'}
+            modified={!!changed}
+            allowEffects={false}
+            placement="here"
+            onCancel={() => setLaneSlot(null)}
+            onBranch={branchAfterChain}
+            onModel={(format) => {
+              setPicker({
+                opening: laneSlot.opening ?? state,
+                node: laneSlot.node,
+                target: laneSlot.target,
+                name: 'Empty slot',
+                insert: true,
+                format,
+                reorder: laneSlot.reorder,
+              });
+              setLaneSlot(null);
+            }}
+            onEffect={() => {}}
+          />
+        )}
       {insertion && (
         <AdjustmentDialog
           title={`Add ${insertion.format.toUpperCase()} · position`}
