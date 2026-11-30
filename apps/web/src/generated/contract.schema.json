@@ -4623,6 +4623,37 @@
           "properties": {
             "kind": {
               "type": "string",
+              "const": "load_resource"
+            },
+            "resource": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "revision", "resource"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "load_draft"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "id"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
               "const": "begin"
             },
             "owner": {
@@ -4713,6 +4744,20 @@
             "kind": {
               "type": "string",
               "const": "save"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "name"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "stage_draft"
             },
             "name": {
               "type": "string"
@@ -4859,6 +4904,16 @@
         },
         "source_sha256": {
           "type": ["string", "null"]
+        },
+        "staged_preset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Inspection"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "state_captures": {
           "type": "integer",
@@ -11019,6 +11074,21 @@
             "kind": {
               "type": "string",
               "const": "working_native"
+            },
+            "preset": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "preset"]
+        },
+        {
+          "description": "File staged by the offline editor and embedded only on explicit Save.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "offline_native"
             },
             "preset": {
               "type": "string"

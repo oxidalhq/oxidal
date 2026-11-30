@@ -11,11 +11,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import {
   blockSettings,
-  importRigResource,
   installedLv2,
   libraryCatalog,
   type Lv2Plugin,
   publishRig,
+  releaseNativeDraft,
   rigDocument,
   rigLibrary,
   rigNativeSources,
@@ -26,22 +26,21 @@ import { lv2Effect } from '../../rigDraft';
 import { buildRoute } from '../../rigRoute';
 import { OfflineEditor } from './OfflineEditor';
 
-// The native editor has its own tests; here it opens, then saves a copy.
+// The native editor has its own tests. Apply returns only the draft file.
 vi.mock('../../NativeEditor', () => ({
   NativeEditor: ({
     open,
-    onSaved,
+    onDraft,
   }: {
-    open: { id: string };
-    onSaved: (copy: { id: string; name: string }) => void;
+    open: { preset: typeof edited.preset; source: { kind: string } };
+    onDraft: (preset: typeof edited.preset) => void;
   }) => (
     <div>
-      <p>Editing {open.id}</p>
-      <button
-        type="button"
-        onClick={() => onSaved({ id: 'owned-1', name: 'Amp (edited)' })}
-      >
-        Save edited copy
+      <p>
+        Editing {open.source.kind} {open.preset.sha256}
+      </p>
+      <button type="button" onClick={() => onDraft(edited.preset)}>
+        Apply to draft
       </button>
     </div>
   ),
@@ -54,7 +53,7 @@ vi.mock('../../api', () => ({
   rigDocument: vi.fn(),
   rigLibrary: vi.fn(),
   rigNativeSources: vi.fn(),
-  importRigResource: vi.fn(),
+  releaseNativeDraft: vi.fn().mockResolvedValue(undefined),
 }));
 
 const port = (
@@ -363,7 +362,7 @@ const amp = {
 };
 const edited = {
   preset: { sha256: 'c'.repeat(64), size_bytes: 5, name: 'Amp (edited)' },
-  source: { kind: 'owned', preset: 'owned-1' },
+  source: { kind: 'offline_native', preset: 'c'.repeat(64) },
 };
 function openNative(scenes: boolean) {
   const manifest = JSON.parse(
@@ -383,10 +382,7 @@ function openNative(scenes: boolean) {
   vi.mocked(libraryCatalog).mockResolvedValue({
     items: [{ kind: 'rig', id: 'rev', origin: 'mine', name: 'Amp rig' }],
   } as never);
-  vi.mocked(importRigResource).mockResolvedValue({
-    sha256: 'a'.repeat(64),
-  } as never);
-  vi.mocked(rigNativeSources).mockResolvedValue([edited] as never);
+  vi.mocked(rigNativeSources).mockResolvedValue([]);
   vi.mocked(publishRig).mockImplementation(async (request) => ({
     revision: 'next',
     manifest: JSON.parse(request.manifest_json),
@@ -401,20 +397,19 @@ function openNative(scenes: boolean) {
   );
 }
 
-it('edits a TONE3000 block’s settings without playing and saves the edited copy', async () => {
+it('opens a bundled TONE3000 block and publishes only when the rig is saved', async () => {
   openNative(false);
   fireEvent.click(
     await screen.findByRole('button', { name: 'Edit Amp settings' }),
   );
-  // A file kept only inside the saved preset is copied to the library first.
-  await waitFor(() =>
-    expect(importRigResource).toHaveBeenCalledWith('rev', expect.any(String)),
-  );
-  expect(await screen.findByText(`Editing ${'a'.repeat(64)}`)).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Save edited copy' }));
+  expect(
+    await screen.findByText(`Editing bundle ${'a'.repeat(64)}`),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Apply to draft' }));
   await waitFor(() =>
     expect(screen.queryByText(/^Editing /)).not.toBeInTheDocument(),
   );
+  expect(publishRig).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(publishRig).toHaveBeenCalled());
   const request = vi.mocked(publishRig).mock.calls.at(-1)![0];
@@ -430,9 +425,17 @@ it('changes block settings of a scene-chain preset and keeps its graph and scene
   expect(await screen.findByText(/its routing and scenes are/)).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Edit Amp settings' }));
   fireEvent.click(
-    await screen.findByRole('button', { name: 'Save edited copy' }),
+    await screen.findByRole('button', { name: 'Apply to draft' }),
   );
   expect(await screen.findByText('Edited · not saved')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Amp settings' }));
+  expect(
+    await screen.findByText(`Editing offline_native ${'c'.repeat(64)}`),
+  ).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() =>
+    expect(screen.queryByText(/^Editing /)).not.toBeInTheDocument(),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(publishRig).toHaveBeenCalled());
   const request = vi.mocked(publishRig).mock.calls.at(-1)![0];
@@ -450,6 +453,19 @@ it('changes block settings of a scene-chain preset and keeps its graph and scene
   expect(request.resources).toMatchObject({
     [manifest.tone3000.instances[0].preset]: edited.source,
   });
+});
+
+it('releases the offline file when the containing draft is discarded', async () => {
+  openNative(false);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Edit Amp settings' }),
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Apply to draft' }),
+  );
+  expect(publishRig).not.toHaveBeenCalled();
+  cleanup();
+  expect(releaseNativeDraft).toHaveBeenCalledWith(edited.preset.sha256);
 });
 
 it('recalls named block settings into one draft block and undoes the recall before publishing', async () => {

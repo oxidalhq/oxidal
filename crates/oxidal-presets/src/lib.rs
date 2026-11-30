@@ -34,7 +34,7 @@ pub use midi::{
 pub use model::{LocalAssetPage, ModelAsset, ModelStore};
 mod owned;
 mod removal;
-pub use owned::{OwnedPreset, OwnedStore};
+pub use owned::{OFFLINE_DRAFT_DIR, OwnedPreset, OwnedStore};
 pub use removal::{
     LibraryReference, ModelRemoval, ModelRemovalPreview, ModelRemovalRequest, ModelRemovalResult,
     PendingRemoval, RemovalPreview, RemovalReferences, RemovalRequest, RemovalResult, RemovalStore,

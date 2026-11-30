@@ -613,7 +613,7 @@ test('native preset upload, durable library, exact download and rejected replace
   ).toBe(true);
 });
 
-test('native editor loads real A2, previews/cancels, commits, saves and reloads owned tone', async ({
+test('native editor loads real A2, previews, commits and reopens the saved Oxidal tone', async ({
   page,
   request,
 }) => {
@@ -938,15 +938,25 @@ test('native editor loads real A2, previews/cancels, commits, saves and reloads 
   await expect(page.getByTestId('native-readback')).toContainText(
     'normalized 0.75',
   );
+  const ownedBeforeSave = (await (await request.get('/api/v1/native')).json())
+    .owned;
+  const published = page.waitForResponse(
+    (r) =>
+      r.url().endsWith('/api/v1/presets/rigs') &&
+      r.request().method() === 'POST',
+  );
   await editor
-    .getByLabel('Owned preset name')
-    .fill(`Browser owned ${test.info().project.name}`);
-  await editor.getByRole('button', { name: 'Save owned copy' }).click();
-  await expect(editor.getByRole('status')).toHaveText('Native preset ready');
+    .getByLabel('Preset name')
+    .fill(`Browser Oxidal ${test.info().project.name}`);
+  await editor.getByRole('button', { name: 'Save as Oxidal preset' }).click();
+  const publication = await published;
+  expect(publication.ok()).toBe(true);
+  const saved = await publication.json();
+  await expect(editor).toHaveCount(0);
   const state = await (await request.get('/api/v1/native')).json();
-  const owned = state.owned.find((p: { id: string }) => p.id === state.loaded);
-  expect(owned.source_sha256).toBe(preset.sha256);
-  expect(owned.preset.source_id).not.toBe(preset.source_id);
+  expect(state.owned).toEqual(ownedBeforeSave);
+  expect(state.loaded).toBe(preset.sha256);
+  await openComposer(page, 'tone3000');
   if (!(await editor.getByLabel('Preset to load').isVisible()))
     await editor.getByTestId('native-preset-loader').locator('summary').click();
   await chooseSelectValue(
@@ -962,17 +972,26 @@ test('native editor loads real A2, previews/cancels, commits, saves and reloads 
     'toneBass',
   );
   await expect(page.getByTestId('native-readback')).toHaveText(before!);
+  await page.getByRole('button', { name: /Back to Library/ }).click();
+  async function openSavedTone() {
+    const tune = page.getByRole('button', {
+      name: `Edit ${saved.manifest.name} settings`,
+      exact: true,
+    });
+    if (!(await tune.isVisible())) {
+      await selectWorkspaceSection(page, 'Library', 'Mine');
+      await page
+        .locator('[data-slot="library-row"]')
+        .getByText(saved.manifest.name, { exact: true })
+        .click();
+      await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    }
+    await tune.click();
+    await expect(editor.getByRole('status')).toHaveText('Native preset ready');
+  }
   await page.reload();
   await goTo(page, 'Library');
-  await openComposer(page, 'tone3000');
-  await editor.getByTestId('native-preset-loader').locator('summary').click();
-  await chooseSelectValue(
-    page,
-    editor.getByLabel('Preset to load'),
-    `owned:${owned.id}`,
-  );
-  await editor.getByRole('button', { name: 'Load draft' }).click();
-  await expect(editor.getByRole('status')).toHaveText('Native preset ready');
+  await openSavedTone();
   await expect(page.getByTestId('native-readback')).toHaveText(edited!);
   const restored = await (await request.get('/api/v1/native')).json();
   expect(
@@ -1032,9 +1051,7 @@ test('native editor loads real A2, previews/cancels, commits, saves and reloads 
     .poll(async () => (await (await request.get('/api/v1/native')).json()).edit)
     .toBeNull();
   await goTo(page, 'Library');
-  // Library remembers the open editor; otherwise open it from the Presets pane.
-  if (!(await page.getByTestId('native-readback').count()))
-    await openComposer(page, 'tone3000');
+  await openSavedTone();
   await expect(page.getByTestId('native-readback')).toHaveText(edited!);
   const original = await request.get(
     `/api/v1/presets/${preset.sha256}/original`,
@@ -1814,16 +1831,20 @@ test('playback lifecycle keeps native authoring available after stop and restart
     );
     await editor.getByRole('button', { name: 'Load draft' }).click();
     await expect(editor.getByRole('status')).toHaveText('Native preset ready');
+    const offlineSave = page.waitForResponse(
+      (r) =>
+        r.url().endsWith('/api/v1/presets/rigs') &&
+        r.request().method() === 'POST',
+    );
     await editor
-      .getByLabel('Owned preset name')
+      .getByLabel('Preset name')
       .fill(`Stopped audio ${test.info().project.name}`);
-    await editor.getByRole('button', { name: 'Save owned copy' }).click();
-    await expect(editor.getByRole('status')).toHaveText('Native preset ready');
+    await editor.getByRole('button', { name: 'Save as Oxidal preset' }).click();
+    expect((await offlineSave).ok()).toBe(true);
+    await expect(editor).toHaveCount(0);
     const saved = await (await request.get('/api/v1/native')).json();
     expect(saved.session).toBe(nativeBefore.session);
-    expect(saved.owned.some((p: { id: string }) => p.id === saved.loaded)).toBe(
-      true,
-    );
+    expect(saved.owned).toEqual(nativeBefore.owned);
     await goTo(page, 'Rig');
     await expect(
       page.getByRole('heading', { name: 'Audio stopped', exact: true }),

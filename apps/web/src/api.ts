@@ -878,19 +878,13 @@ export async function blockSettings(
   return body;
 }
 
-/** Copies one TONE3000 file of a saved preset into the library (7.3). */
-export async function importRigResource(
-  revision: string,
-  resource: string,
-): Promise<Preset> {
-  const body = await presetResponse(
-    await fetch(
-      `/api/v1/presets/rigs/${encodeURIComponent(revision)}/resources/${encodeURIComponent(resource)}/import`,
-      { method: 'POST' },
-    ),
-  );
-  if (!presetValidator(body)) throw new Error('Incompatible preset response');
-  return body;
+/** Releases an offline editor file once its containing draft closes. */
+export async function releaseNativeDraft(id: string) {
+  const response = await fetch(`/api/v1/native/drafts/${id}`, {
+    method: 'DELETE',
+    keepalive: true,
+  });
+  if (!response.ok) await presetResponse(response);
 }
 
 export async function publishRig(

@@ -2,7 +2,7 @@
 use crate::{Config, Shared, failure};
 use axum::{
     Json,
-    extract::{State, rejection::JsonRejection},
+    extract::{Path, State, rejection::JsonRejection},
     http::StatusCode,
     response::{IntoResponse, Response},
 };
@@ -141,6 +141,24 @@ pub(super) async fn command(
     match body {
         Ok(Json(command)) => dispatch(shared, WorkerRequest::Command { command }).await,
         Err(e) => failure(e.status(), "invalid_native_command"),
+    }
+}
+
+pub(super) async fn release_draft(
+    State(shared): State<Arc<Shared>>,
+    Path(id): Path<String>,
+) -> Response {
+    let access = shared.library_access.clone().write_owned().await;
+    let root = shared.config.preset_dir.clone();
+    match tokio::task::spawn_blocking(move || {
+        let _access = access;
+        oxidal_presets::OwnedStore::release_draft(root, &id)
+    })
+    .await
+    {
+        Ok(Ok(())) => StatusCode::NO_CONTENT.into_response(),
+        Ok(Err(oxidal_presets::Error::Invalid(reason))) => failure(StatusCode::BAD_REQUEST, reason),
+        _ => failure(StatusCode::INTERNAL_SERVER_ERROR, "Draft cleanup failed"),
     }
 }
 

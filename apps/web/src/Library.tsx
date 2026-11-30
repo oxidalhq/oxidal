@@ -553,7 +553,18 @@ export function Library({
         {composer === 'effects' ? (
           <GraphAuthor connected={connected} onOpenRig={onOpenRig} />
         ) : (
-          <NativeEditor presets={presets} connected={connected} />
+          <NativeEditor
+            presets={presets}
+            connected={connected}
+            onSaved={(document) => {
+              setComposer(null);
+              setRefresh((value) => value + 1);
+              setCreated({
+                name: document.manifest.name,
+                revision: document.revision,
+              });
+            }}
+          />
         )}
       </section>
     );

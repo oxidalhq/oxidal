@@ -58,6 +58,8 @@ pub struct EditorSnapshot {
     #[serde(default)]
     pub layout: ChainLayout,
     pub owned: Vec<oxidal_presets::OwnedPreset>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub staged_preset: Option<oxidal_presets::Inspection>,
     pub state_captures: u32,
     pub live_audio: bool,
     pub can_undo: bool,
@@ -69,6 +71,13 @@ pub enum EditorAction {
     Load {
         id: String,
         owned: bool,
+    },
+    LoadResource {
+        revision: String,
+        resource: String,
+    },
+    LoadDraft {
+        id: String,
     },
     Begin {
         owner: String,
@@ -92,6 +101,9 @@ pub enum EditorAction {
         token: String,
     },
     Save {
+        name: String,
+    },
+    StageDraft {
         name: String,
     },
     RemoveBlock {

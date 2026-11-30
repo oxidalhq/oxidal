@@ -798,6 +798,15 @@ export type EditorAction =
       owned: boolean;
     }
   | {
+      kind: 'load_resource';
+      resource: string;
+      revision: string;
+    }
+  | {
+      id: string;
+      kind: 'load_draft';
+    }
+  | {
       kind: 'begin';
       owner: string;
       target: string;
@@ -824,6 +833,10 @@ export type EditorAction =
     }
   | {
       kind: 'save';
+      name: string;
+    }
+  | {
+      kind: 'stage_draft';
       name: string;
     }
   | {
@@ -1240,6 +1253,10 @@ export type ResourceSource =
     }
   | {
       kind: 'working_native';
+      preset: string;
+    }
+  | {
+      kind: 'offline_native';
       preset: string;
     }
   | {
@@ -3580,6 +3597,7 @@ export interface EditorSnapshot {
   revision: number;
   session: string;
   source_sha256?: string | null;
+  staged_preset?: Inspection | null;
   state_captures: number;
 }
 /**

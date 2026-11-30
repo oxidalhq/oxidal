@@ -716,6 +716,10 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
             get(native_editor::state).post(native_editor::command),
         )
         .route(
+            "/native/drafts/{id}",
+            axum::routing::delete(native_editor::release_draft),
+        )
+        .route(
             "/presets",
             get(presets::list)
                 .post(presets::import)

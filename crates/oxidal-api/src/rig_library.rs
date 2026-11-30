@@ -219,6 +219,10 @@ pub enum ResourceSource {
     WorkingNative {
         preset: String,
     },
+    /// File staged by the offline editor and embedded only on explicit Save.
+    OfflineNative {
+        preset: String,
+    },
     Bundle {
         revision: String,
         resource: String,
@@ -597,10 +601,17 @@ pub async fn publish(
             request.manifest_json.into_bytes()
         };
         if !native_working && let Some(source) = &request.source {
-            if source.kind != oxidal_presets::LibraryKind::Rig {
+            use oxidal_presets::LibraryKind;
+            if source.kind == LibraryKind::Rig {
+                BundleStore::new(root.join("bundles")).manifest(&source.id)?;
+            } else if !matches!(source.kind, LibraryKind::Original | LibraryKind::Owned)
+                || request.working
+                || request.version_target.is_some()
+                || request.resources.len() != 1
+                || !request.resources.values().any(|source| matches!(source, ResourceSource::OfflineNative { .. }))
+            {
                 return Err(Error::Invalid("A rig copy must name a rig source"));
             }
-            BundleStore::new(root.join("bundles")).manifest(&source.id)?;
         }
         if manifest.resources.len() != request.resources.len() {
             return Err(Error::Invalid("Resource bindings must match the manifest"));
@@ -642,6 +653,12 @@ pub async fn publish(
                         }
                         ResourceSource::WorkingNative { preset } => {
                             OwnedStore::new(root.join(oxidal_audio::lifecycle::RIG_SNAPSHOT_DIR)).read(preset)?.1
+                        }
+                        ResourceSource::OfflineNative { preset } => {
+                            if resource.kind != ResourceKind::Tone3000Preset {
+                                return Err(Error::Invalid("Offline draft requires a TONE3000 preset resource"));
+                            }
+                            OwnedStore::new(root.join(oxidal_presets::OFFLINE_DRAFT_DIR)).read(preset)?.1
                         }
                         _ => unreachable!(),
                     };
