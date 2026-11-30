@@ -629,10 +629,26 @@ async fn run_inner(shared: &Shared, all: bool) -> Result<(), String> {
     outcome
 }
 
+/// Show measurements for the current inventory while retaining stored history.
+/// The target and offsets remain those actually applied to playback.
+async fn visible_state(shared: &Shared) -> CalibrationState {
+    let mut state = shared.calibration.state();
+    let root = shared.config.preset_dir.clone();
+    if let Ok(Ok(items)) = tokio::task::spawn_blocking(move || inventory(&root)).await {
+        retain_inventory(&mut state, items);
+    }
+    state
+}
+
+fn retain_inventory(state: &mut CalibrationState, items: Vec<Item>) {
+    let keys: std::collections::HashSet<_> = items.into_iter().map(|item| item.key).collect();
+    state.entries.retain(|entry| keys.contains(&entry.key));
+}
+
 pub(super) async fn state(State(shared): State<Arc<Shared>>) -> Response {
     (
         [(header::CACHE_CONTROL, "no-store")],
-        Json(shared.calibration.state()),
+        Json(visible_state(&shared).await),
     )
         .into_response()
 }
@@ -697,7 +713,7 @@ pub(super) async fn command(
     }
     (
         [(header::CACHE_CONTROL, "no-store")],
-        Json(shared.calibration.state()),
+        Json(visible_state(&shared).await),
     )
         .into_response()
 }
@@ -745,6 +761,26 @@ mod tests {
         .unwrap();
         assert!(inventory(&root).unwrap().is_empty());
         assert!(owned.read(&current.id).is_ok());
+        let store = Store::load(root.join("calibration.json"));
+        store
+            .save(Calibration {
+                measured: [(
+                    crate::boosts::key_tone3000(&current.id, true),
+                    Measured {
+                        name: "Capture".into(),
+                        content: current.id.clone(),
+                        lufs: -20.0,
+                    },
+                )]
+                .into_iter()
+                .collect(),
+            })
+            .unwrap();
+        let mut visible = store.state();
+        assert_eq!(visible.entries.len(), 1);
+        retain_inventory(&mut visible, inventory(&root).unwrap());
+        assert!(visible.entries.is_empty());
+        assert_eq!(store.current().measured.len(), 1);
         std::fs::remove_dir_all(root).unwrap();
     }
     #[cfg(unix)]
