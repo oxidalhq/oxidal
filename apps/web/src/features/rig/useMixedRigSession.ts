@@ -108,6 +108,7 @@ export function useMixedRigSession({
     insert: boolean;
     format?: 'nam' | 'ir';
     allowedFormat?: 'nam' | 'ir';
+    reorder?: { lane: 'left' | 'right'; block_ids: string[] };
   } | null>(null);
   const [adding, setAdding] = useState(false);
   /** The rig canvas's open chooser: a gap's Add or split menu, an effect to
@@ -121,6 +122,8 @@ export function useMixedRigSession({
   const [laneSlot, setLaneSlot] = useState<{
     node: string;
     target: string;
+    opening?: RigAudioState;
+    reorder?: { lane: 'left' | 'right'; block_ids: string[] };
   } | null>(null);
   const [insertion, setInsertion] = useState<{
     opening: RigAudioState;
@@ -1384,12 +1387,8 @@ export function useMixedRigSession({
       if (alive.current) setBusy(false);
     }
   }
-  /**
-   * + on a line inside a TONE3000 chain: one of the chain's free positions
-   * moves to just before this block, then its chooser opens to fill it. The
-   * chain keeps all its positions, so this is a reorder.
-   */
-  async function addBefore(tileId: string) {
+  /** Opening the chooser leaves the chain untouched; selection applies the move. */
+  function addBefore(tileId: string) {
     const { laneTarget } = view!;
     const at = laneTarget(tileId);
     const control = current.current?.control;
@@ -1400,7 +1399,12 @@ export function useMixedRigSession({
     );
     if (!status || !lane) return;
     const blocks = status.layout[lane];
-    const free = blocks.find((b) => b.insert)?.id;
+    const slots = new Set(
+      control.slots
+        ?.find((row) => row.node === at.node)
+        ?.slots.map((slot) => slot.target),
+    );
+    const free = blocks.find((b) => b.insert && slots.has(b.id))?.id;
     if (!free) {
       setError(
         'This TONE3000 chain has no free position. Remove a block from it first.',
@@ -1411,20 +1415,13 @@ export function useMixedRigSession({
     const rest = ids.filter((id) => id !== free);
     const place = rest.indexOf(at.block);
     const order = [...rest.slice(0, place), free, ...rest.slice(place)];
-    if (order.join() !== ids.join())
-      await command({
-        kind: 'authoring',
-        command: {
-          session: control.session,
-          expected_revision: control.revision,
-          node: at.node,
-          action: {
-            kind: 'edit',
-            edit: { kind: 'reorder', lane, block_ids: order },
-          },
-        },
-      });
-    setLaneSlot({ node: at.node, target: free });
+    setLaneSlot({
+      node: at.node,
+      target: free,
+      opening: current.current ?? undefined,
+      reorder:
+        order.join() === ids.join() ? undefined : { lane, block_ids: order },
+    });
   }
   /** A dragged block dropped on a gap, in its own path or another. */
   function dropBlock(id: string, at: RouteAt) {

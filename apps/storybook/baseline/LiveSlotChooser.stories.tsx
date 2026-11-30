@@ -52,6 +52,13 @@ export const NativeInsertion: StoryObj = {
     await expect(
       canvas.getByRole('status', { hidden: true }),
     ).toHaveTextContent('Nothing selected');
+    await userEvent.keyboard('{Escape}');
+    await expect(await canvas.findByRole('status')).toHaveTextContent(
+      'Nothing selected',
+    );
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Add at this position' }),
+    );
     await userEvent.click(page.getByRole('button', { name: 'Add NAM' }));
     await expect(await canvas.findByRole('status')).toHaveTextContent(
       'Selected NAM',

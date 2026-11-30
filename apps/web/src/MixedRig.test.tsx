@@ -3,6 +3,7 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -22,11 +23,12 @@ import {
   sceneDraft,
   type SharedSceneDraft,
 } from './api';
+import { useMixedRigSession } from './features/rig/useMixedRigSession';
 import { MixedRig } from './MixedRig';
 import { setPerform } from './performState';
 import { playScenes } from './presetChoices';
 import { chainLanes } from './rigChain';
-import { lv2Effect } from './rigDraft';
+import { lv2Effect, serialRig } from './rigDraft';
 import { buildRoute } from './rigRoute';
 // Mute/Protect have their own tests; the Rig header only places them.
 // Phone layout is switched per test; most tests use the wide layout.
@@ -458,6 +460,85 @@ it('reports native engines separately from actual blocks and A2 quality', async 
     screen.getByText('A2 size · 1 Full · 0 Lite · 1 scaled'),
   ).toBeVisible();
   expect(screen.getByText('Oversampling · 8x')).toBeVisible();
+});
+
+it('opens an insertion inside a mixed native chain without reordering it', async () => {
+  const state = setup();
+  const built = serialRig(
+    'test-preset',
+    'Test rig',
+    [
+      {
+        kind: 'native',
+        id: 'amp',
+        name: 'Amp',
+        preset: { sha256: 'a'.repeat(64), size_bytes: 1 },
+        source: { kind: 'original', preset: 'a'.repeat(64) },
+      } as never,
+    ],
+    'profile',
+    false,
+  );
+  vi.mocked(rigDocument).mockResolvedValue({
+    revision: 'rig',
+    manifest: JSON.parse(built.manifest_json),
+  } as never);
+  state.configured!.stream = { input: { sample_rate: 48000 } } as never;
+  state.control!.authoring = [
+    {
+      node: 'amp',
+      status: {
+        layout: {
+          stereo: false,
+          left: [
+            { id: 'one', insert: false },
+            { id: 'two', insert: false },
+            { id: 'free', insert: true },
+          ],
+          right: [],
+        },
+      },
+    },
+  ] as unknown as NonNullable<typeof state.control>['authoring'];
+  state.control!.slots = [
+    {
+      node: 'amp',
+      slots: [{ target: 'free', position: { lane: 0, index: 2 } }],
+    },
+  ];
+  state.control!.controls.push({
+    target: { kind: 'native', node: 'amp', parameter: 'block:two:enabled' },
+    label: 'Second amp · left · enabled',
+    display: 'On',
+    value: 1,
+    minimum: 0,
+    maximum: 1,
+    toggle: true,
+    integer: false,
+    logarithmic: false,
+  });
+  cleanup();
+  const { result } = renderHook(() =>
+    useMixedRigSession({
+      connected: true,
+      onPlaying: () => {},
+      onPresent: () => {},
+      otherPlaying: false,
+    }),
+  );
+  await waitFor(() => expect(result.current.view?.nativeTiles).toBeDefined());
+  act(() => result.current.addBefore('amp::two'));
+  await waitFor(() =>
+    expect(result.current.laneSlot).toMatchObject({
+      node: 'amp',
+      target: 'free',
+      reorder: { lane: 'left', block_ids: ['one', 'free', 'two'] },
+    }),
+  );
+  expect(rigAudioCommand).not.toHaveBeenCalled();
+  act(() => result.current.setLaneSlot(null));
+  expect(result.current.laneSlot).toBeNull();
+  expect(rigAudioCommand).not.toHaveBeenCalled();
 });
 
 it('keeps internal split, merge and gain routing out of the player', async () => {

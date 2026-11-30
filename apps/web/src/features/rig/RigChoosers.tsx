@@ -82,12 +82,13 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
           onCancel={() => setLaneSlot(null)}
           onModel={(format) => {
             setPicker({
-              opening: state,
+              opening: laneSlot.opening ?? state,
               node: laneSlot.node,
               target: laneSlot.target,
               name: 'Empty slot',
               insert: true,
               format,
+              reorder: laneSlot.reorder,
             });
             setLaneSlot(null);
           }}
@@ -137,12 +138,13 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
             onCancel={() => setLaneSlot(null)}
             onModel={(format) => {
               setPicker({
-                opening: state,
+                opening: laneSlot.opening ?? state,
                 node: laneSlot.node,
                 target: laneSlot.target,
                 name: 'Empty slot',
                 insert: true,
                 format,
+                reorder: laneSlot.reorder,
               });
               setLaneSlot(null);
             }}
@@ -175,12 +177,13 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
           onBranch={branchAfterChain}
           onChoose={(format) => {
             setPicker({
-              opening: state,
+              opening: laneSlot.opening ?? state,
               node: laneSlot.node,
               target: laneSlot.target,
               name: 'Empty slot',
               insert: true,
               format,
+              reorder: laneSlot.reorder,
             });
             setLaneSlot(null);
           }}
@@ -285,7 +288,7 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
             sendingRef.current = true;
             setBusy(true);
             try {
-              const current = await rigAudioState();
+              let current = await rigAudioState();
               if (
                 current.control?.session !== picker.opening.control?.session ||
                 !current.control ||
@@ -301,7 +304,35 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
                 picker.request,
                 current.control.model_change?.progress,
               );
+              if (picker.reorder) {
+                const control = current.control;
+                sendingRef.current = false;
+                const moved = await rig.command({
+                  kind: 'authoring',
+                  command: {
+                    session: control.session,
+                    expected_revision: control.revision,
+                    node: picker.node,
+                    action: {
+                      kind: 'edit',
+                      edit: { kind: 'reorder', ...picker.reorder },
+                    },
+                  },
+                });
+                if (!moved || !rig.current.current?.control)
+                  throw new Error('Could not move the available position.');
+                current = rig.current.current;
+                sendingRef.current = true;
+                setBusy(true);
+                if (alive.current)
+                  setPicker({
+                    ...picker,
+                    opening: current,
+                    reorder: undefined,
+                  });
+              }
               const control = current.control;
+              if (!control) throw new Error('The playing preset changed.');
               const next = await rigAudioCommand(current, {
                 kind: 'model',
                 command: {
@@ -318,7 +349,9 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
               if (alive.current) {
                 setPicker({
                   ...picker,
+                  opening: current,
                   request: next.control?.model_change?.progress.request,
+                  reorder: undefined,
                 });
                 setError('');
               }
