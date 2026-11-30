@@ -251,6 +251,43 @@ it('shows one insertion control per gap and does not edit when the chooser is op
   );
   expect(playbackCommand).not.toHaveBeenCalled();
 });
+it('offers one slot control when a native lane has no blocks', async () => {
+  vi.mocked(playbackState).mockResolvedValue({
+    ...opening,
+    configured: {
+      ...opening.configured!,
+      stream: { ...opening.configured!.stream, input: { sample_rate: 48000 } },
+    },
+    controls: opening.controls.filter(
+      (control) => !control.target.startsWith('block:'),
+    ),
+    slots: [{ target: 'free', position: { lane: 0, index: 0 } }],
+    authoring: {
+      can_undo: false,
+      can_redo: false,
+      layout: {
+        stereo: false,
+        left: [{ id: 'free', insert: true }],
+        right: [],
+      },
+    },
+  } as unknown as AudioState);
+  show();
+  const chain = await screen.findByRole('group', {
+    name: 'Sounding tone blocks',
+  });
+  expect(
+    within(chain).getAllByRole('button', { name: 'Add a block here' }),
+  ).toHaveLength(1);
+  expect(
+    within(chain).queryByRole('button', { name: /^Add or split/ }),
+  ).toBeNull();
+  fireEvent.click(
+    within(chain).getByRole('button', { name: 'Add a block here' }),
+  );
+  expect(await screen.findByRole('button', { name: 'Add NAM' })).toBeVisible();
+  expect(playbackCommand).not.toHaveBeenCalled();
+});
 it('places the available slot at the selected gap when a model is chosen', async () => {
   const starting = {
     ...opening,

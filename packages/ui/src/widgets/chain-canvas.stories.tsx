@@ -173,3 +173,45 @@ export const FreeSlot: Story = {
     );
   },
 };
+
+/** An empty native lane has one slot, without extra line insertion controls. */
+export const EmptyNativeLane: Story = {
+  render: function Render() {
+    const [chosen, setChosen] = useState(false);
+    return (
+      <div className="grid h-screen grid-rows-[minmax(0,1fr)_auto] bg-background">
+        <ChainCanvas
+          graph={{
+            nodes: [
+              { id: 'in', kind: 'cap', name: 'IN', col: 0, row: 0 },
+              {
+                id: 'free',
+                kind: 'slot',
+                name: 'Add a block here',
+                col: 1,
+                row: 0,
+              },
+              { id: 'out', kind: 'cap', name: 'OUT', col: 2, row: 0 },
+            ],
+            edges: [
+              ['in', 'free'],
+              ['free', 'out'],
+            ],
+          }}
+          selected={null}
+          onSelect={() => setChosen(true)}
+        />
+        <p role="status">{chosen ? 'Choosing a block…' : 'Empty chain'}</p>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Add a block here' }),
+    );
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'Choosing a block',
+    );
+  },
+};

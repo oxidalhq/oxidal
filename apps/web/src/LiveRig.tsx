@@ -1728,7 +1728,15 @@ export function LiveRig({
               ? (at) => void addAt(at)
               : undefined
           }
-          gaps={(at) => freeIn(laneOf(at)).length > 0}
+          gaps={(at) => {
+            const lane = laneOf(at);
+            return (
+              freeIn(lane).length > 0 &&
+              !!chainLanes
+                .find((item) => item.id === lane)
+                ?.blocks.some((block) => !block.empty)
+            );
+          }}
           disabled={disabled || !!draft || making}
           onAdd={
             state.slots?.length || (state.configured && !state.configured.draft)
