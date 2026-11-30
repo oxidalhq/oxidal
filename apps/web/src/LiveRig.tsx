@@ -1140,6 +1140,7 @@ export function LiveRig({
           state={state}
           blockId={blockId}
           graphOnly={graphOnly}
+          hideGraph={!graphOnly && allControls.open && !fullSelected}
           onOpen={onOpen}
           send={(current, edit) =>
             playbackCommand(current, {
@@ -1467,6 +1468,7 @@ export function LiveRig({
               {selectedEq && editBlockEq(selectedEq.block_id)}
               <BlockFullEditor
                 block={blockModel}
+                visual={selectedEq ? null : undefined}
                 onControl={(id, value) => void apply(id, value)}
                 disabled={disabled}
               />

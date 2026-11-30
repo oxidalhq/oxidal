@@ -66,7 +66,10 @@ vi.mock('./GuitarSettings', () => ({
 }));
 vi.mock('./SceneMidi', () => ({ MidiControls: () => null }));
 vi.mock('./NativeAuthoring', () => ({ NativeAuthoring: () => null }));
-vi.mock('./LiveEq', () => ({ LiveEq: () => null }));
+vi.mock('./LiveEq', () => ({
+  LiveEq: ({ hideGraph }: { hideGraph?: boolean }) =>
+    hideGraph ? <span>EQ controls</span> : <div data-testid="eq-graph" />,
+}));
 vi.mock('./AssetArtwork', () => ({
   ArtworkDeck: () => <span>Artwork preview</span>,
 }));
@@ -167,6 +170,37 @@ it('keeps bypass in the block detail, opens a single model inspector and retains
   fireEvent.click(screen.getByRole('button', { name: 'Model artwork' }));
   expect(localStorage.getItem('oxidal-chain-view')).toBe('artwork');
   expect(playbackCommand).not.toHaveBeenCalled();
+});
+
+it('shows one EQ graph when all native block controls are open on a wide screen', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(min-width: 64rem)',
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  localStorage.setItem('oxidal.rig.all-controls-open', 'true');
+  vi.mocked(playbackState).mockResolvedValue({
+    ...opening,
+    eq: [{ block_id: 'amp', eq: { enabled: true, pre: true, bands: [] } }],
+  } as unknown as AudioState);
+  try {
+    show();
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: /^Amp TONE3000 · Model 0 dB$/i,
+      }),
+    );
+    await screen.findByText('EQ controls');
+    expect(screen.getAllByTestId('eq-graph')).toHaveLength(1);
+    expect(
+      document.querySelector(
+        '[data-slot="block-panel-all"] [data-slot="visual-control"]',
+      ),
+    ).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 it('requires explicit discard and starts saved bytes using the stop reply cursor, preserving devices and MIDI', async () => {
   const stopped = { ...opening, phase: 'stopped', revision: 11 } as AudioState;
