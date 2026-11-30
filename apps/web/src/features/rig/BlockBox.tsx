@@ -32,7 +32,8 @@ import { controlLabel } from '../../lv2Control';
 import { type IdStep, routeAfter } from '../../rigChain';
 import { usePluginSource } from '../../usePluginSource';
 import { useToneSource } from '../../useToneSource';
-import { ControlGrid } from './ControlGrid';
+import { BlockEq } from './BlockEq';
+import { BlockPresetSettings } from './BlockPresetSettings';
 import { LiveLv2Panel } from './LiveLv2Panel';
 import { key, rigBusy, rigLocked } from './mixedRigViewModel';
 import { NativeLoad } from './NativeLoad';
@@ -358,14 +359,37 @@ export function BlockBox({ rig, vm }: RigViewProps) {
           : '') || 'TONE3000'
       : (lv2.category ?? 'Effect');
 
+  const hasEq = running && !!state.control && !!eqBlock;
+  const capture = vm.selectedCapture;
+  const irStereo = capture?.ir_image && state.control && (
+    <IrStereo
+      image={capture.ir_image}
+      disabled={busy}
+      onChange={(enabled) => {
+        if (!state.control) return;
+        void command({
+          kind: 'authoring',
+          command: {
+            session: state.control.session,
+            expected_revision: state.control.revision,
+            node: selected.id,
+            action: {
+              kind: 'edit',
+              edit: { kind: 'ir_stereo', block_id: capture.id, enabled },
+            },
+          },
+        });
+      }}
+    />
+  );
+
   // Every control of the block: in the card on a laptop, in a sheet on a
   // narrower screen.
   const everything = (
     <>
       {/* LV2 has one authoritative editor. The old generic editor repeated
           every plugin control above PluginPanel and could show a different
-          pending value. Native blocks still need the generic tone controls;
-          their authoring and EQ tools below are separate controls. */}
+          pending value. Native blocks keep their tone controls here and their EQ in the main panel. */}
       {selected.kind === 'lv2' ? (
         <LiveLv2Panel
           rig={rig}
@@ -402,16 +426,11 @@ export function BlockBox({ rig, vm }: RigViewProps) {
             )}
             disabled={controlsBusy}
             // In place, the panel already draws the block beside its values.
-            visual={allControls.inPlace ? null : undefined}
+            visual={hasEq || allControls.inPlace ? null : undefined}
           />
           <NativeLoad load={vm.nativeLoad} />
           <SelectedModelControls rig={rig} vm={vm} inPanel />
-          <ControlGrid
-            rig={rig}
-            vm={vm}
-            values={false}
-            hideGraph={allControls.inPlace && !!vm.selectedCapture?.ir_image}
-          />
+          <BlockPresetSettings rig={rig} vm={vm} />
         </>
       )}
     </>
@@ -468,12 +487,18 @@ export function BlockBox({ rig, vm }: RigViewProps) {
             ⋯
           </Button>
         }
+        visualEditor={
+          hasEq ? (
+            <div className="grid min-w-0 gap-2">
+              <BlockEq rig={rig} vm={vm} />
+              {irStereo}
+            </div>
+          ) : undefined
+        }
         visual={
-          tiles.length || (vm.selectedCapture?.ir_image && eqBlock) ? (
+          !hasEq && (tiles.length || irStereo) ? (
             <div className="flex h-full min-h-0 flex-col gap-2">
-              {vm.selectedCapture?.ir_image && eqBlock ? (
-                <ControlGrid rig={rig} vm={vm} graphOnly />
-              ) : tiles.length ? (
+              {tiles.length > 0 && (
                 <VisualControl
                   kind={kind}
                   role={lv2.layout?.role}
@@ -486,32 +511,8 @@ export function BlockBox({ rig, vm }: RigViewProps) {
                     !on && 'text-muted-foreground',
                   )}
                 />
-              ) : null}
-              {vm.selectedCapture?.ir_image && state.control && (
-                <IrStereo
-                  image={vm.selectedCapture.ir_image}
-                  disabled={busy}
-                  onChange={(enabled) => {
-                    if (!vm.selectedCapture || !state.control) return;
-                    void command({
-                      kind: 'authoring',
-                      command: {
-                        session: state.control.session,
-                        expected_revision: state.control.revision,
-                        node: selected.id,
-                        action: {
-                          kind: 'edit',
-                          edit: {
-                            kind: 'ir_stereo',
-                            block_id: vm.selectedCapture.id,
-                            enabled,
-                          },
-                        },
-                      },
-                    });
-                  }}
-                />
               )}
+              {irStereo}
             </div>
           ) : undefined
         }

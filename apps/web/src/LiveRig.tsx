@@ -1228,25 +1228,18 @@ export function LiveRig({
         opening: state,
       });
   }
-  function editBlockEq(
-    blockId: string,
-    graphOnly?: 'compact' | 'full',
-    onOpen?: () => void,
-  ) {
+  function editBlockEq(blockId: string) {
     if (!state) return null;
     const layout = state.authoring?.layout;
     const image = [...(layout?.left ?? []), ...(layout?.right ?? [])].find(
       (b) => b.id === blockId,
     )?.ir_image;
     return (
-      <>
+      <div className="grid min-w-0 gap-2">
         <LiveEq
           key={`${state.session}:${blockId}`}
           state={state}
           blockId={blockId}
-          graphOnly={graphOnly}
-          hideGraph={!graphOnly && allControls.open && !fullSelected}
-          onOpen={onOpen}
           send={(current, edit) =>
             playbackCommand(current, {
               kind: 'authoring',
@@ -1270,7 +1263,7 @@ export function LiveRig({
             );
           }}
         />
-        {graphOnly && image && (
+        {image && (
           <IrStereo
             image={image}
             disabled={disabled || eqEditing}
@@ -1282,7 +1275,7 @@ export function LiveRig({
             }
           />
         )}
-      </>
+      </div>
     );
   }
   const artDetails = selectedBlock &&
@@ -1447,14 +1440,8 @@ export function LiveRig({
       onControl={(_block, id, value) => void apply(id, value)}
       onToggle={(_block, on) => void apply(selectedEnabled.target, on ? 1 : 0)}
       onSwap={changeBlockModel}
-      visual={
-        selectedEq &&
-        editBlockEq(selectedEq.block_id, 'compact', () => {
-          setQuickBlock(null);
-          setNativeFull(true);
-        })
-      }
-      fullVisual={selectedEq && editBlockEq(selectedEq.block_id)}
+      visual={selectedEq && editBlockEq(selectedEq.block_id)}
+      fullVisual={selectedEq ? null : undefined}
       details={
         <>
           {phone && blockActions}
@@ -1569,7 +1556,6 @@ export function LiveRig({
         allControls={
           allControls.open && blockModel ? (
             <>
-              {selectedEq && editBlockEq(selectedEq.block_id)}
               <BlockFullEditor
                 block={blockModel}
                 visual={selectedEq ? null : undefined}
@@ -1597,13 +1583,7 @@ export function LiveRig({
           />
         }
         actions={blockActions}
-        visual={
-          selectedEq
-            ? editBlockEq(selectedEq.block_id, 'full', () =>
-                setNativeFull(true),
-              )
-            : null
-        }
+        visualEditor={selectedEq && editBlockEq(selectedEq.block_id)}
         controls={blockFields
           .filter((field) => field.main)
           .slice(0, 4)

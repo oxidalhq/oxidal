@@ -91,7 +91,7 @@ export const CabinetControls: StoryObj = {
     await expect(stereo).toBeChecked();
     await userEvent.click(stereo);
     await expect(stereo).not.toBeChecked();
-    const handle = canvas.getByRole('button', { name: /^EQ band 3,/ });
+    const handle = canvas.getByRole('button', { name: /^EQ band 2,/ });
     handle.focus();
     await userEvent.keyboard('{ArrowUp}');
     await expect(handle).toHaveAccessibleName(/0\.5 dB/);

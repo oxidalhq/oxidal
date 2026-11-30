@@ -47,6 +47,7 @@ export function SelectedBlockPanel({
   modelStepper,
   actions,
   visual,
+  visualEditor,
   controls,
   className,
 }: {
@@ -82,6 +83,7 @@ export function SelectedBlockPanel({
   modelStepper?: ReactNode;
   actions?: ReactNode;
   visual?: ReactNode;
+  visualEditor?: ReactNode;
   controls: ReactNode;
   className?: string;
 }) {
@@ -231,10 +233,14 @@ export function SelectedBlockPanel({
         </div>
       </div>
       <div className="min-w-0" data-slot="block-panel-visual">
-        {visual && <ResizableVisual>{visual}</ResizableVisual>}
+        {visualEditor ??
+          (visual && <ResizableVisual>{visual}</ResizableVisual>)}
       </div>
       <div
-        className="grid min-w-0 grid-cols-2 content-start gap-x-3 gap-y-2"
+        className={cn(
+          'grid min-w-0 grid-cols-2 content-start gap-x-3 gap-y-2',
+          visualEditor && 'max-lg:row-start-2',
+        )}
         data-slot="block-panel-controls"
       >
         {controls}

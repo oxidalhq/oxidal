@@ -1458,10 +1458,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
       ).toBe(true);
     }
     await sounding.locator('[data-slot="chain-block"]').first().click();
-    await sounding
-      .getByRole('button', { name: /^EQ band gains.*Edit bands$/ })
-      .click();
-    const eq = sounding.getByRole('region', { name: 'Block EQ' });
+    const eq = page.getByRole('region', { name: 'Block EQ' });
     await expect(eq).toBeVisible();
     const eqBefore = (await (await request.get('/api/v1/audio')).json()).eq[0];
     await eq.getByRole('button', { name: /^Adjust EQ Gain / }).click();
@@ -2577,6 +2574,7 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
     0,
   );
   await rig.locator('[data-node="fx_l"]').getByRole('button').first().click();
+  await expect(rig.getByRole('region', { name: 'Block EQ' })).toHaveCount(0);
   const target = { kind: 'lv2', node: 'fx_l', symbol: 'gain' };
   const value = async () =>
     (
@@ -2612,6 +2610,9 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
   await rig
     .getByRole('button', { name: 'Select model 1', exact: true })
     .click();
+  const nativeEq = rig.getByRole('region', { name: 'Block EQ' });
+  await expect(nativeEq).toBeVisible();
+  await expect(rig.locator('[data-slot="native-eq-graph"]')).toHaveCount(1);
   const layoutBefore = (await get()).control.authoring[0].status.layout;
   const nativeGain = (await get()).control.controls.find(
     (c: { target: { kind: string; node: string; parameter?: string } }) =>

@@ -35,7 +35,7 @@ export const Cabinet: StoryObj = {
   render: () => <Editor />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const band = canvas.getByRole('button', { name: /^EQ band 3,/ });
+    const band = canvas.getByRole('button', { name: /^EQ band 2,/ });
     band.focus();
     await userEvent.keyboard('{ArrowUp}');
     await expect(band).toHaveAccessibleName(/0\.5 dB/);

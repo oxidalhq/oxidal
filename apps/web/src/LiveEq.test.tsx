@@ -35,7 +35,6 @@ it('previews a dragged band before release and restores its opening value on can
   const editing = vi.fn();
   render(
     <LiveEq
-      graphOnly="compact"
       blockId="amp"
       state={state}
       disabled={false}
@@ -44,7 +43,7 @@ it('previews a dragged band before release and restores its opening value on can
       onEditing={editing}
     />,
   );
-  const handle = screen.getByRole('button', { name: /^EQ band 3,/ });
+  const handle = screen.getByRole('button', { name: /^EQ band 2,/ });
   const plot = handle.parentElement!;
   plot.setPointerCapture = vi.fn();
   vi.spyOn(plot, 'getBoundingClientRect').mockReturnValue(

@@ -2,6 +2,7 @@ import { type PointerEvent, useRef, useState } from 'react';
 
 import { Button } from '../components/ui/button';
 import { cn } from '../lib/cn';
+import { nativeBandNames } from '../lib/native-eq';
 import { formatDb, formatHz } from '../lib/venue-eq';
 import { blockPanelVisualClass } from './selected-block-panel';
 
@@ -11,6 +12,22 @@ export type NativeBand = {
   gainDb: number;
   q: number;
 };
+const frequencyTicks = [
+  [20, '20 Hz'],
+  [100, '100'],
+  [1000, '1k'],
+  [10000, '10k'],
+  [20000, '20k'],
+] as const;
+const gainTicks = [
+  [15, '+15 dB'],
+  [0, '0'],
+  [-15, '−15'],
+] as const;
+const frequencyPosition = (freqHz: number) =>
+  clamp((Math.log10(freqHz / 20) / 3) * 100, 0, 100) + '%';
+const gainPosition = (gainDb: number) => 50 - (gainDb / 30) * 100 + '%';
+
 type Point = { x: number; y: number };
 const clamp = (n: number, min: number, max: number) =>
   Math.max(min, Math.min(max, n));
@@ -25,6 +42,8 @@ export function NativeBandGraph<T extends NativeBand>({
   enabled,
   compact,
   disabled,
+  selectedBand,
+  onSelect,
   onOpen,
   onBand,
   onDrag,
@@ -33,6 +52,8 @@ export function NativeBandGraph<T extends NativeBand>({
   enabled: boolean;
   compact?: boolean;
   disabled?: boolean;
+  selectedBand?: number;
+  onSelect?: (index: number) => void;
   onOpen?: () => void;
   /** Pins a live drag to its original engine revision. Cancel restores the opening band. */
   onDrag?: (index: number, original: T) => (band: T, finished: boolean) => void;
@@ -141,7 +162,12 @@ export function NativeBandGraph<T extends NativeBand>({
   };
   return (
     <div
-      className={cn('flex flex-col', blockPanelVisualClass, compact && 'h-20')}
+      className={cn(
+        'flex flex-col',
+        blockPanelVisualClass,
+        compact ? 'h-20' : 'h-40',
+      )}
+      data-slot="native-eq-graph"
     >
       <div className="flex items-center justify-between gap-2 text-xs">
         <span>EQ band gains{enabled ? '' : ' · bypassed'}</span>
@@ -158,36 +184,73 @@ export function NativeBandGraph<T extends NativeBand>({
       </div>
       <div
         ref={plot}
-        className="relative mx-3 my-2 min-h-8 flex-1 touch-none border-y border-border"
+        className={cn(
+          'relative min-h-8 flex-1 touch-none',
+          compact ? 'mx-3 my-2 border-y border-border' : 'mt-4 mr-4 mb-5 ml-10',
+        )}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={(e) => finish(e, false)}
         onPointerCancel={(e) => finish(e, true)}
         onLostPointerCapture={(e) => finish(e, true)}
       >
+        {!compact && (
+          <>
+            {gainTicks.map(([gain, label]) => (
+              <div
+                key={gain}
+                aria-hidden
+                className={cn(
+                  'pointer-events-none absolute inset-x-0 border-t border-border',
+                  gain === 0 && 'border-muted-foreground/60',
+                )}
+                style={{ top: gainPosition(gain) }}
+              >
+                <span className="absolute right-full -translate-y-1/2 pr-1.5 text-[10px] whitespace-nowrap text-muted-foreground">
+                  {label}
+                </span>
+              </div>
+            ))}
+            {frequencyTicks.map(([freq, label]) => (
+              <div
+                key={freq}
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 border-l border-border"
+                style={{ left: frequencyPosition(freq) }}
+              >
+                <span className="absolute top-full -translate-x-1/2 pt-1 text-[10px] whitespace-nowrap text-muted-foreground">
+                  {label}
+                </span>
+              </div>
+            ))}
+          </>
+        )}
         {bands.map((stored, index) => {
           const band = draft?.index === index ? draft.band : stored;
-          const text = `${formatHz(band.freqHz)} · ${formatDb(band.gainDb)} · Q ${band.q.toFixed(2)}`;
+          const text = band.type.endsWith('cut')
+            ? `${formatHz(band.freqHz)} · Cut · Q ${band.q.toFixed(2)}`
+            : `${formatHz(band.freqHz)} · ${formatDb(band.gainDb)} · Q ${band.q.toFixed(2)}`;
+          const active = selectedBand === index;
+          const name = nativeBandNames[index] ?? index + 1;
           return (
             <button
               type="button"
               key={index}
               data-band-index={index}
               disabled={disabled}
-              aria-label={`EQ band ${index + 1}, ${text}`}
+              aria-label={`EQ band ${name}, ${text}`}
+              aria-pressed={onSelect ? active : undefined}
               title={text}
-              className="absolute grid size-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full"
+              className={cn(
+                'absolute grid size-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full',
+                active && 'z-10',
+              )}
               style={{
-                left:
-                  clamp((Math.log10(band.freqHz / 20) / 3) * 100, 0, 100) + '%',
-                top: 50 - (band.gainDb / 30) * 100 + '%',
+                left: frequencyPosition(band.freqHz),
+                top: gainPosition(band.type.endsWith('cut') ? 0 : band.gainDb),
               }}
+              onClick={() => (onSelect ? onSelect(index) : onOpen?.())}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onOpen?.();
-                  return;
-                }
                 if (
                   !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(
                     e.key,
@@ -217,14 +280,21 @@ export function NativeBandGraph<T extends NativeBand>({
                   });
               }}
             >
-              <span className="grid size-4 place-items-center rounded-full border border-foreground bg-background font-mono text-[10px]">
-                {index + 1}
+              <span
+                className={cn(
+                  'grid h-5 min-w-5 place-items-center rounded-full border px-1 font-mono text-[10px]',
+                  active
+                    ? 'border-primary bg-primary font-semibold text-primary-foreground'
+                    : 'border-foreground bg-background',
+                )}
+              >
+                {name}
               </span>
             </button>
           );
         })}
       </div>
-      {draft && (
+      {draft && compact && (
         <span className="text-xs">
           {formatHz(draft.band.freqHz)} · {formatDb(draft.band.gainDb)} · Q{' '}
           {draft.band.q.toFixed(2)}
