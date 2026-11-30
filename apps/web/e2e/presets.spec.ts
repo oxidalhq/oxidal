@@ -12,10 +12,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { Lv2Plugin, Preset } from '../src/api';
+import { allFactoryRecipes } from '../src/factoryCatalog';
+import { buildFactoryRecipe, factoryRoles } from '../src/factoryRecipes';
+import type { RigNativeSource } from '../src/generated/contract';
 import { chainRoute } from '../src/rigChain';
 import { lv2Effect, type NativeDraft, sceneRig } from '../src/rigDraft';
 import { buildRoute, type Route } from '../src/rigRoute';
 import { addSceneEffect } from '../src/sceneEdit';
+import { readScenes } from '../src/sceneFormat';
 import {
   expectSettingsSection,
   expectWorkspaceSection,
@@ -5995,7 +5999,9 @@ async function mockCanvasUnit(
         ...(scene
           ? {
               scene,
-              scenes: current.extensions['urn:oxidal:scenes:1'],
+              scenes: readScenes(
+                current as unknown as Parameters<typeof readScenes>[0],
+              ),
             }
           : {}),
         controls: [
@@ -6482,6 +6488,97 @@ test('mixed rig authoring builds a split and changes a level with buttons only o
     path: info.outputPath('rig-canvas-epaper.png'),
     fullPage: true,
   });
+});
+
+test('removes an effect from Blue Hour without removing its scene routing', async ({
+  page,
+  request,
+}) => {
+  await useTreeChain(page);
+  const recipe = allFactoryRecipes.find(({ name }) => name === 'Blue Hour')!;
+  const plugins = JSON.parse(
+    readFileSync(
+      new URL('../src/fixtures/factory-lv2.json', import.meta.url),
+      'utf8',
+    ),
+  ) as Lv2Plugin[];
+  const capture: RigNativeSource = {
+    preset: {
+      sha256: 'a'.repeat(64),
+      name: 'Capture',
+      size_bytes: 100,
+      framing: 'current',
+      block_count: 1,
+      embedded_bytes: 20,
+      parameter_count: 1,
+      playback_available: true,
+    },
+    source: { kind: 'original', preset: 'a'.repeat(64) },
+  };
+  const manifest = JSON.parse(
+    buildFactoryRecipe(
+      recipe,
+      plugins,
+      Object.fromEntries(factoryRoles(recipe).map((role) => [role, capture])),
+      'prof',
+    ).manifest_json,
+  );
+  const graph = manifest.oxidal.graph;
+  const removed = graph.nodes.find(
+    (n: { kind: string; audioInputs: number }) =>
+      n.kind === 'lv2' && n.audioInputs === 1,
+  );
+  expect(removed).toBeDefined();
+  const unit = await mockCanvasUnit(page, request, manifest, 'scene-1');
+  await page.route('**/api/v1/presets/catalog', (route) => {
+    const entry = (id: string, working: boolean) => ({
+      kind: 'rig',
+      id,
+      name: manifest.name,
+      source_name: manifest.name,
+      origin: working ? 'mine' : 'oxidal_example',
+      archived: false,
+      superseded: working,
+      in_set_list: false,
+      ...(working ? { working_of: 'canvas-0' } : {}),
+    });
+    return route.fulfill({
+      json: {
+        revision: 'catalog-1',
+        starter_offered: true,
+        items: [
+          entry('canvas-0', false),
+          ...(unit.published.length ? [entry('canvas-1', true)] : []),
+        ],
+      },
+    });
+  });
+  await page.goto('/#rig');
+  const rig = page.getByRole('region', { name: 'Sounding mixed rig' });
+  const block = rig.locator(`[data-node="${removed.id}"] button`).first();
+  await block.press('Enter');
+  await page.getByRole('button', { name: 'Routing…', exact: true }).click();
+  const routing = page.getByRole('dialog', { name: /: routing$/ });
+  await routing.getByRole('button', { name: /^Remove / }).click();
+  await page
+    .getByRole('dialog', { name: /^Remove / })
+    .getByRole('button', { name: 'Remove', exact: true })
+    .click();
+  await expect.poll(() => unit.published.length).toBe(1);
+  const saved = unit.published[0]!;
+  expect(saved.oxidal.graph.nodes.some(({ id }) => id === removed.id)).toBe(
+    false,
+  );
+  expect(
+    saved.oxidal.graph.nodes.filter(({ kind }) => kind === 'gain'),
+  ).toEqual(
+    graph.nodes.filter(({ kind }: { kind: string }) => kind === 'gain'),
+  );
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: /Unsaved changes to .*Blue Hour/ }),
+  ).toHaveCount(1);
 });
 
 for (const finish of ['Save a copy', 'Discard changes'] as const)

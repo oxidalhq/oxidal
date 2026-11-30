@@ -9,12 +9,12 @@ import { AdjustmentDialog } from '../../AdjustmentDialog';
 import { LedToggle } from '../../ChainView';
 import type { IdStep } from '../../rigChain';
 import {
+  canRemoveSceneMixBlock,
   MAX_PATHS,
   routeAddBranch,
   routeAddPath,
   routeCopyBranch,
   routeDuplicate,
-  routeRemove,
   routeRemoveBranch,
 } from '../../rigRoute';
 import { rigBusy } from './mixedRigViewModel';
@@ -66,10 +66,16 @@ function pathBlocks(route: IdStep[] | null, id: string): number | null {
  * caller). One `busy` value disables every action while a change is in flight.
  * @see docs/interface.md
  */
-export function SelectedBlockPanel({ rig, vm }: RigViewProps) {
+export function SelectedBlockPanel({
+  rig,
+  vm,
+  onRemoved,
+}: RigViewProps & { onRemoved: () => void }) {
   const {
     command,
     editChain,
+    matching,
+    removeBlock,
     setCanvasChoice,
     setPathSides,
     shift,
@@ -110,6 +116,11 @@ export function SelectedBlockPanel({ rig, vm }: RigViewProps) {
   const sceneTone = selectedInScene && sceneOwner && selectedSpot!.index === 0;
   const movable =
     editable && !sceneTone && ['lv2', 'tone3000'].includes(selected!.kind);
+  const removable =
+    movable ||
+    (vm.sceneMixRouting &&
+      matching &&
+      canRemoveSceneMixBlock(matching.manifest, id));
   const kind = selectedView.branch
     ? 'Path'
     : selected!.kind === 'lv2'
@@ -256,6 +267,10 @@ export function SelectedBlockPanel({ rig, vm }: RigViewProps) {
           >
             Duplicate
           </Button>
+        </ActionRow>
+      )}
+      {removable && (
+        <ActionRow>
           <Button
             variant="ghost"
             aria-label={`Remove ${label}`}
@@ -364,7 +379,8 @@ export function SelectedBlockPanel({ rig, vm }: RigViewProps) {
               disabled={busy}
               onClick={() => {
                 setRemovingBlock(false);
-                void editChain((route) => routeRemove(route, id));
+                onRemoved();
+                void removeBlock(id);
               }}
             >
               Remove

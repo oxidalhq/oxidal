@@ -26,7 +26,12 @@ import catalog from './fixtures/factory-lv2.json';
 import type { RigNativeSource } from './generated/contract';
 import { effectsOnly } from './recipes/ampAndCab';
 import { chainRoute } from './rigChain';
-import { scenesKey } from './sceneFormat';
+import {
+  canRemoveSceneMixBlock,
+  removeInSceneMixRoute,
+  sceneMixRoute,
+} from './rigRoute';
+import { readScenes, scenesKey } from './sceneFormat';
 import { songbookRecipes } from './songbookRecipes';
 import { toolRecipes } from './toolRecipes';
 const plugins = catalog as Lv2Plugin[];
@@ -56,6 +61,56 @@ const defaults = {
 /** The effects-only chains: these tests build them with no tones. */
 const factoryRecipes = factoryRecipeList.map(effectsOnly);
 const validate = new Ajv({ strict: false }).compile(schema);
+it('removes mono effects and NAM captures from Blue Hour while preserving the scene mix', () => {
+  const recipe = allFactoryRecipes.find(({ name }) => name === 'Blue Hour')!;
+  const request = buildFactoryRecipe(
+    recipe,
+    plugins,
+    Object.fromEntries(factoryRoles(recipe).map((role) => [role, source])),
+    'profile',
+    crypto.randomUUID(),
+    defaults,
+  );
+  const document = {
+    revision: 'saved',
+    manifest: JSON.parse(request.manifest_json),
+  };
+  const original = document.manifest.oxidal.graph;
+  const mono = original.nodes.find(
+    (node: { kind: string; audioInputs: number }) =>
+      node.kind === 'lv2' && node.audioInputs === 1,
+  );
+  const native = original.nodes.find(
+    (node: { kind: string }) => node.kind === 'tone3000',
+  );
+  expect(mono).toBeDefined();
+  expect(native).toBeDefined();
+  type Scenes = { scenes: { id: string; name: string; gains: unknown[] }[] };
+  const sceneMix = (manifest: typeof document.manifest) =>
+    readScenes<Scenes>(manifest)?.scenes.map(({ id, name, gains }) => ({
+      id,
+      name,
+      gains,
+    }));
+  for (const target of [mono, native]) {
+    expect(canRemoveSceneMixBlock(document.manifest, target.id)).toBe(true);
+    const result = removeInSceneMixRoute(document, target.id, recipe.name);
+    const manifest = JSON.parse(result.manifest_json);
+    expect(validate(manifest), JSON.stringify(validate.errors)).toBe(true);
+    expect(sceneMixRoute(manifest)).not.toBeNull();
+    expect(sceneMix(manifest)).toEqual(sceneMix(document.manifest));
+    const removed = new Set([
+      target.id,
+      `${target.id}-mono`,
+      `${target.id}-stereo`,
+    ]);
+    expect(manifest.oxidal.graph.nodes).toEqual(
+      original.nodes.filter((node: { id: string }) => !removed.has(node.id)),
+    );
+    expect(original.nodes).toContain(target);
+  }
+});
+
 it('builds portable scene instruments and complex serial chains from installed metadata', () => {
   expect(factoryRecipes).toHaveLength(50);
   for (const recipe of factoryRecipes) {

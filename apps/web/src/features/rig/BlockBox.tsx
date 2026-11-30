@@ -571,7 +571,11 @@ export function BlockBox({ rig, vm }: RigViewProps) {
                   Add after {label}
                 </Button>
               )}
-              <RoutingPanel rig={rig} vm={vm} />
+              <RoutingPanel
+                rig={rig}
+                vm={vm}
+                onRemoved={() => setRouting(false)}
+              />
             </DialogBody>
           </DialogContent>
         </Dialog>

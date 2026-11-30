@@ -38,11 +38,13 @@ import {
   buildSceneRoute,
   insertInSceneMixRoute,
   readRoute,
+  removeInSceneMixRoute,
   type Route,
   type RouteAt,
   routeInsertAt,
   routeMoveTo,
   routePathStep,
+  routeRemove,
   routeSplitAt,
   routeStep,
   sceneTones,
@@ -1244,6 +1246,14 @@ export function useMixedRigSession({
       { keepLiveSound: true },
     );
   }
+  function removeBlock(id: string) {
+    if (view?.sceneMixRouting)
+      return rebuild(
+        ({ opened, name }) => removeInSceneMixRoute(opened, id, name),
+        { discoverPlugins: false, keepLiveSound: true },
+      );
+    return editChain((route) => routeRemove(route, id));
+  }
   /** Insert from any Rig surface using the same connection and apply path. */
   function insertBlock(at: RouteAt, effect: DraftEffect, parallel = false) {
     if (view?.sceneMixRouting)
@@ -1750,6 +1760,7 @@ export function useMixedRigSession({
     setStepping,
     rebuild,
     editChain,
+    removeBlock,
     insertBlock,
     shift,
     shiftPath,

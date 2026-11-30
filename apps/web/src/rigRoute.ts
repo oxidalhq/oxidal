@@ -900,6 +900,185 @@ export function insertInSceneMixRoute(
     },
   };
 }
+/** Find the two sides of a removable processor, including its mono adapters. */
+function sceneMixRemoval(manifest: Manifest, id: string) {
+  const graph = manifest.oxidal?.graph;
+  const block = graph?.nodes.find((node) => node.id === id);
+  if (!graph || !block?.instance || !['lv2', 'tone3000'].includes(block.kind))
+    return null;
+  if (
+    sceneTones(manifest).includes(id) ||
+    manifest.tone3000.instances.some(
+      (instance) => instance.id === block.instance && instance.partition,
+    )
+  )
+    return null;
+
+  let input = id;
+  let output = id;
+  const removed = new Set([id]);
+  if (block.audioInputs === 1 && block.audioOutputs === 1) {
+    input = `${id}-mono`;
+    output = `${id}-stereo`;
+    const mono = graph.nodes.find((node) => node.id === input);
+    const stereo = graph.nodes.find((node) => node.id === output);
+    if (
+      mono?.kind !== 'merge' ||
+      mono.audioInputs !== 2 ||
+      mono.audioOutputs !== 1 ||
+      stereo?.kind !== 'split' ||
+      stereo.audioInputs !== 1 ||
+      stereo.audioOutputs !== 2
+    )
+      return null;
+    removed.add(input);
+    removed.add(output);
+  } else if (block.audioInputs !== 2 || block.audioOutputs !== 2) return null;
+
+  const incoming = graph.edges.filter(
+    ({ from, to }) => removed.has(to.node) && !removed.has(from.node),
+  );
+  const outgoing = graph.edges.filter(
+    ({ from, to }) => removed.has(from.node) && !removed.has(to.node),
+  );
+  const left = incoming.find(({ to }) => to.node === input && to.port === 0);
+  const right = incoming.find(({ to }) => to.node === input && to.port === 1);
+  if (
+    incoming.length !== 2 ||
+    !left ||
+    !right ||
+    outgoing.some(
+      ({ from }) => from.node !== output || ![0, 1].includes(from.port),
+    )
+  )
+    return null;
+  if (![0, 1].every((port) => outgoing.some(({ from }) => from.port === port)))
+    return null;
+  return {
+    removed,
+    instance: block.instance,
+    links: outgoing.map(({ from, to }) => ({
+      from: from.port === 0 ? left.from : right.from,
+      to,
+    })),
+  };
+}
+
+export const canRemoveSceneMixBlock = (manifest: Manifest, id: string) =>
+  !!sceneMixRemoval(manifest, id);
+
+/** Remove a processor in place. Scene sends, returns, paths and level nodes
+ * keep their original identities, including when a path becomes dry.
+ * @see docs/presets/format.md
+ */
+export function removeInSceneMixRoute(
+  document: RigDocument,
+  id: string,
+  name: string,
+): RigPublish {
+  const manifest = structuredClone(document.manifest);
+  const host = manifest.oxidal;
+  const plan = sceneMixRemoval(manifest, id);
+  if (!host || !plan)
+    throw new Error('This block’s connections cannot be removed here.');
+  const { removed, instance, links } = plan;
+  manifest.name = name;
+  host.graph.nodes = host.graph.nodes.filter((node) => !removed.has(node.id));
+  host.graph.edges = host.graph.edges
+    .filter(({ from, to }) => !removed.has(from.node) && !removed.has(to.node))
+    .concat(links);
+
+  const unused = new Set<string>();
+  const keptInstance = host.graph.nodes.some(
+    (node) => node.instance === instance,
+  );
+  if (!keptInstance) {
+    host.lv2 = host.lv2.filter((effect) => {
+      if (effect.id !== instance) return true;
+      for (const asset of effect.assets) unused.add(asset);
+      if (effect.state) unused.add(effect.state);
+      return false;
+    });
+    manifest.tone3000.instances = manifest.tone3000.instances.filter(
+      (native) => {
+        if (native.id !== instance) return true;
+        unused.add(native.preset);
+        if (native.origin) unused.add(native.origin.resource);
+        return false;
+      },
+    );
+  }
+  const settingsKey = 'urn:oxidal:native-settings:1';
+  const nativeSettings = manifest.extensions[settingsKey]?.instances as
+    Record<string, unknown> | undefined;
+  if (
+    !keptInstance &&
+    nativeSettings &&
+    Object.prototype.hasOwnProperty.call(nativeSettings, instance)
+  ) {
+    delete nativeSettings[instance];
+    if (!Object.keys(nativeSettings).length) {
+      delete manifest.extensions[settingsKey];
+      manifest.requiredExtensions = manifest.requiredExtensions.filter(
+        (key) => key !== settingsKey,
+      );
+    }
+  }
+  const authoring = manifest.extensions['urn:oxidal:authoring'];
+  const labels = authoring?.labels as Record<string, string> | undefined;
+  if (labels) for (const node of removed) delete labels[node];
+  if (Array.isArray(authoring?.internal_nodes))
+    authoring.internal_nodes = (authoring.internal_nodes as string[]).filter(
+      (node) => !removed.has(node),
+    );
+
+  type Scene = Partial<
+    Record<
+      'bypass' | 'controls' | 'native_bypass' | 'native_controls' | 'gains',
+      { node: string }[]
+    >
+  >;
+  const scenes = readScenes<{ scenes?: Scene[]; branches?: Scene[] }>(manifest);
+  for (const scene of [
+    ...(scenes?.scenes ?? []),
+    ...(scenes?.branches ?? []),
+  ]) {
+    for (const key of [
+      'bypass',
+      'controls',
+      'native_bypass',
+      'native_controls',
+      'gains',
+    ] as const) {
+      if (!scene[key]) continue;
+      scene[key] = scene[key].filter(
+        ({ node }) =>
+          !removed.has(node) &&
+          (key !== 'controls' || keptInstance || node !== instance),
+      );
+    }
+  }
+  writeStompGroups(manifest, rigStompGroups(manifest));
+  const { resources, ...body } = manifest;
+  const references = JSON.stringify(body);
+  manifest.resources = resources.filter(
+    ({ id }) => !unused.has(id) || references.includes(JSON.stringify(id)),
+  );
+  return {
+    manifest_json: JSON.stringify(sealScenes(manifest)),
+    resources: Object.fromEntries(
+      manifest.resources.map(({ id }) => [
+        id,
+        {
+          kind: 'bundle' as const,
+          revision: document.revision,
+          resource: id,
+        },
+      ]),
+    ),
+  };
+}
+
 type AnyStep = IdStep | Step;
 const stepId = (s: AnyStep | undefined) =>
   s === undefined || typeof s === 'string'
