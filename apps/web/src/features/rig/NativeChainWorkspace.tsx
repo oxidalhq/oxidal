@@ -82,6 +82,7 @@ export function NativeChainWorkspace({
   onAdd,
   addWaits,
   undo,
+  onDiscard,
   onSave,
   canSave,
   saveTitle,
@@ -122,6 +123,7 @@ export function NativeChainWorkspace({
     onUndo: () => void;
     onRedo: () => void;
   };
+  onDiscard?: () => void;
   /** Leave out when there is nothing to save, such as a draft not yet playing. */
   onSave?: () => void;
   canSave?: boolean;
@@ -237,10 +239,22 @@ export function NativeChainWorkspace({
       addFromChain
       addWaits={addWaits}
       edits={
-        onSave
+        onSave || onDiscard
           ? {
               count: 0,
-              list: null,
+              showChanges: !!onDiscard,
+              list: onDiscard && (
+                <div className="grid justify-items-end gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={disabled}
+                    onClick={onDiscard}
+                  >
+                    Discard all changes…
+                  </Button>
+                </div>
+              ),
               compare: 'edited',
               onCompare: () => {},
               onSave,

@@ -89,6 +89,7 @@ import { BlockActions } from './block-actions';
 import { BlockChooser, type EffectChoice } from './block-chooser';
 import { ChainWorkspace } from './chain-workspace';
 import type { ToneCatalogue } from './model-browser';
+import { RigEditHistory } from './rig-edit-history';
 import { RigHeading } from './rig-heading';
 import {
   type BlockType,
@@ -183,6 +184,8 @@ export function RigSurface({
   comparison,
   onCompare,
   onDiscard,
+  onUndo,
+  onRedo,
   onTuner,
   changeList,
   levels,
@@ -233,6 +236,8 @@ export function RigSurface({
   onCompare?: (comparison: 'edited' | 'saved') => void;
   /** Complete product discard, including non-route settings and scene edits. */
   onDiscard?: () => void;
+  onUndo?: () => void;
+  onRedo?: () => void;
   onTuner?: () => void;
   /** Complete product changes, including data absent from the visual route. */
   changeList?: Change[];
@@ -1114,13 +1119,26 @@ export function RigSurface({
           }
           edits={{
             count: changes.length,
+            showChanges: !!(onUndo || onRedo),
             list: (
-              <ChangeList
-                changes={changes}
-                onRevert={(c) =>
-                  c.kind === 'value' && control(c.block, c.control, c.from)
-                }
-              />
+              <div className="grid gap-2">
+                {changes.length > 0 && (
+                  <ChangeList
+                    changes={changes}
+                    onRevert={(c) =>
+                      c.kind === 'value' && control(c.block, c.control, c.from)
+                    }
+                  />
+                )}
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <RigEditHistory undo={onUndo} redo={onRedo} />
+                  {onDiscard && changes.length > 0 && (
+                    <Button variant="outline" size="sm" onClick={onDiscard}>
+                      Discard all changes…
+                    </Button>
+                  )}
+                </div>
+              </div>
             ),
             compare,
             onCompare: setCompare,

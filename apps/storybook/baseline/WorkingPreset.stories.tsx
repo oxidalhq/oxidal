@@ -7,6 +7,7 @@ import { useChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-co
 import { ChainWorkspace } from '@oxidal/design-system/patterns/chain-workspace';
 
 import type { RigAudioState } from '../../web/src/api';
+import { useRigChangeTools } from '../../web/src/features/rig/RigChanges';
 import { RigHeader } from '../../web/src/features/rig/RigHeader';
 import type { RigViewProps } from '../../web/src/features/rig/useMixedRigSession';
 
@@ -41,12 +42,14 @@ function WorkingRig() {
       state: { phase: 'running', device_owned: true },
     },
   } as unknown as RigViewProps;
+  const changes = useRigChangeTools(view);
   return (
     <div className="flex h-[32rem] min-w-0 flex-col gap-3">
       <RigHeader {...view} />
       <ChainWorkspace
         canvas={canvas}
         chainHeight={160}
+        edits={changes}
         chain={
           <div className="grid h-full place-items-center bg-muted">
             <Button variant="outline" onClick={() => setWorking(true)}>
@@ -86,14 +89,16 @@ export const EditAndDiscard: StoryObj = {
       await canvas.findByText(/^Unsaved changes to Oxidal/),
     ).toHaveClass('sr-only');
     await expect(position()).toBe(before);
+    const bar = within(canvas.getByRole('toolbar', { name: 'Chain tools' }));
+    await userEvent.click(bar.getByRole('button', { name: 'Changes' }));
+    await expect(
+      page.getByRole('button', { name: 'Discard all changes…' }),
+    ).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(bar.getByRole('button', { name: 'Hide panel' }));
+    await userEvent.click(bar.getByRole('button', { name: 'Changes' }));
     await userEvent.click(
-      canvas.getByRole('button', { name: 'More preset actions' }),
-    );
-    await userEvent.click(
-      within(page.getByRole('dialog', { name: 'Preset actions' })).getByRole(
-        'button',
-        { name: /^Discard changes/ },
-      ),
+      page.getByRole('button', { name: 'Discard all changes…' }),
     );
     await userEvent.click(
       within(page.getByRole('dialog', { name: 'Discard changes?' })).getByRole(
@@ -102,6 +107,7 @@ export const EditAndDiscard: StoryObj = {
       ),
     );
     await expect(canvas.queryByText(/^Unsaved changes to Oxidal/)).toBeNull();
+    await userEvent.click(bar.getByRole('button', { name: /^Show panel/ }));
     await expect(position()).toBe(before);
   },
 };

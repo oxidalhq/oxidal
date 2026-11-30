@@ -21,7 +21,6 @@ import {
   SERIAL_ROUTE,
 } from '../patterns/rig.fixtures';
 import { RigAudioUnavailable } from '../patterns/rig-audio-unavailable';
-import { RigEditHistory } from '../patterns/rig-edit-history';
 import { RigSurface } from '../patterns/rig-surface';
 import { PresetRow } from '../patterns/rig-top-bar';
 import { useModelDownloads } from '../patterns/swap.demo';
@@ -223,8 +222,6 @@ export function Rig({
               protectedPreset={protectedPreset}
               onProtect={setProtected}
               onStopAudio={() => undefined}
-              onDiscard={rig.route !== rig.saved ? rig.discard : undefined}
-              editHistory={<RigEditHistory undo={rig.undo} redo={rig.redo} />}
             />
           ) : undefined
         }
@@ -304,6 +301,8 @@ export function Rig({
         saved={rig.saved}
         onRoute={rig.onRoute}
         onDiscard={rig.discard}
+        onUndo={rig.undo}
+        onRedo={rig.redo}
         versions={rig.versions}
         currentVersion={rig.current}
         onVersion={rig.onVersion}

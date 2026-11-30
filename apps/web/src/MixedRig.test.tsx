@@ -463,7 +463,7 @@ it('reports native engines separately from actual blocks and A2 quality', async 
   expect(screen.getByText('Oversampling · 8x')).toBeVisible();
 });
 
-it('undoes and redoes a native adjustment from the mixed rig header', async () => {
+it("undoes and redoes a native adjustment from the current preset's slimbar", async () => {
   const state = setup();
   const authoring = (undone: boolean) =>
     [
@@ -485,6 +485,8 @@ it('undoes and redoes a native adjustment from the mixed rig header', async () =
   };
   vi.mocked(rigAudioCommand).mockResolvedValueOnce(undone);
 
+  const bar = await screen.findByRole('toolbar', { name: 'Chain tools' });
+  fireEvent.click(within(bar).getByRole('button', { name: 'Changes' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Undo edit' }));
   await waitFor(() =>
     expect(rigAudioCommand).toHaveBeenCalledWith(state, {
@@ -500,7 +502,7 @@ it('undoes and redoes a native adjustment from the mixed rig header', async () =
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Redo edit' })).toBeEnabled(),
   );
-  fireEvent.keyDown(window, { key: 'z', ctrlKey: true, shiftKey: true });
+  fireEvent.click(screen.getByRole('button', { name: 'Redo edit' }));
   await waitFor(() =>
     expect(rigAudioCommand).toHaveBeenCalledWith(undone, {
       kind: 'authoring',
@@ -1802,14 +1804,13 @@ it('keeps live edits after saving an independent copy and reloads only on explic
     saved_revision: 'c'.repeat(64),
     error: null,
   };
-  const menu = await screen.findByRole('button', {
-    name: 'More preset actions',
-  });
-  await waitFor(() => expect(menu).toBeEnabled());
+  const bar = await screen.findByRole('toolbar', { name: 'Chain tools' });
+  const changes = await within(bar).findByRole('button', { name: 'Changes' });
   const open = async () => {
-    fireEvent.click(menu);
+    if (changes.getAttribute('aria-expanded') !== 'true')
+      fireEvent.click(changes);
     fireEvent.click(
-      await screen.findByRole('button', { name: /Discard live edits/ }),
+      await screen.findByRole('button', { name: 'Discard all changes…' }),
     );
     return screen.findByRole('dialog', { name: 'Discard live edits?' });
   };

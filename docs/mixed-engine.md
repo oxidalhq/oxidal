@@ -19,7 +19,7 @@ finished update appears in the rig's confirmed controls and is included in the
 next explicit Save. The saved preset and any stored scene settings keep their
 values until explicitly edited and saved.
 
-From **Preset actions → Discard live edits**, confirm **Discard edits and reload**
+From **Changes → Discard all changes…** on the chain bar, confirm **Discard edits and reload**
 to reopen the playing preset version with its saved values. Audio restarts and
 releases any caught loop. The device keeps the stream configuration and MIDI
 mapping. If another viewer edits the rig during confirmation, reopen Discard to

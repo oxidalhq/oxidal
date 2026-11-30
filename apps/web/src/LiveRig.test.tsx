@@ -72,10 +72,6 @@ vi.mock('./GuitarSettings', () => ({
 }));
 vi.mock('./SceneMidi', () => ({ MidiControls: () => null }));
 vi.mock('./NativeAuthoring', () => ({ NativeAuthoring: () => null }));
-vi.mock('./LiveEq', () => ({
-  LiveEq: ({ hideGraph }: { hideGraph?: boolean }) =>
-    hideGraph ? <span>EQ controls</span> : <div data-testid="eq-graph" />,
-}));
 vi.mock('./AssetArtwork', () => ({
   ArtworkDeck: () => <span>Artwork preview</span>,
 }));
@@ -237,7 +233,21 @@ it('shows one EQ graph when all native block controls are open on a wide screen'
   localStorage.setItem('oxidal.rig.all-controls-open', 'true');
   vi.mocked(playbackState).mockResolvedValue({
     ...opening,
-    eq: [{ block_id: 'amp', eq: { enabled: true, pre: true, bands: [] } }],
+    eq: [
+      {
+        block_id: 'amp',
+        eq: {
+          enabled: true,
+          pre: true,
+          bands: [80, 250, 650, 1400, 3200, 7000].map((freqHz) => ({
+            type: 'bell',
+            freqHz,
+            gainDb: 0,
+            q: 1,
+          })),
+        },
+      },
+    ],
   } as unknown as AudioState);
   try {
     show();
@@ -246,8 +256,11 @@ it('shows one EQ graph when all native block controls are open on a wide screen'
         name: /^Amp TONE3000 · Model 0 dB$/i,
       }),
     );
-    await screen.findByText('EQ controls');
-    expect(screen.getAllByTestId('eq-graph')).toHaveLength(1);
+    const eq = await screen.findByRole('region', { name: 'Block EQ' });
+    expect(within(eq).getByRole('button', { name: 'Reset EQ' })).toBeVisible();
+    expect(
+      document.querySelectorAll('[data-slot="native-eq-graph"]'),
+    ).toHaveLength(1);
     expect(
       document.querySelector(
         '[data-slot="block-panel-all"] [data-slot="visual-control"]',
@@ -401,10 +414,9 @@ it('requires explicit discard and starts saved bytes using the stop reply cursor
     .mockResolvedValueOnce(stopped)
     .mockResolvedValueOnce({ ...opening, modified: false, revision: 12 });
   show();
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Preset actions' }),
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Reload saved' }));
+  const bar = await screen.findByRole('toolbar', { name: 'Chain tools' });
+  fireEvent.click(within(bar).getByRole('button', { name: 'Changes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discard all changes…' }));
   expect(playbackCommand).not.toHaveBeenCalled();
   fireEvent.click(
     screen.getByRole('button', { name: 'Discard edits and reload' }),
@@ -419,10 +431,9 @@ it('requires explicit discard and starts saved bytes using the stop reply cursor
 it('never starts or retries after a failed stop', async () => {
   vi.mocked(playbackCommand).mockRejectedValue(new Error('Session changed'));
   show();
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Preset actions' }),
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Reload saved' }));
+  const bar = await screen.findByRole('toolbar', { name: 'Chain tools' });
+  fireEvent.click(within(bar).getByRole('button', { name: 'Changes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discard all changes…' }));
   fireEvent.click(
     screen.getByRole('button', { name: 'Discard edits and reload' }),
   );

@@ -1717,7 +1717,7 @@ export function LiveRig({
             size="sm"
             aria-label="Preset actions"
             aria-haspopup="dialog"
-            title="MIDI, Revert, Match level and appearance"
+            title="MIDI, Match level and appearance"
             disabled={disabled || !!draft || !!picker}
             onClick={() => setActionsOpen(true)}
           >
@@ -1826,6 +1826,11 @@ export function LiveRig({
             onUndo: () => void author({ kind: 'undo' }),
             onRedo: () => void author({ kind: 'redo' }),
           }}
+          onDiscard={
+            state.modified && state.configured && !state.configured.draft
+              ? () => setRestoreOpening(state)
+              : undefined
+          }
           onSave={() => {
             if (
               state.experimental &&
@@ -1934,27 +1939,6 @@ export function LiveRig({
                       MIDI assignments…
                       <Caption as="span">
                         Assign this preset&apos;s switches and controls
-                      </Caption>
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      aria-label="Reload saved"
-                      disabled={
-                        disabled ||
-                        !!draft ||
-                        !state.modified ||
-                        !state.configured ||
-                        state.configured.draft
-                      }
-                      onClick={() => {
-                        setActionsOpen(false);
-                        setRestoreOpening(state);
-                      }}
-                    >
-                      Revert to saved…
-                      <Caption as="span">
-                        Discards edits since the last save
                       </Caption>
                     </Button>
                     <Button
@@ -2095,7 +2079,8 @@ export function LiveRig({
                   {(state.session !== restoreOpening.session ||
                     state.revision !== restoreOpening.revision) && (
                     <p role="status">
-                      The rig changed. Close and reopen Reload saved.
+                      The rig changed. Reopen Discard to review the current
+                      version.
                     </p>
                   )}
                 </AdjustmentDialog>

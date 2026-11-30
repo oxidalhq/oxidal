@@ -6644,11 +6644,10 @@ for (const finish of ['Save a copy', 'Discard changes'] as const)
           },
         });
       });
-      await (await rigButton(page, 'More preset actions')).click();
-      await page
-        .getByRole('dialog', { name: 'Preset actions' })
-        .getByRole('button', { name: /^Discard changes/ })
-        .click();
+      const bar = rig.getByRole('toolbar', { name: 'Chain tools' });
+      await bar.getByRole('button', { name: 'Hide panel' }).click();
+      await bar.getByRole('button', { name: 'Changes' }).click();
+      await page.getByRole('button', { name: 'Discard all changes…' }).click();
       const confirm = page.getByRole('dialog', { name: 'Discard changes?' });
       await expect(confirm).toBeVisible();
       await confirm

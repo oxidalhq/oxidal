@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { useRigChangeTools } from './RigChanges';
 import { RigHeader } from './RigHeader';
 import type { RigViewProps } from './useMixedRigSession';
 
@@ -61,33 +62,36 @@ function props(
   return { view, stepHistory, setStepping };
 }
 
-it('shows Undo and Redo, enabled only when there is a step to take', () => {
+function ChangesList(view: RigViewProps) {
+  return useRigChangeTools(view).list;
+}
+
+it('keeps Undo and Redo in the slimbar list', () => {
   const { view, stepHistory } = props({ undo: 'r1' });
-  const header = render(<RigHeader {...view} />);
-  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'More preset actions' }));
-  expect(view.rig.setActionsOpen).toHaveBeenCalledWith(true);
-  header.rerender(
-    <RigHeader {...view} rig={{ ...view.rig, actionsOpen: true }} />,
-  );
-  const undo = screen.getByRole('button', { name: 'Undo' });
-  const redo = screen.getByRole('button', { name: 'Redo' });
+  render(<ChangesList {...view} />);
+  const undo = screen.getByRole('button', { name: 'Undo edit' });
+  const redo = screen.getByRole('button', { name: 'Redo edit' });
   expect(undo).toBeEnabled();
   expect(redo).toBeDisabled();
   fireEvent.click(undo);
   expect(stepHistory).toHaveBeenCalledWith(-1);
 });
 
+it('keeps current preset edit actions out of the capsule menu', () => {
+  const { view } = props({ undo: 'r1' });
+  render(<RigHeader {...view} rig={{ ...view.rig, actionsOpen: true }} />);
+  const menu = within(screen.getByRole('dialog', { name: 'Preset actions' }));
+  expect(menu.queryByRole('button', { name: /Undo|Redo|Discard/ })).toBeNull();
+});
+
 it('waits for scene updates to be saved or discarded first', () => {
   const { view } = props({ undo: 'r1', redo: 'r3', drafts: 1 });
-  render(<RigHeader {...view} rig={{ ...view.rig, actionsOpen: true }} />);
-  const undo = screen.getByRole('button', { name: 'Undo' });
-  expect(undo).toBeDisabled();
-  expect(undo).toHaveAttribute(
-    'title',
-    'Save or discard your scene updates first',
-  );
-  expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled();
+  render(<ChangesList {...view} />);
+  expect(screen.getByRole('button', { name: 'Undo edit' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Redo edit' })).toBeDisabled();
+  expect(
+    screen.getByText('Save or discard your scene updates first.'),
+  ).toBeVisible();
 });
 
 it('steps with Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z, but not while typing', () => {
@@ -135,7 +139,11 @@ it('invalidates a reviewed discard when another viewer edits the same preset', (
   const { view } = props();
   const command = vi.fn();
   const updated = (revision: number): RigViewProps => ({
-    rig: { ...view.rig, actionsOpen: true, setActionsOpen: vi.fn(), command },
+    rig: {
+      ...view.rig,
+      command,
+      discardOpening: { ...view.vm.state, session: 'server', revision: 2 },
+    },
     vm: {
       ...view.vm,
       changed: true,
@@ -143,7 +151,6 @@ it('invalidates a reviewed discard when another viewer edits the same preset', (
     },
   });
   const header = render(<RigHeader {...updated(2)} />);
-  fireEvent.click(screen.getByRole('button', { name: /Discard live edits/ }));
   const reload = screen.getByRole('button', {
     name: 'Discard edits and reload',
   });

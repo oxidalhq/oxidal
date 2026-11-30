@@ -5,9 +5,11 @@ import { Button } from '../components/ui/button';
 export function RigEditHistory({
   undo,
   redo,
+  disabled,
 }: {
   undo?: () => void;
   redo?: () => void;
+  disabled?: boolean;
 }) {
   if (!undo && !redo) return null;
   return (
@@ -17,7 +19,7 @@ export function RigEditHistory({
         size="icon-sm"
         aria-label="Undo edit"
         title="Undo the last change (⌘Z or Ctrl+Z)"
-        disabled={!undo}
+        disabled={disabled || !undo}
         onClick={undo}
       >
         <ArrowCounterClockwise aria-hidden="true" />
@@ -27,7 +29,7 @@ export function RigEditHistory({
         size="icon-sm"
         aria-label="Redo edit"
         title="Redo the change you undid (⇧⌘Z or Ctrl+Shift+Z)"
-        disabled={!redo}
+        disabled={disabled || !redo}
         onClick={redo}
       >
         <ArrowClockwise aria-hidden="true" />

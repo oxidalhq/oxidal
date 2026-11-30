@@ -161,6 +161,7 @@ export function RigWorkspace({
         matching
           ? {
               count: changes.count,
+              showChanges: changes.showChanges,
               list: changes.list,
               compare: changes.compare,
               onCompare: changes.onCompare,

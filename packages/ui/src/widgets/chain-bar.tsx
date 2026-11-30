@@ -59,9 +59,11 @@ export const CHAIN_BAR_FULL_FROM = 1100;
 
 /** Changes since the preset was saved, and the tools that go with them. */
 export type ChainBarEdits = {
-  /** How many changes since saving; 0 hides the count, compare and scope. */
+  /** How many individual changes can be listed and compared. */
   count: number;
-  /** The change list, opened from the count. */
+  /** Open the list for edits or history without a per-control count. */
+  showChanges?: boolean;
+  /** The list and its actions, opened from the bar. */
   list: ReactNode;
   compare: 'edited' | 'saved';
   onCompare: (value: 'edited' | 'saved') => void;
@@ -166,6 +168,10 @@ export function ChainBar({
   // A phone with a preset at the start keeps only the preset, the count, Save and Hide.
   const leadOnly = compact && !!lead;
   const changed = !!edits && edits.count > 0;
+  const changeLabel = changed
+    ? `${edits.count} ${edits.count === 1 ? 'change' : 'changes'}`
+    : 'Changes';
+
   const tree = chainView === 'tree';
   // The tree pans and zooms like the map; only the list stands still.
   const mapOff = canvas.list && !tree;
@@ -429,7 +435,7 @@ export function ChainBar({
       </div>
 
       {named && !compact && name}
-      {changed && edits && (
+      {edits && (changed || edits.showChanges) && (
         <>
           {(!compact || named) && rule}
           <Popover>
@@ -437,20 +443,22 @@ export function ChainBar({
               <Button
                 variant="ghost"
                 size="xs"
-                aria-label={`${edits.count} ${edits.count === 1 ? 'change' : 'changes'}`}
+                aria-label={changeLabel}
                 title="What changed since saving"
                 className={cn('px-2', narrowTarget)}
               >
                 <ClockCounterClockwise />
-                {edits.count}
-                {!compact && (edits.count === 1 ? ' change' : ' changes')}
+                {compact ? (changed ? edits.count : null) : changeLabel}
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-96 max-w-[calc(100vw-2rem)]">
+            <PopoverContent
+              aria-label="Preset changes"
+              className="w-96 max-w-[calc(100vw-2rem)]"
+            >
               {edits.list}
             </PopoverContent>
           </Popover>
-          {!compact && !trim && (
+          {changed && !compact && !trim && (
             <>
               <CompareToggle
                 size="xs"

@@ -25,9 +25,10 @@ attention (Simple) or the light and its word at rest (Detailed). On a phone the
 opened capsule's extras sit in a small tray under it.
 
 On the Rig the chain bar sits under the chain: Map or Tree, the map's zoom,
-fit, centre, list and Follow, **+ Add** after the selected block, the changes
-since saving (each with its own Undo) and **Edited / Saved**, **Save**, how the
-audio stream runs, and **Hide** for the panel. Drag its grip to give the chain
+fit, centre, list and Follow, **+ Add** after the selected block, **Changes**
+and **Edited / Saved**, **Save**, how the audio stream runs, and **Hide** for
+the panel. **Changes** opens the current preset's edit history and discard
+action on a phone and while the panel is hidden. Drag its grip to give the chain
 more or less room; the height and Hide are kept in this browser. **Save a
 copy…** is in **More**. The edge lanes beside the chain show the input and
 output meters, the guitar (under IN), the output level with Mono and boost
@@ -94,17 +95,19 @@ From **Library → New preset**, combine saved native tones with supported
 installed LV2 effects. Compatible saved tones can be split into linked amp and
 cab stages, with effects between them. See [mixed rig setup and limits](mixed-engine.md#separate-ampcab-authoring).
 
-In Rig, **Undo** and **Redo** work from the header and **More**. Use Cmd/Ctrl+Z,
+Open **Changes** on the mixed Rig's chain bar to undo an individual control
+edit or step through available **Undo** and **Redo** history. Use Cmd/Ctrl+Z,
 Shift+Cmd/Ctrl+Z or Ctrl+Y while the Rig has focus. For a TONE3000 chain, they
 step through confirmed edits in its running engine. That history follows the
 first edit into the unsaved Oxidal preset. Chain routing steps replay the
 earlier or later revision and ask before discarding live adjustments. MIDI
 assignments removed with a block stay removed when you undo.
-Editing a preset that is not yours (an Oxidal sound or a TONE3000 chain) plays
-each change at once as an unsaved working copy. Use **Save** in the chain bar
-to name it and keep it in Mine. **More → Discard changes** plays the original
-again. Adding, moving and splitting
-blocks keeps confirmed controls and the active scene. Mixed audio restarts
+Live control edits to an Oxidal sound play immediately and keep the saved
+values available for Undo. Editing the routing or turning a TONE3000 chain
+into an Oxidal preset creates an unsaved working copy. Use **Save** in the
+chain bar to name it and keep it in Mine, or **Changes → Discard all changes…**
+to play the saved preset again. Adding, moving and splitting blocks keeps
+confirmed controls and the active scene. Mixed audio restarts
 briefly while the chain stays on screen. **Remove** asks before deleting a
 block and its settings.
 

@@ -2,6 +2,7 @@ import { ClockCounterClockwise } from '@phosphor-icons/react';
 import { type ReactNode, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
+import { RigEditHistory } from '@oxidal/design-system/patterns/rig-edit-history';
 
 import { rigBusy } from './mixedRigViewModel';
 import type { RigViewProps } from './useMixedRigSession';
@@ -17,6 +18,7 @@ const MESSAGES = {
 export type RigChangeTools = {
   /** How many changes are listed; 0 when nothing differs. */
   count: number;
+  showChanges: boolean;
   /** The list, each line with its own Undo. */
   list: ReactNode;
   compare: 'edited' | 'saved';
@@ -56,6 +58,9 @@ export function useRigChangeTools({ rig, vm }: RigViewProps): RigChangeTools {
     setKept(changes ? { scope, changes } : null);
 
   const shown = held ?? live;
+  const unsaved = vm.changed || !!rig.copyOnEdit || shown.length > 0;
+  const history = rig.canUndo || rig.canRedo;
+  const historyReady = !waiting && rig.connected && !vm.draftCount;
   const viewing = held ? 'saved' : 'edited';
 
   const apply = async (
@@ -82,55 +87,81 @@ export function useRigChangeTools({ rig, vm }: RigViewProps): RigChangeTools {
 
   return {
     count: shown.length,
+    showChanges: unsaved || history,
     compare: viewing,
     onCompare: compare,
     compareDisabled: waiting,
     hearingSaved: !!held,
     list: (
       <div className="grid gap-2">
-        <p className="m-0 text-sm font-semibold">Changes since saved</p>
-        <ul aria-label="Changes list" className="m-0 grid list-none gap-0 p-0">
-          {shown.map((change) => (
-            <li
-              key={change.key}
-              className="grid min-h-10 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border py-1 last:border-b-0"
-            >
-              <ClockCounterClockwise
-                className="size-4 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <span className="min-w-0 font-mono text-xs break-words tabular-nums">
-                {change.text}
-              </span>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={waiting || !!held}
-                aria-label={`Undo: ${change.text}`}
-                onClick={() => void apply([change], 'saved', () => {})}
+        <p className="m-0 text-sm font-semibold">
+          {unsaved ? 'Changes since saved' : 'Edit history'}
+        </p>
+        {unsaved && !shown.length && (
+          <p className="m-0 text-sm text-muted-foreground">
+            Unsaved preset edits
+          </p>
+        )}
+        {shown.length > 0 && (
+          <ul
+            aria-label="Changes list"
+            className="m-0 grid list-none gap-0 p-0"
+          >
+            {shown.map((change) => (
+              <li
+                key={change.key}
+                className="grid min-h-10 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border py-1 last:border-b-0"
               >
-                Undo
-              </Button>
-            </li>
-          ))}
-        </ul>
-        <Button
-          variant="outline"
-          size="sm"
-          className="justify-self-end"
-          disabled={
-            waiting ||
-            !!vm.draftCount ||
-            !!vm.state.save?.running ||
-            !!control?.scene_transitioning
-          }
-          onClick={() => {
-            if (held && !vm.changed && !rig.copyOnEdit) setHeld(null);
-            else rig.setDiscardOpening(vm.state);
-          }}
-        >
-          Discard all changes…
-        </Button>
+                <ClockCounterClockwise
+                  className="size-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 font-mono text-xs break-words tabular-nums">
+                  {change.text}
+                </span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={waiting || !!held}
+                  aria-label={`Undo: ${change.text}`}
+                  onClick={() => void apply([change], 'saved', () => {})}
+                >
+                  Undo
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <RigEditHistory
+            undo={rig.canUndo ? () => void rig.stepHistory(-1) : undefined}
+            redo={rig.canRedo ? () => void rig.stepHistory(1) : undefined}
+            disabled={!historyReady}
+          />
+          {history && vm.draftCount > 0 && (
+            <span className="text-xs text-muted-foreground">
+              Save or discard your scene updates first.
+            </span>
+          )}
+          {unsaved && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={
+                waiting ||
+                !!vm.draftCount ||
+                !!vm.state.save?.running ||
+                !!control?.scene_transitioning
+              }
+              onClick={() => {
+                if (held && !vm.changed && !rig.copyOnEdit) setHeld(null);
+                else rig.setDiscardOpening(vm.state);
+              }}
+            >
+              Discard all changes…
+            </Button>
+          )}
+        </div>
       </div>
     ),
   };

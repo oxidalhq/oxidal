@@ -133,9 +133,12 @@ export const RigEditHistory: StoryObj = {
     mix.focus();
     await userEvent.keyboard('{ArrowLeft}');
     await expect(mix).toHaveAttribute('aria-valuenow', '99');
-    await userEvent.click(canvas.getByRole('button', { name: 'Undo edit' }));
+    const bar = within(canvas.getByRole('toolbar', { name: 'Chain tools' }));
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(bar.getByRole('button', { name: '1 change' }));
+    await userEvent.click(page.getByRole('button', { name: 'Undo edit' }));
     await expect(mix).toHaveAttribute('aria-valuenow', '100');
-    await userEvent.click(canvas.getByRole('button', { name: 'Redo edit' }));
+    await userEvent.click(page.getByRole('button', { name: 'Redo edit' }));
     await expect(mix).toHaveAttribute('aria-valuenow', '99');
   },
 };

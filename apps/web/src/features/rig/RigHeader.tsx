@@ -1,10 +1,4 @@
-import {
-  ArrowClockwise,
-  ArrowCounterClockwise,
-  ArrowsClockwise,
-  FloppyDisk,
-  Play,
-} from '@phosphor-icons/react';
+import { ArrowsClockwise, FloppyDisk, Play } from '@phosphor-icons/react';
 import { useContext, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -13,7 +7,6 @@ import { ActionRow } from '@oxidal/design-system/components/form-layout';
 import { Caption } from '@oxidal/design-system/components/text';
 import { useMedia } from '@oxidal/design-system/lib/use-media';
 import { BarSlotContext } from '@oxidal/design-system/patterns/dock-context';
-import { RigEditHistory } from '@oxidal/design-system/patterns/rig-edit-history';
 import { RigHeading } from '@oxidal/design-system/patterns/rig-heading';
 import { PerformButton } from '@oxidal/design-system/patterns/rig-top-bar';
 
@@ -33,8 +26,7 @@ import { RigPresetPanel } from './RigPresetPanel';
 import type { RigViewProps } from './useMixedRigSession';
 
 /**
- * Rig header: preset selector, Perform, Undo and Redo, Tuner, preset actions,
- * audio stop/resume and the switching and discard prompts.
+ * Rig header: preset selector, Perform, Tuner, preset actions and switching prompts.
  * Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z step through this session's edits, except
  * while typing in a text field.
  * @see docs/interface.md
@@ -63,10 +55,6 @@ export function RigHeader({ rig, vm }: RigViewProps) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-  const historyTitle = (action: 'Undo' | 'Redo', keys: string) =>
-    drafts
-      ? 'Save or discard your scene updates first'
-      : `${action} ${action === 'Undo' ? 'the last change' : 'the change you undid'} (${keys})`;
   const {
     actionsOpen,
     busy,
@@ -157,10 +145,6 @@ export function RigHeader({ rig, vm }: RigViewProps) {
       >
         {/* With the floating capsule, Mute is in the capsule and Protect in its ☰ menu. */}
         {!inCapsule && <StageControls connected={connected} compact grouped />}
-        <RigEditHistory
-          undo={canUndo ? () => void stepHistory(-1) : undefined}
-          redo={canRedo ? () => void stepHistory(1) : undefined}
-        />
         {/* Save is on the chain bar; Save a copy stays in More. */}
         {!inCapsule && performButton}
         <div role="group" aria-label="Rig tools" className="flex items-center">
@@ -219,57 +203,6 @@ export function RigHeader({ rig, vm }: RigViewProps) {
                   disabled={waiting}
                   changed={!!changed}
                 />
-                <Button
-                  variant="ghost"
-                  aria-label="Undo"
-                  aria-keyshortcuts="Control+Z Meta+Z"
-                  title={historyTitle('Undo', '⌘Z or Ctrl+Z')}
-                  disabled={!canUndo}
-                  onClick={() => {
-                    setActionsOpen(false);
-                    void stepHistory(-1);
-                  }}
-                >
-                  <ArrowCounterClockwise aria-hidden="true" />
-                  Undo
-                </Button>
-                <Button
-                  variant="ghost"
-                  aria-label="Redo"
-                  aria-keyshortcuts="Shift+Control+Z Shift+Meta+Z Control+Y"
-                  title={historyTitle('Redo', '⇧⌘Z or Ctrl+Shift+Z')}
-                  disabled={!canRedo}
-                  onClick={() => {
-                    setActionsOpen(false);
-                    void stepHistory(1);
-                  }}
-                >
-                  <ArrowClockwise aria-hidden="true" />
-                  Redo
-                </Button>
-                <Button
-                  variant="ghost"
-                  type="button"
-                  disabled={
-                    (!changed && !copyOnEdit) ||
-                    disabled ||
-                    waiting ||
-                    !!draftCount ||
-                    !!state.save?.running ||
-                    !!state.control?.scene_transitioning
-                  }
-                  onClick={() => {
-                    setActionsOpen(false);
-                    setDiscardOpening(state);
-                  }}
-                >
-                  <span className="grid gap-0.5">
-                    {copyOnEdit ? 'Discard changes…' : 'Discard live edits…'}
-                    <Caption as="span" className="font-normal">
-                      Reload this saved preset version
-                    </Caption>
-                  </span>
-                </Button>
                 {state.device_owned && (
                   <Button
                     variant="ghost"
@@ -366,7 +299,7 @@ export function RigHeader({ rig, vm }: RigViewProps) {
       {copyOnEdit && (
         <span className="sr-only" role="status">
           Unsaved changes to {copyOnEdit.sourceName}. Use Save to keep a copy in
-          Mine, or More to discard changes.
+          Mine, or Changes on the chain bar to discard it.
         </span>
       )}
       {unsaved && (
