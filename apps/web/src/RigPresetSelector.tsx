@@ -799,8 +799,7 @@ export function RigPresetSelector({
             </p>
           )}
           <Caption>
-            Oxidal and TONE3000 presets open as they are; editing one saves a
-            copy to your set list.
+            Editing starts an unsaved Oxidal preset. Save to keep your changes.
           </Caption>
         </AdjustmentDialog>
       )}

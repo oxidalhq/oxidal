@@ -111,7 +111,7 @@ export function EvenOutDemo() {
   return (
     <EvenOutPanel
       sounds={LOUDNESS.map(([name, lufs, offset]) => ({
-        key: name,
+        key: name.replace(' · ', '#'),
         name,
         lufs,
         offset_db: m.done ? offset : 0,

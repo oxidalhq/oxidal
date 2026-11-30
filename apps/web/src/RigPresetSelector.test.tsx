@@ -109,7 +109,9 @@ it('selects original and owned identities without optimistically changing the so
   expect(
     screen.getByRole('button', { name: /^Amp A\s*Playing · NAM chain$/ }),
   ).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByText(/editing one saves a copy/)).toBeInTheDocument();
+  expect(
+    screen.getByText(/Editing starts an unsaved Oxidal preset/),
+  ).toBeInTheDocument();
   await userEvent.click(screen.getByRole('tab', { name: /Mine/ }));
   fireEvent.click(screen.getByRole('button', { name: /^My A\s*NAM chain$/ }));
   expect(select).toHaveBeenCalledWith(tone('a', true));

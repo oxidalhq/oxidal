@@ -64,12 +64,15 @@ export function EvenOutPanel({
     ? Math.max(...levels) - Math.min(...levels)
     : null;
   const target_lufs = target;
+  const presetCount = new Set(sounds.map(({ key }) => key.split('#', 1)[0]))
+    .size;
+  const measured = `${sounds.length} ${sounds.length === 1 ? 'measurement' : 'measurements'} across ${presetCount} ${presetCount === 1 ? 'preset' : 'presets'}`;
   const summary =
     target_lufs == null
-      ? 'Not evened out yet: each preset plays at its own level.'
+      ? 'Not evened out yet. Each preset plays at its own level.'
       : pending
-        ? `${sounds.length} measured at ${target_lufs.toFixed(1)} LUFS; ${pending} new or changed ${pending === 1 ? 'sound needs' : 'sounds need'} Even Out.`
-        : `${sounds.length} presets and scenes evened out to ${target_lufs.toFixed(1)} LUFS.`;
+        ? `${measured} at ${target_lufs.toFixed(1)} LUFS. ${pending} new or changed ${pending === 1 ? 'sound needs' : 'sounds need'} Even Out.`
+        : `${measured} at ${target_lufs.toFixed(1)} LUFS.`;
   return (
     <section
       className="grid gap-3 rounded-lg border border-border bg-card p-4"

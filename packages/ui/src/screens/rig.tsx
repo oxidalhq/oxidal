@@ -8,6 +8,7 @@ import {
   DialogContent,
   DialogHeader,
 } from '../components/ui/dialog';
+import { Caption } from '../components/ui/text';
 import { blocksOf } from '../lib/route';
 import { useRemembered } from '../lib/use-remembered';
 import { EFFECTS } from '../patterns/block-chooser.data';
@@ -157,6 +158,9 @@ export function Rig({
           {!CHOOSER_PRESETS.some((name) =>
             name.toLowerCase().includes(query.toLowerCase().trim()),
           ) && <p>No matching presets.</p>}
+          <Caption>
+            Editing starts an unsaved Oxidal preset. Save to keep your changes.
+          </Caption>
         </DialogBody>
       </DialogContent>
     </Dialog>
