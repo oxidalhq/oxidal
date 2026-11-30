@@ -73,7 +73,17 @@ vi.mock('./LiveEq', () => ({
 vi.mock('./AssetArtwork', () => ({
   ArtworkDeck: () => <span>Artwork preview</span>,
 }));
-vi.mock('./ModelPicker', () => ({ ModelPicker: () => null }));
+vi.mock('./ModelPicker', () => ({
+  ModelPicker: ({
+    onAudition,
+  }: {
+    onAudition: (asset: string) => Promise<void>;
+  }) => (
+    <button onClick={() => void onAudition('chosen-model')}>
+      Choose model
+    </button>
+  ),
+}));
 vi.mock('./AdjustmentDialog', () => ({
   AdjustmentDialog: ({
     title,
@@ -201,6 +211,91 @@ it('shows one EQ graph when all native block controls are open on a wide screen'
   } finally {
     vi.unstubAllGlobals();
   }
+});
+it('shows one insertion control per gap and does not edit when the chooser is opened or cancelled', async () => {
+  vi.mocked(playbackState).mockResolvedValue({
+    ...opening,
+    configured: {
+      ...opening.configured!,
+      stream: { ...opening.configured!.stream, input: { sample_rate: 48000 } },
+    },
+    slots: [{ target: 'free', position: { lane: 0, index: 1 } }],
+    authoring: {
+      can_undo: true,
+      can_redo: false,
+      layout: {
+        stereo: false,
+        left: [
+          { id: 'amp', insert: false },
+          { id: 'free', insert: true },
+        ],
+        right: [],
+      },
+    },
+  } as unknown as AudioState);
+  show();
+  const chain = await screen.findByRole('group', {
+    name: 'Sounding tone blocks',
+  });
+  expect(
+    within(chain).getAllByRole('button', { name: /^Add or split at/ }),
+  ).toHaveLength(2);
+  fireEvent.click(
+    within(chain).getByRole('button', { name: 'Add or split at position 1' }),
+  );
+  expect(await screen.findByRole('button', { name: 'Add NAM' })).toBeVisible();
+  expect(playbackCommand).not.toHaveBeenCalled();
+  fireEvent.keyDown(document, { key: 'Escape' });
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Add NAM' })).toBeNull(),
+  );
+  expect(playbackCommand).not.toHaveBeenCalled();
+});
+it('places the available slot at the selected gap when a model is chosen', async () => {
+  const starting = {
+    ...opening,
+    configured: {
+      ...opening.configured!,
+      stream: { ...opening.configured!.stream, input: { sample_rate: 48000 } },
+    },
+    slots: [{ target: 'free', position: { lane: 0, index: 1 } }],
+    authoring: {
+      can_undo: true,
+      can_redo: false,
+      layout: {
+        stereo: false,
+        left: [
+          { id: 'amp', insert: false },
+          { id: 'free', insert: true },
+        ],
+        right: [],
+      },
+    },
+  } as unknown as AudioState;
+  const reordered = { ...starting, revision: 11 };
+  vi.mocked(playbackState).mockResolvedValue(starting);
+  vi.mocked(playbackCommand)
+    .mockResolvedValueOnce(reordered)
+    .mockResolvedValueOnce({ ...reordered, revision: 12 });
+  show();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Add or split at position 1' }),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Add NAM' }));
+  expect(playbackCommand).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Choose model' }));
+  await waitFor(() => expect(playbackCommand).toHaveBeenCalledTimes(2));
+  expect(playbackCommand).toHaveBeenNthCalledWith(1, starting, {
+    kind: 'authoring',
+    action: {
+      kind: 'edit',
+      edit: { kind: 'reorder', lane: 'left', block_ids: ['free', 'amp'] },
+    },
+  });
+  expect(playbackCommand).toHaveBeenNthCalledWith(2, reordered, {
+    kind: 'replace_model',
+    assignment: { target: 'free', asset: 'chosen-model' },
+  });
 });
 it('requires explicit discard and starts saved bytes using the stop reply cursor, preserving devices and MIDI', async () => {
   const stopped = { ...opening, phase: 'stopped', revision: 11 } as AudioState;

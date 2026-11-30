@@ -169,6 +169,7 @@ export function LiveRig({
     request?: number;
     insert?: boolean;
     format?: 'nam' | 'ir';
+    reorder?: { lane: 'left' | 'right'; block_ids: string[] };
   } | null>(null);
   const [insertion, setInsertion] = useState<{
     opening: AudioState;
@@ -183,6 +184,10 @@ export function LiveRig({
   const [adding, setAdding] = useState(false);
   // An empty slot the player tapped, and a preset with effects being made.
   const [slot, setSlot] = useState<string | null>(null);
+  const [slotReorder, setSlotReorder] = useState<{
+    lane: 'left' | 'right';
+    block_ids: string[];
+  } | null>(null);
   const [making, setMaking] = useState(false);
   const [matching, setMatching] = useState<AudioState | null>(null);
   const [selection, setSelection] = useWorkspaceState('native-selection', {
@@ -1090,6 +1095,7 @@ export function LiveRig({
     target: string,
     asset: string,
     request?: number,
+    reorder?: { lane: 'left' | 'right'; block_ids: string[] },
   ) {
     if (sending.current || adjustment.current || eqEditing)
       throw new Error('Finish the active adjustment first.');
@@ -1097,8 +1103,15 @@ export function LiveRig({
     sending.current = true;
     setBusy(true);
     try {
-      const current = await playbackState();
+      let current = await playbackState();
       assertAuditionOwner(opening, current, request, current.model_change);
+      if (reorder) {
+        current = await playbackCommand(current, {
+          kind: 'authoring',
+          action: { kind: 'edit', edit: { kind: 'reorder', ...reorder } },
+        });
+        if (alive.current) setState(current);
+      }
       const next = await playbackCommand(current, {
         kind: 'replace_model',
         assignment: { target, asset },
@@ -1234,11 +1247,12 @@ export function LiveRig({
       setError('A block moves within its own chain, left or right.');
       return;
     }
-    // The drawn lane shows a run of free positions as one.
+    // Free positions are represented by the line insertion controls.
     const drawn = (chainLanes.find((l) => l.id === lane)?.blocks ?? [])
-      .filter((b, i, all) => !(b.empty && all[i - 1]?.empty))
+      .filter((b) => !b.empty)
       .map((b) => b.id);
     const before = drawn[at.index];
+    if (before === id) return;
     const rest = ids.filter((x) => x !== id);
     const found = before && before !== id ? rest.indexOf(before) : -1;
     const place = found < 0 ? rest.length : found;
@@ -1259,10 +1273,10 @@ export function LiveRig({
   const laneOf = (at: RouteAt): 'left' | 'right' =>
     at.split && at.path === 1 ? 'right' : 'left';
   /**
-   * + on a line: one of the chain's free positions moves to this place (a
-   * reorder; the chain keeps all its positions), then its chooser opens.
+   * + on a line: choose a free position, but move it only when a model is
+   * actually selected. Opening or cancelling the chooser changes nothing.
    */
-  async function addAt(at: RouteAt) {
+  function addAt(at: RouteAt) {
     const layout = state?.authoring?.layout;
     if (!layout) return;
     const lane = laneOf(at);
@@ -1270,18 +1284,16 @@ export function LiveRig({
     if (!free) return;
     const ids = layout[lane].map((b) => b.id);
     const drawn = (chainLanes.find((l) => l.id === lane)?.blocks ?? [])
-      .filter((b, i, all) => !(b.empty && all[i - 1]?.empty))
+      .filter((b) => !b.empty)
       .map((b) => b.id);
     const before = drawn[at.index];
     const rest = ids.filter((x) => x !== free);
     const found = before && before !== free ? rest.indexOf(before) : -1;
     const place = found < 0 ? rest.length : found;
     const order = [...rest.slice(0, place), free, ...rest.slice(place)];
-    if (order.join() !== ids.join())
-      await author({
-        kind: 'edit',
-        edit: { kind: 'reorder', lane, block_ids: order },
-      });
+    setSlotReorder(
+      order.join() === ids.join() ? null : { lane, block_ids: order },
+    );
     setSlot(free);
   }
   const blockActions = selectedBlock && orderedBlocks.length > 1 && (
@@ -1691,11 +1703,21 @@ export function LiveRig({
           share the screen's height and the panel scrolls on its own. */}
       <div className="flex h-[calc(100dvh-4rem-var(--safe-top)-var(--app-bottom-height,0px)-var(--spacing-page))] min-h-[30rem]">
         <NativeChainWorkspace
-          lanes={chainLanes}
+          lanes={chainLanes.map((lane) => ({
+            ...lane,
+            // An entirely empty stereo lane needs its slot tile: unlike a
+            // serial gap, an empty path uses a different canvas action.
+            blocks: lane.blocks.some((block) => !block.empty)
+              ? lane.blocks.filter((block) => !block.empty)
+              : lane.blocks.slice(0, 1),
+          }))}
           running={state.phase === 'running'}
           selected={selectedBlock ?? undefined}
           onSelect={selectNativeBlock}
-          onSlot={(id) => setSlot(id)}
+          onSlot={(id) => {
+            setSlotReorder(null);
+            setSlot(id);
+          }}
           onMove={
             state.authoring?.layout && !draft && !making
               ? moveBlockTo
@@ -2012,6 +2034,7 @@ export function LiveRig({
                   newPreset
                   onCancel={() => {
                     setSlot(null);
+                    setSlotReorder(null);
                     setAdding(false);
                   }}
                   onModel={(format) => {
@@ -2031,8 +2054,10 @@ export function LiveRig({
                       opening: state,
                       insert: true,
                       format,
+                      reorder: slotReorder ?? undefined,
                     });
                     setSlot(null);
+                    setSlotReorder(null);
                   }}
                   onEffect={(plugin, placement) =>
                     void addEffect(plugin, placement)
@@ -2113,11 +2138,13 @@ export function LiveRig({
                       picker.target,
                       asset,
                       picker.request,
+                      picker.reorder,
                     );
                     if (alive.current)
                       setPicker({
                         ...picker,
                         request: next.model_change?.request,
+                        reorder: undefined,
                       });
                   }}
                 />

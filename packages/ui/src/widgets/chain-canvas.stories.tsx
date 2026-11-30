@@ -116,9 +116,8 @@ export const ViewOnly: Story = {
 };
 
 /**
- * A TONE3000 block's free position: a small round + between blocks, as
- * Storybook draws every place to add. Never a card with a light, which would
- * read as a block called "Add".
+ * A TONE3000 chain with a free position: the connection + chooses where to
+ * insert it. The free position is not drawn as a second + tile.
  */
 export const FreeSlot: Story = {
   render: function Render() {
@@ -138,34 +137,28 @@ export const FreeSlot: Story = {
                 row: 0,
               },
               {
-                id: 'free',
-                kind: 'slot',
-                name: 'Add a block here',
-                col: 2,
-                row: 0,
-              },
-              {
                 id: 'verb',
                 kind: 'block',
                 glyph: 'reverb',
                 name: 'Hall reverb',
-                col: 3,
+                col: 2,
                 row: 0,
               },
-              { id: 'out', kind: 'cap', name: 'OUT', col: 4, row: 0 },
+              { id: 'out', kind: 'cap', name: 'OUT', col: 3, row: 0 },
             ],
             edges: [
               ['in', 'amp'],
-              ['amp', 'free'],
-              ['free', 'verb'],
+              ['amp', 'verb'],
               ['verb', 'out'],
             ],
           }}
           selected={null}
-          onSelect={setChosen}
+          onSelect={() => {}}
+          onPlus={([from, to]) => setChosen(`${from}:${to}`)}
+          plusLabel={([from, to]) => `Add between ${from} and ${to}`}
         />
         <p className="m-0 p-3 text-sm" role="status">
-          {chosen === 'free' ? 'Choosing a block for the free position…' : ''}
+          {chosen ? 'Choosing a block for the free position…' : ''}
         </p>
       </div>
     );
@@ -173,7 +166,7 @@ export const FreeSlot: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Add a block here' }),
+      canvas.getByRole('button', { name: 'Add between amp and verb' }),
     );
     await expect(canvas.getByRole('status')).toHaveTextContent(
       'Choosing a block for the free position',
