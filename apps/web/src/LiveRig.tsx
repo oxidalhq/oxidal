@@ -402,6 +402,12 @@ export function LiveRig({
   async function addEffect(plugin: Lv2Plugin, placement: Placement) {
     const configured = state?.configured;
     if (!configured || configured.draft) return;
+    if (state.modified) {
+      setError(
+        'Cannot add an effect while this preset has unsaved edits. Your current sound has not been changed.',
+      );
+      return;
+    }
     setSlot(null);
     setAdding(false);
     setMaking(true);

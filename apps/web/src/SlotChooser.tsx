@@ -361,11 +361,14 @@ export function SlotChooser({
                 The sound switches to the new preset with a short gap.{' '}
                 {presetName} stays as it is.
                 {modified
-                  ? ' Your unsaved edits are not carried over: save a copy first to keep them.'
+                  ? ' Adding an effect is unavailable while this preset has unsaved edits, because they cannot yet be carried over.'
                   : ''}
               </Caption>
               <div className="flex flex-wrap gap-2">
-                <Button onClick={() => onEffect(plugin, where)}>
+                <Button
+                  disabled={modified}
+                  onClick={() => onEffect(plugin, where)}
+                >
                   Make and play it
                 </Button>
                 <Button
@@ -387,7 +390,7 @@ export function SlotChooser({
                 setWhere(at);
                 setStep('confirm');
               }}
-              note={`Makes a new preset with ${plugin.name}. ${presetName} stays as it is.${modified ? ' Save your current edits first to keep them.' : ''}`}
+              note={`Makes a new preset with ${plugin.name}. ${presetName} stays as it is.${modified ? ' Adding an effect is unavailable while this preset has unsaved edits.' : ''}`}
             />
           )}
           {error && <p role="alert">{error}</p>}
