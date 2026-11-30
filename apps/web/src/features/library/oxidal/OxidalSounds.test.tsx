@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import {
+  calibration,
   changeEffectPack,
   downloadVoice,
   effectPacks,
@@ -48,6 +49,7 @@ vi.mock('../../../api', () => ({
   tone3000Tone: vi.fn(),
   tone3000Models: vi.fn(),
   downloadVoice: vi.fn(),
+  calibration: vi.fn(),
   modelDownloadProgress: vi.fn(),
   toneImage: (id: number) => `/api/v1/tone3000/tones/${id}/image`,
   effectPacks: vi.fn(),
@@ -178,7 +180,12 @@ beforeEach(() => {
   vi.mocked(publishRig).mockResolvedValue({
     revision: 'a'.repeat(64),
   } as never);
-  vi.mocked(playScenes).mockResolvedValue(undefined);
+  vi.mocked(playScenes).mockImplementation(async (revision) => {
+    vi.mocked(rigAudioState).mockResolvedValue({
+      phase: 'running',
+      configured: { revision, stream: { input: { period_frames: 128 } } },
+    } as never);
+  });
   window.location.hash = '#library/oxidal';
 });
 afterEach(() => {
@@ -246,11 +253,17 @@ it('Complete: a sound with everything installed is saved with its metadata on Pl
 });
 
 it('Get tones: lists the missing tone with its size, downloads, builds, then Play', async () => {
-  vi.mocked(downloadVoice).mockResolvedValue({
-    downloaded: true,
-    capture: { tone_id: 65578, model_id: 418470, source },
+  vi.mocked(downloadVoice).mockImplementation(async () => {
+    vi.mocked(voiceCaptures).mockResolvedValue({
+      captures: [{ tone_id: 65578, model_id: 418470, source }],
+    } as never);
+    return {
+      downloaded: true,
+      capture: { tone_id: 65578, model_id: 418470, source },
+    };
   });
-  const { user, card } = await openBrown();
+  const open = vi.fn();
+  const { user, card } = await openBrown(open);
   expect(card).toHaveAttribute('data-state', 'tone');
   await user.click(
     within(card).getByRole('button', { name: `Get tones: ${BROWN}` }),
@@ -274,8 +287,33 @@ it('Get tones: lists the missing tone with its size, downloads, builds, then Pla
     'Plexi test capture',
   );
   expect(publishRig).toHaveBeenCalledOnce();
+  vi.mocked(playScenes).mockImplementationOnce(async () => {
+    vi.mocked(rigAudioState).mockImplementation(
+      async (signal) =>
+        ({
+          configured: {
+            revision: 'previous',
+            stream: { input: { period_frames: 128 } },
+          },
+          phase: 'running',
+          error: signal ? 'Worker rejected candidate' : null,
+        }) as never,
+    );
+  });
   await user.click(within(dialog).getByRole('button', { name: 'Play' }));
-  await waitFor(() => expect(playScenes).toHaveBeenCalledWith('a'.repeat(64)));
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Worker rejected candidate',
+  );
+  expect(open).not.toHaveBeenCalled();
+  await user.click(within(dialog).getByRole('button', { name: 'Retry Play' }));
+  await waitFor(() => expect(open).toHaveBeenCalledOnce());
+  expect(
+    screen.queryByRole('dialog', { name: `Get tones for ${BROWN}` }),
+  ).toBeNull();
+  expect(playScenes).toHaveBeenCalledTimes(2);
+  expect(playScenes).toHaveBeenLastCalledWith('a'.repeat(64));
+  expect(publishRig).toHaveBeenCalledOnce();
+  expect(calibration).not.toHaveBeenCalled();
 });
 
 it('lets the player choose a specific model before building a sound', async () => {

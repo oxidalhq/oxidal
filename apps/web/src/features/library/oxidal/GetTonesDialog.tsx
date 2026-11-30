@@ -112,7 +112,8 @@ const formatOf = (role: FactoryRole): 'nam' | 'ir' =>
 type Phase =
   | { name: 'pick' }
   | { name: 'build' }
-  | { name: 'done'; revision: string }
+  | { name: 'done'; revision: string; error?: string }
+  | { name: 'starting'; revision: string }
   | { name: 'fail'; message: string }
   | { name: 'models'; role: FactoryRole; tone: number }
   | { name: 'alt'; role: FactoryRole };
@@ -315,11 +316,8 @@ export function GetTonesDialog({
     setPhase({ name: 'build' });
     try {
       const revision = await unit.build(item, [], chosen.current);
-      if (revision) {
-        setPhase({ name: 'done', revision });
-        // Other sounds that share these tones are complete now as well.
-        void unit.finishReady();
-      } else onClose();
+      if (revision) setPhase({ name: 'done', revision });
+      else onClose();
     } catch (cause) {
       setPhase({
         name: 'fail',
@@ -361,7 +359,8 @@ export function GetTonesDialog({
     <AdjustmentDialog
       title={title}
       onCancel={() => {
-        if (!working && phase.name !== 'build') onClose();
+        if (!working && phase.name !== 'build' && phase.name !== 'starting')
+          onClose();
       }}
     >
       <div className="oxidal-tones grid min-w-0 items-start gap-3 [&>button]:max-w-full [&>button]:justify-self-start">
@@ -609,20 +608,28 @@ export function GetTonesDialog({
               <strong>Ready.</strong> All tones are on this unit and the preset
               is ready.
             </p>
+            {phase.error && <p role="alert">{phase.error}</p>}
             <DialogFooter>
               <Button variant="outline" onClick={onClose}>
                 Close
               </Button>
               <Button
-                onClick={() => {
-                  void unit.play(item, phase.revision);
-                  onClose();
+                disabled={unit.busy || !unit.connected}
+                onClick={async () => {
+                  setPhase({ name: 'starting', revision: phase.revision });
+                  const error = await unit.play(item, phase.revision);
+                  if (closed.current) return;
+                  if (error) setPhase({ ...phase, error });
+                  else onClose();
                 }}
               >
-                Play
+                {phase.error ? 'Retry Play' : 'Play'}
               </Button>
             </DialogFooter>
           </>
+        )}
+        {phase.name === 'starting' && (
+          <p role="status">Starting {item.name}…</p>
         )}
         {phase.name === 'fail' && (
           <>

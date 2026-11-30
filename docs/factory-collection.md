@@ -28,8 +28,8 @@ flowchart LR
 | Not available  | none                | This unit does not have a required plugin.               |
 
 - **Install pack** is disabled, with the reason, while Protect is on or audio is running.
-- When **Install pack** or **Get tones** finishes, every sound that install completed is saved and its level matched (silently, a few seconds per scene).
-- A sound that already had everything is saved the first time you play it and starts at once; match its level later with **Even out** in Levels.
+- **Get tones** saves the selected preset and offers Play. Other sounds sharing those captures use them the next time you play them. **Install pack** saves the sounds the pack completes.
+- A sound that already had everything is saved the first time you play it and starts at once; use **Even out** in Levels to measure and match preset levels.
 - **Pi load guidance:** measured Raspberry Pi 5 figures appear as warnings,
   not limits. Oxidal never hides Get tones or Play because of NAM count. Watch
   DSP and xruns on the target system. See [capacity](capacity.md).

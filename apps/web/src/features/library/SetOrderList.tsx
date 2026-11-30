@@ -298,7 +298,7 @@ export function SetOrderList({
   /** What the last action did, shown under the list. */
   notice?: ReactNode;
 }) {
-  const unit = useOxidalSounds({ connected, onChanged });
+  const unit = useOxidalSounds({ connected, onChanged, onOpenRig: onPlay });
   const [tones, setTones] = useState<string | null>(null);
   const [signIn, setSignIn] = useSessionState<string | null>(
     'oxidal-sounds-signin',
@@ -473,22 +473,25 @@ export function SetOrderList({
           ? 'needs-tones'
           : 'getting-ready',
   }));
+  const tonesItem =
+    unit.items.find((i) => i.key === tones) ??
+    (unit.facts.ready && unit.facts.signedIn === true
+      ? unit.items.find((i) => i.key === signIn)
+      : undefined);
   // A waiting sound that has everything it needs is saved here, once, so it
   // joins the play order without another step.
   useEffect(() => {
-    if (!connected || unit.busy) return;
+    if (!connected || unit.busy || tonesItem) return;
     const next = waitingItems.find(
       ({ item, state }) =>
         item && state?.kind === 'build' && !tried.current.has(item.key),
     )?.item;
     if (!next) return;
     tried.current.add(next.key);
-    void unit.build(next).then((revision) => {
-      if (revision) void unit.finishReady();
-    });
+    void unit.build(next);
     // waitingItems follows order, unit.items and unit.facts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [order, unit.items, unit.facts, unit.busy, connected]);
+  }, [order, unit.items, unit.facts, unit.busy, connected, tonesItem]);
   function fix(sound: string) {
     const found = waitingItems.find(({ w }) => w.sound === sound);
     const state = found?.state;
@@ -500,11 +503,6 @@ export function SetOrderList({
       window.location.hash = 'settings/accounts';
     } else setTones(found.item.key);
   }
-  const tonesItem =
-    unit.items.find((i) => i.key === tones) ??
-    (unit.facts.ready && unit.facts.signedIn === true
-      ? unit.items.find((i) => i.key === signIn)
-      : undefined);
   const failure = error && (
     <div role="alert" className="grid gap-2">
       {error}

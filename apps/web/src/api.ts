@@ -783,8 +783,12 @@ const rigPageValidator = ajv.compile<RigPage>({
   $defs: schema.$defs,
   $ref: '#/$defs/RigPage',
 });
-export async function rigAudioState(): Promise<RigAudioState> {
-  const body = await presetResponse(await fetch('/api/v1/rig-audio'));
+export async function rigAudioState(
+  signal?: AbortSignal,
+): Promise<RigAudioState> {
+  const body = await presetResponse(
+    await fetch('/api/v1/rig-audio', { signal }),
+  );
   if (!rigStateValidator(body)) throw new Error('Incompatible rig state');
   return body;
 }

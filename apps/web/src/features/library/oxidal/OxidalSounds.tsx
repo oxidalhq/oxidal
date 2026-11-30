@@ -278,7 +278,7 @@ export function OxidalSounds({
         <StepProgress
           {...unit.progress}
           cancelling={unit.cancelling}
-          onCancel={unit.cancelBuild}
+          onCancel={unit.progress.canCancel ? unit.cancelBuild : undefined}
         />
       )}
       {unit.notice && <p role="status">{unit.notice}</p>}
