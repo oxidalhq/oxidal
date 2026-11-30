@@ -29,6 +29,7 @@ import { duplicatePreset, setListMember } from './features/library/setList';
 import { useFailure } from './lib/useFailure';
 import { requestMidiAssignments } from './midiNavigation';
 import {
+  allRigs,
   GAPLESS_BANK_SIZE,
   gaplessBank,
   playScenes,
@@ -192,6 +193,7 @@ export function SavedRigs({
 }) {
   const [ownQuery, setOwnQuery] = useState('');
   const query = controlledQuery ?? ownQuery;
+  const searching = !!query.trim();
   const onQuery = setControlledQuery ?? setOwnQuery;
   const [favourites, setFavourites] = useState(readFavourites);
   function favourite(id: string, on: boolean) {
@@ -337,16 +339,17 @@ export function SavedRigs({
   const alive = useRef(false);
   useEffect(() => {
     alive.current = true;
-    void rigLibrary()
+    let current = true;
+    void (searching ? allRigs() : rigLibrary())
       .then((page) => {
-        if (alive.current) {
+        if (current) {
           setItems(page.presets);
           setNext(page.next ?? null);
           setLoaded(true);
         }
       })
       .catch((cause: unknown) => {
-        if (alive.current) fail(cause, 'read your presets');
+        if (current) fail(cause, 'read your presets');
       });
     void readKeepReady()
       .then((saved) => alive.current && setPreparedState(saved))
@@ -354,9 +357,10 @@ export function SavedRigs({
     void readRig();
     void readMembers();
     return () => {
+      current = false;
       alive.current = false;
     };
-  }, [refresh, reload, fail, origin]);
+  }, [refresh, reload, fail, origin, searching]);
   async function play(revision: string, openMidi = false) {
     setBusy(true);
     setLoadingId(revision);

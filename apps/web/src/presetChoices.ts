@@ -117,7 +117,7 @@ export const choiceSource = (choice: PresetChoice) =>
       : 'TONE3000';
 
 /** Every saved rig: the device lists them 20 at a time. */
-async function allRigs() {
+export async function allRigs() {
   const first = await rigLibrary();
   const presets = [...first.presets];
   let next = first.next;

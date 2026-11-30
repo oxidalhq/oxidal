@@ -83,6 +83,38 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+it('searches later Library pages for a saved rig', async () => {
+  const row = (revision: string, name: string) => ({
+    revision,
+    name,
+    origin: 'mine',
+    topology: 'serial',
+    native_instances: 1,
+    lv2_instances: 0,
+  });
+  vi.mocked(rigLibrary).mockImplementation(
+    async (after) =>
+      (after
+        ? { presets: [row(revisions[1]!, 'Recently saved tone')], next: null }
+        : {
+            presets: [row(revisions[0]!, 'Earlier tone')],
+            next: revisions[0],
+          }) as never,
+  );
+  render(<SavedRigs connected onOpenRig={() => {}} />);
+  await screen.findByText('Earlier tone');
+  expect(rigLibrary).toHaveBeenCalledTimes(1);
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search presets' }), {
+    target: { value: 'Recently saved' },
+  });
+  await waitFor(() =>
+    expect(screen.getAllByText('Recently saved tone').length).toBeGreaterThan(
+      0,
+    ),
+  );
+  expect(rigLibrary).toHaveBeenCalledWith(revisions[0]);
+});
+
 it('offers a bounded custom gapless bank for factory rigs', async () => {
   render(
     <SavedRigs

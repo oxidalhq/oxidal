@@ -980,9 +980,13 @@ test('native editor loads real A2, previews, commits and reopens the saved Oxida
     });
     if (!(await tune.isVisible())) {
       await selectWorkspaceSection(page, 'Library', 'Mine');
-      await page
-        .locator('[data-slot="library-row"]')
+      const mine = page.getByRole('region', { name: 'Saved rigs' });
+      await mine
+        .getByRole('searchbox', { name: 'Search presets' })
+        .fill(saved.manifest.name);
+      await mine
         .getByText(saved.manifest.name, { exact: true })
+        .first()
         .click();
       await page.getByRole('button', { name: 'Edit', exact: true }).click();
     }
