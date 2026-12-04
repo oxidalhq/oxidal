@@ -141,7 +141,7 @@ stored.
 
 ## Cabinet groups and capture details
 
-IRs are grouped by cabinet collection where the names provide that information.
+IRs are listed by the folders they were imported into or moved to.
 Sample rate, channels and duration come from the WAV header. NAM entries show
 available model metadata, including creator and source when known.
 
