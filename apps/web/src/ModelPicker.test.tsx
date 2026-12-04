@@ -5,6 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import {
@@ -94,18 +95,32 @@ it('keeps comparison open and marks a model sounding only after confirmed applic
   );
 });
 
-it('searches TONE3000 from the chooser', async () => {
+it('searches a paged TONE3000 list on TONE3000 and filters Trending here', async () => {
+  const user = userEvent.setup();
   vi.mocked(tone3000Tones).mockResolvedValue(
-    page([tone(1, 'Test amp')]) as never,
+    page([tone(1, 'Test amp'), tone(2, 'Plexi amp')]) as never,
   );
   render(<ModelPicker name="Amp" onClose={vi.fn()} onAudition={vi.fn()} />);
   await screen.findByRole('button', { name: 'Try Test amp' });
+  // Trending is one loaded page: the words filter it without asking again.
   const search = screen.getByRole('searchbox');
   fireEvent.change(search, { target: { value: 'plexi' } });
-  fireEvent.submit(search.closest('form') ?? search);
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('button', { name: 'Try Test amp' }),
+    ).not.toBeInTheDocument(),
+  );
+  expect(screen.getByRole('button', { name: 'Try Plexi amp' })).toBeVisible();
+  expect(tone3000Tones).not.toHaveBeenCalledWith(
+    expect.objectContaining({ query: 'plexi' }),
+    expect.anything(),
+  );
+  // A list of your own is searched on TONE3000.
+  await user.click(screen.getByRole('combobox', { name: 'TONE3000 list' }));
+  await user.click(screen.getByRole('option', { name: 'My downloads' }));
   await waitFor(() =>
     expect(tone3000Tones).toHaveBeenCalledWith(
-      expect.objectContaining({ query: 'plexi' }),
+      expect.objectContaining({ query: 'plexi', collection: 'downloaded' }),
       expect.anything(),
     ),
   );
@@ -196,7 +211,15 @@ it('keeps earlier tones when Show more returns overlapping rows', async () => {
         2,
       ) as never,
   );
+  const user = userEvent.setup();
   render(<ModelPicker name="Slot" onClose={vi.fn()} onAudition={vi.fn()} />);
+  await screen.findByRole('button', { name: 'Try Amp 1' });
+  // Trending is a single page; a list of your own pages on.
+  expect(
+    screen.queryByRole('button', { name: /Show more/ }),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole('combobox', { name: 'TONE3000 list' }));
+  await user.click(screen.getByRole('option', { name: 'My downloads' }));
   fireEvent.click(await screen.findByRole('button', { name: /Show more/ }));
   await screen.findByRole('button', { name: 'Try Amp 3' });
   for (const id of [1, 2, 3])
