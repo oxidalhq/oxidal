@@ -95,14 +95,14 @@ export function LevelMatchDemo() {
 
 /** Measured before correction, and the correction a run stores. */
 const LOUDNESS: [string, number, number][] = [
-  ['Rhythm section · Verse', -18.2, -1.8],
-  ['Rhythm section · Chorus', -16.9, -3.1],
-  ['Ambient swell · Pad', -22.9, 2.6],
-  ['Lead boost', -13.4, -6.5],
-  ['Brown Crunch · Intro', -16.1, -3.8],
-  ['Brown Crunch · Rhythm', -15.4, -4.7],
-  ['Neon Clean', -21.0, 1.1],
-  ['Doom Smoke · Lead', -14.6, -5.3],
+  ['Rhythm section · Verse', -18.2, 0.2],
+  ['Rhythm section · Chorus', -16.9, -1.1],
+  ['Ambient swell · Pad', -22.9, 4.6],
+  ['Lead boost', -13.4, -4.5],
+  ['Brown Crunch · Intro', -16.1, -1.8],
+  ['Brown Crunch · Rhythm', -15.4, -2.7],
+  ['Neon Clean', -21.0, 3.1],
+  ['Doom Smoke · Lead', -14.6, -3.3],
 ];
 
 /** Even out on sample sounds: a run measures for two seconds, then evens. */
@@ -116,7 +116,7 @@ export function EvenOutDemo() {
         lufs,
         offset_db: m.done ? offset : 0,
       }))}
-      target={m.done ? -20 : null}
+      target={m.done ? -18 : null}
       pending={m.done ? 0 : LOUDNESS.length}
       progress={{
         running: m.progress !== undefined,

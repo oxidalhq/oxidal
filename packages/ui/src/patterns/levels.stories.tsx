@@ -50,7 +50,7 @@ export const Default: StoryObj = {
     );
     await expect(
       await canvas.findByText(
-        /8 measurements across 6 presets at -20\.0 LUFS/,
+        /8 measurements across 6 presets at -18\.0 LUFS/,
         {},
         { timeout: 4000 },
       ),
