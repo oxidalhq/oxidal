@@ -22,6 +22,8 @@ vi.mock('../../api', () => ({
   stageTone3000: vi.fn(),
   tone3000Models: vi.fn(),
   tone3000Tones: vi.fn(),
+  tone3000Account: vi.fn(() => Promise.resolve({ client_id: null })),
+  tone3000Tone: vi.fn(),
   toneImage: (id: number) => `/api/v1/tone3000/tones/${id}/image`,
 }));
 vi.mock('../../LibraryModelAudition', () => ({
@@ -113,7 +115,7 @@ it('lists TONE3000 tones, marks the kept ones and keeps another on Get', async (
     expect.anything(),
   );
   await waitFor(() =>
-    expect(screen.getByText(/Downloaded · Amp · 1 model/)).toBeVisible(),
+    expect(screen.getByText(/Downloaded · Amp head · 1 model/)).toBeVisible(),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Get Deluxe reverb' }));
   await waitFor(() =>

@@ -1,9 +1,12 @@
 import {
   ArrowClockwise,
+  ArrowSquareOut,
   CircleNotch,
   DownloadSimple,
+  FolderSimple,
   MagnifyingGlass,
   Play,
+  Trash,
 } from '@phosphor-icons/react';
 import * as React from 'react';
 
@@ -12,10 +15,17 @@ import { Button } from '../components/ui/button';
 import { FilterSelect } from '../components/ui/filter-select';
 import { List, ListRow } from '../components/ui/list-row';
 import { Segment, SegmentedControl } from '../components/ui/segmented';
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetHeader,
+} from '../components/ui/sheet';
 import { Progress } from '../components/ui/states';
-import { Caption, Eyebrow } from '../components/ui/text';
+import { Caption, Eyebrow, Title } from '../components/ui/text';
 import { glyphFor } from '../lib/block-glyphs';
 import { cn } from '../lib/cn';
+import { folderLabel, shortFolderLabels } from '../lib/folder-path';
 import { useMedia } from '../lib/use-media';
 import {
   type BlockSource,
@@ -23,6 +33,7 @@ import {
   SourcePicture,
 } from '../widgets/block-source';
 import { PoweredByTone3000 } from './credits';
+import { type FolderCount, FolderTree } from './folder-tree';
 
 /** The kinds of gear TONE3000 sorts its tones into. */
 export type ToneGear =
@@ -51,6 +62,8 @@ export type ModelChoice = {
   /** Its full source record (picture, creator, links), when the device has one. */
   origin?: BlockSource;
   gear?: ToneGear;
+  /** The folder the player keeps it in, for files on this device. */
+  folder?: string;
   /** Such as "Standard", "Lite" or "Feather". */
   size?: string;
   /** The models inside one TONE3000 tone, when it holds several. */
@@ -81,13 +94,42 @@ export type ToneCatalogue = {
   onRetry: () => void;
 };
 
+/**
+ * TONE3000's own catalogue page (their Select flow), opened in a window over
+ * Oxidal: every TONE3000 filter, and the capture picked comes back here.
+ */
+export type ToneSelect = {
+  /**
+   * closed: ready to open. waiting: the window is open and nothing is
+   * picked yet. blocked: the browser stopped the window opening.
+   */
+  state: 'closed' | 'waiting' | 'blocked' | 'offline';
+  /**
+   * What a pick is for: tried in the rig (removed again unless kept), kept
+   * on the device, or added to the rig as a new block.
+   */
+  purpose: 'try' | 'keep' | 'add';
+  /** Captures picked in TONE3000 while this list was open, newest first. */
+  picked: ModelChoice[];
+  /**
+   * Open TONE3000's page in a window, or bring it to the front. `kind`
+   * limits its catalogue to that kind of gear.
+   */
+  onOpen: (kind?: ModelChoice['kind']) => void;
+  /** Open it in a tab instead, when the browser blocks windows. */
+  onOpenInTab: () => void;
+  /** Stop waiting for a pick. */
+  onCancel: () => void;
+};
+
+/** TONE3000's own gear categories, in its order and words. */
 const GEAR: Record<ToneGear, string> = {
-  amp: 'Amp',
-  'amp-cab': 'Amp and cab',
+  amp: 'Amp head',
+  'amp-cab': 'Amp + cab',
   pedal: 'Pedal',
   outboard: 'Outboard',
-  cab: 'Cab',
-  space: 'Room or space',
+  cab: 'Cabinet',
+  space: 'Spaces',
   experimental: 'Experimental',
 };
 const GEAR_FOR: Record<ModelChoice['kind'], ToneGear[]> = {
@@ -121,16 +163,21 @@ export function ModelBrowser({
   downloads = {},
   disabled = false,
   catalogue,
+  select,
+  folders,
   onTry,
   onPlay,
   onGet,
+  onMove,
+  onDelete,
 }: {
   /** Models on the device; TONE3000 ones too when there is no `catalogue`. */
   models: ModelChoice[];
   /** The kind of block they are for; every kind when not given. */
   kind?: ModelChoice['kind'];
-  /** Look in TONE3000 only, as Library › TONE3000 does. */
-  only?: 'tone3000';
+  /** Look in TONE3000 only, as Library › TONE3000 does, or only at the
+   * files on this device, as Library › Tones and IRs does. */
+  only?: 'tone3000' | 'mine';
   /** On a wide screen, show the open tone beside the list. */
   beside?: boolean;
   /** The model playing now. */
@@ -143,6 +190,8 @@ export function ModelBrowser({
    */
   disabled?: boolean;
   catalogue?: ToneCatalogue;
+  /** Find a capture on TONE3000's own page, with all its filters. */
+  select?: ToneSelect;
   /** Hear it through the rig now; `variant` is one model inside the tone. */
   onTry: (choice: ModelChoice, variant?: string) => void;
   /**
@@ -153,6 +202,20 @@ export function ModelBrowser({
   onPlay?: (choice: ModelChoice, variant?: string) => void;
   /** Keep a TONE3000 tone on the device. */
   onGet?: (choice: ModelChoice) => void;
+  /** The folders files on this device are kept in: a Folder filter beside
+   * the others, and a Folders button that arranges them. */
+  folders?: {
+    list: FolderCount[];
+    selected: string | null;
+    onSelect: (path: string | null) => void;
+    onCreate: (path: string) => void;
+    onRename: (from: string, to: string) => void;
+    onDelete: (path: string) => void;
+  };
+  /** Move a file on this device to another folder. */
+  onMove?: (choice: ModelChoice) => void;
+  /** Delete a file from this device. */
+  onDelete?: (choice: ModelChoice) => void;
 }) {
   const [where, setWhere] = React.useState<Where>(only ?? 'all');
   const wide = useMedia('(min-width: 72rem)') && beside;
@@ -162,7 +225,10 @@ export function ModelBrowser({
   const [gear, setGear] = React.useState('all');
   const [size, setSize] = React.useState('all');
   const [opened, setOpened] = React.useState<string | null>(null);
+  const [arranging, setArranging] = React.useState(false);
+  const short = shortFolderLabels(folders?.list.map((f) => f.path) ?? []);
   const [variants, setVariants] = React.useState<Record<string, string>>({});
+  const picked = new Set(select?.picked.map((m) => m.id));
 
   // Trending and Latest are single-page feeds. The device can search the
   // account lists, but the browser filters these two feeds after loading them.
@@ -197,7 +263,14 @@ export function ModelBrowser({
     (!kind || m.kind === kind) && (size === 'all' || m.size === size);
   const everyTone =
     catalogue?.results ?? models.filter((m) => m.from === 'tone3000');
-  const mine = models.filter((m) => m.from === 'mine' && fits(m) && words(m));
+  const mine = models.filter(
+    (m) =>
+      m.from === 'mine' &&
+      fits(m) &&
+      words(m) &&
+      (gear === 'all' || m.gear === gear) &&
+      (!folders || folders.selected === null || m.folder === folders.selected),
+  );
   const tones = everyTone.filter(
     (m) =>
       fits(m) &&
@@ -216,12 +289,14 @@ export function ModelBrowser({
     query !== '' ||
     gear !== 'all' ||
     size !== 'all' ||
-    collection !== 'trending';
+    collection !== 'trending' ||
+    (folders?.selected ?? null) !== null;
   const clear = () => {
     setQuery('');
     setGear('all');
     setSize('all');
     setCollection('trending');
+    folders?.onSelect(null);
   };
   const status = catalogue?.status ?? {
     state: 'ready' as const,
@@ -245,7 +320,14 @@ export function ModelBrowser({
             className={cn(wide && 'border-0 bg-transparent p-0')}
           />
         ) : (
-          <Caption className="text-sm">{m.caption}</Caption>
+          <div className="grid gap-1">
+            {wide && (
+              <Title as="h3" className="text-lg leading-tight">
+                {m.label}
+              </Title>
+            )}
+            <Caption className="text-sm">{m.caption}</Caption>
+          </div>
         )}
         {m.variants && m.variants.length > 1 && (
           <FilterSelect
@@ -280,6 +362,25 @@ export function ModelBrowser({
           >
             <DownloadSimple /> Keep on this device
           </Button>
+        )}
+        {m.from === 'mine' && (onMove || onDelete) && (
+          <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+            {m.folder && (
+              <Caption as="p" className="w-full text-xs">
+                In {folderLabel(m.folder)}
+              </Caption>
+            )}
+            {onMove && (
+              <Button variant="outline" size="sm" onClick={() => onMove(m)}>
+                <FolderSimple /> Move to folder…
+              </Button>
+            )}
+            {onDelete && (
+              <Button variant="ghost" size="sm" onClick={() => onDelete(m)}>
+                <Trash /> Delete…
+              </Button>
+            )}
+          </div>
         )}
       </div>
     );
@@ -322,8 +423,10 @@ export function ModelBrowser({
             />
           }
           caption={[
+            picked.has(m.id) && 'Picked on TONE3000',
             m.from === 'tone3000' && m.downloaded && 'Downloaded',
-            m.size ?? m.caption,
+            // A file on this device names its gear, then format or rate.
+            m.from === 'mine' ? m.caption : (m.size ?? m.caption),
             m.creator && `by ${m.creator}`,
           ]
             .filter(Boolean)
@@ -434,7 +537,7 @@ export function ModelBrowser({
             )}
           />
         )}
-        {showTones && (
+        {(showTones || only === 'mine') && (
           <FilterSelect
             label="Gear"
             value={gear}
@@ -450,6 +553,22 @@ export function ModelBrowser({
             )}
           />
         )}
+        {folders && (
+          <FilterSelect
+            label="Folder"
+            value={folders.selected ?? 'all'}
+            all="Any folder"
+            onValue={(v) => folders.onSelect(v === 'all' ? null : v)}
+            options={folders.list.map((f) => [
+              f.path,
+              `${short.get(f.path) ?? folderLabel(f.path)} (${f.files})`,
+            ])}
+            className={cn(
+              'min-w-0 flex-1 basis-40',
+              beside && 'lg:w-64 lg:flex-none',
+            )}
+          />
+        )}
         {sizes.length > 1 && (
           <FilterSelect
             label="Size"
@@ -462,6 +581,16 @@ export function ModelBrowser({
               beside && 'lg:w-48 lg:flex-none',
             )}
           />
+        )}
+        {folders && (
+          <Button
+            variant="outline"
+            onClick={() => setArranging(true)}
+            title="Make, rename or delete folders"
+            className="ml-auto"
+          >
+            <FolderSimple /> Folders
+          </Button>
         )}
       </div>
 
@@ -490,7 +619,7 @@ export function ModelBrowser({
         <div className="grid min-w-0 gap-3">
           {showMine && (
             <section aria-label="On this device" className="grid gap-1">
-              <Eyebrow>On this device</Eyebrow>
+              {!only && <Eyebrow>On this device</Eyebrow>}
               {mine.length ? (
                 <List>{mine.map(row)}</List>
               ) : (
@@ -502,6 +631,16 @@ export function ModelBrowser({
           {showTones && (
             <section aria-label="From TONE3000" className="grid gap-2">
               {!only && <Eyebrow>From TONE3000</Eyebrow>}
+              {select && (
+                <>
+                  <SelectCard select={select} kind={kind} />
+                  {select.picked.length > 0 && (
+                    <List aria-label="Picked on TONE3000">
+                      {select.picked.filter(fits).map(row)}
+                    </List>
+                  )}
+                </>
+              )}
               {status.state !== 'ready' && status.state !== 'searching' ? (
                 <CatalogueNotice
                   status={status}
@@ -552,6 +691,106 @@ export function ModelBrowser({
           </div>
         )}
       </div>
+      {folders && (
+        <Sheet open={arranging} onOpenChange={setArranging}>
+          <SheetContent className="w-full sm:max-w-sm">
+            <SheetHeader title="Folders" />
+            <SheetBody>
+              <FolderTree
+                heading={false}
+                folders={folders.list}
+                total={models.filter((m) => m.from === 'mine').length}
+                selected={folders.selected}
+                onSelect={(path) => {
+                  folders.onSelect(path);
+                  setArranging(false);
+                }}
+                onCreate={folders.onCreate}
+                onRename={folders.onRename}
+                onDelete={folders.onDelete}
+              />
+            </SheetBody>
+          </SheetContent>
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+/** The way into TONE3000's own catalogue, and what happens while it is open. */
+function SelectCard({
+  select,
+  kind,
+}: {
+  select: ToneSelect;
+  kind?: ModelChoice['kind'];
+}) {
+  const what =
+    kind === 'cab' ? 'cab or IR' : kind === 'pedal' ? 'pedal' : 'amp';
+  const after =
+    select.purpose === 'try'
+      ? `The ${what} you pick downloads and plays here. If you don't keep it, it is removed again.`
+      : select.purpose === 'add'
+        ? 'The capture you pick is added to the rig.'
+        : 'The capture you pick downloads to this device.';
+  if (select.state === 'offline')
+    return (
+      <Notice
+        title="TONE3000 needs the internet"
+        about="Captures on this device still work. Connect Oxidal to Wi-Fi in Settings › Connections."
+        action="Try again"
+        onAction={() => select.onOpen(kind)}
+      />
+    );
+  if (select.state === 'blocked')
+    return (
+      <Notice
+        title="The TONE3000 window was blocked"
+        about="Allow pop-ups for Oxidal in this browser, or open TONE3000 in a tab. It comes back here when you pick."
+        action="Open in a tab"
+        onAction={select.onOpenInTab}
+      />
+    );
+  const waiting = select.state === 'waiting';
+  return (
+    <div
+      role="status"
+      className={cn(
+        'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-card px-3 py-2.5',
+        waiting ? 'border-foreground' : 'border-border',
+      )}
+    >
+      <span className="grid min-w-0 flex-1 basis-56 gap-0.5">
+        <span className="flex items-center gap-2 text-sm font-semibold">
+          {waiting && (
+            <CircleNotch aria-hidden="true" className="size-4 animate-spin" />
+          )}
+          {waiting ? 'Pick a capture on TONE3000' : 'Find more on TONE3000'}
+        </span>
+        <Caption as="span" className="text-xs">
+          {waiting
+            ? after
+            : `Opens TONE3000's own catalogue, with all its filters. ${after}`}
+        </Caption>
+      </span>
+      {waiting ? (
+        <span className="flex gap-2">
+          <Button size="sm" variant="ghost" onClick={select.onCancel}>
+            Cancel
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => select.onOpen(kind)}
+          >
+            <ArrowSquareOut /> Show TONE3000
+          </Button>
+        </span>
+      ) : (
+        <Button size="sm" onClick={() => select.onOpen(kind)}>
+          <ArrowSquareOut /> Open TONE3000
+        </Button>
+      )}
     </div>
   );
 }

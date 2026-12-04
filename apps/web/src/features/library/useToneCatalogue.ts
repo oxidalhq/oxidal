@@ -28,13 +28,14 @@ import { remoteProblem } from '../../lib/sessionState';
 
 export type Tone = TonePage['data'][number];
 
-const GEAR_LABEL: Record<string, string> = {
-  amp: 'Amp',
-  'amp-cab': 'Full rig',
+/** TONE3000's own gear categories, as the browser's Gear filter names them. */
+export const GEAR_LABEL: Record<string, string> = {
+  amp: 'Amp head',
+  'amp-cab': 'Amp + cab',
   pedal: 'Pedal',
   outboard: 'Outboard',
-  cab: 'Cab',
-  space: 'Room or space',
+  cab: 'Cabinet',
+  space: 'Spaces',
   experimental: 'Experimental',
 };
 
@@ -47,8 +48,8 @@ export function choiceOf(tone: Tone, downloaded: boolean): ModelChoice {
   return {
     id: String(tone.id),
     label: tone.title,
+    // The shared browser adds "Downloaded" itself.
     caption: [
-      downloaded ? 'Downloaded' : null,
       gear,
       isIr(tone)
         ? 'IR'
@@ -109,6 +110,10 @@ export function useToneCatalogue({
   const [catalogueError, setCatalogueError] = useState('');
   const [retry, setRetry] = useState(0);
   const [kept, setKept] = useState<Set<number>>(new Set());
+  // Tones picked on TONE3000's own page, newest first. The ref lets a pick
+  // be tried in the same moment it arrives.
+  const [picked, setPicked] = useState<Tone[]>([]);
+  const pickedNow = useRef<Tone[]>([]);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -199,7 +204,9 @@ export function useToneCatalogue({
   /** The tone's models in one format; the first is the one to play. */
   const modelsOf = useCallback(
     async (toneId: number, signal: AbortSignal, format?: 'nam' | 'ir') => {
-      const tone = tones.find((t) => t.id === toneId);
+      const tone = [...tones, ...pickedNow.current].find(
+        (t) => t.id === toneId,
+      );
       return tone3000Models(
         toneId,
         1,
@@ -209,6 +216,13 @@ export function useToneCatalogue({
     },
     [tones],
   );
+  const addPicked = useCallback((tone: Tone) => {
+    pickedNow.current = [
+      tone,
+      ...pickedNow.current.filter((t) => t.id !== tone.id),
+    ];
+    setPicked(pickedNow.current);
+  }, []);
   const markKept = useCallback(
     (toneId: number) => setKept((all) => new Set(all).add(toneId)),
     [],
@@ -235,5 +249,13 @@ export function useToneCatalogue({
     onSignIn,
     onRetry,
   };
-  return { catalogue, tones, kept, markKept, modelsOf };
+  return {
+    catalogue,
+    tones,
+    kept,
+    markKept,
+    modelsOf,
+    picked: picked.map((tone) => choiceOf(tone, kept.has(tone.id))),
+    addPicked,
+  };
 }

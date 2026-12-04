@@ -1,38 +1,38 @@
 import {
-  ArrowLeft,
-  ArrowRight,
   CloudArrowDown,
+  Cube,
   FolderOpen,
-  Trash,
   UploadSimple,
 } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
-import { ListRow } from '@oxidal/design-system/components/list-row';
-import { EmptyState } from '@oxidal/design-system/components/states';
+import { StateNotice } from '@oxidal/design-system/components/states';
 import { Caption } from '@oxidal/design-system/components/text';
+import {
+  type FolderCount,
+  MoveToFolderDialog,
+} from '@oxidal/design-system/patterns/folder-tree';
+import { ModelBrowser } from '@oxidal/design-system/patterns/model-browser';
 
 import { AdjustmentDialog } from './AdjustmentDialog';
-import type { LocalModel } from './api';
-import { type LocalModelPage, localModels, uploadLocalModel } from './api';
+import {
+  editModelFolders,
+  type LocalModel,
+  localModels,
+  type ModelFolderEdit,
+  modelFolders,
+  uploadLocalModel,
+} from './api';
 import { CaptureRigBuilder } from './features/library/CaptureRigBuilder';
 import { DeleteSoundDialog } from './features/library/DeleteSoundDialog';
-import { LibrarySearch } from './features/library/LibrarySearch';
-import { GearLabel } from './GearIcon';
-import { groupIrs } from './irPresentation';
+import { deviceChoice } from './features/library/deviceChoice';
 import { errorDetails, friendlyError } from './lib/friendlyError';
-import { LibraryModelPreview, ModelPicture } from './LibraryModelPreview';
+import { LibraryModelPreview } from './LibraryModelPreview';
 import { ModelPicker } from './ModelPicker';
 import { useWorkspaceState } from './workspaceMemory';
 
 const FILE_LIMIT = 32 * 1024 * 1024;
-const folderLabel = (folder: string) => {
-  const parts = folder.split('/');
-  return parts.length > 3
-    ? [parts[1], '…', ...parts.slice(-2)].join(' / ')
-    : parts.join(' / ');
-};
 const size = (bytes: number) =>
   bytes >= 1024 ** 3
     ? `${(bytes / 1024 ** 3).toFixed(1)} GB`
@@ -49,28 +49,43 @@ type ImportState = {
   errors: string[];
 };
 
-/** Persistent files are independent of the preset currently playing.
+/** Every page of one kind of file on this unit. */
+async function everyFile(format: 'nam' | 'ir', signal: AbortSignal) {
+  const files: LocalModel[] = [];
+  let after: string | null = null;
+  do {
+    const page = await localModels(after, signal, true, { format, query: '' });
+    files.push(...page.data);
+    after = page.next ?? null;
+  } while (after);
+  return files;
+}
+
+/**
+ * Library › Tones and IRs: every NAM capture and IR on this unit in the same
+ * browser as TONE3000, filtered by TONE3000's gear types and by the folders
+ * the player arranges. Files are independent of the preset playing.
  * @see docs/library.md
  */
 export function ModelLibrary({
-  format,
+  format = 'nam',
   connected,
   onOpenRig = () => {},
 }: {
-  format: 'nam' | 'ir';
+  /** Which kind the TONE3000 download starts on. */
+  format?: 'nam' | 'ir';
   connected: boolean;
   onOpenRig?: () => void;
 }) {
-  const searchInput = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useWorkspaceState(`library-${format}-query`, '');
-  const [result, setResult] = useState<{
-    key: string;
-    page: LocalModelPage | null;
-    error: string;
-  }>({ key: '', page: null, error: '' });
-  const [cursors, setCursors] = useState<(string | null)[]>([null]);
-  const [pending, setPending] = useState(true);
+  const [folder, setFolder] = useWorkspaceState<string | null>(
+    'library-tone-folder',
+    null,
+  );
+  const [files, setFiles] = useState<LocalModel[] | null>(null);
+  const [error, setError] = useState('');
+  const [folders, setFolders] = useState<FolderCount[]>([]);
   const [refresh, setRefresh] = useState(0);
+  const [moving, setMoving] = useState<LocalModel | null>(null);
   const [progress, setProgress] = useState<ImportState | null>(null);
   const [importing, setImporting] = useState(false);
   const [downloadOpen, setDownloadOpen] = useState(false);
@@ -84,12 +99,6 @@ export function ModelLibrary({
   const alive = useRef(false);
   const filesInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
-  const cursor = cursors.at(-1) ?? null;
-  const requestKey = JSON.stringify([cursor, format, query, refresh]);
-  const data = result.key === requestKey ? result.page : null;
-  const error = result.key === requestKey ? result.error : '';
-  const loading = result.key !== requestKey || pending;
-  const label = format === 'nam' ? 'NAM models' : 'IRs';
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -99,32 +108,35 @@ export function ModelLibrary({
   }, []);
   useEffect(() => {
     const controller = new AbortController();
-    // Coalesce typing, and cancel stale pages before accepting a new result.
-    const timer = setTimeout(() => {
-      setPending(true);
-      void localModels(cursor, controller.signal, true, { format, query })
-        .then((page) => {
-          if (!controller.signal.aborted)
-            setResult({ key: requestKey, page, error: '' });
-        })
-        .catch((cause: unknown) => {
-          if (!controller.signal.aborted) {
-            setResult({
-              key: requestKey,
-              page: null,
-              error: friendlyError(cause, 'read your sounds'),
-            });
-          }
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setPending(false);
-        });
-    }, 200);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [cursor, format, query, refresh, requestKey]);
+    void Promise.all([
+      everyFile('nam', controller.signal),
+      everyFile('ir', controller.signal),
+      modelFolders(undefined, controller.signal),
+    ])
+      .then(([nam, ir, list]) => {
+        setFiles([...nam, ...ir]);
+        setFolders(list.folders);
+        setError('');
+      })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted)
+          setError(friendlyError(cause, 'read your sounds'));
+      });
+    return () => controller.abort();
+  }, [refresh]);
+  const byId = (id: string) => files?.find((f) => f.id === id) ?? null;
+  /** Applies a folder change, then shows the folders and files as they are. */
+  async function arrange(edit: ModelFolderEdit, show?: string | null) {
+    setError('');
+    try {
+      const list = await editModelFolders(edit);
+      setFolders(list.folders);
+      if (show !== undefined) setFolder(show);
+      setRefresh((n) => n + 1);
+    } catch (cause) {
+      setError(friendlyError(cause, 'change the folders'));
+    }
+  }
   async function add(files: File[]) {
     if (cancel.current || !connected || files.length === 0) return;
     const controller = new AbortController();
@@ -151,14 +163,8 @@ export function ModelLibrary({
         state.current = file.webkitRelativePath || file.name;
         publish();
         try {
-          if (
-            !file.name
-              .toLowerCase()
-              .endsWith(format === 'nam' ? '.nam' : '.wav')
-          )
-            throw new Error(
-              `Choose ${format === 'nam' ? '.nam' : '.wav'} files`,
-            );
+          if (!/\.(nam|wav)$/i.test(file.name))
+            throw new Error('Choose .nam captures or .wav IRs');
           if (!file.size || file.size > FILE_LIMIT)
             throw new Error('Each file must contain 1 byte to 32 MB');
           await uploadLocalModel(file, controller.signal);
@@ -181,66 +187,38 @@ export function ModelLibrary({
       cancel.current = null;
       if (alive.current) {
         setImporting(false);
-        setCursors([null]);
         setRefresh((n) => n + 1);
       }
     }
   }
   return (
-    <section className="grid min-w-0 gap-2" aria-label={`${label} library`}>
-      <h2 className="sr-only">{label}</h2>
-      <LibrarySearch
-        label={`Search ${label}`}
-        clearLabel={`Clear ${label} search`}
-        inputRef={searchInput}
-        placeholder={format === 'nam' ? 'Find a NAM model…' : 'Find an IR…'}
-        value={query}
-        maxLength={256}
-        onChange={(value) => {
-          setCursors([null]);
-          setQuery(value);
-        }}
-      />
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1">
-          {format === 'nam' && (
-            <Button
-              variant="outline"
-              disabled={!connected || importing}
-              onClick={() => {
-                setSaved('');
-                setBuilding(true);
-              }}
-            >
-              Build a rig from captures
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            disabled={importing || !connected}
-            onClick={() => setImportOpen(true)}
-          >
-            <UploadSimple aria-hidden="true" /> Import
-          </Button>
-          <Button
-            variant="ghost"
-            disabled={importing || !connected}
-            ref={downloadButton}
-            onClick={() => setDownloadOpen(true)}
-          >
-            <CloudArrowDown aria-hidden="true" /> TONE3000
-          </Button>
-        </div>
-        <Caption as="span" className="text-xs">
-          {loading
-            ? 'Loading…'
-            : data
-              ? data.next || cursors.length > 1
-                ? `${data.data.length} shown`
-                : `${data.data.length} ${data.data.length === 1 ? 'file' : 'files'}`
-              : 'Library unavailable'}
-        </Caption>
+    <section className="grid min-w-0 gap-3" aria-label="Tones and IRs library">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="outline"
+          disabled={importing || !connected}
+          onClick={() => setImportOpen(true)}
+        >
+          <UploadSimple aria-hidden="true" /> Import…
+        </Button>
+        <Button
+          variant="outline"
+          disabled={importing || !connected}
+          ref={downloadButton}
+          onClick={() => setDownloadOpen(true)}
+        >
+          <CloudArrowDown aria-hidden="true" /> Get from TONE3000
+        </Button>
+        <Button
+          variant="ghost"
+          disabled={!connected || importing}
+          onClick={() => {
+            setSaved('');
+            setBuilding(true);
+          }}
+        >
+          <Cube aria-hidden="true" /> Build a rig from captures
+        </Button>
       </div>
       {progress && (
         <div
@@ -301,165 +279,59 @@ export function ModelLibrary({
         </div>
       )}
       {error && (
-        <div className="py-3">
-          <p role="alert">{error}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert" className="m-0">
+            {error}
+          </p>
           <Button variant="outline" onClick={() => setRefresh((n) => n + 1)}>
-            Retry library
+            Try again
           </Button>
         </div>
       )}
-      <div className="grid min-w-0 gap-3" aria-busy={loading}>
-        {!loading && data?.data.length === 0 && (
-          <EmptyState
-            icon={<FolderOpen aria-hidden="true" />}
-            title={query.trim() ? 'No matching files' : `No ${label} yet`}
-          >
-            {query.trim()
-              ? 'Try another name or clear the search.'
-              : `Import ${format === 'nam' ? 'NAM' : 'WAV'} files or download from TONE3000.`}
-          </EmptyState>
-        )}
-        {format === 'ir' ? (
-          groupIrs(data?.data ?? []).map((group) => (
-            <section
-              key={group.key}
-              className="grid min-w-0 gap-1 border-t border-border pt-2"
-              aria-label={group.cabinet}
-            >
-              <header className="grid gap-1">
-                <h3>{group.cabinet}</h3>
-                {group.collection && (
-                  <p className="text-sm text-muted-foreground">
-                    {group.collection}
-                  </p>
-                )}
-              </header>
-              {group.files.map(({ model, title, technical }) => (
-                <details
-                  key={model.id}
-                  className="grid min-w-0 border-b border-border [&>summary]:min-h-touch [&>summary]:cursor-pointer [&>summary]:py-2"
-                >
-                  <summary>
-                    <span className="inline-grid min-w-0 gap-1 align-middle">
-                      <h4 className="font-semibold break-words">{title}</h4>
-                      <span className="text-sm text-muted-foreground">
-                        {technical}
-                      </span>
-                    </span>
-                  </summary>
-                  <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 p-2 text-sm [&>dd]:break-words [&>dt]:font-semibold">
-                    <dt>File</dt>
-                    <dd>{model.name}</dd>
-                    {model.folder && (
-                      <>
-                        <dt>Folder</dt>
-                        <dd>{model.folder}</dd>
-                      </>
-                    )}
-                    <dt>Source</dt>
-                    <dd>{model.tone_id ? 'TONE3000' : 'Uploaded'}</dd>
-                  </dl>
-                  <Button
-                    variant="ghost"
-                    disabled={!connected}
-                    onClick={() => setDeleting(model)}
-                    aria-label={`Delete ${title}`}
-                  >
-                    <Trash aria-hidden="true" /> Delete
-                  </Button>
-                </details>
-              ))}
-            </section>
-          ))
-        ) : (
-          <div>
-            {data?.data.map((model) => (
-              <ListRow
-                key={model.id}
-                role="article"
-                leading={
-                  <span className="grid size-12 place-items-center overflow-hidden rounded-md bg-muted text-muted-foreground [&_img]:size-full [&_img]:object-cover [&_svg]:size-5">
-                    <ModelPicture model={model} />
-                  </span>
-                }
-                className="[&>span:first-child]:pointer-events-none [&>span:nth-child(2)>span]:whitespace-normal"
-                title={
-                  <button
-                    type="button"
-                    className="text-left after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:outline-ring"
-                    onClick={() => setPreview(model)}
-                    aria-label={`Preview ${model.title}`}
-                  >
-                    {model.nam?.name || model.title}
-                  </button>
-                }
-                caption={
-                  <>
-                    {model.name
-                      .replace(/\.(nam|wav)$/i, '')
-                      .toLocaleLowerCase() !==
-                      model.title.toLocaleLowerCase() && (
-                      <span className="block break-words">{model.name}</span>
-                    )}
-                    <span className="block break-words">
-                      {model.tone_id ? 'TONE3000' : 'Uploaded'}
-                      {model.folder && (
-                        <span title={model.folder}>
-                          {' · '}
-                          {folderLabel(model.folder)}
-                        </span>
-                      )}
-                      {model.gear && (
-                        <>
-                          {' '}
-                          · <GearLabel gear={model.gear} />
-                        </>
-                      )}
-                    </span>
-                  </>
-                }
-                trailing={
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="relative z-10 ml-auto"
-                    disabled={!connected}
-                    onClick={() => setDeleting(model)}
-                    aria-label={`Delete ${model.nam?.name || model.title}`}
-                  >
-                    <Trash aria-hidden="true" />
-                  </Button>
-                }
-              />
-            ))}
-          </div>
-        )}
-      </div>
-      {(data?.next || cursors.length > 1) && (
-        <nav
-          className="flex items-center justify-between gap-2"
-          aria-label={`${label} pages`}
-        >
-          <Button
-            variant="ghost"
-            disabled={loading || cursors.length === 1}
-            onClick={() => setCursors((stack) => stack.slice(0, -1))}
-          >
-            <ArrowLeft aria-hidden="true" /> Previous
-          </Button>
-          <Caption as="span">Page {cursors.length}</Caption>
-          <Button
-            variant="ghost"
-            disabled={loading || !data?.next}
-            onClick={() => {
-              const next = data?.next;
-              if (next) setCursors((stack) => [...stack, next]);
-            }}
-          >
-            Next <ArrowRight aria-hidden="true" />
-          </Button>
-        </nav>
+      {files === null ? (
+        !error && <StateNotice kind="loading" title="Reading your tones…" />
+      ) : files.length === 0 ? (
+        <Caption role="status">
+          No captures or IRs yet. Import .nam and .wav files, or get tones from
+          TONE3000.
+        </Caption>
+      ) : (
+        <ModelBrowser
+          models={files.map(deviceChoice)}
+          only="mine"
+          beside
+          disabled={!connected}
+          onTry={(choice) => setPreview(byId(choice.id))}
+          folders={{
+            list: folders,
+            selected: folder,
+            onSelect: setFolder,
+            onCreate: (path) => void arrange({ kind: 'create', path }, path),
+            onRename: (from, to) =>
+              void arrange({ kind: 'rename', from, to }, to),
+            onDelete: (path) =>
+              void arrange(
+                { kind: 'delete', path },
+                path.includes('/')
+                  ? path.slice(0, path.lastIndexOf('/'))
+                  : null,
+              ),
+          }}
+          onMove={(choice) => setMoving(byId(choice.id))}
+          onDelete={(choice) => setDeleting(byId(choice.id))}
+        />
       )}
+      <MoveToFolderDialog
+        open={moving !== null}
+        count={1}
+        noun="files"
+        folders={folders}
+        onClose={() => setMoving(null)}
+        onMove={(path) => {
+          if (moving) void arrange({ kind: 'move', ids: [moving.id], path });
+          setMoving(null);
+        }}
+      />
       {deleting && (
         <DeleteSoundDialog
           id={deleting.id}
@@ -474,9 +346,9 @@ export function ModelLibrary({
         tabIndex={-1}
         type="file"
         multiple
-        accept={format === 'nam' ? '.nam' : '.wav'}
+        accept=".nam,.wav"
         disabled={importing || !connected}
-        aria-label={`Add ${label} files`}
+        aria-label="Add tone files"
         onChange={(e) => {
           const files = Array.from(e.currentTarget.files ?? []);
           e.currentTarget.value = '';
@@ -493,14 +365,14 @@ export function ModelLibrary({
         type="file"
         multiple
         disabled={importing || !connected}
-        aria-label={`Add ${label} folder`}
+        aria-label="Add a folder of tones"
         onChange={(e) => {
           const files = Array.from(e.currentTarget.files ?? []);
           e.currentTarget.value = '';
           void add(files);
         }}
       />
-      {format === 'nam' && saved && <p role="status">Saved {saved} in Mine.</p>}
+      {saved && <p role="status">Saved {saved} in Mine.</p>}
       {building && (
         <CaptureRigBuilder
           onClose={() => setBuilding(false)}
@@ -512,13 +384,12 @@ export function ModelLibrary({
       )}
       {importOpen && (
         <AdjustmentDialog
-          title={`Import ${label}`}
+          title="Import captures and IRs"
           onCancel={() => setImportOpen(false)}
         >
           <div className="space-y-4">
             <p>
-              {format === 'nam' ? '.nam models' : '.wav impulse responses'} · Up
-              to 32 MB per file.
+              .nam captures and .wav impulse responses · Up to 32 MB per file.
             </p>
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => filesInput.current?.click()}>
@@ -551,14 +422,12 @@ export function ModelLibrary({
       )}
       {downloadOpen && (
         <ModelPicker
-          name={label}
+          name="Tones and IRs"
           intent="download"
           returnFocus={() => downloadButton.current}
           initialFormat={format}
-          allowedFormat={format}
           onClose={() => setDownloadOpen(false)}
           onAudition={async () => {
-            setCursors([null]);
             setRefresh((n) => n + 1);
           }}
         />

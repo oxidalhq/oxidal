@@ -19,7 +19,8 @@ import { AdjustmentDialog } from '../../AdjustmentDialog';
 import { downloadVoice, stageTone3000 } from '../../api';
 import { friendlyError } from '../../lib/friendlyError';
 import { LibraryModelAudition } from '../../LibraryModelAudition';
-import { useToneCatalogue } from './useToneCatalogue';
+import { choiceOf, useToneCatalogue } from './useToneCatalogue';
+import { useToneSelect } from './useToneSelect';
 
 export function Tone3000Browser({
   connected,
@@ -33,10 +34,12 @@ export function Tone3000Browser({
   onPlay: (preset: string, owned: boolean) => Promise<void> | void;
   onSignIn: () => void;
 }) {
-  const { catalogue, markKept, modelsOf } = useToneCatalogue({
-    connected,
-    onSignIn,
-  });
+  const { catalogue, markKept, modelsOf, picked, addPicked } = useToneCatalogue(
+    {
+      connected,
+      onSignIn,
+    },
+  );
   const [downloads, setDownloads] = useState<Record<string, number>>({});
   const [trying, setTrying] = useState<{ asset: string; label: string } | null>(
     null,
@@ -120,11 +123,21 @@ export function Tone3000Browser({
     [modelsOf, markKept, onPlay],
   );
 
+  // A capture picked on TONE3000's own page is kept on the device.
+  const select = useToneSelect({
+    connected,
+    purpose: 'keep',
+    onPick: (tone) => {
+      addPicked(tone);
+      void keep(choiceOf(tone, false));
+    },
+  });
+
   return (
     <section aria-label="TONE3000 browser" className="grid min-w-0 gap-3">
-      {error && (
+      {(error || select.error) && (
         <p role="alert" className="m-0 text-sm">
-          {error}
+          {error || select.error}
         </p>
       )}
       <ModelBrowser
@@ -133,6 +146,7 @@ export function Tone3000Browser({
         beside
         downloads={downloads}
         catalogue={catalogue}
+        select={{ ...select, picked }}
         onGet={(choice) => void keep(choice)}
         onPlay={(choice) => void playStraight(choice)}
         onTry={(choice) =>

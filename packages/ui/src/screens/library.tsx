@@ -1,6 +1,8 @@
 import {
   ArrowsClockwise,
+  CloudArrowDown,
   Copy,
+  Cube,
   DownloadSimple,
   FilePlus,
   ListPlus,
@@ -13,11 +15,13 @@ import {
   Scissors,
   SlidersHorizontal,
   Trash,
+  UploadSimple,
 } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import { Button } from '../components/ui/button';
 import { useConfirm } from '../components/ui/confirm';
+import { Segment, SegmentedControl } from '../components/ui/segmented';
 import {
   Sheet,
   SheetBody,
@@ -25,14 +29,19 @@ import {
   SheetHeader,
 } from '../components/ui/sheet';
 import { PageHeading } from '../patterns/app-shell';
-import { CaptureBuilderDemo } from '../patterns/capture-builder.demo';
 import { type LibraryItem, LibraryList } from '../patterns/library-list';
 import { LIBRARY_SECTIONS } from '../patterns/library-sections';
 import { ModelBrowser } from '../patterns/model-browser';
+import { DeviceFilesDemo } from '../patterns/model-browser.demo';
+import {
+  PresetCovers,
+  type PresetSource,
+  PresetSourceTabs,
+} from '../patterns/preset-covers';
 import { SoundBrowser } from '../patterns/sound-browser';
 import { SOUNDS as OXIDAL_SOUNDS } from '../patterns/sound-browser.data';
 import { StemWorkspaceDemo } from '../patterns/stem-workspace.demo';
-import { useModelDownloads } from '../patterns/swap.demo';
+import { useModelDownloads, useToneSelect } from '../patterns/swap.demo';
 import { MODELS } from '../patterns/swap.fixtures';
 import { Workspace } from '../patterns/workspace';
 import { CaptureSceneSheet } from './capture-scene-sheet';
@@ -41,7 +50,6 @@ import {
   PRESETS,
   STARTING_FAVOURITES,
   STEM_SONGS,
-  TONES,
   TRACKS,
   withUsage,
 } from './fixtures';
@@ -50,21 +58,107 @@ import { Songbook } from './songbook';
 import { useCaptureScenes } from './use-capture-scenes';
 
 /** Library › TONE3000: the same search the rig's Change sheet uses. */
+/** The TONE3000 plugin's factory presets and two the player imported. */
+const TONE3000_PRESETS = [
+  'Ampeg Bass Drive',
+  'Bogner Fullstack',
+  'Dumble Spread',
+  'Marshall Bluesbreaker',
+  'Matchless Crunch',
+  'Mesa Pitch Shift',
+  'Stereo Crunch Verb',
+  'Stereo Fuzz',
+  'For the Love of God',
+  'Psychosocial',
+].map((name, i) => ({
+  id: `t${i}`,
+  name,
+  factory: i < 8,
+  caption: `${i < 8 ? 10 : 4} blocks · 3 with artwork`,
+  pictures: ['Amp', 'Cab', 'Pedal'].map((title, n) => ({
+    src: n % 2 ? '/examples/plugin-art.svg' : '/examples/amp-head.svg',
+    title,
+  })),
+}));
+
 function Tone3000Section() {
   const store = useModelDownloads(MODELS);
+  const toneSelect = useToneSelect(store, { purpose: 'keep' });
   const [playing, setPlaying] = useState<string | null>(null);
+  const [tab, setTab] = useState<'browse' | 'imported'>('browse');
+  const [source, setSource] = useState<PresetSource>('all');
+  const shown = TONE3000_PRESETS.filter(
+    (p) => source === 'all' || (source === 'factory') === p.factory,
+  );
   return (
-    <ModelBrowser
-      models={store.models}
-      only="tone3000"
-      beside
-      playing={playing}
-      downloads={store.downloads}
-      catalogue={store.catalogue}
-      onTry={(m) => setPlaying(m.id)}
-      onPlay={(m) => setPlaying(m.id)}
-      onGet={store.onGet}
-    />
+    <div className="grid min-w-0 gap-4">
+      <SegmentedControl
+        size="sm"
+        aria-label="TONE3000"
+        value={tab}
+        onValueChange={(value) => setTab(value as 'browse' | 'imported')}
+        className="justify-self-start"
+      >
+        <Segment value="browse">Browse TONE3000</Segment>
+        <Segment value="imported">
+          Imported presets ({TONE3000_PRESETS.length})
+        </Segment>
+      </SegmentedControl>
+      {tab === 'browse' ? (
+        <ModelBrowser
+          models={store.models}
+          only="tone3000"
+          beside
+          playing={playing}
+          downloads={store.downloads}
+          catalogue={store.catalogue}
+          select={toneSelect}
+          onTry={(m) => setPlaying(m.id)}
+          onPlay={(m) => setPlaying(m.id)}
+          onGet={store.onGet}
+        />
+      ) : (
+        <>
+          <PresetSourceTabs
+            value={source}
+            onChange={setSource}
+            factoryLabel="TONE3000 factory"
+            counts={{
+              all: TONE3000_PRESETS.length,
+              factory: TONE3000_PRESETS.filter((p) => p.factory).length,
+              imported: TONE3000_PRESETS.filter((p) => !p.factory).length,
+            }}
+          />
+          <PresetCovers
+            label="TONE3000 presets"
+            covers={shown.map((p) => ({ ...p, playing: p.id === playing }))}
+            onOpen={() => {}}
+            onPlay={setPlaying}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Tones and IRs as the app shows it: import and TONE3000 at the top, then
+ * every capture and IR in one list filtered by gear and folder. */
+function TonesSection() {
+  return (
+    <div className="grid min-w-0 gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline">
+          <UploadSimple aria-hidden="true" /> Import…
+        </Button>
+        <Button variant="outline">
+          <CloudArrowDown aria-hidden="true" /> Get from TONE3000
+        </Button>
+        <Button variant="ghost">
+          <Cube aria-hidden="true" /> Build a rig from captures
+        </Button>
+      </div>
+      <DeviceFilesDemo />
+    </div>
   );
 }
 
@@ -82,7 +176,6 @@ export function Library({ section: initial = 'mine' }: { section?: string }) {
   const setQuery = (value: string) =>
     setQueries((old) => ({ ...old, [section]: value }));
   const [view, setView] = useState<'list' | 'artwork'>('list');
-  const [filter, setFilter] = useState('all');
   const [selected, setSelected] = useState<string | null>('p1');
   const [mixing, setMixing] = useState<string | null>(null);
   const [favourites, setFavourites] = useState(STARTING_FAVOURITES);
@@ -111,8 +204,6 @@ export function Library({ section: initial = 'mine' }: { section?: string }) {
     onOpen: setSelected,
     onFavourite: favourite,
   };
-  const byKind = (items: LibraryItem[]) =>
-    filter === 'all' ? items : items.filter((i) => i.kind === filter);
   return (
     <>
       <CaptureSceneSheet
@@ -187,46 +278,7 @@ export function Library({ section: initial = 'mine' }: { section?: string }) {
         {section === 'tone3000' && <Tone3000Section />}
         {section === 'setlist' && <SetListSection />}
         {section === 'songbook' && <Songbook />}
-        {section === 'tones' && <CaptureBuilderDemo />}
-        {section === 'tones' && (
-          <LibraryList
-            {...common}
-            items={use(byKind(TONES))}
-            noun={['tone', 'tones']}
-            filters={[
-              { id: 'all', label: 'All' },
-              { id: 'amp', label: 'Amps' },
-              { id: 'cab', label: 'IRs' },
-              { id: 'pedal', label: 'Pedals' },
-            ]}
-            filter={filter}
-            onFilter={setFilter}
-            primary={
-              <Button variant="outline">
-                <FilePlus /> Import…
-              </Button>
-            }
-            empty={{
-              title: 'No tones or IRs yet',
-              text: 'Import .nam and .wav files, or keep tones from TONE3000.',
-            }}
-            mainAction={() => ({
-              label: 'Try',
-              icon: <Play />,
-              run: () => {},
-            })}
-            actions={[
-              { label: 'Use in the rig', icon: <Plus />, run: () => {} },
-              { label: 'Rename', icon: <PencilSimple />, run: () => {} },
-              {
-                label: 'Delete…',
-                icon: <Trash />,
-                destructive: true,
-                run: remove(TONES),
-              },
-            ]}
-          />
-        )}
+        {section === 'tones' && <TonesSection />}
         {section === 'backing' && (
           <LibraryList
             {...common}

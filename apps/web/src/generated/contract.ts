@@ -786,6 +786,28 @@ export type AssignmentKind = 'scene' | 'branch' | 'parameter';
 export type MidiDirection = 'previous' | 'next';
 export type ModelDownloadPhase =
   'idle' | 'preparing' | 'downloading' | 'saving' | 'complete' | 'failed';
+/**
+ * A change to the player's folders.
+ */
+export type FolderEdit =
+  | {
+      kind: 'create';
+      path: string;
+    }
+  | {
+      from: string;
+      kind: 'rename';
+      to: string;
+    }
+  | {
+      kind: 'delete';
+      path: string;
+    }
+  | {
+      ids: string[];
+      kind: 'move';
+      path: string;
+    };
 export type TempoSource = 'tap' | 'song' | 'preset';
 /**
  * Delay repeat selected for the device's Tap tempo action.
@@ -1467,6 +1489,8 @@ export interface Contract {
   midi_template_apply: MidiTemplateApply;
   midi_test: MidiTest;
   model_download_progress: ModelDownloadProgress;
+  model_folder_edit: FolderEdit;
+  model_folder_list: ModelFolderList;
   model_page: Page2;
   model_query: ModelQuery;
   model_removal_preview: ModelRemovalPreview;
@@ -2880,6 +2904,11 @@ export interface Library {
 export interface Inspection {
   block_count: number;
   embedded_bytes: number;
+  /**
+   * One of the TONE3000 plugin's own factory presets (see
+   * [`TONE3000_FACTORY_PRESETS`]), rather than a preset someone imported.
+   */
+  factory?: boolean;
   framing: Framing;
   name: string;
   parameter_count: number;
@@ -3459,6 +3488,19 @@ export interface ModelDownloadProgress {
   phase: ModelDownloadPhase;
   tone_id: number;
   total_bytes?: number | null;
+}
+/**
+ * The player's folders for one kind of file, with how many each holds.
+ */
+export interface ModelFolderList {
+  folders: FolderCount[];
+}
+/**
+ * One folder and how many files it holds directly.
+ */
+export interface FolderCount {
+  files: number;
+  path: string;
 }
 export interface Page2 {
   data: Model[];

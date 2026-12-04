@@ -6,8 +6,10 @@ import {
   ModelBrowser,
   type ModelChoice,
   type ToneCatalogueStatus,
+  type ToneSelect,
 } from './model-browser';
-import { useModelDownloads } from './swap.demo';
+import { DeviceFilesDemo } from './model-browser.demo';
+import { useModelDownloads, useToneSelect } from './swap.demo';
 import { MODELS } from './swap.fixtures';
 
 /** Find the next tone from the rig: the device and TONE3000 in one list. */
@@ -17,8 +19,15 @@ const meta: Meta = {
 };
 export default meta;
 
-function Browser({ status }: { status?: ToneCatalogueStatus }) {
+function Browser({
+  status,
+  window: start = 'closed',
+}: {
+  status?: ToneCatalogueStatus;
+  window?: ToneSelect['state'];
+}) {
   const store = useModelDownloads(MODELS);
+  const select = useToneSelect(store, { start });
   const [playing, setPlaying] = React.useState<string | null>('plexi');
   const [wanted, setWanted] = React.useState<ModelChoice | null>(null);
   return (
@@ -29,6 +38,7 @@ function Browser({ status }: { status?: ToneCatalogueStatus }) {
         playing={wanted ? null : playing}
         downloads={store.downloads}
         catalogue={status ? { ...store.catalogue, status } : store.catalogue}
+        select={select}
         onTry={(m) => {
           setWanted(null);
           setPlaying(m.id);
@@ -136,4 +146,72 @@ export const Failed: StoryObj = {
       }}
     />
   ),
+};
+
+/**
+ * Library › Tones and IRs: every capture and IR on the device in one list,
+ * filtered by TONE3000's gear types (amps, full rigs, pedals, outboard,
+ * cabinets, spaces) and by folder, with the open file beside the list.
+ */
+/**
+ * Every TONE3000 filter: Open TONE3000 opens their own catalogue in a window
+ * over Oxidal (a tab on a phone). The capture picked there comes back into
+ * this list. Here a stand-in picks one after a moment.
+ */
+export const FindOnTone3000: StoryObj = {
+  name: 'Find more on TONE3000',
+  render: () => <Browser />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Open TONE3000' }),
+    );
+    await expect(canvas.getByText('Pick a capture on TONE3000')).toBeVisible();
+    const picked = await canvas.findByRole(
+      'button',
+      { name: 'Try Master volume 2203' },
+      { timeout: 4000 },
+    );
+    await expect(picked).toBeVisible();
+    await expect(
+      canvas.getByRole('button', { name: 'Open TONE3000' }),
+    ).toBeVisible();
+  },
+};
+
+/** The browser stopped the window opening: open TONE3000 in a tab instead. */
+export const Tone3000WindowBlocked: StoryObj = {
+  name: 'TONE3000 window blocked',
+  render: () => <Browser window="blocked" />,
+};
+
+export const OnThisDevice: StoryObj = {
+  name: 'On this device, by gear and folder',
+  parameters: { layout: 'fullscreen' },
+  render: () => (
+    <div className="p-6">
+      <DeviceFilesDemo />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const rows = () =>
+      within(
+        canvas.getByRole('region', { name: 'On this device' }),
+      ).getAllByRole('button', { name: /^Try / });
+    await expect(rows()).toHaveLength(10);
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Gear' }));
+    await userEvent.click(page.getByRole('option', { name: /Space/ }));
+    await expect(rows()).toHaveLength(2);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Clear filters' }),
+    );
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Folder' }));
+    await userEvent.click(page.getByRole('option', { name: /57 \(2\)/ }));
+    await expect(rows()).toHaveLength(2);
+    await expect(
+      canvas.getByRole('button', { name: /Move to folder/ }),
+    ).toBeVisible();
+  },
 };

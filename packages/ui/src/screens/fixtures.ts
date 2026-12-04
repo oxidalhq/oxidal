@@ -1,5 +1,4 @@
 import type { LibraryItem } from '../patterns/library-list';
-import { SOURCES } from '../widgets/block-source.data';
 import type { BlockKind } from '../widgets/chain';
 import type { ResourceReadings } from '../widgets/resource-strip';
 import { CAPTURE_ROUTE } from './four-captures.fixtures';
@@ -115,65 +114,6 @@ export const PRESETS: LibraryItem[] = [
       ['From', 'Oxidal sounds'],
       ['Saved', '28 Oct'],
     ],
-  },
-];
-
-export const TONES: LibraryItem[] = [
-  {
-    id: 't1',
-    title: 'Plexi 50',
-    caption: 'Amp · NAM A2 · 48 kHz',
-    kind: 'amp',
-    artwork: SOURCES.plexi.image,
-    origin: SOURCES.plexi,
-    badge: { text: 'In 2 presets' },
-  },
-  {
-    id: 't2',
-    title: 'JCM 800 crunch',
-    caption: 'Amp · NAM · 48 kHz',
-    kind: 'amp',
-    origin: {
-      ...SOURCES.plexi,
-      title: 'JCM 800 crunch',
-      creator: { name: 'Studio Pack', username: 'studiopack' },
-      image: undefined,
-      format: 'NAM',
-      licence: 'TONE3000 licence',
-    },
-    badge: { text: 'Kept' },
-  },
-  {
-    id: 't3',
-    title: 'AC30 top boost',
-    caption: 'Amp · NAM A2 · 48 kHz',
-    kind: 'amp',
-    origin: { ...SOURCES.twin, title: 'AC30 top boost', author: 'You' },
-    badge: { text: 'Your file' },
-  },
-  {
-    id: 't4',
-    title: '4×12 Greenback',
-    caption: 'IR · 48 kHz · 24-bit · mono',
-    kind: 'cab',
-    origin: SOURCES.greenback,
-    badge: { text: 'In 3 presets' },
-  },
-  {
-    id: 't5',
-    title: '2×12 Blue',
-    caption: 'IR · 44.1 kHz · 24-bit · mono',
-    kind: 'cab',
-    origin: { ...SOURCES.greenback, title: '2×12 Blue' },
-    badge: { text: 'Your file' },
-  },
-  {
-    id: 't6',
-    title: 'Rat',
-    caption: 'Pedal · NAM · 48 kHz',
-    kind: 'pedal',
-    badge: { text: 'New', tone: 'neutral' },
-    origin: { ...SOURCES.ts9, title: 'Rat' },
   },
 ];
 

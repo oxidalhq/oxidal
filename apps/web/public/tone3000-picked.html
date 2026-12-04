@@ -1,0 +1,29 @@
+<!doctype html>
+<!--
+  TONE3000's Select page sends the window back here after a capture is
+  picked or the window is closed. The script passes the pick to the Oxidal
+  tab that opened TONE3000, then closes this window.
+  See docs/tone3000-account.md.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Back to Oxidal</title>
+    <style>
+      body {
+        margin: 2rem;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        color: #1c1b19;
+        background: #f4f1ea;
+      }
+    </style>
+  </head>
+  <body>
+    <p id="message">Going back to Oxidal…</p>
+    <script src="/tone3000-picked.js"></script>
+  </body>
+</html>

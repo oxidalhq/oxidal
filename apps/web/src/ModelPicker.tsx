@@ -12,52 +12,23 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@oxidal/design-system/components/button';
 import { DialogFooter } from '@oxidal/design-system/components/dialog';
 import { Caption } from '@oxidal/design-system/components/text';
-import {
-  ModelBrowser,
-  type ModelChoice,
-} from '@oxidal/design-system/patterns/model-browser';
+import { ModelBrowser } from '@oxidal/design-system/patterns/model-browser';
 import { DockableSheet } from '@oxidal/design-system/patterns/tool-dock';
 
 import {
   type LocalModel,
   localModels,
+  modelRemovalPreview,
+  removeModel,
   stageLocalCollection,
   stageTone3000,
   uploadLocalModel,
 } from './api';
-import {
-  choiceOf,
-  useToneCatalogue,
-} from './features/library/useToneCatalogue';
+import { deviceChoice } from './features/library/deviceChoice';
+import { useToneCatalogue } from './features/library/useToneCatalogue';
+import { useToneSelect } from './features/library/useToneSelect';
 import { friendlyError } from './lib/friendlyError';
-import { gearLabel } from './lib/gearLabel';
 import { setReturnTarget } from './lib/sessionState';
-
-/** A model on this unit as the shared browser shows it. */
-function deviceChoice(model: LocalModel): ModelChoice {
-  const tone = model.provider_tone;
-  const ir = model.format === 'ir';
-  const kind: ModelChoice['kind'] =
-    ir || model.gear === 'cab' || model.gear === 'space'
-      ? 'cab'
-      : model.gear === 'pedal'
-        ? 'pedal'
-        : 'amp';
-  return {
-    id: model.id,
-    label: model.title,
-    caption: [
-      model.gear ? gearLabel(model.gear) : 'File',
-      ir ? 'IR' : 'NAM',
-      model.name && model.name !== model.title ? model.name : null,
-    ]
-      .filter(Boolean)
-      .join(' · '),
-    kind,
-    from: 'mine',
-    origin: tone ? choiceOf(tone, true).origin : undefined,
-  };
-}
 
 export function ModelPicker({
   name,
@@ -118,9 +89,30 @@ export function ModelPicker({
       download.current?.abort();
     };
   }, []);
+  // Captures picked on TONE3000 while this sheet is open that were not on
+  // the device before: tone id, then the file once downloaded.
+  const fresh = useRef(new Map<number, string | null>());
   function close() {
     if (busy === 'assign') return;
     download.current?.abort();
+    // Tried but not kept: a picked capture that is not playing when the sheet
+    // closes is deleted again. The device refuses if anything uses it.
+    if (comparison) {
+      const leftovers = [...fresh.current.values()].filter(
+        (asset): asset is string =>
+          !!asset && asset !== comparison.appliedAsset,
+      );
+      void leftovers.reduce<Promise<unknown>>(
+        (previous, asset) =>
+          previous
+            .then(() => modelRemovalPreview(asset))
+            .then((preview) =>
+              preview.blocked ? undefined : removeModel(asset, preview.token),
+            )
+            .catch(() => undefined),
+        Promise.resolve(),
+      );
+    }
     onClose();
   }
   const signIn =
@@ -133,9 +125,24 @@ export function ModelPicker({
       close();
       window.location.hash = 'settings/accounts';
     });
-  const { catalogue, markKept, modelsOf } = useToneCatalogue({
+  const { catalogue, kept, markKept, modelsOf, picked, addPicked } =
+    useToneCatalogue({
+      connected: true,
+      onSignIn: signIn,
+    });
+  // Replacing keeps the block's kind: a model for a model, an IR for an IR.
+  const only = allowedFormat ?? (intent === 'replace' ? initialFormat : null);
+  const select = useToneSelect({
     connected: true,
-    onSignIn: signIn,
+    purpose: comparison ? 'try' : onTone ? 'add' : 'keep',
+    format: only ?? undefined,
+    // A capture picked on TONE3000 is tried (or kept) straight away.
+    onPick: (tone) => {
+      addPicked(tone);
+      if (!kept.has(tone.id) && !fresh.current.has(tone.id))
+        fresh.current.set(tone.id, null);
+      void auditionTone(tone.id, tone.title);
+    },
   });
   // Models on this unit join the list, except when only TONE3000 is asked for.
   const deviceToo = !onTone && intent !== 'download';
@@ -183,6 +190,7 @@ export function ModelPicker({
         ? { id: await onTone(toneId, modelId, label) }
         : await stageTone3000(toneId, modelId, controller.signal);
       if (controller.signal.aborted || !alive.current) return;
+      if (fresh.current.has(toneId)) fresh.current.set(toneId, asset.id);
       markKept(toneId);
       setBusy('assign');
       if (!onTone) await onAudition(asset.id);
@@ -267,8 +275,6 @@ export function ModelPicker({
     }
   }
 
-  // Replacing keeps the block's kind: a model for a model, an IR for an IR.
-  const only = allowedFormat ?? (intent === 'replace' ? initialFormat : null);
   const deviceChoices = local
     .filter((m) => !only || m.format === only)
     .map(deviceChoice);
@@ -298,14 +304,15 @@ export function ModelPicker({
             : null
         }
         catalogue={catalogue}
-        onTry={(picked, variant) =>
-          picked.from === 'mine'
-            ? void auditionLocal(picked.id)
-            : void auditionTone(Number(picked.id), picked.label, variant)
+        select={{ ...select, picked }}
+        onTry={(choice, variant) =>
+          choice.from === 'mine'
+            ? void auditionLocal(choice.id)
+            : void auditionTone(Number(choice.id), choice.label, variant)
         }
         onGet={
           intent === 'download'
-            ? (picked) => void auditionTone(Number(picked.id), picked.label)
+            ? (choice) => void auditionTone(Number(choice.id), choice.label)
             : undefined
         }
       />
@@ -321,6 +328,7 @@ export function ModelPicker({
         </Button>
       )}
       {localError && <p role="alert">{localError}</p>}
+      {select.error && <p role="alert">{select.error}</p>}
       {deviceToo && (
         <details className="border-t border-border pt-2 [&>summary]:flex [&>summary]:min-h-touch [&>summary]:cursor-pointer [&>summary]:items-center [&>summary]:text-sm [&>summary]:font-semibold">
           <summary>Add a file from this device</summary>

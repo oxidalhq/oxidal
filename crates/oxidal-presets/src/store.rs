@@ -139,7 +139,11 @@ impl Store {
                 Some(cached)
                     if (cached.size, cached.modified) == stamp && cached.info.sha256 == id =>
                 {
-                    cached.info.clone()
+                    // Worked out from the checksum, so details remembered
+                    // before this mark existed stay correct.
+                    let mut info = cached.info.clone();
+                    info.factory = crate::native::is_tone3000_factory(id);
+                    info
                 }
                 _ => inspect(&self.original(id)?)?,
             };
