@@ -168,6 +168,86 @@ mod tests {
     }
 
     #[test]
+    fn folder_deletion_checks_once_and_keeps_files_still_used() {
+        let f = Fixture::new();
+        let store = ModelStore::new(f.root.join("audition-models"));
+        let file = |name: &str, folder: &str, byte: u8| {
+            let bytes = [byte, 1, 2, 3];
+            store
+                .stage(
+                    &crate::ModelAsset {
+                        schema: 1,
+                        tone_id: u64::from(byte),
+                        model_id: u64::from(byte),
+                        title: name.into(),
+                        name: name.into(),
+                        format: "ir".into(),
+                        sha256: digest(&bytes),
+                        tone: serde_json::json!({ "id": byte, "oxidal_folder": folder }),
+                    },
+                    &bytes,
+                )
+                .unwrap()
+        };
+        let top = file("top.wav", "Pack", 1);
+        let inner = file("inner.wav", "Pack/57", 2);
+        let playing = file("playing.wav", "Pack/57", 3);
+        let other = file("other.wav", "Packs", 4);
+        let references = RemovalReferences {
+            active: vec![],
+            model_assets: BTreeSet::from([playing.clone()]),
+        };
+        // The folder and the folders inside it; a folder that only starts
+        // with the same letters is not inside it.
+        let preview = f.store().preview_folder("Pack", &references).unwrap();
+        assert!(preview.blocked.is_none());
+        let mut listed: Vec<_> = preview.files.iter().map(|m| m.id.clone()).collect();
+        listed.sort();
+        let mut expected = vec![top.clone(), inner.clone(), playing.clone()];
+        expected.sort();
+        assert_eq!(listed, expected);
+        let held = preview.files.iter().find(|m| m.id == playing).unwrap();
+        assert_eq!(held.protected_by, ["Current audio session"]);
+        // A preview from before something changed is refused.
+        let stale = FolderRemovalRequest {
+            path: "Pack".into(),
+            expected_preview: f
+                .store()
+                .preview_folder("Pack", &RemovalReferences::default())
+                .unwrap()
+                .token,
+        };
+        assert!(matches!(
+            f.store().delete_folder(&stale, &references),
+            Err(Error::Conflict(_))
+        ));
+        let result = f
+            .store()
+            .delete_folder(
+                &FolderRemovalRequest {
+                    path: "Pack".into(),
+                    expected_preview: preview.token,
+                },
+                &references,
+            )
+            .unwrap();
+        assert_eq!((result.deleted, result.kept), (2, 1));
+        assert!(!result.cleanup_pending);
+        let models = f.root.join("audition-models");
+        assert!(!models.join(&top).exists());
+        assert!(!models.join(&inner).exists());
+        assert!(models.join(&playing).exists());
+        assert!(models.join(&other).exists());
+        // Each file had its own journal, and none is left behind.
+        assert!(!fs::read_dir(&f.root).unwrap().any(|e| {
+            e.unwrap()
+                .file_name()
+                .to_string_lossy()
+                .starts_with(".remove-")
+        }));
+    }
+
+    #[test]
     fn interrupted_model_deletion_recovers_from_its_journal() {
         let f = Fixture::new();
         let none = RemovalReferences::default();
@@ -572,6 +652,29 @@ pub struct ModelRemovalResult {
     pub deleted: String,
     pub cleanup_pending: bool,
 }
+/// Deleting every file in a folder and the folders inside it, after one check.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct FolderRemovalPreview {
+    pub path: String,
+    /// Each file, with what still uses it; those are kept.
+    pub files: Vec<ModelRemoval>,
+    pub token: String,
+    /// Why nothing can be deleted now, in plain words.
+    pub blocked: Option<String>,
+}
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FolderRemovalRequest {
+    pub path: String,
+    pub expected_preview: String,
+}
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct FolderRemovalResult {
+    pub deleted: u32,
+    /// Files kept because something still uses them.
+    pub kept: u32,
+    pub cleanup_pending: bool,
+}
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct RemovalResult {
     pub deleted: LibraryReference,
@@ -596,6 +699,18 @@ struct Plan {
     preview: RemovalPreview,
     paths: Vec<PathBuf>,
     model_paths: Vec<PathBuf>,
+}
+/// One file of a folder deletion: its identifier, path and whether it is free to delete.
+type FilePlan = (String, PathBuf, bool);
+/// What every model deletion check reads, gathered once.
+#[derive(Default)]
+struct ModelReview {
+    fingerprints: Vec<String>,
+    session_models: BTreeSet<String>,
+    /// Collections that hold each file, by asset identifier.
+    collections: std::collections::BTreeMap<String, Vec<String>>,
+    unverified: Option<String>,
+    catalog: Vec<(LibraryKind, String, Option<BTreeSet<String>>)>,
 }
 
 #[derive(Deserialize)]
@@ -1570,31 +1685,14 @@ impl RemovalStore {
         fs::File::open(&pending.directory)?.sync_all()?;
         Ok(pending)
     }
-    /// Everything that keeps one separate model file: playing or remembered
-    /// sessions and collections. Embedded preset bytes are independent copies.
-    /// Any such use protects the file; nothing is deleted "anyway".
-    fn plan_model(
-        &self,
-        asset_id: &str,
-        references: &RemovalReferences,
-    ) -> Result<(ModelRemovalPreview, PathBuf)> {
-        if !hash(asset_id) {
-            return Err(Error::Invalid("Invalid model identifier"));
-        }
+    /// Everything a model deletion check reads, read once so that a whole
+    /// folder costs one review rather than one per file.
+    fn review_models(&self) -> Result<ModelReview> {
         let store = ModelStore::new(self.root.join("audition-models"));
-        let asset = store.metadata(asset_id)?;
-        let mut protection = BTreeSet::new();
-        let mut unverified = None;
-        if references.model_assets.contains(asset_id) {
-            protection.insert("Current audio session".to_owned());
-        }
-        let sessions = self.sessions()?;
-        let mut fingerprints = Vec::new();
-        for session in &sessions {
-            fingerprints.push(session.fingerprint.clone());
-            if session.models.contains(asset_id) {
-                protect(&mut protection, "A remembered preset session".into());
-            }
+        let mut review = ModelReview::default();
+        for session in &self.sessions()? {
+            review.fingerprints.push(session.fingerprint.clone());
+            review.session_models.extend(session.models.iter().cloned());
         }
         let mut cursor = None;
         let mut seen = 0usize;
@@ -1602,28 +1700,32 @@ impl RemovalStore {
             let (page, next) = match store.page(cursor.as_deref(), true) {
                 Ok(page) => page,
                 Err(_) => {
-                    unverified = Some("Model references could not be checked.".to_owned());
+                    review.unverified = Some("Model references could not be checked.".to_owned());
                     break;
                 }
             };
             for (_, other) in page {
                 seen += 1;
                 if seen > 131072 {
-                    unverified = Some("Model library exceeds the bounded review.".to_owned());
+                    review.unverified =
+                        Some("Model library exceeds the bounded review.".to_owned());
                     break;
                 }
-                if other.tone["oxidal_collection"]
+                for id in other.tone["oxidal_collection"]
                     .as_array()
-                    .is_some_and(|ids| ids.iter().any(|id| id.as_str() == Some(asset_id)))
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|id| id.as_str())
                 {
-                    protect(
-                        &mut protection,
-                        dependency_label("Collection", &other.title),
-                    );
+                    review
+                        .collections
+                        .entry(id.to_owned())
+                        .or_default()
+                        .push(dependency_label("Collection", &other.title));
                 }
             }
             cursor = next;
-            if cursor.is_none() || unverified.is_some() {
+            if cursor.is_none() || review.unverified.is_some() {
                 break;
             }
         }
@@ -1634,10 +1736,40 @@ impl RemovalStore {
                 // do not make it depend on audition-models/<asset_id>.
                 Some(_) => (),
                 None => {
-                    unverified =
+                    review.unverified =
                         Some("Some preset model references could not be verified.".to_owned())
                 }
             }
+        }
+        review.catalog = entries
+            .into_iter()
+            .map(|e| (e.item.kind, e.item.id, e.digests))
+            .collect();
+        Ok(review)
+    }
+    /// Everything that keeps one separate model file: playing or remembered
+    /// sessions and collections. Embedded preset bytes are independent copies.
+    /// Any such use protects the file; nothing is deleted "anyway".
+    fn plan_model(
+        &self,
+        asset_id: &str,
+        references: &RemovalReferences,
+        review: &ModelReview,
+    ) -> Result<(ModelRemovalPreview, PathBuf)> {
+        if !hash(asset_id) {
+            return Err(Error::Invalid("Invalid model identifier"));
+        }
+        let store = ModelStore::new(self.root.join("audition-models"));
+        let asset = store.metadata(asset_id)?;
+        let mut protection = BTreeSet::new();
+        if references.model_assets.contains(asset_id) {
+            protection.insert("Current audio session".to_owned());
+        }
+        if review.session_models.contains(asset_id) {
+            protect(&mut protection, "A remembered preset session".into());
+        }
+        for label in review.collections.get(asset_id).into_iter().flatten() {
+            protect(&mut protection, label.clone());
         }
         let path = self.root.join("audition-models").join(asset_id);
         let model = ModelRemoval {
@@ -1647,7 +1779,9 @@ impl RemovalStore {
             bytes: tree_bytes(&path)?,
             protected_by: protection.into_iter().collect(),
         };
-        let blocked = unverified
+        let blocked = review
+            .unverified
+            .clone()
             .map(|reason| format!("{reason} Keep this file for now."))
             .or_else(|| {
                 (!model.protected_by.is_empty()).then(|| {
@@ -1659,22 +1793,117 @@ impl RemovalStore {
             token: String::new(),
             blocked,
         };
-        let catalog = entries
-            .iter()
-            .map(|e| (&e.item.kind, &e.item.id, &e.digests))
-            .collect::<Vec<_>>();
         preview.token = digest(
-            &serde_json::to_vec(&(&preview, catalog, fingerprints, references, &asset))
-                .map_err(|_| Error::Invalid("Could not encode deletion preview"))?,
+            &serde_json::to_vec(&(
+                &preview,
+                &review.catalog,
+                &review.fingerprints,
+                references,
+                &asset,
+            ))
+            .map_err(|_| Error::Invalid("Could not encode deletion preview"))?,
         );
         Ok((preview, path))
+    }
+    /// The most files one folder deletion takes.
+    const FOLDER_FILES: usize = 4096;
+    /// One check for every file in a folder: each file's own preview, and a
+    /// token over all of them.
+    fn plan_folder(
+        &self,
+        path: &str,
+        references: &RemovalReferences,
+    ) -> Result<(FolderRemovalPreview, Vec<FilePlan>)> {
+        let store = ModelStore::new(self.root.join("audition-models"));
+        let ids = store.ids_in_folder(path)?;
+        if ids.len() > Self::FOLDER_FILES {
+            return Err(Error::Invalid(
+                "This folder holds too many files to delete at once",
+            ));
+        }
+        let review = self.review_models()?;
+        let mut files = Vec::with_capacity(ids.len());
+        let mut tokens = Vec::with_capacity(ids.len());
+        let mut plans = Vec::with_capacity(ids.len());
+        for id in &ids {
+            let (preview, file) = self.plan_model(id, references, &review)?;
+            tokens.push(preview.token);
+            plans.push((id.clone(), file, preview.blocked.is_none()));
+            files.push(preview.model);
+        }
+        let blocked = review
+            .unverified
+            .map(|reason| format!("{reason} Keep these files for now."))
+            .or_else(|| {
+                ids.is_empty()
+                    .then(|| "This folder has no files.".to_owned())
+            });
+        let token = digest(
+            &serde_json::to_vec(&(path, &tokens))
+                .map_err(|_| Error::Invalid("Could not encode deletion preview"))?,
+        );
+        Ok((
+            FolderRemovalPreview {
+                path: path.to_owned(),
+                files,
+                token,
+                blocked,
+            },
+            plans,
+        ))
+    }
+    pub fn preview_folder(
+        &self,
+        path: &str,
+        references: &RemovalReferences,
+    ) -> Result<FolderRemovalPreview> {
+        Ok(self.plan_folder(path, references)?.0)
+    }
+    /// Deletes every unused file the confirmed preview listed, each under its
+    /// own crash-safe journal. Files something still uses are kept.
+    pub fn delete_folder(
+        &self,
+        request: &FolderRemovalRequest,
+        references: &RemovalReferences,
+    ) -> Result<FolderRemovalResult> {
+        let (preview, plans) = self.plan_folder(&request.path, references)?;
+        if preview.token != request.expected_preview {
+            return Err(Error::Conflict("Deletion preview changed; review it again"));
+        }
+        if preview.blocked.is_some() {
+            return Err(Error::Conflict(
+                "These files cannot be deleted now; review them again",
+            ));
+        }
+        let mut result = FolderRemovalResult {
+            deleted: 0,
+            kept: 0,
+            cleanup_pending: false,
+        };
+        for (id, file, free) in plans {
+            if !free {
+                result.kept += 1;
+                continue;
+            }
+            let done = self.stage_model(&id, file)?.commit_model()?;
+            result.cleanup_pending |= done.cleanup_pending;
+            result.deleted += 1;
+        }
+        if ModelStore::new(self.root.join("audition-models"))
+            .forget_deleted(&request.path)
+            .is_err()
+        {
+            result.cleanup_pending = true;
+        }
+        Ok(result)
     }
     pub fn preview_model(
         &self,
         asset_id: &str,
         references: &RemovalReferences,
     ) -> Result<ModelRemovalPreview> {
-        Ok(self.plan_model(asset_id, references)?.0)
+        let review = self.review_models()?;
+        Ok(self.plan_model(asset_id, references, &review)?.0)
     }
     /// Stages the model file under the same crash-safe journal as presets.
     pub fn begin_model(
@@ -1682,7 +1911,8 @@ impl RemovalStore {
         request: &ModelRemovalRequest,
         references: &RemovalReferences,
     ) -> Result<PendingRemoval> {
-        let (preview, path) = self.plan_model(&request.id, references)?;
+        let review = self.review_models()?;
+        let (preview, path) = self.plan_model(&request.id, references, &review)?;
         if preview.token != request.expected_preview {
             return Err(Error::Conflict("Deletion preview changed; review it again"));
         }
@@ -1691,7 +1921,11 @@ impl RemovalStore {
                 "This file is still used; remove it from what uses it first",
             ));
         }
-        canonical_path(&self.root, &format!("audition-models/{}", request.id))?;
+        self.stage_model(&request.id, path)
+    }
+    /// Moves one model file into its own crash-safe removal journal.
+    fn stage_model(&self, id: &str, path: PathBuf) -> Result<PendingRemoval> {
+        canonical_path(&self.root, &format!("audition-models/{id}"))?;
         let directory = self.root.join(format!(
             ".remove-{}-{}",
             std::process::id(),
@@ -1705,7 +1939,7 @@ impl RemovalStore {
             root: self.root.clone(),
             directory,
             paths: vec![path],
-            target: Target::Model(request.id.clone()),
+            target: Target::Model(id.to_owned()),
             model_files: 1,
             committed: false,
         };

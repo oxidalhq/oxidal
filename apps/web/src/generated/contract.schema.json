@@ -94,6 +94,15 @@
     "error": {
       "$ref": "#/$defs/ApiError"
     },
+    "folder_removal_preview": {
+      "$ref": "#/$defs/FolderRemovalPreview"
+    },
+    "folder_removal_request": {
+      "$ref": "#/$defs/FolderRemovalRequest"
+    },
+    "folder_removal_result": {
+      "$ref": "#/$defs/FolderRemovalResult"
+    },
     "graph_audio_command": {
       "$ref": "#/$defs/GraphAudioCommand"
     },
@@ -506,6 +515,9 @@
     "model_removal_preview",
     "model_removal_request",
     "model_removal_result",
+    "folder_removal_preview",
+    "folder_removal_request",
+    "folder_removal_result",
     "removal_request",
     "removal_result",
     "local_model",
@@ -5367,6 +5379,63 @@
           "required": ["kind", "ids", "path"]
         }
       ]
+    },
+    "FolderRemovalPreview": {
+      "description": "Deleting every file in a folder and the folders inside it, after one check.",
+      "type": "object",
+      "properties": {
+        "blocked": {
+          "description": "Why nothing can be deleted now, in plain words.",
+          "type": ["string", "null"]
+        },
+        "files": {
+          "description": "Each file, with what still uses it; those are kept.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ModelRemoval"
+          }
+        },
+        "path": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        }
+      },
+      "required": ["path", "files", "token"]
+    },
+    "FolderRemovalRequest": {
+      "type": "object",
+      "properties": {
+        "expected_preview": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["path", "expected_preview"]
+    },
+    "FolderRemovalResult": {
+      "type": "object",
+      "properties": {
+        "cleanup_pending": {
+          "type": "boolean"
+        },
+        "deleted": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "kept": {
+          "description": "Files kept because something still uses them.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": ["deleted", "kept", "cleanup_pending"]
     },
     "Framing": {
       "type": "string",

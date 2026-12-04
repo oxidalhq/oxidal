@@ -203,6 +203,9 @@ pub struct Contract {
     pub model_removal_preview: oxidal_presets::ModelRemovalPreview,
     pub model_removal_request: oxidal_presets::ModelRemovalRequest,
     pub model_removal_result: oxidal_presets::ModelRemovalResult,
+    pub folder_removal_preview: oxidal_presets::FolderRemovalPreview,
+    pub folder_removal_request: oxidal_presets::FolderRemovalRequest,
+    pub folder_removal_result: oxidal_presets::FolderRemovalResult,
     pub removal_request: oxidal_presets::RemovalRequest,
     pub removal_result: oxidal_presets::RemovalResult,
     pub local_model: local_models::LocalModel,
@@ -595,6 +598,10 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         .route(
             "/models/local/removal",
             get(library_removal::preview_model).post(library_removal::remove_model),
+        )
+        .route(
+            "/models/local/removal/folder",
+            get(library_removal::preview_folder).post(library_removal::remove_folder),
         )
         .route("/tone3000/stage", post(provider::download::stage))
         .route(

@@ -1464,6 +1464,9 @@ export interface Contract {
   device_certificate: PublicCertificate;
   effect_packs: PackState;
   error: ApiError;
+  folder_removal_preview: FolderRemovalPreview;
+  folder_removal_request: FolderRemovalRequest;
+  folder_removal_result: FolderRemovalResult;
   graph_audio_command: GraphAudioCommand;
   graph_audio_state: GraphAudioState;
   graph_presets: SavedGraph[];
@@ -2506,6 +2509,40 @@ export interface ApiError {
     | 'internal';
   error: string;
 }
+/**
+ * Deleting every file in a folder and the folders inside it, after one check.
+ */
+export interface FolderRemovalPreview {
+  /**
+   * Why nothing can be deleted now, in plain words.
+   */
+  blocked?: string | null;
+  /**
+   * Each file, with what still uses it; those are kept.
+   */
+  files: ModelRemoval[];
+  path: string;
+  token: string;
+}
+export interface ModelRemoval {
+  bytes: number;
+  format: string;
+  id: string;
+  name: string;
+  protected_by: string[];
+}
+export interface FolderRemovalRequest {
+  expected_preview: string;
+  path: string;
+}
+export interface FolderRemovalResult {
+  cleanup_pending: boolean;
+  deleted: number;
+  /**
+   * Files kept because something still uses them.
+   */
+  kept: number;
+}
 export interface GraphAudioCommand {
   action: GraphAudioAction;
   expected_revision: number;
@@ -3529,13 +3566,6 @@ export interface ModelRemovalPreview {
   blocked?: string | null;
   model: ModelRemoval;
   token: string;
-}
-export interface ModelRemoval {
-  bytes: number;
-  format: string;
-  id: string;
-  name: string;
-  protected_by: string[];
 }
 export interface ModelRemovalRequest {
   expected_preview: string;

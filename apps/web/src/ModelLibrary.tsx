@@ -25,6 +25,7 @@ import {
   uploadLocalModel,
 } from './api';
 import { CaptureRigBuilder } from './features/library/CaptureRigBuilder';
+import { DeleteFolderFiles } from './features/library/DeleteFolderFiles';
 import { DeleteSoundDialog } from './features/library/DeleteSoundDialog';
 import { deviceChoice } from './features/library/deviceChoice';
 import { errorDetails, friendlyError } from './lib/friendlyError';
@@ -95,6 +96,7 @@ export function ModelLibrary({
   const [importOpen, setImportOpen] = useState(false);
   const [preview, setPreview] = useState<LocalModel | null>(null);
   const [deleting, setDeleting] = useState<LocalModel | null>(null);
+  const [emptying, setEmptying] = useState<string | null>(null);
   const cancel = useRef<AbortController | null>(null);
   const alive = useRef(false);
   const filesInput = useRef<HTMLInputElement>(null);
@@ -316,6 +318,7 @@ export function ModelLibrary({
                   ? path.slice(0, path.lastIndexOf('/'))
                   : null,
               ),
+            onDeleteFiles: setEmptying,
           }}
           onMove={(choice) => setMoving(byId(choice.id))}
           onDelete={(choice) => setDeleting(byId(choice.id))}
@@ -332,6 +335,16 @@ export function ModelLibrary({
           setMoving(null);
         }}
       />
+      {emptying && (
+        <DeleteFolderFiles
+          path={emptying}
+          onClose={() => setEmptying(null)}
+          onDeleted={() => {
+            setFolder(null);
+            setRefresh((n) => n + 1);
+          }}
+        />
+      )}
       {deleting && (
         <DeleteSoundDialog
           id={deleting.id}

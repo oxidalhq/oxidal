@@ -18,7 +18,7 @@ const meta: Meta = {
 export default meta;
 
 /** One cabinet IR pack as it arrives: one folder per microphone. */
-const PACK = '412 MZero 69 G12M25';
+const PACK = 'Studio 4x12';
 const START: FolderCount[] = [
   ...['57', '121', '160', '421', '441', '545'].map((mic) => ({
     path: `${PACK}/${mic}`,
@@ -117,11 +117,11 @@ export const CabinetFolders: StoryObj = {
     await userEvent.click(within(tree).getByRole('button', { name: /Rename/ }));
     const field = page.getByRole('textbox', { name: 'Folder name' });
     await userEvent.clear(field);
-    await userEvent.type(field, 'MZero 69');
+    await userEvent.type(field, 'Live 4x12');
     await userEvent.click(page.getByRole('button', { name: 'Rename' }));
     await expect(
       within(tree).getByRole('button', { name: /^57\s*189/ }),
     ).toBeVisible();
-    await expect(canvas.getByText('Showing MZero 69.')).toBeVisible();
+    await expect(canvas.getByText('Showing Live 4x12.')).toBeVisible();
   },
 };

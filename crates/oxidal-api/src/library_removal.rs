@@ -373,3 +373,73 @@ pub(super) async fn remove_model(
         )
     })
 }
+#[derive(serde::Deserialize)]
+pub(super) struct FolderQuery {
+    path: String,
+}
+/// One check for a whole folder: every file, and what still uses each.
+pub(super) async fn preview_folder(
+    State(shared): State<Arc<Shared>>,
+    query: Result<Query<FolderQuery>, QueryRejection>,
+) -> Response {
+    let Ok(Query(FolderQuery { path })) = query else {
+        return failure(StatusCode::BAD_REQUEST, "Choose a folder");
+    };
+    tokio::spawn(async move {
+        let _access = shared.library_access.clone().write_owned().await;
+        let references = model_references(&shared);
+        let root = shared.config.preset_dir.clone();
+        match tokio::task::spawn_blocking(move || {
+            RemovalStore::new(root).preview_folder(&path, &references)
+        })
+        .await
+        {
+            Ok(Ok(preview)) => Json(preview).into_response(),
+            Ok(Err(e)) => error(e),
+            Err(_) => failure(StatusCode::INTERNAL_SERVER_ERROR, "Deletion preview failed"),
+        }
+    })
+    .await
+    .unwrap_or_else(|_| {
+        failure(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Deletion preview interrupted",
+        )
+    })
+}
+/// Deletes the unused files of a folder the player confirmed.
+pub(super) async fn remove_folder(
+    State(shared): State<Arc<Shared>>,
+    body: Result<Json<oxidal_presets::FolderRemovalRequest>, JsonRejection>,
+) -> Response {
+    if let Some(reason) = shared.protect.refuse(false) {
+        return crate::protect::locked(reason).into_response();
+    }
+    let Ok(Json(request)) = body else {
+        return failure(StatusCode::BAD_REQUEST, "Invalid deletion confirmation");
+    };
+    tokio::spawn(async move {
+        let _access = shared.library_access.clone().write_owned().await;
+        let references = model_references(&shared);
+        let root = shared.config.preset_dir.clone();
+        match tokio::task::spawn_blocking(move || {
+            RemovalStore::new(root).delete_folder(&request, &references)
+        })
+        .await
+        {
+            Ok(Ok(result)) => Json(result).into_response(),
+            Ok(Err(e)) => error(e),
+            Err(_) => failure(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Deletion interrupted; refresh Tones and IRs before retrying",
+            ),
+        }
+    })
+    .await
+    .unwrap_or_else(|_| {
+        failure(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Deletion interrupted; refresh Tones and IRs before retrying",
+        )
+    })
+}

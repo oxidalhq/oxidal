@@ -211,6 +211,8 @@ export function ModelBrowser({
     onCreate: (path: string) => void;
     onRename: (from: string, to: string) => void;
     onDelete: (path: string) => void;
+    /** Delete a folder and the files in it, after the device checks them. */
+    onDeleteFiles?: (path: string) => void;
   };
   /** Move a file on this device to another folder. */
   onMove?: (choice: ModelChoice) => void;
@@ -708,6 +710,13 @@ export function ModelBrowser({
                 onCreate={folders.onCreate}
                 onRename={folders.onRename}
                 onDelete={folders.onDelete}
+                onDeleteFiles={
+                  folders.onDeleteFiles &&
+                  ((path) => {
+                    setArranging(false);
+                    folders.onDeleteFiles?.(path);
+                  })
+                }
               />
             </SheetBody>
           </SheetContent>

@@ -1686,6 +1686,48 @@ export async function modelRemovalPreview(
     throw new Error('Incompatible deletion preview');
   return body;
 }
+export type FolderRemovalPreview = Contract['folder_removal_preview'];
+export type FolderRemovalResult = Contract['folder_removal_result'];
+const folderRemovalPreviewValidator = ajv.compile<FolderRemovalPreview>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/FolderRemovalPreview',
+});
+const folderRemovalResultValidator = ajv.compile<FolderRemovalResult>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/FolderRemovalResult',
+});
+/** Every file in a folder and the folders inside it, and what still uses
+ * each, from one check on the device; nothing is deleted. */
+export async function folderRemovalPreview(
+  path: string,
+): Promise<FolderRemovalPreview> {
+  const body = await presetResponse(
+    await fetch(
+      `/api/v1/models/local/removal/folder?${new URLSearchParams({ path })}`,
+    ),
+  );
+  if (!folderRemovalPreviewValidator(body))
+    throw new Error('Incompatible deletion preview');
+  return body;
+}
+/** Deletes the unused files of a folder, confirmed by its preview token. */
+export async function removeFolderFiles(
+  path: string,
+  expectedPreview: string,
+): Promise<FolderRemovalResult> {
+  const body = await presetResponse(
+    await fetch('/api/v1/models/local/removal/folder', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path, expected_preview: expectedPreview }),
+    }),
+  );
+  if (!folderRemovalResultValidator(body))
+    throw new Error(
+      'Deletion outcome could not be read. Refresh Tones and IRs before retrying.',
+    );
+  return body;
+}
 /** Deletes one unused NAM/IR file confirmed by its preview token. */
 export async function removeModel(
   id: string,

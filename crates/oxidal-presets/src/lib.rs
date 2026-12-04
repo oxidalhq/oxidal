@@ -39,8 +39,9 @@ mod owned;
 mod removal;
 pub use owned::{OFFLINE_DRAFT_DIR, OwnedPreset, OwnedStore};
 pub use removal::{
-    LibraryReference, ModelRemoval, ModelRemovalPreview, ModelRemovalRequest, ModelRemovalResult,
-    PendingRemoval, RemovalPreview, RemovalReferences, RemovalRequest, RemovalResult, RemovalStore,
+    FolderRemovalPreview, FolderRemovalRequest, FolderRemovalResult, LibraryReference,
+    ModelRemoval, ModelRemovalPreview, ModelRemovalRequest, ModelRemovalResult, PendingRemoval,
+    RemovalPreview, RemovalReferences, RemovalRequest, RemovalResult, RemovalStore,
 };
 mod store;
 pub use native::{

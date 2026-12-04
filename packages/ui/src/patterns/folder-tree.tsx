@@ -69,6 +69,7 @@ export function FolderTree({
   onCreate,
   onRename,
   onDelete,
+  onDeleteFiles,
   noun = 'files',
   heading = true,
 }: {
@@ -83,6 +84,8 @@ export function FolderTree({
   onCreate: (path: string) => void;
   onRename: (from: string, to: string) => void;
   onDelete: (path: string) => void;
+  /** Delete the folder and every file in it, after the device checks them. */
+  onDeleteFiles?: (path: string) => void;
   noun?: string;
 }) {
   const nodes = treeOf(folders);
@@ -237,13 +240,27 @@ export function FolderTree({
           />
           <DialogBody>
             <Caption>
-              The {noun} in it move up one level. No file is deleted.
+              Delete folder: the {noun} in it move up one level and no file is
+              deleted.
+              {onDeleteFiles &&
+                ` Delete folder and ${noun}: they are deleted from this device, except any something still uses.`}
             </Caption>
           </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmDelete(false)}>
               Cancel
             </Button>
+            {onDeleteFiles && (
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  if (selected) onDeleteFiles(selected);
+                  setConfirmDelete(false);
+                }}
+              >
+                Delete folder and {noun}…
+              </Button>
+            )}
             <Button
               onClick={() => {
                 if (selected) onDelete(selected);

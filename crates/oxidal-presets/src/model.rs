@@ -224,6 +224,13 @@ pub fn valid_folder(path: &str) -> bool {
             .split('/')
             .all(|part| !part.trim().is_empty() && !matches!(part, "." | ".."))
 }
+/// Whether `folder` is `path` or a folder inside it.
+fn inside(folder: &str, path: &str) -> bool {
+    folder == path
+        || folder
+            .strip_prefix(path)
+            .is_some_and(|rest| rest.starts_with('/'))
+}
 /// `path` with the folder `from` (or anything inside it) replaced by `to`.
 fn rebase(path: &str, from: &str, to: &str) -> Option<String> {
     if path == from {
@@ -803,6 +810,35 @@ impl ModelStore {
         folders
             .moved
             .retain(|id, _| imported.contains_key(id.as_str()));
+        self.save_folders(&folders)
+    }
+    /// Every file in this folder or a folder inside it, by asset identifier.
+    pub fn ids_in_folder(&self, path: &str) -> Result<Vec<String>> {
+        if !valid_folder(path) {
+            return Err(Error::Invalid("Choose a folder"));
+        }
+        let index = self.browse_index()?;
+        let folders = self.folders()?;
+        Ok(index
+            .iter()
+            .filter(|e| inside(folders.of(&e.id, &e.folder), path))
+            .map(|e| e.id.clone())
+            .collect())
+    }
+    /// After a folder's files are deleted: forgets them, and once nothing is
+    /// left in the folder, the hand-made folders inside it as well.
+    pub fn forget_deleted(&self, path: &str) -> Result<()> {
+        let index = self.browse_index()?;
+        let mut folders = self.folders()?;
+        let present: std::collections::BTreeSet<&str> =
+            index.iter().map(|e| e.id.as_str()).collect();
+        folders.moved.retain(|id, _| present.contains(id.as_str()));
+        if !index
+            .iter()
+            .any(|e| inside(folders.of(&e.id, &e.folder), path))
+        {
+            folders.created.retain(|f| !inside(f, path));
+        }
         self.save_folders(&folders)
     }
     pub fn metadata(&self, id: &str) -> Result<ModelAsset> {

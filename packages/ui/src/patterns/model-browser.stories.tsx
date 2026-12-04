@@ -185,6 +185,48 @@ export const Tone3000WindowBlocked: StoryObj = {
   render: () => <Browser window="blocked" />,
 };
 
+/**
+ * Folders › Delete › Delete folder and files: one check for every file in
+ * the folder and the folders inside it; the one still used is kept.
+ */
+export const DeleteFolderAndFiles: StoryObj = {
+  name: 'Delete a folder and its files',
+  parameters: { layout: 'fullscreen' },
+  render: () => (
+    <div className="p-6">
+      <DeviceFilesDemo />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole('button', { name: /Folders/ }));
+    const sheet = within(await page.findByRole('dialog', { name: 'Folders' }));
+    await userEvent.click(sheet.getByRole('button', { name: /^Studio 4x12/ }));
+    await userEvent.click(canvas.getByRole('button', { name: /Folders/ }));
+    const again = within(await page.findByRole('dialog', { name: 'Folders' }));
+    await userEvent.click(again.getByRole('button', { name: 'Delete folder' }));
+    await userEvent.click(
+      await page.findByRole('button', { name: 'Delete folder and files…' }),
+    );
+    const review = within(
+      await page.findByRole('dialog', {
+        name: 'Delete Studio 4x12 and its files?',
+      }),
+    );
+    await expect(
+      await review.findByText(/2 files \(192 KB\) will be deleted/),
+    ).toBeVisible();
+    await expect(review.getByText('1 file kept, still used:')).toBeVisible();
+    await userEvent.click(
+      review.getByRole('button', { name: 'Delete 2 files' }),
+    );
+    await expect(
+      await page.findByRole('heading', { name: 'Deleted 2 files' }),
+    ).toBeVisible();
+  },
+};
+
 export const OnThisDevice: StoryObj = {
   name: 'On this device, by gear and folder',
   parameters: { layout: 'fullscreen' },
