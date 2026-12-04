@@ -857,3 +857,32 @@ it('steps through the set list when the playing preset is not in the list', asyn
   fireEvent.click(next);
   expect(select).toHaveBeenCalledWith(tone('b', false));
 });
+
+it('searches Oxidal sounds with the same words the Library uses', async () => {
+  library();
+  const recipe = allFactoryRecipes.find((r) => r.id === 'OX-01')!;
+  vi.mocked(unsavedReadySounds).mockResolvedValue([recipe]);
+  // A word only the sound's inspiration has: the Library finds it by this.
+  const other = [recipe.name, recipe.description, ...recipe.genres]
+    .join(' ')
+    .toLowerCase();
+  const word = recipe.inspiration
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .find((w) => w.length > 5 && !other.includes(w))!;
+  render(
+    <RigPresetSelector current={state} disabled={false} onSelect={vi.fn()} />,
+  );
+  const picker = screen.getByRole('button', {
+    name: /^Playing preset: (?:\d+ )?Amp A(?: |$)/,
+  });
+  await waitFor(() => expect(picker).toBeEnabled());
+  fireEvent.click(picker);
+  fireEvent.change(
+    await screen.findByRole('searchbox', { name: 'Find a preset' }),
+    { target: { value: word } },
+  );
+  expect(
+    await screen.findByRole('button', { name: /saved when chosen/ }),
+  ).toHaveTextContent(recipe.name);
+});

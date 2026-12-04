@@ -74,6 +74,27 @@ import {
  * @see docs/mixed-engine.md
  * @see docs/interface.md
  */
+
+/** An edit that names the rig state it expects, pointed at the state now. */
+function rebase(action: RigAudioAction, state: RigAudioState): RigAudioAction {
+  const command = (action as { command?: Record<string, unknown> }).command;
+  if (
+    !state.control ||
+    !command ||
+    !('session' in command) ||
+    !('expected_revision' in command)
+  )
+    return action;
+  return {
+    ...action,
+    command: {
+      ...command,
+      session: state.control.session,
+      expected_revision: state.control.revision,
+    },
+  } as RigAudioAction;
+}
+
 export function useMixedRigSession({
   connected,
   onPlaying,
@@ -655,7 +676,22 @@ export function useMixedRigSession({
         });
         accept(next);
       } else {
-        next = await rigAudioCommand(opening ?? current.current, action);
+        try {
+          next = await rigAudioCommand(opening ?? current.current, action);
+        } catch (first) {
+          // A restart, a measuring pass or another screen moved the rig's
+          // session or revision on. While the same preset is still playing the
+          // edit means the same thing, so send it again against the rig as it
+          // is now; the device still checks the blocks it names. An edit is
+          // never applied to a different preset.
+          if (opening || !/state_conflict/.test(errorDetails(first)))
+            throw first;
+          const before = current.current.configured?.revision;
+          const fresh = await rigAudioState();
+          accept(fresh);
+          if (!before || fresh.configured?.revision !== before) throw first;
+          next = await rigAudioCommand(fresh, rebase(action, fresh));
+        }
         accept(next);
       }
       if (

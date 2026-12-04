@@ -424,6 +424,30 @@ export function soundFamilies(item: SoundItem): string[] {
   return item.recipe ? factoryPluginFamilies(item.recipe) : [];
 }
 
+/**
+ * Everything a search matches for an Oxidal sound, lower-cased. The Library
+ * and the rig view's preset list both search with this, so the same words
+ * find the same sounds in both.
+ */
+export function soundSearchText(item: SoundItem): string {
+  return [
+    item.name,
+    item.description,
+    item.meta.era,
+    item.meta.inspiration,
+    item.meta.performance,
+    item.meta.layout === 'plain' ? 'plain rig no scenes' : 'scenes',
+    item.meta.chug ? 'chug' : '',
+    ...soundFamilies(item),
+    item.meta.build ? factoryBuildLabels[item.meta.build] : '',
+    ...item.meta.genres,
+    ...item.meta.techniques,
+    engineLabel(item.meta.engine),
+  ]
+    .join(' ')
+    .toLowerCase();
+}
+
 export function filterItems(items: SoundItem[], f: Filters): SoundItem[] {
   const text = f.query.trim().toLowerCase();
   return items.filter(
@@ -442,24 +466,7 @@ export function filterItems(items: SoundItem[], f: Filters): SoundItem[] {
       (!f.family ||
         f.family === 'all' ||
         soundFamilies(item).includes(f.family)) &&
-      (!text ||
-        [
-          item.name,
-          item.description,
-          item.meta.era,
-          item.meta.inspiration,
-          item.meta.performance,
-          item.meta.layout === 'plain' ? 'plain rig no scenes' : 'scenes',
-          item.meta.chug ? 'chug' : '',
-          ...soundFamilies(item),
-          item.meta.build ? factoryBuildLabels[item.meta.build] : '',
-          ...item.meta.genres,
-          ...item.meta.techniques,
-          engineLabel(item.meta.engine),
-        ]
-          .join(' ')
-          .toLowerCase()
-          .includes(text)),
+      (!text || soundSearchText(item).includes(text)),
   );
 }
 
