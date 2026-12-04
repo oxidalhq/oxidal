@@ -8,6 +8,7 @@
  * @see docs/interface.md
  */
 import { PresetSources } from '@oxidal/design-system/patterns/preset-dialogs';
+import { PictureOr } from '@oxidal/design-system/widgets/artwork-mosaic';
 
 import { artworkPath } from '../../api';
 import { GearIcon } from '../../GearIcon';
@@ -63,11 +64,12 @@ export function PresetFileSources({
               : (item.licence ?? 'Licence not given'),
         },
         picture: item.cached ? (
-          <img
+          <PictureOr
             src={artworkPath(id, owned, item.key!)}
             alt=""
             loading="lazy"
             decoding="async"
+            fallback={<GearIcon gear={item.gear} name={item.title} />}
           />
         ) : (
           <GearIcon gear={item.gear} name={item.title} />

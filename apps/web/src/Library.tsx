@@ -887,16 +887,17 @@ export function Library({
                               active && 'border-foreground shadow-raised',
                             )}
                           >
-                            {art.length ? (
-                              <ArtworkMosaic sources={art} />
-                            ) : (
-                              <span
-                                aria-hidden="true"
-                                className="font-display text-3xl font-semibold text-muted-foreground"
-                              >
-                                {preset.name.slice(0, 1)}
-                              </span>
-                            )}
+                            <ArtworkMosaic
+                              sources={art}
+                              fallback={
+                                <span
+                                  aria-hidden="true"
+                                  className="font-display text-3xl font-semibold text-muted-foreground"
+                                >
+                                  {preset.name.slice(0, 1)}
+                                </span>
+                              }
+                            />
                           </span>
                           {/* The name opens the details; it covers the card,
                               so the whole card is the way in. */}

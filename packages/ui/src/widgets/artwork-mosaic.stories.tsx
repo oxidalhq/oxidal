@@ -30,3 +30,31 @@ export const Covers: StoryObj = {
     </div>
   ),
 };
+
+/** Pictures that cannot be loaded, such as a tone removed from TONE3000, are
+ * left out; when none load the cover shows its placeholder, and the preset
+ * still plays. */
+export const MissingPictures: StoryObj = {
+  render: () => (
+    <div className="grid max-w-3xl grid-cols-4 gap-4">
+      {[
+        [pictures(1)[0]!, { src: '/examples/missing.png', title: 'Removed' }],
+        [{ src: '/examples/missing.png', title: 'Removed' }],
+      ].map((sources, n) => (
+        <span
+          key={n}
+          className="relative grid aspect-square place-items-center overflow-hidden rounded-pad border border-border bg-card"
+        >
+          <ArtworkMosaic
+            sources={sources}
+            fallback={
+              <span className="font-display text-3xl font-semibold text-muted-foreground">
+                S
+              </span>
+            }
+          />
+        </span>
+      ))}
+    </div>
+  ),
+};

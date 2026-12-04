@@ -984,15 +984,18 @@ function PresetThumb({
       aria-hidden={!art.length || undefined}
       className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-md border border-border bg-card text-muted-foreground [&_svg]:size-5"
     >
-      {art.length ? (
-        <ArtworkMosaic sources={art} />
-      ) : Glyph ? (
-        <Glyph />
-      ) : (
-        <span className="font-display text-lg font-semibold">
-          {(choice?.name ?? (recipe ? builtName(recipe) : '')).slice(0, 1)}
-        </span>
-      )}
+      <ArtworkMosaic
+        sources={art}
+        fallback={
+          Glyph ? (
+            <Glyph />
+          ) : (
+            <span className="font-display text-lg font-semibold">
+              {(choice?.name ?? (recipe ? builtName(recipe) : '')).slice(0, 1)}
+            </span>
+          )
+        }
+      />
     </span>
   );
 }
