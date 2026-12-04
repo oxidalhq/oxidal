@@ -10824,7 +10824,7 @@
       "type": "object",
       "properties": {
         "lufs": {
-          "description": "K-weighted loudness (LUFS) over those seconds; none until measured.",
+          "description": "Gated K-weighted loudness (LUFS) over those seconds; none until measured.",
           "type": ["number", "null"],
           "format": "float"
         },

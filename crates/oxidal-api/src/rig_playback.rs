@@ -2368,6 +2368,9 @@ pub(super) async fn command(
         return crate::protect::locked(reason);
     }
     crate::blends::apply(&shared, &mut command).await;
+    if let RigAudioAction::Scene { command } = &command.action {
+        crate::boosts::lead(&shared, &command.scene).await;
+    }
     let result = shared.rig_playback.dispatch(command).await;
     if result.is_ok() {
         // A preset or scene change brings its own boost.

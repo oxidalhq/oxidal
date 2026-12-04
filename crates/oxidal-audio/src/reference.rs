@@ -1,6 +1,6 @@
-//! Calibration reference: a built-in guitar riff played into a rig in place of
+//! Calibration reference: a built-in guitar phrase played into a rig in place of
 //! the live input, and a loudness meter on the rig's output. Every preset hears
-//! the same riff at the same level, so their measured loudness can be evened
+//! the same phrase at the same level, so their measured loudness can be evened
 //! out. Allocation happens once, when the host stage is built.
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -11,39 +11,76 @@ use serde::{Deserialize, Serialize};
 pub struct ReferenceReading {
     /// Seconds measured so far (the first second after starting is skipped).
     pub seconds: f32,
-    /// K-weighted loudness (LUFS) over those seconds; none until measured.
+    /// Gated K-weighted loudness (LUFS) over those seconds; none until measured.
     pub lufs: Option<f32>,
 }
 
 const STRINGS: usize = 6;
 /// Long enough for low E (82.4 Hz) up to 192 kHz.
 const LINE: usize = 2400;
-/// The riff repeats every four seconds.
-const LOOP_SECONDS: f64 = 4.0;
+/// The phrase repeats every eight seconds.
+const LOOP_SECONDS: f64 = 8.0;
 /// Skip the first second: amps, compressors and delays settle.
 const SETTLE_SECONDS: f64 = 1.0;
-/// (start in seconds, frequency in Hz, sustain per period: low is palm-muted).
-const NOTES: &[(f64, f64, f32)] = &[
-    // E5 power chord, strummed.
-    (0.000, 82.41, 0.996),
-    (0.008, 123.47, 0.996),
-    (0.016, 164.81, 0.996),
-    // Palm-muted chugs on low E.
-    (1.000, 82.41, 0.93),
-    (1.125, 82.41, 0.93),
-    (1.250, 82.41, 0.93),
-    (1.375, 82.41, 0.93),
+/// Loudness is collected in 100 ms pieces; four make one 400 ms gating block.
+const PIECE_SECONDS: f64 = 0.1;
+/// Two minutes of pieces, allocated once.
+const PIECES: usize = 1200;
+/// Raw peak of one loop when every pluck has amplitude 1. A test keeps the
+/// phrase's real peak within 1 dB of the requested level.
+const LOOP_PEAK: f32 = 2.6;
+/// (start in seconds, frequency in Hz, sustain per period: low is muted,
+/// picking strength from 0 to 1).
+///
+/// One phrase covers what players do: a full strummed chord left to ring,
+/// palm-muted low notes, a power chord, firm single notes, a softly picked
+/// arpeggio, held lead notes and short muted funk strokes. A sound that only
+/// reacts to one of these (a gate, a swell, an envelope filter) is still heard.
+const NOTES: &[(f64, f64, f32, f32)] = &[
+    // Open E major, strummed hard and left to ring.
+    (0.000, 82.41, 0.997, 1.0),
+    (0.012, 123.47, 0.997, 1.0),
+    (0.024, 164.81, 0.997, 1.0),
+    (0.036, 207.65, 0.997, 1.0),
+    (0.048, 246.94, 0.997, 1.0),
+    (0.060, 329.63, 0.997, 1.0),
+    // Palm-muted low E.
+    (1.500, 82.41, 0.93, 1.0),
+    (1.625, 82.41, 0.93, 1.0),
+    (1.750, 82.41, 0.93, 1.0),
+    (1.875, 82.41, 0.93, 1.0),
     // A5 power chord.
-    (1.500, 110.00, 0.996),
-    (1.508, 164.81, 0.996),
-    (1.516, 220.00, 0.996),
-    // Single notes up the neck.
-    (2.500, 196.00, 0.995),
-    (2.750, 220.00, 0.995),
-    (3.000, 246.94, 0.995),
-    (3.250, 293.66, 0.995),
-    // Open low E to finish.
-    (3.500, 82.41, 0.996),
+    (2.000, 110.00, 0.996, 1.0),
+    (2.008, 164.81, 0.996, 1.0),
+    (2.016, 220.00, 0.996, 1.0),
+    // Firm single notes.
+    (3.000, 196.00, 0.995, 0.9),
+    (3.250, 220.00, 0.995, 0.9),
+    (3.500, 246.94, 0.995, 0.9),
+    (3.750, 293.66, 0.995, 0.9),
+    // A minor arpeggio, picked softly.
+    (4.000, 110.00, 0.997, 0.3),
+    (4.250, 164.81, 0.997, 0.3),
+    (4.500, 220.00, 0.997, 0.3),
+    (4.750, 261.63, 0.997, 0.3),
+    (5.000, 329.63, 0.997, 0.3),
+    // Held lead notes higher up.
+    (5.500, 392.00, 0.998, 0.8),
+    (6.000, 440.00, 0.998, 0.8),
+    // Short muted funk strokes on three high strings.
+    (6.500, 277.18, 0.9, 0.7),
+    (6.504, 349.23, 0.9, 0.7),
+    (6.508, 415.30, 0.9, 0.7),
+    (6.750, 277.18, 0.9, 0.7),
+    (6.754, 349.23, 0.9, 0.7),
+    (6.758, 415.30, 0.9, 0.7),
+    (6.875, 277.18, 0.9, 0.7),
+    (6.879, 349.23, 0.9, 0.7),
+    (6.883, 415.30, 0.9, 0.7),
+    // E5 to finish.
+    (7.000, 82.41, 0.996, 1.0),
+    (7.008, 123.47, 0.996, 1.0),
+    (7.016, 164.81, 0.996, 1.0),
 ];
 
 #[derive(Debug)]
@@ -54,7 +91,7 @@ struct Voice {
     sustain: f32,
 }
 
-/// Karplus–Strong plucked strings playing the riff above, deterministic and
+/// Karplus–Strong plucked strings playing the phrase above, deterministic and
 /// identical on every unit.
 #[derive(Debug)]
 struct Riff {
@@ -93,10 +130,9 @@ impl Riff {
         self.frame = 0;
         self.next_note = 0;
         self.noise = 0x1234_5678;
-        // Three strings ring together at most; each pluck takes a third.
-        self.amplitude = 10f32.powf(peak_db / 20.0) / 3.0;
+        self.amplitude = 10f32.powf(peak_db / 20.0) / LOOP_PEAK;
     }
-    fn pluck(&mut self, frequency: f64, sustain: f32) {
+    fn pluck(&mut self, frequency: f64, sustain: f32, strength: f32) {
         let voice = &mut self.voices[self.next_voice];
         self.next_voice = (self.next_voice + 1) % STRINGS;
         voice.period = ((self.rate / frequency).round() as usize).clamp(2, LINE);
@@ -108,7 +144,9 @@ impl Riff {
                 .noise
                 .wrapping_mul(1_664_525)
                 .wrapping_add(1_013_904_223);
-            *sample = ((self.noise >> 9) as f32 / (1u32 << 23) as f32 * 2.0 - 1.0) * self.amplitude;
+            *sample = ((self.noise >> 9) as f32 / (1u32 << 23) as f32 * 2.0 - 1.0)
+                * self.amplitude
+                * strength;
         }
     }
     fn next(&mut self) -> f32 {
@@ -117,11 +155,11 @@ impl Riff {
         if at == 0 {
             self.next_note = 0;
         }
-        while let Some(&(start, frequency, sustain)) = NOTES.get(self.next_note) {
+        while let Some(&(start, frequency, sustain, strength)) = NOTES.get(self.next_note) {
             if ((start * self.rate) as u64) > at {
                 break;
             }
-            self.pluck(frequency, sustain);
+            self.pluck(frequency, sustain, strength);
             self.next_note += 1;
         }
         self.frame += 1;
@@ -194,7 +232,7 @@ fn k_weighting(rate: f64) -> [Biquad; 2] {
     [shelf, high_pass]
 }
 
-/// The riff, while active, and the loudness of what the rig makes of it.
+/// The phrase, while active, and the loudness of what the rig makes of it.
 #[derive(Debug)]
 pub(crate) struct Reference {
     riff: Riff,
@@ -202,7 +240,11 @@ pub(crate) struct Reference {
     rate: f64,
     filters: [[Biquad; 2]; 2],
     frames: u64,
-    energy: f64,
+    /// Mean square of each finished 100 ms piece after the settling second.
+    pieces: Box<[f64]>,
+    finished: usize,
+    piece_energy: f64,
+    piece_frames: u64,
 }
 impl Reference {
     pub(crate) fn new(rate: u32) -> Self {
@@ -212,15 +254,20 @@ impl Reference {
             rate: f64::from(rate.max(1)),
             filters: [k_weighting(f64::from(rate.max(1))); 2],
             frames: 0,
-            energy: 0.0,
+            pieces: vec![0.0; PIECES].into_boxed_slice(),
+            finished: 0,
+            piece_energy: 0.0,
+            piece_frames: 0,
         }
     }
-    /// Starts the riff from the top at `peak_db`, with a fresh measurement.
+    /// Starts the phrase from the top at `peak_db`, with a fresh measurement.
     pub(crate) fn start(&mut self, peak_db: f32) {
         self.riff.restart(peak_db);
         self.filters = [k_weighting(self.rate); 2];
         self.frames = 0;
-        self.energy = 0.0;
+        self.finished = 0;
+        self.piece_energy = 0.0;
+        self.piece_frames = 0;
         self.active = true;
     }
     pub(crate) fn stop(&mut self) {
@@ -229,7 +276,7 @@ impl Reference {
     pub(crate) fn active(&self) -> bool {
         self.active
     }
-    /// Replaces the live input with the riff.
+    /// Replaces the live input with the phrase.
     pub(crate) fn input(&mut self, left: &mut [f32], right: &mut [f32]) {
         if !self.active {
             return;
@@ -246,15 +293,43 @@ impl Reference {
             return;
         }
         let settle = (SETTLE_SECONDS * self.rate) as u64;
+        let piece = ((PIECE_SECONDS * self.rate) as u64).max(1);
         for (l, r) in left.iter().zip(right) {
             let [lf, rf] = &mut self.filters;
             let l = lf.iter_mut().fold(f64::from(*l), |x, f| f.run(x));
             let r = rf.iter_mut().fold(f64::from(*r), |x, f| f.run(x));
             self.frames += 1;
-            if self.frames > settle {
-                self.energy += l * l + r * r;
+            if self.frames <= settle || self.finished == self.pieces.len() {
+                continue;
+            }
+            self.piece_energy += l * l + r * r;
+            self.piece_frames += 1;
+            if self.piece_frames == piece {
+                self.pieces[self.finished] = self.piece_energy / piece as f64;
+                self.finished += 1;
+                self.piece_energy = 0.0;
+                self.piece_frames = 0;
             }
         }
+    }
+    /// Gated loudness as in ITU-R BS.1770: 400 ms blocks that overlap by
+    /// three quarters, without blocks under −70 LUFS and without blocks more
+    /// than 10 LU under the average of the rest. Silence between notes and a
+    /// slow swell's quiet start do not pull the reading down.
+    fn gated(&self) -> Option<f64> {
+        let pieces = &self.pieces[..self.finished];
+        let blocks = || pieces.windows(4).map(|w| w.iter().sum::<f64>() / 4.0);
+        let mean_above = |floor: f64| {
+            let (sum, count) = blocks()
+                .filter(|&block| block > floor)
+                .fold((0.0, 0usize), |(sum, count), block| {
+                    (sum + block, count + 1)
+                });
+            (count > 0).then(|| sum / count as f64)
+        };
+        let absolute = 10f64.powf((-70.0 + 0.691) / 10.0);
+        let relative = mean_above(absolute)? * 0.1;
+        mean_above(absolute.max(relative))
     }
     pub(crate) fn reading(&self) -> Option<ReferenceReading> {
         if !self.active {
@@ -262,11 +337,11 @@ impl Reference {
         }
         let settle = (SETTLE_SECONDS * self.rate) as u64;
         let measured = self.frames.saturating_sub(settle);
-        let lufs = (measured > 0 && self.energy > 0.0)
-            .then(|| (-0.691 + 10.0 * (self.energy / measured as f64).log10()) as f32);
         Some(ReferenceReading {
             seconds: (measured as f64 / self.rate) as f32,
-            lufs,
+            lufs: self
+                .gated()
+                .map(|energy| (-0.691 + 10.0 * energy.log10()) as f32),
         })
     }
 }
@@ -276,7 +351,7 @@ mod tests {
     use super::*;
     fn measure(rate: u32, seconds: f64, gain: f32) -> ReferenceReading {
         let mut reference = Reference::new(rate);
-        reference.start(-12.0);
+        reference.start(-18.0);
         let mut remaining = (seconds * f64::from(rate)) as usize;
         while remaining > 0 {
             let n = remaining.min(64);
@@ -291,34 +366,62 @@ mod tests {
         reference.reading().unwrap()
     }
     #[test]
-    fn the_riff_is_deterministic_audible_and_bounded() {
-        let mut a = Riff::new(48000);
-        let mut b = Riff::new(48000);
-        a.restart(-12.0);
-        b.restart(-12.0);
-        let (mut peak, mut energy) = (0.0f32, 0.0f64);
-        for _ in 0..48000 * 4 {
-            let (x, y) = (a.next(), b.next());
-            assert_eq!(x.to_bits(), y.to_bits());
-            peak = peak.max(x.abs());
-            energy += f64::from(x * x);
+    fn the_phrase_is_deterministic_and_peaks_at_the_requested_level() {
+        for rate in [44100, 48000, 96000] {
+            let mut a = Riff::new(rate);
+            let mut b = Riff::new(rate);
+            a.restart(-18.0);
+            b.restart(-18.0);
+            let mut peak = 0.0f32;
+            for _ in 0..rate * 8 {
+                let (x, y) = (a.next(), b.next());
+                assert_eq!(x.to_bits(), y.to_bits());
+                peak = peak.max(x.abs());
+            }
+            let peak_db = 20.0 * peak.log10();
+            assert!((peak_db + 18.0).abs() < 1.0, "{rate}: peak {peak_db}");
         }
-        // Peaks stay near the −12 dBFS target and the riff is not silent.
-        assert!(peak < 10f32.powf(-6.0 / 20.0), "peak {peak}");
-        assert!(energy / (48000.0 * 4.0) > 1e-5);
     }
     #[test]
     fn loudness_tracks_gain_and_skips_the_settling_second() {
-        let unity = measure(48000, 5.0, 1.0);
-        assert!((unity.seconds - 4.0).abs() < 0.01);
-        let quieter = measure(48000, 5.0, 0.5);
+        let unity = measure(48000, 9.0, 1.0);
+        assert!((unity.seconds - 8.0).abs() < 0.01);
+        let quieter = measure(48000, 9.0, 0.5);
         // Half the amplitude is 6.02 dB less loudness.
         let difference = unity.lufs.unwrap() - quieter.lufs.unwrap();
         assert!((difference - 6.02).abs() < 0.05, "{difference}");
         assert_eq!(measure(48000, 0.5, 1.0).lufs, None);
-        // The same riff at another sample rate reads about the same.
-        let other = measure(44100, 5.0, 1.0);
+        // The same phrase at another sample rate reads about the same.
+        let other = measure(44100, 9.0, 1.0);
         assert!((other.lufs.unwrap() - unity.lufs.unwrap()).abs() < 1.0);
+    }
+    /// A sound with long gaps reads as loud as it is while it sounds, so Even
+    /// out cannot turn it up by the length of its silences.
+    #[test]
+    fn long_silences_do_not_lower_the_reading() {
+        let read = |sounding_seconds: usize| {
+            let mut reference = Reference::new(48000);
+            reference.start(-18.0);
+            for block in 0..9 * 750 {
+                let on = (750..750 * (1 + sounding_seconds)).contains(&block);
+                let tone: Vec<f32> = (0..64)
+                    .map(|i| {
+                        let t = (block * 64 + i) as f32 / 48000.0;
+                        if on {
+                            0.1 * (t * 1000.0 * std::f32::consts::TAU).sin()
+                        } else {
+                            0.0
+                        }
+                    })
+                    .collect();
+                reference.measure(&tone, &tone);
+            }
+            reference.reading().unwrap().lufs.unwrap()
+        };
+        // Sounding for all eight measured seconds against only two of them:
+        // a plain average would read 6 dB lower.
+        let (always, briefly) = (read(8), read(2));
+        assert!((always - briefly).abs() < 1.0, "{always} {briefly}");
     }
     #[test]
     fn k_weighting_matches_the_standard_at_48k() {

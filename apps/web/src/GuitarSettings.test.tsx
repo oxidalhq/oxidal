@@ -213,10 +213,10 @@ it('matches a measured strum to the first guitar and gates muted-string noise', 
     fireEvent.click(screen.getByRole('button', { name: 'Measure strum' }));
     expect(screen.getByText('Strum hard…')).toBeInTheDocument();
     await wait();
-    // −8 reference, −12.2 here: +4.2 rounds to +4.0.
-    expect(saved.guitars[1]).toMatchObject({ trim_db: 4, peak_dbfs: -12.2 });
+    // A −12.2 dBFS strum is brought to the −18 dBFS input level: −5.8 rounds to −6.0.
+    expect(saved.guitars[1]).toMatchObject({ trim_db: -6, peak_dbfs: -12.2 });
     expect(
-      screen.getByText(/Matched to Jiva: trim \+4\.0 dB/),
+      screen.getByText(/Set to the Oxidal input level: trim .6\.0 dB/),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
     fireEvent.click(screen.getAllByRole('button', { name: 'Gate' })[1]!);
@@ -226,7 +226,7 @@ it('matches a measured strum to the first guitar and gates muted-string noise', 
     expect(saved.guitars[1]).toMatchObject({ noise_dbfs: -71.2, gate: true });
     // −71.2 noise, +4 trim, +6 margin.
     expect(
-      within(screen.getByRole('dialog')).getByText(/opens at -61 dBFS/),
+      within(screen.getByRole('dialog')).getByText(/opens at -71 dBFS/),
     ).toBeInTheDocument();
     peak = -12;
     fireEvent.click(screen.getByRole('button', { name: 'Measure noise' }));

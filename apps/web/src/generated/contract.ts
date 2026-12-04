@@ -2791,7 +2791,7 @@ export interface HostLevels2 {
  */
 export interface ReferenceReading {
   /**
-   * K-weighted loudness (LUFS) over those seconds; none until measured.
+   * Gated K-weighted loudness (LUFS) over those seconds; none until measured.
    */
   lufs?: number | null;
   /**

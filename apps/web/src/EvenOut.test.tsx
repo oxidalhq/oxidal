@@ -55,7 +55,7 @@ it('summarises the evened-out level, runs, and lists each offset', async () => {
   render(<EvenOut connected />);
   await act(async () => {});
   expect(
-    screen.getByText(/2 presets and scenes evened out to -20\.0 LUFS/),
+    screen.getByText(/2 measurements across 2 presets at -20\.0 LUFS/),
   ).toBeInTheDocument();
   expect(screen.getByText('Loudest to quietest: 0.0 dB')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Show each sound (2)' }));

@@ -88,6 +88,10 @@ function GuitarTrimField({
   );
 }
 
+/** A hard strum's peak after the trim, in dBFS: the Oxidal input level. Keep
+ * equal to `INPUT_LEVEL_PEAK_DB` in crates/oxidal-api/src/calibration.rs. */
+const INPUT_LEVEL_PEAK_DB = -18;
+
 /**
  * Guitar profiles: a trim per guitar so every guitar reaches the rig at the
  * same level, and a noise gate set just above its own hiss. The trim is a plain
@@ -188,25 +192,15 @@ export function GuitarSettings() {
       );
       return;
     }
-    const reference = profiles.guitars.find(
-      (g) => g.id === profiles.reference && g.id !== run.id,
-    );
     const clip =
       peak > -1
         ? ' The input is close to clipping: turn the interface gain down a little.'
         : '';
-    if (reference?.peak_dbfs == null) {
-      // The first guitar measured sets the level the others match.
-      setNote(
-        `Measured. Other guitars you measure will match this one.${clip}`,
-      );
-      update({ peak_dbfs: measured }, { reference: run.id });
-      return;
-    }
-    const trim = clampTrim(
-      reference.peak_dbfs + (reference.trim_db ?? 0) - peak,
-    );
-    setNote(`Matched to ${reference.name}: trim ${db(trim)}.${clip}`);
+    // Every guitar is trimmed to the same Oxidal input level, the level the
+    // factory sounds and Even out are measured at. Changing guitar then only
+    // changes the trim; no preset needs measuring again.
+    const trim = clampTrim(INPUT_LEVEL_PEAK_DB - peak);
+    setNote(`Set to the Oxidal input level: trim ${db(trim)}.${clip}`);
     update({ peak_dbfs: measured, trim_db: trim });
   });
 
@@ -234,7 +228,6 @@ export function GuitarSettings() {
     <GuitarWorkspace
       guitars={profiles.guitars.map((g) => ({
         ...g,
-        caption: profiles.reference === g.id ? 'Level reference' : undefined,
       }))}
       active={profiles.active}
       caption={active ? 'Selected for this rig' : undefined}
@@ -309,7 +302,6 @@ export function GuitarSettings() {
             <ListRow key={g.id} title={g.name} className="gap-y-2">
               <div className="col-span-full flex flex-wrap items-center gap-2">
                 {active && <Badge tone="live">Playing</Badge>}
-                {profiles.reference === g.id && <Badge>Level reference</Badge>}
                 <span className="font-mono text-sm whitespace-nowrap tabular-nums">
                   Trim {db(g.trim_db ?? 0)}
                 </span>
@@ -574,7 +566,6 @@ export function GuitarSettings() {
             const guitar = profiles.guitars.find((g) => g.id === removing);
             if (!guitar) return null;
             const isActive = profiles.active === guitar.id;
-            const isReference = profiles.reference === guitar.id;
             return (
               <AdjustmentDialog
                 title={`Remove ${guitar.name}?`}
@@ -586,14 +577,9 @@ export function GuitarSettings() {
                     this unit. Presets and other guitar profiles are not
                     changed.
                   </p>
-                  {(isActive || isReference) && (
+                  {isActive && (
                     <Caption>
-                      {isActive
-                        ? 'The next guitar will become the selected profile. '
-                        : ''}
-                      {isReference
-                        ? 'The next measured guitar will become the level reference.'
-                        : ''}
+                      The next guitar will become the selected profile.
                     </Caption>
                   )}
                   <DialogFooter>
@@ -612,7 +598,10 @@ export function GuitarSettings() {
                           active: isActive
                             ? (remaining[0]?.id ?? null)
                             : profiles.active,
-                          reference: isReference ? null : profiles.reference,
+                          reference:
+                            profiles.reference === guitar.id
+                              ? null
+                              : profiles.reference,
                         });
                         setRemoving(null);
                       }}

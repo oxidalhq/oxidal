@@ -4,7 +4,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // First, so the engine's own DSP threads started below inherit it.
     if matches!(
         std::env::args().nth(1).as_deref(),
-        Some("--check-built-rig" | "--check-rig" | "--check-occurrence" | "--measure-loudness")
+        Some(
+            "--check-built-rig"
+                | "--check-rig"
+                | "--check-occurrence"
+                | "--measure-loudness"
+                | "--measure-loudness-both"
+        )
     ) {
         oxidal_audio::realtime::background_owner();
     } else {
@@ -69,6 +75,18 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let model_root = std::env::var_os("OXIDAL_PRESET_DIR").map(std::path::PathBuf::from);
     let args: Vec<_> = std::env::args().skip(1).collect();
     if !args.is_empty() {
+        // The factory level tool reads stereo and mono from one render.
+        // @see scripts/factory-levels.mjs
+        if args == ["--measure-loudness-both"] {
+            let request = serde_json::from_slice(&frame(&mut std::io::stdin().lock())?)?;
+            let result = oxidal_engine::measurement::measure_both(
+                model_root.as_deref().ok_or("Model store unavailable")?,
+                request,
+            );
+            serde_json::to_writer(std::io::stdout().lock(), &result)?;
+            std::io::stdout().flush()?;
+            return Ok(());
+        }
         if args == ["--measure-loudness"] {
             let request = serde_json::from_slice(&frame(&mut std::io::stdin().lock())?)?;
             let result = oxidal_engine::measurement::measure(
