@@ -1,4 +1,4 @@
-import { type FactoryRecipe, nam, voice } from '../factoryRecipes.ts';
+import { type FactoryRecipe, level, nam, voice } from '../factoryRecipes.ts';
 import {
   blends,
   BLOOM,
@@ -75,6 +75,7 @@ export const refreshCleanRecipes: FactoryRecipe[] = [
       'Play with the neck pickup and the tone rolled back a little. The chorus is gentle; leave the guitar volume up for single-note lines.',
     chain: [
       nam('jc-glass'),
+      level(18.5),
       motion(MOTION.chorus, 0.45, 40, 45),
       verb(BLOOM.plate, 1.8, 14),
       nam('ir-jc'),
@@ -86,14 +87,14 @@ export const refreshCleanRecipes: FactoryRecipe[] = [
     genres: ['Jazz'],
     era: '70s',
     description:
-      'A warm, dark clean for jazz chords: the amp capture, an open two-by-twelve cabinet impulse and the top rolled off. Because the cabinet is separate, you can swap in your own impulse.',
+      'A warm, dark clean for jazz chords: a big American two-by-twelve combo, captured with its cabinet, with the top rolled off and a small room around it.',
     inspiration:
       'Dark, round hollow-body cleans from 1970s jazz club recordings, with no brightness and no effects.',
     performance:
       'Play chords and walking lines with the tone control low. Nothing here changes by scene, so set the volume once and leave it.',
     chain: [
-      nam('jc-warm'),
-      nam('ir-twin'),
+      nam('twin-65-warm'),
+      level(11),
       highCut(5200),
       verb(BLOOM.room, 1.1, 9),
     ],
@@ -292,12 +293,12 @@ export const refreshCleanRecipes: FactoryRecipe[] = [
     genres: ['Indie', 'Clean'],
     era: '2000s',
     description:
-      'A small jangly combo with a quick breakup, a chiming cabinet impulse and a tremolo that fades in. Swap the impulse for your own if you have one.',
+      'A four-by-ten American combo that barks when you dig in, with a tremolo that fades in.',
     inspiration:
       'Jangly, tremolo-washed guitar from 2000s indie records, where the amp breaks up a little on every strum.',
     performance:
       'Jangle is the open amp. Shiver adds tremolo. Dig pushes the amp into breakup for choruses, and Echo adds a dotted repeat for quiet parts.',
-    voices: [voice('Combo', nam('ac15'), nam('ir-vox'))],
+    voices: [voice('Combo', nam('super-reverb-65'))],
     after: [
       motion(MOTION.tremolo, 4.8, 45, 0),
       echo(ECHO.tape, 380, 30, 0),
@@ -375,12 +376,17 @@ export const refreshCleanRecipes: FactoryRecipe[] = [
     genres: ['Clean', 'Indie'],
     era: '2000s',
     description:
-      'An airy, chimey boutique clean through a separate chiming cabinet impulse, with a soft plate. Swap the impulse to hear your own.',
+      'A clear, open boutique clean with long sustain through a separate small-combo cabinet impulse, with a soft plate. Swap the impulse to hear your own.',
     inspiration:
       'Airy, open cleans from 2000s indie and singer-songwriter records that stay clear even when you strum hard.',
     performance:
       'Use it for clean chords and arpeggios. Dig in for a little breakup; the amp stays open until you push hard.',
-    chain: [nam('badcat'), nam('ir-vox'), verb(BLOOM.plate, 1.5, 12)],
+    chain: [
+      nam('steel-clean'),
+      level(17.5),
+      nam('ir-deluxe'),
+      verb(BLOOM.plate, 1.5, 12),
+    ],
   }),
   plainRig({
     id: 'CL-18',

@@ -13766,5 +13766,135 @@
         "default": 0.5
       }
     ]
+  },
+  {
+    "name": "Simple amplifier",
+    "uri": "http://plugin.org.uk/swh-plugins/amp",
+    "category": "Amplifier",
+    "author": "Steve Harris",
+    "ports": [
+      {
+        "index": 0,
+        "symbol": "gain",
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": -70.0,
+        "maximum": 70.0,
+        "default": 0.0
+      },
+      {
+        "index": 1,
+        "symbol": "input",
+        "audio": true,
+        "control": false,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": null,
+        "maximum": null,
+        "default": null
+      },
+      {
+        "index": 2,
+        "symbol": "output",
+        "audio": true,
+        "control": false,
+        "atom": false,
+        "input": false,
+        "output": true,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": null,
+        "maximum": null,
+        "default": null
+      }
+    ],
+    "unsupported": null
+  },
+  {
+    "name": "GxMXR Distortion",
+    "uri": "http://guitarix.sourceforge.net/plugins/gx_mxrdist_#_mxrdist_",
+    "category": "Distortion",
+    "author": "Guitarix team",
+    "ports": [
+      {
+        "index": 0,
+        "symbol": "out",
+        "audio": true,
+        "control": false,
+        "atom": false,
+        "input": false,
+        "output": true,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": null,
+        "maximum": null,
+        "default": null
+      },
+      {
+        "index": 1,
+        "symbol": "in",
+        "audio": true,
+        "control": false,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": null,
+        "maximum": null,
+        "default": null
+      },
+      {
+        "index": 2,
+        "symbol": "VOLUME",
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.5
+      },
+      {
+        "index": 3,
+        "symbol": "DRIVE",
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.5
+      }
+    ],
+    "unsupported": null
   }
 ]

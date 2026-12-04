@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { allFactoryRecipes } from '../../../factoryCatalog';
 import { factoryPluginNames } from '../../../factoryMetadata';
-import { factoryRoles } from '../../../factoryRecipes';
+import { type FactoryRecipe, factoryRoles } from '../../../factoryRecipes';
 import { factoryVoices, isFactoryVoice } from '../../../factoryVoices';
 import {
   bufferThatFits,
@@ -202,13 +202,20 @@ describe('filters, groups and summary', () => {
 
 describe('tones a sound still needs', () => {
   it('counts a downloaded tone for a voice that leaves the model open', () => {
-    const recipe = allFactoryRecipes.find((r) =>
-      factoryRoles(r).some(
-        (role) =>
-          isFactoryVoice(role) &&
-          factoryVoices[role].captures[0]?.model === undefined,
-      ),
+    // Factory sounds pin their models; a voice may still leave it open.
+    const openRole = Object.keys(factoryVoices).find(
+      (role) =>
+        isFactoryVoice(role) &&
+        factoryVoices[role].captures[0]?.model === undefined,
     )!;
+    const recipe = {
+      ...allFactoryRecipes[0]!,
+      before: [],
+      after: [],
+      voices: [{ name: 'Rig', effects: [{ native: openRole }] }],
+      scenes: [],
+    } as FactoryRecipe;
+    expect(factoryRoles(recipe)).toContain(openRole);
     const sound: SoundItem = { ...item(), recipe };
     const before = missingTones(sound, facts());
     const open = before.find((t) => t.named && t.model === undefined)!;

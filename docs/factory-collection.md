@@ -29,7 +29,9 @@ flowchart LR
 
 - **Install pack** is disabled, with the reason, while Protect is on or audio is running.
 - **Get tones** saves the selected preset and offers Play. Other sounds sharing those captures use them the next time you play them. **Install pack** saves the sounds the pack completes.
-- A sound that already had everything is saved the first time you play it and starts at once; use **Even out** in Levels to measure and match preset levels.
+- A sound that already had everything is saved the first time you play it and starts at once.
+- **Levels:** a measured sound arrives at the [Even out target](audio.md#even-out-measurement-boundary) on first play, with its scenes matched to each other. Its scene levels carry a trim, and the saved sound brings the loudness measured for each scene, in stereo and in mono. `scripts/factory-levels.mjs` measures the collection on a development Pi and writes `apps/web/src/recipes/factoryLevels.json`; `--missing` measures only the sounds not yet in that file, and re-measure a sound after changing its recipe. A scene trim adds at most 12 dB and Even out adds at most 12 dB more, so a very quiet clean or synth scene can still play below the target. A sound without scenes has no scene level: when its amp capture is too quiet for that, it carries a visible **Level** block (the SWH Simple amplifier, a plain gain in dB) straight after the amp, ahead of any stereo effect, and its description says so. You can lower it or run Even out after changing the amp. A sound that is not in that file yet, or that you have edited, is matched by running **Even out** in Levels.
+- Every capture in a factory sound has input calibration off and a fixed quality setting, so its drive and its measured level are the same on every unit. Imported TONE3000 presets keep their own settings and the unit's defaults.
 - **Pi load guidance:** measured Raspberry Pi 5 figures appear as warnings,
   not limits. Oxidal never hides Get tones or Play because of NAM count. Watch
   DSP and xruns on the target system. See [capacity](capacity.md).

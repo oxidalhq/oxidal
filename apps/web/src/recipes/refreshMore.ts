@@ -1,4 +1,10 @@
-import { type FactoryRecipe, fx, nam, voice } from '../factoryRecipes.ts';
+import {
+  type FactoryRecipe,
+  fx,
+  level,
+  nam,
+  voice,
+} from '../factoryRecipes.ts';
 import {
   blends,
   BLOOM,
@@ -10,6 +16,7 @@ import {
   holdFx,
   LEAD,
   lowCut,
+  lowCutScene,
   MOTION,
   motion,
   plainRig,
@@ -106,7 +113,7 @@ export const refreshMoreRecipes: FactoryRecipe[] = [
     chain: [
       lowCut(240),
       nam('engl-ironball'),
-      nam('ir-jcm900'),
+      nam('ir-engl-v30'),
       highCut(9500),
       verb(BLOOM.hall, 3.2, 14),
     ],
@@ -122,6 +129,7 @@ export const refreshMoreRecipes: FactoryRecipe[] = [
       'Slow, atmospheric black and doom metal of the 1990s: huge, dark chords and a cold, clean interlude.',
     performance:
       'Dirge is the huge, slow chord. Crush adds the drive for faster riffs. Hall opens a long, dark reverb for held chords, and Clean is a quiet, dark interlude.',
+    before: [lowCutScene(50)],
     voices: [
       voice('Head', nam('uberschall'), nam('ir-brutal')),
       voice('Clean', nam('ac30-chime')),
@@ -129,7 +137,7 @@ export const refreshMoreRecipes: FactoryRecipe[] = [
     after: [verb(BLOOM.hall, 2.8, 10)],
     scenes: blends(
       ['Dirge', [0.8, 0], 1.3],
-      ['Crush', [1, 0], 1.1],
+      ['Crush', [1, 0], 1.1, { cut: { freq: 125 } }],
       ['Hall', [0.8, 0], 1.3, { verb: { mix: 34, decay: 5 } }],
       ['Clean', [0, 0.6], 1.4, { verb: { mix: 22 } }],
     ),
@@ -256,7 +264,12 @@ export const refreshMoreRecipes: FactoryRecipe[] = [
       'Soft, spacious guitar from quiet worship and ambient music: each note fades in under a long hall.',
     performance:
       'Play slow, sustained notes and chords. The swell fades each note in, so pick lightly and let the hall carry it.',
-    chain: [nam('studio-clean'), swellFx(1100, 100), verb(BLOOM.hall, 3, 22)],
+    chain: [
+      nam('studio-clean'),
+      level(17.5),
+      swellFx(1100, 100),
+      verb(BLOOM.hall, 3, 22),
+    ],
   }),
   plainRig({
     id: 'PL-01',

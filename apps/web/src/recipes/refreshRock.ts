@@ -5,6 +5,7 @@ import {
   ECHO,
   echo,
   LEAD,
+  lowCutScene,
   MOTION,
   motion,
   pitchFx,
@@ -36,12 +37,12 @@ export const refreshRockRecipes: FactoryRecipe[] = [
       'Raw, loud hard-rock guitar from late-1980s Los Angeles: a hot stack, a neck-pickup lead and a wah held half open for the solo.',
     performance:
       'Riff is the tight rhythm sound. Crunch drives the stack harder for choruses. Lead lifts the level and adds a digital echo. Cry parks the wah half open under the lead for the vocal solo sound. Documented for this era: a master-volume 100-watt head, a lot of wah and a digital delay, with the guitar tuned a half step down.',
-    before: [wah(55, 50, 75, 0)],
+    before: [wah(55, 50, 75, 0), lowCutScene(60)],
     voices: [voice('Stack', nam('jmp-2203-drive'))],
     after: [echo(ECHO.digital, 360, 22, 0), verb(BLOOM.room, 1.2, 10)],
     scenes: sends(
       1.25,
-      ['Riff', 0.75],
+      ['Riff', 0.75, { cut: { freq: 125 } }],
       ['Crunch', 1],
       ['Lead', 1, { echo: { mix: 20 } }, LEAD],
       ['Cry', 1, { echo: { mix: 20 }, wah: { mix: 100, position: 55 } }, LEAD],
@@ -60,7 +61,7 @@ export const refreshRockRecipes: FactoryRecipe[] = [
       'Ballad is the chorused clean. Rock is the bright stack for riffs. Lead adds a short echo and the level lift. Anthem opens the hall for the big chorus.',
     voices: [
       voice('Clean', nam('rockman-clean')),
-      voice('Stack', nam('jcm-2203'), nam('ir-marshall-g12')),
+      voice('Stack', nam('jmp-2203-drive')),
     ],
     after: [
       motion(MOTION.chorus, 0.5, 45, 0),
@@ -172,6 +173,7 @@ export const refreshRockRecipes: FactoryRecipe[] = [
       'Quiet-loud alternative rock of the early 1990s: a clean chorused verse and a fuzzed, distorted chorus.',
     performance:
       'Verse is the clean chorused combo. Crush is the fuzz into a loud stack. Squeal pushes it harder with the level lift, and Break pulls back to the clean for a quiet bridge.',
+    before: [lowCutScene(60)],
     voices: [
       voice('Verse', nam('deluxe-clean')),
       voice('Crush', nam('fuzz-muff'), nam('jcm-2204'), nam('ir-marshall-g12')),
@@ -180,7 +182,7 @@ export const refreshRockRecipes: FactoryRecipe[] = [
     scenes: blends(
       ['Verse', [1, 0], 1.3, { motion: { mix: 40 } }],
       ['Crush', [0, 0.85], 1.1],
-      ['Squeal', [0, 1], 1.12],
+      ['Squeal', [0, 1], 1.12, { cut: { freq: 200 }, verb: { mix: 18 } }],
       ['Break', [1, 0], 1.3],
     ),
   }),
@@ -195,7 +197,7 @@ export const refreshRockRecipes: FactoryRecipe[] = [
       'Dark, slow, heavy riffs from early-1990s Seattle rock, where a wah held in place shapes the whole riff.',
     performance:
       'Heavy is the dark stack. Wah sets the Oxidal Wah mid-sweep for the talking riff. Open moves the wah toward the toe for the screaming bridge, and Soft backs off the drive for the verse.',
-    before: [wah(50, 55, 75, 0)],
+    before: [wah(50, 55, 75, 0), lowCutScene(60)],
     voices: [voice('Stack', nam('orange-dark'), nam('ir-orange-v30'))],
     after: [verb(BLOOM.room, 1.2, 8)],
     scenes: sends(
@@ -203,7 +205,7 @@ export const refreshRockRecipes: FactoryRecipe[] = [
       ['Heavy', 0.95],
       ['Wah', 0.95, { wah: { mix: 100, position: 35 } }],
       ['Open', 1, { wah: { mix: 100, position: 80 } }, LEAD],
-      ['Soft', 0.5],
+      ['Soft', 0.5, { cut: { freq: 180 }, verb: { mix: 18 } }],
     ),
   }),
   sceneRig({
@@ -253,17 +255,12 @@ export const refreshRockRecipes: FactoryRecipe[] = [
     genres: ['Punk', 'Pop'],
     era: '2000s',
     description:
-      'A tight, biting master-volume head through a separate punchy impulse, with the low end cut for fast power chords. Plain rig.',
+      'A loud, crunchy hundred-watt British stack with its cabinet and a light compressor in front, for fast power chords. Plain rig.',
     inspiration:
       'Tight, fast, bright power-chord guitar from 2000s pop-punk records, with a clean low end.',
     performance:
-      'Play fast eighth-note power chords with palm mutes. The low cut keeps the bass guitar clear.',
-    chain: [
-      softComp(-26),
-      nam('jcm-bite'),
-      nam('ir-jcm900'),
-      verb(BLOOM.room, 0.9, 7),
-    ],
+      'Play fast eighth-note power chords with palm mutes. Dig in for the choruses; the amp cleans up a little when you play softer or roll the guitar volume back.',
+    chain: [softComp(-26), nam('bja-super-lead'), verb(BLOOM.room, 0.9, 7)],
   }),
   sceneRig({
     id: 'RK-11',
@@ -276,6 +273,7 @@ export const refreshRockRecipes: FactoryRecipe[] = [
       'Bright, chorused glam metal of the late 1980s: a tight stack, a wide chorus on the ballad and a big echo on the solo.',
     performance:
       'Riff is the tight stack. Wide adds the chorus for the ballad verse. Solo lifts the level and adds a big echo, and Gang drives the amp harder for shout-along choruses.',
+    before: [lowCutScene(60)],
     voices: [voice('Stack', nam('slo-ltd'), nam('ir-marshall-v30'))],
     after: [
       motion(MOTION.chorus, 0.55, 45, 0),
@@ -284,10 +282,10 @@ export const refreshRockRecipes: FactoryRecipe[] = [
     ],
     scenes: sends(
       1.25,
-      ['Riff', 0.8],
+      ['Riff', 0.8, { cut: { freq: 125 } }],
       ['Wide', 0.6, { motion: { mix: 55 } }],
       ['Solo', 1, { echo: { mix: 24 } }, LEAD],
-      ['Gang', 1],
+      ['Gang', 1, { verb: { mix: 22 } }],
     ),
   }),
   sceneRig({
@@ -329,12 +327,12 @@ export const refreshRockRecipes: FactoryRecipe[] = [
     performance:
       'Riff is the fat, open stack. Gallop picks up the pace with a tighter drive. Lead turns the Sustain on with the level lift, and Soar adds a big hall for the long final note.',
     voices: [voice('Stack', nam('holy-diver-stack'))],
-    before: [sustainFx(55, 0)],
+    before: [sustainFx(55, 0), lowCutScene(60)],
     after: [echo(ECHO.tape, 430, 28, 0), verb(BLOOM.hall, 2, 10)],
     scenes: sends(
       1.25,
-      ['Riff', 0.8],
-      ['Gallop', 1],
+      ['Riff', 0.8, { cut: { freq: 125 } }],
+      ['Gallop', 1, { cut: { freq: 45 } }],
       ['Lead', 1, { sustain: { on: 1 }, echo: { mix: 18 } }, LEAD],
       [
         'Soar',

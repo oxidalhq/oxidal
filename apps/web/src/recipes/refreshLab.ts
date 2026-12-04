@@ -4,6 +4,7 @@ import {
   BLOOM,
   ECHO,
   echo,
+  lowCutScene,
   MOTION,
   motion,
   sceneRig,
@@ -236,7 +237,7 @@ export const refreshLabRecipes: FactoryRecipe[] = [
     voices: [
       voice('Raw', nam('5150-early'), nam('ir-mesa-st')),
       voice('Tight', nam('6505-tight'), nam('ir-mesa-st')),
-      voice('Hard', nam('fireball'), nam('ir-mesa-st')),
+      voice('Hard', nam('engl-ironball'), nam('ir-mesa-st')),
       voice('Percussive', nam('fortin-cali'), nam('ir-mesa-st')),
     ],
     scenes: oneEach(['Raw', 'Tight', 'Hard', 'Percussive'], 1.2),
@@ -330,7 +331,7 @@ export const refreshShowBandRecipes: FactoryRecipe[] = [
     scenes: blends(
       ['Clean', [1, 0, 0], 1.25],
       ['Chime', [1, 0, 0], 1.25, { motion: { mix: 50 } }],
-      ['Blues', [0, 0.55, 0], 1.35],
+      ['Blues', [0.55, 0.45, 0], 1.3],
       ['Rock', [0, 1, 0], 1.15],
       ['Solo', [0, 0, 1], 1.12, { echo: { mix: 22 } }],
       ['Ballad', [1, 0, 0], 1.25, { motion: { mix: 50 }, verb: { mix: 24 } }],
@@ -395,9 +396,10 @@ export const refreshShowBandRecipes: FactoryRecipe[] = [
       'A covers band playing 1980s heavy metal through modern thrash: a clean intro, a galloping crunch and a tight, heavy rhythm.',
     performance:
       'Intro is the chorused clean. Crunch is the classic stack for 1980s riffs. Thrash is the tight, modern head, and Lead adds an echo and the level lift. Breakdown opens the low end, and Ballad is the clean with a big hall.',
+    before: [lowCutScene(60)],
     voices: [
       voice('Clean', nam('jc-warm'), nam('ir-twin')),
-      voice('Crunch', nam('jcm-2203'), nam('ir-marshall-v30')),
+      voice('Crunch', nam('jmp-2203-drive')),
       voice('Heavy', nam('6505-tight'), nam('ir-brutal')),
     ],
     after: [
@@ -408,9 +410,9 @@ export const refreshShowBandRecipes: FactoryRecipe[] = [
     scenes: blends(
       ['Intro', [1, 0, 0], 1.3, { motion: { mix: 55 } }],
       ['Crunch', [0, 1, 0], 1.15],
-      ['Thrash', [0, 0, 0.9], 1.25],
+      ['Thrash', [0, 0, 0.9], 1.25, { cut: { freq: 150 } }],
       ['Lead', [0, 0, 1], 1.12, { echo: { mix: 20 } }],
-      ['Breakdown', [0, 0, 1], 1.1],
+      ['Breakdown', [0, 0, 1], 1.1, { cut: { freq: 40 } }],
       ['Ballad', [1, 0, 0], 1.3, { motion: { mix: 50 }, verb: { mix: 24 } }],
     ),
   }),

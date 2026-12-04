@@ -11,7 +11,7 @@ const packByPrefix: [RegExp, string][] = [
   [/^MDA/, 'mda'],
   [/^FOMP/, 'fomp'],
   [/^Calf/, 'calf'],
-  [/^Reverse Delay/, 'swh'],
+  [/^(Reverse Delay|Simple amplifier)/, 'swh'],
   [/^Za[mM]/, 'zam'],
   [
     /^(MVerb|MaGigaverb|MaFreeverb|3 Band EQ|Ping Pong Pan|Cycle Shifter|Soul Force)$/,

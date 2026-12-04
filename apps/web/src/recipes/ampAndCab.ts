@@ -21,7 +21,11 @@ import type { FactoryVoiceId } from '../factoryVoices.ts';
  *
  * @see docs/factory-collection.md
  */
-const rigs: Record<string, [amp: FactoryVoiceId, cabinet: FactoryVoiceId]> = {
+/** A null cabinet means the amp capture already includes its cabinet. */
+const rigs: Record<
+  string,
+  [amp: FactoryVoiceId, cabinet: FactoryVoiceId | null]
+> = {
   L03: ['jc-warm', 'ir-jc'],
   L04: ['jc-warm', 'ir-jc'],
   L25: ['jc-glass', 'ir-jc'],
@@ -36,22 +40,22 @@ const rigs: Record<string, [amp: FactoryVoiceId, cabinet: FactoryVoiceId]> = {
   X06: ['jc-warm', 'ir-jc'],
   L01: ['twin-wash', 'ir-twin'],
   L02: ['jc-glass', 'ir-jc'],
-  L12: ['ac30-pad', 'ir-vox'],
+  L12: ['ac30-pad', null],
   L24: ['twin-wash', 'ir-twin'],
   L08: ['deluxe-open', 'ir-deluxe'],
   'OX-01': ['twin-wash', 'ir-twin'],
-  'OX-02': ['ac30-pad', 'ir-vox'],
+  'OX-02': ['ac30-pad', null],
   'OX-07': ['jc-glass', 'ir-jc'],
   'OX-13': ['deluxe-open', 'ir-deluxe'],
-  'OX-26': ['ac30-pad', 'ir-vox'],
-  'OX-38': ['ac30-pad', 'ir-vox'],
+  'OX-26': ['ac30-pad', null],
+  'OX-38': ['ac30-pad', null],
   'OX-41': ['deluxe-open', 'ir-deluxe'],
   'OX-43': ['jc-glass', 'ir-jc'],
   A01: ['twin-wash', 'ir-twin'],
-  A03: ['ac30-pad', 'ir-vox'],
+  A03: ['ac30-pad', null],
   A06: ['deluxe-open', 'ir-deluxe'],
   X04: ['jc-glass', 'ir-jc'],
-  X08: ['ac30-pad', 'ir-vox'],
+  X08: ['ac30-pad', null],
   L07: ['deluxe-open', 'ir-deluxe'],
   L05: ['jc-warm', 'ir-jc'],
   L06: ['hiwatt', 'ir-vox'],
@@ -73,7 +77,7 @@ const rigs: Record<string, [amp: FactoryVoiceId, cabinet: FactoryVoiceId]> = {
   L28: ['jc-warm', 'ir-jc'],
   L29: ['jc-warm', 'ir-jc'],
   'OX-08': ['orange-dark', 'ir-orange-v30'],
-  'OX-14': ['badcat', 'ir-vox'],
+  'OX-14': ['ac30-edge', null],
   'OX-19': ['jc-warm', 'ir-jc'],
   'OX-20': ['steel-clean', 'ir-twin'],
   'OX-28': ['ac15', 'ir-vox'],
@@ -95,6 +99,8 @@ export const ampAndCabRigs = new Set(Object.keys(rigs));
 
 const SENTENCE =
   ' An amp capture and a cabinet impulse close the chain; turn the cabinet off to play through a real one.';
+const FULL_RIG_SENTENCE =
+  ' A capture of an amp with its cabinet follows the effects, so this sound is made for a full-range speaker or a PA.';
 
 /**
  * Gives the listed rigs their amp and cabinet, in place, so each recipe stays
@@ -106,7 +112,8 @@ export function giveAmpAndCab(recipes: FactoryRecipe[]) {
     if (cabinet) recipe.after = [...recipe.after, nam(cabinet)];
     const pair = rigs[recipe.id];
     if (!pair) continue;
-    recipe.after = [nam(pair[0]), ...recipe.after, nam(pair[1])];
+    const [amp, cab] = pair;
+    recipe.after = [nam(amp), ...recipe.after, ...(cab ? [nam(cab)] : [])];
     // Third-party effects make it a hybrid; captures with Oxidal's own effects
     // only are the TONE3000 tier.
     recipe.engine = recipeEffects(recipe).some(
@@ -114,8 +121,8 @@ export function giveAmpAndCab(recipes: FactoryRecipe[]) {
     )
       ? 'hybrid'
       : 'tone3000-a2-lite';
-    if (!recipe.description.includes('A cabinet impulse'))
-      recipe.description += SENTENCE;
+    const sentence = cab ? SENTENCE : FULL_RIG_SENTENCE;
+    if (!recipe.description.includes(sentence)) recipe.description += sentence;
   }
 }
 
@@ -125,11 +132,14 @@ export function giveAmpAndCab(recipes: FactoryRecipe[]) {
  * its tests use this.
  */
 export function effectsOnly(recipe: FactoryRecipe): FactoryRecipe {
-  if (!ampAndCabRigs.has(recipe.id)) return recipe;
+  const pair = rigs[recipe.id];
+  if (!pair) return recipe;
   return {
     ...recipe,
-    after: recipe.after.slice(1, -1),
+    after: recipe.after.slice(1, pair[1] ? -1 : undefined),
     engine: 'lv2',
-    description: recipe.description.replace(SENTENCE, ''),
+    description: recipe.description
+      .replace(SENTENCE, '')
+      .replace(FULL_RIG_SENTENCE, ''),
   };
 }

@@ -1,4 +1,4 @@
-import { type FactoryRecipe, nam, voice } from '../factoryRecipes.ts';
+import { type FactoryRecipe, level, nam, voice } from '../factoryRecipes.ts';
 import {
   blends,
   BLOOM,
@@ -52,7 +52,7 @@ export const refreshBassRecipes: FactoryRecipe[] = [
       'Warm, deep tube bass from 1970s rock records, locked to the kick drum.',
     performance:
       'Play with a pick for attack or fingers for weight. Nothing here changes by scene, so set the volume once.',
-    chain: [nam('svt-classic'), highCut(7500)],
+    chain: [nam('svt-classic'), level(17), highCut(7500)],
   }),
   sceneRig({
     id: 'BX-03',
@@ -145,7 +145,7 @@ export const refreshBassRecipes: FactoryRecipe[] = [
       ['Clean', [1, 0, 0], 1.2],
       ['Growl', [0, 1, 0], 1.15],
       ['Fuzz', [0, 0, 1], 1.1],
-      ['Lead', [0, 0.8, 0], 1.25],
+      ['Lead', [0, 0.7, 0.4], 1.2],
     ),
   }),
   sceneRig({
@@ -181,12 +181,12 @@ export const refreshBassRecipes: FactoryRecipe[] = [
     genres: ['Bass', 'Punk'],
     era: '70s',
     description:
-      'A bright, aggressive solid-state bass head with a little Oxidal Fuzz in front, through a separate bass cabinet impulse. For fast, grinding punk and rock bass. Plain rig.',
+      'A tube bass head pushed into a warm, thick overdrive, with a little Oxidal Fuzz in front and a separate eight-by-ten cabinet impulse. For fast, grinding punk and rock bass. Plain rig.',
     inspiration:
       'Fast, grinding, overdriven pick bass from 1970s punk and hard rock records.',
     performance:
       'Play fast eighth notes with a pick near the bridge. The fuzz is subtle; it adds grit to the edge of the notes.',
-    chain: [fuzz(35, 55, 45, -3), nam('gk-bright'), nam('ir-ampeg-810')],
+    chain: [fuzz(35, 55, 45, -3), nam('svt-pushed'), nam('ir-ampeg-810')],
   }),
   sceneRig({
     id: 'BX-09',
@@ -238,6 +238,7 @@ export const refreshBassRecipes: FactoryRecipe[] = [
       'Play melodic lines high up the neck with the tone control about halfway. The chorus is gentle and does not change by scene.',
     chain: [
       nam('svt-3'),
+      level(20.5),
       nam('ir-bassman-2x15'),
       motion(MOTION.chorus, 0.35, 28, 30),
     ],

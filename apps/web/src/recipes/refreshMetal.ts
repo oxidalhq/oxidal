@@ -1,4 +1,10 @@
-import { type FactoryRecipe, fx, nam, voice } from '../factoryRecipes.ts';
+import {
+  type FactoryRecipe,
+  fx,
+  level,
+  nam,
+  voice,
+} from '../factoryRecipes.ts';
 import {
   blends,
   BLOOM,
@@ -7,7 +13,6 @@ import {
   fuzz,
   highCut,
   LEAD,
-  lowCut,
   lowCutScene,
   MOTION,
   motion,
@@ -44,9 +49,10 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
       'Tight, palm-muted thrash rhythm guitar from the mid-1980s, with a clean chorused intro before the riff drops.',
     performance:
       'Intro is the clean, chorused amp with a slow echo. Chug is the tight, scooped rhythm. Open lets the chords ring for the chorus, and Lead adds the level lift and a short echo.',
+    before: [lowCutScene(70)],
     voices: [
       voice('Intro', nam('pro-reverb')),
-      voice('Thrash', nam('thrash-tight')),
+      voice('Thrash', nam('mark-iic'), nam('ir-mesa-os')),
     ],
     after: [
       motion(MOTION.chorus, 0.5, 45, 0),
@@ -55,8 +61,8 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
     ],
     scenes: blends(
       ['Intro', [1, 0], 1.3, { motion: { mix: 55 }, echo: { mix: 22 } }],
-      ['Chug', [0, 0.8], 1.3],
-      ['Open', [0, 1], 1.15],
+      ['Chug', [0, 0.8], 1.3, { cut: { freq: 140 } }],
+      ['Open', [0, 1], 1.15, { cut: { freq: 45 } }],
       ['Lead', [0, 1], 1.12, { echo: { mix: 18 } }],
     ),
   }),
@@ -73,7 +79,7 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
       'Clean is the chorused amp. Rhythm is the tight, articulate prog rhythm. Lead is the singing lead head with the level lift and a dotted echo, and Solo adds a longer echo and hall.',
     voices: [
       voice('Clean', nam('twin-65')),
-      voice('Rhythm', nam('prog-rhythm')),
+      voice('Rhythm', nam('prog-rhythm'), nam('ir-mesa-st')),
       voice('Lead', nam('jp-2c'), nam('ir-mesa-st')),
     ],
     after: [
@@ -136,12 +142,13 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
       'Heavy, groove-driven modern metal from the 2000s, played through a high-gain head with very few pedals: huge stop-start riffs, pinch-harmonic squeals and an ambient break.',
     performance:
       'Chug is the tight rhythm. Wall opens the amp for big chords. Squeal lifts the level with a touch of echo for pinch harmonics, and Whale opens a long hall and echo for the slow, atmospheric break.',
+    before: [lowCutScene(60)],
     voices: [voice('Amp', nam('5150-iii-50'))],
     after: [echo(ECHO.tape, 520, 38, 0), verb(BLOOM.hall, 2.4, 8)],
     scenes: sends(
       1.25,
-      ['Chug', 0.8],
-      ['Wall', 1],
+      ['Chug', 0.8, { cut: { freq: 140 } }],
+      ['Wall', 1, { cut: { freq: 45 } }],
       ['Squeal', 1, { echo: { mix: 12 } }, LEAD],
       ['Whale', 0.6, { echo: { mix: 34 }, verb: { mix: 28 } }],
     ),
@@ -165,7 +172,7 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
       ['Open', 0.85, { cut: { freq: 40 } }],
       ['Tight', 0.95, { cut: { freq: 90 } }],
       ['Chop', 1, { cut: { freq: 130 } }],
-      ['Lead', 1, { cut: { freq: 90 } }, LEAD],
+      ['Lead', 1, { cut: { freq: 90 }, verb: { mix: 16 } }, LEAD],
     ),
   }),
   sceneRig({
@@ -249,16 +256,17 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
       'Fast, aggressive, bright modern metal of the 2000s, from a head voiced for extreme styles.',
     performance:
       'Open is the amp alone for open chords. Tight adds the boost for fast palm mutes. Chug is the boosted path at full drive, and Lead lifts the level for a short solo.',
+    before: [lowCutScene(70)],
     voices: [
       voice('Open', nam('randall-satan')),
-      voice('Boosted', nam('drive-bondi'), nam('randall-satan')),
+      voice('Boosted', nam('drive-fortin'), nam('randall-satan')),
     ],
     after: [verb(BLOOM.room, 0.8, 6)],
     scenes: blends(
       ['Open', [0.8, 0], 1.3],
       ['Tight', [0.3, 0.65], 1.2],
-      ['Chug', [0, 0.9], 1.1],
-      ['Lead', [0, 1], 1.12],
+      ['Chug', [0, 0.9], 1.1, { cut: { freq: 140 } }],
+      ['Lead', [0, 1], 1.12, { verb: { mix: 16 } }],
     ),
   }),
   sceneRig({
@@ -272,6 +280,7 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
       'Polished gothic rock and metal of the 2000s: clean, chorused arpeggios under a heavy, tight chorus and a short lead.',
     performance:
       'Arpeggio is the clean with chorus and a big hall. Verse is the heavy amp backed off. Chorus is the heavy amp driven hard, and Lead adds the level lift and a dotted echo.',
+    before: [lowCutScene(60)],
     voices: [
       voice('Clean', nam('jc-glass'), nam('ir-jc')),
       voice('Heavy', nam('orange-rockerverb'), nam('ir-orange-v30')),
@@ -283,8 +292,8 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
     ],
     scenes: blends(
       ['Arpeggio', [1, 0], 1.3, { motion: { mix: 55 }, verb: { mix: 22 } }],
-      ['Verse', [0, 0.65], 1.3],
-      ['Chorus', [0, 1], 1.1],
+      ['Verse', [0, 0.65], 1.3, { cut: { freq: 140 } }],
+      ['Chorus', [0, 1], 1.1, { cut: { freq: 45 } }],
       ['Lead', [0, 1], 1.12, { echo: { mix: 22 } }],
     ),
   }),
@@ -299,15 +308,16 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
       'Low-tuned, rhythmic alternative metal of the late 1990s and 2000s: a tight chug, a clean chorused bridge and a short lead.',
     performance:
       'Chug is the tight, scooped rhythm. Clean is the chorused bridge. Open lets the chords ring for the chorus, and Lead lifts the level.',
+    before: [lowCutScene(60)],
     voices: [
       voice('Clean', nam('deluxe-clean')),
       voice('Pit', nam('metalcore-heaven')),
     ],
     after: [motion(MOTION.chorus, 0.5, 40, 0), verb(BLOOM.room, 1, 8)],
     scenes: blends(
-      ['Chug', [0, 0.8], 1.3],
+      ['Chug', [0, 0.8], 1.3, { cut: { freq: 140 } }],
       ['Clean', [1, 0], 1.3, { motion: { mix: 50 } }],
-      ['Open', [0, 1], 1.15],
+      ['Open', [0, 1], 1.15, { cut: { freq: 45 } }],
       ['Lead', [0, 1], 1.12, { verb: { mix: 14 } }],
     ),
   }),
@@ -322,12 +332,12 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
       'Thin, buzzing, treble-heavy tremolo-picked guitar from 1990s Scandinavian black metal, drenched in a cold, wide hall.',
     performance:
       'Raw is the thin, bright rhythm. Storm pushes the gain for fast tremolo picking. Cold opens the long hall for slow, droning chords, and Clean is a dark, open clean for the quiet interlude.',
-    before: [lowCut(220), highCut(9000)],
+    before: [lowCutScene(220), highCut(9000)],
     voices: [voice('Raw', nam('engl-lead')), voice('Clean', nam('tone-king'))],
     after: [verb(BLOOM.hall, 2.8, 12)],
     scenes: blends(
       ['Raw', [0.75, 0], 1.3],
-      ['Storm', [1, 0], 1.1],
+      ['Storm', [1, 0], 1.1, { cut: { freq: 110 } }],
       ['Cold', [0.75, 0], 1.3, { verb: { mix: 34, decay: 4.5 } }],
       ['Clean', [0, 0.6], 1.4, { verb: { mix: 24 } }],
     ),
@@ -362,7 +372,7 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
       ['Crawl', [0.9, 0], 1.3],
       ['Cavern', [0, 0.9], 1.3],
       ['Smoke', [0.6, 0.6], 1.15],
-      ['Lead', [1, 0], 1.12],
+      ['Lead', [1, 0.4], 1.05],
     ),
   }),
   plainRig({
@@ -379,6 +389,7 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
     chain: [
       fuzz(85, 40, 100, -2),
       nam('orange-terror'),
+      level(14),
       nam('ir-orange-v30'),
       pitchFx(-12, 0.4),
     ],
@@ -409,13 +420,13 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
     performance:
       'Riff is the tight, fast rhythm. Blast backs off the low end for very fast parts. Breakdown opens the low end for slow, heavy chords, and Lead adds the level lift.',
     voices: [voice('Head', nam('5150-early'), nam('ir-mesa-st'))],
-    before: [lowCut(70)],
+    before: [lowCutScene(70)],
     after: [verb(BLOOM.room, 0.9, 6)],
     scenes: sends(
       1.25,
-      ['Riff', 0.95],
-      ['Blast', 0.85],
-      ['Breakdown', 1],
+      ['Riff', 0.95, { cut: { freq: 95 } }],
+      ['Blast', 0.85, { cut: { freq: 170 } }],
+      ['Breakdown', 1, { cut: { freq: 45 } }],
       ['Lead', 1, { verb: { mix: 14 } }, LEAD],
     ),
   }),
@@ -425,22 +436,22 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
     genres: ['Death metal', 'Progressive'],
     era: '2000s',
     description:
-      'A tight European head for riffs and a boosted lead channel with a harmony path above it, for melodic death metal. A separate impulse follows each path.',
+      'A tight, cutting high-gain rig for riffs and a lead with a harmony path above it, for melodic death metal.',
     inspiration:
       'Melodic, harmonised death metal of the 2000s: tight rhythm guitar and a lead with a harmony a third above.',
     performance:
-      'Rhythm is the tight head. Crunch is the open, dynamic channel for clean-edge sections. Lead is the boosted channel with the level lift, and Harmony adds a second path a few semitones above.',
+      'Rhythm is the tight rig with the low end trimmed. Crunch backs the drive off and opens the low end for ringing sections. Lead adds the echo and the level lift, and Harmony adds a second path a few semitones above.',
+    before: [lowCutScene(70)],
     voices: [
-      voice('Rhythm', nam('diezel-rhythm'), nam('ir-brutal')),
-      voice('Lead', nam('diezel-lead'), nam('ir-brutal')),
-      voice('Harmony', nam('diezel-lead'), nam('ir-brutal'), pitchFx(4, 1)),
+      voice('Rhythm', nam('5150-sneap')),
+      voice('Harmony', nam('5150-sneap'), pitchFx(4, 1)),
     ],
     after: [echo(ECHO.digital, 380, 24, 0), verb(BLOOM.room, 1, 7)],
     scenes: blends(
-      ['Rhythm', [1, 0, 0], 1.3],
-      ['Crunch', [0.5, 0, 0], 1.4],
-      ['Lead', [0, 1, 0], 1.12, { echo: { mix: 16 } }],
-      ['Harmony', [0, 1, 0.55], 1.05, { echo: { mix: 16 } }],
+      ['Rhythm', [1, 0], 1.3, { cut: { freq: 120 } }],
+      ['Crunch', [0.5, 0], 1.4, { cut: { freq: 45 } }],
+      ['Lead', [1, 0], 1.12, { echo: { mix: 16 }, cut: { freq: 90 } }],
+      ['Harmony', [1, 0.55], 1.05, { echo: { mix: 16 }, cut: { freq: 90 } }],
     ),
   }),
   sceneRig({
@@ -449,19 +460,20 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
     genres: ['Heavy metal', 'Progressive'],
     era: '2000s',
     description:
-      'A hot-rodded stack for fast, melodic power metal, with a harmony path above the lead and a big hall. Both paths stay loaded between scenes.',
+      'A fat European high-gain head for fast, melodic power metal, with a harmony path above the lead and a big hall. Both paths stay loaded between scenes.',
     inspiration:
       'Fast, melodic, harmonised power metal of the late 1990s and 2000s: galloping rhythm and bright twin leads.',
     performance:
-      'Riff is the tight, galloping rhythm. Gallop pushes the drive for faster parts. Lead adds the level lift and echo, and Choir blends in the harmony path above the lead for the twin line.',
+      'Riff is the tight, galloping rhythm. Gallop opens the low end for the full-width parts. Lead adds the level lift and echo, and Choir blends in the harmony path above the lead for the twin line.',
+    before: [lowCutScene(70)],
     voices: [
-      voice('Stack', nam('friedman-high')),
-      voice('Choir', nam('friedman-high'), pitchFx(4, 1)),
+      voice('Stack', nam('engl-lead')),
+      voice('Choir', nam('engl-lead'), pitchFx(4, 1)),
     ],
     after: [echo(ECHO.digital, 360, 24, 0), verb(BLOOM.hall, 1.8, 10)],
     scenes: blends(
-      ['Riff', [0.8, 0], 1.3],
-      ['Gallop', [1, 0], 1.15],
+      ['Riff', [0.8, 0], 1.3, { cut: { freq: 130 } }],
+      ['Gallop', [1, 0], 1.15, { cut: { freq: 55 } }],
       ['Lead', [1, 0], 1.12, { echo: { mix: 20 } }],
       ['Choir', [1, 0.55], 1.05, { echo: { mix: 20 } }],
     ),
@@ -500,15 +512,15 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
       'Fast, aggressive, mid-forward thrash metal of the 1980s: a tight, modified stack and a wild, wah-driven lead.',
     performance:
       'Chug is the tight rhythm. Fast backs off the low end for fast tremolo picking. Lead sets the wah mid-sweep with the level lift, and Break opens the amp for a slow, heavy break.',
-    before: [wah(50, 55, 75, 0)],
+    before: [wah(50, 55, 75, 0), lowCutScene(80)],
     voices: [voice('Stack', nam('jmp-modded'), nam('ir-jcm900'))],
     after: [verb(BLOOM.room, 0.9, 6)],
     scenes: sends(
       1.25,
-      ['Chug', 0.9],
-      ['Fast', 0.8],
+      ['Chug', 0.9, { cut: { freq: 115 } }],
+      ['Fast', 0.8, { cut: { freq: 175 } }],
       ['Lead', 1, { wah: { mix: 100, position: 55 } }, LEAD],
-      ['Break', 1],
+      ['Break', 1, { cut: { freq: 45 } }],
     ),
   }),
   sceneRig({
