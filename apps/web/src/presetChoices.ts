@@ -353,14 +353,43 @@ async function freeInterface(keep: 'tone3000' | null) {
   );
 }
 
-/** Plays a TONE3000 preset, stopping a preset with scenes if one is playing. */
+/**
+ * Plays a TONE3000 preset, stopping a preset with scenes if one is playing.
+ * If the preset cannot start, the sound that was playing starts again, with
+ * its unsaved edits, so a bad file never leaves the unit silent.
+ */
 export async function playTone3000(id: string, owned: boolean) {
+  const [rigBefore, graphBefore] = await Promise.all([
+    rigAudioState(),
+    graphAudioState(),
+  ]);
   await freeInterface('tone3000');
-  return playbackCommand(await playbackState(), {
-    kind: 'load_preset',
-    preset_id: id,
-    owned,
-  });
+  try {
+    return await playbackCommand(await playbackState(), {
+      kind: 'load_preset',
+      preset_id: id,
+      owned,
+    });
+  } catch (error) {
+    const resumed = rigBefore.device_owned
+      ? rigAudioCommand(await rigAudioState(), { kind: 'restart' })
+      : graphBefore.device_owned
+        ? graphAudioCommand(await graphAudioState(), { kind: 'restart' })
+        : null;
+    if (!resumed) throw error;
+    const reason = error instanceof Error ? error.message : String(error);
+    try {
+      await resumed;
+    } catch (resumeError) {
+      throw new Error(
+        `${reason} The previous sound could not start again; use Restart audio.`,
+        { cause: resumeError },
+      );
+    }
+    throw new Error(`${reason} The previous sound is playing again.`, {
+      cause: error,
+    });
+  }
 }
 
 /** Starts from the source file when explicitly discarding an Oxidal working preset. */

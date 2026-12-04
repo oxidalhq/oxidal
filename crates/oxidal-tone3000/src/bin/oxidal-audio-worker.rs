@@ -83,7 +83,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         settings.stream.input.period_frames as usize,
     )?;
     engine.load_preset(&preset)?;
-    engine.wait_ready()?;
+    // A block whose model is not in the file still lets the rest of the preset play.
+    let removed = match engine.wait_ready_without_missing() {
+        Ok(removed) => removed,
+        Err(error) => {
+            // Tell the supervisor why, so the player sees it rather than a log hint.
+            let refused = PlaybackEvent::Refused {
+                message: error.0.clone(),
+            };
+            if let Ok(mut line) = serde_json::to_vec(&refused) {
+                line.push(b'\n');
+                let mut output = std::io::stdout().lock();
+                let _ = std::io::Write::write_all(&mut output, &line);
+                let _ = std::io::Write::flush(&mut output);
+            }
+            return Err(error.into());
+        }
+    };
+    for name in removed {
+        eprintln!("Playing {preset_name} without {name}: its model is not in the preset file");
+    }
     if let Some(id) = &settings.working {
         engine.restore(&oxidal_tone3000::working::read(
             &root,

@@ -4,6 +4,7 @@ import {
   graphAudioState,
   libraryCatalog,
   nativeState,
+  playbackCommand,
   playbackState,
   presetDetails,
   presetLibrary,
@@ -18,6 +19,7 @@ import {
   gaplessBank,
   loadPresetChoices,
   playScenes,
+  playTone3000,
   type PresetChoice,
   readyRevisions,
   rigTopologyLabel,
@@ -316,4 +318,27 @@ it('reads every page of saved rigs, so the picker lists the whole set list', asy
   expect(items.map((item) => item.name)).toEqual(['Sound 0', 'Sound 1']);
   expect(items.every((item) => item.inSetList)).toBe(true);
   expect(vi.mocked(rigLibrary)).toHaveBeenCalledWith('first-last');
+});
+
+it('starts the previous scenes preset again when a TONE3000 preset cannot start', async () => {
+  const playing = { device_owned: true, phase: 'running' };
+  const stopped = { device_owned: false, phase: 'stopped' };
+  // Running before the switch, then stopped once the interface is freed.
+  vi.mocked(rigAudioState)
+    .mockResolvedValueOnce(playing as never)
+    .mockResolvedValueOnce(playing as never)
+    .mockResolvedValue(stopped as never);
+  vi.mocked(graphAudioState).mockResolvedValue(stopped as never);
+  vi.mocked(playbackState).mockResolvedValue({ device_owned: false } as never);
+  vi.mocked(rigAudioCommand).mockResolvedValue(undefined as never);
+  vi.mocked(playbackCommand).mockRejectedValue(
+    new Error('A block could not load.'),
+  );
+  await expect(playTone3000('preset', false)).rejects.toThrow(
+    'A block could not load. The previous sound is playing again.',
+  );
+  expect(rigAudioCommand).toHaveBeenNthCalledWith(1, playing, { kind: 'stop' });
+  expect(rigAudioCommand).toHaveBeenLastCalledWith(stopped, {
+    kind: 'restart',
+  });
 });
