@@ -219,7 +219,7 @@ const techniquesOf = (meta: Meta, extra: string[]) => [
 
 /** A plain rig: one chain in order, no scenes. */
 /** Said by every plain rig that carries a Level block. */
-export const LEVEL_SENTENCE =
+const LEVEL_SENTENCE =
   'This amp capture is quiet, so the Level block after it brings the sound up to the other Oxidal sounds; lower it if you swap in a louder amp, or run Even out.';
 
 export function plainRig(

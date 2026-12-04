@@ -47,7 +47,7 @@ export const key = (c: RigControl) => JSON.stringify(c.target);
 /** A tile id unique across scene lanes: the branch node, then its block. */
 export const laneBlockId = (node: string, block: string) => `${node}::${block}`;
 /** The node part of an end-of-lane + tile. */
-export const END = 'end';
+const END = 'end';
 
 export type SceneGain = { node: string; port: number; value: number };
 

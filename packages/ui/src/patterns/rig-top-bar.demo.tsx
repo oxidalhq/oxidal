@@ -44,7 +44,7 @@ export function TopBarRigSample({
     <ChainBarRigSample
       edits={edits}
       collapsed={collapsed}
-      header={({ changed, discard }) => (
+      header={() => (
         <>
           <RigTopBar
             destination={destination}
@@ -67,7 +67,6 @@ export function TopBarRigSample({
             protectedPreset={protectedPreset}
             onProtect={setProtected}
             onStopAudio={() => undefined}
-            onDiscard={changed ? discard : undefined}
           />
         </>
       )}

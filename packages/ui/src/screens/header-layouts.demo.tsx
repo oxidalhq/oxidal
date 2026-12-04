@@ -314,12 +314,11 @@ export function OptionB({ view }: { view: HeaderView }) {
           <Rig
             insetTop={96}
             footer={tabs}
-            header={(discard, scene) => (
+            header={(_discard, scene) => (
               <>
                 <Fade className="h-28" />
                 <PresetRow
                   {...row}
-                  onDiscard={discard}
                   variant="float"
                   subtitle={`${scene} · Default`}
                   // On a laptop Mute lives at the foot of the rail.
@@ -407,13 +406,12 @@ export function OptionC({ view }: { view: HeaderView }) {
       <Rig
         insetTop={136}
         footer={tabs}
-        header={(discard, scene) => (
+        header={(_discard, scene) => (
           <>
             <Fade className="h-36" />
             {top}
             <PresetRow
               {...row}
-              onDiscard={discard}
               variant="float"
               subtitle={`${scene} · Default`}
               without={['mute']}
@@ -509,13 +507,12 @@ export function OptionD({ view }: { view: HeaderView }) {
   if (view === 'rig')
     return (
       <Rig
-        header={(discard) => (
+        header={() => (
           <>
             {crumbs}
             <div className="flex h-12 shrink-0 items-center border-b border-border px-2 md:px-page">
               <PresetRow
                 {...row}
-                onDiscard={discard}
                 variant="bare"
                 without={['mute']}
                 className="flex-1"
@@ -541,7 +538,6 @@ export function OptionD({ view }: { view: HeaderView }) {
 function OneRow({
   current,
   row,
-  discard,
 }: {
   current: RigDestination;
   row: ReturnType<typeof usePlaying>['row'];
@@ -569,7 +565,6 @@ function OneRow({
       <div className="flex min-w-0 flex-1 justify-center">
         <PresetRow
           {...row}
-          onDiscard={discard}
           variant="bare"
           without={['tuner', 'mute', 'perform']}
         />
@@ -662,12 +657,11 @@ export function OptionF({ view }: { view: HeaderView }) {
     return (
       <Rig
         footer={tabs}
-        header={(discard, scene) => (
+        header={(_discard, scene) => (
           <>
             {line}
             <PresetRow
               {...row}
-              onDiscard={discard}
               variant="bare"
               size="stage"
               subtitle={`${scene} · Default`}
@@ -744,12 +738,11 @@ export function OptionG({ view }: { view: HeaderView }) {
       <Rig
         insetTop={96}
         footer={dock}
-        header={(discard, scene) => (
+        header={(_discard, scene) => (
           <>
             <Fade className="h-28" />
             <PresetRow
               {...row}
-              onDiscard={discard}
               variant="float"
               subtitle={`${scene} · Default`}
               // On a laptop Mute lives in the dock.

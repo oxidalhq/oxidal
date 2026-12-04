@@ -1858,7 +1858,7 @@ async fn qualify_large_frames(worker: &std::path::Path, root: &std::path::Path, 
     .unwrap();
     snapshot_bytes.push(b'\n');
     for _ in 0..2 {
-        let mut child = tokio::process::Command::new(&worker)
+        let mut child = tokio::process::Command::new(worker)
             .arg("--snapshot-working")
             .env("OXIDAL_PRESET_DIR", root.join("presets"))
             .env(
