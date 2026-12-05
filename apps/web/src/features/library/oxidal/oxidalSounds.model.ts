@@ -430,7 +430,7 @@ export function soundFamilies(item: SoundItem): string[] {
  * and the rig view's preset list both search with this, so the same words
  * find the same sounds in both.
  */
-export function normalizeSoundSearch(text: string): string {
+function normalizeSoundSearch(text: string): string {
   return text
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')

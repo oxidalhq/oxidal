@@ -89,13 +89,11 @@ it('tries a capture picked on TONE3000, and deletes it again unless kept', async
     blocked: null,
   } as never);
   vi.mocked(removeModel).mockResolvedValue({} as never);
-  const opened = vi
-    .spyOn(window, 'open')
-    .mockReturnValue({
-      closed: false,
-      focus: vi.fn(),
-      close: vi.fn(),
-    } as never);
+  const opened = vi.spyOn(window, 'open').mockReturnValue({
+    closed: false,
+    focus: vi.fn(),
+    close: vi.fn(),
+  } as never);
   const onClose = vi.fn();
   const onAudition = vi.fn().mockResolvedValue(undefined);
   render(

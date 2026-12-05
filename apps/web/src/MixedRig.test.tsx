@@ -486,7 +486,7 @@ it("undoes and redoes a native adjustment from the current preset's slimbar", as
   vi.mocked(rigAudioCommand).mockResolvedValueOnce(undone);
 
   const bar = await screen.findByRole('toolbar', { name: 'Chain tools' });
-  fireEvent.click(within(bar).getByRole('button', { name: 'Changes' }));
+  fireEvent.click(await within(bar).findByRole('button', { name: 'Changes' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Undo edit' }));
   await waitFor(() =>
     expect(rigAudioCommand).toHaveBeenCalledWith(state, {
@@ -2273,7 +2273,7 @@ it('sends an edit again when the same preset moved on, and never to another pres
   vi.mocked(rigAudioState).mockResolvedValue(moved as never);
 
   const bar = await screen.findByRole('toolbar', { name: 'Chain tools' });
-  fireEvent.click(within(bar).getByRole('button', { name: 'Changes' }));
+  fireEvent.click(await within(bar).findByRole('button', { name: 'Changes' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Undo edit' }));
   await waitFor(() =>
     expect(rigAudioCommand).toHaveBeenLastCalledWith(moved, {
