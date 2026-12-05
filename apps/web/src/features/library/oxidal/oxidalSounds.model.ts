@@ -35,6 +35,7 @@ import type {
   RecipeMetadata,
   RigNativeSource,
 } from '../../../generated/contract';
+import { artistSearch } from './artistSearch';
 
 /**
  * Pure model of the Oxidal sounds browser: one item per example, the state of
@@ -429,27 +430,36 @@ export function soundFamilies(item: SoundItem): string[] {
  * and the rig view's preset list both search with this, so the same words
  * find the same sounds in both.
  */
+export function normalizeSoundSearch(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function soundSearchText(item: SoundItem): string {
-  return [
-    item.name,
-    item.description,
-    item.meta.era,
-    item.meta.inspiration,
-    item.meta.performance,
-    item.meta.layout === 'plain' ? 'plain rig no scenes' : 'scenes',
-    item.meta.chug ? 'chug' : '',
-    ...soundFamilies(item),
-    item.meta.build ? factoryBuildLabels[item.meta.build] : '',
-    ...item.meta.genres,
-    ...item.meta.techniques,
-    engineLabel(item.meta.engine),
-  ]
-    .join(' ')
-    .toLowerCase();
+  return normalizeSoundSearch(
+    [
+      item.name,
+      artistSearch[item.recipe?.id ?? ''] ?? '',
+      item.description,
+      item.meta.era,
+      item.meta.inspiration,
+      item.meta.performance,
+      item.meta.layout === 'plain' ? 'plain rig no scenes' : 'scenes',
+      item.meta.chug ? 'chug' : '',
+      ...soundFamilies(item),
+      item.meta.build ? factoryBuildLabels[item.meta.build] : '',
+      ...item.meta.genres,
+      ...item.meta.techniques,
+      engineLabel(item.meta.engine),
+    ].join(' '),
+  );
 }
 
 export function filterItems(items: SoundItem[], f: Filters): SoundItem[] {
-  const text = f.query.trim().toLowerCase();
+  const text = normalizeSoundSearch(f.query);
   return items.filter(
     (item) =>
       (!f.effect ||

@@ -16,9 +16,30 @@ import {
   noFilters,
   sceneLine,
   type SoundItem,
+  soundItems,
   summaryLine,
   type UnitFacts,
 } from './oxidalSounds.model';
+
+it('finds artist-inspired factory sounds without changing their displayed names', () => {
+  const sounds = soundItems(allFactoryRecipes, [], []);
+  for (const [query, names] of [
+    ['joe', ['Starlit Lead']],
+    ['satriani', ['Starlit Lead']],
+    ['vai', ['Vocal Lead']],
+    ['mayer', ['Boutique Air', 'Stacked Drives']],
+    ['guns n roses', ['Sunset Riff']],
+    ['acdc', ['Three Chords Loud']],
+    ['petrucci', ['Odd Meter Suite']],
+    ['pantera', ['Texas Scoop', 'Southern Grind']],
+    ['radiohead', ['Cold Echo Clean']],
+  ] as const) {
+    const results = filterItems(sounds, { ...noFilters, query });
+    expect(results.map((sound) => sound.name)).toEqual(
+      expect.arrayContaining([...names]),
+    );
+  }
+});
 
 /** @see docs/factory-collection.md */
 const facts = (patch: Partial<UnitFacts> = {}): UnitFacts => ({
