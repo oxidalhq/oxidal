@@ -53,10 +53,10 @@ fn profile() -> String {
     )
 }
 fn compatible_profile(candidate: &str) -> bool {
-    // The distributed-convolution overlay changes scheduling/partition size,
-    // never the captured state codec. Keep the exact preceding profile readable
-    // across this upgrade; unknown profiles still fail closed.
+    // Source manifests from the previous release and its convolution update.
+    // Both wrote the same checkpoint envelope and embedded preset format.
     candidate == profile()
+        || candidate == "5f058810dfa42809f7227d5441426688070f61a1b2f87ce26979002271c82908"
         || candidate == "3d1597be8cdb3d5e021d0534ee2766839e875029803d62b1d3835d8010555c82"
 }
 pub fn origin(settings: &StartAudio) -> String {
@@ -239,26 +239,6 @@ fn read_history(
     };
     Ok((load(history.undo)?, load(history.redo)?))
 }
-/// Bind the original's verified edit history to the automatically created Mine copy.
-pub fn copy_history(
-    root: &Path,
-    settings: &StartAudio,
-    copy: &str,
-    current: &State,
-) -> Result<Option<String>, String> {
-    let Some(receipt) = &settings.working else {
-        return Ok(None);
-    };
-    let (undo, redo) = read_history(root, receipt, &origin(settings))?;
-    write_history(
-        root,
-        &format!("owned:{copy}"),
-        current,
-        undo.iter().collect(),
-        redo.iter().collect(),
-    )
-    .map(Some)
-}
 fn write_history(
     root: &Path,
     source: &str,
@@ -291,6 +271,37 @@ fn write_history(
         redo: save(redo)?,
     };
     write_envelope(root, source, current, Some(history))
+}
+
+/// Copy bounded Undo and Redo stacks into a new session, with its own current
+/// state and source binding. The original checkpoints remain available.
+pub fn copy_history(
+    root: &Path,
+    receipt: &str,
+    from: &str,
+    to: &str,
+    current: Option<&State>,
+) -> Result<Option<String>, String> {
+    let (undo, redo) = read_history(root, receipt, from)?;
+    if undo.is_empty() && redo.is_empty() {
+        return Ok(None);
+    }
+    let state;
+    let current = match current {
+        Some(state) => state,
+        None => {
+            state = read(root, receipt, from)?;
+            &state
+        }
+    };
+    write_history(
+        root,
+        to,
+        current,
+        undo.iter().collect(),
+        redo.iter().collect(),
+    )
+    .map(Some)
 }
 pub fn reconstruct(
     root: &Path,
@@ -682,6 +693,7 @@ impl Authoring {
                     .map_err(|e| e.to_string())?;
                 self.tools.spectrum = Some(oxidal_audio::tools::Spectrum {
                     block_id: block_id.clone(),
+                    output_db: engine.block_output_db(block_id).ok(),
                     bins,
                 });
             } else if self
@@ -1063,6 +1075,10 @@ mod tests {
         let split = original.iter().position(|b| *b == b'\n').unwrap();
         let mut header: Header = serde_json::from_slice(&original[..split]).unwrap();
         for (old_profile, accepted) in [
+            (
+                "5f058810dfa42809f7227d5441426688070f61a1b2f87ce26979002271c82908",
+                true,
+            ),
             (
                 "3d1597be8cdb3d5e021d0534ee2766839e875029803d62b1d3835d8010555c82",
                 true,

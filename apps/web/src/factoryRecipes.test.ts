@@ -8,7 +8,7 @@ import {
   buildFactoryRecipe,
   factoryMissingPlugins,
   type FactoryRecipe,
-  factoryRecipes,
+  factoryRecipes as factoryRecipeList,
   factoryRoles,
   keyed,
   pitch,
@@ -24,8 +24,14 @@ import {
 } from './factoryVoices';
 import catalog from './fixtures/factory-lv2.json';
 import type { RigNativeSource } from './generated/contract';
+import { effectsOnly } from './recipes/ampAndCab';
 import { chainRoute } from './rigChain';
-import { scenesKey } from './sceneFormat';
+import {
+  canRemoveSceneMixBlock,
+  removeInSceneMixRoute,
+  sceneMixRoute,
+} from './rigRoute';
+import { readScenes, scenesKey } from './sceneFormat';
 import { songbookRecipes } from './songbookRecipes';
 import { toolRecipes } from './toolRecipes';
 const plugins = catalog as Lv2Plugin[];
@@ -48,14 +54,63 @@ const defaults = {
   parameters: {
     osEnabled: 1,
     osFactor: 1,
-    pitchEnabled: 0,
-    pitchWindow: 0.33333334,
     inputCalibrationLevel: 0.5968333,
     calibrateInput: 1,
-    targetLoudness: 0.7,
   },
 };
+/** The effects-only chains: these tests build them with no tones. */
+const factoryRecipes = factoryRecipeList.map(effectsOnly);
 const validate = new Ajv({ strict: false }).compile(schema);
+it('removes mono effects and NAM captures from Blue Hour while preserving the scene mix', () => {
+  const recipe = allFactoryRecipes.find(({ name }) => name === 'Blue Hour')!;
+  const request = buildFactoryRecipe(
+    recipe,
+    plugins,
+    Object.fromEntries(factoryRoles(recipe).map((role) => [role, source])),
+    'profile',
+    crypto.randomUUID(),
+    defaults,
+  );
+  const document = {
+    revision: 'saved',
+    manifest: JSON.parse(request.manifest_json),
+  };
+  const original = document.manifest.oxidal.graph;
+  const mono = original.nodes.find(
+    (node: { kind: string; audioInputs: number }) =>
+      node.kind === 'lv2' && node.audioInputs === 1,
+  );
+  const native = original.nodes.find(
+    (node: { kind: string }) => node.kind === 'tone3000',
+  );
+  expect(mono).toBeDefined();
+  expect(native).toBeDefined();
+  type Scenes = { scenes: { id: string; name: string; gains: unknown[] }[] };
+  const sceneMix = (manifest: typeof document.manifest) =>
+    readScenes<Scenes>(manifest)?.scenes.map(({ id, name, gains }) => ({
+      id,
+      name,
+      gains,
+    }));
+  for (const target of [mono, native]) {
+    expect(canRemoveSceneMixBlock(document.manifest, target.id)).toBe(true);
+    const result = removeInSceneMixRoute(document, target.id, recipe.name);
+    const manifest = JSON.parse(result.manifest_json);
+    expect(validate(manifest), JSON.stringify(validate.errors)).toBe(true);
+    expect(sceneMixRoute(manifest)).not.toBeNull();
+    expect(sceneMix(manifest)).toEqual(sceneMix(document.manifest));
+    const removed = new Set([
+      target.id,
+      `${target.id}-mono`,
+      `${target.id}-stereo`,
+    ]);
+    expect(manifest.oxidal.graph.nodes).toEqual(
+      original.nodes.filter((node: { id: string }) => !removed.has(node.id)),
+    );
+    expect(original.nodes).toContain(target);
+  }
+});
+
 it('builds portable scene instruments and complex serial chains from installed metadata', () => {
   expect(factoryRecipes).toHaveLength(50);
   for (const recipe of factoryRecipes) {
@@ -108,6 +163,10 @@ it('builds portable scene instruments and complex serial chains from installed m
       for (const value of Object.values(settings.instances) as {
         parameters: Record<string, number>;
       }[]) {
+        expect(value.parameters.targetLoudness).toBe(0.7);
+        expect(value.parameters.calibrateInput).toBe(0);
+        expect(value.parameters.inputCalibrationLevel).toBe(0.6);
+        expect(value.parameters.pitchWindow).toBeCloseTo(1 / 3);
         expect(value.parameters.osEnabled).toBe(1);
         expect(value.parameters.osFactor).toBe(engines >= 3 ? 0 : 0.5);
       }
@@ -338,12 +397,10 @@ const everyRole = Object.fromEntries(
   ]),
 );
 
-it('lets scenes set effect controls the engine admits, on blocks that exist', () => {
+it('builds every factory preset and verifies the effect controls its scenes set', () => {
   let recipesWithSettings = 0;
   for (const recipe of allFactoryRecipes) {
     expect(sceneControlProblems(recipe, plugins), recipe.id).toEqual([]);
-    if (!recipe.scenes.some((scene) => scene.controls)) continue;
-    recipesWithSettings += 1;
     const m = JSON.parse(
       buildFactoryRecipe(
         recipe,
@@ -354,7 +411,10 @@ it('lets scenes set effect controls the engine admits, on blocks that exist', ()
         defaults,
       ).manifest_json,
     );
-    expect(validate(m), JSON.stringify(validate.errors)).toBe(true);
+    const valid = validate(m);
+    expect(valid, `${recipe.id} ${JSON.stringify(validate.errors)}`).toBe(true);
+    if (!recipe.scenes.some((scene) => scene.controls)) continue;
+    recipesWithSettings += 1;
     type Control = { node: string; symbol: string; value: number };
     const scenes: { controls: Control[] }[] =
       m.extensions[scenesKey(m)!].scenes;
@@ -396,8 +456,10 @@ it('lets scenes set effect controls the engine admits, on blocks that exist', ()
           expect([port.minimum, port.maximum], where).toContain(control.value);
       }
     }
-    // The blocks start on the first scene's values.
-    for (const control of scenes[0]!.controls)
+    const openingIndex = recipe.openingScene
+      ? recipe.scenes.findIndex((scene) => scene.name === recipe.openingScene)
+      : 0;
+    for (const control of scenes[openingIndex]!.controls)
       expect(block(control.node)!.controls[control.symbol]).toBe(control.value);
     // At least one scene really differs from the first.
     expect(
@@ -412,8 +474,96 @@ it('lets scenes set effect controls the engine admits, on blocks that exist', ()
   expect(recipesWithSettings).toBeGreaterThanOrEqual(10);
 });
 
+it('opens Heavy Quadrant on the boosted path and preserves its scene IDs', () => {
+  const recipe = allFactoryRecipes.find((item) => item.id === 'EXT-05')!;
+  const build = (item: FactoryRecipe) =>
+    buildFactoryRecipe(
+      item,
+      plugins,
+      everyRole,
+      'profile',
+      crypto.randomUUID(),
+      defaults,
+    );
+  const m = JSON.parse(build(recipe).manifest_json);
+  expect(validate(m), JSON.stringify(validate.errors)).toBe(true);
+  const { initial_scene, scenes } = m.extensions['urn:oxidal:scenes:4'];
+  expect(initial_scene).toBe('scene-3');
+  expect(scenes[0]).toMatchObject({ id: 'scene-1', name: 'Clean Break' });
+  expect(scenes[2]).toMatchObject({ id: 'scene-3', name: 'Tight Rhythm' });
+  const merges = m.oxidal.graph.nodes.filter((node: { id: string }) =>
+    node.id.startsWith('merge-r1-'),
+  );
+  expect(
+    merges.map((node: { inputGains: number[] }) => node.inputGains),
+  ).toEqual([
+    [0, 0.8, 0, 0, 0],
+    [0, expect.closeTo(0.24), 0, 0, 0],
+  ]);
+  expect(() => build({ ...recipe, openingScene: 'Missing scene' })).toThrow(
+    'choose an opening scene from the recipe',
+  );
+});
+
+it('uses the intended clean and drive models instead of the first model in a pack', () => {
+  expect(primaryCapture('blackface-clean')).toEqual({
+    tone: 19,
+    model: 379727,
+  });
+  expect(primaryCapture('studio-clean')).toEqual({
+    tone: 104093,
+    model: 858617,
+  });
+  expect(primaryCapture('match-brave')).toEqual({ tone: 80592, model: 694257 });
+  expect(primaryCapture('5150-early')).toEqual({ tone: 2282, model: 419339 });
+  expect(primaryCapture('stealth-5150-rig')).toEqual({
+    tone: 84864,
+    model: 721061,
+  });
+  expect(primaryCapture('uberschall')).toEqual({ tone: 79751, model: 694991 });
+  expect(primaryCapture('rectifier-2025')).toEqual({
+    tone: 45026,
+    model: 382707,
+  });
+});
+
+it('keeps one cabinet on the captured-stack rigs and gives the rhythm scenes distinct low cuts', () => {
+  const recipe = (id: string) =>
+    allFactoryRecipes.find((item) => item.id === id)!;
+  for (const id of ['MT-08', 'MT-19', 'LAB-09', 'AR-10']) {
+    expect(
+      factoryRoles(recipe(id)).some(
+        (role) => factoryVoices[role].kind === 'ir',
+      ),
+      id,
+    ).toBe(false);
+  }
+  const cut = (id: string, name: string) =>
+    recipe(id).scenes.find((scene) => scene.name === name)!.controls!.cut!
+      .freq!;
+  expect(cut('MT-08', 'Thrash')).toBeGreaterThan(cut('MT-08', 'Chug'));
+  expect(cut('MT-08', 'Chug')).toBeGreaterThan(cut('MT-08', 'Break'));
+  expect(cut('MT-19', 'Verse')).toBeGreaterThan(cut('MT-19', 'Breakdown'));
+});
+
+it('tames the driven groove stack after the capture and keeps the clean path intact', () => {
+  const groove = allFactoryRecipes.find((recipe) => recipe.id === 'MT-06')!;
+  const grind = allFactoryRecipes.find((recipe) => recipe.id === 'MT-07')!;
+  const trimmed = [
+    { native: 'cutting-nineties' },
+    { plugin: 'Invada Low Pass Filter (stereo)', controls: { freq: 6800 } },
+  ];
+  expect(primaryCapture('cutting-nineties')).toEqual({
+    tone: 49185,
+    model: 383325,
+  });
+  expect(groove.voices[0]?.effects).toEqual([{ native: 'twin-clean' }]);
+  expect(groove.voices[1]?.effects).toEqual(trimmed);
+  expect(grind.voices[0]?.effects.slice(0, 2)).toEqual(trimmed);
+});
+
 it('rejects scene controls the engine would refuse', () => {
-  const base = allFactoryRecipes.find((r) => r.id === 'L01')!;
+  const base = effectsOnly(allFactoryRecipes.find((r) => r.id === 'L01')!);
   const withScene = (controls: SceneSettings): FactoryRecipe => ({
     ...base,
     scenes: base.scenes.map((scene, index) =>
@@ -511,7 +661,7 @@ it('switches Hold on in a scene wherever a preset uses it, on a block that hears
   expect(presets).toBeGreaterThanOrEqual(9);
 });
 
-it('gives every preset in the collection at least four scenes', () => {
+it('gives every preset four to eight scenes, or none for a plain rig', () => {
   for (const recipe of allFactoryRecipes) {
     // No scene repeats another's mix and settings at a different level: the
     // fourth scene is a sound of its own, not the lead a little quieter.
@@ -519,6 +669,11 @@ it('gives every preset in the collection at least four scenes', () => {
       JSON.stringify([s.mix, s.controls ?? {}]),
     );
     expect(new Set(sounds).size, recipe.id).toBe(sounds.length);
+    // A plain rig is one chain with no scenes; every other rig has four to eight.
+    if (recipe.topology === 'serial') {
+      expect(recipe.scenes, recipe.id).toHaveLength(0);
+      continue;
+    }
     expect(recipe.scenes.length, recipe.id).toBeGreaterThanOrEqual(4);
     expect(recipe.scenes.length, recipe.id).toBeLessThanOrEqual(8);
     expect(new Set(recipe.scenes.map((s) => s.name)).size, recipe.id).toBe(

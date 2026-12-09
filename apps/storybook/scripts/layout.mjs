@@ -27,9 +27,9 @@ const CONTRAST = [
   ['BOOX portrait', 'epaper'],
   ['Z Fold 4 cover', 'epaper'],
 ];
-// Regions that scroll sideways on purpose.
+// These viewports allow horizontal scrolling or panning.
 const SCROLLERS =
-  '[data-slot=route],[data-slot=chain],[data-slot=tabs-list],[data-slot=stem-mixer],[data-slot=scroll-area],[data-slot=sheet-viewer]';
+  '[data-slot=route],[data-slot=chain],[data-slot=chain-canvas],[data-slot=pan-zoom],[data-slot=tabs-list],[data-slot=stem-mixer],[data-slot=scroll-area],[data-slot=sheet-viewer]';
 
 const root = resolve(process.argv[2] ?? 'storybook-static');
 if (!existsSync(join(root, 'index.json'))) {
@@ -67,6 +67,27 @@ const stories = Object.values(index.entries).filter(
   (e) => e.type === 'story' && /^(screens|patterns)-/.test(e.id),
 );
 
+// Dialog-only stories can mount their content in a portal outside the canvas.
+const storyContent =
+  '#storybook-root > *, [role="dialog"], [role="alertdialog"], [role="menu"]';
+async function openStory(page, id, mode) {
+  await page.goto(
+    `${origin}/iframe.html?id=${id}&viewMode=story&globals=display:${mode}`,
+    { waitUntil: 'networkidle' },
+  );
+  try {
+    await page
+      .locator(storyContent)
+      .first()
+      .waitFor({ state: 'attached', timeout: 10000 });
+  } catch (error) {
+    throw new Error(
+      `Story ${id} did not render in ${mode}: ${await page.locator('body').innerText()}`,
+      { cause: error },
+    );
+  }
+}
+
 const browser = await chromium.launch();
 const failures = [];
 for (const [device, width, height] of WIDTHS)
@@ -74,11 +95,7 @@ for (const [device, width, height] of WIDTHS)
     const context = await browser.newContext({ viewport: { width, height } });
     const page = await context.newPage();
     for (const story of stories) {
-      await page.goto(
-        `${origin}/iframe.html?id=${story.id}&viewMode=story&globals=display:${mode}`,
-        { waitUntil: 'networkidle' },
-      );
-      await page.waitForSelector('#storybook-root > *', { timeout: 10000 });
+      await openStory(page, story.id, mode);
       const result = await page.evaluate((scrollers) => {
         const doc = document.documentElement;
         const over = [...document.querySelectorAll('#storybook-root *')]
@@ -117,11 +134,7 @@ for (const [device, mode] of CONTRAST) {
   const context = await browser.newContext({ viewport: { width, height } });
   const page = await context.newPage();
   for (const story of stories) {
-    await page.goto(
-      `${origin}/iframe.html?id=${story.id}&viewMode=story&globals=display:${mode}`,
-      { waitUntil: 'networkidle' },
-    );
-    await page.waitForSelector('#storybook-root > *', { timeout: 10000 });
+    await openStory(page, story.id, mode);
     const { violations } = await new AxeBuilder({ page })
       .include('#storybook-root')
       .withRules(['color-contrast'])

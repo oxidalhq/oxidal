@@ -70,12 +70,20 @@ const HANDLES: Record<string, Handle[]> = {
 };
 
 function toUnit(control: BlockControl, log?: boolean) {
+  if (control.max <= control.min) return 0;
   if (log && control.min > 0)
-    return (
-      Math.log(control.value / control.min) /
-      Math.log(control.max / control.min)
+    return Math.min(
+      1,
+      Math.max(
+        0,
+        Math.log(Math.max(control.min, control.value) / control.min) /
+          Math.log(control.max / control.min),
+      ),
     );
-  return (control.value - control.min) / (control.max - control.min);
+  return Math.min(
+    1,
+    Math.max(0, (control.value - control.min) / (control.max - control.min)),
+  );
 }
 
 function fromUnit(control: BlockControl, unit: number, log?: boolean) {
@@ -87,20 +95,25 @@ function fromUnit(control: BlockControl, unit: number, log?: boolean) {
   const step = control.step ?? 0.1;
   return Math.min(
     control.max,
-    Math.max(control.min, Math.round(raw / step) * step),
+    Math.max(
+      control.min,
+      control.min + Math.round((raw - control.min) / step) * step,
+    ),
   );
 }
 
 function format(control: BlockControl) {
-  return `${control.label} ${control.value.toFixed(control.step && control.step >= 1 ? 0 : 1)}${control.unit ? ` ${control.unit}` : ''}`;
+  const precision = Math.min(
+    4,
+    String(control.step ?? 0.1).split('.')[1]?.length ?? 0,
+  );
+  return `${control.label} ${Number(control.value.toFixed(precision))}${control.unit ? ` ${control.unit}` : ''}`;
 }
 
 /**
- * The block's drawing, made touchable: drag the delay's repeats sideways for
- * time and up for feedback, the reverb tail for decay and mix, the cab's two
- * cut-offs, the amp's four tone points, the drive curve, the gate line. Each
- * handle is a slider for the keyboard too (arrows; Shift for fine). The
- * drawing redraws as you drag, so the eye and the ear agree.
+ * Labeled controls with keyboard and pointer adjustment. Capture and unknown
+ * plugin parameters show their values on normalized vertical axes. Specialized
+ * effect previews illustrate their settings, not a measured audio response.
  */
 export function VisualControl({
   kind,
@@ -127,8 +140,30 @@ export function VisualControl({
   const byId = Object.fromEntries(
     controls.map((c) => [c.id, { ...c, value: draft[c.id] ?? c.value }]),
   );
+  // The illustrations use fixed drawing scales. Translate each live port's
+  // range to that scale so a 0–100 depth or size does not leave the canvas.
+  const drawingScale: Record<string, number> = {
+    time: 2000,
+    feedback: 100,
+    mix: 100,
+    decay: 12,
+    size: 10,
+    predelay: 500,
+    rate: 10,
+    depth: 10,
+    drive: 10,
+    tone: 10,
+  };
   const values = Object.fromEntries(
-    Object.values(byId).map((c) => [c.id, c.value]),
+    Object.values(byId).map((c) => [
+      c.id,
+      c.id === 'threshold'
+        ? -80 + 80 * toUnit(c)
+        : drawingScale[c.id] === undefined
+          ? c.value
+          : toUnit(c, c.id === 'time' || c.id === 'decay') *
+            drawingScale[c.id]!,
+    ]),
   );
   const finish = (commit: boolean) => {
     const values = draftRef.current;
@@ -137,15 +172,30 @@ export function VisualControl({
     setActive(null);
     if (commit && values.length > 0) onCommit?.(values);
   };
-  const handles = (HANDLES[role ?? kind] ?? HANDLES[kind] ?? []).filter(
+  const mapped = (HANDLES[role ?? kind] ?? HANDLES[kind] ?? []).filter(
     (h) => (!h.x || byId[h.x.control]) && (!h.y || byId[h.y.control]),
   );
+  // Capture levels and tone knobs are control values, not a measured model
+  // response. Plot their actual ranges; the old amp sketch assumed 0–10 even
+  // when the worker reported normalized 0–1 values.
+  const parameterPlot =
+    ['amp', 'cab', 'capture'].includes(role ?? kind) || mapped.length === 0;
+  const parameters = controls.filter((c) => !c.toggle && c.max > c.min);
+  const handles: Handle[] = parameterPlot
+    ? parameters.map((c, index) => ({
+        id: c.id,
+        label: c.label,
+        y: { control: c.id },
+        at: { x: (index + 1) / (parameters.length + 1) },
+      }))
+    : mapped;
 
   const move = (handle: Handle, clientX: number, clientY: number) => {
     const rect = box.current?.getBoundingClientRect();
     if (!rect) return;
     const ux = (clientX - rect.left) / rect.width;
-    const uy = 1 - (clientY - rect.top) / rect.height;
+    const screenY = 1 - (clientY - rect.top) / rect.height;
+    const uy = parameterPlot ? (screenY - 0.1) / 0.8 : screenY;
     const next: [string, number][] = [];
     if (handle.x)
       next.push([
@@ -180,18 +230,67 @@ export function VisualControl({
 
   return (
     <div
-      ref={box}
       data-slot="visual-control"
-      className={cn('relative touch-none select-none', className)}
+      className={cn('flex flex-col gap-2 select-none', className)}
     >
-      <BlockVisual
-        kind={kind}
-        role={role}
-        values={values}
-        className="size-full"
-      />
-      {!disabled &&
-        handles.map((handle) => {
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <span>
+          {parameterPlot
+            ? 'Control values · drag vertically'
+            : 'Effect preview · drag points to adjust'}
+        </span>
+        {handles.map((handle) => (
+          <span key={handle.id}>
+            {[handle.x, handle.y]
+              .filter(Boolean)
+              .map((axis) => format(byId[axis!.control]!))
+              .join(' · ')}
+          </span>
+        ))}
+      </div>
+      <div ref={box} className="relative min-h-24 flex-1 touch-none">
+        {parameterPlot ? (
+          <svg
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            className="absolute size-full"
+            data-slot="parameter-plot"
+          >
+            {[10, 50, 90].map((y) => (
+              <line
+                key={y}
+                x1="0"
+                x2="100"
+                y1={y}
+                y2={y}
+                className="stroke-wire/45"
+                strokeDasharray="2 4"
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
+            <polyline
+              points={handles
+                .map(
+                  (h) =>
+                    `${h.at!.x! * 100},${Number(((0.9 - 0.8 * toUnit(byId[h.y!.control]!)) * 100).toFixed(4))}`,
+                )
+                .join(' ')}
+              fill="none"
+              className="stroke-current"
+              strokeWidth="1.5"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+        ) : (
+          <BlockVisual
+            kind={kind}
+            role={role}
+            values={values}
+            className="size-full"
+          />
+        )}
+        {handles.map((handle) => {
           const x = handle.x
             ? toUnit(byId[handle.x.control]!, handle.x.log)
             : (handle.at?.x ?? 0.5);
@@ -207,14 +306,18 @@ export function VisualControl({
             <span
               key={handle.id}
               role="slider"
-              tabIndex={0}
+              aria-orientation={handle.y && !handle.x ? 'vertical' : undefined}
+              tabIndex={disabled ? -1 : 0}
+              aria-disabled={disabled || undefined}
               aria-label={handle.label}
               aria-valuemin={main.min}
               aria-valuemax={main.max}
               aria-valuenow={main.value}
               aria-valuetext={text}
+              title={text}
               data-active={active === handle.id || undefined}
               onPointerDown={(event) => {
+                if (disabled) return;
                 event.preventDefault();
                 (event.currentTarget as HTMLElement).setPointerCapture(
                   event.pointerId,
@@ -231,6 +334,7 @@ export function VisualControl({
                 if (draftRef.current.length) finish(false);
               }}
               onKeyDown={(event) => {
+                if (disabled) return;
                 const fine = event.shiftKey;
                 if (event.key === 'ArrowRight')
                   nudge(handle, handle.x ? 'x' : 'y', 1, fine);
@@ -247,7 +351,10 @@ export function VisualControl({
                 'absolute grid size-8 -translate-x-1/2 translate-y-1/2 cursor-grab place-items-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-ring',
                 active === handle.id && 'cursor-grabbing',
               )}
-              style={{ left: `${x * 100}%`, bottom: `${y * 100}%` }}
+              style={{
+                left: `${x * 100}%`,
+                bottom: `${(parameterPlot ? 0.1 + 0.8 * y : y) * 100}%`,
+              }}
             >
               <span
                 aria-hidden="true"
@@ -256,23 +363,30 @@ export function VisualControl({
                   active === handle.id && 'scale-125 bg-foreground',
                 )}
               />
+              <span
+                aria-hidden="true"
+                className="rounded pointer-events-none absolute top-full bg-background/90 px-1 text-2xs whitespace-nowrap"
+              >
+                {handle.label}
+              </span>
             </span>
           );
         })}
-      {active && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1 left-1 rounded-md bg-raised px-1.5 py-0.5 font-mono text-2xs tabular-nums shadow-raised"
-        >
-          {(() => {
-            const handle = handles.find((h) => h.id === active)!;
-            return [handle.x, handle.y]
-              .filter(Boolean)
-              .map((a) => format(byId[a!.control]!))
-              .join(' · ');
-          })()}
-        </span>
-      )}
+        {active && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1 left-1 rounded-md bg-raised px-1.5 py-0.5 font-mono text-2xs tabular-nums shadow-raised"
+          >
+            {(() => {
+              const handle = handles.find((h) => h.id === active)!;
+              return [handle.x, handle.y]
+                .filter(Boolean)
+                .map((a) => format(byId[a!.control]!))
+                .join(' · ');
+            })()}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

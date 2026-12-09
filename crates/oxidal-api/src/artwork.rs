@@ -30,6 +30,18 @@ pub struct AssetArtwork {
     /// Hash of the metadata URL; URLs (potentially signed) never reach the browser or logs.
     pub key: Option<String>,
     pub cached: bool,
+    /// The capture's TONE3000 tone, creator, pages and licence, from the
+    /// preset file itself; absent when the block carries no TONE3000 record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tone_id: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub creator: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub creator_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub licence: Option<String>,
 }
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -80,6 +92,7 @@ fn sources(
                 .and_then(|v| v.as_str())
                 .filter(|s| !s.is_empty() && s.len() <= 4096)
                 .map(str::to_owned),
+            credit: oxidal_presets::tone_credit(&asset.tone),
         }]);
     }
     let bytes = if selection.owned {
@@ -110,6 +123,27 @@ fn cached(root: &FsPath, id: &str) -> Result<Vec<u8>, &'static str> {
         return Err("Artwork cache integrity failed");
     }
     Ok(bytes.split_off(32))
+}
+fn offline_artwork(
+    root: &FsPath,
+    source: &ArtworkSource,
+    id: &str,
+) -> Result<Vec<u8>, &'static str> {
+    if let Ok(bytes) = cached(root, id) {
+        return Ok(bytes);
+    }
+    // Opening a tone in the download flow keeps its first picture in the tone
+    // cache. Reuse that same offline copy for preset artwork instead of asking
+    // the image host again.
+    let tone = source
+        .credit
+        .tone_id
+        .ok_or("Artwork is not saved offline")?;
+    let (bytes, _) =
+        crate::provider::images::cached(root, tone, 0).ok_or("Artwork is not saved offline")?;
+    let bytes = thumbnail(&bytes)?;
+    publish(root, id, &bytes)?;
+    Ok(bytes)
 }
 fn thumbnail(bytes: &[u8]) -> Result<Vec<u8>, &'static str> {
     if bytes.len() > MAX_DOWNLOAD {
@@ -326,13 +360,23 @@ pub(super) async fn list(
                 .into_iter()
                 .map(|s| {
                     let key = s.url.filter(|u| safe_url(u).is_ok()).map(|u| key(&u));
-                    let ready = key.as_ref().is_some_and(|k| cached(&root, k).is_ok());
+                    let ready = key.as_ref().is_some_and(|k| {
+                        cached(&root, k).is_ok()
+                            || s.credit.tone_id.is_some_and(|tone| {
+                                crate::provider::images::cached(&root, tone, 0).is_some()
+                            })
+                    });
                     AssetArtwork {
                         block_id: s.block_id,
                         title: s.title,
                         gear: s.gear,
                         key,
                         cached: ready,
+                        tone_id: s.credit.tone_id,
+                        creator: s.credit.creator,
+                        creator_url: s.credit.creator_url,
+                        page: s.credit.page,
+                        licence: s.credit.licence,
                     }
                 })
                 .collect::<Vec<_>>(),
@@ -351,13 +395,11 @@ pub(super) async fn read(
 ) -> Response {
     let root = shared.config.preset_dir.clone();
     match tokio::task::spawn_blocking(move || {
-        let belongs = sources(&root, &id, selection)?
-            .iter()
-            .any(|s| s.url.as_ref().is_some_and(|u| self::key(u) == key));
-        if !belongs {
-            return Err("Artwork does not belong to this preset");
-        }
-        cached(&root, &key)
+        let source = sources(&root, &id, selection)?
+            .into_iter()
+            .find(|s| s.url.as_ref().is_some_and(|u| self::key(u) == key))
+            .ok_or("Artwork does not belong to this preset")?;
+        offline_artwork(&root, &source, &key)
     })
     .await
     {
@@ -476,6 +518,27 @@ mod tests {
         let mut bytes = Cursor::new(vec![]);
         image.write_to(&mut bytes, image::ImageFormat::Png).unwrap();
         bytes.into_inner()
+    }
+    #[test]
+    fn reuses_a_downloaded_tone_image_as_offline_preset_artwork() {
+        let root = std::env::temp_dir().join(format!(
+            "oxidal-tone-artwork-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let mut source = oxidal_presets::artwork(FIXTURE).unwrap()[0].clone();
+        source.credit.tone_id = Some(7);
+        let artwork_key = key(source.url.as_ref().unwrap());
+        crate::provider::images::store(&root, 7, 0, &sample_png(), "image/png").unwrap();
+
+        let reused = offline_artwork(&root, &source, &artwork_key).unwrap();
+
+        assert!(reused.starts_with(b"\x89PNG\r\n\x1a\n"));
+        assert_eq!(cached(&root, &artwork_key).unwrap(), reused);
+        std::fs::remove_dir_all(root).unwrap();
     }
     #[tokio::test]
     async fn device_cache_serves_offline_after_restart_and_rejects_cross_asset_or_corrupt_data() {

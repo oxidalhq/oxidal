@@ -2,15 +2,11 @@ import {
   calibration,
   changeEffectPack,
   effectPacks,
-  installedLv2,
-  libraryCatalog,
   type Lv2Plugin,
-  nativeDefaults,
   presetDetails,
   publishRig,
-  rigLibrary,
 } from '../../../api';
-import { factoryMetadata, factoryMissingPacks } from '../../../factoryMetadata';
+import { factoryMetadata } from '../../../factoryMetadata';
 import {
   buildFactoryRecipe,
   type FactoryRecipe,
@@ -21,7 +17,6 @@ import type {
   NativeDefaultSettings,
   RigNativeSource,
 } from '../../../generated/contract';
-import { builtName } from './oxidalSounds.model';
 
 /**
  * Finishing an Oxidal sound on this unit. The collection ships every preset
@@ -119,89 +114,4 @@ export async function saveRecipe(
     metadata: factoryMetadata(recipe),
   });
   return document.revision;
-}
-
-/** Names of the Oxidal sounds already saved on this unit. */
-async function savedNames(): Promise<Set<string>> {
-  const catalog = await libraryCatalog();
-  return new Set(
-    catalog.items
-      .filter(
-        (i) =>
-          i.kind === 'rig' && i.origin === 'oxidal_example' && !i.superseded,
-      )
-      .map((i) => i.source_name),
-  );
-}
-
-/** What a set of effects-only sounds still needs on this unit. */
-export async function effectsOnlyNeeds(recipes: FactoryRecipe[]): Promise<{
-  packs: { id: string; name: string; sizeMib: number }[];
-  unsaved: FactoryRecipe[];
-  blocked: string;
-}> {
-  const saved = await savedNames();
-  const unsaved = recipes.filter(
-    (r) => !saved.has(builtName(r)) && !saved.has(r.name),
-  );
-  // Nothing to save: the unit's effects need not be read at all.
-  if (!unsaved.length) return { packs: [], unsaved, blocked: '' };
-  const [plugins, state] = await Promise.all([
-    installedLv2(48000),
-    effectPacks().catch(() => null),
-  ]);
-  const ids = [
-    ...new Set(unsaved.flatMap((r) => factoryMissingPacks(r, plugins))),
-  ];
-  const packs = ids.map((id) => {
-    const pack = state?.packs.find((p) => p.id === id);
-    return { id, name: pack?.name ?? id, sizeMib: pack?.size_mib ?? 0 };
-  });
-  const blocked = !ids.length
-    ? ''
-    : !state?.available
-      ? 'Effect packs cannot be installed from this device right now.'
-      : state.audio_running
-        ? 'Stop audio before installing effect packs.'
-        : !state.storage_writable
-          ? 'Protect is on, so packs cannot be installed. Turn Protect off in Settings first.'
-          : '';
-  return { packs, unsaved, blocked };
-}
-
-/** Install the packs a set of effects-only sounds needs, then save each one.
- * Sounds already saved are left alone. Resolves to how many were saved. */
-export async function finishEffectsOnly(
-  recipes: FactoryRecipe[],
-  progress: (label: string) => void,
-): Promise<number> {
-  const needs = await effectsOnlyNeeds(recipes);
-  if (needs.blocked) throw new Error(needs.blocked);
-  for (const pack of needs.packs) {
-    progress(`Installing ${pack.name}…`);
-    await installPack(pack.id);
-  }
-  if (!needs.unsaved.length) return 0;
-  const [plugins, library, defaults] = await Promise.all([
-    installedLv2(48000),
-    rigLibrary(),
-    nativeDefaults().catch(() => null),
-  ]);
-  const context: FinishContext = {
-    plugins,
-    profile: library.native_profile,
-    defaults: defaults?.settings,
-    source: () => undefined,
-  };
-  let saved = 0;
-  for (const recipe of needs.unsaved) {
-    progress(`Saving ${recipe.name}…`);
-    await saveRecipe(recipe, context);
-    saved++;
-  }
-  if (saved) {
-    progress('Matching levels…');
-    await matchLevels();
-  }
-  return saved;
 }

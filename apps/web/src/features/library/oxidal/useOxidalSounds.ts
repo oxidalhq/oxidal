@@ -31,7 +31,7 @@ import type {
 import { friendlyError } from '../../../lib/friendlyError';
 import { playScenes } from '../../../presetChoices';
 import { presetCopy } from '../newPreset';
-import { installPack, matchLevels } from './finish';
+import { installPack } from './finish';
 import {
   type BuiltEntry,
   builtName,
@@ -50,9 +50,35 @@ import {
  * @see docs/factory-collection.md
  */
 
-export type Progress = { label: string; steps: string[]; current: number };
+export type Progress = {
+  label: string;
+  steps: string[];
+  current: number;
+  canCancel?: boolean;
+};
 
 type Packs = { id: string; name: string; installed: boolean }[];
+
+/** Give the worker time to prepare and report its final state (60 seconds on the device). */
+async function confirmPlayback(revision: string) {
+  const timeout = AbortSignal.timeout(62_000);
+  try {
+    for (;;) {
+      const state = await rigAudioState(timeout);
+      if (state.configured?.revision === revision && state.phase === 'running')
+        return;
+      if (state.configured?.revision !== revision || state.phase !== 'starting')
+        throw new Error(state.error || 'The selected preset did not start.');
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  } catch (cause) {
+    if (timeout.aborted)
+      throw new Error('The device did not confirm playback in time.', {
+        cause,
+      });
+    throw cause;
+  }
+}
 
 export function useOxidalSounds({
   connected,
@@ -95,6 +121,7 @@ export function useOxidalSounds({
   /** Sounds this page already tried to save, so a failure is not retried in a loop. */
   const tried = useRef(new Set<string>());
   const finishing = useRef(false);
+  const startingPlayback = useRef(false);
   const building = useRef<AbortController | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [ids] = useState(() =>
@@ -282,7 +309,12 @@ export function useOxidalSounds({
       setCancelling(false);
     }
     const steps = ['Saving the preset', 'Saving its description', ...then];
-    setProgress({ label: builtName(recipe), steps, current: 0 });
+    setProgress({
+      label: builtName(recipe),
+      steps,
+      current: 0,
+      canCancel: true,
+    });
     const controller = new AbortController();
     building.current = controller;
     try {
@@ -313,7 +345,12 @@ export function useOxidalSounds({
         setProgress(null);
         return undefined;
       }
-      setProgress({ label: builtName(recipe), steps, current: 1 });
+      setProgress({
+        label: builtName(recipe),
+        steps,
+        current: 1,
+        canCancel: true,
+      });
       const details = await presetDetails();
       await presetDetails({
         expected_revision: details.revision,
@@ -323,6 +360,15 @@ export function useOxidalSounds({
         categories: recipe.categories,
         metadata: factoryMetadata(recipe),
       });
+      // Show the confirmed save immediately, even while the catalog refreshes.
+      setBuilt((current) => [
+        ...current.filter((entry) => entry.name !== builtName(recipe)),
+        {
+          name: builtName(recipe),
+          revision: document.revision,
+          scenes: [],
+        },
+      ]);
       onChanged();
       reload();
       tried.current.add(item.key);
@@ -345,8 +391,12 @@ export function useOxidalSounds({
     return undefined;
   }
 
-  async function play(item: SoundItem, known?: string) {
-    if (busy) return;
+  /** Returns the error for callers whose dialog is still open. */
+  async function play(item: SoundItem, known?: string): Promise<string | null> {
+    if (!connected) return 'Reconnect to the device and try Play again.';
+    if (busy || building.current || startingPlayback.current)
+      return 'Wait for the current operation to finish, then try Play again.';
+    startingPlayback.current = true;
     setError('');
     setNotice('');
     cancelled.current = false;
@@ -354,28 +404,24 @@ export function useOxidalSounds({
     try {
       const reused = known ?? item.built?.revision;
       const revision = reused ?? (await build(item, ['Starting audio']));
-      if (!revision) return;
+      if (!revision) return 'The preset could not be saved.';
       if (cancelled.current) {
-        setError('Stopped before starting audio.');
-        return;
+        const message = 'Stopped before starting audio.';
+        setError(message);
+        return message;
       }
       setBusy(true);
-      // Play at once. Measuring the level takes over the audio for a while,
-      // so a sound built here is left to Even out in Levels.
-      setProgress({
-        label: item.name,
-        steps: ['Starting audio'],
-        current: 0,
-      });
+      setProgress({ label: item.name, steps: ['Starting audio'], current: 0 });
       await playScenes(revision);
-      if (!reused)
-        setNotice(
-          `${item.name} is playing. Its level is not matched yet: use Even out in Levels.`,
-        );
+      await confirmPlayback(revision);
       onOpenRig?.();
+      return null;
     } catch (cause) {
-      setError(friendlyError(cause, `play ${item.name}`));
+      const message = friendlyError(cause, `play ${item.name}`);
+      setError(message);
+      return message;
     } finally {
+      startingPlayback.current = false;
       setBusy(false);
       setProgress(null);
     }
@@ -398,6 +444,8 @@ export function useOxidalSounds({
             caps.captures.map((c) => [`${c.tone_id}:${c.model_id}`, c.source]),
           )
         : downloaded;
+      setPlugins(lv2);
+      setDownloaded(captures);
       const now: UnitFacts = {
         ...facts,
         ready: true,
@@ -422,20 +470,11 @@ export function useOxidalSounds({
         tried.current.add(item.key);
         if (await build(item, [], {}, { plugins: lv2, captures })) saved++;
       }
-      if (saved) {
-        setBusy(true);
-        setProgress({
-          label: saved > 1 ? `${saved} sounds` : 'Matching level',
-          steps: ['Matching levels'],
-          current: 0,
-        });
-        const unmatched = await matchLevels();
-        setBusy(false);
-        setProgress(null);
-        if (unmatched) setNotice(unmatched);
-        else if (saved > 1) setNotice(`${saved} sounds are ready to play.`);
-      }
+      if (saved > 1) setNotice(`${saved} sounds are ready to play.`);
       return saved;
+    } catch (cause) {
+      setError(friendlyError(cause, 'refresh the collection'));
+      return 0;
     } finally {
       finishing.current = false;
     }
@@ -535,7 +574,6 @@ export function useOxidalSounds({
     },
     reload,
     build,
-    finishReady,
     play,
     installPacks,
     makeCopy,

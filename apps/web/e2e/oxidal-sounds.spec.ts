@@ -304,6 +304,102 @@ test('library sections: a removed tone fails cleanly and offers another tone', a
   await expect(card).toHaveAttribute('data-state', 'tone');
 });
 
+test('library sections: Play after downloading waits for the requested rig and can retry after startup fails', async ({
+  page,
+  request,
+}) => {
+  const captures: NonNullable<Unit['captures']> = [];
+  await mockUnit(page, { captures, frames: 192 });
+  let saved: { revision: string; manifest: unknown } | undefined;
+  const revision = 'a'.repeat(64);
+  const previous = 'b'.repeat(64);
+  const baseline = await (await request.get('/api/v1/rig-audio')).json();
+  const side = (direction: string) => ({
+    channels: 2,
+    direction,
+    endpoint: 'hw:test',
+    format: 'float',
+    period_frames: 192,
+    periods: 2,
+    sample_rate: 48000,
+  });
+  const stream = {
+    input: side('capture'),
+    output: side('playback'),
+    input_map: [0, 1],
+    output_map: [0, 1],
+  };
+  let phase: 'stopped' | 'starting' | 'running' = 'stopped';
+  let playing = previous;
+  let failure: string | null = null;
+  let starts = 0;
+  let measurements = 0;
+  await page.route('**/api/v1/tone3000/voice', (r) => {
+    if (r.request().method() === 'GET') return r.fallback();
+    const capture = { tone_id: 65578, model_id: 418470 };
+    captures.push(capture);
+    return json(r, { downloaded: true, capture: { ...capture, source } });
+  });
+  await page.route(/\/api\/v1\/presets\/rigs(\?.*)?$/, (r) => {
+    if (r.request().method() === 'POST') {
+      saved = {
+        revision,
+        manifest: JSON.parse(r.request().postDataJSON().manifest_json),
+      };
+      return json(r, saved);
+    }
+    return json(r, {
+      native_profile: 'prof',
+      next: null,
+      presets: saved ? [entry(`Oxidal · ${BROWN}`, revision)] : [],
+    });
+  });
+  await page.route(`**/api/v1/presets/rigs/${revision}`, (r) => json(r, saved));
+  await page.route('**/api/v1/calibration', (r) => {
+    if (r.request().method() !== 'GET') measurements++;
+    return r.fallback();
+  });
+  await page.route('**/api/v1/rig-audio', (r) => {
+    if (r.request().method() === 'POST') {
+      const action = r.request().postDataJSON().action;
+      if (action.kind === 'start') {
+        expect(action.settings.revision).toBe(revision);
+        starts++;
+        playing = revision;
+        phase = 'starting';
+        failure = null;
+      } else if (action.kind === 'stop') {
+        phase = 'stopped';
+      }
+    }
+    return json(r, {
+      ...baseline,
+      phase,
+      configured: { revision: playing, stream },
+      error: failure,
+    });
+  });
+
+  const card = await findBrown(page);
+  await card.getByRole('button', { name: `Get tones: ${BROWN}` }).click();
+  const dialog = page.getByRole('dialog', { name: `Get tones for ${BROWN}` });
+  await dialog.getByRole('button', { name: 'Download', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(dialog.getByText(`Starting ${BROWN}…`)).toBeVisible();
+  await expect.poll(() => starts).toBe(1);
+  expect(page.url()).toMatch(/#library/);
+  failure = 'Audio preparation failed. Previous rig restored.';
+  playing = previous;
+  phase = 'running';
+  await expect(dialog.getByRole('alert')).toContainText(failure);
+  await dialog.getByRole('button', { name: 'Retry Play' }).click();
+  await expect.poll(() => starts).toBe(2);
+  phase = 'running';
+  await expect(page).toHaveURL(/#rig$/);
+  await expect(dialog).toHaveCount(0);
+  expect(measurements).toBe(0);
+});
+
 test('library sections: Install pack is disabled with the Protect reason when Protect is on', async ({
   page,
 }) => {

@@ -34,6 +34,10 @@ pub struct ResolvedOccurrence {
 pub struct SetOrder {
     pub revision: String,
     pub entries: Vec<ResolvedOccurrence>,
+    /// Oxidal sounds that wait for tones or an effect pack. They are not in
+    /// `entries`, so they take no program number and cannot be played.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waiting: Vec<WaitingEntry>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -53,7 +57,7 @@ pub struct OccurrenceEdit {
     pub action: OccurrenceAction,
 }
 
-fn safe_id(value: &str) -> bool {
+pub(super) fn safe_id(value: &str) -> bool {
     (1..=128).contains(&value.len())
         && value
             .bytes()
@@ -92,7 +96,7 @@ impl CatalogStore {
         self.preferences.occurrences.iter().flatten()
     }
 
-    fn occurrence_rows(
+    pub(super) fn occurrence_rows(
         &self,
         catalog: &LibraryCatalog,
     ) -> Result<(Vec<SetOccurrence>, BTreeMap<String, LibraryItem>)> {
@@ -183,9 +187,12 @@ impl CatalogStore {
                 content,
             });
         }
+        let ids: Vec<&str> = entries.iter().map(|e| e.entry.id.as_str()).collect();
+        let waiting = self.waiting_entries(&ids);
         Ok(SetOrder {
             revision: catalog.revision,
             entries,
+            waiting,
         })
     }
 
@@ -269,7 +276,18 @@ impl CatalogStore {
                 rows.insert(position, moving);
             }
             OccurrenceAction::Remove => {
-                rows.remove(source);
+                let removed = rows.remove(source);
+                let previous = rows[..source]
+                    .iter()
+                    .rev()
+                    .find(|r| {
+                        r.preset
+                            .kind
+                            .key(&r.preset.id)
+                            .is_ok_and(|key| members.contains_key(&key))
+                    })
+                    .map(|r| r.id.clone());
+                Self::reanchor(&mut candidate, &removed.id, previous.as_deref());
                 if !rows.iter().any(|r| r.preset == reference) {
                     let current = member.kind.key(&member.id)?;
                     if member.origin == LibraryOrigin::Mine {
@@ -304,6 +322,7 @@ mod tests {
             archived: false,
             superseded: false,
             in_set_list: false,
+            working_of: None,
         };
         let items = vec![item('a'), item('b')];
         let mut store = CatalogStore::open(root.clone()).unwrap();

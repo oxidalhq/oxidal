@@ -227,12 +227,11 @@ test('set-list editor replays the empty set and Friday set journeys', async ({
       rows.locator('button span.truncate.font-semibold').allTextContents();
     const play = editor.getByRole('button', { name: 'Play this set' });
     if (initial.entries.length === 0) {
-      await expect(editor.getByText('No songs in this set yet')).toBeVisible();
-      await expect(editor.getByText('How a set list works')).toBeVisible();
-      await expect(play).toBeDisabled();
+      await expect(editor.getByText('Your set list is empty')).toBeVisible();
+      await expect(play).toHaveCount(0);
       await expect(
         editor.getByRole('button', { name: 'Add presets' }),
-      ).toHaveCount(2);
+      ).toHaveCount(1);
     }
 
     async function pick(presets: string[]) {

@@ -2,11 +2,7 @@ import { useState } from 'react';
 
 import { Slider } from '@oxidal/design-system/components/slider';
 import { controlLabel } from '@oxidal/design-system/lib/plugin';
-import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
-import {
-  PluginAdjustValue,
-  type PluginControl,
-} from '@oxidal/design-system/patterns/plugin-panel';
+import { type PluginControl } from '@oxidal/design-system/patterns/plugin-panel';
 import { BlockQuickEditor } from '@oxidal/design-system/widgets/block-editor';
 import { VisualControl } from '@oxidal/design-system/widgets/visual-control';
 
@@ -61,8 +57,8 @@ export function QuickLv2Panel({
   onControl,
   onGesture,
   onToggle,
-  onAdjust,
   onAll,
+  hideVisual = false,
 }: {
   id: string;
   name: string;
@@ -73,10 +69,9 @@ export function QuickLv2Panel({
   onControl: (symbol: string, value: number) => void;
   onGesture: (values: [string, number][]) => void;
   onToggle: (on: boolean) => void;
-  onAdjust: (symbol: string) => void;
   onAll: () => void;
+  hideVisual?: boolean;
 }) {
-  const narrow = useVerticalRig();
   const ranges = new Map(
     controls
       .filter((control) => !control.hidden && control.kind === 'range')
@@ -116,21 +111,25 @@ export function QuickLv2Panel({
   return (
     <BlockQuickEditor
       block={block}
-      layout={narrow ? 'sheet' : 'popover'}
+      layout="sheet"
       onControl={onControl}
       onToggle={onToggle}
       onAll={onAll}
       disabled={disabled}
       visual={
-        <VisualControl
-          kind={block.kind}
-          role={block.role}
-          controls={block.controls.filter((control) => ranges.has(control.id))}
-          onControl={onControl}
-          onCommit={onGesture}
-          disabled={disabled}
-          className="h-20 rounded-lg border border-border bg-background px-2 py-1 text-foreground"
-        />
+        hideVisual ? null : (
+          <VisualControl
+            kind={block.kind}
+            role={block.role}
+            controls={block.controls.filter((control) =>
+              ranges.has(control.id),
+            )}
+            onControl={onControl}
+            onCommit={onGesture}
+            disabled={disabled}
+            className="min-h-40 rounded-lg border border-border bg-background px-2 py-1 text-foreground"
+          />
+        )
       }
       renderSlider={(control) => (
         <QuickSlider
@@ -138,13 +137,6 @@ export function QuickLv2Panel({
           step={control.step ?? 1}
           disabled={disabled}
           onCommit={(value) => onControl(control.id, value)}
-        />
-      )}
-      renderValue={(control) => (
-        <PluginAdjustValue
-          control={ranges.get(control.id)!}
-          disabled={disabled}
-          onAdjust={onAdjust}
         />
       )}
     />

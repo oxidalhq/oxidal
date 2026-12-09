@@ -1,5 +1,5 @@
 import type { Lv2Plugin } from './api';
-import type { RigNativeSource, RigPublish } from './generated/contract';
+import type { RigPublish } from './generated/contract';
 import {
   lv2Effect,
   type NativeDraft,
@@ -20,9 +20,7 @@ export function effectShortName(plugin: Lv2Plugin) {
 }
 
 /**
- * A finished preset with effects built from a TONE3000 preset: the effect
- * before or after its whole chain, or on a lane beside it (split). The
- * original preset is untouched; the new one appears in the library.
+ * Compose a TONE3000 chain with the optional effect before, after or beside it.
  * @see docs/interface.md
  */
 export function presetWithEffect({
@@ -32,10 +30,10 @@ export function presetWithEffect({
   placement,
   profile,
 }: {
-  tone: RigNativeSource;
+  tone: { preset: NativeDraft['preset']; source: NativeDraft['source'] };
   name: string;
-  plugin: Lv2Plugin;
-  placement: Placement;
+  plugin?: Lv2Plugin;
+  placement?: Placement;
   profile: string;
 }): { name: string; publish: RigPublish } {
   const native: NativeDraft = {
@@ -45,6 +43,12 @@ export function presetWithEffect({
     preset: tone.preset,
     source: tone.source,
   };
+  if (!plugin) {
+    return {
+      name,
+      publish: serialRig(crypto.randomUUID(), name, [native], profile, false),
+    };
+  }
   const effect =
     placement === 'after' ? terminalEffect(plugin) : lv2Effect(plugin);
   const title = `${name} + ${effectShortName(plugin)}`.slice(0, 80);
@@ -60,17 +64,4 @@ export function presetWithEffect({
           false,
         );
   return { name: title, publish };
-}
-
-/** The library source of the TONE3000 preset that is playing. */
-export function playingTone(
-  sources: RigNativeSource[],
-  presetId: string,
-  owned: boolean,
-) {
-  return sources.find((s) =>
-    owned
-      ? s.source.kind === 'owned' && s.source.preset === presetId
-      : s.source.kind === 'original' && s.preset.sha256 === presetId,
-  );
 }

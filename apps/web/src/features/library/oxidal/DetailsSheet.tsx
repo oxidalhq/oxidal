@@ -22,12 +22,13 @@ import {
   chainNames,
   complexityLabel,
   engineLabel,
+  loadAdvisory,
+  loadAdvisoryLine,
   loadEstimate,
   roleLabel,
   sceneGuide,
   type SoundItem,
 } from './oxidalSounds.model';
-import { SoundReferences } from './SoundReferences';
 import { ToneLink } from './ToneLink';
 import type { OxidalSounds } from './useOxidalSounds';
 
@@ -56,6 +57,7 @@ export function SoundDetails({
     () => document.activeElement as HTMLElement | null,
   );
   const primary = primaryFor(item, state, unit, handlers);
+  const advisory = loadAdvisory(item, unit.facts);
   const copyable = state.kind === 'ready' || state.kind === 'build';
   const needs =
     state.kind === 'ready' || state.kind === 'build'
@@ -141,7 +143,6 @@ export function SoundDetails({
         </Button>
       </ActionRow>
       {item.meta.inspiration && <p>{item.meta.inspiration}</p>}
-      <SoundReferences id={item.recipe?.id} description={item.description} />
       <section aria-label="How to play it">
         <h3>How to play it</h3>
         {item.meta.performance && <p>{item.meta.performance}</p>}
@@ -204,9 +205,7 @@ export function SoundDetails({
         <dt>Load</dt>
         <dd>{loadEstimate(item, unit.facts.frames)}</dd>
       </dl>
-      {state.kind === 'heavy' && (
-        <p role="status">Play is not offered: {cardLine(item, state, unit)}</p>
-      )}
+      {advisory && <p role="status">{loadAdvisoryLine(advisory)}</p>}
       {!copyable && state.kind !== 'loading' && (
         <Caption>
           Install what it needs first; then it can join the set list or be

@@ -44,7 +44,7 @@ export const Browse: StoryObj = {
     if (details.queryByRole('dialog', { name: 'Power Stack' }))
       await userEvent.keyboard('{Escape}');
     await userEvent.click(
-      canvas.getByRole('switch', { name: 'Ready to play only' }),
+      canvas.getByRole('button', { name: 'Ready to play' }),
     );
     await expect(
       canvas.queryByRole('button', { name: 'Details: Power Stack' }),

@@ -5,11 +5,54 @@
   the library.
 - **Perform** puts scenes and playing controls within easy reach.
 - **Library** is where you browse, import and edit presets and captures.
-- **Levels** shows levels and processing health.
+- **Levels** shows levels and processing health: what to fix first, then its readings as tabs (a tab with something to look at carries a light), then the output controls; Diagnostics has Live, History, Control changes and About tabs.
 - **Settings** covers audio, Wi-Fi, MIDI, display, accounts, effect packs and
   maintenance.
 
-See the [screenshots](screenshots.md) for examples.
+The [README](../README.md) shows the current Rig map.
+
+## The capsule, the chain bar and the dock
+
+Every screen has the Oxidal wordmark (press it to go to the Rig) and one floating capsule at the top: **☰**
+(tools, display mode, Protect, restart and shut down, About), the page, and
+**Mute**. On the Rig the capsule holds the playing preset with **‹ ›** and
+**Perform**; opening it (pointer, tap or keyboard) adds the pages, Tuner,
+**More**, search and the device status. While a guitar is playing the capsule
+folds into a small bubble after a few seconds; reaching for it brings it back.
+**Settings → Display → Keep the menu open while playing** stops that, and
+**Status at the top** chooses between a status light only when something needs
+attention (Simple) or the light and its word at rest (Detailed). On a phone the
+opened capsule's extras sit in a small tray under it.
+
+On the Rig the chain bar sits under the chain: Map or Tree, the map's zoom,
+fit, centre, list and Follow, **+ Add** after the selected block, **Changes**
+and **Edited / Saved**, **Save**, how the audio stream runs, and **Hide** for
+the panel. **Changes** opens the current preset's edit history and discard
+action on a phone and while the panel is hidden. Drag its grip to give the chain
+more or less room; the height and Hide are kept in this browser. **Save a
+copy…** is in **More**. The edge lanes beside the chain show the input and
+output meters, the guitar (under IN), the output level with Mono and boost
+(under OUT), the input and output peaks, the MIDI controller, DSP, CPU,
+temperature, xruns and clips. Signal and active processing come forward while
+normal idle readings stay quiet; clipping, xruns, DSP pressure and heat light up.
+A folded dock's icons sit in the lanes' bottom rows, never over a meter. The
+scene row's **⋯** holds Edit scenes, Scene settings and Scene change.
+
+Map and Tree draw the same block cards (type and main values) and differ only
+in their lines. While audio runs, the dashes move along the lines the sound
+takes; added or moved blocks glide into place and settle. A block that can be
+dragged shows the grab cursor and a grip above it (on a touch screen the
+selected block's grip says Drag). A + on a line offers **Add a block here** or
+**Branch a parallel path here**. None of this moves on e-paper or with reduced
+motion.
+
+Player, Stems, Sheet, Set list (Rig), Tuner and Venue EQ open from **☰** into a
+dock at the left, right or bottom of the screen; each tool's **⋯** docks it
+elsewhere, floats it or closes it, and the dock remembers where tools are.
+Moving or closing a tool sends nothing to the device: a playing track keeps
+playing. On a phone the tools share one bottom sheet, and a cued track shows a
+mini player above the bottom tabs. Its × stops and clears the cue; the backing
+file remains in Library, and the mini player disappears when no track is cued.
 
 ## Navigation and recovery
 
@@ -17,7 +60,7 @@ An unsaved Venue EQ edit asks before leaving, including with browser Back or
 a section link. **Keep editing** retains the draft and its preview; **Revert
 and leave** restores the saved EQ before navigating.
 
-Phone navigation and the cued backing player share one bottom area. The page
+Phone navigation and the mini player share one bottom area. The page
 reserves room for both, and adjustment dialogs follow the available viewport
 during rotation and keyboard resizing.
 
@@ -52,13 +95,21 @@ From **Library → New preset**, combine saved native tones with supported
 installed LV2 effects. Compatible saved tones can be split into linked amp and
 cab stages, with effects between them. See [mixed rig setup and limits](mixed-engine.md#separate-ampcab-authoring).
 
-In Rig, **Undo** and **Redo** in the header step through the revisions saved
-while you edit this preset (Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z or Ctrl+Y; not while
-typing in a field). Each step asks first and replays the earlier revision, with
-its MIDI assignments. MIDI assignments removed with a block do not come back.
-Undo starts again when the first edit of an Oxidal sound or TONE3000 chain makes
-your copy; Discard copy is the way back from that. **Remove** on a block asks
-before it removes the block and its settings.
+Open **Changes** on the mixed Rig's chain bar to undo an individual control
+edit or step through available **Undo** and **Redo** history. Use Cmd/Ctrl+Z,
+Shift+Cmd/Ctrl+Z or Ctrl+Y while the Rig has focus. For a TONE3000 chain, they
+step through confirmed edits in its running engine. That history follows the
+first edit into the unsaved Oxidal preset. Chain routing steps replay the
+earlier or later revision and ask before discarding live adjustments. MIDI
+assignments removed with a block stay removed when you undo.
+Live control edits to an Oxidal sound play immediately and keep the saved
+values available for Undo. Editing the routing or turning a TONE3000 chain
+into an Oxidal preset creates an unsaved working copy. Use **Save** in the
+chain bar to name it and keep it in Mine, or **Changes → Discard all changes…**
+to play the saved preset again. Adding, moving and splitting blocks keeps
+confirmed controls and the active scene. Mixed audio restarts
+briefly while the chain stays on screen. **Remove** asks before deleting a
+block and its settings.
 
 ## Scenes and ready presets
 

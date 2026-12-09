@@ -27,22 +27,30 @@ import { setPerform, usePerform } from '../../performState';
 import {
   discardsSceneEdits,
   playChoice,
+  playSavedTone3000,
   playScenes,
   type PresetChoice,
   readyRevisions,
 } from '../../presetChoices';
+import type { DraftEffect } from '../../rigDraft';
 import {
   buildRoute,
   buildSceneRoute,
+  insertInSceneMixRoute,
   readRoute,
+  removeInSceneMixRoute,
   type Route,
   type RouteAt,
+  routeInsertAt,
   routeMoveTo,
   routePathStep,
+  routeRemove,
+  routeSplitAt,
   routeStep,
   sceneTones,
 } from '../../rigRoute';
 import { keepScenes, updateScenes } from '../../sceneEdit';
+import { readScenes, writeScenes } from '../../sceneFormat';
 import { canPreviewNativeBypass } from '../../sceneNativeBypass';
 import {
   key,
@@ -108,6 +116,7 @@ export function useMixedRigSession({
     insert: boolean;
     format?: 'nam' | 'ir';
     allowedFormat?: 'nam' | 'ir';
+    reorder?: { lane: 'left' | 'right'; block_ids: string[] };
   } | null>(null);
   const [adding, setAdding] = useState(false);
   /** The rig canvas's open chooser: a gap's Add or split menu, an effect to
@@ -121,6 +130,8 @@ export function useMixedRigSession({
   const [laneSlot, setLaneSlot] = useState<{
     node: string;
     target: string;
+    opening?: RigAudioState;
+    reorder?: { lane: 'left' | 'right'; block_ids: string[] };
   } | null>(null);
   const [insertion, setInsertion] = useState<{
     opening: RigAudioState;
@@ -132,6 +143,9 @@ export function useMixedRigSession({
   const [routingSplit, setRoutingSplit] = useState<string | null>(null);
   const narrow = useNarrow();
   const [switching, setSwitching] = useState(false);
+  const [discardOpening, setDiscardOpening] = useState<RigAudioState | null>(
+    null,
+  );
   // A scenes preset waiting on the player: opening it drops unsaved edits here.
   const [discarding, setDiscarding] = useState<PresetChoice | null>(null);
   const [eqBusy, setEqBusy] = useState(false);
@@ -164,6 +178,7 @@ export function useMixedRigSession({
     copy: string;
     source: string;
     sourceName: string;
+    sourceKind?: 'original' | 'owned';
   } | null>(() => {
     try {
       const saved: unknown = JSON.parse(
@@ -181,6 +196,11 @@ export function useMixedRigSession({
             copy: saved.copy,
             source: saved.source,
             sourceName: saved.sourceName,
+            sourceKind:
+              'sourceKind' in saved &&
+              (saved.sourceKind === 'original' || saved.sourceKind === 'owned')
+                ? saved.sourceKind
+                : undefined,
           }
         : null;
     } catch {
@@ -424,14 +444,41 @@ export function useMixedRigSession({
       );
     else sessionStorage.removeItem('oxidal.mixed.copy-on-edit');
   }, [copyOnEdit]);
+  // The device marks an edit's copy of a preset that is not in Mine as an
+  // unsaved working copy, and the mark follows every later edit. The banner
+  // follows the playing revision's mark, so it also returns after a reload.
   useEffect(() => {
-    if (
-      !resolvingCopy.current &&
-      revision &&
-      copyOnEdit &&
-      revision !== copyOnEdit.copy
-    )
-      setCopyOnEdit(null);
+    if (!revision || (copyOnEdit && copyOnEdit.copy === revision)) return;
+    let live = true;
+    void Promise.resolve()
+      .then(() => libraryCatalog())
+      .then((catalog) => {
+        if (!live || resolvingCopy.current) return;
+        const item = catalog.items.find(
+          (i) => i.kind === 'rig' && i.id === revision,
+        );
+        const source = item?.working_of;
+        if (!item || !source) {
+          setCopyOnEdit(null);
+          return;
+        }
+        const from = catalog.items.find(
+          (i) => i.id === source && i.kind !== 'graph',
+        );
+        setCopyOnEdit({
+          copy: revision,
+          source,
+          sourceName: from?.name ?? item.name,
+          sourceKind:
+            from?.kind === 'original' || from?.kind === 'owned'
+              ? from.kind
+              : undefined,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
   }, [revision, copyOnEdit]);
   useEffect(() => {
     if (copyOnEdit) setPerform({ on: false });
@@ -477,11 +524,38 @@ export function useMixedRigSession({
       !!state?.configured && state.phase !== 'unavailable' && !otherPlaying,
     );
   }, [state?.configured, state?.phase, otherPlaying, onPresent]);
+  async function exportWorkingRig(opening: RigAudioState, name: string) {
+    let cursor = await rigAudioCommand(opening, {
+      kind: 'save',
+      name,
+      working: true,
+    });
+    accept(cursor);
+    const until = performance.now() + 65_000;
+    while (cursor.save?.running) {
+      if (performance.now() > until)
+        throw new Error('The working rig took too long to prepare.');
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      cursor = await rigAudioState();
+      accept(cursor);
+    }
+    if (cursor.save?.error) throw new Error(cursor.save.error);
+    const revision = cursor.save?.saved_revision;
+    if (!revision) throw new Error('The device did not return a working rig.');
+    if (
+      cursor.control?.session !== opening.control?.session ||
+      cursor.control?.revision !== opening.control?.revision
+    )
+      throw new Error(
+        'The playing sound changed while preparing the working rig.',
+      );
+    return revision;
+  }
   async function promoteMixedEdit(after: RigAudioState) {
     const source = matching;
     if (
       !source ||
-      sourceOrigin === 'mine' ||
+      sourceOrigin !== 'tone3000' ||
       copyOnEdit ||
       promoting.current ||
       !after.control?.modified
@@ -492,26 +566,18 @@ export function useMixedRigSession({
       const copyName =
         Array.from(source.manifest.name).slice(0, 100).join('').trim() ||
         'My preset';
-      let cursor = await rigAudioCommand(after, {
-        kind: 'save',
-        name: copyName,
-      });
-      accept(cursor);
-      const until = performance.now() + 65_000;
-      while (cursor.save?.running) {
-        if (performance.now() > until)
-          throw new Error(
-            'Automatic copy timed out; check Mine before retrying.',
-          );
-        await new Promise((resolve) => setTimeout(resolve, 150));
-        cursor = await rigAudioState();
-        accept(cursor);
+      // Unlisted until the player chooses Save a copy or Discard.
+      const copy = await exportWorkingRig(after, copyName);
+      // Held as an edit until the copy's audio reports, so the state
+      // between the two never lets the chain disappear.
+      setEditing(true);
+      setApplying(true);
+      try {
+        await playScenes(copy);
+        accept(await rigAudioState());
+      } finally {
+        if (alive.current) setEditing(false);
       }
-      if (cursor.save?.error) throw new Error(cursor.save.error);
-      const copy = cursor.save?.saved_revision;
-      if (!copy) throw new Error('Automatic copy did not return a revision.');
-      await playScenes(copy);
-      accept(await rigAudioState());
       setCopyOnEdit({
         copy,
         source: source.revision,
@@ -521,9 +587,8 @@ export function useMixedRigSession({
       promoting.current = false;
     }
   }
-  /** One confirmed command. An edit of an Oxidal sound or a TONE3000 chain
-   * then makes its copy in Mine, unless `promote` is false because the caller
-   * sends more commands that belong to the same change and promotes after. */
+  /** Oxidal controls stay live against their saved values until Save. For a
+   * TONE3000 chain, promote the completed edit to an unsaved Oxidal copy. */
   async function command(
     action: RigAudioAction,
     promote = true,
@@ -535,7 +600,13 @@ export function useMixedRigSession({
       setSceneDraft({ session: control.session, scene: control.scene });
     generation.current++;
     sending.current = true;
-    setBusy(true);
+    // Live performance commands return confirmed state without rebuilding the
+    // Rig. Keeping the global busy flag for them disabled the canvas and made
+    // every slider step or scene recall flash the whole screen.
+    const holdRig = !['control', 'scene', 'branch', 'stomp_group'].includes(
+      action.kind,
+    );
+    if (holdRig) setBusy(true);
     setError('');
     try {
       let next: RigAudioState;
@@ -609,7 +680,7 @@ export function useMixedRigSession({
       return false;
     } finally {
       sending.current = false;
-      if (alive.current) setBusy(false);
+      if (alive.current && holdRig) setBusy(false);
     }
   }
   /** Saves the scene draft in one publish; `withMix` also updates the scene
@@ -685,39 +756,54 @@ export function useMixedRigSession({
   }
   /** Apply one gesture’s related controls before promoting a read-only preset copy. */
   async function setControlsTogether(
-    values: [RigControl['target'], number][],
+    values: readonly (readonly [RigControl['target'], number])[],
     messages: { restored: string; partial: string },
   ) {
-    const result = await applyTogether(
-      values,
-      (target) =>
-        current.current?.control?.controls.find(
-          (c) => JSON.stringify(c.target) === JSON.stringify(target),
-        )?.value,
-      (target, value) => setControl(target, value, false),
-    );
-    if (result === 'applied') {
-      const after = current.current;
-      // Only an Oxidal sound or a TONE3000 chain is copied; Mine is not.
-      if (!after || sourceOrigin === 'mine' || copyOnEdit) return;
-      setBusy(true);
-      try {
-        await promoteMixedEdit(after);
-      } catch (cause) {
-        if (alive.current) setError(friendlyError(cause, 'update the rig'));
-      } finally {
-        if (alive.current) setBusy(false);
+    const opening = current.current?.control;
+    if (!opening || sending.current) return false;
+    const sameSession = () => {
+      const cursor = current.current?.control;
+      return (
+        cursor?.session === opening.session &&
+        cursor.source_revision === opening.source_revision
+      );
+    };
+    setBusy(true);
+    try {
+      const result = await applyTogether(
+        values,
+        (target) =>
+          current.current?.control?.controls.find(
+            (c) => JSON.stringify(c.target) === JSON.stringify(target),
+          )?.value,
+        (target, value) =>
+          sameSession()
+            ? setControl(target, value, false)
+            : Promise.resolve(false),
+      );
+      if (result === 'applied') {
+        if (current.current && sameSession())
+          await promoteMixedEdit(current.current);
+        return true;
       }
-    } else if (result === 'restored') setError(messages.restored);
-    else if (result === 'partial') setError(messages.partial);
+      if (result === 'restored') setError(messages.restored);
+      else if (result === 'partial') setError(messages.partial);
+      return false;
+    } catch (cause) {
+      if (alive.current) setError(friendlyError(cause, 'update the rig'));
+      return false;
+    } finally {
+      if (alive.current) setBusy(false);
+    }
   }
-  const setPathSides = (values: [RigControl['target'], number][]) =>
-    setControlsTogether(values, {
+  const setPathSides = async (values: [RigControl['target'], number][]) => {
+    await setControlsTogether(values, {
       restored:
         'That path change did not go through, so the path is back as it was. Try again.',
       partial:
         'That path change went through on one side only. Check the path’s level and pan, then try again.',
     });
+  };
   /**
    * Recalls a scene; a drafted update then replaces its saved snapshot live.
    * The engine recalls what the saved preset holds, so the drafted levels and
@@ -829,7 +915,24 @@ export function useMixedRigSession({
   async function choose(choice: PresetChoice, confirmed = false) {
     const { changed } = view!;
     const opening = current.current;
+    if (
+      choice.kind === 'scenes' &&
+      choice.revision === opening?.configured?.revision &&
+      opening.phase === 'running'
+    )
+      return;
+    const working =
+      !!copyOnEdit && copyOnEdit.copy === opening?.configured?.revision;
     const reviewColdStart = !confirmed && !performing && changed;
+    // A working copy can be discarded only by an explicit choice in Rig.
+    // Opening a native preset also replaces the playing mixed session.
+    if (
+      !confirmed &&
+      (working || (reviewColdStart && choice.kind === 'tone3000'))
+    ) {
+      setDiscarding(choice);
+      return;
+    }
     // On stage a preset change discards unsaved edits without asking, as a
     // modeller does; the editor asks first.
     if (
@@ -851,6 +954,7 @@ export function useMixedRigSession({
     if (choice.kind === 'scenes')
       void loadDocument(choice.revision).catch(() => {});
     try {
+      if (working && !(await resolveMixedCopy(false))) return;
       await playChoice(
         choice,
         reviewColdStart ? () => setDiscarding(choice) : undefined,
@@ -864,10 +968,15 @@ export function useMixedRigSession({
     }
   }
   const [editing, setEditing] = useState(false);
+  /** An edit's new version is still starting after the edit itself is sent:
+   * the Rig keeps the chain it had until the new version plays. */
+  const [applying, setApplying] = useState(false);
+  useEffect(() => {
+    if (applying && !editing && state?.phase !== 'starting') setApplying(false);
+  }, [applying, editing, state?.phase]);
   /** The stage view: scene pads and effect switches, nothing to edit. */
   const { on: performing } = usePerform();
   const setPerforming = (on: boolean) => setPerform({ on });
-  /** An edit waiting for the player to accept losing unsaved block edits. */
   const [unsaved, setUnsaved] = useState<(() => Promise<void>) | null>(null);
   /** This tab's Undo and Redo through the revisions its edits published. */
   const [history, setHistory] = useState<RigHistory | null>(readHistory);
@@ -884,10 +993,7 @@ export function useMixedRigSession({
   const publishedJson = useRef(new Map<string, string>());
   /** Undo or Redo waiting for the player to accept losing unsaved changes. */
   const [stepping, setStepping] = useState<-1 | 1 | null>(null);
-  /** Builds the next version of this preset, plays it and hides the one it
-   * replaces, so the library keeps one preset. Edits to the blocks inside a
-   * TONE3000 chain that were not saved are not carried over, so the player
-   * confirms first. */
+  /** Build the next working revision from the confirmed sound, then play it. */
   function rebuild(
     make: (context: {
       opened: RigDocument;
@@ -896,22 +1002,32 @@ export function useMixedRigSession({
       name: string;
       profile: string;
     }) => RigPublish,
-    { discoverPlugins = true }: { discoverPlugins?: boolean } = {},
+    {
+      discoverPlugins = true,
+      keepLiveSound = false,
+    }: { discoverPlugins?: boolean; keepLiveSound?: boolean } = {},
   ) {
-    const { changed } = view!;
     const run = async () => {
       const opened = document?.revision === revision ? document : null;
-      if (!opened || editing) return;
+      const opening = current.current;
+      if (
+        !opened ||
+        !opening ||
+        opening.configured?.revision !== opened.revision ||
+        editing ||
+        sending.current
+      )
+        return;
       clearEdit();
       setEditing(true);
+      setApplying(true);
       generation.current++;
       sending.current = true;
       setError('');
       try {
-        const rate =
-          current.current?.configured?.stream.input.sample_rate ?? 48000;
+        const rate = opening.configured?.stream.input.sample_rate ?? 48000;
         const live: Record<string, Record<string, number>> = {};
-        for (const c of current.current?.control?.controls ?? [])
+        for (const c of opening.control?.controls ?? [])
           if (c.target.kind === 'lv2')
             (live[c.target.node] ??= {})[c.target.symbol] = c.value;
         const [plugins, library, catalog] = await Promise.all([
@@ -923,42 +1039,59 @@ export function useMixedRigSession({
           (i) => i.kind === 'rig' && i.id === opened.revision,
         );
         const origin = listed?.origin ?? sourceOrigin;
+        const workingSource =
+          listed?.working_of ??
+          (copyOnEdit?.copy === opened.revision ? copyOnEdit.source : null);
+        const firstEdit = !workingSource;
+        const name = listed?.name ?? opened.manifest.name;
+        const before =
+          keepLiveSound && opening.control?.modified
+            ? await loadDocument(
+                await exportWorkingRig(opening, opened.manifest.name),
+              )
+            : opened;
         const request = make({
-          opened,
+          opened: before,
           plugins,
           live,
-          name: listed?.name ?? opened.manifest.name,
+          name,
           profile: library.native_profile,
         });
         const manifest = JSON.parse(
           request.manifest_json,
         ) as RigDocument['manifest'];
-        if (origin !== 'mine') {
+        if (keepLiveSound) {
+          const scenes = readScenes(manifest);
+          if (scenes && opening.control?.scene)
+            writeScenes(manifest, {
+              ...scenes,
+              initial_scene: opening.control.scene,
+            });
+          // Reconnecting a block keeps its confirmed bypass state.
+          const previous = new Map(
+            before.manifest.oxidal?.graph.nodes.map((n) => [n.id, n]),
+          );
+          for (const node of manifest.oxidal?.graph.nodes ?? []) {
+            const old = previous.get(node.id);
+            if (old?.kind === node.kind && old.bypassed != null)
+              node.bypassed = old.bypassed;
+          }
+        }
+        if (firstEdit) {
           manifest.id = crypto.randomUUID();
           manifest.extensions['urn:oxidal:authoring'] = {
             ...(manifest.extensions['urn:oxidal:authoring'] ?? {}),
             origin: 'mine',
           };
-          request.manifest_json = JSON.stringify(manifest);
         }
+        request.manifest_json = JSON.stringify(manifest);
         request.source = { kind: 'rig', id: opened.revision };
+        // The first edit of any saved preset makes a working copy. The source
+        // stays in place until the player explicitly saves the new preset.
+        if (firstEdit) request.working = true;
         const published = await publishRig(request);
         if (!request.prepare_sleep_branches)
           publishedJson.current.set(published.revision, request.manifest_json);
-        // An edit of a preset in Mine replaces it and can be undone; the
-        // first edit of anything else makes a copy, undone with Discard copy.
-        setHistory((h) =>
-          recordEdit(
-            h,
-            {
-              // The manifest just published: its id is the saved preset's.
-              preset: manifest.id,
-              from: opened.revision,
-              to: published.revision,
-            },
-            origin === 'mine' && manifest.id === opened.manifest.id,
-          ),
-        );
         // Keep the current canvas visible during preparation, then install the
         // new document and readback together. Select an inserted block immediately.
         await loadDocument(published.revision);
@@ -972,19 +1105,34 @@ export function useMixedRigSession({
         );
         await playScenes(published.revision);
         const next = await rigAudioState();
+        setHistory((h) =>
+          recordEdit(
+            h,
+            {
+              preset: manifest.id,
+              from: opened.revision,
+              before: before.revision,
+              to: published.revision,
+            },
+            !firstEdit &&
+              origin === 'mine' &&
+              manifest.id === opened.manifest.id,
+          ),
+        );
         setDocument(published);
         setSelection({
           revision: published.revision,
           node: added?.id ?? view?.selected?.id ?? '',
         });
         accept(next);
-        // The daemon puts the new revision in the earlier one's place (7.2).
-        if (origin !== 'mine')
-          setCopyOnEdit({
-            copy: published.revision,
-            source: opened.revision,
-            sourceName: listed?.name ?? opened.manifest.name,
-          });
+        setCopyOnEdit({
+          copy: published.revision,
+          source: workingSource ?? opened.revision,
+          sourceKind: workingSource ? copyOnEdit?.sourceKind : undefined,
+          sourceName: workingSource
+            ? (copyOnEdit?.sourceName ?? listed?.name ?? opened.manifest.name)
+            : (listed?.name ?? opened.manifest.name),
+        });
       } catch (cause) {
         if (alive.current)
           failEdit(cause, 'change the preset', () => void run());
@@ -994,11 +1142,22 @@ export function useMixedRigSession({
         if (alive.current) setEditing(false);
       }
     };
-    if (changed) setUnsaved(() => run);
+    if (!keepLiveSound && view?.changed) setUnsaved(() => run);
     else return run();
   }
   const undoTarget = historyTarget(history, revision, -1);
   const redoTarget = historyTarget(history, revision, 1);
+  const nativeRows = state?.control?.authoring;
+  const selectedNativeHistory =
+    selection?.revision === revision && selection?.node
+      ? nativeRows?.find((row) => row.node === selection.node)
+      : nativeRows?.length === 1
+        ? nativeRows[0]
+        : undefined;
+  const nativeHistory =
+    state?.phase === 'running' && !selectedNativeHistory?.status.gesture
+      ? selectedNativeHistory
+      : undefined;
   /**
    * Undo (-1) or Redo (1): republishes the earlier or later revision with the
    * playing one as its source, so it takes the playing one's place in the
@@ -1008,6 +1167,22 @@ export function useMixedRigSession({
    */
   function stepHistory(step: -1 | 1, confirmed = false) {
     const target = step < 0 ? undoTarget : redoTarget;
+    const control = state?.control;
+    if (
+      !confirmed &&
+      control &&
+      nativeHistory &&
+      (step < 0 ? nativeHistory.status.can_undo : nativeHistory.status.can_redo)
+    )
+      return command({
+        kind: 'authoring',
+        command: {
+          session: control.session,
+          expected_revision: control.revision,
+          node: nativeHistory.node,
+          action: { kind: step < 0 ? 'undo' : 'redo' },
+        },
+      });
     const opened = document?.revision === revision ? document : null;
     if (!target || !opened || editing) return;
     setStepping(null);
@@ -1018,6 +1193,7 @@ export function useMixedRigSession({
     const run = async () => {
       clearEdit();
       setEditing(true);
+      setApplying(true);
       setError('');
       try {
         const earlier = await rigDocument(target);
@@ -1057,15 +1233,49 @@ export function useMixedRigSession({
   /** Rebuilds this preset with a change to its chain of blocks. A preset
    * with scene lanes keeps its scenes and edits inside them. */
   function editChain(change: (route: Route) => Route) {
-    return rebuild(({ opened, plugins, live, name, profile }) => {
-      const route = change(readRoute(opened, plugins, live));
-      return sceneTones(opened.manifest).length
-        ? buildSceneRoute(opened, route, name)
-        : keepScenes(
+    return rebuild(
+      ({ opened, plugins, live, name, profile }) => {
+        const route = change(readRoute(opened, plugins, live));
+        return sceneTones(opened.manifest).length
+          ? buildSceneRoute(opened, route, name)
+          : keepScenes(
+              opened,
+              buildRoute(opened.manifest.id, name, route, profile),
+            );
+      },
+      { keepLiveSound: true },
+    );
+  }
+  function removeBlock(id: string) {
+    if (view?.sceneMixRouting)
+      return rebuild(
+        ({ opened, name }) => removeInSceneMixRoute(opened, id, name),
+        { discoverPlugins: false, keepLiveSound: true },
+      );
+    return editChain((route) => routeRemove(route, id));
+  }
+  /** Insert from any Rig surface using the same connection and apply path. */
+  function insertBlock(at: RouteAt, effect: DraftEffect, parallel = false) {
+    if (view?.sceneMixRouting)
+      return rebuild(
+        ({ opened, live, name, profile }) =>
+          insertInSceneMixRoute(
             opened,
-            buildRoute(opened.manifest.id, name, route, profile),
-          );
-    });
+            at,
+            effect,
+            parallel,
+            live,
+            name,
+            profile,
+            current.current?.control?.scene,
+          ),
+        { discoverPlugins: false, keepLiveSound: true },
+      );
+    return editChain((route) =>
+      parallel
+        ? routeSplitAt(route, at, effect)
+        : routeInsertAt(route, at, effect),
+    );
   }
   /** Move ◀ / Move ▶: one place, stepping into or out of splits. */
   function shift(id: string, step: -1 | 1) {
@@ -1230,6 +1440,7 @@ export function useMixedRigSession({
           gears,
           narrow,
           switching,
+          applying: editing || applying,
         });
   // The block sheet's Close clears the selection (phones: a bottom sheet).
   const view = model && {
@@ -1239,6 +1450,24 @@ export function useMixedRigSession({
       onClose: clearSelection,
     },
   };
+  // A move, an added block or any other chain edit saves a revised preset
+  // and plays it. While the device swaps them it can briefly report no
+  // preset; the Rig keeps showing the chain it had, so nothing is redrawn
+  // from scratch and the panel keeps its place. The bar says it is applying.
+  const lastView = useRef<typeof view>(null);
+  if (view && view.canvasRoute) lastView.current = view;
+  const shownView =
+    (!view || !view.canvasRoute) && (editing || applying)
+      ? lastView.current
+      : view;
+  function openSave(opening: RigAudioState) {
+    if (!matching) return;
+    setName(
+      copyOnEdit ? `${copyOnEdit.sourceName} copy` : matching.manifest.name,
+    );
+    setSaveOpening(opening);
+    setError('');
+  }
   async function saveCopy(target?: VersionTarget) {
     const cursor = current.current;
     if (
@@ -1252,6 +1481,10 @@ export function useMixedRigSession({
       setError('The rig changed. Close and reopen Save copy.');
       return;
     }
+    if (copyOnEdit) {
+      if (await resolveMixedCopy(true, name)) setSaveOpening(null);
+      return;
+    }
     if (
       await command(
         target
@@ -1261,18 +1494,62 @@ export function useMixedRigSession({
     )
       setSaveOpening(null);
   }
-  async function resolveMixedCopy(keep: boolean) {
+  /**
+   * Save a copy (`keep`, named `name`) puts the working copy in Mine; Discard
+   * plays the preset it was made from again and removes the working copy.
+   */
+  async function resolveMixedCopy(keep: boolean, name?: string) {
     const copy = copyOnEdit;
-    if (!copy || busy) return;
+    if (
+      !copy ||
+      busy ||
+      resolvingCopy.current ||
+      sending.current ||
+      copy.copy !== current.current?.configured?.revision
+    )
+      return false;
     if (keep) {
-      setCopyOnEdit(null);
-      return;
+      setBusy(true);
+      setError('');
+      try {
+        let revision = copy.copy;
+        const opening = current.current;
+        if (
+          opening?.configured?.revision === revision &&
+          opening.control?.modified
+        ) {
+          revision = await exportWorkingRig(
+            opening,
+            matching?.manifest.name ?? copy.sourceName,
+          );
+          await playScenes(revision);
+          setCopyOnEdit({ ...copy, copy: revision });
+        }
+        const catalog = await libraryCatalog();
+        await libraryCatalog({
+          expected_revision: catalog.revision,
+          entry_kind: 'rig',
+          id: revision,
+          action: { kind: 'keep', name: name?.trim() || null },
+        });
+        setCopyOnEdit(null);
+        return true;
+      } catch (cause) {
+        setError(friendlyError(cause, 'save the copy'));
+        return false;
+      } finally {
+        if (alive.current) setBusy(false);
+      }
     }
     setBusy(true);
     resolvingCopy.current = true;
     setError('');
+    let sourceRestored = false;
     try {
-      await playScenes(copy.source);
+      if (copy.sourceKind)
+        await playSavedTone3000(copy.source, copy.sourceKind === 'owned');
+      else await playScenes(copy.source);
+      sourceRestored = true;
       accept(await rigAudioState());
       const preview = await removalPreview({
         entry_kind: 'rig',
@@ -1290,14 +1567,58 @@ export function useMixedRigSession({
       });
       setCopyOnEdit(null);
       setHistory((h) => (h?.revisions.includes(copy.copy) ? null : h));
+      return true;
     } catch (cause) {
+      if (!sourceRestored && copy.sourceKind) {
+        await playScenes(copy.copy).catch(() => undefined);
+      }
       setError(
-        `The original is playing, but the copy remains in Mine: ${errorDetails(cause)}`,
+        sourceRestored
+          ? `${copy.sourceName} is playing again, but the edited copy could not be removed: ${errorDetails(cause)}`
+          : friendlyError(cause, 'return to the saved preset'),
       );
+      if (sourceRestored) setCopyOnEdit(null);
+      return false;
     } finally {
       resolvingCopy.current = false;
       if (alive.current) setBusy(false);
     }
+  }
+  /** Opening the chooser leaves the chain untouched; selection applies the move. */
+  function addBefore(tileId: string) {
+    const { laneTarget } = view!;
+    const at = laneTarget(tileId);
+    const control = current.current?.control;
+    if (!at?.block || !control) return;
+    const status = control.authoring?.find((r) => r.node === at.node)?.status;
+    const lane = (['left', 'right'] as const).find((l) =>
+      status?.layout[l].some((b) => b.id === at.block),
+    );
+    if (!status || !lane) return;
+    const blocks = status.layout[lane];
+    const slots = new Set(
+      control.slots
+        ?.find((row) => row.node === at.node)
+        ?.slots.map((slot) => slot.target),
+    );
+    const free = blocks.find((b) => b.insert && slots.has(b.id))?.id;
+    if (!free) {
+      setError(
+        'This TONE3000 chain has no free position. Remove a block from it first.',
+      );
+      return;
+    }
+    const ids = blocks.map((b) => b.id);
+    const rest = ids.filter((id) => id !== free);
+    const place = rest.indexOf(at.block);
+    const order = [...rest.slice(0, place), free, ...rest.slice(place)];
+    setLaneSlot({
+      node: at.node,
+      target: free,
+      opening: current.current ?? undefined,
+      reorder:
+        order.join() === ids.join() ? undefined : { lane, block_ids: order },
+    });
   }
   /** A dragged block dropped on a gap, in its own path or another. */
   function dropBlock(id: string, at: RouteAt) {
@@ -1346,7 +1667,7 @@ export function useMixedRigSession({
     });
   }
   return {
-    view,
+    view: shownView,
     sourceOrigin,
     connected,
     revision,
@@ -1368,6 +1689,8 @@ export function useMixedRigSession({
     switching,
     discarding,
     setDiscarding,
+    discardOpening,
+    setDiscardOpening,
     eqBusy,
     setEqBusy,
     setNativeSelection,
@@ -1378,6 +1701,7 @@ export function useMixedRigSession({
     readError,
     name,
     setName,
+    openSave,
     saveOpening,
     setSaveOpening,
     setSceneDraft,
@@ -1423,18 +1747,21 @@ export function useMixedRigSession({
     setControlsTogether,
     recallScene,
     choose,
-    editing,
+    // Locked and saying "Applying the change…" until the new version plays.
+    editing: editing || applying,
     performing,
     setPerforming,
     unsaved,
     setUnsaved,
-    undoTarget,
-    redoTarget,
+    canUndo: !!undoTarget || !!nativeHistory?.status.can_undo,
+    canRedo: !!redoTarget || !!nativeHistory?.status.can_redo,
     stepHistory,
     stepping,
     setStepping,
     rebuild,
     editChain,
+    removeBlock,
+    insertBlock,
     shift,
     shiftPath,
     clearSelection,
@@ -1446,6 +1773,7 @@ export function useMixedRigSession({
     saveCopy,
     resolveMixedCopy,
     dropBlock,
+    addBefore,
     selectLaneTile,
     switchTile,
     setSelection,

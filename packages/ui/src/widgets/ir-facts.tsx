@@ -1,3 +1,4 @@
+import { Switch } from '../components/ui/switch';
 import { Caption } from '../components/ui/text';
 import { cn } from '../lib/cn';
 import type { BlockSource } from './block-source';
@@ -41,6 +42,60 @@ export function IrFacts({
           on parallel paths.
         </Caption>
       )}
+    </div>
+  );
+}
+
+/** The native engine reports why an IR plays in mono. @see docs/native-tone3000.md */
+export function IrStereo({
+  image,
+  disabled,
+  onChange,
+}: {
+  image: string;
+  disabled?: boolean;
+  onChange: (stereo: boolean) => void;
+}) {
+  const reasons: Record<string, string> = {
+    'mono-file': 'The IR file is mono.',
+    'mono-spread': 'Spread takes a mono feed from the IR.',
+    'mono-output': 'The output is mono.',
+    'mono-stereo-chains': 'Each stereo chain processes one channel.',
+    'mono-dual-mono': 'Dual mono processes each input separately.',
+    'mono-nam-after': 'A NAM block follows this IR.',
+  };
+  return image === 'stereo' || image === 'mono-user' ? (
+    <label className="flex min-h-touch items-center justify-between gap-3">
+      Stereo IR
+      <Switch
+        aria-label="Stereo IR"
+        checked={image === 'stereo'}
+        disabled={disabled}
+        onCheckedChange={onChange}
+      />
+    </label>
+  ) : (
+    <Caption>Mono IR · {reasons[image] ?? image}</Caption>
+  );
+}
+
+/** Native block meter values use dBFS; the two channels keep their identities. */
+export function BlockOutputLevels({
+  levels,
+}: {
+  levels: readonly [number, number];
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Block output levels"
+      className="flex flex-wrap gap-3 font-mono text-xs"
+    >
+      {levels.map((level, i) => (
+        <span key={i}>
+          {i === 0 ? 'L' : 'R'} {level.toFixed(1)} dBFS
+        </span>
+      ))}
     </div>
   );
 }

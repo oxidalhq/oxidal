@@ -43,6 +43,8 @@ export type BlockControl = {
   max: number;
   step?: number;
   unit?: string;
+  /** Confirmed value in the device’s display units. */
+  display?: string;
   /** The first `main` controls show first and in the quick strip. */
   main?: boolean;
   /** Group heading in the full editor (Tone, Time, Mix…). */
@@ -57,6 +59,9 @@ export type BlockModel = ChainBlockModel & {
   /** Narrower than kind, for the drawing and the layout: delay, reverb, drive, gate. */
   role?: string;
   controls: BlockControl[];
+  irImage?: string;
+  outputDb?: [number, number];
+  bands?: import('./native-band-graph').NativeBand[];
   /** For amps and cabs: the model or impulse response, chosen from a list. */
   source?: { label: string; value: string; options: ComboboxOption[] };
   /** Where the block comes from: its maker, provider and links. */
@@ -97,6 +102,8 @@ export function BlockQuickEditor({
    * readouts, so a thumb sets them without the keyboard taking the screen;
    * `popover` (laptops) draws drag-or-type fields in two columns.
    */
+  /** The drawing above the sliders; null for none, such as in a block
+   * panel that already draws the block beside its main values. */
   visual?: React.ReactNode;
   renderSlider?: (control: BlockControl) => React.ReactNode;
   renderValue?: (control: BlockControl) => React.ReactNode;
@@ -109,7 +116,8 @@ export function BlockQuickEditor({
     <div data-slot="block-quick-editor" className={cn('grid gap-3', className)}>
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2">
         <Led kind={block.kind} on={block.on} />
-        <div className="grid min-w-0">
+        {/* Inside the Rig's block sheet the sheet's own header names the block. */}
+        <div className="grid min-w-0 [.rig-sheet_&]:hidden">
           <Title
             as={layout === 'sheet' ? 'div' : 'h2'}
             size="sm"
@@ -122,6 +130,9 @@ export function BlockQuickEditor({
           </Caption>
           {block.origin && <SourceLine source={block.origin} />}
         </div>
+        <span className="hidden text-sm font-medium [.rig-sheet_&]:block">
+          {block.on ? 'Block on' : 'Bypassed'}
+        </span>
         <Toggle
           size="sm"
           pressed={block.on}
@@ -135,7 +146,9 @@ export function BlockQuickEditor({
           />
         </Toggle>
       </div>
-      {visual ?? (
+      {visual !== undefined ? (
+        visual
+      ) : (
         <VisualControl
           kind={block.kind}
           role={block.role}
@@ -164,7 +177,11 @@ export function BlockQuickEditor({
         </div>
       )}
       {layout === 'sheet' ? (
-        <div className="grid gap-4">
+        <div
+          role="group"
+          aria-label="Quick block parameters"
+          className="grid gap-4"
+        >
           {main.map((control) => (
             <React.Fragment key={control.id}>
               {renderSlider ? (
@@ -188,7 +205,7 @@ export function BlockQuickEditor({
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-3 gap-y-2">
           {main.map((control) => (
             <div key={control.id} className="grid gap-0.5">
               <Label
@@ -254,11 +271,67 @@ function ControlGroup({
   title: string;
   children: React.ReactNode;
 }) {
-  if (!title) return <section className="grid gap-3">{children}</section>;
+  // Sliders sit in columns when the editor is wide (a laptop's block panel),
+  // so none runs across the whole screen.
+  const columns =
+    'grid gap-x-8 gap-y-3 @3xl/editor:grid-cols-2 @6xl/editor:grid-cols-3';
+  if (!title) return <section className={columns}>{children}</section>;
   return (
     <CollapsibleSection title={title} defaultOpen>
-      {children}
+      <div className={columns}>{children}</div>
     </CollapsibleSection>
+  );
+}
+
+/** A full-editor slider previews in the browser and sends one value when the
+ * gesture ends. Sending every pointer step made the whole Rig enter and leave
+ * its command state repeatedly. */
+function CommittedSlider({
+  control,
+  disabled,
+  onControl,
+}: {
+  control: BlockControl;
+  disabled?: boolean;
+  onControl: (control: string, value: number) => void;
+}) {
+  const pointerDown = React.useRef(false);
+  const [draft, setDraft] = React.useState<number>();
+  const value = draft ?? control.value;
+  return (
+    <Slider
+      disabled={disabled}
+      label={control.label}
+      aria-valuetext={draft === undefined ? control.display : undefined}
+      min={control.min}
+      max={control.max}
+      step={control.step ?? 0.5}
+      value={[value]}
+      onPointerDownCapture={() => {
+        pointerDown.current = true;
+      }}
+      onPointerUpCapture={() => {
+        pointerDown.current = false;
+        setDraft(undefined);
+      }}
+      onValueChange={([next]) => {
+        if (pointerDown.current) setDraft(next);
+      }}
+      onValueCommit={([next]) => {
+        setDraft(undefined);
+        if (next !== undefined && next !== control.value)
+          onControl(control.id, next);
+      }}
+      onPointerCancel={() => {
+        pointerDown.current = false;
+        setDraft(undefined);
+      }}
+      readout={
+        draft === undefined && control.display
+          ? control.display
+          : `${value.toFixed(control.step && control.step >= 1 ? 0 : 1)}${control.unit ? ` ${control.unit}` : ''}`
+      }
+    />
   );
 }
 
@@ -275,6 +348,8 @@ export function BlockFullEditor({
   block: BlockModel;
   onControl: (control: string, value: number) => void;
   onReset?: () => void;
+  /** The drawing above the sliders; null for none, such as in a block
+   * panel that already draws the block beside its main values. */
   visual?: React.ReactNode;
   renderSlider?: (control: BlockControl) => React.ReactNode;
   disabled?: boolean;
@@ -286,9 +361,11 @@ export function BlockFullEditor({
     groups.set(key, [...(groups.get(key) ?? []), control]);
   }
   return (
-    <div data-slot="block-full-editor" className="grid gap-5">
+    <div data-slot="block-full-editor" className="@container/editor grid gap-5">
       {block.kind === 'cab' && <IrFacts source={block.origin} hint />}
-      {visual ?? (
+      {visual !== undefined ? (
+        visual
+      ) : (
         <VisualControl
           kind={block.kind}
           role={block.role}
@@ -298,46 +375,41 @@ export function BlockFullEditor({
           className="h-28 rounded-lg border border-border bg-background px-2 py-1"
         />
       )}
-      {[...groups.entries()].map(([group, controls]) => (
-        <ControlGroup key={group} title={group}>
-          {controls.map((control) =>
-            control.toggle ? (
-              <label
-                key={control.id}
-                className="flex min-h-touch items-center justify-between gap-3 text-sm font-medium"
-              >
-                {control.label}
-                <Switch
-                  aria-label={control.label}
-                  checked={control.value >= 0.5}
+      <div role="group" aria-label="Block parameters" className="grid gap-5">
+        {[...groups.entries()].map(([group, controls]) => (
+          <ControlGroup key={group} title={group}>
+            {controls.map((control) =>
+              control.toggle ? (
+                <label
+                  key={control.id}
+                  className="flex min-h-touch items-center justify-between gap-3 text-sm font-medium"
+                >
+                  {control.label}
+                  <Switch
+                    aria-label={control.label}
+                    checked={control.value >= 0.5}
+                    disabled={disabled}
+                    onCheckedChange={(on) =>
+                      onControl(control.id, on ? control.max : control.min)
+                    }
+                  />
+                </label>
+              ) : renderSlider ? (
+                <React.Fragment key={control.id}>
+                  {renderSlider(control)}
+                </React.Fragment>
+              ) : (
+                <CommittedSlider
+                  key={control.id}
+                  control={control}
                   disabled={disabled}
-                  onCheckedChange={(on) =>
-                    onControl(control.id, on ? control.max : control.min)
-                  }
+                  onControl={onControl}
                 />
-              </label>
-            ) : renderSlider ? (
-              <React.Fragment key={control.id}>
-                {renderSlider(control)}
-              </React.Fragment>
-            ) : (
-              <Slider
-                disabled={disabled}
-                key={control.id}
-                label={control.label}
-                min={control.min}
-                max={control.max}
-                step={control.step ?? 0.5}
-                value={[control.value]}
-                onValueChange={([value]) =>
-                  value !== undefined && onControl(control.id, value)
-                }
-                readout={`${control.value.toFixed(control.step && control.step >= 1 ? 0 : 1)}${control.unit ? ` ${control.unit}` : ''}`}
-              />
-            ),
-          )}
-        </ControlGroup>
-      ))}
+              ),
+            )}
+          </ControlGroup>
+        ))}
+      </div>
       {details}
       {onReset && (
         <Button variant="outline" size="sm" className="w-fit" onClick={onReset}>

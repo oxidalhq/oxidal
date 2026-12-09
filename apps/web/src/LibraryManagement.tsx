@@ -4,12 +4,19 @@ import {
   ArrowDown,
   ArrowUp,
   DotsSixVertical,
+  DotsThree,
   DownloadSimple,
-  Plus,
 } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@oxidal/design-system/components/dropdown-menu';
 import { ActionRow } from '@oxidal/design-system/components/form-layout';
 import { Loading } from '@oxidal/design-system/components/states';
 import { Caption, Title } from '@oxidal/design-system/components/text';
@@ -61,9 +68,9 @@ export function LibraryManagement({
   const { failure, fail, clear } = useFailure();
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [orderReady, setOrderReady] = useState(false);
-  const [managePresets, setManagePresets] = useState(false);
-  const [removed, setRemoved] = useState(false);
+  /** Whether the performance order could be read; none until it was tried. */
+  const [orderOk, setOrderOk] = useState<boolean | null>(null);
+  const [view, setView] = useState<'set' | 'manage' | 'removed'>('set');
   const [outside, setOutside] = useState(false);
   const [notice, setNotice] = useState('');
   const alive = useRef(false);
@@ -188,79 +195,107 @@ export function LibraryManagement({
       originOf(i) === 'mine',
   );
   const archived = current.filter((i) => i.archived);
+  const removed = view === 'removed';
+  const manage = view === 'manage';
+  // The plain list stands in when the performance order cannot be read.
+  const plain = orderOk === false && view === 'set';
   const shown = removed ? archived : [...members, ...drafts];
+  const listed = view === 'set' && !plain ? [] : shown;
   const disabled = busy || !connected;
-  return (
-    <section className="space-y-3" aria-label="Set list">
-      {catalog && !removed && (
-        <div hidden={managePresets}>
-          <SetOrderList
-            catalog={catalog}
-            connected={connected && !busy}
-            onReady={setOrderReady}
-            onChanged={() => {
-              setReload((n) => n + 1);
-              onChanged();
-            }}
-            onPlay={() => {
-              setPerform({ on: true, mode: 'play' });
-              onOpenRig?.();
-            }}
-          />
-        </div>
+  const menu = (check?: () => void) => (
+    <>
+      {check && (
+        <DropdownMenuItem onSelect={check}>
+          Check set for rehearsal
+        </DropdownMenuItem>
       )}
-      <div className="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-3">
-        {(!orderReady || removed || managePresets) && (
-          <Title as="h2" size="sm">
+      <DropdownMenuItem onSelect={() => setView('manage')}>
+        Manage presets
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem disabled={disabled} onSelect={starter}>
+        Add the starter set list
+      </DropdownMenuItem>
+      {(Object.keys(suggestedSets) as SuggestedSet[]).map((key) => (
+        <DropdownMenuItem
+          key={key}
+          disabled={disabled}
+          onSelect={() => suggested(key)}
+        >
+          Add {suggestedSets[key].name}
+        </DropdownMenuItem>
+      ))}
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onSelect={() => setView('removed')}>
+        Show removed
+      </DropdownMenuItem>
+      <DropdownMenuItem asChild>
+        <a
+          href="/api/v1/backup/library"
+          download
+          title="Backup includes presets, set-list order, descriptions, MIDI maps and separate NAM/IR files. Account sign-in and diagnostic history stay on this unit."
+        >
+          <DownloadSimple aria-hidden="true" /> Download backup
+        </a>
+      </DropdownMenuItem>
+    </>
+  );
+  return (
+    <div className="space-y-3">
+      {catalog && view === 'set' && (
+        <SetOrderList
+          catalog={catalog}
+          connected={connected && !busy}
+          onReady={setOrderOk}
+          menu={menu}
+          onAddStarter={starter}
+          notice={notice}
+          onChanged={() => {
+            setReload((n) => n + 1);
+            onChanged();
+          }}
+          onPlay={() => {
+            setPerform({ on: true, mode: 'play' });
+            onOpenRig?.();
+          }}
+        />
+      )}
+      {plain && (
+        <div className="flex min-w-0 items-center justify-between gap-3">
+          <Title as="h2" size="md">
             Set list
           </Title>
-        )}
-        <Button
-          variant="outline"
-          disabled={disabled || !catalog}
-          onClick={starter}
-        >
-          <Plus aria-hidden="true" /> Add starter set list
-        </Button>
-      </div>
-      {(!orderReady || managePresets) && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="More set list actions"
+              >
+                <DotsThree aria-hidden="true" weight="bold" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">{menu()}</DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      )}
+      {view !== 'set' && (
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+          <Title as="h2" size="md">
+            {removed ? 'Removed presets' : 'Manage presets'}
+          </Title>
+          <Button variant="outline" onClick={() => setView('set')}>
+            Back to the set list
+          </Button>
+        </div>
+      )}
+      {(manage || removed) && (
         <Caption>
-          One set-list order for the preset picker, MIDI program changes and
-          Perform. Hold a handle to drag, or use Move up and Move down. Removed
-          entries can be restored.
+          {removed
+            ? 'Presets taken out everywhere. Restore brings one back.'
+            : 'Move presets, rename them and hide them. Hold a handle to drag, or use Move up and Move down. Removed entries can be restored.'}
         </Caption>
       )}
-      <ActionRow aria-label="Suggested set lists">
-        {(Object.keys(suggestedSets) as SuggestedSet[]).map((key) => (
-          <Button
-            key={key}
-            variant="outline"
-            disabled={disabled || !catalog}
-            onClick={() => suggested(key)}
-          >
-            <Plus aria-hidden="true" /> Add {suggestedSets[key].name}
-          </Button>
-        ))}
-      </ActionRow>
-      <ActionRow>
-        <Button
-          variant="outline"
-          aria-pressed={removed}
-          onClick={() => setRemoved((v) => !v)}
-        >
-          {removed ? 'Show available' : 'Show removed'}
-        </Button>
-        <Button variant="outline" asChild>
-          <a href="/api/v1/backup/library" download>
-            <DownloadSimple aria-hidden="true" /> Download backup
-          </a>
-        </Button>
-      </ActionRow>
-      <Caption>
-        Backup includes presets, set-list order, descriptions, MIDI maps and
-        separate NAM/IR files. Account sign-in and diagnostic history stay on
-        this unit.
-      </Caption>
       <FailureNotice
         failure={failure}
         busy={busy}
@@ -269,105 +304,85 @@ export function LibraryManagement({
           setReload((n) => n + 1);
         }}
       />
-      {notice && <Caption role="status">{notice}</Caption>}
+      {(view !== 'set' || plain) && notice && (
+        <Caption role="status">{notice}</Caption>
+      )}
       {!catalog && <Loading label="Loading the set list…" />}
-      {catalog && !removed && !members.length && !orderReady && (
-        <div className="set-list-empty">
-          <Caption>
-            No presets in your set list yet. Add from Mine, or start with the
-            starter set list.
-          </Caption>
-        </div>
-      )}
-      {catalog && !removed && orderReady && (
-        <Button
-          variant="outline"
-          onClick={() => setManagePresets(!managePresets)}
-        >
-          {managePresets ? 'Performance order' : 'Manage presets'}
-        </Button>
-      )}
       <div
         ref={root}
         className="set-list"
         data-dragging={drag.dragging || undefined}
       >
-        {shown
-          .filter(
-            (item) =>
-              removed || managePresets || !orderReady || item.kind === 'graph',
-          )
-          .map((item) => {
-            const group = item.kind === 'graph' ? drafts : members;
-            const index = group.findIndex(
-              (i) => i.kind === item.kind && i.id === item.id,
-            );
-            return (
-              <LibraryRow
-                key={`${item.kind}:${item.id}:${item.name}`}
-                item={item}
-                position={item.in_set_list && !removed ? index + 1 : undefined}
-                disabled={disabled}
-                first={index === 0}
-                last={index === group.length - 1}
-                drag={drag}
-                onChanged={() => {
-                  onChanged();
-                  void libraryCatalog()
-                    .then((c) => {
-                      if (alive.current) setCatalog(c);
-                    })
-                    .catch((e: unknown) => {
-                      if (alive.current) fail(e, 'read the set list');
-                    });
-                }}
-                onEdit={(action) => void edit(item, action)}
-                menu={
-                  item.in_set_list && !removed
-                    ? [
-                        {
-                          label: 'Open',
-                          onSelect: () => void open(item),
-                        },
-                        {
-                          label: 'Duplicate',
-                          disabled:
-                            item.kind !== 'rig' && item.kind !== 'owned',
-                          onSelect: () =>
-                            void run(
-                              'duplicate this preset',
-                              async () => (await duplicatePreset(item)).catalog,
-                              (c) =>
-                                `"${c.items.find((i) => i.kind === c.created?.kind && i.id === c.created?.id)?.name ?? 'The copy'}" is in Mine. It is not in the set list.`,
-                            ),
-                        },
-                        {
-                          label: 'Remove from set list',
-                          onSelect: () =>
-                            void run(
-                              'remove this preset from the set list',
-                              () => setListMember(item, false),
-                              () =>
-                                originOf(item) === 'mine'
-                                  ? `Removed ${item.name} from the set list. It stays in Mine.`
-                                  : `Removed ${item.name} from the set list.`,
-                            ),
-                        },
-                        {
-                          label: 'MIDI',
-                          onSelect: () => void open(item, true),
-                        },
-                      ]
-                    : undefined
-                }
-                note={
-                  originOf(item) === 'oxidal_example'
-                    ? 'This is a read-only Oxidal sound. Duplicate makes your copy in Mine.'
-                    : undefined
-                }
-              />
-            );
-          })}
+        {listed.map((item) => {
+          const group = item.kind === 'graph' ? drafts : members;
+          const index = group.findIndex(
+            (i) => i.kind === item.kind && i.id === item.id,
+          );
+          return (
+            <LibraryRow
+              key={`${item.kind}:${item.id}:${item.name}`}
+              item={item}
+              position={item.in_set_list && !removed ? index + 1 : undefined}
+              disabled={disabled}
+              first={index === 0}
+              last={index === group.length - 1}
+              drag={drag}
+              onChanged={() => {
+                onChanged();
+                void libraryCatalog()
+                  .then((c) => {
+                    if (alive.current) setCatalog(c);
+                  })
+                  .catch((e: unknown) => {
+                    if (alive.current) fail(e, 'read the set list');
+                  });
+              }}
+              onEdit={(action) => void edit(item, action)}
+              menu={
+                item.in_set_list && !removed
+                  ? [
+                      {
+                        label: 'Open',
+                        onSelect: () => void open(item),
+                      },
+                      {
+                        label: 'Duplicate',
+                        disabled: item.kind !== 'rig' && item.kind !== 'owned',
+                        onSelect: () =>
+                          void run(
+                            'duplicate this preset',
+                            async () => (await duplicatePreset(item)).catalog,
+                            (c) =>
+                              `"${c.items.find((i) => i.kind === c.created?.kind && i.id === c.created?.id)?.name ?? 'The copy'}" is in Mine. It is not in the set list.`,
+                          ),
+                      },
+                      {
+                        label: 'Remove from set list',
+                        onSelect: () =>
+                          void run(
+                            'remove this preset from the set list',
+                            () => setListMember(item, false),
+                            () =>
+                              originOf(item) === 'mine'
+                                ? `Removed ${item.name} from the set list. It stays in Mine.`
+                                : `Removed ${item.name} from the set list.`,
+                          ),
+                      },
+                      {
+                        label: 'MIDI',
+                        onSelect: () => void open(item, true),
+                      },
+                    ]
+                  : undefined
+              }
+              note={
+                originOf(item) === 'oxidal_example'
+                  ? 'This is a read-only Oxidal sound. Duplicate makes your copy in Mine.'
+                  : undefined
+              }
+            />
+          );
+        })}
       </div>
       {drag.dragging && (
         <p className="sr-only" role="status">
@@ -377,7 +392,7 @@ export function LibraryManagement({
       {catalog && removed && !archived.length && (
         <Caption>No removed entries.</Caption>
       )}
-      {catalog && !removed && notMembers.length > 0 && (
+      {catalog && manage && notMembers.length > 0 && (
         <section aria-label="Not in the set list">
           <div className="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-3">
             <h3>Not in the set list ({notMembers.length})</h3>
@@ -428,7 +443,7 @@ export function LibraryManagement({
           )}
         </section>
       )}
-    </section>
+    </div>
   );
 }
 type MenuAction = { label: string; onSelect: () => void; disabled?: boolean };

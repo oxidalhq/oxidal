@@ -105,6 +105,8 @@ struct Export {
     started: Instant,
     name: String,
     source: String,
+    /// Mark the saved copy as an unsaved working copy of `source`.
+    working: bool,
 }
 struct Owner {
     change: Arc<Change>,
@@ -411,9 +413,16 @@ impl Owner {
             && self.resume.is_none()
         {
             // A device that returns (for example a replugged USB interface)
-            // restarts the last confirmed session without a manual Start.
+            // restarts the last confirmed session without a manual Start. A
+            // worker/DSP failure while the interface is still present stays
+            // stopped; retrying it here would loop through Start and Failed.
             if let Some(confirmed) = self.confirmed.clone() {
-                self.wait_for_device(confirmed);
+                let missing = !crate::device_wait::present(&confirmed.stream.output.endpoint);
+                let stream = confirmed.stream.clone();
+                self.resume = Some(crate::device_wait::Wait::after_fault(
+                    confirmed, &stream, missing,
+                ));
+                self.state.waiting_for_device = missing;
             }
         }
         let error = match self.release().await {
@@ -802,6 +811,7 @@ impl Owner {
         name: String,
         target: Option<oxidal_audio::lifecycle::VersionTarget>,
         copy_id: Option<String>,
+        working: bool,
     ) -> Result<(), String> {
         if copy_id
             .as_deref()
@@ -871,9 +881,11 @@ impl Owner {
             started: Instant::now(),
             name,
             source,
+            working,
         });
         self.state.save = Some(SaveState {
             copy_id,
+            working,
             source_session: control.session.clone(),
             source_control_revision: control.revision,
             running: true,
@@ -956,6 +968,7 @@ impl Owner {
             let root = self.root.clone();
             let expected = export.name.clone();
             let source = export.source.clone();
+            let working = export.working;
             let revision = id.clone();
             tokio::task::spawn_blocking(move || {
                 let details_root = root
@@ -968,18 +981,33 @@ impl Owner {
                 if bundle.manifest().name != expected {
                     return Err("Saved name differs".to_owned());
                 }
-                oxidal_presets::DetailsStore::new(details_root)
+                oxidal_presets::DetailsStore::new(details_root.clone())
                     .inherit(
                         oxidal_presets::LibraryReference {
                             kind: oxidal_presets::LibraryKind::Rig,
-                            id: revision,
+                            id: revision.clone(),
                         },
                         oxidal_presets::LibraryReference {
                             kind: oxidal_presets::LibraryKind::Rig,
-                            id: source,
+                            id: source.clone(),
                         },
                     )
                     .map_err(|e| e.to_string())?;
+                if working && revision != source {
+                    oxidal_presets::CatalogStore::open(details_root)
+                        .and_then(|mut catalog| {
+                            let original = catalog
+                                .working_source(oxidal_presets::LibraryKind::Rig, &source)?
+                                .unwrap_or(&source)
+                                .to_owned();
+                            catalog.mark_working(
+                                oxidal_presets::LibraryKind::Rig,
+                                &revision,
+                                &original,
+                            )
+                        })
+                        .map_err(|e| e.to_string())?;
+                }
                 Ok(())
             })
             .await
@@ -1233,6 +1261,18 @@ impl Owner {
     }
     fn follow_confirmed(&mut self) {
         if let Some(settings) = self.confirmed.clone() {
+            let saved = self.root.parent().is_some_and(|root| {
+                oxidal_presets::CatalogStore::open(root.to_owned())
+                    .and_then(|catalog| {
+                        catalog
+                            .working_source(oxidal_presets::LibraryKind::Rig, &settings.revision)
+                            .map(|source| source.is_none())
+                    })
+                    .unwrap_or(false)
+            });
+            if !saved {
+                return;
+            }
             let settings = crate::audio_boot::saved_mixed(settings);
             if let Err(error) = self.boot.follow(Choice::Mixed { settings }) {
                 self.state.error = Some(format!(
@@ -1790,11 +1830,11 @@ impl Owner {
                 }
             }
             RigAudioAction::CopyPlaying { name, copy_id } => {
-                self.save(name, None, Some(copy_id)).await?
+                self.save(name, None, Some(copy_id), false).await?
             }
-            RigAudioAction::Save { name } => self.save(name, None, None).await?,
+            RigAudioAction::Save { name, working } => self.save(name, None, None, working).await?,
             RigAudioAction::SaveVersion { name, target } => {
-                self.save(name, Some(target), None).await?
+                self.save(name, Some(target), None, false).await?
             }
             RigAudioAction::SetBoot { enabled } => {
                 if enabled {
@@ -2113,14 +2153,33 @@ impl RigPlayback {
     }
 
     pub(super) async fn check_occurrence(&self, request: &OccurrenceStart) -> Result<(), String> {
+        self.check_candidate("--check-occurrence", encode(request)?)
+            .await
+    }
+
+    pub(super) async fn check_rig(
+        &self,
+        request: &WorkingRigCheck,
+    ) -> Result<Option<Recall>, String> {
+        self.check_candidate("--check-rig", encode(request)?).await
+    }
+
+    async fn check_candidate<T: serde::de::DeserializeOwned>(
+        &self,
+        mode: &str,
+        input_bytes: Vec<u8>,
+    ) -> Result<T, String> {
         let root = self.preset_dir.join("bundles");
-        let input_bytes = encode(request)?;
+        let runtime = self.preset_dir.join("rig-runtime/prepare-check");
+        std::fs::create_dir_all(&runtime).map_err(|error| error.to_string())?;
+        let runtime = runtime.canonicalize().map_err(|error| error.to_string())?;
         let mut child = tokio::process::Command::new(
             self.executable.as_ref().ok_or("Mixed worker unavailable")?,
         )
-        .arg("--check-occurrence")
+        .arg(mode)
         .env("OXIDAL_BUNDLE_STORE", root)
         .env("OXIDAL_PRESET_DIR", &self.preset_dir)
+        .env("OXIDAL_QUALIFICATION_DATA", runtime)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
@@ -2150,13 +2209,13 @@ impl RigPlayback {
                     .map_err(|error| error.to_string())?
                     .success()
             {
-                return Err("Starting scene preparation failed".into());
+                return Err("Rig preparation failed".into());
             }
-            serde_json::from_slice::<Result<(), String>>(&output)
-                .map_err(|_| "Invalid starting scene preparation reply")?
+            serde_json::from_slice::<Result<T, String>>(&output)
+                .map_err(|_| "Invalid rig preparation reply")?
         })
         .await
-        .unwrap_or_else(|_| Err("Starting scene preparation timed out".into()));
+        .unwrap_or_else(|_| Err("Rig preparation timed out".into()));
         if result.is_err() {
             let _ = child.start_kill();
             let _ = child.wait().await;
@@ -2319,6 +2378,7 @@ pub(super) async fn command(
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    use crate::device_wait::TEST_DEVICE_MISSING;
     use std::os::unix::fs::PermissionsExt;
     static OWNER_TEST: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     #[tokio::test]
@@ -2467,6 +2527,7 @@ mod tests {
             #[cfg(not(all(target_os = "linux", feature = "alsa")))]
             if mode == "follow" {
                 for manual_stop in [false, true] {
+                    TEST_DEVICE_MISSING.set(true);
                     std::fs::write(&offline, "").unwrap();
                     tokio::time::timeout(Duration::from_secs(5), async {
                         while rig.snapshot().phase != AudioPhase::Failed {
@@ -2475,6 +2536,7 @@ mod tests {
                     })
                     .await
                     .unwrap();
+                    TEST_DEVICE_MISSING.set(false);
                     // Keep it offline through at least one replacement worker's startup.
                     tokio::time::sleep(Duration::from_millis(3200)).await;
                     if manual_stop {

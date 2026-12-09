@@ -147,6 +147,18 @@ impl Captures {
     }
 }
 
+/// Owned files in this index are internal capture assets, not saved presets.
+/// Keep the files and catalog metadata: rigs may still refer to them.
+pub(crate) fn capture_ids(root: &Path) -> std::collections::BTreeSet<String> {
+    // A damaged capture index must not make the player's other presets or
+    // set list unavailable. The capture endpoint still reports the error.
+    Captures::load(root)
+        .unwrap_or_default()
+        .0
+        .into_values()
+        .collect()
+}
+
 fn source(root: &Path, id: &str) -> Option<RigNativeSource> {
     let (info, _) = OwnedStore::new(root.join("owned")).read(id).ok()?;
     Some(RigNativeSource {

@@ -10,6 +10,7 @@ import {
   rigAudioCommand,
   rigAudioState,
   rigLibrary,
+  voiceCaptures,
 } from './api';
 import {
   choiceKey,
@@ -33,6 +34,7 @@ vi.mock('./api', () => ({
   rigAudioCommand: vi.fn(),
   rigAudioState: vi.fn(),
   rigLibrary: vi.fn(),
+  voiceCaptures: vi.fn(),
 }));
 beforeEach(() => {
   vi.mocked(presetDetails).mockResolvedValue({
@@ -210,10 +212,11 @@ it('switches inside the loaded live bank without releasing the interface', async
   expect(graphAudioState).not.toHaveBeenCalled();
 });
 
-it('uses one cross-kind catalog order and ignores archived stale source rows', async () => {
+it('uses catalog order and hides archived and superseded source rows', async () => {
   vi.mocked(presetLibrary).mockResolvedValue([
     { sha256: 'a', name: 'Original A' },
     { sha256: 'b', name: 'Original B' },
+    { sha256: 'c', name: 'Old revision' },
   ] as never);
   vi.mocked(nativeState).mockResolvedValue({
     owned: [{ id: 'a', preset: { name: 'Copy' } }],
@@ -243,6 +246,7 @@ it('uses one cross-kind catalog order and ignores archived stale source rows', a
       item('rig', 'r', 'Scenes'),
       item('owned', 'a', 'Copy'),
       item('original', 'a', 'Original A', true),
+      { ...item('original', 'c', 'Old revision'), superseded: true },
     ],
   });
   const result = await loadPresetChoices();
@@ -253,4 +257,63 @@ it('uses one cross-kind catalog order and ignores archived stale source rows', a
   ]);
   expect(result.items[0]?.name).toBe('First');
   expect(result.error).toBe('');
+});
+
+it('keeps downloaded capture assets out of preset choices but keeps saved copies', async () => {
+  vi.mocked(presetLibrary).mockResolvedValue([]);
+  vi.mocked(nativeState).mockResolvedValue({
+    owned: [
+      { id: 'capture', preset: { name: 'Amp capture' } },
+      { id: 'saved', preset: { name: 'My preset' } },
+    ],
+  } as never);
+  vi.mocked(rigLibrary).mockResolvedValue({ presets: [], next: null } as never);
+  vi.mocked(libraryCatalog).mockResolvedValue({ revision: 'r', items: [] });
+  vi.mocked(voiceCaptures).mockResolvedValue({
+    captures: [{ source: { source: { kind: 'owned', preset: 'capture' } } }],
+    downloaded: [],
+  } as never);
+  expect((await loadPresetChoices()).items.map(choiceKey)).toEqual([
+    'copy:saved',
+  ]);
+});
+
+it('reads every page of saved rigs, so the picker lists the whole set list', async () => {
+  const entry = (revision: string, name: string) => ({
+    revision,
+    id: name,
+    name,
+    origin: 'oxidal_example' as const,
+    native_instances: 0,
+    lv2_instances: 1,
+    topology: 'serial' as const,
+    scenes: [],
+  });
+  vi.mocked(presetLibrary).mockResolvedValue([]);
+  vi.mocked(nativeState).mockResolvedValue({ owned: [] } as never);
+  vi.mocked(rigLibrary).mockImplementation(async (after) =>
+    after === 'first-last'
+      ? { presets: [entry(b, 'Second page')], next: null, native_profile: 'p' }
+      : {
+          presets: [entry(a, 'First page')],
+          next: 'first-last',
+          native_profile: 'p',
+        },
+  );
+  vi.mocked(libraryCatalog).mockResolvedValue({
+    revision: 'r',
+    items: [a, b].map((id, i) => ({
+      kind: 'rig',
+      id,
+      name: `Sound ${i}`,
+      source_name: `Sound ${i}`,
+      archived: false,
+      origin: 'oxidal_example',
+      in_set_list: true,
+    })),
+  } as never);
+  const { items } = await loadPresetChoices();
+  expect(items.map((item) => item.name)).toEqual(['Sound 0', 'Sound 1']);
+  expect(items.every((item) => item.inSetList)).toBe(true);
+  expect(vi.mocked(rigLibrary)).toHaveBeenCalledWith('first-last');
 });

@@ -52,7 +52,7 @@ const fuzz = () => fx('GxBigMuffPi');
 const rat = () => fx('GxRat');
 const tremolo = () => fx('GxTremolo', { depth: 0.35, freq: 4.5, dry_wet: 70 });
 
-export const songbookRecipes: FactoryRecipe[] = [
+const songbookEntries: FactoryRecipe[] = [
   // 80s
   {
     id: 'E80-01',
@@ -575,3 +575,8 @@ export const songbookRecipes: FactoryRecipe[] = [
     ]),
   },
 ];
+
+/** Songbook sounds keep their own name; other sounds are saved as "Oxidal · name". */
+export const songbookRecipes: FactoryRecipe[] = songbookEntries.map(
+  (recipe) => ({ ...recipe, songbook: true }),
+);

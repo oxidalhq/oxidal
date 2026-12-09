@@ -35,6 +35,7 @@ mod monitor;
 mod monitor_history;
 mod native_defaults;
 mod native_editor;
+mod native_handoff;
 mod packs;
 mod playback;
 mod playback_recovery;
@@ -221,6 +222,7 @@ pub struct Contract {
     pub graph_presets: Vec<oxidal_presets::SavedGraph>,
     pub stage_model: provider::download::StageModel,
     pub staged_model: provider::download::StagedModel,
+    pub model_download_progress: provider::download::ModelDownloadProgress,
     pub tone_page: provider::catalog::Page<provider::catalog::Tone>,
     pub model_page: provider::catalog::Page<provider::catalog::Model>,
     pub tone_query: provider::catalog::ToneQuery,
@@ -588,9 +590,14 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         )
         .route("/tone3000/stage", post(provider::download::stage))
         .route(
+            "/tone3000/download-progress",
+            get(provider::download::progress),
+        )
+        .route(
             "/tone3000/voice",
             get(provider::voice::list).post(provider::voice::create),
         )
+        .route("/tone3000/profile", get(provider::catalog::profile))
         .route("/tone3000/tones", get(provider::catalog::tones))
         .route("/tone3000/tones/{id}", get(provider::catalog::tone))
         .route(
@@ -617,6 +624,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         .route("/packs/{id}/copyright", get(packs::copyright))
         .route("/packs/{id}/{action}", post(packs::change))
         .route("/audio", get(playback::state).post(playback::command))
+        .route("/audio/working-rig", post(native_handoff::use_working_rig))
         .route(
             "/audio/change",
             get(audio_change::state)
@@ -706,6 +714,10 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         .route(
             "/native",
             get(native_editor::state).post(native_editor::command),
+        )
+        .route(
+            "/native/drafts/{id}",
+            axum::routing::delete(native_editor::release_draft),
         )
         .route(
             "/presets",

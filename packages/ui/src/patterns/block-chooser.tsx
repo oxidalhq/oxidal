@@ -1,9 +1,15 @@
-import { ArrowLeft, MagnifyingGlass } from '@phosphor-icons/react';
+import { ArrowLeft, GitFork, MagnifyingGlass } from '@phosphor-icons/react';
 import * as React from 'react';
 
-import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { List, ListRow } from '../components/ui/list-row';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select';
 import {
   Sheet,
   SheetBody,
@@ -34,7 +40,47 @@ export type EffectOption = {
 
 export type EffectChoice = EffectOption & { make: (id: string) => BlockModel };
 
+/** Who made an effect, as the Made by filter names them. */
+const makerOf = (effect: EffectOption) =>
+  effect.from === 'oxidal'
+    ? 'Oxidal'
+    : effect.from === 'engine'
+      ? 'TONE3000 engine'
+      : (effect.pack ?? 'Other');
+
 export type Placement = 'before' | 'after' | 'beside';
+
+/** Branch at a connection, or beside or after a whole TONE3000 chain. */
+export function BranchChoice({
+  onClick,
+  beside = false,
+  atConnection = false,
+}: {
+  onClick: () => void;
+  beside?: boolean;
+  atConnection?: boolean;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      type="button"
+      className="grid h-auto min-h-touch grid-cols-[2rem_minmax(0,1fr)] justify-start gap-3 rounded-none px-0 py-3 text-left whitespace-normal [&_svg]:size-7 [&>span]:grid [&>span]:gap-0.5"
+      onClick={onClick}
+    >
+      <GitFork aria-hidden="true" />
+      <span>
+        <strong>Branch a parallel path</strong>
+        <Caption as="span">
+          {atConnection
+            ? 'Start a parallel path at this connection.'
+            : beside
+              ? 'Put an effect beside the whole TONE3000 chain.'
+              : 'Add a parallel path after this TONE3000 chain.'}
+        </Caption>
+      </span>
+    </Button>
+  );
+}
 
 const GROUPS: { from: EffectChoice['from']; title: string }[] = [
   { from: 'oxidal', title: "Oxidal's own" },
@@ -74,13 +120,17 @@ export function BlockChooser({
     'what' | 'nam' | 'ir' | 'effect' | 'where'
   >('what');
   const [query, setQuery] = React.useState('');
+  const [effectType, setEffectType] = React.useState<string | null>(null);
+  const [effectMaker, setEffectMaker] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState<BlockModel | null>(null);
+  const [branch, setBranch] = React.useState(false);
   // Closing starts the next visit from the first step.
   const close = (next: boolean) => {
     if (!next) {
       setStep('what');
       setQuery('');
       setPending(null);
+      setBranch(false);
     }
     onOpenChange(next);
   };
@@ -117,7 +167,10 @@ export function BlockChooser({
     <Button
       size="sm"
       variant="ghost"
-      onClick={() => setStep(step === 'where' ? 'effect' : 'what')}
+      onClick={() => {
+        setBranch(false);
+        setStep(step === 'where' ? 'effect' : 'what');
+      }}
     >
       <ArrowLeft /> Back
     </Button>
@@ -180,6 +233,15 @@ export function BlockChooser({
                   </span>
                 </button>
               ))}
+              {tone3000Chain && (
+                <BranchChoice
+                  beside
+                  onClick={() => {
+                    setBranch(true);
+                    setStep('effect');
+                  }}
+                />
+              )}
             </div>
           )}
           {(step === 'nam' || step === 'ir') && (
@@ -214,11 +276,22 @@ export function BlockChooser({
           {step === 'effect' && (
             <>
               {search('Find an effect')}
+              <EffectFilters
+                types={[...new Set(effects.map((e) => e.kind))].sort()}
+                type={effectType}
+                onType={setEffectType}
+                makers={[...new Set(effects.map(makerOf))].sort()}
+                maker={effectMaker}
+                onMaker={setEffectMaker}
+              />
               <EffectChoices
-                options={effects.filter((effect) =>
-                  matches(
-                    `${effect.label} ${effect.kind} ${effect.pack ?? ''}`,
-                  ),
+                options={effects.filter(
+                  (effect) =>
+                    matches(
+                      `${effect.label} ${effect.kind} ${effect.pack ?? ''}`,
+                    ) &&
+                    (!effectType || effect.kind === effectType) &&
+                    (!effectMaker || makerOf(effect) === effectMaker),
                 )}
                 onSelect={(id) => {
                   const effect = effects.find((item) => item.id === id)!;
@@ -227,6 +300,7 @@ export function BlockChooser({
                     ? { ...made, origin: effect.origin }
                     : made;
                   if (tone3000Chain) {
+                    if (branch) return finish(block, 'beside');
                     setPending(block);
                     setStep('where');
                   } else finish(block);
@@ -251,6 +325,65 @@ export function BlockChooser({
 }
 
 /** @see BlockChooser */
+/**
+ * Narrowing the effects: what kind of effect and who made it, as two
+ * drop-downs on one row under the search. A list that offers only one of a
+ * kind leaves that drop-down out.
+ */
+export function EffectFilters({
+  types,
+  type,
+  onType,
+  makers,
+  maker,
+  onMaker,
+}: {
+  types: readonly string[];
+  type: string | null;
+  onType: (type: string | null) => void;
+  makers: readonly string[];
+  maker: string | null;
+  onMaker: (maker: string | null) => void;
+}) {
+  const pick = (
+    label: string,
+    options: readonly string[],
+    value: string | null,
+    choose: (value: string | null) => void,
+  ) =>
+    options.length > 1 && (
+      <label className="grid min-w-0 flex-1 gap-1 text-xs text-muted-foreground">
+        {label}
+        <Select
+          value={value ?? 'all'}
+          onValueChange={(v) => choose(v === 'all' ? null : v)}
+        >
+          <SelectTrigger aria-label={label} size="sm" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All</SelectItem>
+            {options.map((option) => (
+              <SelectItem key={option} value={option}>
+                {option}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </label>
+    );
+  return (
+    <div
+      className="flex min-w-0 flex-wrap gap-2"
+      role="group"
+      aria-label="Filter effects"
+    >
+      {pick('Effect type', types, type, onType)}
+      {pick('Made by', makers, maker, onMaker)}
+    </div>
+  );
+}
+
 export function EffectChoices({
   options,
   onSelect,
@@ -354,9 +487,8 @@ export function EffectPlacement({
           <span className="text-sm text-muted-foreground">{caption}</span>
         </button>
       ))}
-      <Badge size="sm" className="justify-self-start whitespace-normal">
-        {note}
-      </Badge>
+      {/* A sentence, not a tag: it explains what choosing does. */}
+      <Caption>{note}</Caption>
     </div>
   );
 }

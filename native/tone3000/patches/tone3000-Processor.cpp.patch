@@ -6,7 +6,7 @@
  #if !HEADLESS
  #include "NativeEditor.h"
  #endif
-@@ -35,6 +36,7 @@
+@@ -36,6 +37,7 @@
        // waiter (releaseChainEditFadeWhenLoadsSettle) never serializes the
        // very loads it is waiting on.
        loadingThreadPool(3) {
@@ -14,7 +14,7 @@
    // Attach the file logger first thing: state restore (and the background
    // model loads it queues) runs before prepareToPlay, and its diagnostics
    // used to vanish because the logger didn't exist yet.
-@@ -508,6 +510,8 @@
+@@ -519,6 +521,8 @@
  }
  
  TONE3000Processor::~TONE3000Processor() {
@@ -23,7 +23,7 @@
    parameters.removeParameterListener("osEnabled", this);
    parameters.removeParameterListener("osFactor", this);
    for (const auto& paramId : presetParameterIds())
-@@ -612,6 +616,9 @@
+@@ -623,6 +627,9 @@
        block->irBaseRateIsland.prepare(chainOversampleFactor.load(),
                                        juce::jmax(1, chainBaseBlockSize()));
  
@@ -33,7 +33,7 @@
      // Initialize per-block smoothers (input gain, output gain, mix, NAM
      // normalization). The RT path only ever calls setTargetValue on these;
      // reset() belongs here and in the model-apply path, never per block.
-@@ -619,11 +626,17 @@
+@@ -630,11 +637,17 @@
      block->outputGainSmoother.reset(chainRate, 0.05f);
      block->mixSmoother.reset(chainRate, 0.05f);
      block->namNormalizationSmoother.reset(chainRate, 0.05f);
@@ -54,7 +54,7 @@
      block->wetFadeGain.setCurrentAndTargetValue(block->enabled ? 1.0f : 0.0f);
      block->swapWetMuteGain.reset(chainRate, kWetFadeSeconds);
      block->swapWetMuteGain.setCurrentAndTargetValue(1.0f);
-@@ -1050,13 +1063,16 @@
+@@ -1063,13 +1076,16 @@
    const float midDb = 3.0f * (cacheMidTone - 5.0f);
    const float trebleDb = 2.0f * (cacheTrebleTone - 5.0f);
  
@@ -74,7 +74,7 @@
        rate, clampBelowNyquist(rate, 1800.0f), 0.707f,
        juce::Decibels::decibelsToGain(trebleDb));
  }
-@@ -1181,11 +1197,14 @@
+@@ -1195,11 +1211,14 @@
    // post-model gain stage below) while the last one keeps loudness normalization.
    // Computed over the whole lane even for a partial range: a branched trunk
    // is still one chain split around the tap, not two chains.
@@ -94,7 +94,7 @@
    }
  
    for (int idx = beginIdx; idx < endIdx; ++idx) {
-@@ -1211,7 +1230,21 @@
+@@ -1225,7 +1244,21 @@
      if (wetSilent)
        block->swapFadeDone.store(true);  // a waiting requester may splice now
  
@@ -117,7 +117,7 @@
        // Not processing: park the block's meters at the floor. The EQ view can
        // still be open, so keep its analyzer fed with the pass-through audio.
        block->inputMeterDb.store(-60.0f);
-@@ -1229,6 +1262,19 @@
+@@ -1244,6 +1277,19 @@
      dryScratch.copyFrom(0, 0, buffer, 0, 0, numSamples);
      if (numChannels > 1) {
        dryScratch.copyFrom(1, 0, buffer, 1, 0, numSamples);
@@ -137,7 +137,7 @@
      }
  
      // Per-block input gain (0.5 == unity, ±24 dB), applied after the dry copy
-@@ -1365,6 +1411,8 @@
+@@ -1381,6 +1427,8 @@
          // next serializes the chain; string building/logging can't run here.
          block->loaded = false;
          block->rtProcessingFailed.store(true);
@@ -146,7 +146,7 @@
          bumpChainRevision();  // wake the UI poll so the flag is drained
          buffer.copyFrom(0, 0, dryScratch, 0, 0, numSamples);
          if (numChannels > 1) {
-@@ -1413,7 +1461,11 @@
+@@ -1431,7 +1479,11 @@
            }
          }
        } catch (const std::exception& e) {
@@ -159,7 +159,7 @@
        }
      }
  
-@@ -1457,16 +1509,29 @@
+@@ -1475,16 +1527,29 @@
        const float wetGain = block->swapWetMuteGain.getNextValue() * cabPadGain;
        const float outGain = block->outputGainSmoother.getNextValue();
        const float fade = block->wetFadeGain.getNextValue();
@@ -184,16 +184,16 @@
        float dryL = dryScratch.getReadPointer(0)[i];
 -      buffer.getWritePointer(0)[i] = (dryL * (1.0f - m) + wetL * m) * postGain;
 +      buffer.getWritePointer(0)[i] = output(dryL, wetL, 0);
-       blockOutputPeak = std::max(blockOutputPeak, std::abs(buffer.getWritePointer(0)[i]));
+       blockOutputPeakL = std::max(blockOutputPeakL, std::abs(buffer.getWritePointer(0)[i]));
        if (numChannels > 1) {
          float wetR = buffer.getWritePointer(1)[i] * wetGain;
          float dryR = dryScratch.getReadPointer(1)[i];
 -        buffer.getWritePointer(1)[i] = (dryR * (1.0f - m) + wetR * m) * postGain;
 +        buffer.getWritePointer(1)[i] = output(dryR, wetR, 1);
-         blockOutputPeak = std::max(blockOutputPeak, std::abs(buffer.getWritePointer(1)[i]));
+         blockOutputPeakR = std::max(blockOutputPeakR, std::abs(buffer.getWritePointer(1)[i]));
        }
      }
-@@ -1982,7 +2047,9 @@
+@@ -2002,7 +2067,9 @@
    // ##########
    // DC blocker
    // ##########
@@ -204,7 +204,7 @@
      // ProcessorDuplicator runs an independent filter instance per channel, so a
      // single duplicator covers the whole (mono or stereo) buffer. Running a
      // second one here would high-pass every channel twice.
-@@ -2064,6 +2131,7 @@
+@@ -2085,6 +2152,7 @@
      outputMeterLevelL.store(peakToDb(peakL));
      outputMeterLevelR.store(peakToDb(peakR));
    }

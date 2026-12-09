@@ -44,7 +44,18 @@ export function useRigDemo(initial: RigRoute, initialScenes?: SceneModel[]) {
     rehearsal: initial,
   });
   const saved = savedBy[current] ?? initial;
-  const [route, setRoute] = useState<RigRoute>(initial);
+  const [history, setHistory] = useState({ routes: [initial], at: 0 });
+  const route = history.routes[history.at]!;
+  function onRoute(next: RigRoute) {
+    setHistory((h) =>
+      next === h.routes[h.at]
+        ? h
+        : { routes: [...h.routes.slice(0, h.at + 1), next], at: h.at + 1 },
+    );
+  }
+  function stepHistory(step: -1 | 1) {
+    setHistory((h) => (h.routes[h.at + step] ? { ...h, at: h.at + step } : h));
+  }
   const [scene, setScene] = useState<string | null>(SCENES[1]!.id);
   const [settings, setSettings] = useState(initialScenes);
   const [savedScenes, setSavedScenes] = useState<
@@ -96,11 +107,15 @@ export function useRigDemo(initial: RigRoute, initialScenes?: SceneModel[]) {
         : scene === 'd'
           ? ['bloom', 'echo']
           : ['ts9'],
-    onRoute: setRoute,
+    onRoute,
+    undo: history.at > 0 ? () => stepHistory(-1) : undefined,
+    redo:
+      history.at < history.routes.length - 1 ? () => stepHistory(1) : undefined,
+    discard: () => setHistory({ routes: [saved], at: 0 }),
     onVersion: (id: string) => {
       setCurrent(id);
       setSettings(savedScenes[id] ?? initialScenes);
-      setRoute(savedBy[id] ?? initial);
+      setHistory({ routes: [savedBy[id] ?? initial], at: 0 });
     },
     onSaveVersion: () => {
       setSavedBy((all) => ({ ...all, [current]: route }));
@@ -118,6 +133,6 @@ export function useRigDemo(initial: RigRoute, initialScenes?: SceneModel[]) {
     onScene: setScene,
     onAudition: setHeld,
     onAdd: (path: ListPath, index: number) =>
-      setRoute((r: RigRoute) => insertStep(r, path, index, NEW_BLOCK())),
+      onRoute(insertStep(route, path, index, NEW_BLOCK())),
   };
 }

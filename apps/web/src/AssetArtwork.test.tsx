@@ -97,3 +97,28 @@ it('renders only the selected block image in a tile and falls back without downl
   ).toBeInTheDocument();
   expect(saveArtwork).not.toHaveBeenCalled();
 });
+
+it('downloads an available tile image and displays the cached result', async () => {
+  vi.mocked(presetArtwork)
+    .mockResolvedValueOnce([{ ...item, cached: false }])
+    .mockResolvedValueOnce([item]);
+  vi.mocked(saveArtwork).mockResolvedValue();
+  const view = render(
+    <ArtworkDeck id="replacement" model blockId="block" tile />,
+  );
+  await waitFor(() =>
+    expect(saveArtwork).toHaveBeenCalledWith(
+      'replacement',
+      false,
+      'image',
+      expect.any(AbortSignal),
+      true,
+    ),
+  );
+  await waitFor(() =>
+    expect(view.container.querySelector('img')).toHaveAttribute(
+      'src',
+      '/api/v1/models/replacement/artwork/image',
+    ),
+  );
+});

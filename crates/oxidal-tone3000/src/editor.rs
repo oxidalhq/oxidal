@@ -1,6 +1,6 @@
 //! Single native owner with bounded transactions. No live audio thread is used by this offline editor.
 use crate::{Engine, State, protocol::*};
-use oxidal_presets::{OwnedStore, Store};
+use oxidal_presets::{BundleStore, OFFLINE_DRAFT_DIR, OwnedStore, Store, manifest::ResourceKind};
 use std::{
     collections::VecDeque,
     path::PathBuf,
@@ -74,6 +74,7 @@ impl Editor {
                 block_controls: vec![],
                 layout: ChainLayout::default(),
                 owned: vec![],
+                staged_preset: None,
                 state_captures: 0,
                 live_audio: false,
                 can_undo: false,
@@ -86,6 +87,46 @@ impl Editor {
             undo: VecDeque::new(),
             redo: VecDeque::new(),
         })
+    }
+    fn load_file(
+        &mut self,
+        id: String,
+        kind: Option<oxidal_presets::LibraryKind>,
+        source: Option<String>,
+        bytes: &[u8],
+    ) -> Result<()> {
+        if let Err(error) = self
+            .engine
+            .load_preset(bytes)
+            .and_then(|_| self.engine.wait_ready())
+            .and_then(|_| self.engine.block_controls().map(|_| ()))
+        {
+            self.rollback()?;
+            return Err(error.to_string());
+        }
+        if let Err(error) = self.capture() {
+            self.rollback()?;
+            return Err(error);
+        }
+        self.state.source_sha256 = source;
+        self.loaded_kind = kind;
+        self.state.loaded = Some(id);
+        self.state.dirty = false;
+        self.clear_history();
+        Ok(())
+    }
+    fn export_file(&mut self, name: &str) -> Result<Vec<u8>> {
+        if self.gesture.is_some() {
+            return Err("edit_busy".into());
+        }
+        if self.state.loaded.is_none() {
+            return Err("Load a preset first".into());
+        }
+        let bytes = self.engine.save_preset(name).map_err(|e| e.to_string());
+        // The native writer changes the selected preset. Keep this editor's
+        // confirmed sound and history until the caller applies the export.
+        self.rollback()?;
+        bytes
     }
     fn finish(&mut self) {
         if let Some(g) = self.gesture.take() {
@@ -245,6 +286,7 @@ impl Editor {
         if command.expected_revision != self.state.revision {
             return Err("native_revision_conflict".into());
         }
+        self.state.staged_preset = None;
         self.apply(command.action)?;
         self.state.revision += 1;
         if self.receipts.len() == 32 {
@@ -268,43 +310,52 @@ impl Editor {
                         self.originals.original(&id).map_err(|e| e.to_string())?,
                     )
                 };
-                if let Err(error) = self
-                    .engine
-                    .load_preset(&bytes)
-                    .and_then(|_| self.engine.wait_ready())
-                    // Reject an unrepresentable control catalog before committing a load.
-                    .and_then(|_| self.engine.block_controls().map(|_| ()))
-                {
-                    self.rollback()?;
-                    return Err(error.to_string());
-                }
-                if let Err(error) = self.capture() {
-                    self.rollback()?;
-                    return Err(error);
-                }
-                self.state.source_sha256 = source;
-                self.loaded_kind = Some(if owned {
+                let kind = if owned {
                     oxidal_presets::LibraryKind::Owned
                 } else {
                     oxidal_presets::LibraryKind::Original
-                });
-                self.state.loaded = Some(id);
-                self.state.dirty = false;
-                self.clear_history();
+                };
+                self.load_file(id, Some(kind), source, &bytes)?;
             }
-            EditorAction::Save { name } => {
+            EditorAction::LoadResource { revision, resource } => {
                 if self.gesture.is_some() {
                     return Err("edit_busy".into());
                 }
-                if self.state.loaded.is_none() {
-                    return Err("Load a preset first".into());
+                let bundle = BundleStore::new(self.catalog_root.join("bundles"))
+                    .read(&revision)
+                    .map_err(|e| e.to_string())?;
+                let declared = bundle
+                    .manifest()
+                    .resources
+                    .iter()
+                    .find(|entry| {
+                        entry.id == resource && entry.kind == ResourceKind::Tone3000Preset
+                    })
+                    .ok_or("Unknown TONE3000 preset resource")?;
+                let bytes = bundle
+                    .resource(&resource)
+                    .ok_or("Missing TONE3000 preset bytes")?;
+                self.load_file(format!("bundle:{}", declared.sha256), None, None, bytes)?;
+            }
+            EditorAction::LoadDraft { id } => {
+                if self.gesture.is_some() {
+                    return Err("edit_busy".into());
                 }
+                let (info, bytes) = OwnedStore::new(self.catalog_root.join(OFFLINE_DRAFT_DIR))
+                    .read(&id)
+                    .map_err(|e| e.to_string())?;
+                self.load_file(format!("draft:{id}"), None, info.source_sha256, &bytes)?;
+            }
+            EditorAction::StageDraft { name } => {
+                let bytes = self.export_file(&name)?;
+                let draft = OwnedStore::new(self.catalog_root.join(OFFLINE_DRAFT_DIR))
+                    .save_created(&bytes)
+                    .map_err(|e| e.to_string())?;
+                self.state.staged_preset = Some(draft.preset);
+            }
+            EditorAction::Save { name } => {
                 let source = self.state.source_sha256.clone();
-                let bytes = self.engine.save_preset(&name).map_err(|e| e.to_string());
-                // Upstream save changes native active-preset identity. Restore the exact working
-                // session before storage, so a storage failure never changes our committed state.
-                self.rollback()?;
-                let bytes = bytes?;
+                let bytes = self.export_file(&name)?;
                 if let (Some(kind), Some(id)) = (self.loaded_kind, self.state.loaded.clone()) {
                     oxidal_presets::DetailsStore::new(self.catalog_root.clone())
                         .inherit(

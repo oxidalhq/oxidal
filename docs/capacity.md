@@ -1,8 +1,9 @@
 # Capacity and buffer size
 
 Figures measured on one Raspberry Pi 5 with a Hotone Jogg USB interface at 48 kHz.
-They are a guide for this hardware, not a guarantee. Other interfaces, supplies,
-cooling and other loads change them.
+They are guidance for that hardware, not product limits or a guarantee. Oxidal
+does not impose a NAM count. A more powerful Linux computer can run larger rigs;
+interfaces, supplies, cooling and other loads also change the result.
 
 ## How many NAM models can play together
 
@@ -30,10 +31,12 @@ sounds that use TONE3000 A2 captures, outputs muted, 45 to 90 s per run:
 | A2 Lite  | 7 (2 of 3 runs) | 8 (deadline misses), 11 | 1.93–1.96 ms      |
 
 Each block that uses a capture is its own instance, even when two paths use the
-same capture. Oxidal sounds therefore keep at most 4 A2 Lite or 3 A2 Full
-instances per preset at 96 frames, which leaves room for effects; a heavier
-sound asks for a larger buffer. Keeping two such presets ready together can
-exceed these figures at 96 frames: use 128 frames for that.
+same capture. The conservative Raspberry Pi planning profile uses 4 A2 Lite or
+3 A2 Full instances per preset at 96 frames, which leaves room for effects. The
+Library warns above that planning figure but still allows download, build and
+playback. Larger presets are valid and may suit faster Linux systems. Keeping
+two large presets ready together can exceed the measured Pi figures at 96
+frames; try a larger buffer and watch DSP and xruns.
 
 ## How many effects
 
@@ -48,6 +51,6 @@ Reverbs and parallel branches cost the most.
 - Runs longer than a few minutes at the limits above.
 - Other interfaces, other Pi power supplies and sustained thermal load.
 
-Check Sound Check and Monitor while you play. A rising xrun count or a DSP peak near
-the buffer time means the rig is too heavy for that buffer size. Use a larger buffer
-or fewer instances.
+Check Sound Check and Monitor while you play. A rising xrun count or a DSP peak
+near the buffer time means that machine cannot meet the current deadline. Try a
+larger buffer, fewer instances or a faster Linux system.

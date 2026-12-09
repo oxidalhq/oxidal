@@ -5,7 +5,7 @@
  *   pnpm deploy:local                 # splitter runtime, binaries and UI
  *   pnpm deploy:local ui              # only the web UI
  *   pnpm deploy:local bins splitter   # any combination of parts
- *   pnpm deploy:local lv2             # Oxidal's own Rust effect bundles
+ *   pnpm deploy:local lv2             # Rust, Pitch and LittleFly effect bundles
  *   pnpm deploy:local certificate     # original public CA, never private keys
  *   pnpm deploy:local helper          # once per image: install the newer helper
  *   pnpm deploy:local device-service  # explicit admin update; pauses audio
@@ -286,11 +286,11 @@ if (
   wanted.has('lv2') &&
   spawnSync('ssh', [
     host,
-    `grep -q "'lv2'" ${helper} && sudo -n -l | grep -q "${helper} lv2"`,
+    `grep -Fq 'oxidal-pitch.lv2' ${helper} && sudo -n -l | grep -q "${helper} lv2"`,
   ]).status !== 0
 )
   throw new Error(
-    'The Pi helper cannot install effects yet. Run `pnpm deploy:local helper` once, then deploy again.',
+    'The Pi helper needs the Pitch bundle allowlist. Run `pnpm deploy:local helper` once, then deploy again.',
   );
 
 if (wanted.has('certificate')) {
@@ -457,6 +457,22 @@ if (wanted.has('lv2')) {
     '-lc',
     'make -C /src/thirdparty/lv2/littlefly/LittleFly nogui',
   ]);
+  // An LV2-only build also needs the pinned pitch engine and JUCE sources.
+  if (!wanted.has('bins'))
+    docker(['python3', 'native/tone3000/build.py', '--prepare-only']);
+  const pitchBuild = '/target/lv2-pitch';
+  docker([
+    'cmake',
+    '-S',
+    'native/pitch',
+    '-B',
+    pitchBuild,
+    '-DCMAKE_BUILD_TYPE=Release',
+    '-DOXIDAL_PITCH_TONE3000_SOURCE=/src/.local/tone3000/source',
+    '-DOXIDAL_PITCH_JUCE_SOURCE=/src/.local/tone3000/source/libs/juce',
+  ]);
+  docker(['cmake', '--build', pitchBuild, '--parallel', '4']);
+  docker(['ctest', '--test-dir', pitchBuild, '--output-on-failure']);
   const stage = join(work, 'lv2');
   rmSync(stage, { recursive: true, force: true });
   for (const effect of effects) {
@@ -471,6 +487,20 @@ if (wanted.has('lv2')) {
       copyFileSync(join(crate, 'lv2', file), join(bundle, file));
     copyFileSync(join(crate, 'NOTICE'), join(bundle, 'NOTICE'));
   }
+  const pitchBundle = 'oxidal-pitch.lv2';
+  mkdirSync(join(stage, pitchBundle), { recursive: true });
+  for (const file of [
+    'manifest.ttl',
+    'pitch.ttl',
+    'oxidal_pitch.so',
+    'NOTICE',
+    'TONE3000-LICENSE',
+    'JUCE-LICENSE.md',
+  ])
+    copyFileSync(
+      join(work, 'target/lv2-pitch', pitchBundle, file),
+      join(stage, pitchBundle, file),
+    );
   const littlefly = join(stage, 'littlefly.lv2');
   mkdirSync(littlefly, { recursive: true });
   const littleflySource = join(root, 'thirdparty/lv2/littlefly');

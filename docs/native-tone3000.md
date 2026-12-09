@@ -20,9 +20,23 @@ the model and file format. See [Library](library.md#cabinet-groups-and-capture-d
 
 ## Live working-state authoring
 
+### Offline editing
+
+Use **Save as Oxidal preset** to keep edits made in the standalone TONE3000
+editor. In the offline rig editor, **Apply to draft** replaces the block's
+working file. The rig's **Save** is what keeps the edit in Mine.
+
+### Playing edits
+
 The live editor supports confirmed scalar controls, per-block EQ and supported
-chain edits. Changes that alter engine preparation, such as oversampling, follow
-a separate apply step. Save a named copy to keep the tone for later use.
+chain edits. When you commit an edit to a playing TONE3000 preset in Rig, Oxidal
+opens an unsaved working preset with the edited sound. You can add Oxidal and
+LV2 effects or parallel paths around the native chain. Opening the working rig
+can briefly interrupt audio while the engine changes.
+
+Save a named copy to add your sound to Mine. Discard to return to the saved
+TONE3000 preset. Changes that alter engine preparation, such as oversampling,
+follow a separate apply step.
 
 ### Tuner and automatic matching
 
@@ -47,7 +61,7 @@ Run `pnpm native:check` on a supported build host. The suite exercises preset
 load and save, model playback, live edits and recovery using the native worker.
 Physical interface and real-time checks are separate.
 
-## Dependency and patch provenance
+## Dependency and patch sources
 
 - [Pinned source and patch manifest](../native/tone3000/sources.json)
 - [Native adapter implementation](../crates/oxidal-tone3000/src)

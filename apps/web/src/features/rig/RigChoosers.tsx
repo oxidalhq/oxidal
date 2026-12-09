@@ -1,16 +1,13 @@
 import { Button } from '@oxidal/design-system/components/button';
 import { Caption } from '@oxidal/design-system/components/text';
 
-import { AddBlockChooser } from '../../AddBlockChooser';
 import { AdjustmentDialog } from '../../AdjustmentDialog';
 import { rigAudioCommand, rigAudioState } from '../../api';
 import { ModelPicker } from '../../ModelPicker';
+import { routeAfter } from '../../rigChain';
 import { assertAuditionOwner } from '../../rigControls';
-import { lv2Effect, terminalEffect } from '../../rigDraft';
-import { routeAppend, routeInsert, routeLanes } from '../../rigRoute';
-import { addSceneEffect } from '../../sceneEdit';
+import { lv2Effect } from '../../rigDraft';
 import { SlotChooser } from '../../SlotChooser';
-import { END, PATH } from './mixedRigViewModel';
 import type { RigViewProps } from './useMixedRigSession';
 
 /**
@@ -23,142 +20,68 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
     accept,
     alive,
     current,
-    editChain,
     generation: generationRef,
     insertion,
     laneSlot,
     matching,
     picker,
-    rebuild,
+    insertBlock,
     sending: sendingRef,
     setBusy,
     setError,
     setInsertion,
     setLaneSlot,
     setPicker,
+    setCanvasChoice,
   } = rig;
   const {
     changed,
     disabled,
-    effectLanes,
+    editable,
+    sceneMixRouting,
+    fullRoute,
     modelChange,
     modelPending,
-    sceneBranches,
-    sceneLanes,
     state,
   } = vm;
+  const afterChain =
+    laneSlot && (editable || sceneMixRouting) && state.phase === 'running'
+      ? routeAfter(fullRoute, laneSlot.node)
+      : null;
   return (
     <>
-      {laneSlot && effectLanes.length > 0 && state.configured && (
+      {laneSlot && state.configured && (
         <SlotChooser
           sampleRate={state.configured.stream.input.sample_rate}
           presetName={matching?.manifest.name ?? 'this preset'}
           modified={!!changed}
-          allowEffects
-          modelsAllowed={laneSlot.node !== END && laneSlot.node !== PATH}
+          allowEffects={!!afterChain}
           placement="here"
+          afterNativeChain
+          onBranch={
+            afterChain
+              ? () => {
+                  setLaneSlot(null);
+                  setCanvasChoice({ kind: 'split', at: afterChain });
+                }
+              : undefined
+          }
           onCancel={() => setLaneSlot(null)}
           onModel={(format) => {
             setPicker({
-              opening: state,
+              opening: laneSlot.opening ?? state,
               node: laneSlot.node,
               target: laneSlot.target,
               name: 'Empty slot',
               insert: true,
               format,
+              reorder: laneSlot.reorder,
             });
             setLaneSlot(null);
           }}
           onEffect={(plugin) => {
-            const slot = laneSlot;
             setLaneSlot(null);
-            void editChain((route) => {
-              if (slot.node === PATH) {
-                const cut = slot.target.lastIndexOf(':');
-                return routeAppend(route, lv2Effect(plugin), {
-                  split: slot.target.slice(0, cut),
-                  path: Number(slot.target.slice(cut + 1)),
-                });
-              }
-              const effect =
-                slot.node === END ? terminalEffect(plugin) : lv2Effect(plugin);
-              if (slot.node === END)
-                return routeInsert(
-                  route,
-                  Number(slot.target),
-                  Infinity,
-                  effect,
-                );
-              // An empty slot inside a TONE3000 chain: the effect goes after it.
-              const lanes = routeLanes(route);
-              const lane = lanes.findIndex((l) =>
-                l.some((b) => b.id === slot.node),
-              );
-              const at = lanes[lane]!.findIndex((b) => b.id === slot.node);
-              return routeInsert(route, lane, at + 1, effect);
-            });
-          }}
-        />
-      )}
-      {laneSlot &&
-        !effectLanes.length &&
-        sceneLanes.length > 0 &&
-        state.configured && (
-          <SlotChooser
-            sampleRate={state.configured.stream.input.sample_rate}
-            presetName={matching?.manifest.name ?? 'this preset'}
-            modified={!!changed}
-            allowEffects
-            modelsAllowed={laneSlot.node !== END}
-            placement="here"
-            onCancel={() => setLaneSlot(null)}
-            onModel={(format) => {
-              setPicker({
-                opening: state,
-                node: laneSlot.node,
-                target: laneSlot.target,
-                name: 'Empty slot',
-                insert: true,
-                format,
-              });
-              setLaneSlot(null);
-            }}
-            onEffect={(plugin) => {
-              const slot = laneSlot;
-              setLaneSlot(null);
-              // The effect goes at the end of this scene, after its TONE3000 chain.
-              const branch =
-                slot.node === END
-                  ? sceneBranches[Number(slot.target)]?.id
-                  : slot.node;
-              if (!branch) return;
-              void rebuild(({ opened, live, name }) =>
-                addSceneEffect(
-                  opened,
-                  branch,
-                  slot.node === END
-                    ? terminalEffect(plugin)
-                    : lv2Effect(plugin),
-                  live,
-                  name,
-                ),
-              );
-            }}
-          />
-        )}
-      {laneSlot && !effectLanes.length && !sceneLanes.length && (
-        <AddBlockChooser
-          onCancel={() => setLaneSlot(null)}
-          onChoose={(format) => {
-            setPicker({
-              opening: state,
-              node: laneSlot.node,
-              target: laneSlot.target,
-              name: 'Empty slot',
-              insert: true,
-              format,
-            });
-            setLaneSlot(null);
+            if (afterChain) void insertBlock(afterChain, lv2Effect(plugin));
           }}
         />
       )}
@@ -261,7 +184,7 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
             sendingRef.current = true;
             setBusy(true);
             try {
-              const current = await rigAudioState();
+              let current = await rigAudioState();
               if (
                 current.control?.session !== picker.opening.control?.session ||
                 !current.control ||
@@ -277,7 +200,35 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
                 picker.request,
                 current.control.model_change?.progress,
               );
+              if (picker.reorder) {
+                const control = current.control;
+                sendingRef.current = false;
+                const moved = await rig.command({
+                  kind: 'authoring',
+                  command: {
+                    session: control.session,
+                    expected_revision: control.revision,
+                    node: picker.node,
+                    action: {
+                      kind: 'edit',
+                      edit: { kind: 'reorder', ...picker.reorder },
+                    },
+                  },
+                });
+                if (!moved || !rig.current.current?.control)
+                  throw new Error('Could not move the available position.');
+                current = rig.current.current;
+                sendingRef.current = true;
+                setBusy(true);
+                if (alive.current)
+                  setPicker({
+                    ...picker,
+                    opening: current,
+                    reorder: undefined,
+                  });
+              }
               const control = current.control;
+              if (!control) throw new Error('The playing preset changed.');
               const next = await rigAudioCommand(current, {
                 kind: 'model',
                 command: {
@@ -294,7 +245,9 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
               if (alive.current) {
                 setPicker({
                   ...picker,
+                  opening: current,
                   request: next.control?.model_change?.progress.request,
+                  reorder: undefined,
                 });
                 setError('');
               }

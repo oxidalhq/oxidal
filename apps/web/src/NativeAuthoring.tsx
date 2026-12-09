@@ -14,6 +14,10 @@ import {
   SelectValue,
 } from '@oxidal/design-system/components/select';
 import { Caption } from '@oxidal/design-system/components/text';
+import {
+  BlockOutputLevels,
+  IrStereo,
+} from '@oxidal/design-system/widgets/ir-facts';
 
 import { AdjustmentDialog } from './AdjustmentDialog';
 import { type AudioAction, type AudioState, tone3000Tone } from './api';
@@ -152,6 +156,18 @@ export function NativeAuthoring({
   }
   return (
     <>
+      {selectedBlock && laneBlocks[position]?.ir_image && (
+        <IrStereo
+          image={laneBlocks[position]!.ir_image!}
+          disabled={editingDisabled || busy}
+          onChange={(enabled) =>
+            void author({
+              kind: 'edit',
+              edit: { kind: 'ir_stereo', block_id: selectedBlock, enabled },
+            })
+          }
+        />
+      )}
       {variants.length > 1 && (
         <div
           className="grid grid-cols-[var(--touch-target)_minmax(0,1fr)_var(--touch-target)] items-end gap-2 [&>button]:min-h-touch [&>button]:px-0"
@@ -281,6 +297,11 @@ export function NativeAuthoring({
               ? 'Stop analysis'
               : 'Analyze selected block'}
           </Button>
+          {status.tools?.spectrum &&
+            status.tools.spectrum.block_id === selectedBlock &&
+            status.tools.spectrum.output_db && (
+              <BlockOutputLevels levels={status.tools.spectrum.output_db} />
+            )}
           {status.tools?.spectrum?.block_id === selectedBlock && (
             <div className="space-y-1 py-2">
               <svg

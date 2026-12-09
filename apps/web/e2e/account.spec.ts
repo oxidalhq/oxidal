@@ -2,13 +2,13 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 import type { AccountState } from '../src/api';
-import { selectSettingsSection, setDisplayMode } from './display';
+import { goTo, selectSettingsSection, setDisplayMode } from './display';
 
 test('TONE3000 account rejects secret keys before any sign-in request', async ({
   page,
 }) => {
   await page.goto('/#rig');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await goTo(page, 'Settings');
   await selectSettingsSection(page, 'Accounts');
   const panel = page.getByRole('region', { name: 'TONE3000 account' });
   await expect(panel.getByRole('status')).toHaveText('Not connected');
@@ -39,6 +39,9 @@ test('TONE3000 account offers code sign-in and preserves it through rotation', a
     error: null,
   };
   let authorized = false;
+  await page.route('**/api/v1/tone3000/profile', (route) =>
+    route.fulfill({ json: { username: 'fixture.player' } }),
+  );
   await page.route('**/api/v1/account/tone3000', async (route) => {
     if (route.request().method() === 'POST') {
       const body = route.request().postDataJSON() as {
@@ -79,7 +82,7 @@ test('TONE3000 account offers code sign-in and preserves it through rotation', a
   });
   await page.goto('/#rig');
   if (info.project.name === 'boox-air3c') await setDisplayMode(page, 'epaper');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await goTo(page, 'Settings');
   await selectSettingsSection(page, 'Accounts');
   const panel = page.getByRole('region', { name: 'TONE3000 account' });
   await panel.getByLabel('Publishable API key').fill('fixture-publishable');
@@ -120,6 +123,9 @@ test('TONE3000 account offers code sign-in and preserves it through rotation', a
   authorized = true;
   await expect(panel.getByRole('status')).toHaveText('Account connected');
   await expect(panel.getByLabel('Sign-in code')).toHaveCount(0);
+  await expect(
+    panel.getByRole('link', { name: 'Profile & Tones' }),
+  ).toHaveAttribute('href', 'https://www.tone3000.com/fixture.player');
   await panel.getByRole('button', { name: 'Sign out' }).click();
   await expect(panel.getByRole('status')).toHaveText('Not connected');
 });

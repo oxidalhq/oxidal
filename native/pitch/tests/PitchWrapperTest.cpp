@@ -66,6 +66,7 @@ struct Fixture {
     int channels;
     std::array<float, InputL> controls{0, 0, 1, 20000, 1};
     float latency = -1;
+    float mix = 1;
     std::array<std::vector<float>, 2> input, output;
     explicit Fixture(double rate = 48000, int channels = 1, int32_t block = 0) : descriptor(lv2_descriptor(channels == 2)), rate(rate), channels(channels) {
         LV2_URID_Map map{nullptr, mapUri};
@@ -75,6 +76,7 @@ struct Fixture {
         instance = descriptor->instantiate(descriptor, rate, nullptr, block ? features : nullptr);
         check(instance != nullptr, "Instantiation failed");
         for (uint32_t port = 0; port < 5; ++port) descriptor->connect_port(instance, port, &controls[port]);
+        descriptor->connect_port(instance, channels == 1 ? InputR : Mix, &mix);
         descriptor->connect_port(instance, Latency, &latency);
         descriptor->connect_port(instance, InputMode, &controls[InputMode]);
         descriptor->activate(instance);
@@ -102,10 +104,11 @@ struct Fixture {
     }
 };
 
-ReferencePitchShift::Params nativeParams(const std::array<float, InputL>& controls) {
+ReferencePitchShift::Params nativeParams(const std::array<float, InputL>& controls, float mix = 1) {
     ReferencePitchShift::Params params;
     params.semitones = controls[Step] >= .5f ? std::round(controls[Semitones]) : controls[Semitones];
     params.tonalityHz = controls[Tonality] >= 20000 ? 0 : controls[Tonality];
+    params.mix = mix;
     params.window = ReferencePitchShift::windowFromIndex(int(std::lround(controls[Window])));
     return params;
 }
@@ -129,8 +132,9 @@ void upstreamSequence(double rate, int channels, int32_t capacity) {
         actual.controls = {stage == 0 || stage >= 10 ? 0.f : 1.f,
             std::array<float, 12>{0,-24,-12.4f,-3.25f,0,4.4f,12,24,7.3f,-5.2f,0,0}[stage],
             stage % 2 ? 1.f : 0.f, stage % 3 == 0 ? 20000.f : stage % 3 == 1 ? 1000.f : 7300.f, float(stage % 4)};
+        actual.mix = stage % 3 * 0.5f;
         reference.setEnabled(actual.controls[Enabled] >= .5f);
-        if (reference.isRunning()) reference.setParams(nativeParams(actual.controls));
+        if (reference.isRunning()) reference.setParams(nativeParams(actual.controls, actual.mix));
         for (int block = 0; block < 35; ++block) {
             const uint32_t count = block % 4 == 0 ? 16 : block % 4 == 1 ? 64 : block % 4 == 2 ? 257 : 1031;
             actual.audio(count, position);

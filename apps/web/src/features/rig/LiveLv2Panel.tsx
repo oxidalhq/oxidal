@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
+import { Slider } from '@oxidal/design-system/components/slider';
+import { controlLabel } from '@oxidal/design-system/lib/plugin';
 import { PluginPanel } from '@oxidal/design-system/patterns/plugin-panel';
 
 import { installedLv2, type Lv2Plugin, type RigControl } from '../../api';
@@ -10,7 +12,6 @@ import {
   quickEffectLayout,
 } from '../../lv2PluginPanel';
 import { MomentMemoryNotice } from '../../MomentMemoryNotice';
-import { PluginSourceDetails } from '../../PluginSourceDetails';
 import { NamedSettings } from '../library/NamedSettings';
 import { supportsNamedSettings } from '../library/namedSettingValues';
 import { rigBusy } from './mixedRigViewModel';
@@ -18,8 +19,18 @@ import { QuickLv2Panel } from './QuickLv2Panel';
 import type { RigViewProps } from './useMixedRigSession';
 
 /** Live controls addressed by worker node and symbol. @see docs/lv2.md */
-export function LiveLv2Panel({ rig, vm }: RigViewProps) {
-  const { connected, command, open, setControlsTogether } = rig;
+export function LiveLv2Panel({
+  rig,
+  vm,
+  onRange,
+  shown,
+  hideVisual = false,
+}: RigViewProps & {
+  onRange: (control: RigControl | undefined, value: number) => void;
+  shown: (control: RigControl) => number;
+  hideVisual?: boolean;
+}) {
+  const { connected, command, setControlsTogether } = rig;
   const [expanded, setExpanded] = useState<string>();
   const { state, selected, selectedPluginUri, selectedView, visibleControls } =
     vm;
@@ -81,13 +92,6 @@ export function LiveLv2Panel({ rig, vm }: RigViewProps) {
   const onControl = (symbol: string, value: number) =>
     setControl(live.get(symbol), value);
   const onToggle = (on: boolean) => setControl(bypass, on ? 0 : 1);
-  const onAdjust = (symbol: string) => {
-    const control = live.get(symbol);
-    if (control && !disabled) {
-      const name = controls.find((item) => item.symbol === symbol)?.name;
-      open(name ? { ...control, label: name } : control);
-    }
-  };
   if (quick && bypass && canQuickEdit && expanded !== panelKey)
     return (
       <QuickLv2Panel
@@ -99,7 +103,6 @@ export function LiveLv2Panel({ rig, vm }: RigViewProps) {
         bypass={bypass}
         disabled={disabled}
         onControl={onControl}
-        onAdjust={onAdjust}
         onToggle={onToggle}
         onGesture={(values) => {
           if (disabled) return;
@@ -118,6 +121,7 @@ export function LiveLv2Panel({ rig, vm }: RigViewProps) {
             });
         }}
         onAll={() => setExpanded(panelKey)}
+        hideVisual={hideVisual}
       />
     );
   return (
@@ -156,12 +160,29 @@ export function LiveLv2Panel({ rig, vm }: RigViewProps) {
               }
             : undefined
         }
-        onAdjust={onAdjust}
+        renderRange={(control) => {
+          const target = live.get(control.symbol);
+          const value = target ? shown(target) : control.value;
+          return (
+            <Slider
+              label={controlLabel(control)}
+              value={[value]}
+              min={control.min}
+              max={control.max}
+              step={control.integer ? 1 : (control.max - control.min) / 1000}
+              readout={`${Number(value.toPrecision(5))}${control.unit ? ` ${control.unit}` : ''}`}
+              disabled={vm.controlsHeld || !target}
+              onValueChange={([next]) => {
+                if (next !== undefined) onRange(target, next);
+              }}
+            />
+          );
+        }}
         disabled={disabled}
       />
       {plugin && state.control && supportsNamedSettings(plugin.uri) && (
         <NamedSettings
-          key={panelKey}
+          key={`settings:${panelKey}`}
           live
           block={{
             name: selectedView.label,
@@ -196,7 +217,6 @@ export function LiveLv2Panel({ rig, vm }: RigViewProps) {
           }}
         />
       )}
-      {plugin && <PluginSourceDetails key={plugin.uri} plugin={plugin} />}
       <MomentMemoryNotice uri={selectedPluginUri} />
     </>
   );

@@ -12,6 +12,8 @@ import { type CardHandlers, cardLine, primaryFor } from './cardActions';
 import {
   type CardState,
   engineLabel,
+  loadAdvisory,
+  loadAdvisoryLine,
   roleLabel,
   type SoundItem,
 } from './oxidalSounds.model';
@@ -27,20 +29,10 @@ const chip = (
       return 'Sign-in needed';
     case 'pack':
       return `${state.packs.length} ${state.packs.length === 1 ? 'pack' : 'packs'} needed`;
-    case 'heavy':
-      return state.fitsAt
-        ? `⚠ Needs ${state.fitsAt}-frame buffer`
-        : '⚠ Too heavy';
     case 'unavailable':
       return 'Update needed';
   }
 };
-
-function heavyReason(state: Extract<CardState, { kind: 'heavy' }>) {
-  return state.fitsAt
-    ? `Fits at a ${state.fitsAt}-frame buffer, which adds delay. Play is not offered at the current buffer.`
-    : 'Too heavy for this unit at any buffer it offers.';
-}
 
 /** @see docs/factory-collection.md */
 export function SoundCard({
@@ -59,7 +51,8 @@ export function SoundCard({
   active: boolean;
 }) {
   const primary = primaryFor(item, state, unit, handlers);
-  const reason = state.kind === 'heavy' ? heavyReason(state) : primary?.reason;
+  const advisory = loadAdvisory(item, unit.facts);
+  const reason = primary?.reason;
   const blocks: OxidalSound['blocks'] = item.recipe
     ? recipeEffects(item.recipe).map((block) => {
         if ('native' in block)
@@ -118,6 +111,9 @@ export function SoundCard({
               <span>{cardLine(item, state, unit)}</span>
             )}
             {reason && <span>{reason}</span>}
+            {advisory && (
+              <span role="status">{loadAdvisoryLine(advisory)}</span>
+            )}
             {unit.failures[item.key] && (
               <p role="alert">{unit.failures[item.key]}</p>
             )}

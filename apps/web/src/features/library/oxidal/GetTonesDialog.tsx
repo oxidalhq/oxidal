@@ -13,10 +13,17 @@ import {
 import { Caption } from '@oxidal/design-system/components/text';
 
 import { AdjustmentDialog } from '../../../AdjustmentDialog';
-import { downloadVoice, tone3000Models, tone3000Tone } from '../../../api';
+import {
+  downloadVoice,
+  type ModelDownloadProgress,
+  modelDownloadProgress,
+  tone3000Models,
+  tone3000Tone,
+  toneImage,
+} from '../../../api';
 import { type FactoryRole, factoryRoles } from '../../../factoryRecipes';
 import { factoryVoices, isFactoryVoice } from '../../../factoryVoices';
-import type { RigNativeSource } from '../../../generated/contract';
+import type { Model, RigNativeSource } from '../../../generated/contract';
 import {
   DeviceError,
   errorDetails,
@@ -41,6 +48,7 @@ type Info =
       size: string;
       model: number;
       modelName: string;
+      image: boolean;
     }
   | { state: 'removed' }
   | { state: 'error'; message: string; detail: string };
@@ -69,7 +77,7 @@ async function describeTone(
   try {
     const tone = await tone3000Tone(capture.tone, signal);
     let found: { id: number; name: string; size?: string | null } | undefined;
-    for (let page = 1; page <= 5 && !found; page++) {
+    for (let page = 1; page <= 100 && !found; page++) {
       const models = await tone3000Models(capture.tone, page, signal, format);
       found =
         capture.model === undefined
@@ -86,6 +94,7 @@ async function describeTone(
       size: found.size ?? '',
       model: found.id,
       modelName: found.name,
+      image: !!tone.images?.length,
     };
   } catch (cause) {
     if (removedError(cause)) return { state: 'removed' };
@@ -103,8 +112,10 @@ const formatOf = (role: FactoryRole): 'nam' | 'ir' =>
 type Phase =
   | { name: 'pick' }
   | { name: 'build' }
-  | { name: 'done'; revision: string }
+  | { name: 'done'; revision: string; error?: string }
+  | { name: 'starting'; revision: string }
   | { name: 'fail'; message: string }
+  | { name: 'models'; role: FactoryRole; tone: number }
   | { name: 'alt'; role: FactoryRole };
 
 /** Where one tone's download stands in this dialog. */
@@ -140,6 +151,7 @@ export function GetTonesDialog({
   const [rows, setRows] = useState<Partial<Record<FactoryRole, Row>>>({});
   const [phase, setPhase] = useState<Phase>({ name: 'pick' });
   const [attempt, setAttempt] = useState(0);
+  const [download, setDownload] = useState<ModelDownloadProgress | null>(null);
   const chosen = useRef<Partial<Record<FactoryRole, RigNativeSource>>>({});
   const closed = useRef(false);
   const total = new Set(item.recipe ? factoryRoles(item.recipe) : []).size;
@@ -233,6 +245,34 @@ export function GetTonesDialog({
     );
   };
 
+  const activeTone = named.find((tone) => rows[tone.role]?.state === 'working');
+  const activeModel = activeTone ? modelOf(activeTone) : undefined;
+  useEffect(() => {
+    if (!activeTone || activeModel === undefined) {
+      setDownload(null);
+      return;
+    }
+    const controller = new AbortController();
+    const poll = () => {
+      void modelDownloadProgress(controller.signal).then(
+        (next) => {
+          if (
+            next?.tone_id === activeTone.tone &&
+            next.model_id === activeModel
+          )
+            setDownload(next);
+        },
+        () => {},
+      );
+    };
+    poll();
+    const timer = window.setInterval(poll, 250);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [activeModel, activeTone]);
+
   /** Fetch one tone and turn it into a capture. Resolves to whether it worked. */
   async function addOne(tone: MissingTone): Promise<boolean> {
     const capture = captureOf(tone);
@@ -276,11 +316,8 @@ export function GetTonesDialog({
     setPhase({ name: 'build' });
     try {
       const revision = await unit.build(item, [], chosen.current);
-      if (revision) {
-        setPhase({ name: 'done', revision });
-        // Other sounds that share these tones are complete now as well.
-        void unit.finishReady();
-      } else onClose();
+      if (revision) setPhase({ name: 'done', revision });
+      else onClose();
     } catch (cause) {
       setPhase({
         name: 'fail',
@@ -322,7 +359,8 @@ export function GetTonesDialog({
     <AdjustmentDialog
       title={title}
       onCancel={() => {
-        if (!working && phase.name !== 'build') onClose();
+        if (!working && phase.name !== 'build' && phase.name !== 'starting')
+          onClose();
       }}
     >
       <div className="oxidal-tones grid min-w-0 items-start gap-3 [&>button]:max-w-full [&>button]:justify-self-start">
@@ -348,10 +386,28 @@ export function GetTonesDialog({
                   >
                     {capture ? (
                       <>
+                        {info?.state === 'ok' && info.image && (
+                          <img
+                            src={toneImage(capture.tone)}
+                            alt=""
+                            className="size-16 shrink-0 rounded-md border border-border object-cover"
+                          />
+                        )}
                         <div className="grid min-w-0 gap-0.5">
                           <Caption as="span">
                             For: {roleLabel(tone.role)}
                           </Caption>
+                          {capture.model === undefined && (
+                            <Caption>
+                              {kept !== undefined
+                                ? 'A downloaded model was selected.'
+                                : 'The first available model was selected.'}{' '}
+                              Choose a model to match the intended sound.
+                            </Caption>
+                          )}
+                          {row?.state === 'working' && (
+                            <ToneDownloadProgress progress={download} />
+                          )}
                           <span>
                             <ToneLink
                               tone={capture.tone}
@@ -415,6 +471,21 @@ export function GetTonesDialog({
                               </details>
                             )}
                         </div>
+                        {row?.state !== 'done' && (
+                          <Button
+                            variant="ghost"
+                            disabled={working}
+                            onClick={() =>
+                              setPhase({
+                                name: 'models',
+                                role: tone.role,
+                                tone: capture.tone,
+                              })
+                            }
+                          >
+                            Choose model…
+                          </Button>
+                        )}
                         {row?.state !== 'done' &&
                           (removed ||
                           (row?.state === 'failed' && row.removed) ? (
@@ -537,20 +608,28 @@ export function GetTonesDialog({
               <strong>Ready.</strong> All tones are on this unit and the preset
               is ready.
             </p>
+            {phase.error && <p role="alert">{phase.error}</p>}
             <DialogFooter>
               <Button variant="outline" onClick={onClose}>
                 Close
               </Button>
               <Button
-                onClick={() => {
-                  void unit.play(item, phase.revision);
-                  onClose();
+                disabled={unit.busy || !unit.connected}
+                onClick={async () => {
+                  setPhase({ name: 'starting', revision: phase.revision });
+                  const error = await unit.play(item, phase.revision);
+                  if (closed.current) return;
+                  if (error) setPhase({ ...phase, error });
+                  else onClose();
                 }}
               >
-                Play
+                {phase.error ? 'Retry Play' : 'Play'}
               </Button>
             </DialogFooter>
           </>
+        )}
+        {phase.name === 'starting' && (
+          <p role="status">Starting {item.name}…</p>
         )}
         {phase.name === 'fail' && (
           <>
@@ -567,6 +646,20 @@ export function GetTonesDialog({
               <Button onClick={() => void finish()}>Try again</Button>
             </DialogFooter>
           </>
+        )}
+        {phase.name === 'models' && (
+          <ToneModelChoices
+            tone={phase.tone}
+            format={formatOf(phase.role)}
+            onBack={() => setPhase({ name: 'pick' })}
+            onChoose={(model) => {
+              setOverrides((previous) => ({
+                ...previous,
+                [phase.role]: { tone: phase.tone, model },
+              }));
+              setPhase({ name: 'pick' });
+            }}
+          />
         )}
         {phase.name === 'alt' && (
           <>
@@ -647,5 +740,129 @@ export function GetTonesDialog({
         )}
       </div>
     </AdjustmentDialog>
+  );
+}
+
+function ToneModelChoices({
+  tone,
+  format,
+  onBack,
+  onChoose,
+}: {
+  tone: number;
+  format: 'nam' | 'ir';
+  onBack: () => void;
+  onChoose: (model: number) => void;
+}) {
+  const [page, setPage] = useState(1);
+  const [result, setResult] = useState<{
+    page: number;
+    models: Model[];
+    total: number;
+  }>();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    void tone3000Models(tone, page, controller.signal, format).then(
+      (data) => {
+        if (!controller.signal.aborted) {
+          setResult({
+            page,
+            models: data.data,
+            total: data.total_pages ?? page,
+          });
+          setError('');
+        }
+      },
+      (cause) => {
+        if (!controller.signal.aborted)
+          setError(friendlyError(cause, 'read models'));
+      },
+    );
+    return () => controller.abort();
+  }, [tone, page, format]);
+  return (
+    <div className="grid gap-3">
+      <Caption>
+        Choose the capture that matches the sound. Model names come from
+        TONE3000.
+      </Caption>
+      {error && <p role="alert">{error}</p>}
+      {result?.page !== page && !error && <p role="status">Reading models…</p>}
+      <ul className="grid max-h-80 list-none gap-1 overflow-y-auto p-0">
+        {result?.page === page &&
+          result.models.map((model) => (
+            <li key={model.id}>
+              <Button
+                variant="ghost"
+                className="h-auto min-h-touch w-full justify-start whitespace-normal"
+                onClick={() => onChoose(model.id)}
+              >
+                {model.name}
+              </Button>
+            </li>
+          ))}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={onBack}>
+          Back
+        </Button>
+        <Button
+          variant="outline"
+          disabled={page <= 1}
+          onClick={() => setPage(page - 1)}
+        >
+          Previous page
+        </Button>
+        <Button
+          variant="outline"
+          disabled={!result || result.page !== page || page >= result.total}
+          onClick={() => setPage(page + 1)}
+        >
+          Next page
+        </Button>
+        <Caption>Page {page}</Caption>
+      </div>
+    </div>
+  );
+}
+
+function bytes(value: number) {
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KiB`;
+  return `${(value / 1024 / 1024).toFixed(1)} MiB`;
+}
+
+function ToneDownloadProgress({
+  progress,
+}: {
+  progress: ModelDownloadProgress | null;
+}) {
+  const total = progress?.total_bytes;
+  const exact =
+    progress?.phase === 'downloading' &&
+    total !== null &&
+    total !== undefined &&
+    total > 0;
+  const percent = exact
+    ? Math.min(100, Math.round((progress.downloaded_bytes / total) * 100))
+    : null;
+  const label =
+    progress?.phase === 'saving'
+      ? 'Saving capture…'
+      : percent !== null && progress && total
+        ? `${percent}% · ${bytes(progress.downloaded_bytes)} of ${bytes(total)}`
+        : 'Starting download…';
+  return (
+    <span className="grid gap-1" role="status">
+      <progress
+        aria-label="Tone download progress"
+        className="h-1.5 w-full accent-brand"
+        {...(exact && progress?.total_bytes
+          ? { max: progress.total_bytes, value: progress.downloaded_bytes }
+          : {})}
+      />
+      <Caption as="span">{label}</Caption>
+    </span>
   );
 }

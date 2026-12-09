@@ -142,6 +142,9 @@ pub enum PlayerCommand {
     Play,
     Pause,
     Stop,
+    /// Stop playback and unload the cued track. The backing file stays in the
+    /// Library and can be cued again later.
+    Clear,
     SkipBy {
         seconds: i32,
     },
@@ -746,7 +749,7 @@ pub(crate) async fn apply(
     }
     inner.recent.push_back((request.request_id, result.clone()));
     drop(inner);
-    if result.is_ok() && matches!(request.command, PlayerCommand::Stop) {
+    if result.is_ok() && matches!(request.command, PlayerCommand::Stop | PlayerCommand::Clear) {
         shared.tempo.backing_stopped(shared).await;
     }
     result
@@ -893,6 +896,28 @@ async fn run(
             inner.frame = 0;
             inner.lease = None;
             inner.lost = None;
+        }
+        PlayerCommand::Clear => {
+            if inner.state == PlayerState::Playing {
+                let command = inner.stop_command();
+                send(shared, command).await?;
+            }
+            inner.state = PlayerState::Empty;
+            inner.track = None;
+            inner.frame = 0;
+            inner.range = None;
+            inner.click = None;
+            inner.last_click = None;
+            inner.speed = None;
+            inner.stems = None;
+            inner.muted_part = None;
+            inner.reason = None;
+            inner.notice = None;
+            inner.underruns = 0;
+            inner.lease = None;
+            inner.lost = None;
+            inner.paused_sync = false;
+            persist = true;
         }
         PlayerCommand::SkipBy { seconds } => {
             let Some(track) = &inner.track else {

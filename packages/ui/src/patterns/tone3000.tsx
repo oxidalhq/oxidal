@@ -1,10 +1,8 @@
 import { CheckCircle, Warning } from '@phosphor-icons/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
-import { Card, CardHeader, CardTitle } from '../components/ui/card';
-import { CollapsibleSection } from '../components/ui/collapsible';
 import {
   Dialog,
   DialogBody,
@@ -12,10 +10,12 @@ import {
   DialogFooter,
   DialogHeader,
 } from '../components/ui/dialog';
+import { FormField } from '../components/ui/form-layout';
 import { List, ListRow } from '../components/ui/list-row';
 import { Progress } from '../components/ui/states';
 import { Caption } from '../components/ui/text';
 import { PoweredByTone3000 } from './credits';
+import { SettingDisclosure } from './settings-page';
 
 export type Tone3000AccountState =
   | 'none'
@@ -41,13 +41,16 @@ export function Tone3000Account({
   onReset,
   status,
   error,
-  setup,
+  savedClientId,
   returnAction,
   footer,
   verificationUrl,
   expiresAt,
   disabled = false,
-  signInDisabled = false,
+
+  ios = typeof navigator !== 'undefined' &&
+    (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)),
   headingId,
 }: {
   state: Tone3000AccountState;
@@ -55,25 +58,39 @@ export function Tone3000Account({
   code?: string;
   /** The signed-in TONE3000 user name. */
   user?: string;
-  onSignIn: () => void;
+  onSignIn: (clientId: string) => void;
   onSignOut: () => void;
   onCancel?: () => void;
   onReset?: () => void;
   status?: string;
   error?: string;
-  setup?: ReactNode;
+  savedClientId?: string | null;
   returnAction?: ReactNode;
   footer?: ReactNode;
   verificationUrl?: string;
   expiresAt?: number;
   disabled?: boolean;
-  signInDisabled?: boolean;
+
+  ios?: boolean;
   headingId?: string;
 }) {
+  const [key, setKey] = useState<string | null>(null);
+  const clientId =
+    key ?? savedClientId ?? 't3k_pub_Ej7NYu-huVjA5TwLPTb_7xTblnD4ghQG';
+  const validKey =
+    /^[a-zA-Z0-9_.-]{1,256}$/.test(clientId) && !clientId.startsWith('t3k_cs_');
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle id={headingId}>TONE3000 account</CardTitle>
+    <div
+      data-slot="setting-group"
+      className="grid gap-3 border-b border-border pb-4"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h3
+          id={headingId}
+          className="m-0 flex min-h-control items-center small-caps text-sm font-medium text-muted-foreground"
+        >
+          TONE3000 account
+        </h3>
         <Badge size="sm" role="status">
           {status ??
             {
@@ -86,7 +103,7 @@ export function Tone3000Account({
               error: 'Connection needs attention',
             }[state]}
         </Badge>
-      </CardHeader>
+      </header>
       {error && (
         <p role="alert" className="text-sm">
           {error}
@@ -97,11 +114,34 @@ export function Tone3000Account({
           <Caption>
             Sign in to get tones from TONE3000 straight onto this device.
           </Caption>
-          {setup}
+
+          <FormField>
+            Publishable API key
+            <input
+              type="text"
+              value={clientId}
+              maxLength={256}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              onChange={(e) => setKey(e.target.value.trim())}
+            />
+          </FormField>
+          <Caption>
+            The community key is supplied. You can use your own publishable key
+            from TONE3000 API settings.
+          </Caption>
+          {clientId.startsWith('t3k_cs_') && (
+            <p role="alert">
+              This is a secret key. Use the publishable key instead.
+            </p>
+          )}
+
           <Button
+            size="sm"
             className="justify-self-start"
-            disabled={disabled || signInDisabled}
-            onClick={onSignIn}
+            disabled={disabled || !validKey}
+            onClick={() => onSignIn(clientId)}
           >
             Sign in to TONE3000
           </Button>
@@ -172,6 +212,26 @@ export function Tone3000Account({
                 : 'Signed in on this device'}
           </span>
           <div className="flex flex-wrap gap-2">
+            {state === 'connected' && user && !['.', '..'].includes(user) && (
+              <a
+                className="inline-flex min-h-touch items-center underline"
+                href={`https://www.tone3000.com/${encodeURIComponent(user)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Profile &amp; Tones
+              </a>
+            )}
+            {state === 'connected' && ios && (
+              <a
+                className="inline-flex min-h-touch items-center underline"
+                href="https://www.tone3000.com/settings/delete-account"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Delete TONE3000 account
+              </a>
+            )}
             {returnAction}
             <Button
               size="sm"
@@ -186,7 +246,7 @@ export function Tone3000Account({
       )}
       {footer}
       <PoweredByTone3000 className="[&_a]:min-h-touch" />
-    </Card>
+    </div>
   );
 }
 
@@ -281,9 +341,9 @@ export function GetTones({
                   {t.name} did not download: {t.error?.message}
                 </span>
                 {t.error?.details && (
-                  <CollapsibleSection title="Details">
+                  <SettingDisclosure label="Details">
                     <code className="text-xs">{t.error.details}</code>
-                  </CollapsibleSection>
+                  </SettingDisclosure>
                 )}
               </div>
             ))}

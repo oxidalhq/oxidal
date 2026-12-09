@@ -13,6 +13,7 @@ import {
   readScenes,
   rigStompGroups,
   sealScenes,
+  writeScenes,
   writeStompGroups,
 } from './sceneFormat';
 
@@ -760,6 +761,324 @@ export function routeDuplicate(route: Route, id: string): Route {
 /* ---------- Presets with scene lanes. ---------- */
 
 type Manifest = RigDocument['manifest'];
+type Graph = NonNullable<Manifest['oxidal']>['graph'];
+
+/**
+ * Factory scenes keep separate input sends and output levels in the graph.
+ * Their route can be drawn and inserted into, but rebuilding it from the
+ * visible blocks would remove the gain nodes the scenes address.
+ * @see docs/mixed-engine.md#changes-since-saved
+ */
+export function sceneMixRoute(manifest: Manifest): IdStep[] | null {
+  const graph = manifest.oxidal?.graph;
+  if (
+    !graph?.nodes.some(
+      (node) => node.kind === 'gain' && /^scene-level-[01]$/.test(node.id),
+    )
+  )
+    return null;
+  return chainRoute(graph, true);
+}
+
+function insertionEdges(graph: Graph, route: IdStep[], at: RouteAt) {
+  const split = (steps: IdStep[]): Exclude<IdStep, string> | undefined => {
+    for (const step of steps) {
+      if (typeof step === 'string') continue;
+      if (step.split === at.split) return step;
+      for (const branch of step.branches) {
+        const found = split(branch);
+        if (found) return found;
+      }
+    }
+  };
+  const owner = at.split === null ? undefined : split(route);
+  const steps = at.split === null ? route : owner?.branches[at.path];
+  if (!steps || at.index < 0 || at.index > steps.length) return null;
+  const next = steps[at.index];
+  const pair = (base: string, port: number) =>
+    (base === 'scene-input' || base === 'scene-return'
+      ? [`${base}-0`, `${base}-1`]
+      : [`${base}-left`, `${base}-right`]
+    ).map((node) => ({ node, port }));
+  let targets;
+  if (typeof next === 'string') {
+    const node = graph.nodes.some((n) => n.id === `${next}-mono`)
+      ? `${next}-mono`
+      : next;
+    targets = [
+      { node, port: 0 },
+      { node, port: 1 },
+    ];
+  } else if (next) {
+    targets = pair(next.split, 0);
+  } else if (owner) {
+    targets = pair(owner.merge, at.path);
+  } else {
+    const output = graph.nodes.find((node) => node.kind === 'output');
+    if (!output) return null;
+    targets = [0, 1].map((port) => {
+      const from = graph.edges.find(
+        (edge) => edge.to.node === output.id && edge.to.port === port,
+      )?.from;
+      return from?.node === `scene-level-${port}`
+        ? { node: from.node, port: 0 }
+        : { node: output.id, port };
+    });
+  }
+  const [left, right] = targets.map((target) =>
+    graph.edges.find(
+      (edge) => edge.to.node === target.node && edge.to.port === target.port,
+    ),
+  );
+  return left && right && left !== right ? ([left, right] as const) : null;
+}
+
+/** Insert at a stereo connection without replacing any existing processor,
+ * routing node, resource or scene setting.
+ * @see docs/presets/format.md
+ */
+export function insertInSceneMixRoute(
+  document: RigDocument,
+  at: RouteAt,
+  effect: DraftEffect,
+  parallel: boolean,
+  live: Record<string, Record<string, number>>,
+  name: string,
+  profile: string,
+  soundingScene?: string | null,
+): RigPublish {
+  const manifest = structuredClone(document.manifest);
+  const route = sceneMixRoute(manifest);
+  const host = manifest.oxidal;
+  const edges = route && host && insertionEdges(host.graph, route, at);
+  if (!host || !edges) throw new Error('This connection cannot take a block.');
+  const [left, right] = edges;
+  const used = new Set(host.graph.nodes.map((node) => node.id));
+  if (
+    [effect.id, `${effect.id}-mono`, `${effect.id}-stereo`].some((id) =>
+      used.has(id),
+    )
+  )
+    throw new Error('A block already uses this ID.');
+  manifest.name = name;
+  const authoring = (manifest.extensions['urn:oxidal:authoring'] ??= {});
+  authoring.labels ??= {};
+  const scenes = readScenes<{ scenes?: { id: string }[] }>(manifest);
+  if (
+    soundingScene &&
+    scenes?.scenes?.some((scene) => scene.id === soundingScene)
+  )
+    writeScenes(manifest, { ...scenes, initial_scene: soundingScene });
+  for (const instance of host.lv2)
+    if (live[instance.id]) Object.assign(instance.controls, live[instance.id]);
+  host.graph.edges = host.graph.edges.filter(
+    (edge) => edge !== left && edge !== right,
+  );
+  const rig = rigBuilder(manifest.id, name, profile, false, manifest);
+  const end = placer(rig, used)(
+    parallel ? [newSplit([[effect], []])] : [effect],
+    [left.from, right.from],
+  );
+  host.graph.edges.push(
+    { from: end[0], to: left.to },
+    { from: end[1], to: right.to },
+  );
+  return {
+    manifest_json: JSON.stringify(manifest),
+    resources: {
+      ...Object.fromEntries(
+        document.manifest.resources.map(({ id }) => [
+          id,
+          {
+            kind: 'bundle' as const,
+            revision: document.revision,
+            resource: id,
+          },
+        ]),
+      ),
+      ...rig.sources,
+    },
+  };
+}
+/** Find the two sides of a removable processor, including its mono adapters. */
+function sceneMixRemoval(manifest: Manifest, id: string) {
+  const graph = manifest.oxidal?.graph;
+  const block = graph?.nodes.find((node) => node.id === id);
+  if (!graph || !block?.instance || !['lv2', 'tone3000'].includes(block.kind))
+    return null;
+  if (
+    sceneTones(manifest).includes(id) ||
+    manifest.tone3000.instances.some(
+      (instance) => instance.id === block.instance && instance.partition,
+    )
+  )
+    return null;
+
+  let input = id;
+  let output = id;
+  const removed = new Set([id]);
+  if (block.audioInputs === 1 && block.audioOutputs === 1) {
+    input = `${id}-mono`;
+    output = `${id}-stereo`;
+    const mono = graph.nodes.find((node) => node.id === input);
+    const stereo = graph.nodes.find((node) => node.id === output);
+    if (
+      mono?.kind !== 'merge' ||
+      mono.audioInputs !== 2 ||
+      mono.audioOutputs !== 1 ||
+      stereo?.kind !== 'split' ||
+      stereo.audioInputs !== 1 ||
+      stereo.audioOutputs !== 2
+    )
+      return null;
+    removed.add(input);
+    removed.add(output);
+  } else if (block.audioInputs !== 2 || block.audioOutputs !== 2) return null;
+
+  const incoming = graph.edges.filter(
+    ({ from, to }) => removed.has(to.node) && !removed.has(from.node),
+  );
+  const outgoing = graph.edges.filter(
+    ({ from, to }) => removed.has(from.node) && !removed.has(to.node),
+  );
+  const left = incoming.find(({ to }) => to.node === input && to.port === 0);
+  const right = incoming.find(({ to }) => to.node === input && to.port === 1);
+  if (
+    incoming.length !== 2 ||
+    !left ||
+    !right ||
+    outgoing.some(
+      ({ from }) => from.node !== output || ![0, 1].includes(from.port),
+    )
+  )
+    return null;
+  if (![0, 1].every((port) => outgoing.some(({ from }) => from.port === port)))
+    return null;
+  return {
+    removed,
+    instance: block.instance,
+    links: outgoing.map(({ from, to }) => ({
+      from: from.port === 0 ? left.from : right.from,
+      to,
+    })),
+  };
+}
+
+export const canRemoveSceneMixBlock = (manifest: Manifest, id: string) =>
+  !!sceneMixRemoval(manifest, id);
+
+/** Remove a processor in place. Scene sends, returns, paths and level nodes
+ * keep their original identities, including when a path becomes dry.
+ * @see docs/presets/format.md
+ */
+export function removeInSceneMixRoute(
+  document: RigDocument,
+  id: string,
+  name: string,
+): RigPublish {
+  const manifest = structuredClone(document.manifest);
+  const host = manifest.oxidal;
+  const plan = sceneMixRemoval(manifest, id);
+  if (!host || !plan)
+    throw new Error('This block’s connections cannot be removed here.');
+  const { removed, instance, links } = plan;
+  manifest.name = name;
+  host.graph.nodes = host.graph.nodes.filter((node) => !removed.has(node.id));
+  host.graph.edges = host.graph.edges
+    .filter(({ from, to }) => !removed.has(from.node) && !removed.has(to.node))
+    .concat(links);
+
+  const unused = new Set<string>();
+  const keptInstance = host.graph.nodes.some(
+    (node) => node.instance === instance,
+  );
+  if (!keptInstance) {
+    host.lv2 = host.lv2.filter((effect) => {
+      if (effect.id !== instance) return true;
+      for (const asset of effect.assets) unused.add(asset);
+      if (effect.state) unused.add(effect.state);
+      return false;
+    });
+    manifest.tone3000.instances = manifest.tone3000.instances.filter(
+      (native) => {
+        if (native.id !== instance) return true;
+        unused.add(native.preset);
+        if (native.origin) unused.add(native.origin.resource);
+        return false;
+      },
+    );
+  }
+  const settingsKey = 'urn:oxidal:native-settings:1';
+  const nativeSettings = manifest.extensions[settingsKey]?.instances as
+    Record<string, unknown> | undefined;
+  if (
+    !keptInstance &&
+    nativeSettings &&
+    Object.prototype.hasOwnProperty.call(nativeSettings, instance)
+  ) {
+    delete nativeSettings[instance];
+    if (!Object.keys(nativeSettings).length) {
+      delete manifest.extensions[settingsKey];
+      manifest.requiredExtensions = manifest.requiredExtensions.filter(
+        (key) => key !== settingsKey,
+      );
+    }
+  }
+  const authoring = manifest.extensions['urn:oxidal:authoring'];
+  const labels = authoring?.labels as Record<string, string> | undefined;
+  if (labels) for (const node of removed) delete labels[node];
+  if (Array.isArray(authoring?.internal_nodes))
+    authoring.internal_nodes = (authoring.internal_nodes as string[]).filter(
+      (node) => !removed.has(node),
+    );
+
+  type Scene = Partial<
+    Record<
+      'bypass' | 'controls' | 'native_bypass' | 'native_controls' | 'gains',
+      { node: string }[]
+    >
+  >;
+  const scenes = readScenes<{ scenes?: Scene[]; branches?: Scene[] }>(manifest);
+  for (const scene of [
+    ...(scenes?.scenes ?? []),
+    ...(scenes?.branches ?? []),
+  ]) {
+    for (const key of [
+      'bypass',
+      'controls',
+      'native_bypass',
+      'native_controls',
+      'gains',
+    ] as const) {
+      if (!scene[key]) continue;
+      scene[key] = scene[key].filter(
+        ({ node }) =>
+          !removed.has(node) &&
+          (key !== 'controls' || keptInstance || node !== instance),
+      );
+    }
+  }
+  writeStompGroups(manifest, rigStompGroups(manifest));
+  const { resources, ...body } = manifest;
+  const references = JSON.stringify(body);
+  manifest.resources = resources.filter(
+    ({ id }) => !unused.has(id) || references.includes(JSON.stringify(id)),
+  );
+  return {
+    manifest_json: JSON.stringify(sealScenes(manifest)),
+    resources: Object.fromEntries(
+      manifest.resources.map(({ id }) => [
+        id,
+        {
+          kind: 'bundle' as const,
+          revision: document.revision,
+          resource: id,
+        },
+      ]),
+    ),
+  };
+}
+
 type AnyStep = IdStep | Step;
 const stepId = (s: AnyStep | undefined) =>
   s === undefined || typeof s === 'string'

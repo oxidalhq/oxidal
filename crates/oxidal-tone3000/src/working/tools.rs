@@ -124,7 +124,10 @@ impl Authoring {
             Command::Poll => {
                 if let Some(spectrum) = &mut self.tools.spectrum {
                     match engine.spectrum(&spectrum.block_id, None) {
-                        Ok(bins) => spectrum.bins = bins,
+                        Ok(bins) => {
+                            spectrum.bins = bins;
+                            spectrum.output_db = engine.block_output_db(&spectrum.block_id).ok();
+                        }
                         Err(_) => self.tools.spectrum = None,
                     }
                 }

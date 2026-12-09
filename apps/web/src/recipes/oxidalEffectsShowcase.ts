@@ -329,7 +329,7 @@ const bloomSounds: FactoryRecipe[] = [
     before: [],
     voices: [
       voice('Clean', nam('two-rock-clean')),
-      voice('Overdrive', nam('dumble-ods')),
+      voice('Overdrive', nam('dumble-ods'), nam('ir-twin')),
     ],
     after: [bloom({ mode: BLOOM.hall, decay: 2.5, mix: 22 })],
     scenes: [
@@ -508,7 +508,11 @@ const sustainSounds: FactoryRecipe[] = [
       'Fusion and progressive rock leads of the 1970s and 1980s: a smooth, mid-heavy overdrive and notes that sustain as long as the phrase needs.',
     performance:
       'Smooth holds notes at pitch. Rhythm switches the sustain off for chords. Lead pushes the sustain harder and adds an echo and the level lift. Bowed removes the pick attack, with an octave below. Overtone lets long notes turn into their octave.',
-    before: [sustain({ drive: 60, tone: 50 }), nam('dumble-ods')],
+    before: [
+      sustain({ drive: 60, tone: 50 }),
+      nam('dumble-ods'),
+      nam('ir-twin'),
+    ],
     voices: [voice('Direct'), voice('Octave down', pitch(-12))],
     after: [
       echo({ mode: ECHO.digital, time: 400, feedback: 30, mix: 0 }),
@@ -1885,12 +1889,13 @@ const genreSounds: FactoryRecipe[] = [
 ];
 
 /**
- * One setup for every genre in the fixed list, by id. Three genres point at a
+ * One setup for each of the original seventeen genres, by id. The genre list
+ * has grown since; the collection's own coverage test checks every genre. Three genres point at a
  * sound from the effect groups that already is that setup: Clean (a chorused
  * clean in a hall), Pop (a tempo-locked dotted echo on a plate) and Ambient
  * (a shimmering tail with a held scene).
  */
-export const oxidalGenreSet: Record<FactoryGenre, string> = {
+export const oxidalGenreSet: Partial<Record<FactoryGenre, string>> = {
   Clean: 'OX-24',
   'Edge of breakup': 'OX-29',
   Funk: 'OX-30',
@@ -2075,7 +2080,7 @@ const limitRigs: FactoryRecipe[] = [
       lane('Centre clean', 0, nam('jc-clean')),
       lane('Left stack', -0.8, nam('jcm800-v30')),
       lane('Right stack', 0.8, nam('friedman-be100')),
-      lane('Lead amp', 0, nam('dumble-ods')),
+      lane('Lead amp', 0, nam('dumble-ods'), nam('ir-twin')),
     ],
     weights: [
       [1, 0, 0, 0],

@@ -98,20 +98,30 @@ async fn protect_reaches_native_worker_and_keeps_tuner_and_saved_pin_available()
     assert!(state["copy_on_edit"].is_null());
     assert_eq!(state["modified"], false);
     state = first_edit_eq(&client, &url, state, true).await;
-    assert_eq!(state["configured"]["owned"], true);
-    assert_ne!(state["configured"]["preset_id"], original);
+    // An edited original keeps playing as itself, edited: no copy and no
+    // reload, so tone chasing is heard at once.
+    assert_eq!(state["configured"]["owned"], false);
+    assert_eq!(state["configured"]["preset_id"], original);
+    assert!(state["copy_on_edit"].is_null());
+    assert_eq!(state["modified"], true);
     assert_eq!(state["eq"][0]["eq"]["bands"][1]["gainDb"], 3.0);
-    let restored = send(
+    // Discard: stop and start the original again; its edits were never kept.
+    let settings = state["configured"].clone();
+    let discarded = send(&client, &url, &state, json!({"kind":"stop"})).await;
+    assert_eq!(discarded.status(), 200);
+    state = discarded.json().await.unwrap();
+    let restarted = send(
         &client,
         &url,
         &state,
-        json!({"kind":"resolve_copy","keep":false}),
+        json!({"kind":"start","settings":settings}),
     )
     .await;
-    assert_eq!(restored.status(), 200);
-    state = restored.json().await.unwrap();
+    assert_eq!(restarted.status(), 200);
+    state = wait_phase(&client, &url, "running").await;
     assert_eq!(state["configured"]["preset_id"], original);
     assert_eq!(state["eq"], opening);
+    assert_eq!(state["modified"], false);
     let changed = send(
         &client,
         &url,
@@ -121,9 +131,10 @@ async fn protect_reaches_native_worker_and_keeps_tuner_and_saved_pin_available()
     .await;
     assert_eq!(changed.status(), 200);
     state = changed.json().await.unwrap();
-    // Originals create a saved copy immediately, but the player must still
-    // resolve Keep/Discard before that copy may become a startup selection.
-    assert!(state["copy_on_edit"].is_object());
+    // An edited original cannot become a startup selection until its edits
+    // are saved as a copy or discarded.
+    assert!(state["copy_on_edit"].is_null());
+    assert_eq!(state["modified"], true);
     let dirty = json!({"follow":false,"expected":pinned,"capture":{"owner":"native","session":state["session"],"revision":state["revision"]}});
     assert_eq!(
         client
@@ -139,15 +150,19 @@ async fn protect_reaches_native_worker_and_keeps_tuner_and_saved_pin_available()
         serde_json::from_slice(&std::fs::read(root.join("presets/boot-audio.json")).unwrap())
             .unwrap();
     assert_eq!(after, disk);
+    // Save copy keeps the edits: the copy goes on playing, without a reload.
     let resolved = send(
         &client,
         &url,
         &state,
-        json!({"kind":"resolve_copy","keep":true}),
+        json!({"kind":"save_copy","name":"Sounding copy"}),
     )
     .await;
     assert_eq!(resolved.status(), 200);
     state = resolved.json().await.unwrap();
+    assert_eq!(state["configured"]["owned"], true);
+    assert_ne!(state["configured"]["preset_id"], original);
+    assert_eq!(state["modified"], false);
     let owned = state["configured"]["preset_id"].clone();
     let opening = state["eq"].clone();
     state = first_edit_eq(&client, &url, state, false).await;
@@ -468,22 +483,7 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
         .find(|c| c["target"] == "outputLevel")
         .unwrap();
     assert!((level["value"].as_f64().unwrap() - 0.23).abs() < 0.001);
-    let edited_id = state["configured"]["preset_id"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    assert_eq!(state["copy_on_edit"]["copy_id"], edited_id);
-    assert_eq!(state["configured"]["owned"], true);
-    state = send(
-        &client,
-        &url,
-        &state,
-        json!({"kind":"resolve_copy","keep":true}),
-    )
-    .await
-    .json()
-    .await
-    .unwrap();
+    assert_eq!(state["modified"], true);
     assert_eq!(state["phase"], "running");
     assert_eq!(
         send(
@@ -539,7 +539,7 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
     // Apply keeps the immutable tone identity and unsaved controls. Invalid
     // candidates are rejected before releasing the currently running stream.
     let before_apply = state.clone();
-    let mut stream = before_apply["configured"]["stream"].clone();
+    let mut stream = settings["stream"].clone();
     stream["input"]["sample_rate"] = json!(44100);
     assert_eq!(
         send(
@@ -587,7 +587,9 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
     state = restored.json().await.unwrap();
     // A missing source defeats both candidate preparation and rollback. Keep the
     // previous settings/edits for explicit recovery instead of accepting the candidate.
-    let original_path = root.join("presets/owned").join(&edited_id);
+    let original_path = root
+        .join("presets")
+        .join(format!("{}.t3kpreset", preset.sha256));
     let displaced = root.join("displaced-preset");
     std::fs::rename(&original_path, &displaced).unwrap();
     let failed = send(
@@ -633,7 +635,6 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
     );
     // Export failure must leave the sounding revision, controls and editor intact.
     let controls_before_save = state["controls"].clone();
-    std::fs::rename(root.join("presets/owned"), root.join("displaced-owned")).unwrap();
     std::fs::write(root.join("presets/owned"), b"not a directory").unwrap();
     assert_eq!(
         send(
@@ -648,7 +649,6 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
     );
     assert_eq!(get(&client, &url, "audio").await, state);
     std::fs::remove_file(root.join("presets/owned")).unwrap();
-    std::fs::rename(root.join("displaced-owned"), root.join("presets/owned")).unwrap();
     let saved = send(
         &client,
         &url,
@@ -670,7 +670,7 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
     // One command reuses the interface, retains per-rig edits and restores failed loads.
     let original_configuration = state["configured"].clone();
     let original_controls = state["controls"].clone();
-    for (id, owned) in [(&saved_id, true), (&edited_id, true)] {
+    for (id, owned) in [(&saved_id, true), (&preset.sha256, false)] {
         let response = send(
             &client,
             &url,
@@ -704,30 +704,24 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
     let mut broken: Value = serde_json::from_slice(&original_recovery).unwrap();
     broken["settings"]["working"] = json!("0".repeat(64));
     std::fs::write(&recovery, serde_json::to_vec(&broken).unwrap()).unwrap();
-    let fallback = send(
+    let failed = send(
         &client,
         &url,
         &state,
         json!({"kind":"load_preset","preset_id":saved_id,"owned":true}),
     )
     .await;
-    assert_eq!(fallback.status(), 200);
-    state = fallback.json().await.unwrap();
+    assert_eq!(failed.status(), 409);
+    state = get(&client, &url, "audio").await;
     assert_eq!(state["phase"], "running");
-    assert_eq!(state["configured"]["preset_id"], saved_id);
-    assert!(state["error"].as_str().unwrap().contains("Unsaved edits"));
-    state = send(
-        &client,
-        &url,
-        &state,
-        json!({"kind":"load_preset","preset_id":edited_id,"owned":true}),
-    )
-    .await
-    .json()
-    .await
-    .unwrap();
     assert_eq!(state["configured"], original_configuration);
     assert_eq!(state["controls"], original_controls);
+    assert!(
+        state["error"]
+            .as_str()
+            .unwrap()
+            .contains("Previous rig restored")
+    );
     std::fs::write(&recovery, original_recovery).unwrap();
     let saved_info = oxidal_presets::OwnedStore::new(root.join("presets/owned"))
         .read(&saved_id)
@@ -902,7 +896,6 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
     // Load, edit and save through the real native worker after playback has stopped.
     let mut editor_after = get(&client, &url, "native").await;
     assert_eq!(editor_after["session"], editor["session"]);
-    let before_editor_save = editor_after["owned"].as_array().unwrap().len();
     for (id, action) in [
         (
             "load",
@@ -918,10 +911,7 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
         );
         editor_after = get(&client, &url, "native").await;
     }
-    assert_eq!(
-        editor_after["owned"].as_array().unwrap().len(),
-        before_editor_save + 1
-    );
+    assert_eq!(editor_after["owned"].as_array().unwrap().len(), 2);
     assert!(root.join("presets/audio-runtime").is_dir());
     // Another actual open/close proves that the completed stop did not retain the global permit.
     assert!(
@@ -956,7 +946,6 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
     .await;
     assert_eq!(edited.status(), 200);
     state = edited.json().await.unwrap();
-    let boot_settings = state["configured"].clone();
     let boot_eq = state["eq"].clone();
     let boot_controls = state["controls"].clone();
 
@@ -1008,7 +997,7 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
     });
     state = wait_phase(&client, &url, "running").await;
     assert_eq!(state["start_on_boot"], true);
-    assert_eq!(state["configured"], boot_settings);
+    assert_eq!(state["configured"], settings);
     assert_eq!(state["controls"], boot_controls);
     assert_eq!(state["eq"], boot_eq);
     assert!(
@@ -1438,7 +1427,7 @@ async fn qualify_models(
         assert_eq!(response.status(), 200);
         state = response.json().await.unwrap();
         assert_eq!(state["controls"], applied_controls);
-        // Re-selecting the same cached model also retains the existing provenance projection.
+        // Re-selecting the same cached model also retains the existing source projection.
         let response = send(
             client,
             url,
@@ -1857,6 +1846,56 @@ async fn qualify_large_frames(worker: &std::path::Path, root: &std::path::Path, 
         .read(id)
         .unwrap();
     assert_eq!(info.preset.name, "Frame 音 regression");
+
+    // A working snapshot uses the same verified export but stays out of Mine.
+    let mut snapshot_bytes = serde_json::to_vec(&json!({
+        "settings": settings,
+        "models": [],
+        "controls": edited["controls"],
+        "eq": ready["eq"],
+        "name": "Working frame 音"
+    }))
+    .unwrap();
+    snapshot_bytes.push(b'\n');
+    for _ in 0..2 {
+        let mut child = tokio::process::Command::new(&worker)
+            .arg("--snapshot-working")
+            .env("OXIDAL_PRESET_DIR", root.join("presets"))
+            .env(
+                "OXIDAL_QUALIFICATION_DATA",
+                root.join("frame-export-runtime"),
+            )
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(&snapshot_bytes)
+            .await
+            .unwrap();
+        let output = tokio::time::timeout(Duration::from_secs(25), child.wait_with_output())
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(output.status.success());
+        let working_id = std::str::from_utf8(&output.stdout).unwrap().trim();
+        let (working, _) = oxidal_presets::OwnedStore::new(
+            root.join("presets")
+                .join(oxidal_audio::lifecycle::RIG_SNAPSHOT_DIR),
+        )
+        .read(working_id)
+        .unwrap();
+        assert_eq!(working.preset.name, "Working frame 音");
+        assert!(
+            oxidal_presets::OwnedStore::new(root.join("presets/owned"))
+                .read(working_id)
+                .is_err()
+        );
+    }
 }
 
 #[tokio::test]

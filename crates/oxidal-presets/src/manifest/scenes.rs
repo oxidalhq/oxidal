@@ -133,6 +133,37 @@ impl SceneNativeBypass {
     }
 }
 impl Manifest {
+    /// Recall the corrected opening scene of the installed factory sound.
+    /// Its saved bytes and scene IDs remain available to existing set entries.
+    /// @see docs/factory-collection.md
+    pub fn playback_scenes(&self) -> Result<Option<Scenes>> {
+        let Some(mut scenes) = self.scenes()? else {
+            return Ok(None);
+        };
+        if scenes.initial_scene.is_none()
+            && self
+                .extensions
+                .get("urn:oxidal:authoring")
+                .is_some_and(|author| {
+                    author.get("origin").and_then(Value::as_str) == Some("oxidal_example")
+                        && author.get("factory_recipe").and_then(Value::as_str) == Some("EXT-05")
+                        && author.get("factory_version").and_then(Value::as_u64) == Some(1)
+                        && author.get("draft").and_then(Value::as_bool) != Some(true)
+                })
+            && scenes
+                .scenes
+                .first()
+                .is_some_and(|scene| scene.id == "scene-1" && scene.name == "Clean Break")
+            && let Some(scene) = scenes
+                .scenes
+                .iter()
+                .find(|scene| scene.id == "scene-3" && scene.name == "Tight Rhythm")
+        {
+            scenes.initial_scene = Some(scene.id.clone());
+        }
+        Ok(Some(scenes))
+    }
+
     /// Scenes are sonic data: require explicit support rather than allowing an
     /// older reader to silently discard their meaning. Initial mix remains the
     /// graph's gains, so Save/recovery use the existing confirmed scalar path.

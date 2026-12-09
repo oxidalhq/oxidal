@@ -3,7 +3,8 @@ import * as React from 'react';
 import type { ToneCatalogue, ToneSearch } from './model-browser';
 import type { ModelChoice } from './swap-sheet';
 
-const PER_PAGE = 6;
+const PER_PAGE = 2;
+const FEED_SIZE = 10;
 const FAVOURITES = ['t3k-dumble', 't3k-deluxe', 't3k-1969'];
 
 /** Stands in for the device's TONE3000 downloads: each takes about half a second. */
@@ -46,7 +47,9 @@ export function useModelDownloads(initial: ModelChoice[]) {
     setSearch(next);
     setPage(1);
   }, []);
-  const words = search.query.toLowerCase();
+  const singlePage =
+    search.collection === 'trending' || search.collection === 'latest';
+  const words = singlePage ? '' : search.query.toLowerCase();
   const listed = models.filter(
     (m) =>
       m.from === 'tone3000' &&
@@ -65,9 +68,11 @@ export function useModelDownloads(initial: ModelChoice[]) {
     status: {
       state: 'ready',
       page,
-      totalPages: Math.max(1, Math.ceil(found.length / PER_PAGE)),
+      totalPages: singlePage
+        ? 1
+        : Math.max(1, Math.ceil(found.length / PER_PAGE)),
     },
-    results: found.slice(0, page * PER_PAGE),
+    results: found.slice(0, singlePage ? FEED_SIZE : page * PER_PAGE),
     onSearch,
     onMore: () => setPage((p) => p + 1),
     onSignIn: () => {},

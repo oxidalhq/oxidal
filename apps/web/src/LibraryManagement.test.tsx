@@ -8,17 +8,20 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { type LibraryCatalog, libraryCatalog } from './api';
+import { type LibraryCatalog, libraryCatalog, setOrder } from './api';
 import { LibraryManagement } from './LibraryManagement';
 vi.mock('./presetChoices', () => ({
   playScenes: vi.fn(),
   playTone3000: vi.fn(),
 }));
-vi.mock('./features/library/oxidal/finish', () => ({
-  finishEffectsOnly: vi.fn(async () => 0),
+// The starter saves what is ready on the unit; that is the device's business.
+vi.mock('./features/library/oxidal/readySounds', () => ({
+  unsavedReadySounds: vi.fn(async () => []),
+  saveReadySound: vi.fn(),
 }));
 vi.mock('./api', () => ({
   libraryCatalog: vi.fn(),
+  setOrder: vi.fn(),
   removalPreview: vi.fn(),
   removePreset: vi.fn(),
 }));
@@ -52,8 +55,8 @@ const outside = {
 const example = {
   kind: 'rig' as const,
   id: 'd'.repeat(64),
-  name: 'Two Rooms',
-  source_name: 'Two Rooms',
+  name: 'Slow Weather',
+  source_name: 'Slow Weather',
   archived: false,
   origin: 'oxidal_example' as const,
   in_set_list: false,
@@ -64,6 +67,8 @@ const catalog: LibraryCatalog = {
 };
 beforeEach(() => {
   vi.mocked(libraryCatalog).mockResolvedValue(catalog);
+  // Without the performance order the page shows the plain list.
+  vi.mocked(setOrder).mockRejectedValue(new Error('offline'));
   vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
 });
 afterEach(() => {
@@ -120,17 +125,22 @@ it('keyboard movement uses the confirmed set-list revision across preset kinds',
     await Promise.resolve();
   });
 });
+async function openMenu() {
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'More set list actions' }),
+  );
+}
 it('offers a streamed library backup without account sessions', async () => {
   await view();
-  expect(screen.getByRole('link', { name: 'Download backup' })).toHaveAttribute(
-    'href',
-    '/api/v1/backup/library',
-  );
-  expect(
-    screen.getByText(
+  await openMenu();
+  const link = screen.getByRole('menuitem', { name: 'Download backup' });
+  expect(link).toHaveAttribute('href', '/api/v1/backup/library');
+  expect(link).toHaveAttribute(
+    'title',
+    expect.stringMatching(
       /Account sign-in and diagnostic history stay on this unit/,
     ),
-  ).toBeInTheDocument();
+  );
 });
 it('touch needs a hold and does not reorder when the gesture moves before it', async () => {
   const handle = await view();
@@ -197,8 +207,11 @@ it('lists only set-list members, numbered, and keeps the rest of Mine in its own
   );
   expect(screen.queryByRole('heading', { name: 'Spare rig' })).toBeNull();
   // A read-only Oxidal sound that is not in the set list is not shown here.
-  expect(screen.queryByText('Two Rooms')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+  expect(screen.queryByText('Slow Weather')).toBeNull();
+  // Presets that are not in the set list are under Manage presets.
+  await openMenu();
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Manage presets' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Show' }));
   vi.mocked(libraryCatalog).mockResolvedValueOnce(catalog);
   vi.mocked(libraryCatalog).mockResolvedValueOnce({
     ...catalog,
@@ -255,28 +268,96 @@ it('the ⋯ menu removes a preset from the set list and keeps it in Mine', async
       'Removed Second rig from the set list. It stays in Mine.',
     ),
   ).toBeInTheDocument();
-  expect(screen.getByText('Not in the set list (2)')).toBeInTheDocument();
+  await openMenu();
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Manage presets' }));
+  expect(
+    await screen.findByText('Not in the set list (2)'),
+  ).toBeInTheDocument();
 });
-it('Add starter set list appends after the existing entries', async () => {
+it('Add the starter set list adds every sound, saved or waiting, after the existing entries', async () => {
   await view();
-  vi.mocked(libraryCatalog).mockResolvedValueOnce(catalog);
-  vi.mocked(libraryCatalog).mockResolvedValueOnce(catalog);
+  // Only the starter's own reads, whatever the earlier tests queued.
+  vi.mocked(libraryCatalog).mockReset();
+  const saved = { ...example, name: 'Glass House', source_name: 'Glass House' };
+  vi.mocked(libraryCatalog).mockResolvedValueOnce({
+    ...catalog,
+    items: [first, second, saved],
+  });
+  vi.mocked(libraryCatalog).mockResolvedValueOnce({
+    ...catalog,
+    items: [first, second, saved],
+  });
   vi.mocked(libraryCatalog).mockResolvedValueOnce({
     ...catalog,
     starter_offered: true,
-    items: [first, second, outside, { ...example, in_set_list: true }],
+    items: [first, second, { ...saved, in_set_list: true }],
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Add starter set list' }));
+  const order = (entries: number, waiting: number) =>
+    ({
+      revision: 'confirmed',
+      entries: Array.from({ length: entries }),
+      waiting: Array.from({ length: waiting }),
+    }) as never;
+  vi.mocked(setOrder)
+    .mockResolvedValueOnce(order(2, 0))
+    .mockResolvedValueOnce(order(3, 15));
+  await openMenu();
+  fireEvent.click(
+    screen.getByRole('menuitem', { name: 'Add the starter set list' }),
+  );
   expect(
     await screen.findByText(
-      /Added 1 after your 2 existing entries\. Nothing was replaced\./,
+      /Starter set list added: 16 sounds after your 2 existing entries\. Nothing was replaced\. 15 are waiting for tones or an effect pack\./,
     ),
   ).toBeInTheDocument();
-  expect(libraryCatalog).toHaveBeenCalledWith({
+  const sent = vi
+    .mocked(libraryCatalog)
+    .mock.calls.map(([update]) => update)
+    .find((update) => update?.action.kind === 'starter');
+  expect(sent).toMatchObject({
     expected_revision: 'confirmed',
     action: {
       kind: 'starter',
       entries: [{ kind: 'rig', id: example.id }],
     },
+  });
+  const action = sent!.action as unknown as {
+    waiting: { sound: string; after: unknown; saved_names: string[] }[];
+  };
+  // All sixteen starter sounds go: one saved, fifteen waiting, in order.
+  expect(action.waiting).toHaveLength(15);
+  expect(action.waiting[0]).toMatchObject({
+    sound: 'CR-02',
+    after: { kind: 'rig', id: example.id },
+  });
+  expect(action.waiting.every((w) => w.saved_names.length > 0)).toBe(true);
+});
+it('a sound waiting on the unit shows in the list, cannot play, and can be taken out', async () => {
+  const waiting = [{ sound: 'CL-13', name: 'Glass House', slot: 0 }];
+  vi.mocked(setOrder).mockReset();
+  vi.mocked(setOrder).mockResolvedValue({
+    revision: 'confirmed',
+    entries: [],
+    waiting,
+  } as never);
+  render(<LibraryManagement connected={true} onChanged={vi.fn()} />);
+  expect(await screen.findByText('Glass House')).toBeInTheDocument();
+  expect(screen.getByText('1 sound · 0 ready')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Play this set/ })).toBeDisabled();
+  expect(screen.queryByText('Your set list is empty')).toBeNull();
+  vi.mocked(setOrder).mockResolvedValue({
+    revision: 'next',
+    entries: [],
+    waiting: [],
+  } as never);
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Remove Glass House from the set list',
+    }),
+  );
+  expect(await screen.findByText('Your set list is empty')).toBeInTheDocument();
+  expect(libraryCatalog).toHaveBeenCalledWith({
+    expected_revision: 'confirmed',
+    action: { kind: 'drop_waiting', sound: 'CL-13' },
   });
 });

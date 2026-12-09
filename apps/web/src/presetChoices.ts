@@ -14,6 +14,7 @@ import {
   rigAudioState,
   rigLibrary,
   setKeepReady,
+  voiceCaptures,
 } from './api';
 
 /**
@@ -115,18 +116,42 @@ export const choiceSource = (choice: PresetChoice) =>
       ? 'Oxidal sounds'
       : 'TONE3000';
 
+/** Every saved rig: the device lists them 20 at a time. */
+export async function allRigs() {
+  const first = await rigLibrary();
+  const presets = [...first.presets];
+  let next = first.next;
+  // A bound keeps a device that never ends a list from looping forever.
+  for (let pages = 1; next && pages < 100; pages++) {
+    const page = await rigLibrary(next);
+    presets.push(...page.presets);
+    next = page.next;
+  }
+  return { ...first, presets, next: null };
+}
+
 /** One device set list; source failures remain visible and do not hide other formats. */
 export async function loadPresetChoices(): Promise<{
   items: PresetChoice[];
   error: string;
 }> {
-  const [originals, native, rigs, catalog, details] = await Promise.allSettled([
-    presetLibrary(),
-    nativeState(),
-    rigLibrary(),
-    libraryCatalog(),
-    presetDetails(),
-  ]);
+  const [originals, native, rigs, catalog, details, captures] =
+    await Promise.allSettled([
+      presetLibrary(),
+      nativeState(),
+      allRigs(),
+      libraryCatalog(),
+      presetDetails(),
+      voiceCaptures(),
+    ]);
+  const captureIds = new Set(
+    (captures.status === 'fulfilled'
+      ? (captures.value?.captures ?? [])
+      : []
+    ).flatMap(({ source }) =>
+      source.source.kind === 'owned' ? [source.source.preset] : [],
+    ),
+  );
   const items: PresetChoice[] = [
     ...(rigs.status === 'fulfilled' ? rigs.value.presets : []).map(
       (p): PresetChoice => ({
@@ -140,15 +165,15 @@ export async function loadPresetChoices(): Promise<{
         origin: p.origin,
       }),
     ),
-    ...(native.status === 'fulfilled' ? native.value.owned : []).map(
-      (p): PresetChoice => ({
+    ...(native.status === 'fulfilled' ? native.value.owned : [])
+      .filter((p) => !captureIds.has(p.id))
+      .map((p): PresetChoice => ({
         kind: 'tone3000',
         id: p.id,
         name: p.preset.name,
         owned: true,
         origin: 'mine',
-      }),
-    ),
+      })),
     ...(originals.status === 'fulfilled' ? originals.value : []).map(
       (p): PresetChoice => ({
         kind: 'tone3000',
@@ -172,7 +197,7 @@ export async function loadPresetChoices(): Promise<{
     // end; a confirmed archived entry must not reappear from an older response.
     for (let i = items.length - 1; i >= 0; i--) {
       const row = listed.get(identity(items[i]!));
-      if (row?.item.archived) items.splice(i, 1);
+      if (row?.item.archived || row?.item.superseded) items.splice(i, 1);
       else if (row)
         items[i] = {
           ...items[i]!,
@@ -208,10 +233,13 @@ export async function loadPresetChoices(): Promise<{
   ].filter(Boolean);
   const metadataWarning =
     details.status === 'rejected' ? 'Preset details unavailable.' : '';
+  const captureWarning =
+    captures.status === 'rejected' ? 'Capture list unavailable.' : '';
   return {
     items,
     error: [
       metadataWarning,
+      captureWarning,
       failed.length === 4
         ? 'Preset list unavailable'
         : failed.length
@@ -332,6 +360,16 @@ export async function playTone3000(id: string, owned: boolean) {
     kind: 'load_preset',
     preset_id: id,
     owned,
+  });
+}
+
+/** Starts from the source file when explicitly discarding an Oxidal working preset. */
+export async function playSavedTone3000(id: string, owned: boolean) {
+  const stream = await freeInterface(null);
+  if (!stream) throw new Error('Choose an audio interface in Settings first.');
+  return playbackCommand(await playbackState(), {
+    kind: 'start',
+    settings: { preset_id: id, stream, owned, draft: false, working: null },
   });
 }
 

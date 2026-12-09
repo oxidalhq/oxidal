@@ -124,6 +124,10 @@ pub struct Control {
     /// edit dialog can offer "Ping-pong" rather than "2"; empty when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scale_points: Vec<oxidal_lv2::ScalePoint>,
+    /// The value the saved preset holds, present only while the playing value
+    /// differs from it, so any client can list and undo live edits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saved: Option<f64>,
 }
 impl Control {
     pub fn midi_value(
@@ -510,6 +514,24 @@ impl StartRig {
         Ok(())
     }
 }
+
+/// Internal preflight request. The worker attaches and checks the handoff
+/// history before the daemon releases the sounding audio owner.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkingRigCheck {
+    pub settings: StartRig,
+    pub history: Option<WorkingRigHistory>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkingRigHistory {
+    pub node: String,
+    pub snapshot: String,
+    pub receipt: String,
+}
+
 pub fn valid_copy_id(id: &str) -> bool {
     id.len() == 32
         && id
@@ -638,6 +660,8 @@ pub struct SaveRequest {
 pub struct SaveState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub copy_id: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub working: bool,
     pub source_session: String,
     pub source_control_revision: u64,
     pub running: bool,
@@ -734,6 +758,10 @@ pub enum RigAudioAction {
     },
     Save {
         name: String,
+        /// The saved copy is an edit's unsaved working copy of the playing
+        /// preset: hidden from the Library and the set list until kept.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        working: bool,
     },
     SaveVersion {
         name: String,
@@ -768,6 +796,7 @@ mod tests {
             logarithmic: false,
             display: String::new(),
             scale_points: Vec::new(),
+            saved: None,
         };
         assert_eq!(c.midi_value(M::Absolute, 0).unwrap(), Some(0.0));
         assert_eq!(c.midi_value(M::Absolute, 127).unwrap(), Some(1.0));

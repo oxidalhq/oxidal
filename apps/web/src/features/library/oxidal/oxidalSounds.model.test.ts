@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { allFactoryRecipes } from '../../../factoryCatalog';
+import { factoryPluginNames } from '../../../factoryMetadata';
 import { factoryRoles } from '../../../factoryRecipes';
 import { factoryVoices, isFactoryVoice } from '../../../factoryVoices';
 import {
@@ -10,6 +11,7 @@ import {
   cardState,
   filterItems,
   groupItems,
+  loadAdvisory,
   missingTones,
   noFilters,
   sceneLine,
@@ -42,6 +44,9 @@ const item = (
   meta: {
     genres: ['Funk'],
     techniques: [],
+    layout: 'scenes',
+    showBand: false,
+    chug: false,
     engine: 'tone3000-a2-full',
     complexity: 'simple',
     inspiration: '',
@@ -59,24 +64,44 @@ describe('capture budget', () => {
     expect(captureLimit('tone3000-a2-lite', CAPTURE_BUDGET.frames)).toBe(4);
     expect(captureLimit('tone3000-a2-full', CAPTURE_BUDGET.frames)).toBe(3);
     expect(captureLimit('hybrid', 96)).toBe(4);
+    expect(captureLimit('hybrid-a2-lite', 96)).toBe(4);
+    expect(captureLimit('hybrid-a2-full', 96)).toBe(3);
   });
   it('names the smallest buffer that carries a heavy sound', () => {
     expect(bufferThatFits('tone3000-a2-full', 4)).toBe(128);
     expect(bufferThatFits('tone3000-a2-full', 99)).toBeNull();
   });
-  it('four instances on a stream that fits three is Too heavy with the fitting buffer', () => {
-    const heavy = item({ namInstances: 4 });
-    const state = cardState(heavy, facts());
-    expect(state).toEqual({ kind: 'heavy', count: 4, limit: 3, fitsAt: 128 });
-    const fits = cardState(heavy, facts({ frames: 128 }));
-    expect(fits.kind).not.toBe('heavy');
+  it('warns about Pi guidance without blocking an unbuilt sound', () => {
+    const large = item({ namInstances: 4 });
+    expect(cardState(large, facts()).kind).toBe('build');
+    expect(loadAdvisory(large, facts())).toEqual({
+      count: 4,
+      frames: 96,
+      piGuide: 3,
+      suggestedFrames: 128,
+      tryLite: true,
+    });
+    expect(loadAdvisory(large, facts({ frames: 128 }))).toBeNull();
   });
-  it('is Too heavy even when already built, so Play is never offered', () => {
+  it('keeps Play available for a built sound above Pi guidance', () => {
     const built = {
       ...item({ namInstances: 4 }),
       built: { name: 'Test', revision: 'r', scenes: [] },
     };
-    expect(cardState(built, facts()).kind).toBe('heavy');
+    expect(cardState(built, facts()).kind).toBe('ready');
+    expect(loadAdvisory(built, facts())).not.toBeNull();
+  });
+  it('offers missing tones regardless of the Pi guidance', () => {
+    const recipe = allFactoryRecipes.find(
+      (candidate) =>
+        candidate.engine === 'tone3000-a2-full' &&
+        factoryPluginNames(candidate).length === 0,
+    )!;
+    const sound = {
+      ...item({ engine: recipe.engine, namInstances: 1 }),
+      recipe,
+    };
+    expect(cardState(sound, facts({ frames: 16 })).kind).toBe('tone');
   });
 });
 
@@ -121,6 +146,14 @@ describe('filters, groups and summary', () => {
       { genres: ['Hard rock'], engine: 'hybrid', complexity: 'layered' },
       'Brown',
     ),
+    item(
+      {
+        genres: ['Progressive'],
+        engine: 'hybrid-a2-lite',
+        complexity: 'extreme',
+      },
+      'All-Night Atlas',
+    ),
   ];
   it('filters by genre, engine, complexity and search together', () => {
     expect(filterItems(items, { ...noFilters, genre: 'Funk' })).toHaveLength(1);
@@ -128,6 +161,9 @@ describe('filters, groups and summary', () => {
     expect(
       filterItems(items, { ...noFilters, complexity: 'complex' })[0]!.name,
     ).toBe('Slow Weather');
+    expect(
+      filterItems(items, { ...noFilters, complexity: 'extreme' })[0]!.name,
+    ).toBe('All-Night Atlas');
     expect(
       filterItems(items, { ...noFilters, query: 'post-rock' }),
     ).toHaveLength(1);
@@ -139,11 +175,13 @@ describe('filters, groups and summary', () => {
     expect(groupItems(items, 'genre').map((g) => g.label)).toEqual([
       'Funk',
       'Hard rock',
+      'Progressive',
       'Ambient',
     ]);
     expect(groupItems(items, 'engine').map((g) => g.label)).toEqual([
       'LV2 only',
       'Hybrid',
+      'Hybrid · A2 Lite',
     ]);
   });
   it('writes the summary line', () => {

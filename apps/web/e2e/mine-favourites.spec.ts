@@ -7,7 +7,12 @@ import type {
   LibraryCatalog,
   RigPage,
 } from '../src/api';
-import { selectWorkspaceSection } from './display';
+import {
+  mineHasPanel,
+  minePresetAction,
+  openImportedTone3000,
+  selectWorkspaceSection,
+} from './display';
 
 test('Mine sorts saved presets with owned native rows, stars an entry and remembers its search', async ({
   page,
@@ -103,8 +108,11 @@ test('Mine sorts saved presets with owned native rows, stars an entry and rememb
   await expect(
     rows.getByRole('button', { name: `Play ${ownedName}` }),
   ).toBeVisible();
+  // Its other actions: the row's ⋯, or the details panel on wide screens.
   await expect(
-    rows.getByRole('button', { name: `More for ${rigName}` }),
+    mineHasPanel(page)
+      ? page.getByRole('complementary', { name: 'Preset details' })
+      : rows.getByRole('button', { name: `More for ${rigName}` }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Keep ready' })).toBeVisible();
 
@@ -119,6 +127,7 @@ test('Mine sorts saved presets with owned native rows, stars an entry and rememb
   await search.fill(tag);
   await expect(rigStar).toBeVisible();
   await selectWorkspaceSection(page, 'Library', 'TONE3000');
+  await openImportedTone3000(page);
   await selectWorkspaceSection(page, 'Library', 'Mine');
   await expect(search).toHaveValue(tag);
   await page.reload();
@@ -177,10 +186,8 @@ test('duplicating an owned tone shows its playable copy in Mine immediately', as
     });
   });
   await page.goto('/#library/mine');
-  await page
-    .getByRole('button', { name: 'More for My amp', exact: true })
-    .click();
-  await page.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Search presets' }).fill('My amp');
+  await minePresetAction(page, 'My amp', 'Duplicate');
   await expect(
     page.getByRole('button', { name: 'Play My amp copy', exact: true }),
   ).toBeVisible();

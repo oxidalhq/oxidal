@@ -1,6 +1,6 @@
 --- a/plugin/src/ProcessorModelLoader.cpp
 +++ b/plugin/src/ProcessorModelLoader.cpp
-@@ -59,9 +59,10 @@
+@@ -60,9 +60,10 @@
  // convolver's prepared block size (irConvolverBlockSizeFor, ChainBlock.h),
  // the tail in partitions of this size, so per-callback CPU stops scaling
  // linearly with tail length. Bigger head = more per-callback FFT work;

@@ -27,6 +27,9 @@ pub struct ChainBlock {
     pub insert: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tone_id: Option<u64>,
+    /// Upstream IR playback mode, including the reason stereo is unavailable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ir_image: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub variants: Vec<ModelVariant>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -80,6 +83,10 @@ pub enum StructureEdit {
         block_id: String,
         lane: ChainLane,
         index: usize,
+    },
+    IrStereo {
+        block_id: String,
+        enabled: bool,
     },
     Stereo {
         enabled: bool,

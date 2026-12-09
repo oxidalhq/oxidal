@@ -4,6 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { Library } from './library';
 import { Perform } from './perform';
 import { Rig } from './rig';
+import { RigScreen } from './rig-shell';
 import { Screen } from './shell';
 
 /**
@@ -20,15 +21,15 @@ export default meta;
 export const RigPlaying: StoryObj = {
   name: 'Rig · playing',
   render: () => (
-    <Screen destination="rig">
-      <Rig />
-    </Screen>
+    <RigScreen>
+      <Rig chainView="map" className="min-h-0 flex-1" />
+    </RigScreen>
   ),
 };
 
 RigPlaying.play = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  const switcher = within(canvas.getByRole('group', { name: 'Switch preset' }));
+  const switcher = within(canvas.getByRole('group', { name: 'Preset' }));
   await expect(
     switcher.getByRole('button', { name: 'Previous preset' }),
   ).toBeDisabled();
@@ -41,7 +42,7 @@ RigPlaying.play = async ({ canvasElement }) => {
   await expect(
     canvas.queryByRole('button', { name: 'Edit Wet switch' }),
   ).toBeNull();
-  const current = within(canvas.getByRole('group', { name: 'Switch preset' }));
+  const current = within(canvas.getByRole('group', { name: 'Preset' }));
   await expect(
     current.getByRole('button', { name: 'Next preset: Parallel amps' }),
   ).toBeEnabled();
@@ -51,9 +52,18 @@ RigPlaying.play = async ({ canvasElement }) => {
   await expect(
     canvas.getByRole('heading', { name: 'Rhythm section' }),
   ).toBeVisible();
-  await userEvent.click(
-    canvas.getByRole('button', { name: 'Playing preset: Rhythm section' }),
-  );
+  // Search finds a preset by name: in the preset row, or its ⋯ menu on a phone.
+  const page = within(canvasElement.ownerDocument.body);
+  const search = canvas.queryByRole('button', { name: 'Search' });
+  if (search) await userEvent.click(search);
+  else {
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'More preset actions' }),
+    );
+    await userEvent.click(
+      await page.findByRole('menuitem', { name: 'Search' }),
+    );
+  }
   const dialog = within(
     within(canvasElement.ownerDocument.body).getByRole('dialog', {
       name: 'Choose a preset',
@@ -69,21 +79,181 @@ RigPlaying.play = async ({ canvasElement }) => {
   ).toBeVisible();
 };
 
+export const CabinetControls: StoryObj = {
+  name: 'Rig · stereo cabinet and EQ',
+  render: RigPlaying.render,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', { name: /^Optional cabinet/ }),
+    );
+    const stereo = await canvas.findByRole('switch', { name: 'Stereo IR' });
+    await expect(stereo).toBeChecked();
+    await userEvent.click(stereo);
+    await expect(stereo).not.toBeChecked();
+    const handle = canvas.getByRole('button', { name: /^EQ band 2,/ });
+    handle.focus();
+    await userEvent.keyboard('{ArrowUp}');
+    await expect(handle).toHaveAccessibleName(/0\.5 dB/);
+  },
+};
+
+export const RigPitch: StoryObj = {
+  name: 'Rig · pitch mix',
+  render: RigPlaying.render,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Next preset: Echo lead' }),
+    );
+    await userEvent.click(
+      canvas.getByRole('button', { name: /^Pitch TONE3000/ }),
+    );
+    const mix = canvas.getByRole('slider', {
+      name: 'Pitch Pitch mix',
+    });
+    mix.focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect(mix).toHaveAttribute('aria-valuenow', '99');
+  },
+};
+
+export const RigEditHistory: StoryObj = {
+  name: 'Rig · Undo and Redo a block adjustment',
+  render: RigPlaying.render,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Next preset: Echo lead' }),
+    );
+    await userEvent.click(
+      canvas.getByRole('button', { name: /^Pitch TONE3000/ }),
+    );
+    const mix = canvas.getByRole('slider', { name: 'Pitch Pitch mix' });
+    mix.focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect(mix).toHaveAttribute('aria-valuenow', '99');
+    const bar = within(canvas.getByRole('toolbar', { name: 'Chain tools' }));
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(bar.getByRole('button', { name: '1 change' }));
+    await userEvent.click(page.getByRole('button', { name: 'Undo edit' }));
+    await expect(mix).toHaveAttribute('aria-valuenow', '100');
+    await userEvent.click(page.getByRole('button', { name: 'Redo edit' }));
+    await expect(mix).toHaveAttribute('aria-valuenow', '99');
+  },
+};
+
+export const RigAdjustThenAdd: StoryObj = {
+  name: 'Rig · keep a block adjustment when adding an effect',
+  render: RigPlaying.render,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Next preset: Echo lead' }),
+    );
+    const pitch = canvas.getByRole('button', { name: /^Pitch TONE3000/ });
+    await userEvent.click(pitch);
+    const mix = canvas.getByRole('slider', { name: 'Pitch Pitch mix' });
+    mix.focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect(mix).toHaveAttribute('aria-valuenow', '99');
+    const bloomBlocks = () =>
+      canvas.queryAllByRole('button', { name: /^Bloom Reverb/ });
+    const originalBlooms = bloomBlocks().length;
+    await userEvent.click(
+      canvas.getByRole('button', {
+        name: 'Add a block after Pitch',
+        exact: true,
+      }),
+    );
+    const chooser = within(page.getByRole('dialog', { name: 'Add a block' }));
+    await userEvent.click(chooser.getByRole('button', { name: /^Effect / }));
+    await userEvent.type(
+      chooser.getByRole('searchbox', { name: 'Find an effect' }),
+      'Bloom',
+    );
+    await userEvent.click(
+      chooser.getByRole('button', { name: 'Add Bloom reverb', exact: true }),
+    );
+    await expect(bloomBlocks()).toHaveLength(originalBlooms + 1);
+    if (!canvas.queryByRole('slider', { name: 'Pitch Pitch mix' }))
+      await userEvent.click(pitch);
+    await expect(
+      canvas.getByRole('slider', { name: 'Pitch Pitch mix' }),
+    ).toHaveAttribute('aria-valuenow', '99');
+  },
+};
+
 export const RigDetailedStatus: StoryObj = {
   name: 'Rig · detailed status strip',
   render: () => (
-    <Screen destination="rig" status="detailed">
-      <Rig />
-    </Screen>
+    <RigScreen status="detailed">
+      <Rig chainView="map" className="min-h-0 flex-1" />
+    </RigScreen>
   ),
+};
+
+export const RigImportedGear: StoryObj = {
+  name: 'Rig · filter imported presets by gear',
+  render: () => (
+    <RigScreen>
+      <Rig
+        chainView="map"
+        className="min-h-0 flex-1"
+        presetChooserOpen
+        importedPresets
+      />
+    </RigScreen>
+  ),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const chooser = within(
+      page.getByRole('dialog', { name: 'Choose a preset' }),
+    );
+    await userEvent.click(chooser.getByRole('combobox', { name: 'Gear' }));
+    await userEvent.click(await page.findByRole('option', { name: 'Cabinet' }));
+    await expect(
+      chooser.getByRole('button', { name: 'Marshall 4×12', exact: true }),
+    ).toBeVisible();
+    await expect(
+      chooser.queryByRole('button', { name: 'Bogner Fullstack', exact: true }),
+    ).toBeNull();
+  },
+};
+
+export const RigPresetChooser: StoryObj = {
+  name: 'Rig · preset chooser · long list',
+  render: () => (
+    <RigScreen>
+      <Rig chainView="map" className="min-h-0 flex-1" presetChooserOpen />
+    </RigScreen>
+  ),
+};
+
+RigPresetChooser.play = async ({ canvasElement }) => {
+  const page = within(canvasElement.ownerDocument.body);
+  const panel = page.getByRole('dialog', { name: 'Choose a preset' });
+  const dialog = within(panel);
+  const toggle = dialog.getByRole('button', { name: 'MIDI PC numbers' });
+  if (toggle.getAttribute('aria-pressed') !== 'true')
+    await userEvent.click(toggle);
+  await expect(dialog.getByText('PC 0')).toBeVisible();
+  await userEvent.click(toggle);
+  await expect(
+    panel.querySelectorAll('[data-slot="preset-thumb"]'),
+  ).toHaveLength(12);
+  await expect(
+    dialog.getByRole('button', { name: 'Details: Rotor Choir' }),
+  ).toBeVisible();
 };
 
 export const RigNoAudio: StoryObj = {
   name: 'Rig · audio unavailable',
   render: () => (
-    <Screen destination="rig" playing={null}>
+    <RigScreen>
       <Rig audio={false} />
-    </Screen>
+    </RigScreen>
   ),
 };
 

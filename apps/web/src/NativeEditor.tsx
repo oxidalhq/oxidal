@@ -26,10 +26,17 @@ import {
   type NativeSnapshot,
   nativeState,
   type Preset,
+  publishRig,
+  releaseNativeDraft,
+  type RigDocument,
+  rigLibrary,
 } from './api';
 import { ArtworkDeck } from './AssetArtwork';
 import { EditQueue } from './editQueue';
+import type { RigPublish } from './generated/contract';
 import { friendlyError } from './lib/friendlyError';
+import type { NativeDraft } from './rigDraft';
+import { presetWithEffect } from './slotEffects';
 
 const blockLabels: Record<string, string> = {
   enabled: 'Enabled',
@@ -47,19 +54,33 @@ function controlValue(state: NativeSnapshot | null, target: string) {
   );
 }
 
+type PendingSave = {
+  session: string;
+  revision: number;
+  name: string;
+  preset: Preset;
+  request?: RigPublish;
+};
+
+function releaseSave(save: PendingSave | null) {
+  if (save) void releaseNativeDraft(save.preset.sha256).catch(() => {});
+}
+
 /** Confirmed native state only; failed operations are refreshed, never automatically replayed. */
 export function NativeEditor({
   presets,
   connected,
   open,
+  onDraft,
   onSaved,
 }: {
   presets: Preset[];
   connected: boolean;
   /** A preset to load as soon as the editor is ready (7.3 offline edits). */
-  open?: { id: string; owned: boolean; name: string };
-  /** Called with the owned copy Save created. */
-  onSaved?: (copy: { id: string; name: string }) => void;
+  open?: { preset: NativeDraft['preset']; source: NativeDraft['source'] };
+  /** The containing rig holds this edited file until it is saved. */
+  onDraft?: (preset: NativeDraft['preset']) => void;
+  onSaved?: (document: RigDocument) => void;
 }) {
   const [state, setState] = useState<NativeSnapshot | null>(null);
   const [available, setAvailable] = useState(false);
@@ -78,7 +99,7 @@ export function NativeEditor({
         '');
   const [value, setValue] = useState('0.5');
   const [name, setName] = useState(
-    open ? `${open.name} (edited)`.slice(0, 100) : 'My preset',
+    open ? `${open.preset.name} (edited)`.slice(0, 100) : 'My preset',
   );
   const [owner] = useState(() => crypto.randomUUID());
   const queue = useRef<EditQueue<NativeSnapshot> | null>(null);
@@ -87,12 +108,14 @@ export function NativeEditor({
   const [baseline, setBaseline] = useState(0.5);
   const running = useRef(false);
   const opened = useRef(false);
+  const pendingSave = useRef<PendingSave | null>(null);
   useEffect(() => {
     alive.current = true;
     const pending = queue;
     return () => {
       alive.current = false;
       void pending.current?.cancel().catch(() => {});
+      if (!running.current) releaseSave(pendingSave.current);
     };
   }, []);
   useEffect(() => {
@@ -160,18 +183,74 @@ export function NativeEditor({
         if (alive.current) setState(null);
       });
   }
+  async function saveStandalone(opening: NativeSnapshot, name: string) {
+    let save = pendingSave.current;
+    if (
+      !save ||
+      save.session !== opening.session ||
+      save.revision !== opening.revision ||
+      save.name !== name
+    ) {
+      releaseSave(save);
+      pendingSave.current = null;
+      const next = await nativeCommand(opening, { kind: 'stage_draft', name });
+      publish(next, opening.session);
+      if (!next.staged_preset)
+        throw new Error('The device did not return the edited tone.');
+      save = {
+        session: next.session,
+        revision: next.revision,
+        name,
+        preset: next.staged_preset,
+      };
+      pendingSave.current = save;
+    }
+    let request = save.request;
+    if (!request) {
+      const { native_profile } = await rigLibrary();
+      const { preset } = save;
+      request = presetWithEffect({
+        tone: {
+          preset,
+          source: { kind: 'offline_native', preset: preset.sha256 },
+        },
+        name: preset.name,
+        profile: native_profile,
+      }).publish;
+      if (opening.loaded)
+        request.source = {
+          kind: opening.owned.some((tone) => tone.id === opening.loaded)
+            ? 'owned'
+            : 'original',
+          id: opening.loaded,
+        };
+      pendingSave.current = { ...save, request };
+    }
+    if (!alive.current) return;
+    // Retry the same bundle when Save's response is lost.
+    const document = await publishRig(request);
+    pendingSave.current = null;
+    releaseSave(save);
+    if (alive.current) onSaved?.(document);
+  }
   async function send(action: NativeAction) {
     if (!state || running.current) return;
     running.current = true;
     setBusy(true);
     setError('');
-    const ownedBefore = new Set(state.owned.map((o) => o.id));
     try {
+      if (action.kind === 'stage_draft' && !onDraft) {
+        await saveStandalone(state, action.name);
+        return;
+      }
       const next = await nativeCommand(state, action);
       publish(next, state.session);
-      if (action.kind === 'save') {
-        const copy = next.owned.find((o) => !ownedBefore.has(o.id));
-        if (copy) onSaved?.({ id: copy.id, name: copy.preset.name });
+      if (action.kind === 'stage_draft') {
+        const preset = next.staged_preset;
+        if (!preset)
+          throw new Error('The device did not return the edited tone.');
+        if (alive.current) onDraft?.(preset);
+        else void releaseNativeDraft(preset.sha256).catch(() => {});
       }
       if (action.kind === 'load' && loader.current) loader.current.open = false;
     } catch (cause) {
@@ -179,13 +258,34 @@ export function NativeEditor({
     } finally {
       running.current = false;
       if (alive.current) setBusy(false);
+      else releaseSave(pendingSave.current);
     }
   }
   // Load the requested preset once the editor is ready (7.3).
   useEffect(() => {
     if (!open || opened.current || !state || busy) return;
     opened.current = true;
-    void send({ kind: 'load', id: open.id, owned: open.owned });
+    const source = open.source;
+    switch (source.kind) {
+      case 'bundle':
+        void send({
+          kind: 'load_resource',
+          revision: source.revision,
+          resource: source.resource,
+        });
+        break;
+      case 'offline_native':
+        void send({ kind: 'load_draft', id: source.preset });
+        break;
+      case 'owned':
+      case 'original':
+        void send({
+          kind: 'load',
+          id: source.preset,
+          owned: source.kind === 'owned',
+        });
+        break;
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, state, busy]);
   async function begin(controlTarget = target) {
@@ -307,7 +407,19 @@ export function NativeEditor({
         : 0.01);
   const ours = state?.edit?.owner === owner && state.edit.target === target;
   const staged = blockControl?.staged || parameter?.staged;
-  const blocked = busy || !connected || !state;
+  const unavailable = busy || !connected || !state;
+  const libraryFile =
+    state?.owned.find((p) => p.id === state.loaded)?.preset ??
+    presets.find((p) => p.sha256 === state?.loaded);
+  const openId =
+    open &&
+    (open.source.kind === 'bundle'
+      ? `bundle:${open.preset.sha256}`
+      : open.source.kind === 'offline_native'
+        ? `draft:${open.preset.sha256}`
+        : open.preset.sha256);
+  const loaded = open ? state?.loaded === openId : !!libraryFile;
+  const blocked = unavailable || !loaded;
   const valid =
     value.trim() !== '' &&
     Number.isFinite(Number(value)) &&
@@ -316,9 +428,7 @@ export function NativeEditor({
     (!(blockControl?.step === 1 || parameter?.toggle) ||
       Number(value) === 0 ||
       Number(value) === 1);
-  const loadedName =
-    state?.owned.find((p) => p.id === state.loaded)?.preset.name ??
-    presets.find((p) => p.sha256 === state?.loaded)?.name;
+  const loadedName = open?.preset.name ?? libraryFile?.name;
   return (
     <section
       className="grid min-w-0 items-start gap-3 [&>button]:max-w-full [&>button]:justify-self-start"
@@ -336,18 +446,19 @@ export function NativeEditor({
       )}
       <details
         ref={loader}
+        hidden={!!open}
         key={`loader:${state?.loaded ?? 'empty'}`}
-        open={!state?.loaded}
+        open={!loaded}
         className="border-y border-border py-1 text-sm [&>p]:mb-3 [&>p]:text-muted-foreground [&>summary]:flex [&>summary]:min-h-touch [&>summary]:cursor-pointer [&>summary]:items-center [&>summary]:justify-between [&>summary]:gap-3 [&>summary]:font-medium [&>summary]:after:text-lg [&>summary]:after:text-muted-foreground [&>summary]:after:content-['›'] open:[&>summary]:after:content-['−']"
         data-testid="native-preset-loader"
       >
-        <summary>{state?.loaded ? 'Change preset' : 'Choose a preset'}</summary>
+        <summary>{loaded ? 'Change preset' : 'Choose a preset'}</summary>
         <FormGrid>
           <FormField>
             Preset to load
             <Select
               value={selection || '__choose__'}
-              disabled={blocked || !!state?.edit}
+              disabled={unavailable || !!state?.edit}
               onValueChange={(value) =>
                 setSelection(value === '__choose__' ? '' : value)
               }
@@ -377,7 +488,7 @@ export function NativeEditor({
             </Select>
           </FormField>
           <Button
-            disabled={blocked || !selection || !!state?.edit}
+            disabled={unavailable || !selection || !!state?.edit}
             onClick={() => {
               const [kind, id] = selection.split(':');
               if (id) void send({ kind: 'load', id, owned: kind === 'owned' });
@@ -390,11 +501,11 @@ export function NativeEditor({
       <Caption role="status">
         {busy
           ? 'Applying native operation…'
-          : state?.loaded
+          : loaded
             ? `Native preset ready${state.dirty ? ' · Unsaved tone changes' : ''}`
             : 'No native preset loaded'}
       </Caption>
-      {state?.loaded && (
+      {loaded && state && (
         <ActionRow role="group" aria-label="Draft control groups">
           {['Tone', 'Gate', 'Stereo', 'Pitch'].map((group) => (
             <Button
@@ -409,7 +520,7 @@ export function NativeEditor({
           ))}
         </ActionRow>
       )}
-      {state?.loaded && (
+      {loaded && state && (
         <div
           className="native-parameter-grid grid grid-cols-[repeat(auto-fit,minmax(125px,1fr))] gap-2 [&>button]:min-h-[88px] [&>button]:min-w-0 [&>button]:justify-between [&>button]:whitespace-normal [&>button>span]:text-sm [&>button>strong]:font-mono [&>button>strong]:text-lg"
           role="group"
@@ -447,16 +558,21 @@ export function NativeEditor({
             ))}
         </div>
       )}
-      {state?.loaded && (
-        <ArtworkDeck
-          key={state.loaded}
-          id={state.loaded}
-          owned={state.owned.some((p) => p.id === state.loaded)}
-        />
-      )}
+      {loaded &&
+        state?.loaded &&
+        (!open ||
+          open.source.kind === 'original' ||
+          open.source.kind === 'owned') && (
+          <ArtworkDeck
+            key={state.loaded}
+            id={state.loaded}
+            owned={state.owned.some((p) => p.id === state.loaded)}
+          />
+        )}
       <details
         className="border-y border-border py-1 text-sm [&>p]:mb-3 [&>p]:text-muted-foreground [&>summary]:flex [&>summary]:min-h-touch [&>summary]:cursor-pointer [&>summary]:items-center [&>summary]:justify-between [&>summary]:gap-3 [&>summary]:font-medium [&>summary]:after:text-lg [&>summary]:after:text-muted-foreground [&>summary]:after:content-['›'] open:[&>summary]:after:content-['−']"
         data-testid="native-control-browser"
+        hidden={!loaded}
       >
         <summary>All controls &amp; block selection</summary>
         <FormGrid>
@@ -658,7 +774,7 @@ export function NativeEditor({
         )}
       </div>
 
-      {state.loaded && state.layout && (
+      {loaded && state.layout && (
         <details>
           <summary>Draft structure</summary>
           <div
@@ -748,10 +864,7 @@ export function NativeEditor({
       )}
       <details className="border-y border-border py-1 text-sm [&>p]:mb-3 [&>p]:text-muted-foreground [&>summary]:flex [&>summary]:min-h-touch [&>summary]:cursor-pointer [&>summary]:items-center [&>summary]:justify-between [&>summary]:gap-3 [&>summary]:font-medium [&>summary]:after:text-lg [&>summary]:after:text-muted-foreground [&>summary]:after:content-['›'] open:[&>summary]:after:content-['−']">
         <summary>Draft &amp; processing help</summary>
-        <p>
-          This editor is silent. Save a copy and start it to hear structural
-          draft changes. Rig controls adjust the playing session immediately.
-        </p>
+        <p>Play the saved rig to hear your offline edits.</p>
         <p>
           Undo/redo belongs to this draft; loading or saving starts new history.
           Calibration and oversampling are session settings, excluded from saved
@@ -759,20 +872,28 @@ export function NativeEditor({
         </p>
       </details>
       <FormGrid>
-        <FormField>
-          Owned preset name
-          <input
-            maxLength={100}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            disabled={blocked || !!state?.edit}
-          />
-        </FormField>
+        {!onDraft && (
+          <FormField>
+            Preset name
+            <input
+              maxLength={100}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              disabled={blocked || !!state?.edit}
+            />
+          </FormField>
+        )}
         <Button
-          disabled={blocked || !state?.loaded || !!state.edit || !name.trim()}
-          onClick={() => void send({ kind: 'save', name })}
+          disabled={
+            blocked ||
+            !state?.loaded ||
+            !!state.edit ||
+            !name.trim() ||
+            (!!onDraft && !state.dirty)
+          }
+          onClick={() => void send({ kind: 'stage_draft', name })}
         >
-          Save owned copy
+          {onDraft ? 'Apply to draft' : 'Save as Oxidal preset'}
         </Button>
       </FormGrid>
       <Caption>Originals stay unchanged.</Caption>

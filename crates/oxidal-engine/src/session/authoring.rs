@@ -2,7 +2,7 @@
 use super::*;
 use oxidal_audio::structure::{AuthoringAction, StructureEdit};
 use std::path::Path;
-pub(crate) fn origin(revision: &str, node: &str) -> String {
+pub fn origin(revision: &str, node: &str) -> String {
     format!("mixed:{revision}:{node}")
 }
 impl Session {

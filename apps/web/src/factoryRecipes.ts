@@ -3,6 +3,7 @@ import type { Lv2Plugin, RigDocument } from './api';
 import type {
   FactoryComplexity,
   FactoryEngine,
+  FactoryEra,
   FactoryGenre,
 } from './factoryMetadata.ts';
 import type { FactoryVoiceId } from './factoryVoices.ts';
@@ -42,6 +43,7 @@ const pluginUris: Record<string, string> = {
   GxRat: 'http://guitarix.sourceforge.net/plugins/gx_aclipper_#_aclipper_',
   GxTremolo: 'http://guitarix.sourceforge.net/plugins/gx_tremolo#_tremolo',
   GxTubeScreamer: 'http://guitarix.sourceforge.net/plugins/gxts9#ts9sim',
+  LittleFly: 'https://github.com/brummer10/LittleFly.lv2#_LittleFly_',
   'Invada High Pass Filter (stereo)':
     'http://invadarecords.com/plugins/lv2/filter/hpf/stereo',
   'Invada Low Pass Filter (stereo)':
@@ -85,6 +87,8 @@ const pluginUris: Record<string, string> = {
   'Oxidal Echo (Stereo)': 'urn:oxidal:plugin:echo#stereo',
   'Oxidal Motion (Stereo)': 'urn:oxidal:plugin:motion#stereo',
   'Oxidal Moment (Stereo)': 'urn:oxidal:plugin:moment#stereo',
+  'Oxidal Fuzz (Stereo)': 'urn:oxidal:plugin:fuzz#stereo',
+  'Oxidal Wah (Stereo)': 'urn:oxidal:plugin:wah#stereo',
 };
 
 /** The original four shared roles, or one of the named factory voices. */
@@ -131,8 +135,10 @@ function routedEffects(steps: RoutedStep[]): Effect[] {
 export type FactoryRecipe = {
   id: string;
   name: string;
-  /** Songbook presets carry an era and use their own name without a prefix. */
-  era?: '80s' | '90s' | '2000s' | 'Modern';
+  /** The period of music the sound draws on. Every sound may carry one. */
+  era?: FactoryEra;
+  /** Songbook presets use their own name without the "Oxidal ·" prefix. */
+  songbook?: true;
   description: string;
   categories: string[];
   /** One to three entries from the fixed genre list. */
@@ -154,17 +160,9 @@ export type FactoryRecipe = {
   voices: Voice[];
   after: Effect[];
   scenes: RecipeScene[];
+  /** Name of the opening scene when it differs from the first scene. */
+  openingScene?: string;
 };
-
-const nativeSettingIds = [
-  'osEnabled',
-  'osFactor',
-  'pitchEnabled',
-  'pitchWindow',
-  'inputCalibrationLevel',
-  'calibrateInput',
-  'targetLoudness',
-] as const;
 
 /** Full A2 stays selected by the source preset. Dense graphs only reduce the
  * internal sample-rate multiplier so every resident scene meets its deadline. */
@@ -177,11 +175,17 @@ function applyNativeBudget(
   // Three voices plus shared effects can pass steady playback at 4× yet miss a
   // deadline while exporting. Keep enough headroom for live save operations.
   const factor = instances.length >= 3 ? 0 : 0.5;
-  const parameters = Object.fromEntries(
-    nativeSettingIds.map((id) => [id, defaults.parameters[id] ?? 0]),
-  );
-  parameters.osEnabled = 1;
-  parameters.osFactor = factor;
+  // Captures form one shared rig. Hardware input calibration must not be
+  // applied again at every pedal/amp, and absent settings are not zero gain.
+  const parameters = {
+    osEnabled: 1,
+    osFactor: factor,
+    pitchEnabled: 0,
+    pitchWindow: 1 / 3,
+    inputCalibrationLevel: 0.6,
+    calibrateInput: 0,
+    targetLoudness: 0.7,
+  };
   manifest.extensions['urn:oxidal:native-settings:1'] = {
     instances: Object.fromEntries(
       instances.map((instance) => [
@@ -2146,12 +2150,12 @@ export function sceneControlProblems(
 }
 
 /** Writes each scene's effect settings into the built scene list. Every scene
- * carries the same controls, as the preset format requires; the blocks start
- * on the first scene's values. */
+ * carries the same controls, as the preset format requires. */
 function applySceneControls(
   manifest: RigDocument['manifest'],
   recipe: FactoryRecipe,
   ids: Map<string, string>,
+  openingIndex: number,
 ) {
   const settings = sceneSettingKeys(recipe);
   if (!settings.length) return;
@@ -2172,7 +2176,7 @@ function applySceneControls(
         control.value,
     }));
   });
-  for (const control of scenes[0]!.controls!)
+  for (const control of scenes[openingIndex]!.controls!)
     controlsOf(control.node)[control.symbol] = control.value;
 }
 
@@ -2218,15 +2222,15 @@ function buildRouted(
   id: string,
   keys: Map<string, string>,
   scenesFit: () => void,
+  openingIndex: number,
   defaults?: NativeDefaultSettings,
 ) {
   const name = recipe.era ? recipe.name : `Oxidal · ${recipe.name}`;
   const rig = rigBuilder(id, name, profile, false);
   type At = Parameters<typeof rig.chain>[1];
   // A scene's level scales its whole mix: a routed preset has no output trim.
-  const first = recipe.scenes[0]?.mix.map(
-    (value) => value * (recipe.scenes[0]!.level ?? 1),
-  );
+  const opening = recipe.scenes[openingIndex];
+  const openingMix = opening?.mix.map((value) => value * (opening.level ?? 1));
   let splits = 0;
   // Same node shapes as the routing editor (C9): `-left`/`-right` split and
   // merge twins, so the preset opens in the editor like any routed preset.
@@ -2244,7 +2248,8 @@ function buildRouted(
       const n = step.paths.length;
       const gains = step.paths.map((path, index) =>
         routedGains(
-          (path.level ?? 1) * (top && first ? (first[index] ?? 1) : 1),
+          (path.level ?? 1) *
+            (top && openingMix ? (openingMix[index] ?? 1) : 1),
           path.pan ?? 0,
           !!path.invert,
         ),
@@ -2310,6 +2315,9 @@ function buildRouted(
     manifest.requiredExtensions.push('urn:oxidal:scenes:1');
     manifest.extensions['urn:oxidal:scenes:1'] = {
       fade_ms: 15,
+      ...(recipe.openingScene && {
+        initial_scene: `scene-${openingIndex + 1}`,
+      }),
       scenes: recipe.scenes.map((scene, index) => ({
         id: `scene-${index + 1}`,
         name: scene.name,
@@ -2327,7 +2335,7 @@ function buildRouted(
       })),
     };
     scenesFit();
-    applySceneControls(manifest, recipe, keys);
+    applySceneControls(manifest, recipe, keys, openingIndex);
   }
   Object.assign(manifest.extensions['urn:oxidal:authoring']!, {
     origin: 'oxidal_example',
@@ -2352,7 +2360,7 @@ export function buildFactoryRecipe(
 ) {
   const rig = rigBuilder(
     id,
-    recipe.era ? recipe.name : `Oxidal · ${recipe.name}`,
+    recipe.songbook ? recipe.name : `Oxidal · ${recipe.name}`,
     profile,
     false,
   );
@@ -2410,8 +2418,22 @@ export function buildFactoryRecipe(
       controls: controls as Record<string, number>,
     };
   };
+  const openingIndex = recipe.openingScene
+    ? recipe.scenes.findIndex((scene) => scene.name === recipe.openingScene)
+    : 0;
+  if (openingIndex === -1)
+    throw new Error(`${recipe.name}: choose an opening scene from the recipe.`);
   if (recipe.topology === 'routed')
-    return buildRouted(recipe, effect, profile, id, keys, scenesFit, defaults);
+    return buildRouted(
+      recipe,
+      effect,
+      profile,
+      id,
+      keys,
+      scenesFit,
+      openingIndex,
+      defaults,
+    );
   if (recipe.topology === 'serial') {
     if (recipe.voices.length !== 1 || recipe.scenes.length !== 0)
       throw new Error(
@@ -2437,6 +2459,7 @@ export function buildFactoryRecipe(
     return { ...result, manifest_json: JSON.stringify(manifest) };
   }
   const common = rig.chain(recipe.before.map(effect), rig.input);
+  const opening = recipe.scenes[openingIndex]!;
   // One voice needs no split or merge: its send sits straight on the chain.
   const single = recipe.voices.length === 1;
   const split = common.map((from, side) => {
@@ -2459,7 +2482,7 @@ export function buildFactoryRecipe(
         kind: 'gain',
         audioInputs: 1,
         audioOutputs: 1,
-        inputGains: [recipe.scenes[0]!.mix[index]!],
+        inputGains: [opening.mix[index]!],
       });
       rig.host.graph.edges.push({
         from: single ? common[side]! : { node, port: index },
@@ -2496,7 +2519,7 @@ export function buildFactoryRecipe(
       kind: 'gain',
       audioInputs: 1,
       audioOutputs: 1,
-      inputGains: [recipe.scenes[0]!.level ?? 1],
+      inputGains: [opening.level ?? 1],
     });
     rig.host.graph.edges.push({ from, to: { node: id, port: 0 } });
     return { node: id, port: 0 };
@@ -2509,6 +2532,7 @@ export function buildFactoryRecipe(
   manifest.extensions['urn:oxidal:gain:1'] = {};
   manifest.extensions['urn:oxidal:scenes:1'] = {
     fade_ms: 15,
+    ...(recipe.openingScene && { initial_scene: `scene-${openingIndex + 1}` }),
     scenes: recipe.scenes.map((scene, index) => ({
       id: `scene-${index + 1}`,
       name: scene.name,
@@ -2529,7 +2553,7 @@ export function buildFactoryRecipe(
     })),
   };
   scenesFit();
-  applySceneControls(manifest, recipe, keys);
+  applySceneControls(manifest, recipe, keys, openingIndex);
   Object.assign(manifest.extensions['urn:oxidal:authoring']!, {
     origin: 'oxidal_example',
     scene_tails: 'preserve',

@@ -12,13 +12,15 @@ import type { RigViewProps } from './useMixedRigSession';
 
 afterEach(cleanup);
 
-function props(editChain = vi.fn(), busy = false) {
+function props(removeBlock = vi.fn(), busy = false) {
   return {
+    onRemoved: vi.fn(),
     rig: {
       busy,
       command: vi.fn(),
       edit: null,
-      editChain,
+      editChain: vi.fn(),
+      removeBlock,
       editing: false,
       picker: null,
       setCanvasChoice: vi.fn(),
@@ -46,31 +48,31 @@ function props(editChain = vi.fn(), busy = false) {
       },
       state: { control: { session: 's', revision: 1, controls: [] } },
     },
-  } as unknown as RigViewProps;
+  } as unknown as RigViewProps & { onRemoved: () => void };
 }
 
 it('asks before removing the selected block, and Cancel keeps it', () => {
-  const editChain = vi.fn();
-  render(<SelectedBlockPanel {...props(editChain)} />);
+  const removeBlock = vi.fn();
+  render(<SelectedBlockPanel {...props(removeBlock)} />);
   fireEvent.click(screen.getByRole('button', { name: 'Remove Echo' }));
-  expect(editChain).not.toHaveBeenCalled();
+  expect(removeBlock).not.toHaveBeenCalled();
   const confirm = screen.getByRole('dialog', { name: 'Remove Echo' });
   expect(confirm).toHaveTextContent(
     'Remove Echo and its settings from this preset?',
   );
   fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
   expect(screen.queryByRole('dialog', { name: 'Remove Echo' })).toBeNull();
-  expect(editChain).not.toHaveBeenCalled();
+  expect(removeBlock).not.toHaveBeenCalled();
 });
 
 it('removes the block once confirmed', () => {
-  const editChain = vi.fn();
-  render(<SelectedBlockPanel {...props(editChain)} />);
+  const removeBlock = vi.fn();
+  render(<SelectedBlockPanel {...props(removeBlock)} />);
   fireEvent.click(screen.getByRole('button', { name: 'Remove Echo' }));
   const confirm = screen.getByRole('dialog', { name: 'Remove Echo' });
   const remove = within(confirm).getByRole('button', { name: 'Remove' });
   fireEvent.click(remove);
-  expect(editChain).toHaveBeenCalledTimes(1);
+  expect(removeBlock).toHaveBeenCalledExactlyOnceWith('echo');
   expect(screen.queryByRole('dialog', { name: 'Remove Echo' })).toBeNull();
 });
 

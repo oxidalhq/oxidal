@@ -70,6 +70,7 @@ type Reply = Result<AccountState, &'static str>;
 #[derive(Debug)]
 pub(super) struct Account {
     state: watch::Receiver<AccountState>,
+    download: watch::Sender<download::ModelDownloadProgress>,
     access: mpsc::Sender<oneshot::Sender<Result<Access, &'static str>>>,
     requests: tokio::sync::Semaphore,
     commands: mpsc::Sender<(AccountCommand, oneshot::Sender<Reply>)>,
@@ -122,6 +123,7 @@ impl Account {
             }
         }
         let (updates, receive) = watch::channel(state.clone());
+        let (download, _) = watch::channel(download::ModelDownloadProgress::default());
         let (commands, inbox) = mpsc::channel(8);
         let (access, access_inbox) = mpsc::channel(4);
         let owner = Owner {
@@ -139,6 +141,7 @@ impl Account {
         tokio::spawn(owner.run(inbox, access_inbox));
         Ok(Self {
             state: receive,
+            download,
             commands,
             access,
             requests: tokio::sync::Semaphore::new(2),

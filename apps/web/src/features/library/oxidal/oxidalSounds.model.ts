@@ -1,13 +1,22 @@
 import type { Lv2Plugin } from '../../../api';
 import { BUFFER_SIZES } from '../../../bufferTiming';
 import {
+  type FactoryBuild,
+  factoryBuild,
+  factoryBuildLabels,
   type FactoryEngine,
   factoryEngineLabels,
   factoryGenres,
+  type FactoryLayout,
+  factoryLayout,
+  factoryLayoutLabels,
   factoryMetadata,
   factoryMissingPacks,
   factoryPackFor,
+  factoryPluginFamilies,
   factoryPluginNames,
+  isChug,
+  isShowBand,
 } from '../../../factoryMetadata';
 import {
   factoryMissingPlugins,
@@ -51,12 +60,21 @@ export const complexityLabels = {
   simple: 'Simple',
   layered: 'Layered',
   complex: 'Complex',
+  extreme: 'Extreme',
 } as const;
 
 /** What filters and cards read, from a recipe or from a built preset. */
 type SoundMeta = {
   genres: string[];
   techniques: string[];
+  era?: string;
+  /** Plain rigs have no scenes. */
+  layout: FactoryLayout;
+  /** Unknown for an installed example whose recipe is not in this release. */
+  build?: FactoryBuild;
+  showBand: boolean;
+  /** Tight, palm-muted high-gain rhythm ("Will It Chug"). */
+  chug: boolean;
   engine: string;
   complexity: string;
   inspiration: string;
@@ -81,7 +99,7 @@ export type SoundItem = {
 };
 
 export const builtName = (recipe: FactoryRecipe) =>
-  recipe.era ? recipe.name : `Oxidal · ${recipe.name}`;
+  recipe.songbook ? recipe.name : `Oxidal · ${recipe.name}`;
 
 export const engineLabel = (engine: string) =>
   (factoryEngineLabels as Record<string, string>)[engine] ?? engine;
@@ -93,6 +111,11 @@ function recipeMeta(recipe: FactoryRecipe): SoundMeta {
   return {
     genres: m.genres,
     techniques: m.techniques,
+    era: m.era,
+    layout: factoryLayout(recipe),
+    build: factoryBuild(recipe),
+    showBand: isShowBand(m.techniques),
+    chug: isChug(m.techniques),
     engine: m.engine,
     complexity: m.complexity,
     inspiration: m.inspiration,
@@ -103,10 +126,14 @@ function recipeMeta(recipe: FactoryRecipe): SoundMeta {
   };
 }
 
-function detailsMeta(m: RecipeMetadata): SoundMeta {
+function detailsMeta(m: RecipeMetadata, sceneCount = 1): SoundMeta {
   return {
     genres: m.genres,
     techniques: m.techniques ?? [],
+    era: m.era ?? undefined,
+    layout: sceneCount === 0 ? 'plain' : 'scenes',
+    showBand: isShowBand(m.techniques ?? []),
+    chug: isChug(m.techniques ?? []),
     engine: m.engine,
     complexity: m.complexity,
     inspiration: m.inspiration ?? '',
@@ -144,7 +171,7 @@ export function soundItems(
         key: `built:${entry.revision}`,
         name: entry.name.replace(/^Oxidal · /, ''),
         description,
-        meta: detailsMeta(metadata),
+        meta: detailsMeta(metadata, entry.scenes.length),
         sceneNames: entry.scenes,
         built: entry,
       });
@@ -167,7 +194,9 @@ function captureCount(item: SoundItem): number {
 /** Captures one stream carries; A2 Full models are heavier than Lite. */
 export function captureLimit(engine: string, frames: number): number {
   const base =
-    engine === 'tone3000-a2-full' ? CAPTURE_BUDGET.full : CAPTURE_BUDGET.lite;
+    engine === 'tone3000-a2-full' || engine === 'hybrid-a2-full'
+      ? CAPTURE_BUDGET.full
+      : CAPTURE_BUDGET.lite;
   return Math.floor((base * frames) / CAPTURE_BUDGET.frames);
 }
 
@@ -288,20 +317,11 @@ export type CardState =
   | { kind: 'tone'; missing: MissingTone[] }
   | { kind: 'signed-out'; missing: MissingTone[] }
   | { kind: 'pack'; packs: string[] }
-  | { kind: 'heavy'; count: number; limit: number; fitsAt: number | null }
   | { kind: 'unavailable'; plugins: string[] };
 
 /** The one state a card is in; its primary action follows from it. */
 export function cardState(item: SoundItem, facts: UnitFacts): CardState {
   if (!facts.ready) return { kind: 'loading' };
-  const count = captureCount(item);
-  if (facts.frames && count > captureLimit(item.meta.engine, facts.frames))
-    return {
-      kind: 'heavy',
-      count,
-      limit: captureLimit(item.meta.engine, facts.frames),
-      fitsAt: bufferThatFits(item.meta.engine, count),
-    };
   if (item.built) return { kind: 'ready' };
   const packs = missingPacks(item, facts);
   if (packs.length) return { kind: 'pack', packs };
@@ -325,11 +345,61 @@ const needsAttention = (state: CardState) =>
 export const isPlayable = (state: CardState) =>
   state.kind === 'ready' || state.kind === 'build';
 
+export type LoadAdvisory = {
+  count: number;
+  frames: number;
+  piGuide: number;
+  suggestedFrames: number | null;
+  tryLite: boolean;
+};
+
+/** Raspberry Pi 5 planning guidance. It never blocks download, build or play;
+ * other Linux machines can have much more CPU headroom. */
+export function loadAdvisory(
+  item: SoundItem,
+  facts: Pick<UnitFacts, 'frames'>,
+): LoadAdvisory | null {
+  if (!facts.frames) return null;
+  const count = captureCount(item);
+  const piGuide = captureLimit(item.meta.engine, facts.frames);
+  if (count <= piGuide) return null;
+  return {
+    count,
+    frames: facts.frames,
+    piGuide,
+    suggestedFrames: bufferThatFits(item.meta.engine, count),
+    tryLite: item.meta.engine.includes('full'),
+  };
+}
+
+export function loadAdvisoryLine(advisory: LoadAdvisory): string {
+  const buffer = advisory.suggestedFrames
+    ? `increase the audio buffer to at least ${advisory.suggestedFrames} frames on a Pi 5`
+    : 'increase the audio buffer or use a faster Linux machine';
+  const recommendation = advisory.tryLite
+    ? `Use Lite NAM processing, or ${buffer}`
+    : `${buffer[0]!.toUpperCase()}${buffer.slice(1)}`;
+  return `${advisory.count} captures are above the Raspberry Pi 5 guidance of ${advisory.piGuide} at ${advisory.frames} frames. ${recommendation}. Play is allowed; if audio fails, Oxidal keeps the rig open.`;
+}
+
+export const layoutOptions = Object.entries(factoryLayoutLabels);
+export const buildOptions = Object.entries(factoryBuildLabels);
+
 export type Filters = {
   query: string;
   genre: string;
   engine: string;
   complexity: string;
+  /** `plain` or `scenes`; `all` shows both. */
+  layout?: string;
+  /** A build from `factoryBuildLabels`; `all` shows every build. */
+  build?: string;
+  era?: string;
+  showBandOnly?: boolean;
+  /** "Will It Chug": only tight, palm-muted high-gain rhythm sounds. */
+  chugOnly?: boolean;
+  /** One plugin project, such as Guitarix or LittleFly; `all` shows every one. */
+  family?: string;
   effect?: string;
   readyOnly?: boolean;
   groupBy: 'genre' | 'engine';
@@ -339,12 +409,19 @@ export const noFilters: Filters = {
   genre: 'all',
   engine: 'all',
   complexity: 'all',
+  layout: 'all',
+  build: 'all',
+  era: 'all',
   effect: 'all',
   groupBy: 'genre',
 };
 
 export function soundEffects(item: SoundItem): string[] {
   return item.recipe ? factoryPluginNames(item.recipe) : [];
+}
+
+export function soundFamilies(item: SoundItem): string[] {
+  return item.recipe ? factoryPluginFamilies(item.recipe) : [];
 }
 
 export function filterItems(items: SoundItem[], f: Filters): SoundItem[] {
@@ -357,12 +434,25 @@ export function filterItems(items: SoundItem[], f: Filters): SoundItem[] {
       (f.genre === 'all' || item.meta.genres.includes(f.genre)) &&
       (f.engine === 'all' || item.meta.engine === f.engine) &&
       (f.complexity === 'all' || item.meta.complexity === f.complexity) &&
+      (!f.layout || f.layout === 'all' || item.meta.layout === f.layout) &&
+      (!f.build || f.build === 'all' || item.meta.build === f.build) &&
+      (!f.era || f.era === 'all' || item.meta.era === f.era) &&
+      (!f.showBandOnly || item.meta.showBand) &&
+      (!f.chugOnly || item.meta.chug) &&
+      (!f.family ||
+        f.family === 'all' ||
+        soundFamilies(item).includes(f.family)) &&
       (!text ||
         [
           item.name,
           item.description,
-          item.recipe?.era,
+          item.meta.era,
           item.meta.inspiration,
+          item.meta.performance,
+          item.meta.layout === 'plain' ? 'plain rig no scenes' : 'scenes',
+          item.meta.chug ? 'chug' : '',
+          ...soundFamilies(item),
+          item.meta.build ? factoryBuildLabels[item.meta.build] : '',
           ...item.meta.genres,
           ...item.meta.techniques,
           engineLabel(item.meta.engine),
@@ -444,7 +534,7 @@ export function loadEstimate(item: SoundItem, frames: number | null): string {
   const count = captureCount(item);
   if (count > 0) {
     const at = frames ?? CAPTURE_BUDGET.frames;
-    return `${count} ${count === 1 ? 'capture' : 'captures'}; a ${at}-frame stream carries ${captureLimit(item.meta.engine, at)}`;
+    return `${count} ${count === 1 ? 'capture' : 'captures'} · Raspberry Pi 5 guidance at ${at} frames: ${captureLimit(item.meta.engine, at)}`;
   }
   return `about ${Math.max(1, Math.round(item.meta.blockCount * LV2_BLOCK_LOAD_PERCENT))} % of a buffer`;
 }

@@ -58,7 +58,9 @@ function remember(key: string, value: string) {
 function useTunerOwner(watch: boolean, start: boolean, slow: boolean) {
   const [state, setState] = useState<TunerState | null>(null);
   const [error, setError] = useState('');
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(
+    () => recall('oxidal.tuner.muted') !== 'false',
+  );
   const [full, setFull] = useState(() => recall('oxidal.tuner.full') === '1');
   const [look, setLook] = useState<Look>(() =>
     recall('oxidal.tuner.look') === 'day' ? 'day' : 'night',
@@ -69,7 +71,7 @@ function useTunerOwner(watch: boolean, start: boolean, slow: boolean) {
   });
   const [pitch, setPitch] = useState<Pitch | null>(null);
   const [starting, setStarting] = useState(false);
-  const wantMuted = useRef(true);
+  const wantMuted = useRef(muted);
   const mutedBefore = useRef<boolean | null>(null);
   const owned = useRef<TunerState | null>(null);
   const opening = useRef<Promise<TunerState | null> | null>(null);
@@ -162,11 +164,15 @@ function useTunerOwner(watch: boolean, start: boolean, slow: boolean) {
 
   async function monitor(next: boolean) {
     if (!state?.enabled || next === state.output_muted) return;
-    wantMuted.current = next;
-    setMuted(next);
+
     try {
       const changed = await tuner({ enabled: true, output_muted: next });
-      if (changed) setState(changed);
+      if (changed) {
+        setState(changed);
+        wantMuted.current = changed.output_muted;
+        setMuted(changed.output_muted);
+        remember('oxidal.tuner.muted', String(changed.output_muted));
+      }
     } catch (cause) {
       setError(errorDetails(cause));
     }
@@ -188,7 +194,6 @@ function useTunerOwner(watch: boolean, start: boolean, slow: boolean) {
     owned.current = null;
     mutedBefore.current = null;
     lastStart.current = 0;
-    wantMuted.current = true;
   }
   function tune(next: number) {
     const value = Math.min(450, Math.max(430, next));

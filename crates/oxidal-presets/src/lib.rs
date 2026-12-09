@@ -11,7 +11,7 @@ pub use catalog::{
     CatalogStore, EntrySettings, KeepReady, LibraryAction, LibraryCatalog, LibraryItem,
     LibraryKind, LibraryOrigin, LibraryUpdate, OccurrenceAction, OccurrenceEdit, PresetFamily,
     PresetVersion, ResolvedOccurrence, SetOccurrence, SetOrder, VersionAction, VersionEdit,
-    VersionView,
+    VersionView, WaitingEntry, WaitingRequest, WaitingSound,
 };
 mod bundle;
 mod graph;
@@ -34,14 +34,15 @@ pub use midi::{
 pub use model::{LocalAssetPage, ModelAsset, ModelStore};
 mod owned;
 mod removal;
-pub use owned::{OwnedPreset, OwnedStore};
+pub use owned::{OFFLINE_DRAFT_DIR, OwnedPreset, OwnedStore};
 pub use removal::{
     LibraryReference, ModelRemoval, ModelRemovalPreview, ModelRemovalRequest, ModelRemovalResult,
     PendingRemoval, RemovalPreview, RemovalReferences, RemovalRequest, RemovalResult, RemovalStore,
 };
 mod store;
 pub use native::{
-    ArtworkSource, Framing, Inspection, MAX_FILE_BYTES, artwork, embedded_digests, inspect,
+    ArtworkSource, Framing, Inspection, MAX_FILE_BYTES, ToneCredit, artwork, embedded_digests,
+    inspect, tone_credit,
 };
 pub use store::{Library, Store};
 

@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import { RelativeAdjustment as TouchAdjust } from '@oxidal/design-system/components/number-field';
+import { cn } from '@oxidal/design-system/lib/cn';
+import { nativeBandNames } from '@oxidal/design-system/lib/native-eq';
+import { NativeBandGraph } from '@oxidal/design-system/widgets/native-band-graph';
 
 import { AdjustmentDialog } from './AdjustmentDialog';
 import { type AudioAction, type AudioState } from './api';
@@ -20,7 +23,6 @@ const fields = {
   gainDb: { label: 'Gain', min: -15, max: 15, step: 0.1, unit: 'dB' },
   q: { label: 'Q', min: 0.1, max: 10, step: 0.01, unit: '' },
 } as const;
-const bandNames = ['Low', '1', '2', '3', '4', 'High'];
 
 /** Direct audible EQ. The same revision-owned queue powers touch preview and Cancel. */
 type EqSession = Pick<AudioState, 'session' | 'revision' | 'eq'>;
@@ -57,6 +59,12 @@ export function LiveEq<S extends EqSession>({
   const mounted = useRef(false);
   const cursor = useRef(state);
   const notify = useRef(onEditing);
+  const ownsEdit = useRef(false);
+  function markEditing(active: boolean) {
+    if (ownsEdit.current === active) return;
+    ownsEdit.current = active;
+    notify.current(active);
+  }
   useEffect(() => {
     notify.current = onEditing;
   }, [onEditing]);
@@ -65,7 +73,10 @@ export function LiveEq<S extends EqSession>({
     return () => {
       mounted.current = false;
       void queue.current?.finish(latest.current).catch(() => {});
-      notify.current(false);
+      if (ownsEdit.current) {
+        ownsEdit.current = false;
+        notify.current(false);
+      }
     };
   }, []);
   const row = state.eq?.find((item) => item.block_id === blockId);
@@ -89,7 +100,7 @@ export function LiveEq<S extends EqSession>({
   async function apply(edit: Edit) {
     if (locked || draft) return;
     setBusy(true);
-    onEditing(true);
+    markEditing(true);
     setError('');
     try {
       accept(await send(state, edit));
@@ -97,7 +108,7 @@ export function LiveEq<S extends EqSession>({
       setError(friendlyError(cause, 'change the EQ'));
     } finally {
       setBusy(false);
-      onEditing(false);
+      markEditing(false);
     }
   }
   function open(field: Field) {
@@ -114,7 +125,7 @@ export function LiveEq<S extends EqSession>({
       revision: state.revision,
     });
     setError('');
-    onEditing(true);
+    markEditing(true);
     const token = crypto.randomUUID();
     const ready = gesture
       ? gesture(cursor.current, {
@@ -169,17 +180,58 @@ export function LiveEq<S extends EqSession>({
       queue.current = null;
       setBusy(false);
       setDraft(null);
-      onEditing(false);
+      markEditing(false);
     }
+  }
+  function dragBand(index: number, initial: Band) {
+    let current = state;
+    let confirmed = initial;
+    let pending: Band | undefined;
+    let inFlight = false;
+    let finished = false;
+    let failed = false;
+    setIndex(index);
+    setError('');
+    markEditing(true);
+    // One request at a time. Each reply supplies the revision for the next
+    // write. A recall, disconnect or refused edit ends this gesture.
+    async function drain() {
+      if (inFlight || failed || !mounted.current) return;
+      inFlight = true;
+      try {
+        while (pending && mounted.current) {
+          const band = pending;
+          pending = undefined;
+          if (band !== confirmed) {
+            current = await send(current, { kind: 'band', index, band });
+            confirmed = band;
+            if (mounted.current) onChange(current);
+          }
+        }
+      } catch (cause) {
+        failed = true;
+        if (mounted.current) setError(friendlyError(cause, 'change the EQ'));
+      } finally {
+        inFlight = false;
+        if ((finished || failed) && mounted.current) markEditing(false);
+      }
+    }
+    return (band: Band, end: boolean) => {
+      if (failed) return;
+      pending = band;
+      finished = end;
+      void drain();
+    };
   }
   return (
     <section
-      className="space-y-2 rounded-md border border-border p-2"
+      className="grid min-w-0 gap-2 rounded-lg border border-border p-2"
       aria-label="Block EQ"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="mr-auto">EQ</h3>
+        <h3 className="mr-auto text-sm font-semibold">EQ</h3>
         <Button
+          size="sm"
           variant="outline"
           aria-pressed={row.eq.enabled}
           disabled={locked || !!draft}
@@ -187,9 +239,10 @@ export function LiveEq<S extends EqSession>({
             void apply({ kind: 'enabled', value: !row.eq.enabled })
           }
         >
-          EQ on
+          {row.eq.enabled ? 'EQ on' : 'EQ off'}
         </Button>
         <Button
+          size="sm"
           variant="outline"
           disabled={locked || !!draft}
           onClick={() => void apply({ kind: 'pre', value: !row.eq.pre })}
@@ -198,6 +251,7 @@ export function LiveEq<S extends EqSession>({
           {row.eq.pre ? 'Before model' : 'After model'}
         </Button>
         <Button
+          size="sm"
           variant="outline"
           disabled={locked || !!draft}
           onClick={() => void apply({ kind: 'reset' })}
@@ -205,12 +259,30 @@ export function LiveEq<S extends EqSession>({
           Reset EQ
         </Button>
       </div>
-      <div className="grid grid-cols-6 gap-1" aria-label="EQ bands">
-        {bandNames.map((name, i) => (
+      <NativeBandGraph
+        key={`${state.session}:${blockId}`}
+        bands={row.eq.bands}
+        enabled={row.eq.enabled}
+        disabled={locked || !!draft}
+        selectedBand={index}
+        onSelect={setIndex}
+        onDrag={dragBand}
+        onBand={(i, next) => {
+          setIndex(i);
+          void apply({ kind: 'band', index: i, band: next });
+        }}
+      />
+      <div
+        role="group"
+        className="grid w-full max-w-sm grid-cols-6 gap-1"
+        aria-label="EQ bands"
+      >
+        {nativeBandNames.map((name, i) => (
           <Button
             key={name}
+            size="sm"
             className="min-w-0 px-1"
-            variant="ghost"
+            variant={index === i ? 'secondary' : 'ghost'}
             aria-label={`EQ band ${name}`}
             aria-pressed={index === i}
             disabled={locked || !!draft}
@@ -228,6 +300,7 @@ export function LiveEq<S extends EqSession>({
           ).map((type) => (
             <Button
               key={type}
+              size="sm"
               variant="outline"
               aria-pressed={band.type === type}
               disabled={locked || !!draft}
@@ -240,13 +313,20 @@ export function LiveEq<S extends EqSession>({
           ))}
         </div>
       )}
-      <div className="grid grid-cols-3 gap-2">
+      <div
+        role="group"
+        aria-label={`Band ${nativeBandNames[index]} settings`}
+        className="grid w-full max-w-sm grid-cols-3 gap-1.5"
+      >
         {(Object.keys(fields) as Field[]).map((field) => (
           <Button
             variant="ghost"
             key={field}
             type="button"
-            className="grid h-auto min-h-touch min-w-0 justify-start gap-0.5 rounded-none border-b border-border px-0 py-1.5 text-left [&>span]:text-sm [&>span]:text-muted-foreground [&>strong]:font-mono [&>strong]:text-base [&>strong]:font-medium [&>strong]:tabular-nums"
+            className={cn(
+              'grid h-auto min-h-touch min-w-0 justify-start gap-0.5 rounded-md border border-border bg-background px-2 py-1.5 text-left',
+              '[&>span]:text-xs [&>span]:text-muted-foreground [&>strong]:font-mono [&>strong]:text-sm [&>strong]:font-medium [&>strong]:tabular-nums',
+            )}
             aria-haspopup="dialog"
             disabled={
               locked ||

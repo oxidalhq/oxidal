@@ -17,12 +17,12 @@ import { Caption } from '@oxidal/design-system/components/text';
 
 import { AdjustmentDialog } from '../../AdjustmentDialog';
 import {
-  importRigResource,
   installedLv2,
   libraryCatalog,
   type Lv2Plugin,
   presetVersions,
   publishRig,
+  releaseNativeDraft,
   type RigDocument,
   rigDocument,
   rigLibrary,
@@ -120,28 +120,20 @@ export function OfflineEditor({
   const [chainEdits, setChainEdits] = useState<
     Record<string, Pick<NativeDraft, 'preset' | 'source'>>
   >({});
-  const [tuning, setTuning] = useState<{
-    block: NativeDraft;
-    open: { id: string; owned: boolean; name: string };
-  } | null>(null);
-  /** Opens a TONE3000 block's settings; a file stored only in the saved
-   * preset is copied into the library first so the editor can open it. */
-  async function tune(block: NativeDraft) {
+  const [tuning, setTuning] = useState<NativeDraft | null>(null);
+  const draftFiles = useRef(new Set<string>());
+  useEffect(() => {
+    const files = draftFiles.current;
+    return () => {
+      for (const id of files) void releaseNativeDraft(id).catch(() => {});
+      files.clear();
+    };
+  }, []);
+  function tune(block: NativeDraft) {
     setError('');
-    try {
-      const source = block.source;
-      const open =
-        source.kind === 'bundle'
-          ? {
-              id: (await importRigResource(source.revision, source.resource))
-                .sha256,
-              owned: false,
-            }
-          : { id: source.preset, owned: source.kind === 'owned' };
-      setTuning({ block, open: { ...open, name: block.name } });
-    } catch (cause) {
-      setError(friendlyError(cause, 'open the TONE3000 settings'));
-    }
+    const chain = opened?.chains?.find((row) => row.block.id === block.id);
+    const edited = chain && chainEdits[chain.instance];
+    setTuning(edited ? { ...block, ...edited } : block);
   }
   // Another browser saved or removed this preset while it is open here (7.26).
   const [elsewhere, setElsewhere] = useState<'changed' | null>(null);
@@ -406,7 +398,7 @@ export function OfflineEditor({
               variant="outline"
               aria-label={`Edit ${block.name} settings`}
               disabled={busy || !connected}
-              onClick={() => void tune(block)}
+              onClick={() => tune(block)}
             >
               Edit settings…
             </Button>
@@ -644,7 +636,7 @@ export function OfflineEditor({
                           variant="outline"
                           aria-label={`Edit ${block.name} settings`}
                           disabled={busy || !connected}
-                          onClick={() => void tune(block)}
+                          onClick={() => tune(block)}
                         >
                           Edit settings…
                         </Button>
@@ -722,49 +714,43 @@ export function OfflineEditor({
       )}
       {tuning && (
         <AdjustmentDialog
-          title={`Settings · ${tuning.block.name}`}
-          description="Saved as your own copy of this tone; the block then uses it. Nothing plays."
+          title={`Settings · ${tuning.name}`}
+          description="Apply the settings to this draft. Save the rig to keep your changes."
           className="offline-native-settings"
           onCancel={() => setTuning(null)}
         >
           <NativeEditor
             presets={[]}
             connected={connected}
-            open={tuning.open}
-            onSaved={(copy) =>
-              void rigNativeSources()
-                .then((tones) => {
-                  const tone = tones.find(
-                    (t) =>
-                      t.source.kind === 'owned' && t.source.preset === copy.id,
-                  );
-                  if (!tone) throw new Error('The edited copy is not listed.');
-                  const chain = opened?.chains?.find(
-                    (c) => c.block.id === tuning.block.id,
-                  );
-                  if (chain) {
-                    setChainEdits((edits) => ({
-                      ...edits,
-                      [chain.instance]: {
-                        preset: tone.preset,
-                        source: tone.source,
-                      },
-                    }));
-                    setDirty(true);
-                  } else
-                    change((r) =>
-                      routeReplaceNative(r, tuning.block.id, {
-                        name: tuning.block.name,
-                        preset: tone.preset,
-                        source: tone.source,
-                      }),
-                    );
-                  setTuning(null);
-                })
-                .catch((cause: unknown) =>
-                  setError(friendlyError(cause, 'use the edited settings')),
-                )
-            }
+            open={tuning}
+            onDraft={(preset) => {
+              draftFiles.current.add(preset.sha256);
+              const edit = {
+                preset,
+                source: {
+                  kind: 'offline_native' as const,
+                  preset: preset.sha256,
+                },
+              };
+              const chain = opened?.chains?.find(
+                (row) => row.block.id === tuning.id,
+              );
+              if (chain) {
+                setChainEdits((edits) => ({
+                  ...edits,
+                  [chain.instance]: edit,
+                }));
+                setDirty(true);
+              } else {
+                change((route) =>
+                  routeReplaceNative(route, tuning.id, {
+                    name: tuning.name,
+                    ...edit,
+                  }),
+                );
+              }
+              setTuning(null);
+            }}
           />
         </AdjustmentDialog>
       )}

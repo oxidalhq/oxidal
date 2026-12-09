@@ -1,8 +1,10 @@
-//! Immutable owned snapshots, published atomically with provenance beside the native bytes.
+//! Immutable owned snapshots, published atomically with source details beside the native bytes.
 use crate::{Error, Inspection, MAX_FILE_BYTES, Result, Store, inspect};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::{fs, io::Write, path::PathBuf};
+
+pub const OFFLINE_DRAFT_DIR: &str = "native-runtime/drafts";
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -29,6 +31,15 @@ impl OwnedStore {
             return Err(Error::Invalid("Invalid owned identifier"));
         }
         Ok(self.root.join(id))
+    }
+    /// Drop an unpublished file after the offline editor is closed.
+    pub fn release_draft(preset_dir: PathBuf, id: &str) -> Result<()> {
+        let path = Self::new(preset_dir.join(OFFLINE_DRAFT_DIR)).path(id)?;
+        match fs::remove_dir_all(path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(error.into()),
+        }
     }
     pub fn list(&self) -> Result<Vec<OwnedPreset>> {
         let entries = match fs::read_dir(&self.root) {

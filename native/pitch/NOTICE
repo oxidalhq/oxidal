@@ -2,9 +2,9 @@ Oxidal Pitch LV2 adapter: Copyright (c) 2026 PiPedal contributors, MIT.
 Ported to Oxidal from a PiPedal fork (tools/gig-rig/pitch-lv2).
 
 The pitch engine (PitchShift.h and PitchShift.cpp) is compiled unmodified
-from the pinned TONE3000 checkout: v0.0.12, commit ab5e5ae; Copyright (c)
+from the pinned TONE3000 checkout: commit 929a400; Copyright (c)
 2026 TONE3000, MIT. See TONE3000-LICENSE in this bundle. Upstream source:
-https://github.com/tone-3000/tone3000-plugin/tree/ab5e5ae
+https://github.com/tone-3000/tone3000-plugin/tree/929a400
 
 JUCE 9.0.3 is a separate dependency, not covered by TONE3000's MIT licence.
 See JUCE-LICENSE.md and the module licence headers. Oxidal intends to use an

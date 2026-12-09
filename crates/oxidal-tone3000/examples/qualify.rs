@@ -378,6 +378,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     if arguments.as_slice() == ["--factory-partition"] {
         return qualify_factories();
     }
+    if arguments.as_slice() == ["--ir"] {
+        return qualify_ir_preparation(&std::path::PathBuf::from(std::env::var(
+            "OXIDAL_QUALIFICATION_DATA",
+        )?));
+    }
     if arguments.as_slice() == ["--utilities"] {
         return qualify_utilities();
     }
@@ -419,8 +424,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     );
     let catalog = engine.catalog()?;
     let actual = catalog.as_array().ok_or("catalog must be array")?;
-    assert_eq!(actual.len(), 43);
-    assert_eq!(actual.iter().filter(|p| p["tone"] == true).count(), 36);
+    assert_eq!(actual.len(), 44);
+    assert_eq!(actual.iter().filter(|p| p["tone"] == true).count(), 37);
     assert_eq!(
         actual
             .iter()
@@ -730,7 +735,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     qualify_engine_isolation(&preset)?;
     println!(
         "{}",
-        serde_json::json!({"parameters":43,"tone_parameters":36,"machine_defaults":4,"dry_max_error":dry_error,"restored_a2_max_error":restore_error,"state_bytes":model_state.byte_len(),"non_a2_local_load_rejected":true,"live_audio_qualified":false})
+        serde_json::json!({"parameters":44,"tone_parameters":37,"machine_defaults":4,"dry_max_error":dry_error,"restored_a2_max_error":restore_error,"state_bytes":model_state.byte_len(),"non_a2_local_load_rejected":true,"live_audio_qualified":false})
     );
     Ok(())
 }
@@ -1372,7 +1377,7 @@ fn qualify_split(engine: &mut Engine, amp: &str, cab: &str) -> Result<(), Box<dy
     assert!(engine.split_amp_cab(amp, cab, true, false).is_ok());
     engine.restore(&source)?;
     eprintln!(
-        "native split: source preservation, independent asset restore, 43-parameter allocation, pitch extraction and rejection guards passed"
+        "native split: source preservation, independent asset restore, 44-parameter allocation, pitch extraction and rejection guards passed"
     );
     Ok(())
 }
@@ -1432,10 +1437,10 @@ fn qualify_editor_scalars(root: &std::path::Path, bytes: &[u8]) -> Result<(), Bo
             .ends_with(" ms")
     );
     let editable: Vec<_> = initial.parameters.iter().filter(|p| p.writable).collect();
-    assert_eq!(editable.len(), 39);
+    assert_eq!(editable.len(), 40);
     assert_eq!(
         initial.parameters.len(),
-        43,
+        44,
         "retain unsupported descriptors"
     );
     for parameter in initial.parameters.iter().filter(|p| !p.writable) {
@@ -2013,7 +2018,15 @@ fn impulse_wav() -> Vec<u8> {
 
 fn qualify_ir_preparation(root: &std::path::Path) -> Result<(), Box<dyn Error>> {
     use sha2::{Digest, Sha256};
-    let bytes = impulse_wav();
+    // Stereo fixture with different left/right taps. The same input on both
+    // channels distinguishes native stereo convolution from the summed mode.
+    let mut bytes = impulse_wav();
+    bytes[4..8].copy_from_slice(&40u32.to_le_bytes());
+    bytes[22..24].copy_from_slice(&2u16.to_le_bytes());
+    bytes[28..32].copy_from_slice(&192000u32.to_le_bytes());
+    bytes[32..34].copy_from_slice(&4u16.to_le_bytes());
+    bytes[40..44].copy_from_slice(&4u32.to_le_bytes());
+    bytes.extend(8192i16.to_le_bytes());
     let path = root.join("prepared-ir.wav");
     std::fs::write(&path, &bytes)?;
     let tone = serde_json::json!({"id":17,"title":"IR audition fixture","format":"ir","gear":"cab",
@@ -2042,6 +2055,30 @@ fn qualify_ir_preparation(root: &std::path::Path) -> Result<(), Box<dyn Error>> 
     assert_eq!(engine.runtime()?["blocks"][0]["blockId"], target);
     assert_eq!(engine.runtime()?["blocks"][0]["loaded"], true);
     engine.set_normalized("gateEnabled", 0.0)?;
+    use oxidal_tone3000::protocol::StructureEdit;
+    let image = |engine: &mut Engine| -> Result<_, Box<dyn Error>> {
+        Ok(engine
+            .layout()?
+            .left
+            .into_iter()
+            .find(|b| b.id == target)
+            .unwrap()
+            .ir_image)
+    };
+    assert_eq!(image(&mut engine)?.as_deref(), Some("stereo"));
+    let toggle = |enabled| StructureEdit::IrStereo {
+        block_id: target.clone(),
+        enabled,
+    };
+    let stereo = render(&mut engine)?;
+    let [left, right] = engine.block_output_db(&target)?;
+    assert!(
+        (left - right).abs() > 3.0,
+        "expected distinct stereo IR meter readings: {left}, {right}"
+    );
+    assert!(stereo.chunks_exact(2).any(|v| (v[0] - v[1]).abs() > 0.001));
+    engine.edit_structure(&toggle(false))?;
+    assert_eq!(image(&mut engine)?.as_deref(), Some("mono-user"));
     let saved = engine.save_preset("IR embedded recall")?;
     fn render(engine: &mut Engine) -> Result<Vec<f32>, Box<dyn Error>> {
         settle(engine)?;
@@ -2052,11 +2089,14 @@ fn qualify_ir_preparation(root: &std::path::Path) -> Result<(), Box<dyn Error>> 
                 .collect();
             let mut right = left.clone();
             engine.process(&mut left, &mut right)?;
-            result.extend(left);
+            for (l, r) in left.into_iter().zip(right) {
+                result.extend([l, r]);
+            }
         }
         Ok(result)
     }
     let before = render(&mut engine)?;
+    assert!(before.chunks_exact(2).all(|v| (v[0] - v[1]).abs() < 1e-5));
     assert!(before.iter().any(|s| s.abs() > 0.001));
     drop(engine);
     std::fs::remove_file(path)?;
@@ -2064,6 +2104,7 @@ fn qualify_ir_preparation(root: &std::path::Path) -> Result<(), Box<dyn Error>> 
     engine.load_preset(&saved)?;
     engine.wait_ready()?;
     assert_eq!(engine.runtime()?["blocks"][0]["loaded"], true);
+    assert_eq!(image(&mut engine)?.as_deref(), Some("mono-user"));
     let after = render(&mut engine)?;
     let error = before
         .iter()
@@ -3726,6 +3767,8 @@ fn qualify_local_files() -> Result<(), Box<dyn Error>> {
         .tools
         .spectrum
         .ok_or("Missing selected block spectrum")?;
+    let [left, right] = spectrum.output_db.ok_or("Missing block output levels")?;
+    assert!(left.is_finite() && right.is_finite());
     assert_eq!(spectrum.bins.len(), 64);
     assert!(spectrum.valid());
     let peak = spectrum
@@ -3897,7 +3940,7 @@ fn qualify_preset_settings() -> Result<(), Box<dyn Error>> {
     let mut engine = Engine::new(48000.0, 128)?;
     let catalog = engine.catalog()?;
     let rows = catalog.as_array().ok_or("Missing settings catalog")?;
-    assert_eq!(rows.iter().filter(|p| p["tone"] == true).count(), 36);
+    assert_eq!(rows.iter().filter(|p| p["tone"] == true).count(), 37);
     for row in rows {
         if row["id"].as_str().unwrap().starts_with("chainSolo") {
             continue;
@@ -3984,7 +4027,7 @@ fn qualify_preset_settings() -> Result<(), Box<dyn Error>> {
         oxidal_presets::inspect(&saved)?.framing,
         oxidal_presets::Framing::Current
     );
-    assert_eq!(oxidal_presets::inspect(&saved)?.parameter_count, 36);
+    assert_eq!(oxidal_presets::inspect(&saved)?.parameter_count, 37);
     let mut reopened = Engine::new(48000.0, 128)?;
     reopened.load_preset(&saved)?;
     reopened.pump()?;
@@ -4041,7 +4084,7 @@ fn qualify_preset_settings() -> Result<(), Box<dyn Error>> {
         }
     }
     eprintln!(
-        "preset settings: 36 tone IDs in native units import/save/reopen; all absent defaults; five legacy aliases/both duplicate orders; five instance settings retained passed"
+        "preset settings: 37 tone IDs in native units import/save/reopen; all absent defaults; five legacy aliases/both duplicate orders; five instance settings retained passed"
     );
     Ok(())
 }

@@ -14,7 +14,7 @@ export const CAPTURE_WET = { id: 'wet', name: 'Wet', nodes: ['echo', 'bloom'] };
 export const CAPTURE_ROUTE = [
   drive('ts9'),
   ...captures,
-  { ...cab('cab', 'Optional cabinet', 'gb412'), on: false },
+  { ...cab('cab', 'Optional cabinet', 'v30'), on: false },
   delay('echo'),
   reverb('bloom', 'Reverb · Hall'),
 ];

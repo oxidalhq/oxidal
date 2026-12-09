@@ -132,3 +132,16 @@ it('says why when the interface cannot be opened', async () => {
   ).toBeVisible();
   expect(screen.getByRole('radio', { name: 'Mute' })).toBeDisabled();
 });
+
+it('starts the next tuner session with the last confirmed monitoring choice', async () => {
+  localStorage.setItem('oxidal.tuner.muted', 'false');
+  tuner.mockImplementation(async (update) =>
+    update
+      ? { ...listening(110), output_muted: update.output_muted ?? false }
+      : { available: true, enabled: false, output_muted: true },
+  );
+  render(<GlobalTuner onClose={vi.fn()} />);
+  await waitFor(() =>
+    expect(tuner).toHaveBeenCalledWith({ enabled: true, output_muted: false }),
+  );
+});

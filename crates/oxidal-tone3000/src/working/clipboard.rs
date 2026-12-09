@@ -25,7 +25,7 @@ fn pointer(root: &Path) -> Result<Clipboard, String> {
     let entry: Clipboard =
         serde_json::from_slice(&bytes).map_err(|_| "Invalid native clipboard metadata")?;
     if entry.schema != 1
-        || entry.profile != profile()
+        || !compatible_profile(&entry.profile)
         || !valid_receipt(&entry.receipt)
         || entry.block_id.is_empty()
         || entry.block_id.len() > 128

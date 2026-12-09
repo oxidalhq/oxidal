@@ -552,6 +552,20 @@ export async function tone3000Tones(
   if (!tonesValidator(body)) throw new Error('Incompatible tone catalog');
   return body;
 }
+/** Signed-in account's public profile. @see docs/tone3000-account.md */
+export async function tone3000Profile(signal: AbortSignal): Promise<string> {
+  const profile = await presetResponse(
+    await fetch('/api/v1/tone3000/profile', { signal, cache: 'no-store' }),
+  );
+  if (
+    !profile ||
+    typeof profile !== 'object' ||
+    !('username' in profile) ||
+    typeof profile.username !== 'string'
+  )
+    throw new Error('Invalid TONE3000 profile');
+  return profile.username;
+}
 export async function tone3000Tone(
   id: number,
   signal: AbortSignal,
@@ -611,6 +625,26 @@ export async function stageTone3000(
     body.model_id !== model
   )
     throw new Error('Downloaded model identity differs');
+  return body;
+}
+
+export type ModelDownloadProgress = Contract['model_download_progress'];
+const modelDownloadProgressValidator = ajv.compile<ModelDownloadProgress>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/ModelDownloadProgress',
+});
+/** Current device-side TONE3000 transfer, polled while a capture is downloading. */
+export async function modelDownloadProgress(
+  signal?: AbortSignal,
+): Promise<ModelDownloadProgress | null> {
+  const response = await fetch('/api/v1/tone3000/download-progress', {
+    signal,
+    cache: 'no-store',
+  });
+  if (response.status === 404 || response.status === 405) return null;
+  const body: unknown = await response.json();
+  if (!response.ok || !modelDownloadProgressValidator(body))
+    throw new Error('Download progress is unavailable');
   return body;
 }
 
@@ -749,9 +783,33 @@ const rigPageValidator = ajv.compile<RigPage>({
   $defs: schema.$defs,
   $ref: '#/$defs/RigPage',
 });
-export async function rigAudioState(): Promise<RigAudioState> {
-  const body = await presetResponse(await fetch('/api/v1/rig-audio'));
+export async function rigAudioState(
+  signal?: AbortSignal,
+): Promise<RigAudioState> {
+  const body = await presetResponse(
+    await fetch('/api/v1/rig-audio', { signal }),
+  );
   if (!rigStateValidator(body)) throw new Error('Incompatible rig state');
+  return body;
+}
+/** The device validates and starts the working rig against the native snapshot cursor. */
+export async function startOxidalWorkingRig(
+  state: AudioState,
+  revision: string,
+): Promise<RigAudioState> {
+  const body = await presetResponse(
+    await fetch('/api/v1/audio/working-rig', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        session: state.session,
+        expected_revision: state.revision,
+        revision,
+      }),
+    }),
+  );
+  if (!rigStateValidator(body))
+    throw new Error('Incompatible working rig state');
   return body;
 }
 export async function rigAudioCommand(
@@ -824,35 +882,50 @@ export async function blockSettings(
   return body;
 }
 
-/** Copies one TONE3000 file of a saved preset into the library (7.3). */
-export async function importRigResource(
-  revision: string,
-  resource: string,
-): Promise<Preset> {
-  const body = await presetResponse(
-    await fetch(
-      `/api/v1/presets/rigs/${encodeURIComponent(revision)}/resources/${encodeURIComponent(resource)}/import`,
-      { method: 'POST' },
-    ),
-  );
-  if (!presetValidator(body)) throw new Error('Incompatible preset response');
-  return body;
+/** Releases an offline editor file once its containing draft closes. */
+export async function releaseNativeDraft(id: string) {
+  const response = await fetch(`/api/v1/native/drafts/${id}`, {
+    method: 'DELETE',
+    keepalive: true,
+  });
+  if (!response.ok) await presetResponse(response);
 }
 
 export async function publishRig(
   request: Contract['rig_publish'],
   signal?: AbortSignal,
 ): Promise<RigDocument> {
-  const body = await presetResponse(
-    await fetch('/api/v1/presets/rigs', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
-      signal,
-    }),
-  );
-  if (!rigDocumentValidator(body)) throw new Error('Incompatible saved rig');
-  return body;
+  const body = JSON.stringify(request);
+  const retryAfter = [250, 500, 1000];
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const result = await presetResponse(
+        await fetch('/api/v1/presets/rigs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+          signal,
+        }),
+      );
+      if (!rigDocumentValidator(result))
+        throw new Error('Incompatible saved rig');
+      return result;
+    } catch (cause) {
+      const wait = retryAfter[attempt];
+      // This reply precedes publication. Retry the same request after the read
+      // releases the Library, without retrying conflicts or unknown outcomes.
+      if (
+        wait === undefined ||
+        !(cause instanceof DeviceError) ||
+        cause.status !== 409 ||
+        cause.code !== 'busy' ||
+        cause.message !== 'Preset library operation already in progress'
+      )
+        throw cause;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      signal?.throwIfAborted();
+    }
+  }
 }
 
 export async function publishCaptureRig(
@@ -1245,7 +1318,8 @@ const localModelsValidator = ajv.compile<LocalModelPage>({
   $ref: '#/$defs/LocalModelPage',
 });
 /** A tone's picture, fetched once through the unit and kept there. */
-export const toneImage = (id: number) => `/api/v1/tone3000/tones/${id}/image`;
+export const toneImage = (id: number, n = 0) =>
+  `/api/v1/tone3000/tones/${id}/image${n ? `?n=${n}` : ''}`;
 export async function localModels(
   after: string | null,
   signal: AbortSignal,

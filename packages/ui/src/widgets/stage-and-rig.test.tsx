@@ -179,6 +179,128 @@ it('the drawing is a slider for the keyboard', async () => {
   expect(onControl.mock.calls.at(-1)![1]).toBeGreaterThan(35);
 });
 
+it('plots normalized capture controls at their actual positions and follows readback', () => {
+  const onControl = vi.fn();
+  const controls = ['Input gain', 'Output gain', 'Mix'].map((label, index) => ({
+    id: `block:amp:${index}`,
+    label,
+    value: 0.5,
+    min: 0,
+    max: 1,
+    step: 0.001,
+  }));
+  const { container, rerender } = render(
+    <VisualControl kind="amp" controls={controls} onControl={onControl} />,
+  );
+  expect(screen.getByText('Control values · drag vertically')).toBeVisible();
+  expect(container.querySelector('polyline')).toHaveAttribute(
+    'points',
+    '25,50 50,50 75,50',
+  );
+  fireEvent.keyDown(screen.getByRole('slider', { name: 'Input gain' }), {
+    key: 'ArrowUp',
+  });
+  expect(onControl).toHaveBeenCalledWith('block:amp:0', 0.55);
+  const plot = container.querySelector(
+    '[data-slot="parameter-plot"]',
+  )!.parentElement!;
+  vi.spyOn(plot, 'getBoundingClientRect').mockReturnValue({
+    left: 0,
+    top: 0,
+    width: 200,
+    height: 100,
+    right: 200,
+    bottom: 100,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  });
+  const input = screen.getByRole('slider', { name: 'Input gain' });
+  fireEvent(input, new MouseEvent('pointerdown', { bubbles: true }));
+  fireEvent(
+    input,
+    new MouseEvent('pointermove', { bubbles: true, clientX: 50, clientY: 30 }),
+  );
+  fireEvent(input, new MouseEvent('pointerup', { bubbles: true }));
+  expect(onControl).toHaveBeenLastCalledWith('block:amp:0', 0.75);
+  rerender(
+    <VisualControl
+      kind="amp"
+      controls={controls.map((c) => ({ ...c, value: 0.75 }))}
+      onControl={onControl}
+      disabled
+    />,
+  );
+  expect(container.querySelector('polyline')).toHaveAttribute(
+    'points',
+    '25,30 50,30 75,30',
+  );
+  expect(screen.getByRole('slider', { name: 'Mix' })).toHaveAttribute(
+    'aria-valuenow',
+    '0.75',
+  );
+  expect(screen.getByText('Mix 0.75')).toBeVisible();
+  fireEvent.keyDown(screen.getByRole('slider', { name: 'Mix' }), {
+    key: 'ArrowUp',
+  });
+  expect(onControl).toHaveBeenCalledTimes(2);
+});
+
+it('keeps graph adjustments aligned with a control range whose minimum is offset', () => {
+  const onControl = vi.fn();
+  render(
+    <VisualControl
+      kind="amp"
+      controls={[
+        {
+          id: 'gain',
+          label: 'Gain',
+          value: 0.7,
+          min: 0.3,
+          max: 4.3,
+          step: 0.2,
+        },
+      ]}
+      onControl={onControl}
+    />,
+  );
+  fireEvent.keyDown(screen.getByRole('slider', { name: 'Gain' }), {
+    key: 'ArrowUp',
+  });
+  expect(onControl).toHaveBeenCalledWith('gain', expect.any(Number));
+  expect(onControl.mock.calls[0]![1]).toBeCloseTo(0.9);
+});
+
+it('keeps a modulation preview within its graph at real percentage ranges', () => {
+  const controls = [
+    { id: 'rate', label: 'Rate', value: 2, min: 0.05, max: 12 },
+    { id: 'depth', label: 'Depth', value: 100, min: 0, max: 100 },
+  ];
+  const { container, rerender } = render(
+    <VisualControl
+      kind="mod"
+      role="mod"
+      controls={controls}
+      onControl={() => {}}
+    />,
+  );
+  const curve = container.querySelector('path.stroke-current')!;
+  const deep = curve.getAttribute('d')!;
+  const numbers = deep.match(/-?\d+(?:\.\d+)?/g)!.map(Number);
+  const ys = numbers.filter((_, index) => index % 2 === 1);
+  expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
+  expect(Math.max(...ys)).toBeLessThanOrEqual(56);
+  rerender(
+    <VisualControl
+      kind="mod"
+      role="mod"
+      controls={[controls[0]!, { ...controls[1]!, value: 20 }]}
+      onControl={() => {}}
+    />,
+  );
+  expect(curve.getAttribute('d')).not.toBe(deep);
+});
+
 it('holding a block hears the rig without it, and a short tap selects', () => {
   vi.useFakeTimers();
   const audition = vi.fn();

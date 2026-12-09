@@ -9,11 +9,13 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import {
+  calibration,
   changeEffectPack,
   downloadVoice,
   effectPacks,
   installedLv2,
   libraryCatalog,
+  modelDownloadProgress,
   presetDetails,
   protectState,
   publishRig,
@@ -47,6 +49,9 @@ vi.mock('../../../api', () => ({
   tone3000Tone: vi.fn(),
   tone3000Models: vi.fn(),
   downloadVoice: vi.fn(),
+  calibration: vi.fn(),
+  modelDownloadProgress: vi.fn(),
+  toneImage: (id: number) => `/api/v1/tone3000/tones/${id}/image`,
   effectPacks: vi.fn(),
   changeEffectPack: vi.fn(),
   protectState: vi.fn(),
@@ -165,10 +170,22 @@ beforeEach(() => {
     page: 1,
     total_pages: 1,
   });
+  vi.mocked(modelDownloadProgress).mockResolvedValue({
+    tone_id: 0,
+    model_id: 0,
+    phase: 'idle',
+    downloaded_bytes: 0,
+    total_bytes: null,
+  });
   vi.mocked(publishRig).mockResolvedValue({
     revision: 'a'.repeat(64),
   } as never);
-  vi.mocked(playScenes).mockResolvedValue(undefined);
+  vi.mocked(playScenes).mockImplementation(async (revision) => {
+    vi.mocked(rigAudioState).mockResolvedValue({
+      phase: 'running',
+      configured: { revision, stream: { input: { period_frames: 128 } } },
+    } as never);
+  });
   window.location.hash = '#library/oxidal';
 });
 afterEach(() => {
@@ -236,11 +253,17 @@ it('Complete: a sound with everything installed is saved with its metadata on Pl
 });
 
 it('Get tones: lists the missing tone with its size, downloads, builds, then Play', async () => {
-  vi.mocked(downloadVoice).mockResolvedValue({
-    downloaded: true,
-    capture: { tone_id: 65578, model_id: 418470, source },
+  vi.mocked(downloadVoice).mockImplementation(async () => {
+    vi.mocked(voiceCaptures).mockResolvedValue({
+      captures: [{ tone_id: 65578, model_id: 418470, source }],
+    } as never);
+    return {
+      downloaded: true,
+      capture: { tone_id: 65578, model_id: 418470, source },
+    };
   });
-  const { user, card } = await openBrown();
+  const open = vi.fn();
+  const { user, card } = await openBrown(open);
   expect(card).toHaveAttribute('data-state', 'tone');
   await user.click(
     within(card).getByRole('button', { name: `Get tones: ${BROWN}` }),
@@ -264,8 +287,112 @@ it('Get tones: lists the missing tone with its size, downloads, builds, then Pla
     'Plexi test capture',
   );
   expect(publishRig).toHaveBeenCalledOnce();
+  vi.mocked(playScenes).mockImplementationOnce(async () => {
+    vi.mocked(rigAudioState).mockImplementation(
+      async (signal) =>
+        ({
+          configured: {
+            revision: 'previous',
+            stream: { input: { period_frames: 128 } },
+          },
+          phase: 'running',
+          error: signal ? 'Worker rejected candidate' : null,
+        }) as never,
+    );
+  });
   await user.click(within(dialog).getByRole('button', { name: 'Play' }));
-  await waitFor(() => expect(playScenes).toHaveBeenCalledWith('a'.repeat(64)));
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Worker rejected candidate',
+  );
+  expect(open).not.toHaveBeenCalled();
+  await user.click(within(dialog).getByRole('button', { name: 'Retry Play' }));
+  await waitFor(() => expect(open).toHaveBeenCalledOnce());
+  expect(
+    screen.queryByRole('dialog', { name: `Get tones for ${BROWN}` }),
+  ).toBeNull();
+  expect(playScenes).toHaveBeenCalledTimes(2);
+  expect(playScenes).toHaveBeenLastCalledWith('a'.repeat(64));
+  expect(publishRig).toHaveBeenCalledOnce();
+  expect(calibration).not.toHaveBeenCalled();
+});
+
+it('lets the player choose a specific model before building a sound', async () => {
+  vi.mocked(tone3000Models).mockImplementation(async (_tone, page) => ({
+    data: [
+      {
+        id: page === 6 ? 999999 : 418470 + page - 1,
+        name: page === 6 ? 'High gain' : `A2 page ${page}`,
+        tone_id: 65578,
+      },
+    ],
+    page,
+    total_pages: 6,
+  }));
+  vi.mocked(downloadVoice).mockResolvedValue({
+    downloaded: true,
+    capture: { tone_id: 65578, model_id: 999999, source },
+  });
+  const { user, card } = await openBrown();
+  await user.click(
+    within(card).getByRole('button', { name: `Get tones: ${BROWN}` }),
+  );
+  const dialog = await screen.findByRole('dialog');
+  await user.click(
+    await within(dialog).findByRole('button', { name: 'Choose model…' }),
+  );
+  for (let page = 1; page < 6; page++) {
+    await within(dialog).findByRole('button', { name: `A2 page ${page}` });
+    await user.click(within(dialog).getByRole('button', { name: 'Next page' }));
+  }
+  await user.click(
+    await within(dialog).findByRole('button', { name: 'High gain' }),
+  );
+  await within(dialog).findByText('Model: High gain (999999)');
+  await user.click(within(dialog).getByRole('button', { name: 'Download' }));
+  await within(dialog).findByText('Ready.');
+  expect(downloadVoice).toHaveBeenCalledWith(65578, 999999, expect.any(String));
+});
+
+it('shows exact NAM download progress and loads tone artwork into the offline cache', async () => {
+  vi.mocked(tone3000Tone).mockResolvedValue({
+    ...tone,
+    images: ['https://images.example.invalid/plexi.jpg'],
+  });
+  vi.mocked(modelDownloadProgress).mockResolvedValue({
+    tone_id: 65578,
+    model_id: 418470,
+    phase: 'downloading',
+    downloaded_bytes: 9 * 1024 * 1024,
+    total_bytes: 18 * 1024 * 1024,
+  });
+  let finish!: (value: Awaited<ReturnType<typeof downloadVoice>>) => void;
+  vi.mocked(downloadVoice).mockImplementation(
+    () => new Promise((resolve) => (finish = resolve)),
+  );
+  const { user, card } = await openBrown();
+  await user.click(
+    within(card).getByRole('button', { name: `Get tones: ${BROWN}` }),
+  );
+  const dialog = await screen.findByRole('dialog');
+  await within(dialog).findByText('Plexi test capture');
+  expect(dialog.querySelector('img')).toHaveAttribute(
+    'src',
+    '/api/v1/tone3000/tones/65578/image',
+  );
+  await user.click(within(dialog).getByRole('button', { name: 'Download' }));
+  expect(
+    await within(dialog).findByRole('progressbar', {
+      name: 'Tone download progress',
+    }),
+  ).toHaveAttribute('value', String(9 * 1024 * 1024));
+  expect(
+    await within(dialog).findByText('50% · 9.0 MiB of 18.0 MiB'),
+  ).toBeVisible();
+  finish({
+    downloaded: true,
+    capture: { tone_id: 65578, model_id: 418470, source },
+  });
+  await within(dialog).findByText('Ready.');
 });
 
 it('a tone removed from TONE3000 fails cleanly, names it and offers another tone', async () => {
@@ -490,10 +617,16 @@ it('an installed pack saves the sounds it completes, with no Build step', async 
   }));
   const { user, card } = await openBrown();
   expect(card).toHaveAttribute('data-state', 'pack');
+  // A slow follow-up inventory must not keep a confirmed install looking missing.
+  vi.mocked(rigLibrary).mockImplementation(() => new Promise(() => {}));
   await user.click(
     within(card).getByRole('button', { name: `Install pack: ${BROWN}` }),
   );
   await waitFor(() => expect(publishRig).toHaveBeenCalled());
+  await waitFor(() => expect(card).toHaveAttribute('data-state', 'ready'));
+  expect(
+    within(card).getByRole('button', { name: `Play: ${BROWN}` }),
+  ).toBeEnabled();
   expect(
     vi
       .mocked(presetDetails)
@@ -514,20 +647,36 @@ it('with Protect on, Install pack is disabled and says why', async () => {
   expect(changeEffectPack).not.toHaveBeenCalled();
 });
 
-it('Too heavy shows the reason and the buffer that fits, with no Play or Build', async () => {
+it('Pi load guidance does not hide Get tones needed to prepare the sound', async () => {
   vi.mocked(rigAudioState).mockResolvedValue({
     configured: { stream: { input: { period_frames: 16 } } },
     phase: 'running',
   } as never);
   const { card } = await openBrown();
-  expect(card).toHaveAttribute('data-state', 'heavy');
+  expect(card).toHaveAttribute('data-state', 'tone');
   expect(
-    within(card).getByText(/captures?; your stream fits 0\./),
+    within(card).getByRole('button', { name: `Get tones: ${BROWN}` }),
   ).toBeVisible();
-  expect(within(card).getByText(/Fits at a \d+-frame buffer/)).toBeVisible();
+  expect(within(card).queryByRole('button', { name: /Play|Build/ })).toBeNull();
+});
+
+it('Pi load guidance warns but keeps Play available after the tone is installed', async () => {
+  vi.mocked(voiceCaptures).mockResolvedValue({
+    captures: [{ tone_id: 65578, model_id: 418470, source }],
+    downloaded: [],
+  });
+  vi.mocked(rigAudioState).mockResolvedValue({
+    configured: { stream: { input: { period_frames: 16 } } },
+    phase: 'running',
+  } as never);
+  const { card } = await openBrown();
+  expect(card).toHaveAttribute('data-state', 'build');
   expect(
-    within(card).queryByRole('button', { name: /Play|Build|Get tones/ }),
-  ).toBeNull();
+    within(card).getByText(/above the Raspberry Pi 5 guidance/),
+  ).toBeVisible();
+  expect(
+    within(card).getByRole('button', { name: `Play: ${BROWN}` }),
+  ).toBeEnabled();
   expect(
     within(card).getByRole('button', { name: `Details: ${BROWN}` }),
   ).toBeVisible();
@@ -599,17 +748,20 @@ it('search, filters and group persist across a reload, and the summary counts th
     /^Showing \d+ of \d+ · \d+ ready to play · \d+ need a tone or pack$/,
   );
   await user.type(search, 'crunch');
+  await user.click(screen.getByRole('button', { name: 'Filters' }));
   await user.click(screen.getByRole('combobox', { name: 'Genre' }));
   await user.click(screen.getByRole('option', { name: 'Hard rock' }));
+  await user.keyboard('{Escape}');
   await user.click(screen.getByRole('radio', { name: 'Engine' }));
   view.unmount();
   render(<OxidalSounds connected onChanged={() => {}} />);
   expect(
     await screen.findByRole('searchbox', { name: 'Search Oxidal sounds' }),
   ).toHaveValue('crunch');
-  expect(screen.getByRole('combobox', { name: 'Genre' })).toHaveTextContent(
-    'Hard rock',
-  );
+  // The narrowing filter shows as a chip you can remove.
+  expect(
+    screen.getByRole('button', { name: 'Remove filter Genre Hard rock' }),
+  ).toBeVisible();
   expect(screen.getByRole('radio', { name: 'Engine' })).toBeChecked();
   expect(await screen.findByRole('article', { name: BROWN })).toBeVisible();
 });

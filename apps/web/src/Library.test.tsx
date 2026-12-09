@@ -8,12 +8,28 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { importPreset, presetDetails, presetLibrary } from './api';
+import {
+  importPreset,
+  presetArtwork,
+  presetDetails,
+  presetLibrary,
+  saveArtwork,
+} from './api';
 import { Library } from './Library';
 
 vi.mock('./api', () => ({
+  // The TONE3000 browser above the imported files.
+  localModels: vi.fn(async () => ({ data: [] })),
+  tone3000Tones: vi.fn(async () => ({ data: [], page: 1, total_pages: 1 })),
+  tone3000Models: vi.fn(async () => ({ data: [] })),
+  stageTone3000: vi.fn(),
+  toneImage: (id: number) => `/api/v1/tone3000/tones/${id}/image`,
   importPreset: vi.fn(),
   presetLibrary: vi.fn(async () => []),
+  presetArtwork: vi.fn(async () => []),
+  saveArtwork: vi.fn(async () => {}),
+  artworkPath: (id: string, _owned: boolean, key: string) =>
+    `/api/v1/presets/${id}/artwork/${key}`,
   playbackState: vi.fn(() => new Promise(() => {})),
   presetDetails: vi.fn(async () => ({ revision: 'r', entries: [] })),
   libraryCatalog: vi.fn(async () => ({
@@ -35,6 +51,55 @@ afterEach(() => {
   cleanup();
   window.location.hash = '';
   sessionStorage.removeItem('oxidal-page:library-preset-category');
+  sessionStorage.removeItem('oxidal-page:library-tone3000-gear');
+});
+
+it('finds imported presets by capture gear and keeps available pictures', async () => {
+  window.location.hash = '#library/tone3000';
+  vi.mocked(presetLibrary).mockResolvedValueOnce([
+    { sha256: 'a', name: 'First', blocks: 1 },
+    { sha256: 'b', name: 'Second', blocks: 1 },
+  ] as never);
+  const cached = new Set<string>();
+  vi.mocked(saveArtwork).mockImplementation(async (_id, _owned, key) => {
+    cached.add(key);
+  });
+  vi.mocked(presetArtwork).mockImplementation(
+    async (id) =>
+      [
+        {
+          block_id: id,
+          title: id === 'a' ? 'Bright amp' : 'Delay',
+          gear: id === 'a' ? 'amp' : 'pedal',
+          key: id,
+          cached: cached.has(id),
+          creator: id === 'a' ? 'Maker' : null,
+        },
+      ] as never,
+  );
+  const user = userEvent.setup();
+  const { container } = render(<Library connected onOpenRig={() => {}} />);
+  fireEvent.click(
+    await screen.findByRole('radio', { name: /^Imported presets/ }),
+  );
+  const gear = await screen.findByRole('combobox', { name: 'Gear' });
+  await user.click(gear);
+  await user.click(screen.getByRole('option', { name: 'Amp head' }));
+  expect(screen.getByText('First')).toBeVisible();
+  expect(screen.queryByText('Second')).toBeNull();
+  await waitFor(() =>
+    expect(saveArtwork).toHaveBeenCalledWith(
+      'a',
+      false,
+      'a',
+      expect.any(AbortSignal),
+    ),
+  );
+  await waitFor(() =>
+    expect(
+      container.querySelector('img[src="/api/v1/presets/a/artwork/a"]'),
+    ).toBeInTheDocument(),
+  );
 });
 
 it('stops a preset import in flight and says what may still happen', async () => {
@@ -50,11 +115,15 @@ it('stops a preset import in flight and says what may still happen', async () =>
       }),
   );
   render(<Library connected onOpenRig={() => {}} />);
+  // Imported preset files have their own tab under TONE3000.
+  fireEvent.click(
+    await screen.findByRole('radio', { name: /^Imported presets/ }),
+  );
   const input = await screen.findByLabelText('TONE3000 preset file');
   fireEvent.change(input, {
     target: { files: [new File(['x'], 'a.t3kpreset')] },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+  // Choosing the file imports it: there is no second Import step.
   fireEvent.click(await screen.findByRole('button', { name: 'Cancel import' }));
   expect(signal?.aborted).toBe(true);
   expect(await screen.findByText(/Import stopped/)).toBeVisible();
@@ -106,6 +175,9 @@ it('keeps the selected category on return and explains a filtered TONE3000 resul
     .mockResolvedValueOnce(available);
   const user = userEvent.setup();
   const first = render(<Library connected onOpenRig={() => {}} />);
+  fireEvent.click(
+    await screen.findByRole('radio', { name: /^Imported presets/ }),
+  );
   const category = await screen.findByRole('combobox', { name: 'Category' });
   await user.click(category);
   await user.click(screen.getByRole('option', { name: 'Clean' }));

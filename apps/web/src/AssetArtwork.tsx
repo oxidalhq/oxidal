@@ -8,6 +8,7 @@ import {
   presetArtwork,
   saveArtwork,
 } from './api';
+import { queueArtwork } from './features/library/artworkQueue';
 import { GearIcon, GearLabel } from './GearIcon';
 import { friendlyError } from './lib/friendlyError';
 
@@ -45,14 +46,29 @@ function ArtworkContent({
     const controller = new AbortController();
     lifetime.current = controller;
     void presetArtwork(id, owned, controller.signal, model)
-      .then((result) => {
-        if (!controller.signal.aborted) setItems(result);
+      .then(async (result) => {
+        if (controller.signal.aborted) return;
+        setItems(result);
+        if (!tile) return;
+        const image = result.find(
+          (item) =>
+            item.key && !item.cached && (!blockId || item.block_id === blockId),
+        );
+        if (!image?.key) return;
+        await queueArtwork(id, owned, image.key, controller.signal, model);
+        const updated = await presetArtwork(
+          id,
+          owned,
+          controller.signal,
+          model,
+        );
+        if (!controller.signal.aborted) setItems(updated);
       })
       .catch(() => {
         // Optional artwork never replaces editor or audio errors.
       });
     return () => controller.abort();
-  }, [id, owned, model]);
+  }, [id, owned, model, blockId, tile]);
   async function save() {
     const signal = lifetime.current?.signal;
     if (!signal || signal.aborted || busy) return;

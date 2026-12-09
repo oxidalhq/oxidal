@@ -13,7 +13,7 @@ use axum::{
 use oxidal_audio::lifecycle::VersionTarget;
 use oxidal_presets::{
     Bundle, BundleStore, Error, OwnedStore, Store,
-    manifest::{Graph, Manifest, ResourceKind, RigSleepPlan},
+    manifest::{Graph, Manifest, NodeKind, ResourceKind, RigSleepPlan},
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -49,6 +49,86 @@ pub struct RigEntry {
     /// presets an effect-pack removal would leave unplayable (7.17).
     #[serde(default)]
     pub lv2_plugins: Vec<String>,
+    /// The preset's blocks in signal order (each path in turn after a split),
+    /// so a list can draw the chain without opening the preset. A client
+    /// names effects from the plugin URI with its own plugin catalog.
+    #[serde(default)]
+    pub blocks: Vec<RigBlock>,
+}
+/// One block of a saved preset, as a library list shows it.
+#[derive(Debug, Serialize, Deserialize, JsonSchema, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct RigBlock {
+    pub kind: RigBlockKind,
+    /// The effect's LV2 plugin URI; absent for a capture (TONE3000) block.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plugin_uri: Option<String>,
+    /// Saved turned off.
+    #[serde(default)]
+    pub bypassed: bool,
+}
+#[derive(Debug, Serialize, Deserialize, JsonSchema, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum RigBlockKind {
+    Tone3000,
+    Lv2,
+}
+/// Blocks in signal order: a node comes after every node that feeds it, and
+/// nodes that become ready together keep the order their edges are listed in,
+/// so the paths of a split come one after another before what follows them.
+fn chain_blocks(m: &Manifest) -> Vec<RigBlock> {
+    let Some(host) = m.oxidal.as_ref() else {
+        return Vec::new();
+    };
+    let graph = &host.graph;
+    let mut waiting: BTreeMap<&str, usize> = BTreeMap::new();
+    for edge in &graph.edges {
+        *waiting.entry(edge.to.node.as_str()).or_default() += 1;
+    }
+    let mut ready: std::collections::VecDeque<&str> = graph
+        .nodes
+        .iter()
+        .filter(|n| !waiting.contains_key(n.id.as_str()))
+        .map(|n| n.id.as_str())
+        .collect();
+    let mut seen = BTreeSet::new();
+    let mut blocks = Vec::new();
+    while let Some(id) = ready.pop_front() {
+        if !seen.insert(id) {
+            continue;
+        }
+        if let Some(node) = graph.nodes.iter().find(|n| n.id == id) {
+            let bypassed = node.bypassed.unwrap_or(false);
+            match node.kind {
+                NodeKind::Tone3000 => blocks.push(RigBlock {
+                    kind: RigBlockKind::Tone3000,
+                    plugin_uri: None,
+                    bypassed,
+                }),
+                NodeKind::Lv2 => blocks.push(RigBlock {
+                    kind: RigBlockKind::Lv2,
+                    plugin_uri: node.instance.as_ref().and_then(|instance| {
+                        host.lv2
+                            .iter()
+                            .find(|i| &i.id == instance)
+                            .map(|i| i.plugin_uri.clone())
+                    }),
+                    bypassed,
+                }),
+                _ => {}
+            }
+        }
+        for edge in graph.edges.iter().filter(|e| e.from.node == id) {
+            let to = edge.to.node.as_str();
+            if let Some(count) = waiting.get_mut(to) {
+                *count = count.saturating_sub(1);
+                if *count == 0 {
+                    ready.push_back(to);
+                }
+            }
+        }
+    }
+    blocks
 }
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -129,9 +209,24 @@ pub struct RigPage {
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ResourceSource {
-    Original { preset: String },
-    Owned { preset: String },
-    Bundle { revision: String, resource: String },
+    Original {
+        preset: String,
+    },
+    Owned {
+        preset: String,
+    },
+    /// A receipt for the confirmed native session, usable only to open an unsaved rig.
+    WorkingNative {
+        preset: String,
+    },
+    /// File staged by the offline editor and embedded only on explicit Save.
+    OfflineNative {
+        preset: String,
+    },
+    Bundle {
+        revision: String,
+        resource: String,
+    },
 }
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -202,6 +297,11 @@ pub struct RigPublish {
     /// immutable revision. The source itself is never changed.
     #[serde(default)]
     pub source: Option<oxidal_presets::LibraryReference>,
+    /// An edit of a preset that is not in Mine: the new revision is its
+    /// unsaved working copy, hidden from the Library and the set list until
+    /// the player keeps it. Needs `source`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub working: bool,
 }
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -304,7 +404,9 @@ pub async fn list(
             } else {
                 RigTopology::Serial
             };
+            let blocks = chain_blocks(&m);
             presets.push(RigEntry {
+                blocks,
                 revision,
                 id: m.id,
                 name: m.name,
@@ -443,7 +545,53 @@ pub async fn publish(
     {
         return crate::protect::locked(reason);
     }
+    let incoming_native = request
+        .resources
+        .values()
+        .filter_map(|source| match source {
+            ResourceSource::WorkingNative { preset } => Some(preset),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    let native_working = !incoming_native.is_empty();
+    if native_working {
+        use oxidal_presets::LibraryKind;
+        if let Some(reason) = shared.protect.refuse(false) {
+            return crate::protect::locked(reason);
+        }
+        let playing = shared.playback.snapshot();
+        let authorized = playing.phase == oxidal_audio::lifecycle::AudioPhase::Running
+            && request.working
+            && incoming_native.len() == 1
+            && playing
+                .rig_snapshot
+                .as_ref()
+                .is_some_and(|receipt| &receipt.sha256 == incoming_native[0])
+            && request
+                .source
+                .as_ref()
+                .zip(playing.configured.as_ref())
+                .is_some_and(|(source, config)| {
+                    !config.draft
+                        && source.id == config.preset_id
+                        && source.kind
+                            == if config.owned {
+                                LibraryKind::Owned
+                            } else {
+                                LibraryKind::Original
+                            }
+                });
+        if !authorized {
+            return failure(
+                StatusCode::CONFLICT,
+                "Prepare the current native sound before opening an unsaved Oxidal rig",
+            );
+        }
+    }
     job(shared, false, move |root| {
+        if request.working && (request.source.is_none() || request.version_target.is_some()) {
+            return Err(Error::Invalid("A working copy names its source"));
+        }
         let mut manifest = Manifest::parse(request.manifest_json.as_bytes())?;
         manifest.check_required_extensions()?;
         let manifest_bytes = if request.prepare_sleep_branches {
@@ -452,11 +600,18 @@ pub async fn publish(
         } else {
             request.manifest_json.into_bytes()
         };
-        if let Some(source) = &request.source {
-            if source.kind != oxidal_presets::LibraryKind::Rig {
+        if !native_working && let Some(source) = &request.source {
+            use oxidal_presets::LibraryKind;
+            if source.kind == LibraryKind::Rig {
+                BundleStore::new(root.join("bundles")).manifest(&source.id)?;
+            } else if !matches!(source.kind, LibraryKind::Original | LibraryKind::Owned)
+                || request.working
+                || request.version_target.is_some()
+                || request.resources.len() != 1
+                || !request.resources.values().any(|source| matches!(source, ResourceSource::OfflineNative { .. }))
+            {
                 return Err(Error::Invalid("A rig copy must name a rig source"));
             }
-            BundleStore::new(root.join("bundles")).manifest(&source.id)?;
         }
         if manifest.resources.len() != request.resources.len() {
             return Err(Error::Invalid("Resource bindings must match the manifest"));
@@ -495,6 +650,15 @@ pub async fn publish(
                         }
                         ResourceSource::Owned { preset } => {
                             OwnedStore::new(root.join("owned")).read(preset)?.1
+                        }
+                        ResourceSource::WorkingNative { preset } => {
+                            OwnedStore::new(root.join(oxidal_audio::lifecycle::RIG_SNAPSHOT_DIR)).read(preset)?.1
+                        }
+                        ResourceSource::OfflineNative { preset } => {
+                            if resource.kind != ResourceKind::Tone3000Preset {
+                                return Err(Error::Invalid("Offline draft requires a TONE3000 preset resource"));
+                            }
+                            OwnedStore::new(root.join(oxidal_presets::OFFLINE_DRAFT_DIR)).read(preset)?.1
                         }
                         _ => unreachable!(),
                     };
@@ -545,11 +709,11 @@ pub async fn publish(
                 .is_ok_and(|o| o == oxidal_presets::LibraryOrigin::Mine)
         };
         let replaces = match &request.source {
-            Some(source) => {
+            Some(source) if source.kind == oxidal_presets::LibraryKind::Rig => {
                 let earlier = store.manifest(&source.id)?;
                 earlier.id == manifest.id && mine(&earlier) && mine(&manifest)
             }
-            None => false,
+            _ => false,
         };
         let bundle = Bundle::from_parts(manifest_bytes, payloads)?;
         if let Some(target) = request.version_target {
@@ -592,6 +756,15 @@ pub async fn publish(
                 ));
             }
         }
+        // Hide a native conversion before the complete bundle becomes visible.
+        if native_working {
+            let source = request.source.as_ref().ok_or(Error::Invalid("Missing native source"))?;
+            oxidal_presets::CatalogStore::open(root.clone())?.mark_working(
+                oxidal_presets::LibraryKind::Rig,
+                bundle.revision(),
+                &source.id,
+            )?;
+        }
         let revision = store.save(&bundle)?;
         if let Some(source) = &request.source
             && replaces
@@ -607,6 +780,8 @@ pub async fn publish(
             // the map moves so the earlier revision keeps no copy.
             oxidal_presets::MidiMapStore::new(root.clone()).follow_rig(&manifest, source, &oxidal_presets::LibraryReference { kind: oxidal_presets::LibraryKind::Rig, id: revision.clone() }, false)?;
         }
+        let working = request.working;
+        let working_source = request.source.as_ref().map(|source| source.id.clone());
         if let Some(source) = request.source {
             oxidal_presets::DetailsStore::new(root.clone()).inherit(
                 oxidal_presets::LibraryReference {
@@ -614,6 +789,13 @@ pub async fn publish(
                     id: revision.clone(),
                 },
                 source,
+            )?;
+        }
+        if working && !native_working && !replaces && let Some(source) = working_source {
+            oxidal_presets::CatalogStore::open(root.clone())?.mark_working(
+                oxidal_presets::LibraryKind::Rig,
+                &revision,
+                &source,
             )?;
         }
         if !replaces && oxidal_presets::LibraryOrigin::from_manifest(&manifest)?
@@ -699,4 +881,65 @@ pub(crate) fn duplicate(
         source_id,
         id: manifest.id,
     })
+}
+
+#[cfg(test)]
+mod chain_block_tests {
+    use super::*;
+    use serde_json::json;
+
+    /// in → split → (a | b, off) → merge → c → out lists a, b, then c.
+    #[test]
+    fn lists_blocks_path_by_path_in_signal_order() {
+        let node = |id: &str, kind: &str, instance: Option<&str>| {
+            let mut n = json!({"id": id, "kind": kind, "audioInputs": 1, "audioOutputs": 1});
+            if let Some(i) = instance {
+                n["instance"] = json!(i);
+            }
+            n
+        };
+        let edge = |from: &str, to: &str| json!({"from": {"node": from, "port": 0}, "to": {"node": to, "port": 0}});
+        let mut b = node("b", "lv2", Some("verb"));
+        b["bypassed"] = json!(true);
+        let m: Manifest = serde_json::from_value(json!({
+            "format": "oxidal.preset", "formatVersion": 1,
+            "id": "21915afb-b95b-4b74-a88c-537f06d3594a", "name": "Paths",
+            "tone3000": {"instances": []},
+            "oxidal": {
+                "graph": {
+                    // Listed out of order on purpose: the walk follows the wires.
+                    "nodes": [
+                        node("c", "lv2", Some("echo")), node("out", "output", None),
+                        node("merge", "merge", None), b, node("a", "lv2", Some("drive")),
+                        node("split", "split", None), node("in", "input", None),
+                    ],
+                    "edges": [
+                        edge("in", "split"), edge("split", "a"), edge("split", "b"),
+                        edge("a", "merge"), edge("b", "merge"), edge("merge", "c"),
+                        edge("c", "out"),
+                    ],
+                },
+                "lv2": [
+                    {"id": "drive", "pluginUri": "urn:drive", "controls": {}, "assets": [], "requiredFeatures": []},
+                    {"id": "verb", "pluginUri": "urn:verb", "controls": {}, "assets": [], "requiredFeatures": []},
+                    {"id": "echo", "pluginUri": "urn:echo", "controls": {}, "assets": [], "requiredFeatures": []},
+                ],
+                "recall": {"tails": "cut"},
+            },
+            "resources": [], "extensions": {}, "requiredExtensions": [],
+        }))
+        .unwrap();
+        let uris: Vec<_> = chain_blocks(&m)
+            .into_iter()
+            .map(|b| (b.plugin_uri.unwrap(), b.bypassed))
+            .collect();
+        assert_eq!(
+            uris,
+            [
+                ("urn:drive".to_string(), false),
+                ("urn:verb".to_string(), true),
+                ("urn:echo".to_string(), false),
+            ]
+        );
+    }
 }

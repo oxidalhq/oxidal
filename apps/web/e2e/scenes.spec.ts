@@ -10,12 +10,17 @@ import { readFileSync } from 'node:fs';
 import type { MidiMap, Preset, RigControl } from '../src/api';
 import type { RigPublish } from '../src/generated/contract';
 import { sceneRig } from '../src/rigDraft';
-import { expectWorkspaceSection, selectWorkspaceSection } from './display';
+import {
+  chooseBoard,
+  minePresetAction,
+  openCapsule,
+  selectWorkspaceSection,
+  useTreeChain,
+} from './display';
 
 /**
  * Set list, Duplicate and scene management against the real daemon: Duplicate leaves "Name copy" outside the set list and opens it
- * stopped, the starter set list appends and is offered once on
- * a fresh unit, and the scene menu reorders with MIDI bindings following
+ * stopped, the starter set list adds every sound (waiting ones included), and the scene menu reorders with MIDI bindings following
  * the scene, refuses to delete the last scene and shows what
  * Copy to preset… skips before copying. Rig audio is a transport
  * fixture; publishing, the library catalog and the MIDI map are real.
@@ -91,6 +96,29 @@ type Item = {
   origin: string;
   in_set_list?: boolean;
 };
+/**
+ * A scene's own menu: its ⋯ on a wide screen; a phone shows the ⋯ only on
+ * the playing tab, so the menu opens by holding (here, right-clicking) the tab.
+ */
+async function sceneMenu(page: Page, name: string) {
+  const tab = page.getByRole('button', {
+    name: new RegExp(`^Scene \\d+: ${name}$`),
+  });
+  await expect(tab).toBeVisible();
+  const more = page.getByRole('button', { name: `More for scene ${name}` });
+  if (await more.isVisible()) await more.click();
+  // Held at its start, clear of the playing tab's own ⋯.
+  else await tab.click({ button: 'right', position: { x: 6, y: 10 } });
+}
+
+/** Edit scenes is behind the scene row's ⋯ (C2). */
+async function openEditScenes(page: Page) {
+  await page
+    .getByRole('button', { name: 'Scene options', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Edit scenes', exact: true }).click();
+}
+
 async function catalog(request: APIRequestContext) {
   return (await (await request.get('/api/v1/presets/catalog')).json()) as {
     revision: string;
@@ -178,7 +206,10 @@ test('library sections: Duplicate makes "Name copy" in Mine outside the set list
     await page.goto('/#library/mine');
     await page.getByRole('searchbox', { name: 'Search presets' }).fill(name);
     // Mine is paged: on a unit that ran many journeys the row can be later.
-    const row = page.getByRole('button', { name: `More for ${name}` });
+    const row = page.getByRole('button', {
+      name: `Favourite ${name}`,
+      exact: true,
+    });
     // Disabled while a page loads, gone after the last page.
     const more = page.getByRole('button', {
       name: 'Load more',
@@ -189,8 +220,7 @@ test('library sections: Duplicate makes "Name copy" in Mine outside the set list
       await expect(row.or(more).first()).toBeVisible();
       if ((await row.count()) === 0) await more.click();
     }
-    await row.click();
-    await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+    await minePresetAction(page, name, 'Duplicate');
     // Opened stopped: the editor that never changes audio.
     const editor = page.getByRole('dialog', { name: 'Edit without playing' });
     await expect(editor.getByLabel('Name')).toHaveValue(`${name} copy`);
@@ -262,7 +292,7 @@ async function installStarter(request: APIRequestContext) {
   return ids;
 }
 
-test('library sections: Add starter set list appends after the existing entries', async ({
+test('library sections: Add the starter set list adds every sound, waiting ones included', async ({
   page,
   request,
 }, info) => {
@@ -280,92 +310,48 @@ test('library sections: Add starter set list appends after the existing entries'
   );
   const before = await members(request);
   expect(before.length).toBeGreaterThan(0);
+  const waiting = async () =>
+    (await (await request.get('/api/v1/presets/set-list')).json()).waiting?.map(
+      (w: { sound: string }) => w.sound,
+    ) ?? [];
   try {
     await page.goto('/#library/setlist');
     const list = page.getByRole('region', { name: 'Set list', exact: true });
-    await list.getByRole('button', { name: 'Add starter set list' }).click();
+    await list.getByRole('button', { name: 'More set list actions' }).click();
+    await page
+      .getByRole('menuitem', { name: 'Add the starter set list' })
+      .click();
     await expect(
-      list.getByRole('status').filter({ hasText: 'Added 9 after' }),
-    ).toHaveText(
-      `Added 9 after your ${before.length} existing entries. Nothing was replaced.`,
+      list.getByRole('status').filter({ hasText: 'Starter set list added' }),
+    ).toContainText(
+      `Starter set list added: 16 sounds after your ${before.length} existing entries. Nothing was replaced.`,
     );
     const after = await members(request);
     expect(after.slice(0, before.length)).toEqual(before);
-    expect(after.slice(before.length)).toEqual(starter);
-    // Manage presets exposes each catalog entry and its set position.
-    await list
-      .getByRole('button', { name: 'Manage presets', exact: true })
-      .click();
-    // The first starter preset is numbered after the existing entries.
-    await expect(
-      list
-        .locator(`[data-library-entry="${starter[0]}"]`)
-        .getByLabel(`Set-list position ${before.length + 1}`),
-    ).toBeVisible();
+    // The starter sounds this unit has are in the play order; the rest wait.
+    const sounds = await waiting();
+    expect(sounds.length + (after.length - before.length)).toBe(16);
+    expect(sounds.length).toBeGreaterThan(0);
+    // A waiting row says what it needs and cannot be played.
+    const row = list.locator('[data-waiting]').first();
+    await expect(row).toContainText(/Needs|Getting ready/);
+    await expect(row.getByRole('button', { name: /^Play/ })).toHaveCount(0);
     // Adding again replaces nothing and adds nothing.
-    await list.getByRole('button', { name: 'Add starter set list' }).click();
+    await list.getByRole('button', { name: 'More set list actions' }).click();
+    await page
+      .getByRole('menuitem', { name: 'Add the starter set list' })
+      .click();
     await expect(
       list.getByRole('status').filter({ hasText: 'already in your set list' }),
     ).toHaveText('The starter set list is already in your set list.');
     expect(await members(request)).toEqual(after);
+    expect(await waiting()).toEqual(sounds);
   } finally {
     // Leave the shared unit's set list and Mine as other journeys expect them.
+    for (const sound of await waiting())
+      await edit(request, '', { kind: 'drop_waiting', sound });
     await remove(request, [existing, ...starter]);
   }
-});
-
-test('library sections: a fresh unit offers the starter set list once', async ({
-  page,
-}) => {
-  const example = (name: string, i: number) => ({
-    kind: 'rig',
-    id: String(i).repeat(64).slice(0, 64),
-    name,
-    source_name: name,
-    origin: 'oxidal_example',
-    archived: false,
-    in_set_list: false,
-  });
-  let fresh = {
-    revision: 'fresh',
-    starter_offered: false,
-    items: STARTER.map((name, i) => example(name, (i + 1) % 10)),
-  };
-  const posts: unknown[] = [];
-  await page.route('**/api/v1/presets/catalog', async (route) => {
-    if (route.request().method() === 'POST') {
-      posts.push(route.request().postDataJSON());
-      fresh = {
-        revision: 'added',
-        starter_offered: true,
-        items: fresh.items.map((i) => ({ ...i, in_set_list: true })),
-      };
-    }
-    await route.fulfill({ json: fresh });
-  });
-  await page.goto('/#library/oxidal');
-  const offer = page.getByRole('region', { name: 'Starter set list' });
-  await expect(offer).toContainText('Start with a set list?');
-  await offer.getByRole('button', { name: 'Add starter set list' }).click();
-  await expect(
-    page.getByText('Starter set list added: 9 presets.'),
-  ).toBeVisible();
-  await expect(offer).toHaveCount(0);
-  expect(posts).toEqual([
-    {
-      expected_revision: 'fresh',
-      action: {
-        kind: 'starter',
-        entries: fresh.items.map(({ kind, id }) => ({ kind, id })),
-      },
-    },
-  ]);
-  // Offered once: it does not come back.
-  await page.reload();
-  await expectWorkspaceSection(page, 'Library', 'Oxidal sounds');
-  await expect(
-    page.getByRole('region', { name: 'Starter set list' }),
-  ).toHaveCount(0);
 });
 
 /** A running rig transport fixture that follows Stop and Start of real revisions. */
@@ -604,10 +590,7 @@ test('mixed rig authoring: preset switches persist both gestures and release Fre
     expect(assigned.ok(), await assigned.text()).toBe(true);
     await page.goto('/#rig');
     await page.getByRole('button', { name: 'Perform view' }).click();
-    await page
-      .getByRole('combobox', { name: 'On-screen controller layout' })
-      .click();
-    await page.getByRole('option', { name: 'Four switches' }).click();
+    await chooseBoard(page, 'Four switches');
     const edit = page.getByRole('button', { name: 'Edit preset switches' });
     const dialog = page.getByRole('dialog', { name: 'Edit preset switches' });
     await edit.click();
@@ -798,11 +781,7 @@ test('mixed rig authoring: four- and ten-switch Stage follows confirmed scenes a
     await page.goto('/#rig');
     await page.getByRole('button', { name: 'Perform view' }).click();
     const stage = page.getByRole('region', { name: 'Perform' });
-    const layout = stage.getByRole('combobox', {
-      name: 'On-screen controller layout',
-    });
-    await layout.click();
-    await page.getByRole('option', { name: 'Four switches' }).click();
+    await chooseBoard(page, 'Four switches');
     const board = stage.getByRole('group', {
       name: /Footswitches.*4 switches/,
     });
@@ -823,15 +802,21 @@ test('mixed rig authoring: four- and ten-switch Stage follows confirmed scenes a
       stage.getByRole('heading', { name: 'Ambient swell' }),
     ).toBeVisible();
     expect(steps).toBe(1);
-    await stage.getByRole('button', { name: /^Set list:/ }).click();
+    // The set-list steps sit behind the capsule's ⋯ in Perform.
+    await openCapsule(page);
+    await page
+      .getByRole('button', { name: 'Set list and songs', exact: true })
+      .click();
+    await page.getByRole('button', { name: /^Set list:/ }).click();
     const list = page.getByRole('dialog', { name: 'Set list' });
     await list.getByRole('button', { name: '4 · Brown Crunch' }).click();
     await expect(
       stage.getByRole('heading', { name: 'Brown Crunch' }),
     ).toBeVisible();
     expect(jumps).toBe(1);
-    await layout.click();
-    await page.getByRole('option', { name: 'Ten switches' }).click();
+    // Close the capsule's set-list ⋯ again.
+    await page.keyboard.press('Escape');
+    await chooseBoard(page, 'Ten switches');
     const ten = stage.getByRole('group', { name: /Footswitches.*10 switches/ });
     await expect(ten.getByRole('button')).toHaveCount(10);
     await ten.getByRole('button', { name: '3 Lead' }).click();
@@ -933,9 +918,7 @@ test('mixed rig authoring: duplicate a pedal for one saved scene with a checked 
   let saved = first;
   try {
     await page.goto('/#rig');
-    await page
-      .getByRole('button', { name: 'Edit scenes', exact: true })
-      .click();
+    await openEditScenes(page);
     const grid = page.getByRole('dialog', { name: 'Edit scenes' });
     const dialog = page.getByRole('dialog', { name: 'Duplicate TS9 tight' });
     const save = dialog.getByRole('button', { name: 'Duplicate and save' });
@@ -997,9 +980,7 @@ test('mixed rig authoring: duplicate a pedal for one saved scene with a checked 
     });
     await playing.recall(saved);
     await page.reload();
-    await page
-      .getByRole('button', { name: 'Edit scenes', exact: true })
-      .click();
+    await openEditScenes(page);
     await expect(
       grid.getByRole('button', { name: 'TS9 tight (2) in Chorus' }),
     ).toHaveAttribute('aria-pressed', 'true');
@@ -1016,6 +997,7 @@ for (const count of [5, 7, 10]) {
     page,
     request,
   }) => {
+    await useTreeChain(page);
     const original = await request.post('/api/v1/presets', {
       data: readFileSync(
         new URL(
@@ -1073,6 +1055,9 @@ for (const count of [5, 7, 10]) {
       const phone = page.viewportSize()!.width < 768;
       const paths = route.locator('.route-path');
       await expect(paths).toHaveCount(phone ? 1 : count);
+      // A tall tree opens at a readable size; fit it to reach its far end.
+      if (!phone)
+        await page.getByRole('button', { name: 'Fit the whole chain' }).click();
       const initialFold = route.getByRole('button', {
         name: phone
           ? new RegExp(`^Show ${count - 1} silent`)
@@ -1085,9 +1070,7 @@ for (const count of [5, 7, 10]) {
         route.getByRole('group', { name: 'Scene 3 Crunch, sounding' }),
       ).toBeVisible();
       if (count === 5) {
-        await page
-          .getByRole('button', { name: 'Edit scenes', exact: true })
-          .click();
+        await openEditScenes(page);
         const grid = page.getByRole('dialog', { name: 'Edit scenes' });
         const chimeInCrunch = grid.getByRole('switch', {
           name: 'Chime branch in Crunch',
@@ -1174,9 +1157,7 @@ test('mixed rig authoring: scene grid saves block On/Off in version 3 and reopen
   const playing = await mockRig(page, request, first);
   try {
     await page.goto('/#rig');
-    await page
-      .getByRole('button', { name: 'Edit scenes', exact: true })
-      .click();
+    await openEditScenes(page);
     const grid = page.getByRole('dialog', { name: 'Edit scenes' });
     const cleanEcho = grid.getByRole('button', {
       name: 'Echo in Clean',
@@ -1188,24 +1169,7 @@ test('mixed rig authoring: scene grid saves block On/Off in version 3 and reopen
     await expect(
       grid.getByRole('button', { name: 'Echo in Lead', exact: true }),
     ).toHaveAttribute('aria-pressed', 'true');
-    const pin = grid.getByRole('button', { name: 'Pin right: Edit scenes' });
-    if (await pin.isVisible()) {
-      await pin.click();
-      const panel = page.getByRole('region', { name: 'Edit scenes tool' });
-      await expect(panel).toHaveAttribute('data-place', 'right');
-      await expect(
-        panel.getByRole('button', { name: 'Echo in Clean' }),
-      ).toHaveAttribute('aria-pressed', 'false');
-      await panel.getByRole('button', { name: 'Close Edit scenes' }).click();
-      await page
-        .getByRole('button', { name: 'Edit scenes', exact: true })
-        .click();
-      await expect(panel).toHaveAttribute('data-place', 'right');
-      await panel
-        .getByRole('button', { name: 'Open as a sheet: Edit scenes' })
-        .click();
-      await expect(cleanEcho).toHaveAttribute('aria-pressed', 'false');
-    }
+    // Edit scenes stays a sheet (the dock holds the C2 tools only).
     const saveScenes = grid.getByRole('button', {
       name: 'Save scenes',
       exact: true,
@@ -1224,9 +1188,7 @@ test('mixed rig authoring: scene grid saves block On/Off in version 3 and reopen
       [{ node: 'echo', value: false }],
     ]);
     await page.reload();
-    await page
-      .getByRole('button', { name: 'Edit scenes', exact: true })
-      .click();
+    await openEditScenes(page);
     await expect(
       page
         .getByRole('dialog', { name: 'Edit scenes' })
@@ -1301,7 +1263,7 @@ test('mixed rig authoring: scenes move with their MIDI bindings and the last sce
       pads.getByRole('button', { name: 'Scene 2: Lead' }),
     ).toBeVisible();
     // Move left from the pad's menu. The binding follows the scene.
-    await page.getByRole('button', { name: 'More for scene Lead' }).click();
+    await sceneMenu(page, 'Lead');
     const menu = page.getByRole('dialog', { name: 'Scene 2: Lead' });
     await expect(
       menu.getByRole('menuitem', { name: 'Move right' }),
@@ -1325,7 +1287,7 @@ test('mixed rig authoring: scenes move with their MIDI bindings and the last sce
     const items = (await catalog(request)).items;
     expect(items.find((i) => i.id === moved)!.name).toBe(name);
     // Delete Clean, then the last scene is refused with the reason.
-    await page.getByRole('button', { name: 'More for scene Clean' }).click();
+    await sceneMenu(page, 'Clean');
     await page
       .getByRole('dialog', { name: 'Scene 2: Clean' })
       .getByRole('menuitem', { name: 'Delete…' })
@@ -1337,7 +1299,7 @@ test('mixed rig authoring: scenes move with their MIDI bindings and the last sce
     await expect(pads.getByRole('button')).toHaveCount(2);
     expect(await bindings(request, playing())).toEqual([['lead', 71]]);
     const last = playing();
-    await page.getByRole('button', { name: 'Scene menu for Lead' }).click();
+    await sceneMenu(page, 'Lead');
     await page
       .getByRole('dialog', { name: 'Scene 1: Lead' })
       .getByRole('menuitem', { name: 'Delete…' })
@@ -1382,7 +1344,7 @@ test('mixed rig authoring: Copy to preset says what copies and refuses presets w
   await mockRig(page, request, source);
   try {
     await page.goto('/#rig');
-    await page.getByRole('button', { name: 'More for scene Lead' }).click();
+    await sceneMenu(page, 'Lead');
     await page
       .getByRole('dialog', { name: 'Scene 2: Lead' })
       .getByRole('menuitem', { name: 'Copy to preset…' })
@@ -1563,7 +1525,7 @@ test('mixed rig authoring: copy one block into a saved scene and refuse a stale 
     return playing;
   };
   const review = async () => {
-    await page.getByRole('button', { name: 'Scene menu for Lead' }).click();
+    await sceneMenu(page, 'Lead');
     await page.getByRole('menuitem', { name: 'Copy block settings…' }).click();
     const dialog = page.getByRole('dialog', { name: 'Copy block settings' });
     await dialog.getByLabel('Destination scene').selectOption('dirt');

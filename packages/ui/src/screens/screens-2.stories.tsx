@@ -84,6 +84,19 @@ export const SettingsEssentials = settings('essentials', 'Before you play');
 export const SettingsAudio = settings('audio', 'Audio');
 export const SettingsNetwork = settings('connections', 'Network');
 export const SettingsAccounts = settings('accounts', 'Accounts');
+SettingsAccounts.play = async ({ canvasElement }) => {
+  const canvas = within(canvasElement);
+  await expect(
+    canvas.getByRole('link', { name: 'Profile & Tones' }),
+  ).toHaveAttribute('href', 'https://www.tone3000.com/jane.capture');
+  await userEvent.click(canvas.getByRole('button', { name: 'Sign out' }));
+  await expect(
+    (canvas.getByLabelText('Publishable API key') as HTMLInputElement).value,
+  ).toMatch(/^t3k_pub_/);
+  await expect(
+    canvas.getByRole('button', { name: 'Sign in to TONE3000' }),
+  ).toBeEnabled();
+};
 export const SettingsMidi = settings('midi', 'MIDI');
 export const SettingsNam = settings('nam', 'NAM engine');
 export const SettingsEffects = settings('effects', 'Effects');

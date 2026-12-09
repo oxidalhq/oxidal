@@ -48,5 +48,5 @@
 +  };
 +  std::unique_ptr<SceneIrDry> sceneIrDry;
    int irNumChannels{1};  // channels in the loaded IR file (1 or 2)
-   // Loaded IR length in base-rate samples (post trim + resample, read off
-   // the built engine). Feeds refreshIrTailLength / getTailLengthSeconds so
+   // Off: a stereo IR runs its left channel on both sides. Chain state, on by
+   // default; inert for mono IRs and NAM blocks.

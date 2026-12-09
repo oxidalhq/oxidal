@@ -1,22 +1,21 @@
-import { type ReactNode, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { Button } from '@oxidal/design-system/components/button';
-import { FilterSelect } from '@oxidal/design-system/components/filter-select';
-import {
-  Segment,
-  SegmentedControl,
-} from '@oxidal/design-system/components/segmented';
 import { StepProgress } from '@oxidal/design-system/components/states';
 import { Caption } from '@oxidal/design-system/components/text';
 import { useMedia } from '@oxidal/design-system/lib/use-media';
+import { SoundBrowserStatus } from '@oxidal/design-system/patterns/sound-browser';
 import {
-  ReadySoundsFilter,
-  SoundBrowserStatus,
-  SoundSearch,
-} from '@oxidal/design-system/patterns/sound-browser';
+  SoundFilters,
+  SoundGroupBy,
+} from '@oxidal/design-system/patterns/sound-filters';
 
-import { factoryEngineLabels, factoryGenres } from '../../../factoryMetadata';
+import {
+  factoryEngineLabels,
+  factoryEras,
+  factoryGenres,
+} from '../../../factoryMetadata';
 import {
   setReturnTarget,
   useScrollMemory,
@@ -26,14 +25,17 @@ import type { CardHandlers } from './cardActions';
 import { SoundDetails } from './DetailsSheet';
 import { GetTonesDialog } from './GetTonesDialog';
 import {
+  buildOptions,
   cardState,
   complexityLabels,
   filterItems,
   type Filters,
   groupItems,
   isPlayable,
+  layoutOptions,
   noFilters,
   soundEffects,
+  soundFamilies,
   type SoundItem,
   summaryLine,
 } from './oxidalSounds.model';
@@ -45,16 +47,17 @@ import { useOxidalSounds } from './useOxidalSounds';
  * browser. Each card has exactly one primary action; Details opens one sheet.
  * @see docs/factory-collection.md
  */
+/** Sounds per page before Load more. */
+const PAGE = 24;
+
 export function OxidalSounds({
   connected,
   onChanged,
   onOpenRig,
-  starterOffer,
 }: {
   connected: boolean;
   onChanged: () => void;
   onOpenRig?: () => void;
-  starterOffer?: ReactNode;
 }) {
   const unit = useOxidalSounds({ connected, onChanged, onOpenRig });
   const [filters, setFilters] = useSessionState<Filters>(
@@ -85,10 +88,30 @@ export function OxidalSounds({
     () => [...new Set(unit.items.flatMap(soundEffects))].sort(),
     [unit.items],
   );
+  const families = useMemo(
+    () => [...new Set(unit.items.flatMap(soundFamilies))].sort(),
+    [unit.items],
+  );
+  // A choice nothing in the collection matches is left out (for instance
+  // "LV2 only", now that every guitar and bass rig has an amp and a cabinet).
+  const inUse = useMemo(
+    () => ({
+      engine: new Set(unit.items.map((i) => i.meta.engine)),
+      build: new Set(
+        unit.items.flatMap((i) => (i.meta.build ? [i.meta.build] : [])),
+      ),
+    }),
+    [unit.items],
+  );
   const shown = filterItems(unit.items, filters).filter(
     (item) => !filters.readyOnly || isPlayable(states.get(item.key)!),
   );
-  const groups = groupItems(shown, filters.groupBy);
+  // A page at a time, as Mine does: 185 sounds were one 18,000 px page.
+  // The count belongs to these filters: changing them starts a page again.
+  const filterKey = JSON.stringify(filters);
+  const [page, setPage] = useState({ key: filterKey, limit: PAGE });
+  const limit = page.key === filterKey ? page.limit : PAGE;
+  const groups = groupItems(shown.slice(0, limit), filters.groupBy);
   const byKey = (key: string | null) =>
     unit.items.find((item) => item.key === key) ?? null;
 
@@ -104,9 +127,6 @@ export function OxidalSounds({
       window.location.hash = 'settings/accounts';
     },
   };
-  const active = (['genre', 'engine', 'complexity', 'effect'] as const).filter(
-    (k) => !!filters[k] && filters[k] !== 'all',
-  ).length;
   const set = (patch: Partial<Filters>) =>
     setFilters((f) => ({ ...f, ...patch }));
   const detailItem =
@@ -142,7 +162,6 @@ export function OxidalSounds({
 
   return (
     <section className="grid min-w-0 gap-3" aria-label="Oxidal sounds">
-      {connected && starterOffer}
       <SoundBrowserStatus
         status={
           offline
@@ -154,42 +173,94 @@ export function OxidalSounds({
         total={unit.items.length}
         onRetry={unit.retryRead}
       />
-      <div className="grid gap-2">
-        <SoundSearch
-          query={filters.query}
-          onQuery={(query) => set({ query })}
-        />
-        <div className="flex flex-wrap items-center gap-2">
-          <FilterSelect
-            label="Genre"
-            value={filters.genre}
-            options={factoryGenres.map((g) => [g, g])}
-            onValue={(genre) => set({ genre })}
-          />
-          <FilterSelect
-            label="Engine"
-            value={filters.engine}
-            options={Object.entries(factoryEngineLabels)}
-            onValue={(engine) => set({ engine })}
-          />
-          <FilterSelect
-            label="Effect"
-            value={filters.effect ?? 'all'}
-            options={effects.map((effect) => [effect, effect])}
-            onValue={(effect) => set({ effect })}
-          />
-          <FilterSelect
-            label="Complexity"
-            value={filters.complexity}
-            options={Object.entries(complexityLabels)}
-            onValue={(complexity) => set({ complexity })}
-          />
-          <ReadySoundsFilter
-            checked={!!filters.readyOnly}
-            onChange={(readyOnly) => set({ readyOnly })}
-          />
-        </div>
-      </div>
+      <SoundFilters
+        query={filters.query}
+        onQuery={(query) => set({ query })}
+        filters={[
+          {
+            id: 'genre',
+            label: 'Genre',
+            group: 'Style',
+            value: filters.genre,
+            options: factoryGenres.map((g) => [g, g]),
+          },
+          {
+            id: 'era',
+            label: 'Era',
+            group: 'Style',
+            value: filters.era ?? 'all',
+            options: factoryEras.map((era) => [era, era]),
+          },
+          {
+            id: 'layout',
+            label: 'Layout',
+            group: 'How it is built',
+            value: filters.layout ?? 'all',
+            options: layoutOptions,
+          },
+          {
+            id: 'build',
+            label: 'Build',
+            group: 'How it is built',
+            value: filters.build ?? 'all',
+            options: buildOptions.filter(([value]) =>
+              inUse.build.has(value as never),
+            ),
+          },
+          {
+            id: 'engine',
+            label: 'Engine',
+            group: 'How it is built',
+            value: filters.engine,
+            options: Object.entries(factoryEngineLabels).filter(([value]) =>
+              inUse.engine.has(value),
+            ),
+          },
+          {
+            id: 'complexity',
+            label: 'Complexity',
+            group: 'How it is built',
+            value: filters.complexity,
+            options: Object.entries(complexityLabels),
+          },
+          {
+            id: 'effect',
+            label: 'Effect',
+            group: 'Plugins',
+            value: filters.effect ?? 'all',
+            options: effects.map((effect) => [effect, effect]),
+          },
+          {
+            id: 'family',
+            label: 'LV2 family',
+            group: 'Plugins',
+            value: filters.family ?? 'all',
+            options: families.map((family) => [family, family]),
+          },
+        ]}
+        onFilter={(id, value) => set({ [id]: value } as Partial<Filters>)}
+        quick={[
+          {
+            id: 'readyOnly',
+            label: 'Ready to play',
+            kind: 'ready',
+            pressed: !!filters.readyOnly,
+          },
+          {
+            id: 'showBandOnly',
+            label: 'Show band',
+            kind: 'band',
+            pressed: !!filters.showBandOnly,
+          },
+          {
+            id: 'chugOnly',
+            label: 'Will It Chug',
+            pressed: !!filters.chugOnly,
+          },
+        ]}
+        onQuick={(id, on) => set({ [id]: on } as Partial<Filters>)}
+        onClear={() => setFilters({ ...noFilters, groupBy: filters.groupBy })}
+      />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p role="status">
           {offline
@@ -198,35 +269,16 @@ export function OxidalSounds({
               : `${shown.length} of ${unit.items.length} sounds`
             : summaryLine(shown.length, [...states.values()])}
         </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <SegmentedControl
-            value={filters.groupBy}
-            aria-label="Group by"
-            onValueChange={(value) => {
-              if (value === 'genre' || value === 'engine')
-                set({ groupBy: value });
-            }}
-          >
-            <Segment value="genre">Genre</Segment>
-            <Segment value="engine">Engine</Segment>
-          </SegmentedControl>
-          {(active > 0 || filters.query || filters.readyOnly) && (
-            <Button
-              variant="ghost"
-              onClick={() =>
-                setFilters({ ...noFilters, groupBy: filters.groupBy })
-              }
-            >
-              Clear filters
-            </Button>
-          )}
-        </div>
+        <SoundGroupBy
+          value={filters.groupBy}
+          onValue={(groupBy) => set({ groupBy })}
+        />
       </div>
       {unit.progress && (
         <StepProgress
           {...unit.progress}
           cancelling={unit.cancelling}
-          onCancel={unit.cancelBuild}
+          onCancel={unit.progress.canCancel ? unit.cancelBuild : undefined}
         />
       )}
       {unit.notice && <p role="status">{unit.notice}</p>}
@@ -257,6 +309,19 @@ export function OxidalSounds({
               <div className="grid gap-2">{group.items.map(card)}</div>
             </section>
           ))}
+          {shown.length > limit && (
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                variant="outline"
+                onClick={() => setPage({ key: filterKey, limit: limit + PAGE })}
+              >
+                Load more
+              </Button>
+              <Caption as="span">
+                {limit} of {shown.length} shown
+              </Caption>
+            </div>
+          )}
         </div>
         {detail}
       </div>

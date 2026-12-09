@@ -14,8 +14,11 @@ import {
   playbackCommand,
   playbackState,
   presetArtwork,
+  publishRig,
   removalPreview,
   removePreset,
+  rigLibrary,
+  startOxidalWorkingRig,
 } from './api';
 import { LiveRig } from './LiveRig';
 import type { PresetChoice } from './presetChoices';
@@ -25,11 +28,16 @@ vi.mock('./features/stage/StageControls', () => ({
   StageControls: () => null,
 }));
 vi.mock('./api', () => ({
+  // The edge lanes ask for the controller's name.
+  midiDevices: vi.fn(async () => ({ inputs: [], outputs: [] })),
   presetArtwork: vi.fn(),
   playbackCommand: vi.fn(),
   playbackState: vi.fn(),
   removalPreview: vi.fn(),
   removePreset: vi.fn(),
+  publishRig: vi.fn(),
+  rigLibrary: vi.fn(),
+  startOxidalWorkingRig: vi.fn(),
 }));
 vi.mock('./RigPresetSelector', () => ({
   RigPresetSelector: ({
@@ -60,15 +68,24 @@ vi.mock('./RigPresetSelector', () => ({
 }));
 vi.mock('./GuitarSettings', () => ({
   GuitarPicker: () => null,
-  GuitarSwitch: () => null,
+  GuitarLane: () => null,
 }));
 vi.mock('./SceneMidi', () => ({ MidiControls: () => null }));
 vi.mock('./NativeAuthoring', () => ({ NativeAuthoring: () => null }));
-vi.mock('./LiveEq', () => ({ LiveEq: () => null }));
 vi.mock('./AssetArtwork', () => ({
   ArtworkDeck: () => <span>Artwork preview</span>,
 }));
-vi.mock('./ModelPicker', () => ({ ModelPicker: () => null }));
+vi.mock('./ModelPicker', () => ({
+  ModelPicker: ({
+    onAudition,
+  }: {
+    onAudition: (asset: string) => Promise<void>;
+  }) => (
+    <button onClick={() => void onAudition('chosen-model')}>
+      Choose model
+    </button>
+  ),
+}));
 vi.mock('./AdjustmentDialog', () => ({
   AdjustmentDialog: ({
     title,
@@ -141,9 +158,49 @@ function show() {
     />,
   );
 }
+it('opens a confirmed native edit as an unsaved Oxidal rig using its prepared payload', async () => {
+  const source = 'a'.repeat(64);
+  const snapshot = 'b'.repeat(64);
+  const revision = 'c'.repeat(64);
+  const edited = {
+    ...opening,
+    experimental: true,
+    configured: { ...opening.configured!, owned: false, preset_id: source },
+  };
+  const prepared = {
+    ...edited,
+    rig_snapshot: { sha256: snapshot, size_bytes: 512 },
+  };
+  vi.mocked(playbackState).mockResolvedValue(edited);
+  vi.mocked(playbackCommand).mockResolvedValue(prepared);
+  vi.mocked(rigLibrary).mockResolvedValue({
+    native_profile: 'profile',
+    presets: [],
+  });
+  vi.mocked(publishRig).mockResolvedValue({ revision } as never);
+  vi.mocked(startOxidalWorkingRig).mockResolvedValue({
+    phase: 'running',
+  } as never);
+  show();
+  await waitFor(() =>
+    expect(startOxidalWorkingRig).toHaveBeenCalledWith(prepared, revision),
+  );
+  expect(playbackCommand).toHaveBeenCalledExactlyOnceWith(edited, {
+    kind: 'snapshot_for_rig',
+    name: 'Working rig',
+  });
+  expect(publishRig).toHaveBeenCalledWith(
+    expect.objectContaining({
+      working: true,
+      source: { kind: 'original', id: source },
+      resources: { 'preset-0': { kind: 'working_native', preset: snapshot } },
+    }),
+  );
+});
 it('keeps bypass in the block detail, opens a single model inspector and retains display preference', async () => {
   show();
-  await screen.findByRole('button', { name: 'Save copy' });
+  // Save a copy is on the chain bar, as on a mixed preset.
+  await screen.findByRole('button', { name: /^Save/ });
   expect(
     screen.queryByRole('button', { name: 'Compact' }),
   ).not.toBeInTheDocument();
@@ -165,16 +222,201 @@ it('keeps bypass in the block detail, opens a single model inspector and retains
   expect(localStorage.getItem('oxidal-chain-view')).toBe('artwork');
   expect(playbackCommand).not.toHaveBeenCalled();
 });
+
+it('shows one EQ graph when all native block controls are open on a wide screen', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(min-width: 64rem)',
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  localStorage.setItem('oxidal.rig.all-controls-open', 'true');
+  vi.mocked(playbackState).mockResolvedValue({
+    ...opening,
+    eq: [
+      {
+        block_id: 'amp',
+        eq: {
+          enabled: true,
+          pre: true,
+          bands: [80, 250, 650, 1400, 3200, 7000].map((freqHz) => ({
+            type: 'bell',
+            freqHz,
+            gainDb: 0,
+            q: 1,
+          })),
+        },
+      },
+    ],
+  } as unknown as AudioState);
+  try {
+    show();
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: /^Amp TONE3000 · Model 0 dB$/i,
+      }),
+    );
+    const eq = await screen.findByRole('region', { name: 'Block EQ' });
+    expect(within(eq).getByRole('button', { name: 'Reset EQ' })).toBeVisible();
+    expect(
+      document.querySelectorAll('[data-slot="native-eq-graph"]'),
+    ).toHaveLength(1);
+    expect(
+      document.querySelector(
+        '[data-slot="block-panel-all"] [data-slot="visual-control"]',
+      ),
+    ).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+it('shows one insertion control per gap and does not edit when the chooser is opened or cancelled', async () => {
+  vi.mocked(playbackState).mockResolvedValue({
+    ...opening,
+    configured: {
+      ...opening.configured!,
+      stream: { ...opening.configured!.stream, input: { sample_rate: 48000 } },
+    },
+    slots: [{ target: 'free', position: { lane: 0, index: 1 } }],
+    authoring: {
+      can_undo: true,
+      can_redo: false,
+      layout: {
+        stereo: false,
+        left: [
+          { id: 'amp', insert: false },
+          { id: 'free', insert: true },
+        ],
+        right: [],
+      },
+    },
+  } as unknown as AudioState);
+  show();
+  const chain = await screen.findByRole('group', {
+    name: 'Sounding tone blocks',
+  });
+  expect(
+    within(chain).getAllByRole('button', { name: /^Add or split at/ }),
+  ).toHaveLength(2);
+  fireEvent.click(
+    within(chain).getByRole('button', { name: 'Add or split at position 1' }),
+  );
+  expect(
+    await screen.findByRole('button', {
+      name: /Add NAM|Amp, pedal or rig capture/,
+    }),
+  ).toBeVisible();
+  expect(playbackCommand).not.toHaveBeenCalled();
+  fireEvent.keyDown(document, { key: 'Escape' });
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('button', {
+        name: /Add NAM|Amp, pedal or rig capture/,
+      }),
+    ).toBeNull(),
+  );
+  expect(playbackCommand).not.toHaveBeenCalled();
+});
+it('offers one slot control when a native lane has no blocks', async () => {
+  vi.mocked(playbackState).mockResolvedValue({
+    ...opening,
+    configured: {
+      ...opening.configured!,
+      stream: { ...opening.configured!.stream, input: { sample_rate: 48000 } },
+    },
+    controls: opening.controls.filter(
+      (control) => !control.target.startsWith('block:'),
+    ),
+    slots: [{ target: 'free', position: { lane: 0, index: 0 } }],
+    authoring: {
+      can_undo: false,
+      can_redo: false,
+      layout: {
+        stereo: false,
+        left: [{ id: 'free', insert: true }],
+        right: [],
+      },
+    },
+  } as unknown as AudioState);
+  show();
+  const chain = await screen.findByRole('group', {
+    name: 'Sounding tone blocks',
+  });
+  expect(
+    within(chain).getAllByRole('button', { name: 'Add a block here' }),
+  ).toHaveLength(1);
+  expect(
+    within(chain).queryByRole('button', { name: /^Add or split/ }),
+  ).toBeNull();
+  fireEvent.click(
+    within(chain).getByRole('button', { name: 'Add a block here' }),
+  );
+  expect(
+    await screen.findByRole('button', {
+      name: /Add NAM|Amp, pedal or rig capture/,
+    }),
+  ).toBeVisible();
+  expect(playbackCommand).not.toHaveBeenCalled();
+});
+it('places the available slot at the selected gap when a model is chosen', async () => {
+  const starting = {
+    ...opening,
+    configured: {
+      ...opening.configured!,
+      stream: { ...opening.configured!.stream, input: { sample_rate: 48000 } },
+    },
+    slots: [{ target: 'free', position: { lane: 0, index: 1 } }],
+    authoring: {
+      can_undo: true,
+      can_redo: false,
+      layout: {
+        stereo: false,
+        left: [
+          { id: 'amp', insert: false },
+          { id: 'free', insert: true },
+        ],
+        right: [],
+      },
+    },
+  } as unknown as AudioState;
+  const reordered = { ...starting, revision: 11 };
+  vi.mocked(playbackState).mockResolvedValue(starting);
+  vi.mocked(playbackCommand)
+    .mockResolvedValueOnce(reordered)
+    .mockResolvedValueOnce({ ...reordered, revision: 12 });
+  show();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Add or split at position 1' }),
+  );
+  fireEvent.click(
+    await screen.findByRole('button', {
+      name: /Add NAM|Amp, pedal or rig capture/,
+    }),
+  );
+  expect(playbackCommand).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Choose model' }));
+  await waitFor(() => expect(playbackCommand).toHaveBeenCalledTimes(2));
+  expect(playbackCommand).toHaveBeenNthCalledWith(1, starting, {
+    kind: 'authoring',
+    action: {
+      kind: 'edit',
+      edit: { kind: 'reorder', lane: 'left', block_ids: ['free', 'amp'] },
+    },
+  });
+  expect(playbackCommand).toHaveBeenNthCalledWith(2, reordered, {
+    kind: 'replace_model',
+    assignment: { target: 'free', asset: 'chosen-model' },
+  });
+});
 it('requires explicit discard and starts saved bytes using the stop reply cursor, preserving devices and MIDI', async () => {
   const stopped = { ...opening, phase: 'stopped', revision: 11 } as AudioState;
   vi.mocked(playbackCommand)
     .mockResolvedValueOnce(stopped)
     .mockResolvedValueOnce({ ...opening, modified: false, revision: 12 });
   show();
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Preset actions' }),
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Reload saved' }));
+  const bar = await screen.findByRole('toolbar', { name: 'Chain tools' });
+  fireEvent.click(within(bar).getByRole('button', { name: 'Changes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discard all changes…' }));
   expect(playbackCommand).not.toHaveBeenCalled();
   fireEvent.click(
     screen.getByRole('button', { name: 'Discard edits and reload' }),
@@ -189,10 +431,9 @@ it('requires explicit discard and starts saved bytes using the stop reply cursor
 it('never starts or retries after a failed stop', async () => {
   vi.mocked(playbackCommand).mockRejectedValue(new Error('Session changed'));
   show();
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Preset actions' }),
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Reload saved' }));
+  const bar = await screen.findByRole('toolbar', { name: 'Chain tools' });
+  fireEvent.click(within(bar).getByRole('button', { name: 'Changes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discard all changes…' }));
   fireEvent.click(
     screen.getByRole('button', { name: 'Discard edits and reload' }),
   );
@@ -486,7 +727,14 @@ it('edits a desktop block using the shared field and the native gesture cursor',
     'data-slot',
     'sheet-content',
   );
-  expect(screen.getByRole('slider', { name: 'Input gain' })).toBeVisible();
+  expect(
+    within(screen.getByRole('group', { name: 'Block parameters' })).getByRole(
+      'slider',
+      {
+        name: 'Input gain',
+      },
+    ),
+  ).toBeVisible();
 });
 
 it('opens the shared phone block sheet with a scrim and commits its slider through native readback', async () => {
@@ -523,7 +771,9 @@ it('opens the shared phone block sheet with a scrim and commits its slider throu
     expect(sheet).toHaveAttribute('data-side', 'bottom');
     expect(document.querySelector('[data-slot="sheet-overlay"]')).toBeVisible();
     expect(container.querySelector('.rig-sheet')).toBeNull();
-    const field = screen.getByRole('slider', { name: 'Input gain' });
+    const field = within(
+      within(sheet).getByRole('group', { name: 'Quick block parameters' }),
+    ).getByRole('slider', { name: 'Input gain' });
     fireEvent.keyDown(field, { key: 'ArrowRight' });
     await waitFor(() => expect(field).toHaveAttribute('aria-valuenow', '0.5'));
     expect(playbackCommand).toHaveBeenCalledTimes(2);

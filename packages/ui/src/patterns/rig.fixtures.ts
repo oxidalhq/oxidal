@@ -122,10 +122,72 @@ export const cab = (id: string, label: string, ir: string): BlockModel => ({
   label,
   kind: 'cab',
   caption: 'Cabinet · IR',
-  origin: { ...SOURCES.greenback, title: label },
+  outputDb: ir === 'v30' ? [-12, -18] : [-15, -15],
+  irImage: ir === 'v30' ? 'stereo' : 'mono-file',
+  bands: [80, 160, 500, 1500, 3500, 8000].map((freqHz, i) => ({
+    freqHz,
+    gainDb: 0,
+    q: 1,
+    type: i === 0 ? 'lowshelf' : i === 5 ? 'highshelf' : 'bell',
+  })),
+  origin: {
+    ...SOURCES.greenback,
+    title: label,
+    ...(SOURCES.greenback.kind === 'file' && SOURCES.greenback.audio
+      ? {
+          audio: {
+            ...SOURCES.greenback.audio,
+            channels: ir === 'v30' ? 2 : 1,
+            sampleRate: ir === 'blue212' ? 44100 : 48000,
+            bits: ir === 'tweed112' ? 16 : 24,
+          },
+        }
+      : {}),
+  },
   on: true,
   source: { label: 'Impulse response', value: ir, options: CABS },
   controls: [...toneControls(true), ...stageControls({ output: true })],
+});
+
+/** Preset controls for the TONE3000 pitch stage. Engine defaults live in Settings. */
+export const pitch = (id: string): BlockModel => ({
+  id,
+  label: 'Pitch',
+  kind: 'lv2',
+  caption: 'TONE3000 · Pitch shift',
+  on: true,
+  origin: { kind: 'engine', title: 'Pitch', engine: 'TONE3000 engine' },
+  controls: [
+    {
+      id: 'pitchSemitones',
+      label: 'Pitch shift',
+      min: -24,
+      max: 24,
+      step: 1,
+      value: 0,
+      unit: ' st',
+      main: true,
+    },
+    {
+      id: 'pitchMix',
+      label: 'Pitch mix',
+      min: 0,
+      max: 100,
+      step: 1,
+      value: 100,
+      unit: '%',
+      main: true,
+    },
+    { id: 'pitchStep', label: 'Step', min: 0, max: 1, value: 1, toggle: true },
+    {
+      id: 'pitchTonality',
+      label: 'Tonality',
+      min: 1000,
+      max: 20000,
+      value: 20000,
+      unit: ' Hz',
+    },
+  ],
 });
 
 export const delay = (id: string): BlockModel => ({

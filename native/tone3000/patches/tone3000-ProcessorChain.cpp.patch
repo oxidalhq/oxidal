@@ -1,6 +1,6 @@
 --- a/plugin/src/ProcessorChain.cpp
 +++ b/plugin/src/ProcessorChain.cpp
-@@ -1497,6 +1497,11 @@
+@@ -1538,6 +1538,11 @@
      return false;
    }
  

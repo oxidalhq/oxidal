@@ -11,6 +11,7 @@ import {
 } from './factoryMetadata.ts';
 import { factoryPackFor, factoryPluginNames } from './factoryMetadata.ts';
 import { factoryRecipes, factoryRoles } from './factoryRecipes.ts';
+import { effectsOnly } from './recipes/ampAndCab.ts';
 
 /**
  * @see docs/factory-collection.md
@@ -29,7 +30,9 @@ describe('recipe metadata', () => {
       if (derived === 'tone3000-a2-lite')
         expect(recipe.engine).toMatch(/^tone3000-a2-(lite|full)$/);
       else if (derived === 'hybrid')
-        expect(recipe.engine).toMatch(/^(hybrid|tone3000-a2-(lite|full))$/);
+        expect(recipe.engine).toMatch(
+          /^(hybrid|hybrid-a2-(lite|full)|tone3000-a2-(lite|full))$/,
+        );
       else expect(recipe.engine).toBe(derived);
       expect(recipe.engine === 'lv2').toBe(factoryRoles(recipe).length === 0);
     }
@@ -40,15 +43,22 @@ describe('recipe metadata', () => {
     const names = allFactoryRecipes.map((r) => r.name);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(names).size).toBe(names.length);
+    // Counted as they were before their amp and cabinet were added, where
+    // they have one: the effects-only tier is still part of the design.
     const count = (engine: string) =>
-      allFactoryRecipes.filter((r) => r.engine === engine).length;
+      allFactoryRecipes.filter((r) => effectsOnly(r).engine === engine).length;
     expect(count('lv2')).toBeGreaterThanOrEqual(24);
     expect(count('tone3000-a2-lite')).toBeGreaterThanOrEqual(12);
     expect(count('tone3000-a2-full')).toBeGreaterThanOrEqual(8);
     expect(count('hybrid')).toBeGreaterThanOrEqual(16);
+    expect(count('hybrid-a2-lite')).toBe(5);
+    expect(count('hybrid-a2-full')).toBe(5);
     expect(
       allFactoryRecipes.filter((r) => r.complexity === 'complex').length,
     ).toBeGreaterThanOrEqual(10);
+    expect(
+      allFactoryRecipes.filter((r) => r.complexity === 'extreme'),
+    ).toHaveLength(10);
   });
 
   it('keeps technique tags out of genres and never names a style in a genre by accident', () => {
@@ -89,7 +99,12 @@ describe('recipe metadata', () => {
     expect(
       validateFactoryMetadata({ ...base, complexity: 'epic' as never }),
     ).toContain('Unknown complexity');
-    const lv2 = allFactoryRecipes.find((r) => r.engine === 'lv2')!;
+    expect(
+      validateFactoryMetadata({ ...base, complexity: 'extreme' }),
+    ).toContain('Extreme needs an explicit Hybrid A2 size');
+    const lv2 = effectsOnly(
+      allFactoryRecipes.find((r) => effectsOnly(r).engine === 'lv2')!,
+    );
     expect(
       validateFactoryMetadata({ ...lv2, engine: 'tone3000-a2-lite' }),
     ).toContain('Engine disagrees with the NAM roles');
@@ -106,7 +121,8 @@ describe('recipe metadata', () => {
   it('derives packs, tones and counts from the blocks', () => {
     for (const recipe of allFactoryRecipes)
       for (const name of factoryPluginNames(recipe))
-        if (!name.startsWith('Oxidal '))
+        // Oxidal's own plugins and the bundled LittleFly need no effect pack.
+        if (!name.startsWith('Oxidal ') && name !== 'LittleFly')
           expect(factoryPackFor(name), name).toBeDefined();
     const brown = allFactoryRecipes.find((r) => r.id === 'E80-01')!;
     const meta = factoryMetadata(brown);

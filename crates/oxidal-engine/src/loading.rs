@@ -109,14 +109,19 @@ impl PreparedPorts {
         }
         let profile = native_profile_id()?;
         for native in &manifest.tone3000.instances {
-            if native.profile != profile {
+            // Rigs written before Pitch Mix use the same embedded preset codec.
+            if native.profile != profile
+                && native.profile != "tone3000-plugin:ab5e5ae4388753184687d67816815aa481f2cea9"
+            {
                 return Err("Unsupported native preset profile".into());
             }
             if native.role() != ProcessingRole::Whole && native.partition.is_none() {
                 return Err("Extracted stages require paired state restoration".into());
             }
         }
-        let native_settings = manifest.native_settings().map_err(|e| e.to_string())?;
+        let native_settings = manifest
+            .playback_native_settings()
+            .map_err(|e| e.to_string())?;
         if let Some((root, rows)) = working
             && (!root.is_absolute()
                 || rows.iter().enumerate().any(|(i, row)| {
@@ -370,14 +375,23 @@ pub(crate) fn control_values(
         return Err("Atom effects require an explicit portable state resource".into());
     }
     let controls: Vec<_> = info.ports.iter().filter(|p| p.input && p.control).collect();
-    if controls.len() != instance.controls.len() {
+    let mut saved = std::borrow::Cow::Borrowed(&instance.controls);
+    // Pitch was fully wet before the mono and stereo LV2 bundles gained Mix.
+    if matches!(
+        info.uri.as_str(),
+        "urn:oxidal:plugin:pitch#mono" | "urn:oxidal:plugin:pitch#stereo"
+    ) && !saved.contains_key("mix")
+        && controls.iter().any(|p| p.symbol == "mix")
+    {
+        saved.to_mut().insert("mix".into(), 1.0);
+    }
+    if controls.len() != saved.len() {
         return Err("Portable LV2 controls must be complete".into());
     }
     controls
         .into_iter()
         .map(|port| {
-            let value = *instance
-                .controls
+            let value = *saved
                 .get(&port.symbol)
                 .ok_or("Missing LV2 control symbol")?;
             if !value.is_finite()
@@ -393,4 +407,45 @@ pub(crate) fn control_values(
             Ok((port.index, native))
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn legacy_pitch_is_fully_wet_and_other_missing_controls_are_rejected() {
+        for (variant, index) in [("mono", 9), ("stereo", 11)] {
+            let uri = format!("urn:oxidal:plugin:pitch#{variant}");
+            let port = |index, symbol| {
+                json!({
+                    "index": index, "symbol": symbol, "control": true, "input": true,
+                    "audio": false, "output": false, "integer": false, "toggled": false,
+                    "logarithmic": false, "latency": false, "minimum": 0, "maximum": 1
+                })
+            };
+            let mut info: PluginInfo = serde_json::from_value(json!({
+                "name": "Pitch", "uri": uri, "ports": [port(0, "enabled"), port(index, "mix")]
+            }))
+            .unwrap();
+            let mut saved: Lv2Instance = serde_json::from_value(json!({
+                "id": "fx", "pluginUri": uri, "controls": {"enabled": 1},
+                "assets": [], "requiredFeatures": []
+            }))
+            .unwrap();
+            assert_eq!(
+                control_values(&saved, &info).unwrap(),
+                [(0, 1.0), (index, 1.0)]
+            );
+            saved.controls.insert("mix".into(), 0.25);
+            assert_eq!(control_values(&saved, &info).unwrap()[1], (index, 0.25));
+            saved.controls.remove("enabled");
+            assert!(control_values(&saved, &info).is_err());
+            saved.controls = [("enabled".into(), 1.0)].into();
+            info.uri = "urn:other".into();
+            saved.plugin_uri.clone_from(&info.uri);
+            assert!(control_values(&saved, &info).is_err());
+        }
+    }
 }

@@ -11,9 +11,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   libraryCatalog,
   nativeState,
+  presetArtwork,
   presetDetails,
   presetLibrary,
   rigLibrary,
+  setOrder,
 } from './api';
 import { allFactoryRecipes } from './factoryCatalog';
 import {
@@ -33,9 +35,15 @@ vi.mock('./features/library/oxidal/readySounds', () => ({
   saveReadySound: vi.fn(),
 }));
 vi.mock('./api', () => ({
+  // A TONE3000 file's pictures in its details: none in these tests.
+  presetArtwork: vi.fn(async () => []),
+  artworkPath: () => '',
+  saveArtwork: vi.fn(),
   nativeState: vi.fn(),
+  voiceCaptures: vi.fn(async () => ({ captures: [], downloaded: [] })),
   presetLibrary: vi.fn(),
   rigLibrary: vi.fn(),
+  setOrder: vi.fn(),
   presetDetails: vi.fn().mockResolvedValue({ revision: 'empty', entries: [] }),
   libraryCatalog: vi.fn(),
 }));
@@ -75,6 +83,48 @@ function library() {
     owned: [{ id: 'a', preset: { name: 'My A' } }],
   } as Awaited<ReturnType<typeof nativeState>>);
 }
+
+it('finds an imported TONE3000 preset by its capture creator and gear without a picture', async () => {
+  library();
+  vi.mocked(presetArtwork).mockImplementation(async (id, owned) =>
+    owned
+      ? []
+      : [
+          {
+            block_id: 'capture',
+            cached: false,
+            title: id === 'a' ? 'British head' : 'Closed back',
+            gear: id === 'a' ? 'amp' : 'cab',
+            creator: id === 'a' ? 'Maker A' : 'Studio Eleven',
+          },
+        ],
+  );
+  render(
+    <RigPresetSelector current={state} disabled={false} onSelect={vi.fn()} />,
+  );
+  const picker = screen.getByRole('button', {
+    name: /^Playing preset:.*Amp A/,
+  });
+  await waitFor(() => expect(picker).toBeEnabled());
+  fireEvent.click(picker);
+  await userEvent.click(screen.getByRole('tab', { name: /TONE3000/ }));
+  const gear = await screen.findByRole('combobox', { name: 'Gear' });
+  await userEvent.click(gear);
+  await userEvent.click(await screen.findByRole('option', { name: 'Cabinet' }));
+  expect(
+    screen.queryByRole('button', { name: /^Amp A.*NAM chain/ }),
+  ).toBeNull();
+  expect(
+    screen.getByRole('button', { name: /^Amp B.*NAM chain/ }),
+  ).toBeVisible();
+
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Find a preset' }), {
+    target: { value: 'Studio Eleven' },
+  });
+  expect(
+    screen.getByRole('button', { name: /^Amp B.*NAM chain/ }),
+  ).toBeVisible();
+});
 it('selects original and owned identities without optimistically changing the sounding preset', async () => {
   library();
   const select = vi.fn();
@@ -102,7 +152,9 @@ it('selects original and owned identities without optimistically changing the so
   expect(
     screen.getByRole('button', { name: /^Amp A\s*Playing · NAM chain$/ }),
   ).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByText(/editing one saves a copy/)).toBeInTheDocument();
+  expect(
+    screen.getByText(/Editing starts an unsaved Oxidal preset/),
+  ).toBeInTheDocument();
   await userEvent.click(screen.getByRole('tab', { name: /Mine/ }));
   fireEvent.click(screen.getByRole('button', { name: /^My A\s*NAM chain$/ }));
   expect(select).toHaveBeenCalledWith(tone('a', true));
@@ -124,6 +176,48 @@ it('selects original and owned identities without optimistically changing the so
     <RigPresetSelector current={state} disabled onSelect={select} />,
   );
   expect(picker).toBeDisabled();
+});
+
+it('filters the Rig picker by sound genre while keeping preset steps in set order', async () => {
+  library();
+  vi.mocked(presetDetails).mockResolvedValue({
+    revision: 'details',
+    entries: [
+      {
+        entry: { kind: 'original', id: 'a' },
+        details: {
+          categories: [],
+          description: '',
+          metadata: {
+            genres: ['Heavy metal'],
+            complexity: 'simple',
+            engine: 'hybrid',
+          },
+        },
+      },
+    ],
+  } as never);
+  const user = userEvent.setup();
+  render(
+    <RigPresetSelector current={state} disabled={false} onSelect={vi.fn()} />,
+  );
+  const picker = screen.getByRole('button', {
+    name: /^Playing preset: .*Amp A/,
+  });
+  await waitFor(() => expect(picker).toBeEnabled());
+  await user.click(picker);
+  await user.click(screen.getByRole('combobox', { name: 'Category or genre' }));
+  await user.click(screen.getByRole('option', { name: 'Heavy metal' }));
+  expect(
+    screen.getByRole('button', { name: /^Amp A\s*Playing/ }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: /^Amp B\s*NAM chain/ }),
+  ).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Close dialog' }));
+  expect(
+    screen.getByRole('button', { name: 'Next preset: Amp B' }),
+  ).toBeEnabled();
 });
 it('scrolls the playing preset into view once per opening, not on every redraw', async () => {
   library();
@@ -540,7 +634,7 @@ it('searches descriptions and opens preset details without recalling it', async 
     screen.queryByRole('dialog', { name: 'Choose a preset' }),
   ).not.toBeInTheDocument();
   expect(select).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   expect(
     screen.getByRole('dialog', { name: 'Choose a preset' }),
   ).toBeInTheDocument();
@@ -593,12 +687,36 @@ it('offers ready Oxidal sounds that are not saved yet, and saves one before play
   });
   await waitFor(() => expect(picker).toBeEnabled());
   fireEvent.click(picker);
+  await waitFor(() =>
+    expect(
+      screen.getByRole('searchbox', { name: 'Find a preset' }),
+    ).toHaveFocus(),
+  );
   await userEvent.click(
     await screen.findByRole('tab', { name: /Oxidal sounds 1/ }),
   );
   const row = screen.getByRole('button', { name: /saved when chosen/ });
   expect(row).toHaveTextContent(recipe.name);
-  fireEvent.click(row);
+  expect(
+    row.closest('li')?.querySelector('[data-slot="preset-thumb"]'),
+  ).toBeInTheDocument();
+  const details = screen.getByRole('button', {
+    name: `Details: Oxidal · ${recipe.name}`,
+  });
+  fireEvent.click(details);
+  expect(
+    screen.queryByRole('dialog', { name: 'Choose a preset' }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByText(recipe.description)).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: `Save and play ${recipe.name}` }),
+  ).toBeEnabled();
+  expect(select).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+  expect(
+    screen.getByRole('dialog', { name: 'Choose a preset' }),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /saved when chosen/ }));
   await waitFor(() =>
     expect(select).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -697,4 +815,65 @@ it('lets the player choose the remembered preset when audio is stopped', async (
   fireEvent.click(row);
   expect(select).toHaveBeenCalledTimes(1);
   expect(select).toHaveBeenCalledWith(tone('a', false));
+});
+
+it('shows wire program numbers for each occurrence even when the preset list is filtered', async () => {
+  library();
+  vi.mocked(setOrder).mockResolvedValue({
+    revision: 'order',
+    entries: ['a', 'b', 'a'].map((id, i) => ({
+      entry: {
+        id: String(i),
+        preset: { kind: 'original' as const, id },
+        settings: {},
+      },
+      content: id,
+      name: id,
+    })),
+  });
+  render(
+    <RigPresetSelector current={state} disabled={false} onSelect={vi.fn()} />,
+  );
+  const picker = screen.getByRole('button', { name: /^Playing preset:/ });
+  await waitFor(() => expect(picker).toBeEnabled());
+  fireEvent.click(picker);
+  fireEvent.change(screen.getByRole('searchbox'), {
+    target: { value: 'Amp A' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'MIDI PC numbers' }));
+  expect(await screen.findByText('PC 0, PC 2')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'MIDI PC numbers' }));
+  expect(screen.queryByText('PC 0, PC 2')).toBeNull();
+});
+
+it('steps through the set list when the playing preset is not in the list', async () => {
+  library();
+  vi.mocked(libraryCatalog).mockResolvedValue({
+    revision: 'set-two',
+    items: [
+      {
+        kind: 'original',
+        id: 'b',
+        name: 'Amp B',
+        source_name: 'Amp B',
+        archived: false,
+        origin: 'tone3000',
+        in_set_list: true,
+      },
+    ],
+  } as never);
+  const select = vi.fn();
+  render(
+    <RigPresetSelector
+      current={{ key: 'scenes:unlisted', name: 'Draft', modified: false }}
+      disabled={false}
+      onSelect={select}
+    />,
+  );
+  const next = await screen.findByRole('button', {
+    name: 'Next preset: Amp B',
+  });
+  await waitFor(() => expect(next).toBeEnabled());
+  fireEvent.click(next);
+  expect(select).toHaveBeenCalledWith(tone('b', false));
 });

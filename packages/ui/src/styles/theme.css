@@ -265,6 +265,10 @@
   --spacing-page: clamp(0.75rem, 2vw, 1.5rem);
   --spacing-panel: clamp(0.75rem, 1.5vw, 1.125rem);
   --spacing-touch: max(44px, 2.75rem);
+  /* Every small control (button, select, field, toggle) shares this height. */
+  --spacing-control: max(36px, 2.25rem);
+  /* Controls in a slim bar on a fine pointer; touch keeps --spacing-touch. */
+  --spacing-control-xs: max(28px, 1.75rem);
 
   /* Radius: one 4px radius; pads and tiles use 8px. */
   --radius-*: initial;
@@ -419,6 +423,84 @@
     outline-offset: 3px;
   }
 }
+/* The chain map in motion: sound flowing along the lines it takes, blocks
+   gliding to their new places, a changed line fading in where it now runs,
+   a block settling where it arrives, and the + under a dragged block
+   pulsing once. None on e-paper or with reduced motion. */
+@keyframes chain-flow {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+@keyframes chain-line-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes chain-settle {
+  from {
+    scale: 1.06;
+  }
+  to {
+    scale: 1;
+  }
+}
+@keyframes chain-pulse {
+  50% {
+    scale: 1.3;
+  }
+}
+/* The tree's lines between blocks: the same flow, as a moving dash pattern
+   under the (now clear) dashed border. Across only; a phone's upright tree
+   stays still. */
+@keyframes route-flow {
+  to {
+    background-position: 10px 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-display='epaper'])
+    [data-orientation='horizontal'][data-flowing]
+    .route-link::before {
+    border-top-color: transparent;
+    /* The one-pixel border fills the line's height. Paint the moving dashes
+       in that border box; the default padding box has no height here. */
+    background-origin: border-box;
+    background-image: repeating-linear-gradient(
+      90deg,
+      var(--wire) 0 5px,
+      transparent 5px 10px
+    );
+    background-size: 10px 100%;
+    animation: route-flow calc(1s * var(--c2-speed, 1)) linear infinite;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-display='epaper']) [data-slot='chain-canvas'] {
+    & [data-flow] {
+      animation: chain-flow calc(1.6s * var(--c2-speed, 1)) linear infinite;
+    }
+    & [data-line-new] {
+      animation: chain-line-in calc(450ms * var(--c2-speed, 1)) ease-out;
+    }
+    & [data-flow][data-line-new] {
+      animation:
+        chain-flow calc(1.6s * var(--c2-speed, 1)) linear infinite,
+        chain-line-in calc(450ms * var(--c2-speed, 1)) ease-out;
+    }
+    & :is([data-slot='chain-node'], [data-slot='chain-plus']) {
+      transition-property: left, top;
+      transition-duration: calc(300ms * var(--c2-speed, 1));
+      transition-timing-function: ease-out;
+    }
+    & [data-slot='chain-node'][data-settle] > button {
+      animation: chain-settle calc(320ms * var(--c2-speed, 1)) ease-out;
+    }
+    & [data-slot='chain-plus'][data-pulse] > * {
+      animation: chain-pulse calc(450ms * var(--c2-speed, 1)) ease-out;
+    }
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-display='epaper'])
     :is(
@@ -476,4 +558,36 @@
   :is(:root, .display-sample)[data-display='epaper'] {
     --touch-target: max(48px, 3rem);
   }
+}
+
+/*
+ * Anything drawn on the ink masthead keeps its normal look by remapping the
+ * colours it uses to the faceplate pair. Menus that open into the page stay
+ * on the page colours.
+ */
+.on-enclosure {
+  --background: var(--enclosure);
+  --foreground: var(--enclosure-foreground);
+  --card: var(--enclosure);
+  --card-foreground: var(--enclosure-foreground);
+  --border: var(--enclosure-border);
+  --input: var(--enclosure-border);
+  --muted: color-mix(
+    in srgb,
+    var(--enclosure-foreground) 12%,
+    var(--enclosure)
+  );
+  --muted-foreground: color-mix(
+    in srgb,
+    var(--enclosure-foreground) 70%,
+    var(--enclosure)
+  );
+  --accent: var(--enclosure-border);
+  --accent-foreground: var(--enclosure-foreground);
+  --secondary: var(--enclosure-border);
+  --secondary-foreground: var(--enclosure-foreground);
+  --primary: var(--enclosure-foreground);
+  --primary-foreground: var(--enclosure);
+  --wire: color-mix(in srgb, var(--enclosure-foreground) 45%, var(--enclosure));
+  color: var(--enclosure-foreground);
 }

@@ -1,20 +1,17 @@
-import {
-  ArrowClockwise,
-  ArrowCounterClockwise,
-  ArrowsClockwise,
-  FloppyDisk,
-  Lightning,
-  Play,
-} from '@phosphor-icons/react';
-import { useEffect, useRef, useState } from 'react';
+import { ArrowsClockwise, FloppyDisk, Play } from '@phosphor-icons/react';
+import { useContext, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Button } from '@oxidal/design-system/components/button';
 import { ActionRow } from '@oxidal/design-system/components/form-layout';
 import { Caption } from '@oxidal/design-system/components/text';
+import { useMedia } from '@oxidal/design-system/lib/use-media';
+import { BarSlotContext } from '@oxidal/design-system/patterns/dock-context';
 import { RigHeading } from '@oxidal/design-system/patterns/rig-heading';
+import { PerformButton } from '@oxidal/design-system/patterns/rig-top-bar';
 
 import { AdjustmentDialog } from '../../AdjustmentDialog';
-import type { RigAudioState } from '../../api';
+import { setPresetChooser } from '../../commandStore';
 import { WAITING_FOR_DEVICE } from '../../lib/deviceWait';
 import { requestMidiAssignments } from '../../midiNavigation';
 import { choiceKey } from '../../presetChoices';
@@ -22,29 +19,26 @@ import { RigPresetSelector } from '../../RigPresetSelector';
 import { TunerButton } from '../../TunerButton';
 import { StageControls } from '../stage/StageControls';
 import { rigBusy, rigLocked } from './mixedRigViewModel';
+import { usePresetSlot } from './PresetSlot';
 import { RigHeaderDuplicate } from './RigHeaderDuplicate';
 import { historyShortcut } from './rigHistory';
+import { RigPresetPanel } from './RigPresetPanel';
 import type { RigViewProps } from './useMixedRigSession';
 
 /**
- * Rig header: preset selector, Perform, Save, Duplicate, Undo and Redo,
- * Tuner, preset actions and audio stop/resume, then the switching,
- * copy-on-edit, unsaved-edit and discard prompts and the audio status line.
+ * Rig header: preset selector, Perform, Tuner, preset actions and switching prompts.
  * Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z step through this session's edits, except
  * while typing in a text field.
  * @see docs/interface.md
  */
 export function RigHeader({ rig, vm }: RigViewProps) {
   const waiting = rigBusy(vm, rig);
-  const { redoTarget, setStepping, stepHistory, stepping, undoTarget } = rig;
+  const { setStepping, stepHistory, stepping } = rig;
   const drafts = vm.draftCount;
-  const [discardOpening, setDiscardOpening] = useState<RigAudioState | null>(
-    null,
-  );
   // Scene updates belong to this version; Save or discard them first.
   const historyBlocked = waiting || !rig.connected || drafts > 0;
-  const canUndo = !!undoTarget && !historyBlocked;
-  const canRedo = !!redoTarget && !historyBlocked;
+  const canUndo = rig.canUndo && !historyBlocked;
+  const canRedo = rig.canRedo && !historyBlocked;
   const shortcut = useRef<(event: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     shortcut.current = (event) => {
@@ -61,10 +55,6 @@ export function RigHeader({ rig, vm }: RigViewProps) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-  const historyTitle = (action: 'Undo' | 'Redo', keys: string) =>
-    drafts
-      ? 'Save or discard your scene updates first'
-      : `${action} ${action === 'Undo' ? 'the last change' : 'the change you undid'} (${keys})`;
   const {
     actionsOpen,
     busy,
@@ -72,25 +62,38 @@ export function RigHeader({ rig, vm }: RigViewProps) {
     command,
     connected,
     copyOnEdit,
+    discardOpening,
     discarding,
     edit,
     eqBusy,
     matching,
+    openSave,
     picker,
     resolveMixedCopy,
     revision,
     setActionsOpen,
     setDiscarding,
-    setError,
-    setName,
+    setDiscardOpening,
     setPerforming,
-    setSaveOpening,
     setUnsaved,
     switching,
     unsaved,
   } = rig;
   const { changed, disabled, draftCount, performSwitching, running, state } =
     vm;
+  // The dock's Set list tool, while it is open.
+  const presetSlot = usePresetSlot();
+  // The one search plays a preset through this screen, with its unsaved-edit checks.
+  const chooseLatest = useRef(choose);
+  useEffect(() => {
+    chooseLatest.current = choose;
+  });
+  useEffect(() => {
+    setPresetChooser((c) => {
+      void chooseLatest.current(c);
+    });
+    return () => setPresetChooser(null);
+  }, []);
   const chooseFromStopped =
     state.phase === 'stopped' &&
     !!state.configured &&
@@ -101,6 +104,20 @@ export function RigHeader({ rig, vm }: RigViewProps) {
     !rig.readError &&
     !rigLocked(rig) &&
     !switching;
+  // With the floating capsule, Perform sits beside the preset in the capsule.
+  const inCapsule = !!useContext(BarSlotContext)?.capsule;
+  const phone = useMedia('(max-width: 47.99rem)');
+  // The shared Perform button, as Storybook's capsule draws it: the
+  // capsule's height, only its sign on a phone.
+  const performButton = (
+    <PerformButton
+      size={inCapsule ? 'xs' : 'sm'}
+      compact={phone}
+      label="Perform view"
+      disabled={waiting}
+      onPerform={() => setPerforming(true)}
+    />
+  );
   return (
     <>
       <RigHeading
@@ -117,64 +134,24 @@ export function RigHeader({ rig, vm }: RigViewProps) {
                   })
                 : '',
               name: matching?.manifest.name,
-              modified: !!changed,
+              modified: !!changed || !!copyOnEdit,
               refresh: revision,
             }}
-            disabled={(waiting && !chooseFromStopped) || !!copyOnEdit}
+            disabled={waiting && !chooseFromStopped}
             onSelect={(choice) => void choose(choice)}
           />
         }
+        primary={inCapsule ? performButton : undefined}
       >
-        <StageControls connected={connected} compact grouped />
-        <div
-          role="group"
-          aria-label="Playing and saving"
-          className="flex items-center gap-1"
-        >
-          <Button
-            className="max-sm:w-touch max-sm:px-0"
-            aria-label="Perform view"
-            title="Scene pads and effect switches for playing live"
-            disabled={waiting}
-            onClick={() => setPerforming(true)}
-          >
-            <Lightning aria-hidden="true" />
-            <span className="max-sm:sr-only">Perform</span>
-          </Button>
-          <Button
-            variant="outline"
-            className="max-sm:w-touch max-sm:px-0"
-            aria-label="Save copy"
-            title={
-              draftCount
-                ? 'Save or discard your scene updates first'
-                : undefined
-            }
-            disabled={
-              disabled ||
-              !matching ||
-              !!edit ||
-              !!picker ||
-              !!state.save?.running ||
-              draftCount > 0
-            }
-            onClick={() => {
-              setName(matching!.manifest.name);
-              setSaveOpening(state);
-              setError('');
-            }}
-          >
-            <FloppyDisk aria-hidden="true" />
-            <span className="max-sm:sr-only">
-              {state.save?.running ? 'Saving…' : 'Save'}
-            </span>
-          </Button>
-        </div>
+        {/* With the floating capsule, Mute is in the capsule and Protect in its ☰ menu. */}
+        {!inCapsule && <StageControls connected={connected} compact grouped />}
+        {/* Save is on the chain bar; Save a copy stays in More. */}
+        {!inCapsule && performButton}
         <div role="group" aria-label="Rig tools" className="flex items-center">
           <TunerButton disabled={!running} compact />
           <Button
             variant="ghost"
-            size="icon"
+            size="sm"
             aria-label="More preset actions"
             aria-haspopup="dialog"
             title="More preset actions"
@@ -189,64 +166,70 @@ export function RigHeader({ rig, vm }: RigViewProps) {
               onCancel={() => setActionsOpen(false)}
             >
               <div className="grid divide-y divide-border [&>button]:h-auto [&>button]:justify-start [&>button]:rounded-none [&>button]:py-2.5 [&>button]:text-left [&>button]:whitespace-normal">
+                <Button
+                  variant="ghost"
+                  type="button"
+                  title={
+                    draftCount
+                      ? 'Save or discard your scene updates first'
+                      : undefined
+                  }
+                  disabled={
+                    disabled ||
+                    !matching ||
+                    !!edit ||
+                    !!picker ||
+                    !!state.save?.running ||
+                    draftCount > 0
+                  }
+                  onClick={() => {
+                    setActionsOpen(false);
+                    openSave(state);
+                  }}
+                >
+                  <FloppyDisk aria-hidden="true" />
+                  <span className="grid gap-0.5">
+                    Save a copy…
+                    <Caption as="span" className="font-normal">
+                      {copyOnEdit
+                        ? 'Keep the edited sound in Mine'
+                        : 'Keep this sound under a name'}
+                    </Caption>
+                  </span>
+                </Button>
                 <RigHeaderDuplicate
                   entry={revision ? { kind: 'rig', id: revision } : null}
                   connected={connected}
                   disabled={waiting}
                   changed={!!changed}
                 />
-                <Button
-                  variant="ghost"
-                  aria-label="Undo"
-                  aria-keyshortcuts="Control+Z Meta+Z"
-                  title={historyTitle('Undo', '⌘Z or Ctrl+Z')}
-                  disabled={!canUndo}
-                  onClick={() => {
-                    setActionsOpen(false);
-                    void stepHistory(-1);
-                  }}
-                >
-                  <ArrowCounterClockwise aria-hidden="true" />
-                  Undo
-                </Button>
-                <Button
-                  variant="ghost"
-                  aria-label="Redo"
-                  aria-keyshortcuts="Shift+Control+Z Shift+Meta+Z Control+Y"
-                  title={historyTitle('Redo', '⇧⌘Z or Ctrl+Shift+Z')}
-                  disabled={!canRedo}
-                  onClick={() => {
-                    setActionsOpen(false);
-                    void stepHistory(1);
-                  }}
-                >
-                  <ArrowClockwise aria-hidden="true" />
-                  Redo
-                </Button>
-                <Button
-                  variant="ghost"
-                  type="button"
-                  disabled={
-                    !changed ||
-                    disabled ||
-                    waiting ||
-                    !!draftCount ||
-                    !!copyOnEdit ||
-                    !!state.save?.running ||
-                    !!state.control?.scene_transitioning
-                  }
-                  onClick={() => {
-                    setActionsOpen(false);
-                    setDiscardOpening(state);
-                  }}
-                >
-                  <span className="grid gap-0.5">
-                    Discard live edits…
-                    <Caption as="span" className="font-normal">
-                      Reload this saved preset version
-                    </Caption>
-                  </span>
-                </Button>
+                {state.device_owned && (
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    aria-label={
+                      state.phase === 'starting'
+                        ? 'Cancel loading'
+                        : 'Stop audio'
+                    }
+                    disabled={
+                      !connected || busy || eqBusy || !!edit || !!picker
+                    }
+                    onClick={() => {
+                      setActionsOpen(false);
+                      void command({ kind: 'stop' });
+                    }}
+                  >
+                    <span className="grid gap-0.5">
+                      {state.phase === 'starting'
+                        ? 'Cancel loading'
+                        : 'Stop audio'}
+                      <Caption as="span" className="font-normal">
+                        Silence the device; Resume starts it again
+                      </Caption>
+                    </span>
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   type="button"
@@ -265,22 +248,19 @@ export function RigHeader({ rig, vm }: RigViewProps) {
               </div>
             </AdjustmentDialog>
           )}
-          {state.device_owned ? (
+          {state.device_owned && state.phase === 'starting' && (
             <Button
               variant="ghost"
-              size="icon"
-              title={
-                state.phase === 'starting' ? 'Cancel loading' : 'Stop audio'
-              }
-              aria-label={
-                state.phase === 'starting' ? 'Cancel loading' : 'Stop audio'
-              }
+              size="sm"
+              title="Cancel loading"
+              aria-label="Cancel loading"
               disabled={!connected || busy || eqBusy || !!edit || !!picker}
               onClick={() => void command({ kind: 'stop' })}
             >
-              {state.phase === 'starting' ? 'Cancel' : 'Stop'}
+              Cancel
             </Button>
-          ) : (
+          )}
+          {!state.device_owned && (
             <Button
               aria-label="Resume audio"
               disabled={!connected || busy}
@@ -292,6 +272,16 @@ export function RigHeader({ rig, vm }: RigViewProps) {
           )}
         </div>
       </RigHeading>
+      {presetSlot &&
+        createPortal(
+          <RigPresetPanel
+            playingKey={revision ? choiceKey({ kind: 'scenes', revision }) : ''}
+            refresh={revision}
+            disabled={waiting && !chooseFromStopped}
+            onSelect={(choice) => void choose(choice)}
+          />,
+          presetSlot,
+        )}
       {performSwitching && (
         <div
           data-rig-switching
@@ -307,28 +297,10 @@ export function RigHeader({ rig, vm }: RigViewProps) {
         </div>
       )}
       {copyOnEdit && (
-        <div
-          className="rounded-md border border-border bg-card p-3"
-          role="status"
-        >
-          <strong>Editing a copy of {copyOnEdit.sourceName}</strong>
-          <Caption>
-            Your first change created this preset in Mine. The original is
-            unchanged.
-          </Caption>
-          <ActionRow>
-            <Button disabled={busy} onClick={() => void resolveMixedCopy(true)}>
-              Keep copy
-            </Button>
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => void resolveMixedCopy(false)}
-            >
-              Discard copy
-            </Button>
-          </ActionRow>
-        </div>
+        <span className="sr-only" role="status">
+          Unsaved changes to {copyOnEdit.sourceName}. Use Save to keep a copy in
+          Mine, or Changes on the chain bar to discard it.
+        </span>
       )}
       {unsaved && (
         <AdjustmentDialog
@@ -379,13 +351,13 @@ export function RigHeader({ rig, vm }: RigViewProps) {
       )}
       {discardOpening && (
         <AdjustmentDialog
-          title="Discard live edits?"
+          title={copyOnEdit ? 'Discard changes?' : 'Discard live edits?'}
           onCancel={() => setDiscardOpening(null)}
         >
           <p>
             Reload the saved version of{' '}
-            {matching?.manifest.name ?? 'this preset'}. Audio will restart and
-            release any caught loop.
+            {copyOnEdit?.sourceName ?? matching?.manifest.name ?? 'this preset'}
+            . Audio will restart and release any caught loop.
           </p>
           <ActionRow>
             <Button variant="outline" onClick={() => setDiscardOpening(null)}>
@@ -402,11 +374,13 @@ export function RigHeader({ rig, vm }: RigViewProps) {
               }
               onClick={() => {
                 setDiscardOpening(null);
-                void command(
-                  { kind: 'discard_changes' },
-                  false,
-                  discardOpening,
-                );
+                if (copyOnEdit) void resolveMixedCopy(false);
+                else
+                  void command(
+                    { kind: 'discard_changes' },
+                    false,
+                    discardOpening,
+                  );
               }}
             >
               Discard edits and reload
@@ -427,9 +401,8 @@ export function RigHeader({ rig, vm }: RigViewProps) {
         >
           <p>
             {matching?.manifest.name ?? 'This preset'} has unsaved changes.
-            Opening {discarding.name} discards them, because only one preset
-            with scenes keeps its edits at a time. Keep both ready to switch
-            without losing either.
+            Opening {discarding.name} will discard these edits. Choose Keep
+            editing to return to the rig and save them.
           </p>
           <ActionRow>
             <Button variant="outline" onClick={() => setDiscarding(null)}>

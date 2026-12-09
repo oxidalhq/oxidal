@@ -2,7 +2,6 @@ import { ArrowLeft, MagnifyingGlass } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
-import { ActionRow } from '@oxidal/design-system/components/form-layout';
 import {
   Sheet,
   SheetBody,
@@ -12,7 +11,9 @@ import {
 import { Loading } from '@oxidal/design-system/components/states';
 import { Caption } from '@oxidal/design-system/components/text';
 import {
+  BranchChoice,
   EffectChoices,
+  EffectFilters,
   type EffectOption,
   EffectPlacement,
 } from '@oxidal/design-system/patterns/block-chooser';
@@ -48,29 +49,46 @@ export function SlotChooser({
   modified,
   allowEffects,
   modelsAllowed = true,
+  choosePosition = false,
+  parallelPath = false,
+  afterNativeChain = false,
   placement,
+  newPreset = false,
   effectTitle = 'Add an effect',
   onModel,
   onEffect,
+  onBranch,
   onCancel,
 }: {
   sampleRate: number;
   presetName: string;
-  /** Unsaved edits are not carried into a new preset with effects. */
+  /** The sounding native chain has confirmed unsaved edits. */
   modified: boolean;
   allowEffects: boolean;
   /** False at the end of a lane: only an effect fits there. */
   modelsAllowed?: boolean;
+  /** The player chooses an available native position after the model type. */
+  choosePosition?: boolean;
+  /** The selected block will start a new parallel path at this connection. */
+  parallelPath?: boolean;
+  /** Effects and splits start after the native chain when adding at an internal slot. */
+  afterNativeChain?: boolean;
   /** 'here' adds an effect at this slot, with no before/after/split step. */
   placement?: 'here';
+  /**
+   * Adding an effect makes a new preset on another engine (a TONE3000-only
+   * preset): the chooser says so and asks first. Otherwise it adds at once.
+   */
+  newPreset?: boolean;
   /** The effect step's title, such as "Replace with…" for Replace…. */
   effectTitle?: string;
   onModel: (format: 'nam' | 'ir') => void;
   onEffect: (plugin: Lv2Plugin, placement: Placement) => void;
+  onBranch?: () => void;
   onCancel: () => void;
 }) {
-  const [step, setStep] = useState<'kind' | 'effect' | 'place'>(
-    modelsAllowed ? 'kind' : 'effect',
+  const [step, setStep] = useState<'kind' | 'effect' | 'place' | 'confirm'>(
+    modelsAllowed || newPreset || onBranch ? 'kind' : 'effect',
   );
   const [returnFocus] = useState(
     () => document.activeElement as HTMLElement | null,
@@ -163,38 +181,20 @@ export function SlotChooser({
         });
     }
   }
+  // Adding an effect makes a new preset that plays on another engine: say
+  // so and ask before anything changes the sound.
+  const [where, setWhere] = useState<'before' | 'after' | 'split'>('after');
+  const [branch, setBranch] = useState(false);
   const openEffect = (id: string) => {
     const effect = shown.find((item) => item.uri === id);
     if (!effect || !usable(effect)) return;
-    if (placement === 'here') onEffect(effect, 'after');
-    else {
-      setPlugin(effect);
-      setStep('place');
-    }
+    if (placement === 'here' && !newPreset) return onEffect(effect, 'after');
+    setPlugin(effect);
+    if (placement === 'here' || branch) {
+      setWhere(branch ? 'split' : 'after');
+      setStep('confirm');
+    } else setStep('place');
   };
-  function chips(
-    label: string,
-    options: readonly string[],
-    value: string | null,
-    choose: (value: string | null) => void,
-  ) {
-    return (
-      options.length > 1 && (
-        <ActionRow role="group" aria-label={label}>
-          {[null, ...options].map((option) => (
-            <Button
-              key={option ?? 'all'}
-              variant="ghost"
-              aria-pressed={value === option}
-              onClick={() => choose(option)}
-            >
-              {option ?? 'All'}
-            </Button>
-          ))}
-        </ActionRow>
-      )
-    );
-  }
   return (
     <Sheet open onOpenChange={(open) => !open && onCancel()}>
       <SheetContent
@@ -208,76 +208,122 @@ export function SlotChooser({
         <SheetHeader
           title={
             step === 'kind'
-              ? 'Add a block'
+              ? parallelPath
+                ? 'Add to a parallel path'
+                : 'Add a block'
               : step === 'effect'
                 ? effectTitle
-                : 'Where should it go?'
+                : step === 'confirm'
+                  ? 'Play an unsaved Oxidal preset?'
+                  : 'Where should it go?'
           }
           description={
             step === 'place'
               ? 'A TONE3000 chain plays as one piece, so effects go around it.'
-              : placement === 'here'
-                ? 'It goes where you pressed +.'
-                : undefined
+              : parallelPath
+                ? 'The new block goes on a parallel path at this connection.'
+                : afterNativeChain && allowEffects
+                  ? 'Models go inside this chain. Effects go after it.'
+                  : placement === 'here'
+                    ? 'It goes where you pressed +.'
+                    : undefined
           }
         />
         <SheetBody className="grid content-start gap-3">
-          {(step === 'place' || (step === 'effect' && modelsAllowed)) && (
+          {(step === 'place' ||
+            (step === 'effect' &&
+              (modelsAllowed || newPreset || onBranch))) && (
             <Button
               size="sm"
               variant="ghost"
               className="w-fit"
-              onClick={() => setStep(step === 'place' ? 'effect' : 'kind')}
+              onClick={() => {
+                setBranch(false);
+                setStep(step === 'place' ? 'effect' : 'kind');
+              }}
             >
               <ArrowLeft /> Back
             </Button>
           )}
           {step === 'kind' && (
             <div className="grid divide-y divide-border">
-              <Button
-                variant="ghost"
-                type="button"
-                className="grid h-auto min-h-touch grid-cols-[2rem_minmax(0,1fr)] justify-start gap-3 rounded-none px-0 py-3 text-left whitespace-normal [&_svg]:size-7 [&>span]:grid [&>span]:gap-0.5"
-                aria-label="Add NAM"
-                onClick={() => onModel('nam')}
-              >
-                <GearIcon gear="amp" />
-                <span>
-                  <strong>Amp, pedal or rig capture</strong>
-                  <span>A NAM model, straight into this slot.</span>
-                </span>
-              </Button>
-              <Button
-                variant="ghost"
-                type="button"
-                className="grid h-auto min-h-touch grid-cols-[2rem_minmax(0,1fr)] justify-start gap-3 rounded-none px-0 py-3 text-left whitespace-normal [&_svg]:size-7 [&>span]:grid [&>span]:gap-0.5"
-                aria-label="Add IR"
-                onClick={() => onModel('ir')}
-              >
-                <GearIcon gear="ir" />
-                <span>
-                  <strong>Cabinet or room</strong>
-                  <span>An impulse response, straight into this slot.</span>
-                </span>
-              </Button>
+              {newPreset && !modelsAllowed && (
+                <Caption className="py-2">
+                  All model slots are filled. Effects can still go around the
+                  chain.
+                </Caption>
+              )}
+              {modelsAllowed && (
+                <Button
+                  variant="ghost"
+                  type="button"
+                  className="grid h-auto min-h-touch grid-cols-[2rem_minmax(0,1fr)] justify-start gap-3 rounded-none px-0 py-3 text-left whitespace-normal [&_svg]:size-7 [&>span]:grid [&>span]:gap-0.5"
+                  onClick={() => onModel('nam')}
+                >
+                  <GearIcon gear="amp" />
+                  <span>
+                    <strong>Amp, pedal or rig capture</strong>
+                    <span>
+                      {choosePosition
+                        ? 'Choose a position and a NAM model.'
+                        : 'A NAM model, straight into this slot.'}
+                    </span>
+                  </span>
+                </Button>
+              )}
+              {modelsAllowed && (
+                <Button
+                  variant="ghost"
+                  type="button"
+                  className="grid h-auto min-h-touch grid-cols-[2rem_minmax(0,1fr)] justify-start gap-3 rounded-none px-0 py-3 text-left whitespace-normal [&_svg]:size-7 [&>span]:grid [&>span]:gap-0.5"
+                  onClick={() => onModel('ir')}
+                >
+                  <GearIcon gear="ir" />
+                  <span>
+                    <strong>Cabinet or room</strong>
+                    <span>
+                      {choosePosition
+                        ? 'Choose a position and an impulse response.'
+                        : 'An impulse response, straight into this slot.'}
+                    </span>
+                  </span>
+                </Button>
+              )}
               {allowEffects && (
                 <Button
                   variant="ghost"
                   type="button"
                   className="grid h-auto min-h-touch grid-cols-[2rem_minmax(0,1fr)] justify-start gap-3 rounded-none px-0 py-3 text-left whitespace-normal [&_svg]:size-7 [&>span]:grid [&>span]:gap-0.5"
-                  aria-label="Effect"
-                  onClick={() => setStep('effect')}
+                  onClick={() => {
+                    setBranch(false);
+                    setStep('effect');
+                  }}
                 >
                   <GearIcon gear="" name="Effect" />
                   <span>
                     <strong>Effect</strong>
                     <span>
-                      {placement === 'here'
-                        ? 'Pitch, Hold, delay and other effects, added here.'
-                        : 'Pitch, Hold, delay and other effects, before, after or beside this chain.'}
+                      {afterNativeChain
+                        ? 'Add a compatible LV2 effect after the TONE3000 chain.'
+                        : placement === 'here'
+                          ? 'Pitch, Hold, delay and other effects, added here.'
+                          : 'Pitch, Hold, delay and other effects, before, after or beside this chain.'}
                     </span>
                   </span>
                 </Button>
+              )}
+              {(onBranch || (newPreset && allowEffects)) && (
+                <BranchChoice
+                  beside={newPreset}
+                  atConnection={!newPreset && !afterNativeChain}
+                  onClick={() => {
+                    if (onBranch) onBranch();
+                    else {
+                      setBranch(true);
+                      setStep('effect');
+                    }
+                  }}
+                />
               )}
             </div>
           )}
@@ -298,10 +344,14 @@ export function SlotChooser({
                 />
               </label>
               {!plugins && !error && <Loading label="Reading effects…" />}
-              {chips('Effect type', types, type, (t) =>
-                setType(t as EffectType),
-              )}
-              {chips('Source', sources, source, setSource)}
+              <EffectFilters
+                types={types}
+                type={type}
+                onType={(t) => setType(t as EffectType)}
+                makers={sources}
+                maker={source}
+                onMaker={setSource}
+              />
               <EffectChoices
                 options={options}
                 onSelect={openEffect}
@@ -315,12 +365,51 @@ export function SlotChooser({
               )}
             </div>
           )}
+          {step === 'confirm' && plugin && (
+            <div className="grid gap-3">
+              <Caption>
+                {presetName} is a TONE3000 preset, and its engine plays TONE3000
+                captures only. This opens an unsaved Oxidal preset with the
+                whole sounding chain and adds {plugin.name}{' '}
+                {where === 'before'
+                  ? 'before it'
+                  : where === 'split'
+                    ? 'in a split beside it'
+                    : 'after it'}
+                .
+              </Caption>
+              <Caption>
+                The sound switches to the new preset with a short gap.{' '}
+                {presetName} stays as it is. Save when you want to keep the new
+                preset.
+                {modified
+                  ? ' Your current edits go with the sounding chain.'
+                  : ''}
+              </Caption>
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={() => onEffect(plugin, where)}>
+                  Add and play
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    setStep(placement === 'here' || branch ? 'effect' : 'place')
+                  }
+                >
+                  Back
+                </Button>
+              </div>
+            </div>
+          )}
           {step === 'place' && plugin && (
             <EffectPlacement
-              onPlace={(where) =>
-                onEffect(plugin, where === 'beside' ? 'split' : where)
-              }
-              note={`Makes a new preset with ${plugin.name}. ${presetName} stays as it is.${modified ? ' Save your current edits first to keep them.' : ''}`}
+              onPlace={(place) => {
+                const at = place === 'beside' ? 'split' : place;
+                if (!newPreset) return onEffect(plugin, at);
+                setWhere(at);
+                setStep('confirm');
+              }}
+              note={`Opens an unsaved Oxidal preset with ${plugin.name}.`}
             />
           )}
           {error && <p role="alert">{error}</p>}

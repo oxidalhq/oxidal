@@ -13,7 +13,16 @@ use std::{path::Path, sync::Arc};
 
 pub(super) async fn read(State(shared): State<Arc<Shared>>) -> Response {
     let worker = shared.clone();
-    presets::job(shared, move |_| Ok(Json(current(&worker)?).into_response())).await
+    presets::job(shared, move |_| {
+        // A sound that was waiting and has been saved since joins the list here.
+        let root = &worker.config.preset_dir;
+        let mut store = CatalogStore::open(root.clone())?;
+        if store.has_waiting() {
+            store.reconcile(presets::catalog_items(root)?)?;
+        }
+        Ok(Json(current(&worker)?).into_response())
+    })
+    .await
 }
 
 pub(super) fn current(shared: &Shared) -> Result<oxidal_presets::SetOrder, Error> {
@@ -27,6 +36,11 @@ fn with_links(
     shared: &Shared,
     mut order: oxidal_presets::SetOrder,
 ) -> Result<oxidal_presets::SetOrder, Error> {
+    let captures = crate::provider::voice::capture_ids(&shared.config.preset_dir);
+    order.entries.retain(|row| {
+        row.entry.preset.kind != LibraryKind::Owned
+            || (!captures.contains(&row.entry.preset.id) && !captures.contains(&row.content))
+    });
     if let Ok(media) = &shared.media {
         let links = crate::song_links::set_defaults(media)
             .map_err(|_| Error::Invalid("Set-list backing links are unavailable"))?;

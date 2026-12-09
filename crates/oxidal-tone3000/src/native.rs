@@ -140,6 +140,12 @@ unsafe extern "C" {
         files: *const c_char,
     ) -> i32;
     fn oxidal_t3k_select_local(engine: *mut c_void, target: *const c_char, model: i32) -> i32;
+    fn oxidal_t3k_block_levels(
+        engine: *mut c_void,
+        id: *const c_char,
+        left: *mut f32,
+        right: *mut f32,
+    ) -> i32;
     fn oxidal_t3k_spectrum(
         engine: *mut c_void,
         id: *const c_char,
@@ -622,6 +628,7 @@ impl Engine {
                                 .ok_or_else(|| NativeError("Missing block identity".into()))?
                                 .into(),
                             insert: b["kind"] == "insert",
+                            ir_image: b["irImage"].as_str().map(str::to_owned),
                             tone_id: b["tone"]["id"]
                                 .as_u64()
                                 .filter(|id| *id > 0 && b["tone"]["local"] != true),
@@ -707,6 +714,16 @@ impl Engine {
                         && (!layout.stereo || blocks(*lane).iter().any(|b| b.id == *block_id))
                 {
                     return Err(NativeError("Invalid or stale structural target".into()));
+                }
+            }
+            StructureEdit::IrStereo { block_id, .. } => {
+                if !layout.left.iter().chain(&layout.right).any(|block| {
+                    block.id == *block_id
+                        && matches!(block.ir_image.as_deref(), Some("stereo" | "mono-user"))
+                }) {
+                    return Err(NativeError(
+                        "This IR cannot switch between stereo and mono in the current chain".into(),
+                    ));
                 }
             }
             StructureEdit::Reset | StructureEdit::Stereo { .. } => (),
@@ -1577,6 +1594,19 @@ impl Engine {
             oxidal_t3k_refresh_metadata(self.ptr.as_ptr(), target.as_ptr(), metadata.as_ptr())
         })
     }
+    pub fn block_output_db(&mut self, id: &str) -> Result<[f32; 2]> {
+        let id = string(id)?;
+        let (mut left, mut right) = (0.0, 0.0);
+        // SAFETY: the engine is exclusively owned and both outputs stay writable for the call.
+        checked(unsafe {
+            oxidal_t3k_block_levels(self.ptr.as_ptr(), id.as_ptr(), &mut left, &mut right)
+        })?;
+        if !left.is_finite() || !right.is_finite() {
+            return Err(NativeError("Invalid block output levels".into()));
+        }
+        Ok([left, right])
+    }
+
     pub fn spectrum(&mut self, id: &str, enabled: Option<bool>) -> Result<Vec<f64>> {
         if id.is_empty() || id.len() > 128 {
             return Err(NativeError("Invalid spectrum target".into()));
@@ -1708,6 +1738,7 @@ pub(crate) fn parameter_label(id: &str) -> &str {
         "pitchSemitones" => "Pitch shift amount",
         "pitchStep" => "Whole semitones",
         "pitchTonality" => "Pitch tonality",
+        "pitchMix" => "Pitch mix",
         "pitchWindow" => "Pitch window",
         "toneBass" => "Bass",
         "toneMid" => "Middle",
@@ -1764,6 +1795,7 @@ pub(crate) fn parameter_display(p: &crate::protocol::Parameter) -> String {
                 )
             }
         }
+        "pitchMix" => format!("{:.0}%", p.value * 100.0),
         "pitchSemitones" => format!("{:+.1} st", p.value),
         "pitchTonality" => {
             if p.value >= 19999.0 {

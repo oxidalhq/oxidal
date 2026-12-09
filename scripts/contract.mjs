@@ -2,6 +2,7 @@ import { compile } from 'json-schema-to-typescript';
 import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { format, resolveConfig } from 'prettier';
 
 import { rustEnv } from './process.mjs';
 
@@ -39,13 +40,17 @@ const outputs = {
 };
 for (const [path, content] of Object.entries(outputs)) {
   const absolute = new URL(`../${path}`, import.meta.url);
+  const formatted = await format(content, {
+    ...(await resolveConfig(absolute)),
+    filepath: fileURLToPath(absolute),
+  });
   if (process.argv.includes('--check')) {
-    if ((await readFile(absolute, 'utf8').catch(() => '')) !== content) {
+    if ((await readFile(absolute, 'utf8').catch(() => '')) !== formatted) {
       throw new Error(`Contract drift: ${path}. Run pnpm contract:generate.`);
     }
   } else {
     await mkdir(new URL('.', absolute), { recursive: true });
-    await writeFile(absolute, content);
+    await writeFile(absolute, formatted);
   }
 }
 console.log(

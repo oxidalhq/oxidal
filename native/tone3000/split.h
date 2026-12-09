@@ -155,7 +155,7 @@ inline SplitState partition(TONE3000Processor& processor, const juce::String& am
   if (externalPitch) {
     require(parameter("pitchEnabled") == 0 || (parameter("inputLevel") == .5 && parameter("gateEnabled") == 0),
             "Moving active pitch requires unity input gain and gate off");
-    for (auto id : {"pitchEnabled", "pitchSemitones", "pitchStep", "pitchTonality", "pitchWindow"}) pitch->setProperty(id, parameter(id));
+    for (auto id : {"pitchEnabled", "pitchSemitones", "pitchStep", "pitchTonality", "pitchWindow", "pitchMix"}) pitch->setProperty(id, parameter(id));
     pitch->setProperty("inputMode", input);
   }
   require(source.getProperty("activePresetId").toString().length() <= 480 &&

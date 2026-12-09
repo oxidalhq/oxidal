@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
-import { FormField } from '@oxidal/design-system/components/form-layout';
 import { Caption } from '@oxidal/design-system/components/text';
+import { SettingDisclosure } from '@oxidal/design-system/patterns/settings-page';
 import { Tone3000Account as Tone3000AccountView } from '@oxidal/design-system/patterns/tone3000';
 
-import { type AccountAction, type AccountState, tone3000Account } from './api';
+import {
+  type AccountAction,
+  type AccountState,
+  tone3000Account,
+  tone3000Profile,
+} from './api';
 import { clearReturnTarget, readReturnTarget } from './lib/sessionState';
 
 /** Device authorization stays on the daemon; only its public sign-in code reaches this view.
@@ -13,7 +18,6 @@ import { clearReturnTarget, readReturnTarget } from './lib/sessionState';
  */
 export function Tone3000Account({ connected }: { connected: boolean }) {
   const [state, setState] = useState<AccountState | null>(null);
-  const [key, setKey] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   // The page that sent the player here to sign in, such as Oxidal sounds.
@@ -78,9 +82,22 @@ export function Tone3000Account({ connected }: { connected: boolean }) {
       if (generation === epoch.current) setBusy(false);
     }
   }
-  const clientId = key ?? state?.client_id ?? '';
-  const validKey =
-    /^[a-zA-Z0-9_.-]{1,256}$/.test(clientId) && !clientId.startsWith('t3k_cs_');
+  const profileKey =
+    connected && state?.phase === 'connected'
+      ? state.session + '/' + state.revision
+      : null;
+  const [profile, setProfile] = useState<{ key: string; name: string }>();
+  useEffect(() => {
+    if (!profileKey) return;
+    const abort = new AbortController();
+    void Promise.resolve()
+      .then(() => tone3000Profile(abort.signal))
+      .then((name) => {
+        if (!abort.signal.aborted) setProfile({ key: profileKey, name });
+      })
+      .catch(() => {});
+    return () => abort.abort();
+  }, [profileKey]);
   const signedIn =
     state?.phase === 'connected' || state?.phase === 'reconnecting';
   const labels = {
@@ -94,6 +111,7 @@ export function Tone3000Account({ connected }: { connected: boolean }) {
   return (
     <section aria-labelledby="tone3000-account-heading">
       <Tone3000AccountView
+        user={profile?.key === profileKey ? profile?.name : undefined}
         headingId="tone3000-account-heading"
         state={
           !state
@@ -108,35 +126,13 @@ export function Tone3000Account({ connected }: { connected: boolean }) {
         expiresAt={state?.expires_at ?? undefined}
         error={error || state?.error || undefined}
         disabled={!connected || busy}
-        signInDisabled={!validKey}
-        onSignIn={() => void act({ kind: 'connect', client_id: clientId })}
+        savedClientId={state?.client_id}
+        onSignIn={(clientId) =>
+          void act({ kind: 'connect', client_id: clientId })
+        }
         onSignOut={() => void act({ kind: 'disconnect' })}
         onCancel={() => void act({ kind: 'cancel' })}
         onReset={() => void act({ kind: 'disconnect' })}
-        setup={
-          <>
-            <FormField>
-              Publishable API key
-              <input
-                type="text"
-                value={clientId}
-                maxLength={256}
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                onChange={(e) => setKey(e.target.value.trim())}
-              />
-            </FormField>
-            <Caption>
-              Use the publishable key from TONE3000 API settings.
-            </Caption>
-            {clientId.startsWith('t3k_cs_') && (
-              <p role="alert">
-                This is a secret key. Use the publishable key instead.
-              </p>
-            )}
-          </>
-        }
         returnAction={
           returnTo && (
             <Button
@@ -157,16 +153,13 @@ export function Tone3000Account({ connected }: { connected: boolean }) {
                 After connecting, you can go back to {returnTo.label}.
               </Caption>
             )}
-            <details className="border-y border-border py-1 text-sm [&>p]:mb-3 [&>p]:text-muted-foreground [&>summary]:flex [&>summary]:min-h-touch [&>summary]:cursor-pointer [&>summary]:items-center [&>summary]:justify-between [&>summary]:gap-3 [&>summary]:font-medium [&>summary]:after:text-lg [&>summary]:after:text-muted-foreground [&>summary]:after:content-['›'] open:[&>summary]:after:content-['−']">
-              <summary>Account help</summary>
-              <div className="grid min-w-0 items-start gap-3 [&>button]:max-w-full [&>button]:justify-self-start">
-                <Caption>
-                  Oxidal needs internet access to sign in. Account tokens stay
-                  on this device. Disconnect removes its saved sign-in; it does
-                  not delete your TONE3000 account or local presets.
-                </Caption>
-              </div>
-            </details>
+            <SettingDisclosure label="Account help">
+              <Caption>
+                Oxidal needs internet access to sign in. Account tokens stay on
+                this device. Disconnect removes its saved sign-in; it does not
+                delete your TONE3000 account or local presets.
+              </Caption>
+            </SettingDisclosure>
           </>
         }
       />

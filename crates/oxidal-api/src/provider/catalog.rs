@@ -415,6 +415,26 @@ fn reply<T: Serialize>(result: Result<T, &'static str>) -> Response {
         Err(error) => failure(StatusCode::BAD_GATEWAY, error),
     }
 }
+#[derive(Deserialize, Serialize)]
+struct Profile {
+    username: String,
+}
+pub(crate) async fn profile(State(shared): State<Arc<Shared>>) -> Response {
+    let profile = shared
+        .account
+        .catalog::<Profile>("user", &[])
+        .await
+        .and_then(|profile| {
+            if profile.username.is_empty()
+                || profile.username.len() > 128
+                || profile.username.chars().any(char::is_control)
+            {
+                return Err("Invalid TONE3000 profile");
+            }
+            Ok(profile)
+        });
+    reply(profile)
+}
 pub(crate) async fn tones(
     State(shared): State<Arc<Shared>>,
     Query(query): Query<ToneQuery>,

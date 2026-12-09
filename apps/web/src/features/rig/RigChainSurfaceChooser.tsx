@@ -1,18 +1,9 @@
 import { useState } from 'react';
 
-import { Button } from '@oxidal/design-system/components/button';
-import { Caption } from '@oxidal/design-system/components/text';
-
-import { AdjustmentDialog } from '../../AdjustmentDialog';
 import { downloadVoice } from '../../api';
 import { ModelPicker } from '../../ModelPicker';
 import { type DraftEffect, lv2Effect, terminalEffect } from '../../rigDraft';
-import {
-  type Route,
-  routeInsertAt,
-  routeReplace,
-  routeSplitAt,
-} from '../../rigRoute';
+import { routeReplace } from '../../rigRoute';
 import { SlotChooser } from '../../SlotChooser';
 import type { RigViewProps } from './useMixedRigSession';
 
@@ -22,7 +13,13 @@ import type { RigViewProps } from './useMixedRigSession';
  * @see docs/interface.md
  */
 export function RigChainSurfaceChooser({ rig, vm }: RigViewProps) {
-  const { canvasChoice: choice, editChain, matching, setCanvasChoice } = rig;
+  const {
+    canvasChoice: choice,
+    editChain,
+    insertBlock,
+    matching,
+    setCanvasChoice,
+  } = rig;
   const { changed, fullRoute, state } = vm;
   const [format, setFormat] = useState<'nam' | 'ir' | null>(null);
   if (!choice || !state.configured) return null;
@@ -31,13 +28,9 @@ export function RigChainSurfaceChooser({ rig, vm }: RigViewProps) {
     setCanvasChoice(null);
   };
   const insert = (effect: DraftEffect) =>
-    editChain((route: Route) => {
-      if (choice.kind === 'replace')
-        return routeReplace(route, choice.id, effect);
-      return choice.kind === 'split'
-        ? routeSplitAt(route, choice.at, effect)
-        : routeInsertAt(route, choice.at, effect);
-    });
+    choice.kind === 'replace'
+      ? editChain((route) => routeReplace(route, choice.id, effect))
+      : insertBlock(choice.at, effect, choice.kind === 'split');
   if (format)
     return (
       <ModelPicker
@@ -70,32 +63,6 @@ export function RigChainSurfaceChooser({ rig, vm }: RigViewProps) {
         }}
       />
     );
-  if (choice.kind === 'gap')
-    return (
-      <AdjustmentDialog title="Add or split here" onCancel={close}>
-        <div
-          className="grid divide-y divide-border [&>button]:h-auto [&>button]:justify-start [&>button]:rounded-none [&>button]:py-2.5 [&>button]:text-left [&>button]:whitespace-normal"
-          aria-label="Add or split"
-        >
-          <Button
-            variant="outline"
-            onClick={() => setCanvasChoice({ ...choice, kind: 'add' })}
-          >
-            Add effect
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => setCanvasChoice({ ...choice, kind: 'split' })}
-          >
-            Split here
-          </Button>
-        </div>
-        <Caption>
-          Split here makes two paths: the effect you choose on Path 1, Path 2
-          empty for another effect.
-        </Caption>
-      </AdjustmentDialog>
-    );
   return (
     <SlotChooser
       sampleRate={state.configured.stream.input.sample_rate}
@@ -104,24 +71,25 @@ export function RigChainSurfaceChooser({ rig, vm }: RigViewProps) {
       allowEffects
       modelsAllowed
       placement="here"
+      parallelPath={choice.kind === 'split'}
       effectTitle={
         choice.kind === 'replace' ? 'Replace with…' : 'Add an effect'
       }
       onCancel={close}
+      onBranch={
+        choice.kind === 'gap'
+          ? () => setCanvasChoice({ ...choice, kind: 'split' })
+          : undefined
+      }
       onModel={setFormat}
       onEffect={(plugin) => {
         close();
-        void editChain((route: Route) => {
-          if (choice.kind === 'replace')
-            return routeReplace(route, choice.id, lv2Effect(plugin));
-          const { at } = choice;
-          // At the very end of the chain a Hold keeps the full spectrum.
-          const end = at.split === null && at.index >= (fullRoute?.length ?? 0);
-          const effect = end ? terminalEffect(plugin) : lv2Effect(plugin);
-          return choice.kind === 'split'
-            ? routeSplitAt(route, at, effect)
-            : routeInsertAt(route, at, effect);
-        });
+        // At the very end of the chain a Hold keeps the full spectrum.
+        const end =
+          choice.kind !== 'replace' &&
+          choice.at.split === null &&
+          choice.at.index >= (fullRoute?.length ?? 0);
+        void insert(end ? terminalEffect(plugin) : lv2Effect(plugin));
       }}
     />
   );

@@ -181,11 +181,29 @@ pub(crate) struct Store {
 }
 impl Store {
     pub(crate) fn load(path: PathBuf) -> Self {
-        let value = std::fs::read(&path)
+        let mut value = std::fs::read(&path)
             .ok()
             .filter(|bytes| bytes.len() <= 1 << 20)
             .and_then(|bytes| serde_json::from_slice::<Calibration>(&bytes).ok())
             .unwrap_or_default();
+        // Old factory recipes were measured with attenuated nested captures.
+        // Do not apply their large corrections to the repaired signal path.
+        if let Some(root) = path.parent()
+            && let Ok(items) = inventory(root)
+        {
+            for item in items
+                .iter()
+                .filter(|item| item.content.ends_with(":factory-gain-2"))
+            {
+                if value.measured.get(&item.key).is_some_and(|measured| {
+                    ![false, true]
+                        .into_iter()
+                        .any(|mono| measured.content == measurement_content(&item.content, mono))
+                }) {
+                    value.measured.remove(&item.key);
+                }
+            }
+        }
         Self {
             path,
             value: Mutex::new(value),
@@ -300,6 +318,17 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
     use oxidal_presets::LibraryKind;
     let text = |e: oxidal_presets::Error| e.to_string();
     let mut items = Vec::new();
+    let captures = crate::provider::voice::capture_ids(root);
+    let catalog = oxidal_presets::CatalogStore::open(root.to_path_buf()).map_err(text)?;
+    let library = catalog
+        .view(crate::presets::catalog_items(root).map_err(text)?)
+        .map_err(text)?;
+    let included = |kind, id: &str| {
+        library
+            .items
+            .iter()
+            .any(|item| item.kind == kind && item.id == id && !item.archived && !item.superseded)
+    };
     let originals = oxidal_presets::Store::new(root.to_path_buf())
         .list()
         .map_err(text)?
@@ -307,6 +336,9 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
     for preset in
         crate::presets::visible_native(root, LibraryKind::Original, originals).map_err(text)?
     {
+        if !included(LibraryKind::Original, &preset.sha256) {
+            continue;
+        }
         items.push(Item {
             key: crate::boosts::key_tone3000(&preset.sha256, false),
             name: preset.name.clone(),
@@ -317,15 +349,11 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
             },
         });
     }
-    let catalog = oxidal_presets::CatalogStore::open(root.to_path_buf()).map_err(text)?;
     for copy in oxidal_presets::OwnedStore::new(root.join("owned"))
         .list()
         .map_err(text)?
     {
-        if !catalog
-            .visible(LibraryKind::Owned, &copy.id)
-            .map_err(text)?
-        {
+        if captures.contains(&copy.id) || !included(LibraryKind::Owned, &copy.id) {
             continue;
         }
         items.push(Item {
@@ -343,10 +371,15 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
     }
     let bundles = oxidal_presets::BundleStore::new(root.join("bundles"));
     for revision in bundles.list().map_err(text)? {
-        if !catalog.visible(LibraryKind::Rig, &revision).map_err(text)? {
+        if !included(LibraryKind::Rig, &revision) {
             continue;
         }
         let manifest = bundles.manifest(&revision).map_err(text)?;
+        let content = if manifest.needs_factory_gain_repair() {
+            format!("{revision}:factory-gain-2")
+        } else {
+            revision.clone()
+        };
         let draft = manifest
             .extensions
             .get("urn:oxidal:authoring")
@@ -364,7 +397,7 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
             items.push(Item {
                 key: format!("scenes:{}", manifest.id),
                 name: preset,
-                content: revision.clone(),
+                content: content.clone(),
                 target: Target::Scene {
                     revision: revision.clone(),
                     scene: None,
@@ -376,7 +409,7 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
             items.push(Item {
                 key: crate::boosts::key_scene(&manifest.id, &scene.id),
                 name: format!("{preset} · {}", scene.name),
-                content: revision.clone(),
+                content: content.clone(),
                 target: Target::Scene {
                     revision: revision.clone(),
                     scene: Some(scene.id),
@@ -606,10 +639,26 @@ async fn run_inner(shared: &Shared, all: bool) -> Result<(), String> {
     outcome
 }
 
+/// Show measurements for the current inventory while retaining stored history.
+/// The target and offsets remain those actually applied to playback.
+async fn visible_state(shared: &Shared) -> CalibrationState {
+    let mut state = shared.calibration.state(shared.levels.current().mono);
+    let root = shared.config.preset_dir.clone();
+    if let Ok(Ok(items)) = tokio::task::spawn_blocking(move || inventory(&root)).await {
+        retain_inventory(&mut state, items);
+    }
+    state
+}
+
+fn retain_inventory(state: &mut CalibrationState, items: Vec<Item>) {
+    let keys: std::collections::HashSet<_> = items.into_iter().map(|item| item.key).collect();
+    state.entries.retain(|entry| keys.contains(&entry.key));
+}
+
 pub(super) async fn state(State(shared): State<Arc<Shared>>) -> Response {
     (
         [(header::CACHE_CONTROL, "no-store")],
-        Json(shared.calibration.state(shared.levels.current().mono)),
+        Json(visible_state(&shared).await),
     )
         .into_response()
 }
@@ -675,7 +724,7 @@ pub(super) async fn command(
     }
     (
         [(header::CACHE_CONTROL, "no-store")],
-        Json(shared.calibration.state(shared.levels.current().mono)),
+        Json(visible_state(&shared).await),
     )
         .into_response()
 }
@@ -683,6 +732,68 @@ pub(super) async fn command(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn inventory_excludes_superseded_and_working_copies() {
+        use oxidal_presets::{CatalogStore, LibraryKind, OwnedStore};
+        let root = std::env::temp_dir().join(format!(
+            "oxidal-calibration-inventory-{}",
+            std::process::id()
+        ));
+        let owned = OwnedStore::new(root.join("owned"));
+        let fixture =
+            include_bytes!("../../oxidal-presets/tests/fixtures/authored-current.t3kpreset");
+        let copy = |digit: u8| {
+            let mut bytes = fixture.to_vec();
+            let needle = b"oxidal-native-framing-fixture";
+            for index in 0..bytes.len() - needle.len() {
+                if &bytes[index..index + needle.len()] == needle {
+                    bytes[index + needle.len() - 1] = digit;
+                }
+            }
+            owned.save_created(&bytes).unwrap()
+        };
+        let old = copy(b'1');
+        let current = copy(b'2');
+        let working = copy(b'3');
+        let mut catalog = CatalogStore::open(root.clone()).unwrap();
+        catalog
+            .supersede(LibraryKind::Owned, &old.id, &current.id)
+            .unwrap();
+        catalog
+            .mark_working(LibraryKind::Owned, &working.id, &current.id)
+            .unwrap();
+        let items = inventory(&root).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].key, crate::boosts::key_tone3000(&current.id, true));
+        std::fs::write(
+            root.join("voice-captures.json"),
+            format!(r#"{{"1:2":"{}"}}"#, current.id),
+        )
+        .unwrap();
+        assert!(inventory(&root).unwrap().is_empty());
+        assert!(owned.read(&current.id).is_ok());
+        let store = Store::load(root.join("calibration.json"));
+        store
+            .save(Calibration {
+                measured: [(
+                    crate::boosts::key_tone3000(&current.id, true),
+                    Measured {
+                        name: "Capture".into(),
+                        content: measurement_content(&current.id, false),
+                        lufs: -20.0,
+                    },
+                )]
+                .into_iter()
+                .collect(),
+            })
+            .unwrap();
+        let mut visible = store.state(false);
+        assert_eq!(visible.entries.len(), 1);
+        retain_inventory(&mut visible, inventory(&root).unwrap());
+        assert!(visible.entries.is_empty());
+        assert_eq!(store.current().measured.len(), 1);
+        std::fs::remove_dir_all(root).unwrap();
+    }
     #[cfg(unix)]
     #[tokio::test]
     async fn background_reply_and_cancellation_reap_the_worker() {

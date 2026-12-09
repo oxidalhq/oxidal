@@ -21,7 +21,7 @@ target_include_directories(NAM PUBLIC
   "${TONE3000_SOURCE}/plugin/NeuralAmpModelerCore/Dependencies/nlohmann")
 target_compile_definitions(NAM PRIVATE NAM_ENABLE_A2_FAST)
 set_target_properties(NAM PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN TRUE)
-set(PROCESSOR_SOURCES AutoOffset BlockEq BlockSpectrum LegacyParamIds MidiMapper NamEngine
+set(PROCESSOR_SOURCES AppData AutoOffset BlockEq BlockSpectrum LegacyParamIds MidiMapper NamEngine
   PresetFile PresetManager Processor ProcessorChain ProcessorHistory ProcessorModelLoader
   ProcessorPresets ProcessorState Spread StandaloneStateAutosave PitchShift StereoOffset
   TunerDetector Tone3000StageSession)

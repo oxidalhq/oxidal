@@ -3,6 +3,7 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -17,16 +18,18 @@ import {
   rigAudioCommand,
   rigAudioState,
   type RigControl,
+  type RigDocument,
   rigDocument,
   rigLibrary,
   sceneDraft,
   type SharedSceneDraft,
 } from './api';
+import { useMixedRigSession } from './features/rig/useMixedRigSession';
 import { MixedRig } from './MixedRig';
 import { setPerform } from './performState';
 import { playScenes } from './presetChoices';
 import { chainLanes } from './rigChain';
-import { lv2Effect } from './rigDraft';
+import { lv2Effect, serialRig } from './rigDraft';
 import { buildRoute } from './rigRoute';
 // Mute/Protect have their own tests; the Rig header only places them.
 // Phone layout is switched per test; most tests use the wide layout.
@@ -54,7 +57,7 @@ vi.mock('./presetChoices', async (importOriginal) => ({
 vi.mock('./RigPresetSelector', () => ({ RigPresetSelector: () => null }));
 vi.mock('./GuitarSettings', () => ({
   GuitarPicker: () => null,
-  GuitarSwitch: () => null,
+  GuitarLane: () => null,
 }));
 vi.mock('./ModelPicker', () => ({
   ModelPicker: ({ name }: { name: string }) => (
@@ -70,6 +73,17 @@ vi.mock('./LiveEq', () => ({ LiveEq: () => null }));
 vi.mock('./SceneMidi', () => ({ SceneMidi: () => null }));
 beforeEach(() => {
   sessionStorage.clear();
+  // These tests cover the phone-size block sheet; the wide screen's block box has its own tests.
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes('max-width: 47.99rem'),
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
   Object.defineProperties(HTMLDialogElement.prototype, {
     showModal: {
       configurable: true,
@@ -93,8 +107,23 @@ afterEach(() => {
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
 });
+/** The block box's full control list: every control, models and the plugin panel. */
+async function openAllControls() {
+  fireEvent.click(await screen.findByRole('button', { name: /^All controls/ }));
+}
+/** Close the sheet or dialog on top so the chain can be pressed again. */
+function closeTop() {
+  const dialogs = screen.queryAllByRole('dialog');
+  const top = dialogs.at(-1);
+  if (top) fireEvent.keyDown(top, { key: 'Escape' });
+}
+/** The block box's routing: split, paths, move and remove. */
+async function openRouting() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Routing…' }));
+}
+
 function setup(
-  origin: 'mine' | 'oxidal_example' = 'mine',
+  origin: 'mine' | 'oxidal_example' | 'tone3000' = 'mine',
   prepared: Array<{
     revision: string;
     name: string;
@@ -105,6 +134,8 @@ function setup(
   }> = [],
   withScenes = false,
   withRoutingNodes = false,
+  stateOverride: Record<string, unknown> = {},
+  onAudioSetup = () => {},
 ) {
   const controls = [
     ['outputLevel', 'Output', '0 dB', false],
@@ -135,6 +166,7 @@ function setup(
       slots: [{ node: 'amp', slots: [] }],
       prepared,
     },
+    ...stateOverride,
   } as unknown as Awaited<ReturnType<typeof rigAudioState>>;
   vi.mocked(rigAudioState).mockResolvedValue(state);
   vi.mocked(rigAudioCommand).mockResolvedValue(state);
@@ -193,11 +225,51 @@ function setup(
       onPlaying={() => {}}
       onPresent={() => {}}
       otherPlaying={false}
+      onAudioSetup={onAudioSetup}
     />,
   );
   return state;
 }
-it('keeps gapless-ready presets distinct from scenes in a compact disclosure', async () => {
+it('keeps a failed extreme rig open and offers buffer recovery without retrying automatically', async () => {
+  const audioSettings = vi.fn();
+  const state = setup(
+    'oxidal_example',
+    [],
+    true,
+    false,
+    {
+      phase: 'failed',
+      error: 'Audio processing deadline missed',
+      configured: {
+        revision: 'rig',
+        stream: { output: { period_frames: 128 } },
+      },
+    },
+    audioSettings,
+  );
+  expect(
+    await screen.findByRole('region', { name: 'Sounding mixed rig' }),
+  ).toBeVisible();
+  const recovery = await screen.findByRole('status', {
+    name: 'Audio recovery',
+  });
+  expect(recovery).toHaveTextContent('Audio stopped; the rig is still open');
+  expect(recovery).toHaveTextContent(
+    'Increase the audio buffer from 128 to 256 frames or higher.',
+  );
+  expect(rigAudioCommand).not.toHaveBeenCalled();
+  fireEvent.click(
+    within(recovery).getByRole('button', { name: 'Audio settings' }),
+  );
+  expect(audioSettings).toHaveBeenCalledOnce();
+  fireEvent.click(
+    within(recovery).getByRole('button', { name: 'Retry audio' }),
+  );
+  await waitFor(() =>
+    expect(rigAudioCommand).toHaveBeenCalledWith(state, { kind: 'restart' }),
+  );
+});
+it('keeps gapless-ready presets on the chain bar, distinct from scenes', async () => {
   setup('mine', [
     {
       revision: 'other',
@@ -208,14 +280,13 @@ it('keeps gapless-ready presets distinct from scenes in a compact disclosure', a
       tail: false,
     },
   ]);
-  const summary = await screen.findByText('Ready to switch');
-  expect(summary.closest('details')).not.toHaveAttribute('open');
-  expect(screen.getByText('2 presets')).toBeVisible();
-  fireEvent.click(summary);
-  expect(
-    screen.getByText(/Loaded presets can switch without reopening audio/),
-  ).toBeVisible();
-  expect(screen.getByRole('group', { name: 'Ready presets' })).toBeVisible();
+  const loaded = await screen.findByRole('button', { name: /2 loaded/ });
+  fireEvent.click(loaded);
+  const list = within(
+    await screen.findByRole('dialog', { name: 'Loaded presets' }),
+  );
+  expect(list.getByText(/These are presets, not scenes/)).toBeVisible();
+  expect(list.getByRole('button', { name: /Other rig/ })).toBeEnabled();
 });
 
 it('shares exact block scene drafts and retains the local draft after a stale write', async () => {
@@ -238,9 +309,7 @@ it('shares exact block scene drafts and retains the local draft after a stale wr
     ],
   };
   await waitFor(() => expect(vi.mocked(sceneDraft)).toHaveBeenCalled());
-  const editScenes = await screen.findByRole('button', {
-    name: 'Edit scenes',
-  });
+  const editScenes = await sceneOption('Edit scenes');
   await waitFor(() => expect(editScenes).toBeEnabled());
   fireEvent.click(editScenes);
   const grid = screen.getByRole('dialog', { name: 'Edit scenes' });
@@ -301,7 +370,7 @@ it('edits exact inner block scene states from saved defaults without using curre
       { id: 'lead', name: 'Lead', gains: [] },
     ],
   };
-  const edit = await screen.findByRole('button', { name: 'Edit scenes' });
+  const edit = await sceneOption('Edit scenes');
   await waitFor(() => expect(edit).toBeEnabled());
   fireEvent.click(edit);
   const grid = screen.getByRole('dialog', { name: 'Edit scenes' });
@@ -351,12 +420,13 @@ it('offers native capture scene settings only from verified saved defaults', asy
     ],
   };
   state.control!.scene = 'clean';
-  fireEvent.click(await screen.findByText('Current scene ·'));
+  fireEvent.click(await sceneOption(/^Scene settings/));
   const settings = await screen.findByRole('group', {
     name: 'Capture settings in scenes',
   });
   fireEvent.click(within(settings).getByRole('checkbox'));
-  fireEvent.click(screen.getByRole('button', { name: 'Update scene' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Update scene' }));
   await waitFor(() =>
     expect(device.draft?.native_controls?.clean).toEqual([
       { ...target, value: 0.6 },
@@ -391,6 +461,139 @@ it('reports native engines separately from actual blocks and A2 quality', async 
     screen.getByText('A2 size · 1 Full · 0 Lite · 1 scaled'),
   ).toBeVisible();
   expect(screen.getByText('Oversampling · 8x')).toBeVisible();
+});
+
+it("undoes and redoes a native adjustment from the current preset's slimbar", async () => {
+  const state = setup();
+  const authoring = (undone: boolean) =>
+    [
+      {
+        node: 'amp',
+        status: {
+          can_undo: !undone,
+          can_redo: undone,
+          layout: { left: [], right: [], stereo: false },
+          settings: [],
+        },
+      },
+    ] as NonNullable<typeof state.control>['authoring'];
+  state.control!.authoring = authoring(false);
+  const undone = {
+    ...state,
+    revision: 3,
+    control: { ...state.control!, revision: 4, authoring: authoring(true) },
+  };
+  vi.mocked(rigAudioCommand).mockResolvedValueOnce(undone);
+
+  const bar = await screen.findByRole('toolbar', { name: 'Chain tools' });
+  fireEvent.click(await within(bar).findByRole('button', { name: 'Changes' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo edit' }));
+  await waitFor(() =>
+    expect(rigAudioCommand).toHaveBeenCalledWith(state, {
+      kind: 'authoring',
+      command: {
+        session: 'audio',
+        expected_revision: 3,
+        node: 'amp',
+        action: { kind: 'undo' },
+      },
+    }),
+  );
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Redo edit' })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Redo edit' }));
+  await waitFor(() =>
+    expect(rigAudioCommand).toHaveBeenCalledWith(undone, {
+      kind: 'authoring',
+      command: {
+        session: 'audio',
+        expected_revision: 4,
+        node: 'amp',
+        action: { kind: 'redo' },
+      },
+    }),
+  );
+  expect(playScenes).not.toHaveBeenCalled();
+});
+
+it('opens an insertion inside a mixed native chain without reordering it', async () => {
+  const state = setup();
+  const built = serialRig(
+    'test-preset',
+    'Test rig',
+    [
+      {
+        kind: 'native',
+        id: 'amp',
+        name: 'Amp',
+        preset: { sha256: 'a'.repeat(64), size_bytes: 1 },
+        source: { kind: 'original', preset: 'a'.repeat(64) },
+      } as never,
+    ],
+    'profile',
+    false,
+  );
+  vi.mocked(rigDocument).mockResolvedValue({
+    revision: 'rig',
+    manifest: JSON.parse(built.manifest_json),
+  } as never);
+  state.configured!.stream = { input: { sample_rate: 48000 } } as never;
+  state.control!.authoring = [
+    {
+      node: 'amp',
+      status: {
+        layout: {
+          stereo: false,
+          left: [
+            { id: 'one', insert: false },
+            { id: 'two', insert: false },
+            { id: 'free', insert: true },
+          ],
+          right: [],
+        },
+      },
+    },
+  ] as unknown as NonNullable<typeof state.control>['authoring'];
+  state.control!.slots = [
+    {
+      node: 'amp',
+      slots: [{ target: 'free', position: { lane: 0, index: 2 } }],
+    },
+  ];
+  state.control!.controls.push({
+    target: { kind: 'native', node: 'amp', parameter: 'block:two:enabled' },
+    label: 'Second amp · left · enabled',
+    display: 'On',
+    value: 1,
+    minimum: 0,
+    maximum: 1,
+    toggle: true,
+    integer: false,
+    logarithmic: false,
+  });
+  cleanup();
+  const { result } = renderHook(() =>
+    useMixedRigSession({
+      connected: true,
+      onPlaying: () => {},
+      onPresent: () => {},
+      otherPlaying: false,
+    }),
+  );
+  await waitFor(() => expect(result.current.view?.nativeTiles).toBeDefined());
+  act(() => result.current.addBefore('amp::two'));
+  await waitFor(() =>
+    expect(result.current.laneSlot).toMatchObject({
+      node: 'amp',
+      target: 'free',
+      reorder: { lane: 'left', block_ids: ['one', 'free', 'two'] },
+    }),
+  );
+  expect(rigAudioCommand).not.toHaveBeenCalled();
+  act(() => result.current.setLaneSlot(null));
+  expect(result.current.laneSlot).toBeNull();
+  expect(rigAudioCommand).not.toHaveBeenCalled();
 });
 
 it('keeps internal split, merge and gain routing out of the player', async () => {
@@ -429,24 +632,34 @@ it('hides the old Rig chain behind a loader while a preset prepares', async () =
 });
 it('groups native controls in hybrid rigs and toggles booleans without a slider', async () => {
   const state = setup();
-  await screen.findByRole('button', { name: /^Adjust\s*Output/ });
+  await openAllControls();
+  await screen.findByRole('slider', {
+    name: 'Output',
+    value: { text: '0 dB' },
+  });
   expect(
-    screen.queryByRole('button', { name: /^Adjust\s*Pitch/ }),
+    screen.queryByRole('slider', { name: 'Pitch', value: { text: '-12 st' } }),
   ).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Pitch' }));
   expect(
-    screen.getByRole('button', { name: /^Adjust\s*Pitch/ }),
-  ).toHaveTextContent('-12 st');
+    screen.getByRole('slider', { name: 'Pitch', value: { text: '-12 st' } }),
+  ).toHaveAttribute('aria-valuenow', '0');
+  expect(screen.getByText('-12 st')).toBeVisible();
   expect(
-    screen.queryByRole('button', { name: /^Adjust\s*Output/ }),
+    screen.queryByRole('slider', { name: 'Output', value: { text: '0 dB' } }),
   ).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Stereo' }));
   expect(
-    screen.getByRole('button', { name: /^Adjust\s*Alignment offset/ }),
+    screen.getByRole('slider', {
+      name: 'Alignment offset',
+      value: { text: '0 ms' },
+    }),
   ).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Gate' }));
-  const toggle = screen.getByRole('button', { name: /^Adjust\s*Gate enabled/ });
-  expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  const toggle = screen.getByRole('switch', { name: 'Gate enabled' });
+  expect(toggle).not.toBeChecked();
+  // A toggle switches at once: no adjustment dialog opens over the sheet.
+  const sheets = screen.queryAllByRole('dialog').length;
   fireEvent.click(toggle);
   await waitFor(() =>
     expect(rigAudioCommand).toHaveBeenCalledWith(state, {
@@ -459,17 +672,36 @@ it('groups native controls in hybrid rigs and toggles booleans without a slider'
       },
     }),
   );
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.queryAllByRole('dialog')).toHaveLength(sheets);
 });
+
+/** The scene tools sit behind the scene row's ⋯ (C2): open it first. */
+async function sceneOption(name: string | RegExp) {
+  const options = await screen.findByRole('button', { name: 'Scene options' });
+  await waitFor(() => expect(options).toBeEnabled());
+  fireEvent.click(options);
+  return screen.findByRole('button', { name });
+}
+
+/** Save a copy: in More while nothing has changed (the chain bar's Save waits for a change). */
+async function openSaveCopy() {
+  const more = await screen.findByRole('button', {
+    name: 'More preset actions',
+  });
+  await waitFor(() => expect(more).toBeEnabled());
+  fireEvent.click(more);
+  const open = await screen.findByRole('button', { name: /^Save a copy/ });
+  await waitFor(() => expect(open).toBeEnabled());
+  fireEvent.click(open);
+}
 
 it('keeps hybrid save beside the chain and saves only a confirmed opening', async () => {
   const state = setup();
-  const open = await screen.findByRole('button', { name: 'Save copy' });
-  await waitFor(() => expect(open).toBeEnabled());
+  await screen.findByRole('button', { name: 'More preset actions' });
   expect(
     screen.queryByRole('textbox', { name: 'Preset name' }),
   ).not.toBeInTheDocument();
-  fireEvent.click(open);
+  await openSaveCopy();
   expect(screen.getByRole('textbox', { name: 'Preset name' })).toHaveValue(
     'Test rig',
   );
@@ -490,9 +722,7 @@ it('keeps hybrid save beside the chain and saves only a confirmed opening', asyn
 });
 it('rejects saving a different hybrid revision while its name dialog is open', async () => {
   const state = setup();
-  const open = await screen.findByRole('button', { name: 'Save copy' });
-  await waitFor(() => expect(open).toBeEnabled());
-  fireEvent.click(open);
+  await openSaveCopy();
   vi.mocked(rigAudioState).mockResolvedValue({
     ...state,
     control: { ...state.control!, revision: 4 },
@@ -513,8 +743,11 @@ it('offers both hybrid insertion lanes and carries the chosen position to the pi
       ],
     },
   ] as NonNullable<typeof state.control>['slots'];
+  await openAllControls();
   fireEvent.click(await screen.findByRole('button', { name: 'Add block' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Add NAM' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: /Add NAM|Amp, pedal or rig capture/ }),
+  );
   expect(
     screen.getByRole('button', { name: 'Left chain · position 1' }),
   ).toBeEnabled();
@@ -541,6 +774,7 @@ it('shows artwork for the selected hybrid assignment rather than another block',
       ],
     },
   ] as NonNullable<typeof state.control>['models'];
+  await openAllControls();
   fireEvent.click(
     await screen.findByRole('button', { name: 'Select model 1' }),
   );
@@ -596,10 +830,10 @@ it('explains the sounding scene as a branch mix rather than another chain', asyn
   };
   state.control!.scene = 'scene-1';
 
-  expect(await screen.findByText('Current scene ·')).toBeVisible();
-  expect(screen.getAllByText('Held foreground')).toHaveLength(2);
-  expect(screen.getByText('Live 40% · Held layer 100%')).toBeVisible();
-  fireEvent.click(screen.getByText('Current scene ·'));
+  // The selected tab names the scene; no second line repeats it.
+  expect(await screen.findAllByText('Held foreground')).toHaveLength(1);
+  // The scene's path levels are in Scene settings, behind the scene row's ⋯.
+  fireEvent.click(await sceneOption(/^Scene settings/));
   expect(
     screen.getByText(/Block controls are shared by every scene/),
   ).toBeVisible();
@@ -716,7 +950,12 @@ it('keeps a custom branch mix attached to its scene and offers Update scene', as
     await screen.findByText('1 scene updated · not saved yet.'),
   ).toBeVisible();
   expect(publishRig).not.toHaveBeenCalled();
-  expect(screen.getByRole('button', { name: 'Save copy' })).toBeDisabled();
+  // The chain bar's Save waits until the scene updates are saved or discarded.
+  expect(
+    await within(
+      screen.getByRole('toolbar', { name: 'Chain tools' }),
+    ).findByRole('button', { name: 'Save' }, { timeout: 5000 }),
+  ).toBeDisabled();
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Save preset' })).toBeEnabled(),
   );
@@ -840,14 +1079,14 @@ it('performs a preset with effects: a Hold tile engages the hold, other tiles sw
     }),
   );
   // Back to the rig view.
-  fireEvent.click(screen.getByRole('button', { name: 'Back to Rig' }));
+  fireEvent.click(screen.getByRole('button', { name: /back to Rig/i }));
   expect(
     await screen.findByRole('button', { name: 'Perform view' }),
   ).toBeVisible();
 });
 
-it('copies a read-only example on its first confirmed control edit', async () => {
-  const state = setup('oxidal_example');
+it('keeps an edit of a TONE3000 rig as an unsaved Oxidal working copy until Save a copy', async () => {
+  const state = setup('tone3000');
   const edited = {
     ...state,
     revision: 3,
@@ -874,23 +1113,50 @@ it('copies a read-only example on its first confirmed control edit', async () =>
   vi.mocked(rigAudioCommand)
     .mockResolvedValueOnce(edited)
     .mockResolvedValueOnce(saved);
+  vi.mocked(libraryCatalog).mockResolvedValue({
+    revision: 'catalog',
+    items: [{ kind: 'rig', id: copy, origin: 'mine', name: 'Test rig' }],
+  } as never);
+  await openAllControls();
+  fireEvent.click(await screen.findByRole('button', { name: 'Gate' }));
   vi.mocked(rigAudioState).mockResolvedValue(
     copied as Awaited<ReturnType<typeof rigAudioState>>,
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Gate' }));
-  fireEvent.click(
-    screen.getByRole('button', { name: /^Adjust\s*Gate enabled/ }),
+  fireEvent.click(screen.getByRole('switch', { name: 'Gate enabled' }));
+  expect(await screen.findByText(/^Unsaved changes to Test rig/)).toHaveClass(
+    'sr-only',
   );
-  expect(await screen.findByText('Editing a copy of Test rig')).toBeVisible();
   expect(rigAudioCommand).toHaveBeenNthCalledWith(2, edited, {
     kind: 'save',
     name: 'Test rig',
+    working: true,
   });
   expect(playScenes).toHaveBeenCalledWith(copy);
-  fireEvent.click(screen.getByRole('button', { name: 'Keep copy' }));
-  expect(
-    screen.queryByText('Editing a copy of Test rig'),
-  ).not.toBeInTheDocument();
+  // The chain tools are behind the open All controls sheet.
+  closeTop();
+  await waitFor(() =>
+    expect(screen.queryAllByRole('dialog', { hidden: true })).toHaveLength(0),
+  );
+  const tools = screen.getByRole('toolbar', { name: 'Chain tools' });
+  fireEvent.click(within(tools).getByRole('button', { name: /^Save$/ }));
+  const dialog = await screen.findByRole('dialog', { name: 'Save a copy' });
+  const name = within(dialog).getByRole('textbox', { name: 'Preset name' });
+  expect(name).toHaveValue('Test rig copy');
+  fireEvent.change(name, { target: { value: 'My rig' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save a copy' }));
+  await waitFor(() =>
+    expect(libraryCatalog).toHaveBeenCalledWith({
+      expected_revision: 'catalog',
+      entry_kind: 'rig',
+      id: copy,
+      action: { kind: 'keep', name: 'My rig' },
+    }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByText(/^Unsaved changes to Test rig/),
+    ).not.toBeInTheDocument(),
+  );
 });
 
 /** Two parallel effects, Clean and Dirt, sounding with a path level each side. */
@@ -1010,13 +1276,69 @@ function twoPaths(
     state: state as Awaited<ReturnType<typeof rigAudioState>>,
   };
 }
+it('keeps confirmed path levels and bypass settings when changing routing', async () => {
+  const { state, manifest } = twoPaths();
+  state.control!.modified = true;
+  const confirmed = structuredClone(manifest) as RigDocument['manifest'];
+  confirmed.oxidal!.graph.nodes.find((node) => node.id === 'dirt')!.bypassed =
+    true;
+  confirmed.oxidal!.graph.nodes.find(
+    (node) => node.id === 'merge-left',
+  )!.inputGains![1] = 0.4;
+  const exported = {
+    ...state,
+    save: {
+      working: true,
+      running: false,
+      saved_revision: 'snapshot',
+      source_session: state.control!.session,
+      source_control_revision: state.control!.revision,
+    },
+  };
+  vi.mocked(rigAudioCommand).mockResolvedValueOnce(exported);
+  vi.mocked(rigDocument).mockImplementation(async (revision) => ({
+    revision,
+    manifest: revision === 'snapshot' ? confirmed : manifest,
+  }));
+
+  fireEvent.click(
+    await within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).findByRole('button', { name: /^dirt(?: |$)/i }),
+  );
+  await openRouting();
+  fireEvent.click(
+    within(
+      await screen.findByRole('group', { name: 'Routing for dirt' }),
+    ).getByRole('button', { name: 'Copy path' }),
+  );
+  await waitFor(() => expect(publishRig).toHaveBeenCalledTimes(1));
+  expect(rigAudioCommand).toHaveBeenCalledWith(state, {
+    kind: 'save',
+    name: 'Two paths',
+    working: true,
+  });
+  const request = vi.mocked(publishRig).mock.calls[0]![0];
+  const next = JSON.parse(request.manifest_json) as RigDocument['manifest'];
+  expect(request.source).toEqual({ kind: 'rig', id: 'rig' });
+  expect(request.working).toBe(true);
+  expect(
+    next.oxidal!.graph.nodes.find((node) => node.id === 'dirt')?.bypassed,
+  ).toBe(true);
+  expect(
+    next.oxidal!.graph.nodes.find((node) => node.id === 'merge-left')
+      ?.inputGains?.[1],
+  ).toBe(0.4);
+});
+
 it('copies a path into a third path through the routing tree (7.26)', async () => {
   const { manifest } = twoPaths();
   fireEvent.click(
-    await screen.findByRole('button', {
-      name: /^dirt (?:pedal|lv2)(?: Off)?$/i,
-    }),
+    await within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).findByRole('button', { name: /^dirt(?: |$)/i }),
   );
+  await openRouting();
   const routing = await screen.findByRole('group', {
     name: 'Routing for dirt',
   });
@@ -1075,8 +1397,9 @@ it('copies a path into a third path through the routing tree (7.26)', async () =
   await waitFor(() => expect(publishRig).toHaveBeenCalled());
   const request = vi.mocked(publishRig).mock.calls[0]![0];
   const next = JSON.parse(request.manifest_json);
-  // Same identity and split node ids; the copy is a third path.
-  expect(next.id).toBe(manifest.id);
+  // The source stays saved; the edited route is an unsaved working copy.
+  expect(next.id).not.toBe(manifest.id);
+  expect(request.working).toBe(true);
   expect(chainLanes(next.oxidal.graph)).toEqual([
     ['clean'],
     ['dirt'],
@@ -1087,6 +1410,7 @@ it('copies a path into a third path through the routing tree (7.26)', async () =
       .inputGains,
   ).toEqual([1, 1, 1]);
   // The split itself opens a dialog with every path's level and actions (7.28).
+  closeTop();
   const open = await screen.findByRole('button', {
     name: /Split .*2 paths: path levels/,
   });
@@ -1112,7 +1436,7 @@ it('copies a path into a third path through the routing tree (7.26)', async () =
     }),
   );
   expect(
-    await screen.findByRole('dialog', { name: 'Add or split here' }),
+    await screen.findByRole('dialog', { name: 'Add a block' }),
   ).toBeVisible();
   narrow = false;
 });
@@ -1128,10 +1452,11 @@ it('puts the first side back when the second side of a pan fails', async () => {
           : [],
       );
   fireEvent.click(
-    await screen.findByRole('button', {
-      name: /^dirt (?:pedal|lv2)(?: Off)?$/i,
-    }),
+    await within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).findByRole('button', { name: /^dirt(?: |$)/i }),
   );
+  await openRouting();
   const level = await screen.findByLabelText('Path 2 level');
   vi.mocked(rigAudioCommand).mockClear();
   vi.mocked(rigAudioCommand).mockImplementation(async (_, action) => {
@@ -1334,26 +1659,22 @@ it('opens the shared LV2 panel and keeps a live adjustment on the selected node 
     return live;
   });
   fireEvent.click(
-    await screen.findByRole('button', {
-      name: /^dirt (?:pedal|lv2)(?: Off)?$/i,
-    }),
+    await within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).findByRole('button', { name: /^dirt(?: |$)/i }),
   );
+  await openAllControls();
   const panel = await screen.findByRole('region', { name: 'Verb controls' });
-  const adjust = within(panel).getByRole('button', {
-    name: 'Adjust Wet level',
+  const adjust = within(panel).getByRole('slider', {
+    name: 'Wet level',
   });
-  expect(adjust).toHaveTextContent('2 dB');
-  expect(
-    within(panel).queryByRole('button', { name: 'Adjust Hidden' }),
-  ).toBeNull();
+  expect(adjust).toHaveAttribute('aria-valuenow', '2');
+  expect(within(panel).getByText('2 dB')).toBeVisible();
+  expect(within(panel).queryByRole('slider', { name: 'Hidden' })).toBeNull();
   expect(within(panel).queryByText('Catalog only')).toBeNull();
   expect(rigAudioCommand).not.toHaveBeenCalled();
 
-  fireEvent.click(adjust);
-  const dialog = screen.getByRole('dialog', { name: 'Wet level' });
-  fireEvent.click(
-    within(dialog).getByRole('button', { name: 'Increase Wet level' }),
-  );
+  fireEvent.keyDown(adjust, { key: 'ArrowRight' });
   await waitFor(() => expect(rigAudioCommand).toHaveBeenCalledTimes(1));
   expect(rigAudioCommand).toHaveBeenLastCalledWith(expect.anything(), {
     kind: 'control',
@@ -1364,8 +1685,8 @@ it('opens the shared LV2 panel and keeps a live adjustment on the selected node 
       value: 2.004,
     },
   });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-  await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  fireEvent.keyDown(adjust, { key: 'ArrowLeft' });
+  await waitFor(() => expect(rigAudioCommand).toHaveBeenCalledTimes(2));
   expect(rigAudioCommand).toHaveBeenLastCalledWith(expect.anything(), {
     kind: 'control',
     command: {
@@ -1410,8 +1731,8 @@ it('opens the shared LV2 panel and keeps a live adjustment on the selected node 
   );
   await waitFor(() =>
     expect(
-      within(panel).getByRole('button', { name: 'Adjust Wet level' }),
-    ).toHaveTextContent('1 dB'),
+      within(panel).getByRole('slider', { name: 'Wet level' }),
+    ).toHaveAttribute('aria-valuenow', '1'),
   );
   expect(rigAudioCommand).toHaveBeenLastCalledWith(expect.anything(), {
     kind: 'restore_plugin_defaults',
@@ -1426,11 +1747,17 @@ it('opens the shared LV2 panel and keeps a live adjustment on the selected node 
     )?.value,
   ).toBe(1);
 
-  fireEvent.click(screen.getByRole('button', { name: 'clean lv2' }));
+  closeTop();
+  fireEvent.click(
+    await within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).findByRole('button', { name: /^clean(?: |$)/i }),
+  );
+  await openAllControls();
   const other = await screen.findByRole('region', { name: 'Verb controls' });
   expect(
-    within(other).getByRole('button', { name: 'Adjust Wet level' }),
-  ).toHaveTextContent('1 dB');
+    within(other).getByRole('slider', { name: 'Wet level' }),
+  ).toHaveAttribute('aria-valuenow', '1');
   expect(within(other).getByRole('switch', { name: 'clean on' })).toBeChecked();
 });
 
@@ -1453,14 +1780,15 @@ it('shows live symbol controls when discovery is unavailable', async () => {
   );
   vi.mocked(installedLv2).mockRejectedValue(new Error('Catalog unavailable'));
   fireEvent.click(
-    await screen.findByRole('button', {
-      name: /^dirt (?:pedal|lv2)(?: Off)?$/i,
-    }),
+    await within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).findByRole('button', { name: /^dirt(?: |$)/i }),
   );
+  await openAllControls();
   const panel = await screen.findByRole('region', { name: 'dirt controls' });
   expect(
-    within(panel).getByRole('button', { name: 'Adjust Wet mix' }),
-  ).toHaveTextContent('0.625');
+    within(panel).getByRole('slider', { name: 'Wet mix' }),
+  ).toHaveAttribute('aria-valuenow', '0.625');
   expect(within(panel).queryByText(/factory defaults/)).toBeNull();
   expect(rigAudioCommand).not.toHaveBeenCalled();
 });
@@ -1476,14 +1804,13 @@ it('keeps live edits after saving an independent copy and reloads only on explic
     saved_revision: 'c'.repeat(64),
     error: null,
   };
-  const menu = await screen.findByRole('button', {
-    name: 'More preset actions',
-  });
-  await waitFor(() => expect(menu).toBeEnabled());
+  const bar = await screen.findByRole('toolbar', { name: 'Chain tools' });
+  const changes = await within(bar).findByRole('button', { name: 'Changes' });
   const open = async () => {
-    fireEvent.click(menu);
+    if (changes.getAttribute('aria-expanded') !== 'true')
+      fireEvent.click(changes);
     fireEvent.click(
-      await screen.findByRole('button', { name: /Discard live edits/ }),
+      await screen.findByRole('button', { name: 'Discard all changes…' }),
     );
     return screen.findByRole('dialog', { name: 'Discard live edits?' });
   };
@@ -1512,14 +1839,22 @@ it('keeps a delayed bypass reply on the original block after selecting another b
       }),
   );
 
-  fireEvent.click(await screen.findByRole('button', { name: 'dirt lv2' }));
+  fireEvent.click(
+    await within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).findByRole('button', { name: /^dirt(?: |$)/i }),
+  );
   fireEvent.click(await screen.findByRole('switch', { name: 'dirt on' }));
   await waitFor(() => expect(command).toHaveBeenCalledTimes(1));
   expect(command.mock.calls[0]?.[1]).toMatchObject({
     kind: 'control',
     command: { target: { kind: 'bypass', node: 'dirt' }, value: 1 },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'clean lv2' }));
+  fireEvent.click(
+    within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).getByRole('button', { name: /^clean(?: |$)/i }),
+  );
   expect(await screen.findByRole('switch', { name: 'clean on' })).toBeChecked();
 
   const control = state.control!;
@@ -1538,9 +1873,375 @@ it('keeps a delayed bypass reply on the original block after selecting another b
   vi.mocked(rigAudioState).mockResolvedValue(next);
   await act(async () => reply(next));
   expect(screen.getByRole('switch', { name: 'clean on' })).toBeChecked();
-  fireEvent.click(screen.getByRole('button', { name: /^dirt lv2(?: Off)?$/i }));
+  fireEvent.click(
+    within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).getByRole('button', { name: /^dirt(?: |$)/i }),
+  );
   expect(
     await screen.findByRole('switch', { name: 'dirt on' }),
   ).not.toBeChecked();
   expect(command).toHaveBeenCalledTimes(1);
+});
+
+it('on a wide screen shows the selected block as one box and opens every control in a sheet', async () => {
+  // A wide screen: the phone query does not match.
+  window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+  const control = (
+    node: string,
+    symbol: string,
+    value: number,
+  ): RigControl => ({
+    target: { kind: 'lv2', node, symbol },
+    label: symbol,
+    value,
+    display: String(value),
+    minimum: 0,
+    maximum: 4,
+    integer: false,
+    logarithmic: false,
+    toggle: false,
+  });
+  twoPaths(
+    [
+      {
+        index: 0,
+        symbol: 'wet_mix',
+        name: 'Wet level',
+        control: true,
+        input: true,
+        audio: false,
+        output: false,
+        integer: false,
+        toggled: false,
+        logarithmic: false,
+        latency: false,
+        minimum: 0,
+        maximum: 4,
+        default: 1,
+      },
+    ],
+    [control('clean', 'wet_mix', 1), control('dirt', 'wet_mix', 2)],
+  );
+  fireEvent.click(
+    await within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).findByRole('button', { name: /^dirt(?: |$)/i }),
+  );
+  const box = await screen.findByRole('region', { name: 'dirt controls' });
+  expect(within(box).getByText(/Block on/)).toBeVisible();
+  const all = within(box).getByRole('button', { name: /^All controls/ });
+  fireEvent.click(all);
+  const sheet = await screen.findByRole('dialog', { name: 'dirt' });
+  expect(within(sheet).getByRole('button', { name: 'Done' })).toBeVisible();
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'dirt' })).toBeNull(),
+  );
+});
+
+it('lists what changed since saved, undoes one line and hears the saved sound', async () => {
+  window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+  const wet = (node: string, value: number): RigControl => ({
+    target: { kind: 'lv2', node, symbol: 'wet_mix' },
+    label: 'wet_mix',
+    value,
+    display: `${value} dB`,
+    minimum: 0,
+    maximum: 4,
+    integer: false,
+    logarithmic: false,
+    toggle: false,
+  });
+  const { state } = twoPaths(
+    [
+      {
+        index: 0,
+        symbol: 'wet_mix',
+        name: 'Wet level',
+        control: true,
+        input: true,
+        audio: false,
+        output: false,
+        integer: false,
+        toggled: false,
+        logarithmic: false,
+        latency: false,
+        minimum: 0,
+        maximum: 4,
+        default: 1,
+      },
+    ],
+    [wet('clean', 1), { ...wet('dirt', 2), saved: 1 }],
+  );
+  state.control!.modified = true;
+  vi.mocked(rigAudioCommand).mockImplementation(async () => state);
+  const bar = await screen.findByRole('toolbar', { name: 'Chain tools' });
+  fireEvent.click(await within(bar).findByRole('button', { name: '1 change' }));
+  const list = await screen.findByRole('list', { name: 'Changes list' });
+  expect(list).toHaveTextContent(/dirt · Wet mix 1 dB → 2 dB/);
+  fireEvent.click(
+    within(list).getByRole('button', { name: /^Undo: dirt · Wet mix/ }),
+  );
+  await waitFor(() =>
+    expect(rigAudioCommand).toHaveBeenCalledWith(expect.anything(), {
+      kind: 'control',
+      command: expect.objectContaining({
+        target: { kind: 'lv2', node: 'dirt', symbol: 'wet_mix' },
+        value: 1,
+      }),
+    }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Discard all changes…' }));
+  const discard = await screen.findByRole('dialog', {
+    name: 'Discard live edits?',
+  });
+  expect(discard).toBeVisible();
+  fireEvent.click(
+    within(discard).getByRole('button', { name: 'Keep editing' }),
+  );
+  expect(rigAudioCommand).toHaveBeenCalledTimes(1);
+});
+
+it('leaves factory controls on their saved baseline and undoes both sides of a real path mix', async () => {
+  const { state, manifest } = twoPaths();
+  manifest.extensions['urn:oxidal:authoring'].origin = 'oxidal_example';
+  const phantom = {
+    ...state.control!.controls[0]!,
+    target: { kind: 'merge', node: 'scene-feed-0-0', port: 0 } as const,
+    value: Math.fround(0.7),
+    saved: 0.7,
+  };
+  const rig = state.control!;
+  rig.controls.push(phantom);
+
+  let readback = state;
+  vi.mocked(rigAudioCommand).mockImplementation(async (_state, action) => {
+    if (action.kind !== 'control') throw new Error('Unexpected rig command');
+    const controls = readback.control!.controls.map((control) => {
+      if (
+        JSON.stringify(control.target) !== JSON.stringify(action.command.target)
+      )
+        return control;
+      return {
+        ...control,
+        value: Math.fround(action.command.value),
+        saved: action.command.value === 1 ? undefined : 1,
+      };
+    });
+    readback = {
+      ...readback,
+      revision: readback.revision + 1,
+      control: { ...rig, revision: readback.control!.revision + 1, controls },
+    };
+    return readback;
+  });
+
+  const bar = await screen.findByRole('toolbar', { name: 'Chain tools' });
+  expect(within(bar).queryByRole('button', { name: /changes?$/ })).toBeNull();
+  fireEvent.click(
+    await within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).findByRole('button', { name: /^dirt(?: |$)/i }),
+  );
+  await openRouting();
+  const level = await screen.findByRole('slider', { name: 'Path 2 level' });
+  fireEvent.change(level, { target: { value: '0.8' } });
+  fireEvent.keyUp(level);
+  await waitFor(() => expect(rigAudioCommand).toHaveBeenCalledTimes(2));
+  closeTop();
+
+  fireEvent.click(await within(bar).findByRole('button', { name: '1 change' }));
+  const changes = await screen.findByRole('list', { name: 'Changes list' });
+  expect(within(changes).getAllByRole('listitem')).toHaveLength(1);
+  const undo = within(changes).getByRole('button', {
+    name: /^Undo: Path 2 mix/,
+  });
+  expect(undo).toHaveAccessibleName(/100%.*80%/);
+  fireEvent.click(undo);
+  await waitFor(() => expect(rigAudioCommand).toHaveBeenCalledTimes(4));
+  expect(
+    vi
+      .mocked(rigAudioCommand)
+      .mock.calls.slice(2)
+      .map(([, action]) => action),
+  ).toEqual(
+    ['left', 'right'].map((side) => ({
+      kind: 'control',
+      command: expect.objectContaining({
+        target: { kind: 'merge', node: `merge-${side}`, port: 1 },
+        value: 1,
+      }),
+    })),
+  );
+  await waitFor(() =>
+    expect(within(bar).queryByRole('button', { name: '1 change' })).toBeNull(),
+  );
+  expect(playScenes).not.toHaveBeenCalled();
+});
+
+it('switches to the saved sound and back to the edits', async () => {
+  window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+  const wet = (node: string, value: number): RigControl => ({
+    target: { kind: 'lv2', node, symbol: 'wet_mix' },
+    label: 'wet_mix',
+    value,
+    display: `${value} dB`,
+    minimum: 0,
+    maximum: 4,
+    integer: false,
+    logarithmic: false,
+    toggle: false,
+  });
+  const { state } = twoPaths(
+    [
+      {
+        index: 0,
+        symbol: 'wet_mix',
+        name: 'Wet level',
+        control: true,
+        input: true,
+        audio: false,
+        output: false,
+        integer: false,
+        toggled: false,
+        logarithmic: false,
+        latency: false,
+        minimum: 0,
+        maximum: 4,
+        default: 1,
+      },
+    ],
+    [wet('clean', 1), { ...wet('dirt', 2), saved: 1 }],
+  );
+  state.control!.modified = true;
+  let live = state;
+  vi.mocked(rigAudioCommand).mockImplementation(async (_state, action) => {
+    if (action.kind === 'control') {
+      const control = live.control!;
+      live = {
+        ...live,
+        control: {
+          ...control,
+          revision: control.revision + 1,
+          controls: control.controls.map((c) =>
+            JSON.stringify(c.target) === JSON.stringify(action.command.target)
+              ? {
+                  ...c,
+                  value: action.command.value,
+                  display: `${action.command.value} dB`,
+                  // The device reports the saved value only while it differs.
+                  saved:
+                    action.command.value === 1 ? undefined : (c.saved ?? 1),
+                }
+              : c,
+          ),
+        },
+      };
+    }
+    return live;
+  });
+  const bar = await screen.findByRole('toolbar', { name: 'Chain tools' });
+  fireEvent.click(await within(bar).findByRole('radio', { name: 'Saved' }));
+  await waitFor(() =>
+    expect(rigAudioCommand).toHaveBeenLastCalledWith(expect.anything(), {
+      kind: 'control',
+      command: expect.objectContaining({
+        target: { kind: 'lv2', node: 'dirt', symbol: 'wet_mix' },
+        value: 1,
+      }),
+    }),
+  );
+  expect(await screen.findByText(/hearing the saved sound/)).toBeVisible();
+  fireEvent.click(within(bar).getByRole('radio', { name: 'Edited' }));
+  await waitFor(() =>
+    expect(rigAudioCommand).toHaveBeenLastCalledWith(expect.anything(), {
+      kind: 'control',
+      command: expect.objectContaining({
+        target: { kind: 'lv2', node: 'dirt', symbol: 'wet_mix' },
+        value: 2,
+      }),
+    }),
+  );
+});
+
+it('lists nothing when the device reports no saved values that differ', async () => {
+  const { state } = twoPaths(
+    [
+      {
+        index: 0,
+        symbol: 'wet_mix',
+        name: 'Wet level',
+        control: true,
+        input: true,
+        audio: false,
+        output: false,
+        integer: false,
+        toggled: false,
+        logarithmic: false,
+        latency: false,
+        minimum: 0,
+        maximum: 4,
+        default: 1,
+      },
+    ],
+    [
+      {
+        target: { kind: 'lv2', node: 'dirt', symbol: 'wet_mix' },
+        label: 'wet_mix',
+        value: 2,
+        display: '2 dB',
+        minimum: 0,
+        maximum: 4,
+        integer: false,
+        logarithmic: false,
+        toggle: false,
+      },
+    ],
+  );
+  state.control!.modified = true;
+  state.control!.scenes = {
+    fade_ms: 15,
+    branches: [],
+    scenes: [
+      {
+        id: 'lead',
+        name: 'Lead',
+        gains: [],
+        controls: [{ node: 'dirt', symbol: 'wet_mix', value: 2 }],
+      },
+    ],
+  };
+  state.control!.scene = 'lead';
+  expect(
+    await screen.findByRole('button', { name: 'Scene 1: Lead' }),
+  ).toBeVisible();
+  expect(screen.queryByRole('button', { name: /^\d+ changes?$/ })).toBeNull();
 });

@@ -23,7 +23,7 @@ import {
 } from '../../rigChain';
 import { controlGroup } from '../../rigControls';
 import { rigNodeLabel } from '../../rigDraft';
-import { sceneSplitIndex } from '../../rigRoute';
+import { sceneMixRoute, sceneSplitIndex } from '../../rigRoute';
 import type { SceneBypass } from '../../sceneBypass';
 import {
   branchEffects,
@@ -47,9 +47,7 @@ export const key = (c: RigControl) => JSON.stringify(c.target);
 /** A tile id unique across scene lanes: the branch node, then its block. */
 export const laneBlockId = (node: string, block: string) => `${node}::${block}`;
 /** The node part of an end-of-lane + tile. */
-export const END = 'end';
-/** A lane slot at the end of one path of a split: target `split:index`. */
-export const PATH = 'path';
+const END = 'end';
 
 export type SceneGain = { node: string; port: number; value: number };
 
@@ -135,6 +133,8 @@ export type MixedRigViewInput = {
   gears: Record<string, Record<string, string>>;
   narrow: boolean;
   switching: boolean;
+  /** An edit's new version is starting: the chain stays drawn meanwhile. */
+  applying?: boolean;
 };
 
 export function mixedRigViewModel({
@@ -153,6 +153,7 @@ export function mixedRigViewModel({
   sceneUpdates,
   gears,
   switching,
+  applying = false,
 }: MixedRigViewInput) {
   const running = state.phase === 'running';
   const nodes =
@@ -199,6 +200,7 @@ export function mixedRigViewModel({
   });
   const currentSave =
     !state.save?.copy_id &&
+    !state.save?.working &&
     state.save?.source_session === state.control?.session
       ? state.save
       : null;
@@ -264,6 +266,16 @@ export function mixedRigViewModel({
       row.status.tools?.alignment.state === 'listening',
   );
   const disabled = unavailable || !!measuring || !matching;
+  // What holds the block's controls: everything above except a command in
+  // flight, which only delays the next value (no flicker while dragging).
+  const controlsHeld =
+    !connected ||
+    eqBusy ||
+    !running ||
+    !!readError ||
+    modelPending ||
+    !!measuring ||
+    !matching;
   const nativeModels = state.control?.slots?.find(
     (s) => s.node === selected?.id,
   );
@@ -277,7 +289,7 @@ export function mixedRigViewModel({
       ? nativeSelection.target
       : 'global';
   /** The TONE3000 tone behind the selected block of a TONE3000 node, when known. */
-  const selectedToneId = (() => {
+  const selectedCapture = (() => {
     if (selected?.kind !== 'tone3000') return null;
     const layout = state.control?.authoring?.find((a) => a.node === selected.id)
       ?.status.layout;
@@ -290,8 +302,9 @@ export function mixedRigViewModel({
       (nativeTarget === 'global' && blocks.length === 1
         ? blocks[0]
         : undefined);
-    return block?.tone_id ?? null;
+    return block;
   })();
+  const selectedToneId = selectedCapture?.tone_id ?? null;
   const eqBlock = wholeNative
     ? eqBlocks.find((e) => e.block_id === nativeTarget)
     : eqBlocks[0];
@@ -510,10 +523,16 @@ export function mixedRigViewModel({
   const nativeTiles = (n: (typeof nodes)[number]): RigBlockVM[] => {
     const layout = state.control?.authoring?.find((a) => a.node === n.id)
       ?.status.layout;
+    // A stereo chain keeps each block's lane, so it draws as two lanes.
+    const laneOf = new Map<object, 'left' | 'right'>();
     const blocks = [
       ...(layout?.left ?? []),
       ...(layout?.stereo ? (layout.right ?? []) : []),
     ];
+    if (layout?.stereo) {
+      for (const b of layout.left ?? []) laneOf.set(b, 'left');
+      for (const b of layout.right ?? []) laneOf.set(b, 'right');
+    }
     const instance = n.instance ?? '';
     return blocks
       .filter(
@@ -526,6 +545,7 @@ export function mixedRigViewModel({
       .map((block) => {
         if (block.insert)
           return {
+            stereoLane: laneOf.get(block),
             id: laneBlockId(n.id, block.id),
             label: 'Empty slot',
             kind: blockKind('', ''),
@@ -547,6 +567,7 @@ export function mixedRigViewModel({
           ?.assignments.some((assignment) => assignment.target === block.id);
         const gear = assigned ? '' : (gears[instance]?.[block.id] ?? '');
         return {
+          stereoLane: laneOf.get(block),
           // Lanes reuse block ids; the lane prefix keeps selection to one tile.
           id: laneBlockId(n.id, block.id),
           label: name,
@@ -644,9 +665,12 @@ export function mixedRigViewModel({
       }),
   }));
   // The rig canvas draws the whole routing tree, scene lanes included.
-  const fullRoute = matching?.manifest.oxidal
-    ? chainRoute(matching.manifest.oxidal.graph)
-    : null;
+  const mixRoute = matching && sceneMixRoute(matching.manifest);
+  const fullRoute =
+    mixRoute ??
+    (matching?.manifest.oxidal
+      ? chainRoute(matching.manifest.oxidal.graph)
+      : null);
   const sceneAt = fullRoute ? sceneSplitIndex(fullRoute, sceneBranchIds) : -1;
   const sceneStep = fullRoute?.[sceneAt];
   const sceneCanvas: SceneLanes | null =
@@ -672,7 +696,8 @@ export function mixedRigViewModel({
           })(),
         }
       : null;
-  const editable = !!fullRoute && (!sceneBranchIds.length || sceneAt >= 0);
+  const editable =
+    !mixRoute && !!fullRoute && (!sceneBranchIds.length || sceneAt >= 0);
   /** What the one chain renderer draws: the route, or for any other shape the
    * graph folded into paths for drawing only. */
   const canvasRoute: IdStep[] | null = matching?.manifest.oxidal
@@ -684,9 +709,23 @@ export function mixedRigViewModel({
   const canvasIds = stepIds(canvasRoute ?? []).filter(
     (id) =>
       editable ||
+      !!mixRoute ||
       nodes.find((n) => n.id === id)?.kind !== 'tone3000' ||
       nativeTiles(nodes.find((n) => n.id === id)!).length > 0,
   );
+  /** Every block of the chain in route order, whatever its shape: Perform's
+   * scene cards list them with their on/off state (C2). */
+  const chainBlocks: RigBlockVM[] = (
+    canvasRoute ? stepIds(canvasRoute) : nodes.map((n) => n.id)
+  ).flatMap((id) => {
+    const node = nodes.find((n) => n.id === id);
+    if (!node || /-(mono|stereo)$/.test(id)) return [];
+    // A TONE3000 block lists its models as the chain map draws them, with
+    // their own kind (amp, cab, pedal); unknown models fall back to the block.
+    const tiles =
+      node.kind === 'tone3000' ? nativeTiles(node).filter((t) => !t.empty) : [];
+    return tiles.length ? tiles : [describeNode(node).block];
+  });
   const lanedNodes = new Set([
     ...canvasIds,
     // Mono adapters belong to their effect's tile, never a tile of their own.
@@ -786,7 +825,10 @@ export function mixedRigViewModel({
         return hold ? { ...b, on: hold.value === hold.maximum } : b;
       }),
   }));
-  const performSwitching = switching || state.phase === 'starting';
+  // Starting another preset covers the Rig; starting an edit's new version
+  // keeps the chain in view while the bar says the change is being applied.
+  const performSwitching =
+    switching || (state.phase === 'starting' && !applying);
   return {
     state,
     running,
@@ -803,12 +845,14 @@ export function mixedRigViewModel({
     unavailable,
     measuring,
     disabled,
+    controlsHeld,
     nativeModels,
     slots,
     wholeNative,
     eqBlocks,
     nativeTarget,
     selectedToneId,
+    selectedCapture,
     eqBlock,
     selectedModel,
     visibleControls,
@@ -840,6 +884,7 @@ export function mixedRigViewModel({
     inLane,
     selectedBranch,
     editable,
+    sceneMixRouting: !!mixRoute,
     place,
     laneTarget,
     selectedLaneTile,
@@ -852,6 +897,7 @@ export function mixedRigViewModel({
     holdOf,
     nativeSwitch,
     stageLanes,
+    chainBlocks,
     performSwitching,
   };
 }

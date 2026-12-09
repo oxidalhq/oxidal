@@ -1,7 +1,23 @@
-import { ArrowsClockwise, CaretLeft, CaretRight } from '@phosphor-icons/react';
-import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  ArrowsClockwise,
+  ArrowsSplit,
+  CaretLeft,
+  CaretRight,
+  Info,
+  Stack,
+} from '@phosphor-icons/react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Button } from '@oxidal/design-system/components/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@oxidal/design-system/components/select';
 import { Loading } from '@oxidal/design-system/components/states';
 import {
   Tabs,
@@ -10,20 +26,40 @@ import {
   TabsTrigger,
 } from '@oxidal/design-system/components/tabs';
 import { Caption, Title } from '@oxidal/design-system/components/text';
+import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
+import { useRemembered } from '@oxidal/design-system/lib/use-remembered';
+import { BarSlotContext } from '@oxidal/design-system/patterns/dock-context';
+import { PresetGearFilter } from '@oxidal/design-system/patterns/preset-gear-filter';
+import { ArtworkMosaic } from '@oxidal/design-system/widgets/artwork-mosaic';
 import {
+  MidiPrograms,
+  MidiProgramToggle,
   PresetNameButton,
   PresetSteps,
 } from '@oxidal/design-system/widgets/preset-steps';
 
 import { AdjustmentDialog } from './AdjustmentDialog';
+import { type AssetArtwork, setOrder } from './api';
 import { CueLinkedMix } from './components/media/SongLinkControls';
 import type { FactoryRecipe } from './factoryRecipes';
 import { LibrarySearch } from './features/library/LibrarySearch';
-import { builtName } from './features/library/oxidal/oxidalSounds.model';
+import {
+  builtName,
+  complexityLabel,
+  engineLabel,
+  sceneGuide,
+} from './features/library/oxidal/oxidalSounds.model';
 import {
   saveReadySound,
   unsavedReadySounds,
 } from './features/library/oxidal/readySounds';
+import {
+  artworkPresetKey,
+  cachedPresetPictures,
+  matchesArtworkSource,
+  presetGearOptions,
+  usePresetArtwork,
+} from './features/library/usePresetArtwork';
 import type { AudioPhase } from './generated/contract';
 import { friendlyError } from './lib/friendlyError';
 import { useSessionState } from './lib/sessionState';
@@ -77,14 +113,62 @@ export function RigPresetSelector({
   disabled: boolean;
   onSelect: (choice: Choice) => void;
 }) {
+  // In the floating capsule the heading is compact: name and ‹ › at the
+  // capsule's height; the rest of the picker goes in the opened capsule.
+  const slots = useContext(BarSlotContext);
+  const phone = useVerticalRig();
+  const inCapsule = heading && !!slots?.capsule;
   const [bank, setBank] = useState<number | null>(null);
   const [items, setItems] = useState<Choice[]>([]);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const nativeChoices = useMemo(
+    () => items.filter((item) => item.kind === 'tone3000'),
+    [items],
+  );
+  const artwork = usePresetArtwork(nativeChoices, open && !pads);
+  const [showPrograms, setShowPrograms] = useRemembered(
+    'oxidal.show-preset-pc',
+    false,
+  );
+  const [programs, setPrograms] = useState<Map<string, number[]>>();
+  useEffect(() => {
+    if (!open || !showPrograms) return;
+    let active = true;
+    void setOrder().then(
+      (order) => {
+        const byPreset = new Map<string, number[]>();
+        order.entries.forEach(({ entry }, index) => {
+          const { kind, id } = entry.preset;
+          const idKey =
+            kind === 'rig'
+              ? 'scenes:' + id
+              : (kind === 'owned' ? 'copy:' : 'original:') + id;
+          const positions = byPreset.get(idKey) ?? [];
+          positions.push(index);
+          byPreset.set(idKey, positions);
+        });
+        if (active) setPrograms(byPreset);
+      },
+      () => {
+        if (active) setPrograms(undefined);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [open, showPrograms, playing.refresh]);
   const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('');
+  const [gear, setGear] = useState('');
+  const [presetType, setPresetType] = useState('all');
   const [preview, setPreview] = useState<Choice | null>(null);
+  const [recipePreview, setRecipePreview] = useState<FactoryRecipe | null>(
+    null,
+  );
+  const searchInput = useRef<HTMLInputElement>(null);
   /** Oxidal sounds ready on this unit but not saved yet: saved when chosen. */
   const [unsaved, setUnsaved] = useState<FactoryRecipe[]>([]);
   const [saving, setSaving] = useState<string | null>(null);
@@ -178,6 +262,7 @@ export function RigPresetSelector({
     try {
       const revision = await saveReadySound(recipe);
       setOpen(false);
+      setRecipePreview(null);
       onSelect({
         kind: 'scenes',
         revision,
@@ -343,30 +428,71 @@ export function RigPresetSelector({
     item ? setList.findIndex((p) => key(p) === key(item)) + 1 : 0;
   const playingNumber = number(current);
   const found = query.trim().toLowerCase();
-  const foundItems = items.filter((item) =>
-    detailsMatch(item.name, item.details, found),
-  );
   const shownSource: Source =
     source ??
     (current?.inSetList
       ? 'setlist'
       : (current?.origin ?? (setList.length ? 'setlist' : 'mine')));
-  const unsavedShown = found
-    ? unsaved.filter((r) =>
-        `${r.name} ${r.description}`.toLowerCase().includes(found),
-      )
-    : shownSource === 'oxidal_example'
-      ? unsaved
+  const sourcesOf = (item: Choice) =>
+    item.kind === 'tone3000' ? (artwork[artworkPresetKey(item)] ?? []) : [];
+  const filterGear =
+    presetType === 'tone3000' ||
+    (presetType === 'all' && (shownSource === 'tone3000' || !!found));
+  const gearOptions = filterGear
+    ? presetGearOptions(nativeChoices.map(sourcesOf))
+    : [];
+  const activeGear = gearOptions.some(({ value }) => value === gear)
+    ? gear
+    : '';
+  const categories = [
+    ...new Set([
+      ...items.flatMap((item) => item.details?.categories ?? []),
+      ...items.flatMap((item) => item.details?.metadata?.genres ?? []),
+      ...unsaved.flatMap((recipe) => recipe.categories),
+      ...unsaved.flatMap((recipe) => recipe.genres),
+    ]),
+  ].sort((a, b) => a.localeCompare(b));
+  const filteredItems = items.filter(
+    (item) =>
+      (detailsMatch(item.name, item.details, found) ||
+        matchesArtworkSource(sourcesOf(item), found) ||
+        (item.details?.metadata?.genres ?? []).some((genre) =>
+          genre.toLowerCase().includes(found),
+        )) &&
+      (!category ||
+        [
+          ...(item.details?.categories ?? []),
+          ...(item.details?.metadata?.genres ?? []),
+        ].includes(category)) &&
+      (presetType === 'all' || item.kind === presetType) &&
+      (!activeGear || sourcesOf(item).some((item) => item.gear === activeGear)),
+  );
+  const unsavedShown =
+    (found || shownSource === 'oxidal_example') &&
+    presetType !== 'tone3000' &&
+    !activeGear
+      ? unsaved.filter(
+          (r) =>
+            `${r.name} ${r.description} ${r.categories.join(' ')} ${r.genres.join(' ')}`
+              .toLowerCase()
+              .includes(found) &&
+            (!category ||
+              r.categories.includes(category) ||
+              r.genres.some((genre) => genre === category)),
+        )
       : [];
   const shown = found
-    ? foundItems
+    ? filteredItems
     : shownSource === 'setlist'
-      ? setList
-      : items.filter((item) => inSource(item, shownSource));
+      ? filteredItems.filter((item) => item.inSetList)
+      : filteredItems.filter((item) => inSource(item, shownSource));
   // Step in set-list order for members, or within the playing preset's source.
-  const neighbours = current?.inSetList
-    ? setList
-    : items.filter((item) => item.origin === (current?.origin ?? 'mine'));
+  // A playing preset the list does not know (a draft, or one still being
+  // saved) steps through the set list rather than jumping into Mine.
+  const neighbours =
+    current?.inSetList || (!current && setList.length)
+      ? setList
+      : items.filter((item) => item.origin === (current?.origin ?? 'mine'));
   const cursor = neighbours.findIndex((item) => key(item) === selected);
   const previous = cursor > 0 ? neighbours[cursor - 1] : undefined;
   const next = neighbours[cursor + 1];
@@ -395,9 +521,11 @@ export function RigPresetSelector({
             : undefined
       }
       className={
-        heading
-          ? 'inline-flex min-h-touch max-w-full items-center gap-2'
-          : 'inline-flex min-h-touch min-w-0 items-center gap-2 border-b border-foreground text-left focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50 min-[760px]:border-0 [&_svg]:size-5'
+        inCapsule
+          ? 'inline-flex min-h-control-xs max-w-[20rem] min-w-0 items-center gap-1.5 rounded-lg px-1.5 font-serif text-lg font-semibold hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50 max-md:text-base [@media(pointer:coarse)]:min-h-touch'
+          : heading
+            ? 'inline-flex min-h-control max-w-full items-center gap-2 [@media(pointer:coarse)]:min-h-touch'
+            : 'inline-flex min-h-control min-w-0 items-center gap-2 border-b border-foreground text-left focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50 min-[760px]:border-0 [&_svg]:size-5 [@media(pointer:coarse)]:min-h-touch'
       }
       disabled={disabled || preparing || (loading && !items.length)}
       onOpen={() => {
@@ -406,7 +534,17 @@ export function RigPresetSelector({
       }}
     >
       {heading ? (
-        <span className="truncate">{name}</span>
+        <span className="truncate">
+          {/* A phone's capsule keeps the room for the sound's own name. */}
+          {inCapsule && name.startsWith('Oxidal · ') ? (
+            <>
+              <span className="max-sm:hidden">Oxidal · </span>
+              {name.slice('Oxidal · '.length)}
+            </>
+          ) : (
+            name
+          )}
+        </span>
       ) : (
         <>
           {playingNumber > 0 && (
@@ -451,6 +589,315 @@ export function RigPresetSelector({
       )}
     </PresetNameButton>
   );
+  // The picker and the details open the same way from the capsule and the page.
+  const dialogs = (
+    <>
+      {preview && (
+        <PresetDetailsDialog
+          entry={entryOf(preview)}
+          onCancel={() => setPreview(null)}
+        >
+          {current && key(preview) === key(current) && (
+            <PresetManagement
+              entry={entryOf(current)}
+              disabled={disabled}
+              label="Manage preset"
+              onChanged={() => setRefresh((v) => v + 1)}
+            />
+          )}
+        </PresetDetailsDialog>
+      )}
+      {recipePreview && (
+        <RecipeDetailsDialog
+          recipe={recipePreview}
+          disabled={disabled || !!saving}
+          saving={saving === recipePreview.id}
+          onCancel={() => setRecipePreview(null)}
+          onPlay={() => void saveAndChoose(recipePreview)}
+        />
+      )}
+      {open && !preview && !recipePreview && (
+        <AdjustmentDialog
+          title="Choose a preset"
+          // Room for each preset's picture, name and contents on a laptop.
+          className="sm:max-w-2xl"
+          onCancel={() => setOpen(false)}
+          initialFocus={() => searchInput.current}
+        >
+          <LibrarySearch
+            label="Find a preset"
+            clearLabel="Clear preset search"
+            placeholder="Find a preset or sound…"
+            value={query}
+            onChange={setQuery}
+            inputRef={searchInput}
+          />
+
+          <div className="flex flex-wrap gap-2">
+            <Select value={presetType} onValueChange={setPresetType}>
+              <SelectTrigger
+                aria-label="Preset type"
+                size="sm"
+                className="w-auto"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All types</SelectItem>
+                <SelectItem value="scenes">Oxidal rigs</SelectItem>
+                <SelectItem value="tone3000">TONE3000 chains</SelectItem>
+              </SelectContent>
+            </Select>
+            {categories.length > 0 && (
+              <Select
+                value={category || '__all__'}
+                onValueChange={(value) =>
+                  setCategory(value === '__all__' ? '' : value)
+                }
+              >
+                <SelectTrigger
+                  aria-label="Category or genre"
+                  size="sm"
+                  className="w-auto"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__">
+                    All categories and genres
+                  </SelectItem>
+                  {categories.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {value}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            <PresetGearFilter
+              options={gearOptions}
+              value={activeGear}
+              onChange={setGear}
+            />
+          </div>
+
+          <MidiProgramToggle shown={showPrograms} onChange={setShowPrograms} />
+          <Tabs
+            value={shownSource}
+            onValueChange={(id) => setSource(id as Source)}
+          >
+            {!found && (
+              <TabsList aria-label="Preset source">
+                {SOURCES.map(([origin, label]) => (
+                  <TabsTrigger key={origin} value={origin}>
+                    {label}{' '}
+                    <span className="font-mono text-xs tabular-nums">
+                      {items.filter((item) => inSource(item, origin)).length +
+                        (origin === 'oxidal_example' ? unsaved.length : 0)}
+                    </span>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            )}
+            <TabsContent
+              value={shownSource}
+              {...(found
+                ? {
+                    role: 'region',
+                    'aria-label': 'Matching presets',
+                    'aria-labelledby': undefined,
+                  }
+                : {})}
+            >
+              {/* One height for every tab, so switching tabs never resizes the
+                  chooser; the list scrolls inside it. */}
+              <div className="h-[min(28rem,55dvh)] overflow-y-auto overscroll-contain">
+                <ul
+                  className="grid min-w-0 list-none border-t border-border p-0"
+                  aria-label={
+                    found
+                      ? 'Matching presets'
+                      : (SOURCES.find(([o]) => o === shownSource)?.[1] ?? '')
+                  }
+                >
+                  {shown.map((p) => {
+                    const currentRow = key(p) === selected;
+                    const playingRow = sounding && currentRow;
+                    const n = number(p);
+                    return (
+                      <li
+                        key={key(p)}
+                        className="flex min-w-0 items-center gap-2 border-b border-border"
+                      >
+                        <span
+                          className="min-w-[2ch] shrink-0 text-center font-mono text-sm tabular-nums"
+                          aria-hidden="true"
+                        >
+                          {n || ''}
+                        </span>
+                        <PresetThumb choice={p} artwork={sourcesOf(p)} />
+                        <Button
+                          variant={playingRow ? 'default' : 'ghost'}
+                          className="grid h-auto min-w-0 flex-1 grid-cols-[minmax(0,1fr)] justify-stretch justify-items-start gap-1 p-2 text-left whitespace-normal [&>span:first-child]:w-full [&>span:first-child]:break-words"
+                          data-preset={key(p)}
+                          aria-pressed={playingRow}
+                          disabled={disabled || loading}
+                          ref={(element) => {
+                            if (currentRow && element && !revealed.current) {
+                              revealed.current = true;
+                              element.scrollIntoView({ block: 'center' });
+                            }
+                          }}
+                          onClick={() => {
+                            setOpen(false);
+                            if (!playingRow) choose(p);
+                          }}
+                        >
+                          <span>{p.name}</span>
+                          {showPrograms && (
+                            <MidiPrograms
+                              positions={programs?.get(key(p)) ?? []}
+                            />
+                          )}
+                          <span
+                            className={
+                              playingRow
+                                ? 'text-xs font-medium'
+                                : 'text-xs text-muted-foreground'
+                            }
+                          >
+                            {playingRow ? 'Playing · ' : ''}
+                            {choiceSummary(p)}
+                            {found && ` · ${choiceSource(p)}`}
+                          </span>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="shrink-0"
+                          aria-label={`Details: ${p.name}`}
+                          title="Details"
+                          onClick={() => setPreview(p)}
+                        >
+                          <Info aria-hidden="true" />
+                        </Button>
+                      </li>
+                    );
+                  })}
+                  {unsavedShown.map((recipe) => (
+                    <li
+                      key={`unsaved:${recipe.id}`}
+                      className="flex min-w-0 items-center gap-2 border-b border-border"
+                    >
+                      <span
+                        className="min-w-[2ch] shrink-0 text-center font-mono text-sm tabular-nums"
+                        aria-hidden="true"
+                      />
+                      <PresetThumb recipe={recipe} />
+                      <Button
+                        variant="ghost"
+                        className="grid h-auto min-w-0 flex-1 grid-cols-[minmax(0,1fr)] justify-stretch justify-items-start gap-1 p-2 text-left whitespace-normal [&>span:first-child]:w-full [&>span:first-child]:break-words"
+                        data-preset={`unsaved:${recipe.id}`}
+                        disabled={disabled || loading || !!saving}
+                        onClick={() => void saveAndChoose(recipe)}
+                      >
+                        <span>{builtName(recipe)}</span>
+                        <span className="text-xs text-wrap text-muted-foreground">
+                          {saving === recipe.id
+                            ? 'Saving…'
+                            : `${recipe.scenes.length} scenes · saved when chosen`}
+                          {found && ' · Oxidal sounds'}
+                        </span>
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="shrink-0"
+                        aria-label={`Details: ${builtName(recipe)}`}
+                        title="Details"
+                        onClick={() => setRecipePreview(recipe)}
+                      >
+                        <Info aria-hidden="true" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </TabsContent>
+          </Tabs>
+          {saveError && <p role="alert">{saveError}</p>}
+          {!loading && !shown.length && !unsavedShown.length && (
+            <p role="status">
+              {found ? 'No presets match.' : 'Nothing here yet.'}
+            </p>
+          )}
+          <Caption>
+            Editing starts an unsaved Oxidal preset. Save to keep your changes.
+          </Caption>
+        </AdjustmentDialog>
+      )}
+    </>
+  );
+  if (inCapsule)
+    return (
+      <div className="flex min-w-0 items-center" aria-label="Preset navigation">
+        {/* The page's heading is the playing preset, as before the capsule. */}
+        <h2 className="sr-only">{name}</h2>
+        {/* As C2 draws it: ‹ name ⌄ ›. Unsaved edits show on the chain bar
+            (its change count and Edited/Saved); a screen reader still hears it. */}
+        <PresetSteps
+          size="xs"
+          only="previous"
+          previous={previous?.name}
+          next={next?.name}
+          disabled={disabled || loading || preparing}
+          onStep={(direction) => choose(direction < 0 ? previous : next)}
+        />
+        {nameButton}
+        {playing.modified && <span className="sr-only">Edited</span>}
+        <PresetSteps
+          size="xs"
+          only="next"
+          previous={previous?.name}
+          next={next?.name}
+          disabled={disabled || loading || preparing}
+          onStep={(direction) => choose(direction < 0 ? previous : next)}
+        />
+        {error &&
+          (() => {
+            const retry = (
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Retry presets"
+                title={error}
+                onClick={() => {
+                  setLoading(true);
+                  setRefresh((v) => v + 1);
+                }}
+              >
+                <ArrowsClockwise aria-hidden="true" />
+              </Button>
+            );
+            // A phone's capsule keeps the room for the name: Retry waits in
+            // the opened capsule's tray.
+            return phone && slots?.extras
+              ? createPortal(retry, slots.extras)
+              : retry;
+          })()}
+        {backingPreset &&
+          slots?.extras &&
+          createPortal(
+            <CueLinkedMix
+              preset={backingPreset}
+              scope="rig"
+              disabled={disabled}
+            />,
+            slots.extras,
+          )}
+        {dialogs}
+      </div>
+    );
   return (
     <div
       className={
@@ -498,166 +945,97 @@ export function RigPresetSelector({
           </Button>
         </div>
       )}
-      {preview && (
-        <PresetDetailsDialog
-          entry={entryOf(preview)}
-          onCancel={() => setPreview(null)}
-        >
-          {current && key(preview) === key(current) && (
-            <PresetManagement
-              entry={entryOf(current)}
-              disabled={disabled}
-              label="Manage preset"
-              onChanged={() => setRefresh((v) => v + 1)}
-            />
-          )}
-        </PresetDetailsDialog>
-      )}
-      {open && !preview && (
-        <AdjustmentDialog
-          title="Choose a preset"
-          onCancel={() => setOpen(false)}
-        >
-          <LibrarySearch
-            label="Find a preset"
-            clearLabel="Clear preset search"
-            placeholder="Find a preset or sound…"
-            value={query}
-            onChange={setQuery}
-          />
-
-          <Tabs
-            value={shownSource}
-            onValueChange={(id) => setSource(id as Source)}
-          >
-            {!found && (
-              <TabsList aria-label="Preset source">
-                {SOURCES.map(([origin, label]) => (
-                  <TabsTrigger key={origin} value={origin}>
-                    {label}{' '}
-                    <span className="font-mono text-xs tabular-nums">
-                      {items.filter((item) => inSource(item, origin)).length +
-                        (origin === 'oxidal_example' ? unsaved.length : 0)}
-                    </span>
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            )}
-            <TabsContent
-              value={shownSource}
-              {...(found
-                ? {
-                    role: 'region',
-                    'aria-label': 'Matching presets',
-                    'aria-labelledby': undefined,
-                  }
-                : {})}
-            >
-              <ul
-                className="grid min-w-0 list-none border-t border-border p-0"
-                aria-label={
-                  found
-                    ? 'Matching presets'
-                    : (SOURCES.find(([o]) => o === shownSource)?.[1] ?? '')
-                }
-              >
-                {shown.map((p) => {
-                  const currentRow = key(p) === selected;
-                  const playingRow = sounding && currentRow;
-                  const n = number(p);
-                  return (
-                    <li
-                      key={key(p)}
-                      className="flex min-w-0 items-center gap-2 border-b border-border"
-                    >
-                      <span
-                        className="min-w-[2ch] shrink-0 text-center font-mono text-sm tabular-nums"
-                        aria-hidden="true"
-                      >
-                        {n || ''}
-                      </span>
-                      <Button
-                        variant={playingRow ? 'default' : 'ghost'}
-                        className="grid h-auto min-w-0 flex-1 grid-cols-[minmax(0,1fr)] justify-stretch justify-items-start gap-1 p-2 text-left whitespace-normal [&>span:first-child]:w-full [&>span:first-child]:break-words"
-                        data-preset={key(p)}
-                        aria-pressed={playingRow}
-                        disabled={disabled || loading}
-                        ref={(element) => {
-                          if (currentRow && element && !revealed.current) {
-                            revealed.current = true;
-                            element.scrollIntoView({ block: 'center' });
-                          }
-                        }}
-                        onClick={() => {
-                          setOpen(false);
-                          if (!playingRow) choose(p);
-                        }}
-                      >
-                        <span>{p.name}</span>
-                        <span
-                          className={
-                            playingRow
-                              ? 'text-xs font-medium'
-                              : 'text-xs text-muted-foreground'
-                          }
-                        >
-                          {playingRow ? 'Playing · ' : ''}
-                          {choiceSummary(p)}
-                          {found && ` · ${choiceSource(p)}`}
-                        </span>
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        className="shrink-0 px-2"
-                        aria-label={`Details: ${p.name}`}
-                        onClick={() => setPreview(p)}
-                      >
-                        Details
-                      </Button>
-                    </li>
-                  );
-                })}
-                {unsavedShown.map((recipe) => (
-                  <li
-                    key={`unsaved:${recipe.id}`}
-                    className="flex min-w-0 items-center gap-2 border-b border-border"
-                  >
-                    <span
-                      className="min-w-[2ch] shrink-0 text-center font-mono text-sm tabular-nums"
-                      aria-hidden="true"
-                    />
-                    <Button
-                      variant="ghost"
-                      className="grid h-auto min-w-0 flex-1 grid-cols-[minmax(0,1fr)] justify-stretch justify-items-start gap-1 p-2 text-left whitespace-normal [&>span:first-child]:w-full [&>span:first-child]:break-words"
-                      data-preset={`unsaved:${recipe.id}`}
-                      disabled={disabled || loading || !!saving}
-                      onClick={() => void saveAndChoose(recipe)}
-                    >
-                      <span>{builtName(recipe)}</span>
-                      <span className="text-xs text-wrap text-muted-foreground">
-                        {saving === recipe.id
-                          ? 'Saving…'
-                          : `${recipe.scenes.length} scenes · saved when chosen`}
-                        {found && ' · Oxidal sounds'}
-                      </span>
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </TabsContent>
-          </Tabs>
-          {saveError && <p role="alert">{saveError}</p>}
-          {!loading && !shown.length && !unsavedShown.length && (
-            <p role="status">
-              {found ? 'No presets match.' : 'Nothing here yet.'}
-            </p>
-          )}
-          <Caption>
-            Oxidal and TONE3000 presets open as they are; editing one saves a
-            copy to your set list.
-          </Caption>
-        </AdjustmentDialog>
-      )}
+      {dialogs}
     </div>
+  );
+}
+
+/**
+ * A chooser row's picture: a TONE3000 preset's model pictures as a small
+ * mosaic, or for a preset with scenes or paths a glyph of how it is built.
+ */
+function PresetThumb({
+  choice,
+  recipe,
+  artwork = [],
+}: {
+  choice?: Choice;
+  recipe?: FactoryRecipe;
+  artwork?: AssetArtwork[];
+}) {
+  const art =
+    choice?.kind === 'tone3000' ? cachedPresetPictures(choice, artwork) : [];
+  const Glyph = recipe
+    ? recipe.topology === 'serial'
+      ? ArrowRight
+      : recipe.topology === 'routed'
+        ? ArrowsSplit
+        : Stack
+    : choice?.kind === 'scenes'
+      ? choice.topology === 'scenes'
+        ? Stack
+        : choice.topology === 'parallel'
+          ? ArrowsSplit
+          : ArrowRight
+      : null;
+  return (
+    <span
+      data-slot="preset-thumb"
+      aria-hidden={!art.length || undefined}
+      className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-md border border-border bg-card text-muted-foreground [&_svg]:size-5"
+    >
+      {art.length ? (
+        <ArtworkMosaic sources={art} />
+      ) : Glyph ? (
+        <Glyph />
+      ) : (
+        <span className="font-display text-lg font-semibold">
+          {(choice?.name ?? (recipe ? builtName(recipe) : '')).slice(0, 1)}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Details for a ready Oxidal sound that has not been saved on this unit yet. */
+function RecipeDetailsDialog({
+  recipe,
+  disabled,
+  saving,
+  onCancel,
+  onPlay,
+}: {
+  recipe: FactoryRecipe;
+  disabled: boolean;
+  saving: boolean;
+  onCancel: () => void;
+  onPlay: () => void;
+}) {
+  return (
+    <AdjustmentDialog title={builtName(recipe)} onCancel={onCancel}>
+      <div className="grid min-w-0 gap-4 [overflow-wrap:anywhere]">
+        <Caption>
+          {recipe.genres.join(' · ')} · {engineLabel(recipe.engine)} ·{' '}
+          {complexityLabel(recipe.complexity)}
+        </Caption>
+        <p>{recipe.description}</p>
+        <Button disabled={disabled} onClick={onPlay}>
+          {saving ? 'Saving…' : `Save and play ${recipe.name}`}
+        </Button>
+        {recipe.inspiration && <p>{recipe.inspiration}</p>}
+        <section aria-label="How to play it">
+          <h3 className="font-semibold">How to play it</h3>
+          {recipe.performance && <p>{recipe.performance}</p>}
+          <ol className="ml-5 list-decimal">
+            {sceneGuide(recipe).map((scene) => (
+              <li key={scene.name}>
+                <strong>{scene.name}</strong>
+                <span> · {scene.detail}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
+    </AdjustmentDialog>
   );
 }
