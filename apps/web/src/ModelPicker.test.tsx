@@ -350,6 +350,15 @@ it('keeps earlier tones when Show more returns overlapping rows', async () => {
   await user.click(screen.getByRole('option', { name: 'My downloads' }));
   fireEvent.click(await screen.findByRole('button', { name: /Show more/ }));
   await screen.findByRole('button', { name: 'Try Amp 3' });
+  expect(
+    vi
+      .mocked(tone3000Tones)
+      .mock.calls.map(([request]) => [request.collection, request.page]),
+  ).toEqual([
+    ['trending', 1],
+    ['downloaded', 1],
+    ['downloaded', 2],
+  ]);
   for (const id of [1, 2, 3])
     expect(
       screen.getAllByRole('button', { name: `Try Amp ${id}` }),
