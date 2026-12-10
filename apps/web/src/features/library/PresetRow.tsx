@@ -7,24 +7,27 @@ import {
   type LibraryItem,
   LibraryRow,
 } from '@oxidal/design-system/patterns/library-list';
+import { PictureOr } from '@oxidal/design-system/widgets/artwork-mosaic';
 
 import { type RowAction, RowMenu } from '../../components/RowMenu';
 
 /** The picture a preset row and its details panel share. */
 export function PresetTile({ artwork }: { artwork?: string }) {
-  if (artwork)
-    return (
-      <img
-        src={artwork}
-        alt=""
-        className="size-11 rounded-md border border-border object-cover"
-      />
-    );
-  return (
+  const placeholder = (
     <span className="grid size-11 place-items-center rounded-md border border-border bg-background text-muted-foreground">
       <MusicNotes aria-hidden="true" className="size-5" />
     </span>
   );
+  if (artwork)
+    return (
+      <PictureOr
+        src={artwork}
+        alt=""
+        className="size-11 rounded-md border border-border object-cover"
+        fallback={placeholder}
+      />
+    );
+  return placeholder;
 }
 
 /**

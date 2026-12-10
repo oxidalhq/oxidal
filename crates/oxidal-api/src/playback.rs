@@ -397,6 +397,9 @@ impl Owner {
                 }
                 let event: PlaybackEvent = serde_json::from_slice(&response)
                     .map_err(|_| "Invalid native startup reply")?;
+                if let PlaybackEvent::Refused { message } = event {
+                    return Err(message.chars().take(300).collect());
+                }
                 let PlaybackEvent::Ready {
                     preset_name,
                     authoring,

@@ -5,12 +5,17 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import {
   localModels,
+  modelRemovalPreview,
+  removeModel,
   stageTone3000,
+  tone3000Account,
   tone3000Models,
+  tone3000Tone,
   tone3000Tones,
 } from './api';
 import { ModelPicker } from './ModelPicker';
@@ -20,6 +25,10 @@ vi.mock('./api', () => ({
   tone3000Models: vi.fn(),
   stageTone3000: vi.fn(),
   localModels: vi.fn(),
+  tone3000Account: vi.fn(),
+  tone3000Tone: vi.fn(),
+  modelRemovalPreview: vi.fn(),
+  removeModel: vi.fn(),
   uploadLocalModel: vi.fn(),
   stageLocalCollection: vi.fn(),
   toneImage: (id: number) => `/tone-${id}.png`,
@@ -43,10 +52,130 @@ const page = <T,>(data: T[], total_pages = 1) => ({ data, total_pages });
 
 beforeEach(() => {
   vi.mocked(localModels).mockResolvedValue({ data: [], next: null } as never);
+  vi.mocked(tone3000Account).mockResolvedValue({
+    client_id: 't3k_pub_test',
+  } as never);
 });
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  vi.restoreAllMocks();
+});
+
+/** What TONE3000's return page sends back to this tab. */
+const pickFrom = (address: string, tone: number) =>
+  window.dispatchEvent(
+    new MessageEvent('message', {
+      origin: window.location.origin,
+      data: {
+        kind: 'oxidal-tone3000-pick',
+        state: new URL(address).searchParams.get('state'),
+        tone,
+        canceled: false,
+        error: null,
+      },
+    }),
+  );
+
+it('tries a capture picked on TONE3000, and deletes it again unless kept', async () => {
+  vi.mocked(tone3000Tones).mockResolvedValue(page([]) as never);
+  vi.mocked(tone3000Tone).mockResolvedValue(tone(9, 'Picked amp') as never);
+  vi.mocked(tone3000Models).mockResolvedValue(
+    page([{ id: 4, name: 'Picked model' }]) as never,
+  );
+  vi.mocked(stageTone3000).mockResolvedValue({ id: 'picked-file' } as never);
+  vi.mocked(modelRemovalPreview).mockResolvedValue({
+    token: 'preview',
+    blocked: null,
+  } as never);
+  vi.mocked(removeModel).mockResolvedValue({} as never);
+  const opened = vi.spyOn(window, 'open').mockReturnValue({
+    closed: false,
+    focus: vi.fn(),
+    close: vi.fn(),
+  } as never);
+  const onClose = vi.fn();
+  const onAudition = vi.fn().mockResolvedValue(undefined);
+  render(
+    <ModelPicker
+      name="Current amp"
+      allowedFormat="nam"
+      onClose={onClose}
+      onAudition={onAudition}
+      comparison={{ pending: false, appliedAsset: 'earlier-file' }}
+    />,
+  );
+  await waitFor(() => expect(tone3000Account).toHaveBeenCalled());
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Open TONE3000' }),
+  );
+  const address = String(opened.mock.calls[0]![0]);
+  const query = new URL(address).searchParams;
+  expect(query.get('prompt')).toBe('select_tone');
+  expect(query.get('client_id')).toBe('t3k_pub_test');
+  expect(query.get('format')).toBe('nam');
+  expect(query.get('redirect_uri')).toBe(
+    `${window.location.origin}/tone3000-picked.html`,
+  );
+  expect(screen.getByText('Pick a capture on TONE3000')).toBeInTheDocument();
+
+  pickFrom(address, 9);
+  await waitFor(() => expect(onAudition).toHaveBeenCalledWith('picked-file'));
+  expect(stageTone3000).toHaveBeenCalledWith(9, 4, expect.any(AbortSignal));
+  expect(
+    screen.getByText(/Picked on TONE3000/, { exact: false }),
+  ).toBeInTheDocument();
+
+  // Closed while another file plays: the picked one is deleted again.
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect(onClose).toHaveBeenCalled();
+  await waitFor(() =>
+    expect(removeModel).toHaveBeenCalledWith('picked-file', 'preview'),
+  );
+});
+
+it('ignores a pick that this tab did not ask for', async () => {
+  vi.mocked(tone3000Tones).mockResolvedValue(page([]) as never);
+  vi.spyOn(window, 'open').mockReturnValue({
+    closed: false,
+    focus: vi.fn(),
+    close: vi.fn(),
+  } as never);
+  render(
+    <ModelPicker
+      name="Current amp"
+      onClose={vi.fn()}
+      onAudition={vi.fn()}
+      comparison={{ pending: false }}
+    />,
+  );
+  await waitFor(() => expect(tone3000Account).toHaveBeenCalled());
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Open TONE3000' }),
+  );
+  pickFrom('https://www.tone3000.com/?state=someone-else', 9);
+  await new Promise((done) => setTimeout(done, 20));
+  expect(tone3000Tone).not.toHaveBeenCalled();
+});
+
+it('offers a tab when the browser blocks the TONE3000 window', async () => {
+  vi.mocked(tone3000Tones).mockResolvedValue(page([]) as never);
+  const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+  render(
+    <ModelPicker name="Current amp" onClose={vi.fn()} onAudition={vi.fn()} />,
+  );
+  await waitFor(() => expect(tone3000Account).toHaveBeenCalled());
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Open TONE3000' }),
+  );
+  expect(
+    screen.getByText('The TONE3000 window was blocked'),
+  ).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Open in a tab' }));
+  expect(opened).toHaveBeenLastCalledWith(
+    expect.stringContaining('prompt=select_tone'),
+    '_blank',
+  );
 });
 
 it('keeps comparison open and marks a model sounding only after confirmed application', async () => {
@@ -94,25 +223,32 @@ it('keeps comparison open and marks a model sounding only after confirmed applic
   );
 });
 
-async function openFavourites() {
-  fireEvent.keyDown(screen.getByRole('combobox', { name: 'TONE3000 list' }), {
-    key: 'ArrowDown',
-  });
-  fireEvent.click(await screen.findByRole('option', { name: 'My favourites' }));
-}
-
-it('searches the TONE3000 favourites list from the chooser', async () => {
+it('searches a paged TONE3000 list on TONE3000 and filters Trending here', async () => {
+  const user = userEvent.setup();
   vi.mocked(tone3000Tones).mockResolvedValue(
-    page([tone(1, 'Test amp')]) as never,
+    page([tone(1, 'Test amp'), tone(2, 'Plexi amp')]) as never,
   );
   render(<ModelPicker name="Amp" onClose={vi.fn()} onAudition={vi.fn()} />);
   await screen.findByRole('button', { name: 'Try Test amp' });
-  await openFavourites();
+  // Trending is one loaded page: the words filter it without asking again.
   const search = screen.getByRole('searchbox');
   fireEvent.change(search, { target: { value: 'plexi' } });
   await waitFor(() =>
+    expect(
+      screen.queryByRole('button', { name: 'Try Test amp' }),
+    ).not.toBeInTheDocument(),
+  );
+  expect(screen.getByRole('button', { name: 'Try Plexi amp' })).toBeVisible();
+  expect(tone3000Tones).not.toHaveBeenCalledWith(
+    expect.objectContaining({ query: 'plexi' }),
+    expect.anything(),
+  );
+  // A list of your own is searched on TONE3000.
+  await user.click(screen.getByRole('combobox', { name: 'TONE3000 list' }));
+  await user.click(screen.getByRole('option', { name: 'My downloads' }));
+  await waitFor(() =>
     expect(tone3000Tones).toHaveBeenCalledWith(
-      expect.objectContaining({ query: 'plexi' }),
+      expect.objectContaining({ query: 'plexi', collection: 'downloaded' }),
       expect.anything(),
     ),
   );
@@ -203,9 +339,15 @@ it('keeps earlier tones when Show more returns overlapping rows', async () => {
         2,
       ) as never,
   );
+  const user = userEvent.setup();
   render(<ModelPicker name="Slot" onClose={vi.fn()} onAudition={vi.fn()} />);
   await screen.findByRole('button', { name: 'Try Amp 1' });
-  await openFavourites();
+  // Trending is a single page; a list of your own pages on.
+  expect(
+    screen.queryByRole('button', { name: /Show more/ }),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole('combobox', { name: 'TONE3000 list' }));
+  await user.click(screen.getByRole('option', { name: 'My downloads' }));
   fireEvent.click(await screen.findByRole('button', { name: /Show more/ }));
   await screen.findByRole('button', { name: 'Try Amp 3' });
   for (const id of [1, 2, 3])

@@ -5,27 +5,12 @@ import { Button } from '@oxidal/design-system/components/button';
 import { Caption } from '@oxidal/design-system/components/text';
 
 import { AdjustmentDialog } from './AdjustmentDialog';
-import { captureLevels, type LocalModel, toneImage } from './api';
+import { captureLevels, type LocalModel } from './api';
 import { GearIcon } from './GearIcon';
 import { friendlyError } from './lib/friendlyError';
 import { LibraryModelAudition } from './LibraryModelAudition';
 import { modelSourceLink, modelToneId } from './modelProvenance';
 import { ToneDetails } from './ToneDetails';
-
-export function ModelPicture({ model }: { model: LocalModel }) {
-  const [failed, setFailed] = useState(false);
-  const toneId = modelToneId(model);
-  return toneId && !failed ? (
-    <img
-      src={toneImage(toneId)}
-      alt=""
-      loading="lazy"
-      onError={() => setFailed(true)}
-    />
-  ) : (
-    <GearIcon gear={model.gear || 'experimental'} />
-  );
-}
 
 function ModelLevels({ id }: { id: string }) {
   const [levels, setLevels] =

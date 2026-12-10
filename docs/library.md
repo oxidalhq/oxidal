@@ -121,6 +121,17 @@ Search NAM and IR entries by name or import folder. To download models through
 the provider browser, connect a [TONE3000 account](tone3000-account.md). A
 download adds the file to the library for later use.
 
+## Delete a folder and its files
+
+In **Folders**, choose a folder, then **Delete** › **Delete folder and files…**.
+The device checks every file in the folder and the folders inside it at once,
+against what is playing, remembered preset sessions and collections. Files
+something still uses are kept and named. The rest are deleted, each under its
+own recovery journal, so an interrupted deletion finishes or restores each file
+on the next start. Saved presets keep their own copy of the files they use and
+still play. **Delete folder** on its own moves the files up one level and
+deletes none.
+
 ## Import collections
 
 Choose files or a folder to import NAM captures or WAV IRs. The browser uploads
@@ -130,7 +141,7 @@ stored.
 
 ## Cabinet groups and capture details
 
-IRs are grouped by cabinet collection where the names provide that information.
+IRs are listed by the folders they were imported into or moved to.
 Sample rate, channels and duration come from the WAV header. NAM entries show
 available model metadata, including creator and source when known.
 

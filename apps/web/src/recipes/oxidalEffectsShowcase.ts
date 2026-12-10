@@ -594,7 +594,7 @@ const sustainSounds: FactoryRecipe[] = [
       bloom({ mode: BLOOM.spring, decay: 1.8, mix: 16 }),
     ],
     scenes: [
-      scene('Push', [0.6, 0]),
+      scene('Push', [1, 0], { sustain: { on: 1 } }),
       scene('Rhythm', [1, 0]),
       lead('Lead', [1, 0], {
         sustain: { on: 1, mode: SUSTAIN.mix, bloom: 4000 },
@@ -753,17 +753,17 @@ const echoSounds: FactoryRecipe[] = [
     id: 'OX-16',
     name: 'Arena Repeat',
     description:
-      'A chiming edge-of-breakup amp with a tempo-locked echo: dotted, ducking, ping-pong, a filter sweep and a held repeat.',
+      'A loud, clear head and a bright four-by-twelve with a tempo-locked echo: dotted, ducking, ping-pong, a filter sweep and a held repeat.',
     categories: ['Pop', 'Edge of breakup', 'Delay'],
     genres: ['Pop', 'Edge of breakup'],
     techniques: ['Echo', 'Tempo sync', 'Scene settings'],
     engine: 'hybrid',
     complexity: 'layered',
     inspiration:
-      'Stadium pop-rock guitar of the 1980s: a chiming amp and dotted echoes filling a large hall behind a simple picked figure.',
+      'Stadium rock guitar around 1980: a loud, clear amp and dotted echoes filling a large hall behind a simple picked figure.',
     performance:
       'Set the echo BPM to the song; it is 120 as shipped. Chime is the amp with the echo off. Dotted is the rhythmic echo for picked eighth notes. Lead is a quarter-note echo that ducks while you play, with the level lift. Ping spreads the repeats wide. Sweep runs a filter through them. Hold loops the last repeat for as long as the scene is on.',
-    before: [compressor(), nam('ac30-chime')],
+    before: [compressor(), nam('hiwatt')],
     voices: [voice('Direct'), voice('Chorus', silk())],
     after: [
       echo({
@@ -775,6 +775,7 @@ const echoSounds: FactoryRecipe[] = [
         mix: 0,
       }),
       flyHall(2.5, 16),
+      nam('ir-fane'),
     ],
     scenes: [
       scene('Chime', [1, 0]),
@@ -1294,7 +1295,7 @@ const genreSounds: FactoryRecipe[] = [
     id: 'OX-29',
     name: 'Breakup Point',
     description:
-      'A clean amp with a light boost capture that breaks up when you dig in, with a harmonic tremolo, a tape slap and a spring.',
+      'An edge-of-breakup amp with a light boost capture in front, so it cleans up when you play softly and breaks up when you dig in, with a harmonic tremolo, a tape slap and a spring.',
     categories: ['Edge of breakup', 'Blues'],
     genres: ['Edge of breakup'],
     techniques: ['Motion', 'Echo', 'Bloom', 'Scene settings'],
@@ -1304,22 +1305,22 @@ const genreSounds: FactoryRecipe[] = [
       'Touch-sensitive roots and indie guitar from the 1960s to today: an amp set where soft picking stays clean and hard picking growls.',
     performance:
       'Clean drives the amp lightly, with a little spring. Edge drives it fully for chords that bite. Lead adds a tape slap and a plate with the level lift. Tremolo is the harmonic tremolo, which pulses without thinning the sound. Room is the driest, closest version for busy parts.',
-    before: [nam('drive-morning-glory'), nam('two-rock-clean')],
-    voices: [voice('Direct'), voice('Pad', swell(900))],
+    before: [nam('drive-morning-glory')],
+    voices: [voice('Amp', nam('matchless-ef86'))],
     after: [
       motion({ mode: MOTION.harmonic, rate: 3.5, depth: 60, mix: 0 }),
       echo({ mode: ECHO.tape, time: 120, feedback: 10, age: 40, mix: 0 }),
       bloom({ mode: BLOOM.spring, decay: 1.8, mix: 18 }),
     ],
     scenes: [
-      scene('Clean', [0.5, 0]),
-      scene('Edge', [1, 0]),
-      lead('Lead', [1, 0], {
+      scene('Clean', [0.35]),
+      scene('Edge', [1]),
+      lead('Lead', [1], {
         echo: { mix: 24 },
         bloom: { mode: BLOOM.plate, decay: 2, mix: 20 },
       }),
-      scene('Tremolo', [0.8, 0], { motion: { mix: 100 } }),
-      scene('Room', [1, 0], {
+      scene('Tremolo', [0.7], { motion: { mix: 100 } }),
+      scene('Room', [0.8], {
         bloom: { mode: BLOOM.room, decay: 0.7, mix: 14 },
       }),
     ],

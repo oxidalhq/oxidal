@@ -25,6 +25,7 @@ import {
 import catalog from './fixtures/factory-lv2.json';
 import type { RigNativeSource } from './generated/contract';
 import { effectsOnly } from './recipes/ampAndCab';
+import factoryLevels from './recipes/factoryLevels.json';
 import { chainRoute } from './rigChain';
 import {
   canRemoveSceneMixBlock,
@@ -155,7 +156,9 @@ it('builds portable scene instruments and complex serial chains from installed m
     }
     const engines = m.tone3000.instances.length;
     const settings = m.extensions['urn:oxidal:native-settings:1'];
-    if (engines < 2) {
+    // One capture is pinned too, so a factory sound's drive and measured
+    // level do not depend on the unit's own calibration default.
+    if (engines < 1) {
       expect(settings).toBeUndefined();
     } else {
       expect(m.requiredExtensions).toContain('urn:oxidal:native-settings:1');
@@ -349,17 +352,22 @@ it('builds routed genre presets with nested splits, pan, polarity and path scene
   const node = (id: string) =>
     m.oxidal.graph.nodes.find((n: { id: string }) => n.id === id);
   // Verse mixes the octaves out; the nested octave-down path is inverted.
-  expect(node('merge-r1-left').inputGains).toEqual([1, 0]);
+  // The scene's measured level trim scales its outer mix.
+  const trim = 10 ** (factoryLevels.levels.P02.trim.Verse / 20);
+  expect(node('merge-r1-left').inputGains[0]).toBeCloseTo(trim);
+  expect(node('merge-r1-left').inputGains[1]).toBe(0);
   expect(node('merge-r2-left').inputGains).toEqual([0.4, -0.6]);
   const route = chainRoute(m.oxidal.graph)!;
   expect(route.filter((s) => typeof s !== 'string')).toHaveLength(1);
   const solo = m.extensions[scenesKey(m)!].scenes[2];
   expect(solo.name).toBe('Solo');
-  expect(solo.gains).toContainEqual({
-    node: 'merge-r1-right',
-    port: 1,
-    value: 0.7,
-  });
+  const soloGain = solo.gains.find(
+    (g: { node: string; port: number }) =>
+      g.node === 'merge-r1-right' && g.port === 1,
+  );
+  expect(soloGain.value).toBeCloseTo(
+    0.7 * 10 ** (factoryLevels.levels.P02.trim.Solo / 20),
+  );
   // Panned paths write unequal sides: Two Rooms' clean amp sits left.
   const rooms = JSON.parse(
     buildFactoryRecipe(
@@ -373,21 +381,20 @@ it('builds routed genre presets with nested splits, pan, polarity and path scene
     rooms.oxidal.graph.nodes.find(
       (n: { id: string }) => n.id === `merge-r1-${side}`,
     ).inputGains;
-  expect(merge('left')[0]).toBe(1);
-  expect(merge('right')[0]).toBe(0.5);
-  // A routed scene's level scales its mix: Lead lifts the crunch amp by 1.2.
+  // The measured level trim scales both sides alike, so the pan ratio holds.
+  expect(merge('right')[0] / merge('left')[0]).toBeCloseTo(0.5);
+  // A routed scene's level scales its mix: Lead lifts the crunch amp by 1.2,
+  // then by its measured trim.
   const leadScene = rooms.extensions[scenesKey(rooms)!].scenes[2];
   expect(leadScene.name).toBe('Lead');
-  expect(leadScene.gains).toContainEqual({
-    node: 'merge-r1-right',
-    port: 1,
-    value: 1.2,
-  });
-  expect(leadScene.gains).toContainEqual({
-    node: 'merge-r1-left',
-    port: 1,
-    value: 0.6,
-  });
+  const leadTrim = 10 ** (factoryLevels.levels.P01.trim.Lead / 20);
+  const leadGain = (side: string) =>
+    leadScene.gains.find(
+      (g: { node: string; port: number }) =>
+        g.node === `merge-r1-${side}` && g.port === 1,
+    ).value;
+  expect(leadGain('right')).toBeCloseTo(1.2 * leadTrim);
+  expect(leadGain('left')).toBeCloseTo(0.6 * leadTrim);
 });
 
 const everyRole = Object.fromEntries(
@@ -707,6 +714,32 @@ it('never builds a split or a merge with a single path', () => {
         expect(node.audioOutputs, `${recipe.id} ${node.id}`).toBeGreaterThan(1);
       if (node.kind === 'merge')
         expect(node.audioInputs, `${recipe.id} ${node.id}`).toBeGreaterThan(1);
+    }
+  }
+});
+
+it('records measured levels only for sounds and scenes that exist, within what a scene can carry', () => {
+  const byId = new Map(allFactoryRecipes.map((recipe) => [recipe.id, recipe]));
+  for (const [id, level] of Object.entries(
+    factoryLevels.levels as Record<
+      string,
+      { trim?: Record<string, number>; loudness?: Record<string, number[]> }
+    >,
+  )) {
+    const recipe = byId.get(id);
+    expect(recipe, id).toBeDefined();
+    const names = new Set(recipe!.scenes.map((scene) => scene.name));
+    for (const [scene, trim] of Object.entries(level.trim ?? {})) {
+      expect(names.has(scene), `${id} ${scene}`).toBe(true);
+      expect(Math.abs(trim), `${id} ${scene}`).toBeLessThanOrEqual(24);
+    }
+    for (const [scene, lufs] of Object.entries(level.loudness ?? {})) {
+      expect(scene === '*' || names.has(scene), `${id} ${scene}`).toBe(true);
+      expect(lufs, `${id} ${scene}`).toHaveLength(2);
+      for (const value of lufs) {
+        expect(value).toBeGreaterThan(-70);
+        expect(value).toBeLessThan(10);
+      }
     }
   }
 });

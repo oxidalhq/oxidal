@@ -786,6 +786,28 @@ export type AssignmentKind = 'scene' | 'branch' | 'parameter';
 export type MidiDirection = 'previous' | 'next';
 export type ModelDownloadPhase =
   'idle' | 'preparing' | 'downloading' | 'saving' | 'complete' | 'failed';
+/**
+ * A change to the player's folders.
+ */
+export type FolderEdit =
+  | {
+      kind: 'create';
+      path: string;
+    }
+  | {
+      from: string;
+      kind: 'rename';
+      to: string;
+    }
+  | {
+      kind: 'delete';
+      path: string;
+    }
+  | {
+      ids: string[];
+      kind: 'move';
+      path: string;
+    };
 export type TempoSource = 'tap' | 'song' | 'preset';
 /**
  * Delay repeat selected for the device's Tap tempo action.
@@ -1442,6 +1464,9 @@ export interface Contract {
   device_certificate: PublicCertificate;
   effect_packs: PackState;
   error: ApiError;
+  folder_removal_preview: FolderRemovalPreview;
+  folder_removal_request: FolderRemovalRequest;
+  folder_removal_result: FolderRemovalResult;
   graph_audio_command: GraphAudioCommand;
   graph_audio_state: GraphAudioState;
   graph_presets: SavedGraph[];
@@ -1467,6 +1492,8 @@ export interface Contract {
   midi_template_apply: MidiTemplateApply;
   midi_test: MidiTest;
   model_download_progress: ModelDownloadProgress;
+  model_folder_edit: FolderEdit;
+  model_folder_list: ModelFolderList;
   model_page: Page2;
   model_query: ModelQuery;
   model_removal_preview: ModelRemovalPreview;
@@ -2482,6 +2509,40 @@ export interface ApiError {
     | 'internal';
   error: string;
 }
+/**
+ * Deleting every file in a folder and the folders inside it, after one check.
+ */
+export interface FolderRemovalPreview {
+  /**
+   * Why nothing can be deleted now, in plain words.
+   */
+  blocked?: string | null;
+  /**
+   * Each file, with what still uses it; those are kept.
+   */
+  files: ModelRemoval[];
+  path: string;
+  token: string;
+}
+export interface ModelRemoval {
+  bytes: number;
+  format: string;
+  id: string;
+  name: string;
+  protected_by: string[];
+}
+export interface FolderRemovalRequest {
+  expected_preview: string;
+  path: string;
+}
+export interface FolderRemovalResult {
+  cleanup_pending: boolean;
+  deleted: number;
+  /**
+   * Files kept because something still uses them.
+   */
+  kept: number;
+}
 export interface GraphAudioCommand {
   action: GraphAudioAction;
   expected_revision: number;
@@ -2791,7 +2852,7 @@ export interface HostLevels2 {
  */
 export interface ReferenceReading {
   /**
-   * K-weighted loudness (LUFS) over those seconds; none until measured.
+   * Gated K-weighted loudness (LUFS) over those seconds; none until measured.
    */
   lufs?: number | null;
   /**
@@ -2880,6 +2941,11 @@ export interface Library {
 export interface Inspection {
   block_count: number;
   embedded_bytes: number;
+  /**
+   * One of the TONE3000 plugin's own factory presets (see
+   * [`TONE3000_FACTORY_PRESETS`]), rather than a preset someone imported.
+   */
+  factory?: boolean;
   framing: Framing;
   name: string;
   parameter_count: number;
@@ -3460,6 +3526,19 @@ export interface ModelDownloadProgress {
   tone_id: number;
   total_bytes?: number | null;
 }
+/**
+ * The player's folders for one kind of file, with how many each holds.
+ */
+export interface ModelFolderList {
+  folders: FolderCount[];
+}
+/**
+ * One folder and how many files it holds directly.
+ */
+export interface FolderCount {
+  files: number;
+  path: string;
+}
 export interface Page2 {
   data: Model[];
   page?: number;
@@ -3487,13 +3566,6 @@ export interface ModelRemovalPreview {
   blocked?: string | null;
   model: ModelRemoval;
   token: string;
-}
-export interface ModelRemoval {
-  bytes: number;
-  format: string;
-  id: string;
-  name: string;
-  protected_by: string[];
 }
 export interface ModelRemovalRequest {
   expected_preview: string;

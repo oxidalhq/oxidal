@@ -12,6 +12,7 @@ import type {
   RigNativeSource,
   SceneControl,
 } from './generated/contract';
+import factoryLevels from './recipes/factoryLevels.json' with { type: 'json' };
 import { type DraftEffect, rigBuilder } from './rigDraft.ts';
 import { readScenes, sealScenes } from './sceneFormat.ts';
 
@@ -24,6 +25,9 @@ const pluginUris: Record<string, string> = {
   'Dragonfly Early Reflections': 'urn:dragonfly:early',
   'Oxidal Pitch (Stereo)': 'urn:oxidal:plugin:pitch#stereo',
   'Reverse Delay (5s max)': 'http://plugin.org.uk/swh-plugins/revdelay',
+  'Simple amplifier': 'http://plugin.org.uk/swh-plugins/amp',
+  'GxMXR Distortion':
+    'http://guitarix.sourceforge.net/plugins/gx_mxrdist_#_mxrdist_',
   'MDA Leslie': 'http://drobilla.net/plugins/mda/Leslie',
   'MDA SubSynth': 'http://drobilla.net/plugins/mda/SubSynth',
   'MDA Degrade': 'http://drobilla.net/plugins/mda/Degrade',
@@ -100,6 +104,8 @@ export type Effect =
       controls?: Record<string, number>;
       /** Recipe-local name scenes use to set this block's controls. */
       key?: string;
+      /** Name shown for the block instead of the plugin's own. */
+      name?: string;
     }
   | { native: FactoryRole };
 /** Effect settings one scene changes: block key, then control symbol. A scene
@@ -171,7 +177,9 @@ function applyNativeBudget(
   defaults?: NativeDefaultSettings,
 ) {
   const instances = manifest.tone3000.instances;
-  if (!defaults || instances.length < 2) return;
+  // One capture is pinned too: a factory sound's drive and measured level
+  // must not depend on the unit's own calibration default.
+  if (!defaults || instances.length < 1) return;
   // Three voices plus shared effects can pass steady playback at 4× yet miss a
   // deadline while exporting. Keep enough headroom for live save operations.
   const factor = instances.length >= 3 ? 0 : 0.5;
@@ -204,6 +212,15 @@ export const fx = (
   controls,
 });
 export const nam = (native: FactoryRole): Effect => ({ native });
+/** A visible Level block: a plain gain in dB. A quiet clean amp without
+ * scenes uses it to reach the Even out target, since Even out boosts by at
+ * most 12 dB. One channel, so it sits straight after the amp capture, ahead
+ * of any stereo effect. @see docs/factory-collection.md */
+export const level = (db: number): Effect => ({
+  plugin: 'Simple amplifier',
+  controls: { gain: db },
+  name: 'Level',
+});
 /** Names a block so scenes can set its controls. */
 export const keyed = (key: string, effect: Effect): Effect => {
   if ('native' in effect) throw new Error('Only effects take scene settings.');
@@ -2200,6 +2217,36 @@ export function factoryMissingPlugins(
   ];
 }
 
+type FactoryLevel = {
+  trim?: Record<string, number>;
+  loudness?: Record<string, number[]>;
+};
+const measuredLevels: Record<string, FactoryLevel> = factoryLevels.levels;
+
+/** A scene's level with the trim measured for the factory collection, so the
+ * scenes of one sound and all sounds play at the Even out target.
+ * @see docs/factory-collection.md */
+function sceneLevel(recipe: FactoryRecipe, scene: RecipeScene) {
+  const trim = measuredLevels[recipe.id]?.trim?.[scene.name] ?? 0;
+  // Scene gains may not exceed 4 (+12 dB); Even out covers anything beyond.
+  return Math.min(4, (scene.level ?? 1) * 10 ** (trim / 20));
+}
+
+/** Loudness measured for each scene as built, as [stereo, mono] LUFS keyed by
+ * scene id ("" for a sound without scenes). The device uses it as the Even
+ * out reading of the freshly saved sound. */
+function factoryLoudness(recipe: FactoryRecipe) {
+  const measured = measuredLevels[recipe.id]?.loudness;
+  if (!measured) return {};
+  const byId: [string, number[]][] = [];
+  for (const [name, lufs] of Object.entries(measured)) {
+    const index = recipe.scenes.findIndex((scene) => scene.name === name);
+    if (name === '*') byId.push(['', lufs]);
+    else if (index !== -1) byId.push([`scene-${index + 1}`, lufs]);
+  }
+  return byId.length ? { factory_loudness: Object.fromEntries(byId) } : {};
+}
+
 /** Left and right merge gains for a path: panning only lowers one side, and
  * an inverted path is negative on both (7.26). Matches the editor's mixGains. */
 function routedGains(level: number, pan: number, invert: boolean) {
@@ -2230,7 +2277,9 @@ function buildRouted(
   type At = Parameters<typeof rig.chain>[1];
   // A scene's level scales its whole mix: a routed preset has no output trim.
   const opening = recipe.scenes[openingIndex];
-  const openingMix = opening?.mix.map((value) => value * (opening.level ?? 1));
+  const openingMix = opening?.mix.map(
+    (value) => value * sceneLevel(recipe, opening),
+  );
   let splits = 0;
   // Same node shapes as the routing editor (C9): `-left`/`-right` split and
   // merge twins, so the preset opens in the editor like any routed preset.
@@ -2326,7 +2375,12 @@ function buildRouted(
             node: `merge-r1-${side}`,
             port,
             value: routedGains(
-              (path.level ?? 1) * (scene.mix[port] ?? 0) * (scene.level ?? 1),
+              Math.min(
+                4,
+                (path.level ?? 1) *
+                  (scene.mix[port] ?? 0) *
+                  sceneLevel(recipe, scene),
+              ),
               path.pan ?? 0,
               !!path.invert,
             )[s]!,
@@ -2343,6 +2397,7 @@ function buildRouted(
     factory_recipe: recipe.id,
     factory_version: 1,
     factory_topology: 'routed',
+    ...factoryLoudness(recipe),
   });
   return { ...result, manifest_json: JSON.stringify(sealScenes(manifest)) };
 }
@@ -2412,7 +2467,7 @@ export function buildFactoryRecipe(
     return {
       id,
       kind: 'lv2',
-      name: plugin.name,
+      name: e.name ?? plugin.name,
       plugin,
       mono: 'sum',
       controls: controls as Record<string, number>,
@@ -2455,6 +2510,7 @@ export function buildFactoryRecipe(
       factory_recipe: recipe.id,
       factory_version: 1,
       factory_topology: 'serial',
+      ...factoryLoudness(recipe),
     });
     return { ...result, manifest_json: JSON.stringify(manifest) };
   }
@@ -2519,7 +2575,7 @@ export function buildFactoryRecipe(
       kind: 'gain',
       audioInputs: 1,
       audioOutputs: 1,
-      inputGains: [opening.level ?? 1],
+      inputGains: [sceneLevel(recipe, opening)],
     });
     rig.host.graph.edges.push({ from, to: { node: id, port: 0 } });
     return { node: id, port: 0 };
@@ -2547,7 +2603,7 @@ export function buildFactoryRecipe(
         ...[0, 1].map((side) => ({
           node: `scene-level-${side}`,
           port: 0,
-          value: scene.level ?? 1,
+          value: sceneLevel(recipe, scene),
         })),
       ],
     })),
@@ -2562,6 +2618,7 @@ export function buildFactoryRecipe(
     internal_nodes: rig.host.graph.nodes
       .filter((n) => n.id.startsWith('scene-'))
       .map((n) => n.id),
+    ...factoryLoudness(recipe),
   });
   return { ...result, manifest_json: JSON.stringify(sealScenes(manifest)) };
 }

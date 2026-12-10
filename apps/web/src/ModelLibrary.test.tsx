@@ -7,16 +7,21 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import {
+  editModelFolders,
   type LocalModel,
   localModels,
+  modelFolders,
   publishCaptureRig,
   uploadLocalModel,
 } from './api';
 import { ModelLibrary } from './ModelLibrary';
 vi.mock('./api', () => ({
+  modelFolders: vi.fn().mockResolvedValue({ folders: [] }),
+  editModelFolders: vi.fn().mockResolvedValue({ folders: [] }),
   localModels: vi.fn(),
   uploadLocalModel: vi.fn(),
   publishCaptureRig: vi.fn(),
@@ -31,6 +36,7 @@ const model = (title: string, tone_id = 0): LocalModel => ({
   gear: '',
 });
 beforeEach(() => {
+  vi.mocked(modelFolders).mockResolvedValue({ folders: [] });
   vi.mocked(localModels).mockResolvedValue({ data: [], next: null });
   vi.mocked(uploadLocalModel).mockImplementation(async (file) =>
     model(file.name),
@@ -40,63 +46,33 @@ afterEach(() => {
   cleanup();
   vi.resetAllMocks();
 });
-it('uses filtered server pages, includes both sources and replaces rows on next/previous', async () => {
-  vi.mocked(localModels).mockImplementation(async (after) =>
-    after
-      ? { data: [model('Later')], next: null }
-      : {
-          data: [model('Uploaded'), model('Downloaded', 42)],
-          next: 'next-cursor',
-        },
+it('reads every page of captures and IRs and searches them together', async () => {
+  vi.mocked(localModels).mockImplementation(
+    async (after, _signal, _all, filter) =>
+      filter?.format === 'nam'
+        ? {
+            data: [{ ...model('Clean amp'), format: 'nam', gear: 'amp' }],
+            next: null,
+          }
+        : after
+          ? { data: [model('Later cab')], next: null }
+          : { data: [model('First cab', 42)], next: 'next-cursor' },
   );
-  render(<ModelLibrary format="ir" connected />);
-  await screen.findByRole('heading', { name: 'Uploaded' });
-  fireEvent.click(
-    screen
-      .getByRole('heading', { name: 'Downloaded', level: 4 })
-      .closest('summary')!,
-  );
-  expect(screen.getByText('TONE3000', { selector: 'dd' })).toBeVisible();
-  expect(localModels).toHaveBeenLastCalledWith(
-    null,
-    expect.any(AbortSignal),
-    true,
-    { format: 'ir', query: '' },
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  expect(screen.queryByRole('heading', { name: 'Uploaded' })).toBeNull();
-  await screen.findByRole('heading', { name: 'Later' });
-  expect(localModels).toHaveBeenLastCalledWith(
+  render(<ModelLibrary connected onOpenRig={() => {}} />);
+  expect(await screen.findByText('Later cab')).toBeVisible();
+  expect(screen.getByText('First cab')).toBeVisible();
+  expect(screen.getByText('Clean amp')).toBeVisible();
+  expect(localModels).toHaveBeenCalledWith(
     'next-cursor',
     expect.any(AbortSignal),
     true,
     { format: 'ir', query: '' },
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
-  await screen.findByRole('heading', { name: 'Uploaded' });
   fireEvent.change(screen.getByRole('searchbox'), {
-    target: { value: 'needle' },
+    target: { value: 'clean' },
   });
-  await waitFor(() =>
-    expect(localModels).toHaveBeenLastCalledWith(
-      null,
-      expect.any(AbortSignal),
-      true,
-      { format: 'ir', query: 'needle' },
-    ),
-  );
-  const clear = screen.getByRole('button', { name: 'Clear IRs search' });
-  clear.focus();
-  fireEvent.click(clear);
-  expect(screen.getByRole('searchbox')).toHaveFocus();
-  await waitFor(() =>
-    expect(localModels).toHaveBeenLastCalledWith(
-      null,
-      expect.any(AbortSignal),
-      true,
-      { format: 'ir', query: '' },
-    ),
-  );
+  await waitFor(() => expect(screen.queryByText('First cab')).toBeNull());
+  expect(screen.getByText('Clean amp')).toBeVisible();
 });
 it('imports a collection over one GB sequentially without the picker collection-size cap', async () => {
   let concurrent = 0;
@@ -108,13 +84,13 @@ it('imports a collection over one GB sequentially without the picker collection-
     concurrent--;
     return model(file.name);
   });
-  render(<ModelLibrary format="ir" connected />);
+  render(<ModelLibrary connected onOpenRig={() => {}} />);
   const files = Array.from({ length: 40 }, (_, i) => {
     const file = new File(['fixture'], `Cab ${i}.wav`);
     Object.defineProperty(file, 'size', { value: 31 * 1024 ** 2 });
     return file;
   });
-  fireEvent.change(screen.getByLabelText('Add IRs files'), {
+  fireEvent.change(screen.getByLabelText('Add tone files'), {
     target: { files },
   });
   await screen.findByText(/Import complete: 40 of 40 files/);
@@ -123,10 +99,10 @@ it('imports a collection over one GB sequentially without the picker collection-
   expect(screen.getByRole('progressbar')).toHaveValue(40);
 });
 it('reports individual failures and keeps successfully imported files', async () => {
-  render(<ModelLibrary format="nam" connected />);
+  render(<ModelLibrary connected onOpenRig={() => {}} />);
   const tooBig = new File(['fixture'], 'Huge.nam');
   Object.defineProperty(tooBig, 'size', { value: 33 * 1024 ** 2 });
-  fireEvent.change(screen.getByLabelText('Add NAM models files'), {
+  fireEvent.change(screen.getByLabelText('Add tone files'), {
     target: {
       files: [
         new File(['{}'], 'Good.nam'),
@@ -153,8 +129,8 @@ it('cancels the in-flight upload and does not start remaining files', async () =
         ),
       ),
   );
-  render(<ModelLibrary format="ir" connected />);
-  fireEvent.change(screen.getByLabelText('Add IRs files'), {
+  render(<ModelLibrary connected onOpenRig={() => {}} />);
+  fireEvent.change(screen.getByLabelText('Add tone files'), {
     target: {
       files: [new File(['wav'], 'First.wav'), new File(['wav'], 'Second.wav')],
     },
@@ -188,7 +164,7 @@ it('builds four ordered scenes from Library, confirms unknown roles and retries 
     .mockResolvedValueOnce({ manifest: { name: 'Four sounds' } } as Awaited<
       ReturnType<typeof publishCaptureRig>
     >);
-  render(<ModelLibrary format="nam" connected />);
+  render(<ModelLibrary connected onOpenRig={() => {}} />);
   fireEvent.click(
     screen.getByRole('button', { name: 'Build a rig from captures' }),
   );
@@ -230,4 +206,56 @@ it('builds four ordered scenes from Library, confirms unknown roles and retries 
     })),
   });
   expect(requests[1]).toEqual(requests[0]);
+});
+
+it('filters captures and IRs by gear', async () => {
+  vi.mocked(localModels).mockImplementation(
+    async (_after, _signal, _all, filter) => ({
+      data:
+        filter?.format === 'nam'
+          ? [{ ...model('Plexi head'), format: 'nam', gear: 'amp' }]
+          : [model('Room verb'), { ...model('Small hall'), gear: 'ir' }],
+      next: null,
+    }),
+  );
+  const user = userEvent.setup();
+  render(<ModelLibrary connected onOpenRig={() => {}} />);
+  await screen.findByText('Plexi head');
+  await user.click(screen.getByRole('combobox', { name: 'Gear' }));
+  await user.click(screen.getByRole('option', { name: 'Amp head' }));
+  expect(screen.getByText('Plexi head')).toBeVisible();
+  expect(screen.queryByText('Room verb')).toBeNull();
+});
+
+it('moves a file to another folder without changing it', async () => {
+  vi.mocked(modelFolders).mockResolvedValue({
+    folders: [{ path: 'Pack/57', files: 1 }],
+  });
+  vi.mocked(editModelFolders).mockResolvedValue({
+    folders: [{ path: 'Pack/57', files: 0 }],
+  });
+  vi.mocked(localModels).mockImplementation(
+    async (_after, _signal, _all, filter) => ({
+      data:
+        filter?.format === 'ir'
+          ? [{ ...model('Close mic'), folder: 'Pack/57' }]
+          : [],
+      next: null,
+    }),
+  );
+  render(<ModelLibrary connected onOpenRig={() => {}} />);
+  fireEvent.click(await screen.findByRole('button', { name: /^Close mic/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Move to folder/ }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Top level' }));
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Move to top level' }),
+  );
+  await waitFor(() =>
+    expect(editModelFolders).toHaveBeenCalledWith({
+      kind: 'move',
+      ids: ['Close mic'],
+      path: '',
+    }),
+  );
 });

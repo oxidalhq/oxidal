@@ -2245,3 +2245,46 @@ it('lists nothing when the device reports no saved values that differ', async ()
   ).toBeVisible();
   expect(screen.queryByRole('button', { name: /^\d+ changes?$/ })).toBeNull();
 });
+
+it('sends an edit again when the same preset moved on, and never to another preset', async () => {
+  const state = setup();
+  const moved = {
+    ...state,
+    session: 'audio-restarted',
+    revision: 9,
+    control: { ...state.control!, session: 'restarted', revision: 12 },
+  };
+  state.control!.authoring = [
+    {
+      node: 'amp',
+      status: {
+        can_undo: true,
+        can_redo: false,
+        layout: { left: [], right: [], stereo: false },
+        settings: [],
+      },
+    },
+  ] as NonNullable<typeof state.control>['authoring'];
+  vi.mocked(rigAudioCommand)
+    .mockRejectedValueOnce(
+      new Error('rig_audio_state_conflict; refresh status'),
+    )
+    .mockResolvedValueOnce(moved as never);
+  vi.mocked(rigAudioState).mockResolvedValue(moved as never);
+
+  const bar = await screen.findByRole('toolbar', { name: 'Chain tools' });
+  fireEvent.click(await within(bar).findByRole('button', { name: 'Changes' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo edit' }));
+  await waitFor(() =>
+    expect(rigAudioCommand).toHaveBeenLastCalledWith(moved, {
+      kind: 'authoring',
+      command: {
+        session: 'restarted',
+        expected_revision: 12,
+        node: 'amp',
+        action: { kind: 'undo' },
+      },
+    }),
+  );
+  expect(screen.queryByText(/Could not update the rig/)).toBeNull();
+});

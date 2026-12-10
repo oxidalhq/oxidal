@@ -5,6 +5,9 @@ use serde::{Deserialize, Serialize};
 use std::{fs, io::Write, path::PathBuf};
 
 pub const OFFLINE_DRAFT_DIR: &str = "native-runtime/drafts";
+/// Most owned snapshots one library holds. The factory collection alone asks
+/// for about 180 captures and impulses, so this leaves room for the player's own.
+const MAX_OWNED: usize = 512;
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -54,7 +57,7 @@ impl OwnedStore {
             if id.starts_with('.') {
                 continue;
             }
-            if result.len() >= 128 {
+            if result.len() >= MAX_OWNED {
                 return Err(Error::Invalid("Owned library full"));
             }
             result.push(self.read(&id)?.0);
@@ -110,7 +113,7 @@ impl OwnedStore {
             return Err(Error::Invalid("Owned identity required"));
         }
         let entries = self.list()?;
-        if entries.len() >= 128
+        if entries.len() >= MAX_OWNED
             || entries
                 .iter()
                 .map(|e| u64::from(e.preset.size_bytes))

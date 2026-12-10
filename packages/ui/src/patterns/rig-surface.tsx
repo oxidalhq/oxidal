@@ -88,7 +88,7 @@ import { VisualControl } from '../widgets/visual-control';
 import { BlockActions } from './block-actions';
 import { BlockChooser, type EffectChoice } from './block-chooser';
 import { ChainWorkspace } from './chain-workspace';
-import type { ToneCatalogue } from './model-browser';
+import type { ToneCatalogue, ToneSelect } from './model-browser';
 import { RigEditHistory } from './rig-edit-history';
 import { RigHeading } from './rig-heading';
 import {
@@ -199,6 +199,7 @@ export function RigSurface({
   downloads,
   onGetModel,
   catalogue,
+  toneSelect,
   chainView = 'route',
   header,
   className,
@@ -259,6 +260,8 @@ export function RigSurface({
   onGetModel?: (choice: ModelChoice) => void;
   /** Search TONE3000 from the Change sheet. */
   catalogue?: ToneCatalogue;
+  /** TONE3000's own catalogue page for the Change sheet. */
+  toneSelect?: ToneSelect;
   /**
    * `map` draws the chain as a map you pan and zoom (Tree switches back to
    * the route), with the chain bar and the panel under it. The parent gives
@@ -1048,6 +1051,7 @@ export function RigSurface({
           downloads={downloads}
           onGet={onGetModel}
           catalogue={catalogue}
+          select={toneSelect}
           onBack={() => {
             const was = before.current;
             if (was) onRoute(updateBlock(route, was.id, () => was));

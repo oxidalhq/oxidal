@@ -203,11 +203,16 @@ pub struct Contract {
     pub model_removal_preview: oxidal_presets::ModelRemovalPreview,
     pub model_removal_request: oxidal_presets::ModelRemovalRequest,
     pub model_removal_result: oxidal_presets::ModelRemovalResult,
+    pub folder_removal_preview: oxidal_presets::FolderRemovalPreview,
+    pub folder_removal_request: oxidal_presets::FolderRemovalRequest,
+    pub folder_removal_result: oxidal_presets::FolderRemovalResult,
     pub removal_request: oxidal_presets::RemovalRequest,
     pub removal_result: oxidal_presets::RemovalResult,
     pub local_model: local_models::LocalModel,
     pub capture_levels: oxidal_presets::CaptureLevels,
     pub local_model_page: local_models::LocalModelPage,
+    pub model_folder_list: local_models::ModelFolderList,
+    pub model_folder_edit: oxidal_presets::FolderEdit,
     pub native_defaults: oxidal_tone3000::preferences::Snapshot,
     pub native_defaults_update: oxidal_tone3000::preferences::Update,
     pub rig_document: rig_library::RigDocument,
@@ -585,8 +590,18 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         )
         .route("/models/local/collection", post(local_models::collection))
         .route(
+            "/models/local/folders",
+            get(local_models::folders)
+                .post(local_models::edit_folders)
+                .layer(DefaultBodyLimit::max(512 * 1024)),
+        )
+        .route(
             "/models/local/removal",
             get(library_removal::preview_model).post(library_removal::remove_model),
+        )
+        .route(
+            "/models/local/removal/folder",
+            get(library_removal::preview_folder).post(library_removal::remove_folder),
         )
         .route("/tone3000/stage", post(provider::download::stage))
         .route(

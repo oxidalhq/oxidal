@@ -20,6 +20,7 @@ import {
   ModelBrowser,
   type ModelChoice,
   type ToneCatalogue,
+  type ToneSelect,
 } from './model-browser';
 import { DockableSheet } from './tool-dock';
 
@@ -80,6 +81,7 @@ export function SwapSheet({
   downloads = {},
   onGet,
   catalogue,
+  select,
 }: {
   block: BlockModel | null;
   open: boolean;
@@ -96,6 +98,8 @@ export function SwapSheet({
   onGet?: (choice: ModelChoice) => void;
   /** Search TONE3000 from here. */
   catalogue?: ToneCatalogue;
+  /** Find a capture on TONE3000's own page; the one picked plays at once. */
+  select?: ToneSelect;
 }) {
   const [tried, setTried] = React.useState<ModelChoice[]>([]);
   const [current, setCurrent] = React.useState<string | null>(null);
@@ -122,24 +126,31 @@ export function SwapSheet({
   }
   if (!open && openedFor) setOpenedFor(null);
 
-  if (!block) return null;
-  const kind = modelKind(block);
+  const kind = block ? modelKind(block) : null;
   const trimFor = (choice: ModelChoice, match = matching) =>
     match && originalLoudness !== undefined && choice.loudness !== undefined
       ? Math.round((originalLoudness - choice.loudness) * 10) / 10
       : 0;
+  // The model playing now, first in the tones tried so far.
+  const remember = (choice: ModelChoice) => {
+    setCurrent(choice.id);
+    setTried((all) =>
+      [choice, ...all.filter((c) => c.id !== choice.id)].slice(0, 4),
+    );
+  };
   const tryModel = (
     choice: ModelChoice,
     match = matching,
     variant?: string,
   ) => {
-    setCurrent(choice.id);
-    setTried((all) =>
-      [choice, ...all.filter((c) => c.id !== choice.id)].slice(0, 4),
-    );
+    remember(choice);
     onTry({ kind: 'model', choice, trim: trimFor(choice, match), variant });
   };
-  const known = [...models, ...(catalogue?.results ?? [])];
+  const known = [
+    ...models,
+    ...(catalogue?.results ?? []),
+    ...(select?.picked ?? []),
+  ];
   const playing = known.find((m) => m.id === current);
   const trim = playing ? trimFor(playing) : 0;
   // A model not on the device yet arrives first, then plays.
@@ -151,12 +162,44 @@ export function SwapSheet({
     setWanted({ id: choice.id, variant });
     onGet?.(choice);
   };
+  // A capture picked in the TONE3000 window downloads, then plays.
+  const pick = select?.picked[0];
+  const [lastPick, setLastPick] = React.useState(pick?.id);
+  if (pick && pick.id !== lastPick) {
+    setLastPick(pick.id);
+    if (open && pick.kind === kind) setWanted({ id: pick.id });
+  }
+  const fetching = React.useRef(new Set<string>());
+  React.useEffect(() => {
+    if (!pick || pick.downloaded || wanted?.id !== pick.id) return;
+    if (fetching.current.has(pick.id)) return;
+    fetching.current.add(pick.id);
+    onGet?.(pick);
+  }, [pick, wanted, onGet]);
+
+  // Once the model is on the device, it plays. The rig around the sheet
+  // changes after drawing, not while the sheet draws.
+  const [arrival, setArrival] = React.useState<Trial | null>(null);
   const arrived =
     wanted && known.find((m) => m.id === wanted.id && m.downloaded);
   if (wanted && arrived) {
     setWanted(null);
-    tryModel(arrived, matching, wanted.variant);
+    remember(arrived);
+    setArrival({
+      kind: 'model',
+      choice: arrived,
+      trim: trimFor(arrived),
+      variant: wanted.variant,
+    });
   }
+  const sent = React.useRef<Trial | null>(null);
+  React.useEffect(() => {
+    if (!arrival || sent.current === arrival) return;
+    sent.current = arrival;
+    onTry(arrival);
+  }, [arrival, onTry]);
+
+  if (!block) return null;
 
   const groups = [...new Set(types.map((t) => t.group))];
 
@@ -241,6 +284,7 @@ export function SwapSheet({
               playing={current}
               downloads={downloads}
               catalogue={catalogue}
+              select={select}
               onTry={attempt}
               onGet={onGet}
             />

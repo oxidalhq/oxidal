@@ -129,7 +129,11 @@ active at a time, and there are three ways to change it:
   selects it. A guitar chosen by hand afterwards stays until another preset
   starts. Deleting a guitar forgets the presets that remembered it.
 
-Even out does not depend on the active guitar and never changes it.
+**Measure strum** sets a guitar's trim so a hard strum peaks at the Oxidal input
+level, −18 dBFS after the trim. Factory sounds and Even out are measured with a
+phrase at that same level. Changing guitar therefore only changes the trim, at
+once; no preset needs measuring again. Even out does not depend on the active
+guitar and never changes it.
 
 ## Tuner
 
@@ -156,20 +160,41 @@ tuner stays available under Protect.
 
 ## Even out measurement boundary
 
-Even out measures its built-in reference riff before master volume and venue EQ,
-with the same Mono or Stereo fold as playback. Measurements from an older
-algorithm or the other channel mode need remeasurement. A scene's correction
-replaces an older whole-preset measurement; it is not added to it. The chart
-shows the predicted result of stored corrections, not a second measurement of
-the corrected output. An unmeasured or changed preset still needs Even out.
+Even out sets every measured preset and scene to one fixed loudness,
+−18 LUFS for the reference phrase. The target does not move when sounds are
+added or removed. Oxidal sounds are built to that level and arrive with their
+measured loudness when they are saved, so they play evenly on first play; Even
+out is run by hand for presets you make or change. A sound is turned down by as
+much as it needs and turned up by at most 12 dB: a reading far below the target
+usually means the sound hardly reacted to the phrase, and a larger boost would
+be too loud once it is played for real.
 
-The riff is a repeatable comparison, not a guarantee for every guitar, playing
+The reference phrase is eight seconds of plucked-string synthesis at the Oxidal
+input level (−18 dBFS peak): a full strummed chord left to ring, palm-muted low
+notes, a power chord, firm single notes, a softly picked arpeggio, held lead
+notes and short muted funk strokes. Loudness is gated as in
+[ITU-R BS.1770](https://www.itu.int/rec/R-REC-BS.1770): 400 ms blocks, without
+blocks under −70 LUFS or more than 10 LU under the average of the rest, so the
+gaps of a gated sound and the quiet start of a swell do not lower the reading.
+
+Even out measures before master volume and venue EQ, with the same Mono or
+Stereo fold as playback. Measurements from an older algorithm or the other
+channel mode need remeasurement. A scene's correction replaces an older
+whole-preset measurement; it is not added to it. The chart shows the predicted
+result of stored corrections, not a second measurement of the corrected output.
+
+A scene and its level reach the audio worker as two commands. When a scene
+chosen on screen needs a lower level than the one playing, the level is lowered
+first, so the moment between the two is never louder than either scene. A scene
+changed by a footswitch inside the worker receives its level one step later.
+
+The phrase is a repeatable comparison, not a guarantee for every guitar, playing
 style or long effect tail. The mono measurement regression checks one-sided and
 phase-opposed signals, because summing channels can change loudness. See
 [EBU Tech 3343](https://tech.ebu.ch/docs/tech/tech3343v4_1.pdf) for the relationship
 between downmix coefficients, channel correlation and resulting loudness.
 
-Calibration uses a separate low-priority worker that renders the reference riff
+Calibration uses a separate low-priority worker that renders the reference phrase
 to memory. It never opens an audio or MIDI device, replaces the playing preset,
 or changes live master levels. Only one measurement runs at a time, paced below
 realtime. Cancellation kills and reaps that worker; live playback continues.

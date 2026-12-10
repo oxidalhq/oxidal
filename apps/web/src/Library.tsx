@@ -1,4 +1,4 @@
-import { Play, Plus, UploadSimple } from '@phosphor-icons/react';
+import { Plus, UploadSimple } from '@phosphor-icons/react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
@@ -15,13 +15,16 @@ import {
 } from '@oxidal/design-system/components/select';
 import { StateNotice } from '@oxidal/design-system/components/states';
 import { Caption } from '@oxidal/design-system/components/text';
-import { cn } from '@oxidal/design-system/lib/cn';
 import { useRemembered } from '@oxidal/design-system/lib/use-remembered';
 import { LIBRARY_SECTIONS } from '@oxidal/design-system/patterns/library-sections';
+import {
+  PresetCovers,
+  type PresetSource,
+  PresetSourceTabs,
+} from '@oxidal/design-system/patterns/preset-covers';
 import { PresetGearFilter } from '@oxidal/design-system/patterns/preset-gear-filter';
 import { SettingNotice } from '@oxidal/design-system/patterns/settings-page';
 import { Workspace } from '@oxidal/design-system/patterns/workspace';
-import { ArtworkMosaic } from '@oxidal/design-system/widgets/artwork-mosaic';
 
 import {
   type AudioState,
@@ -139,10 +142,6 @@ export function Library({
     '',
   );
   const [mineDialog, setMineDialog] = useState<MineTarget | null>(null);
-  const [soundFormat, setSoundFormat] = useWorkspaceState<'nam' | 'ir'>(
-    'library-sound-format',
-    'nam',
-  );
   const [composer, setComposer] = useWorkspaceState<
     null | 'effects' | 'tone3000'
   >('library-composer', null);
@@ -186,6 +185,10 @@ export function Library({
     'browse',
   );
   const [gear, setGear] = useSessionState('library-tone3000-gear', '');
+  const [presetSource, setPresetSource] = useSessionState<PresetSource>(
+    'library-tone3000-source',
+    'all',
+  );
   const imported = useMemo(
     () => presets.map(({ sha256: id }) => ({ id, owned: false })),
     [presets],
@@ -479,6 +482,8 @@ export function Library({
     );
     const matchesSource = matchesArtworkSource(sources, toneQuery);
     return (
+      (presetSource === 'all' ||
+        (presetSource === 'factory') === !!p.factory) &&
       (matchesText ||
         (matchesSource &&
           detailsMatch(
@@ -826,6 +831,16 @@ export function Library({
                     </Button>
                   </>,
                 )}
+                <PresetSourceTabs
+                  value={presetSource}
+                  onChange={setPresetSource}
+                  factoryLabel="TONE3000 factory"
+                  counts={{
+                    all: presets.length,
+                    factory: presets.filter((p) => p.factory).length,
+                    imported: presets.filter((p) => !p.factory).length,
+                  }}
+                />
                 {importMessage && (
                   <SettingNotice
                     live
@@ -862,76 +877,35 @@ export function Library({
                   // Storybook's artwork view: square cover cards in a grid,
                   // each with its preset's picture, name and contents;
                   // opening one shows its details and every source.
-                  <ul
-                    aria-label="TONE3000 presets"
-                    className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-4 p-0"
-                  >
-                    {originalsShown.map((preset) => {
+                  <PresetCovers
+                    label="TONE3000 presets"
+                    playDisabled={!connected || loadingId !== null}
+                    onOpen={(id) =>
+                      setPreview({
+                        kind: 'original',
+                        id,
+                        name: presets.find((p) => p.sha256 === id)?.name ?? '',
+                      })
+                    }
+                    onPlay={(id) => void play(id, false)}
+                    covers={originalsShown.map((preset) => {
                       const source = { id: preset.sha256, owned: false };
                       const art = cachedPresetPictures(
                         source,
                         originalArt[artworkPresetKey(source)] ?? [],
                       );
-                      const active =
-                        playing?.phase === 'running' &&
-                        playing.configured?.preset_id === preset.sha256 &&
-                        !playing.configured.owned;
-                      return (
-                        <li
-                          key={preset.sha256}
-                          className="relative grid gap-1.5"
-                        >
-                          <span
-                            className={cn(
-                              'relative grid aspect-square w-full place-items-center overflow-hidden rounded-pad border border-border bg-card',
-                              active && 'border-foreground shadow-raised',
-                            )}
-                          >
-                            {art.length ? (
-                              <ArtworkMosaic sources={art} />
-                            ) : (
-                              <span
-                                aria-hidden="true"
-                                className="font-display text-3xl font-semibold text-muted-foreground"
-                              >
-                                {preset.name.slice(0, 1)}
-                              </span>
-                            )}
-                          </span>
-                          {/* The name opens the details; it covers the card,
-                              so the whole card is the way in. */}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setPreview({
-                                kind: 'original',
-                                id: preset.sha256,
-                                name: preset.name,
-                              })
-                            }
-                            className="truncate rounded-sm text-left text-sm font-medium after:absolute after:inset-0 after:rounded-pad focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                          >
-                            {preset.name}
-                          </button>
-                          <Caption as="span" className="truncate text-xs">
-                            {preset.block_count} blocks
-                            {art.length ? ` · ${art.length} with artwork` : ''}
-                          </Caption>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={!connected || loadingId !== null}
-                            aria-label={`Play ${preset.name}`}
-                            className="relative z-10"
-                            onClick={() => void play(preset.sha256, false)}
-                          >
-                            <Play aria-hidden="true" />{' '}
-                            {active ? 'Playing' : 'Play'}
-                          </Button>
-                        </li>
-                      );
+                      return {
+                        id: preset.sha256,
+                        name: preset.name,
+                        caption: `${preset.block_count} blocks${art.length ? ` · ${art.length} with artwork` : ''}`,
+                        pictures: art,
+                        playing:
+                          playing?.phase === 'running' &&
+                          playing.configured?.preset_id === preset.sha256 &&
+                          !playing.configured.owned,
+                      };
                     })}
-                  </ul>
+                  />
                 ) : (
                   <ul className="m-0 grid list-none gap-2 p-0">
                     {originalsShown.map((preset) =>
@@ -968,25 +942,7 @@ export function Library({
           </div>
         )}
         {section === 'tones' && (
-          <div>
-            <SegmentedControl
-              value={soundFormat}
-              aria-label="Sound type"
-              className="my-3"
-              onValueChange={(value) => {
-                if (value === 'nam' || value === 'ir') setSoundFormat(value);
-              }}
-            >
-              <Segment value="nam">NAM captures</Segment>
-              <Segment value="ir">Cabinet IRs</Segment>
-            </SegmentedControl>
-            <ModelLibrary
-              key={soundFormat}
-              format={soundFormat}
-              connected={connected}
-              onOpenRig={onOpenRig}
-            />
-          </div>
+          <ModelLibrary connected={connected} onOpenRig={onOpenRig} />
         )}
         {section === 'di' && (
           <div>

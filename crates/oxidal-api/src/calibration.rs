@@ -20,16 +20,24 @@ use std::{
     time::Duration,
 };
 
-/// Seconds of riff measured per preset or scene, after the host's settling second.
-const MEASURE_SECONDS: f32 = 3.0;
-/// Calibration uses the host's complete correction range. The target is moved
-/// down when necessary so the whole measured library remains reachable instead
-/// of leaving quiet sounds behind at a smaller arbitrary ceiling.
+/// One whole reference phrase is measured, after the host's settling second.
+const MEASURE_SECONDS: f32 = 8.0;
+/// The host's complete correction range, used for turning a sound down.
 const MAX_OFFSET_DB: f32 = oxidal_audio::tools::HostLevels::OFFSET_RANGE.1;
-/// Stable Oxidal factory riff level. It must not depend on one unit's guitar.
-const FACTORY_REFERENCE_PEAK_DB: f32 = -12.0;
+/// Even out never turns a sound up by more than this. A sound that reads far
+/// too quiet usually did not react to the phrase; a larger boost would be
+/// dangerous the moment it is played for real.
+const MAX_BOOST_DB: f32 = 12.0;
+/// The loudness every sound is evened out to. Factory sounds are built to
+/// this level, so it is fixed and does not move with the library.
+/// See `docs/audio.md`.
+pub const TARGET_LUFS: f32 = -18.0;
+/// The Oxidal input level: the peak of the reference phrase, and the level a
+/// guitar profile's trim brings a hard strum to. It must not depend on one
+/// unit's guitar.
+pub const INPUT_LEVEL_PEAK_DB: f32 = -18.0;
 /// Changing the reference invalidates cached measurements without changing the file schema.
-const FACTORY_REFERENCE_REVISION: &str = "oxidal-factory-riff-v2";
+const FACTORY_REFERENCE_REVISION: &str = "oxidal-factory-phrase-v3";
 
 fn measurement_content(content: &str, mono: bool) -> String {
     let mode = if mono { "mono" } else { "stereo" };
@@ -51,43 +59,14 @@ pub struct Measured {
 pub struct Calibration {
     pub measured: BTreeMap<String, Measured>,
 }
-fn correction(target: f32, lufs: f32) -> f32 {
-    (((target - lufs) * 2.0).round() / 2.0 + 0.0).clamp(-MAX_OFFSET_DB, MAX_OFFSET_DB)
+fn correction(lufs: f32) -> f32 {
+    (((TARGET_LUFS - lufs) * 2.0).round() / 2.0 + 0.0).clamp(-MAX_OFFSET_DB, MAX_BOOST_DB)
 }
 impl Calibration {
-    /// The loudness every preset is evened out to. Prefer the median, then move
-    /// it into the range every measurement can reach with the host correction.
-    /// This normally lowers the target instead of adding unsafe gain to a quiet
-    /// outlier.
+    /// The loudness every preset is evened out to, once anything is measured.
     /// See `docs/audio.md` for the user-visible calibration policy.
     pub fn target(&self) -> Option<f32> {
-        let mut values: Vec<f32> = self.measured.values().map(|m| m.lufs).collect();
-        if values.is_empty() {
-            return None;
-        }
-        values.sort_by(f32::total_cmp);
-        let middle = values.len() / 2;
-        let median = if values.len().is_multiple_of(2) {
-            (values[middle - 1] + values[middle]) / 2.0
-        } else {
-            values[middle]
-        };
-        let lowest_target = values
-            .iter()
-            .map(|lufs| lufs - MAX_OFFSET_DB)
-            .fold(f32::NEG_INFINITY, f32::max);
-        let highest_target = values
-            .iter()
-            .map(|lufs| lufs + MAX_OFFSET_DB)
-            .fold(f32::INFINITY, f32::min);
-        Some(if lowest_target <= highest_target {
-            median.clamp(lowest_target, highest_target)
-        } else {
-            // A library wider than the complete host range cannot share one
-            // reachable target. Centre the unavoidable residual error so Sound
-            // Check can identify both sides truthfully.
-            (lowest_target + highest_target) / 2.0
-        })
+        (!self.measured.is_empty()).then_some(TARGET_LUFS)
     }
     pub(crate) fn for_output(mut self, mono: bool) -> Self {
         let prefix = measurement_content("", mono);
@@ -95,9 +74,8 @@ impl Calibration {
         self
     }
     pub fn offset(&self, key: &str) -> Option<f32> {
-        let target = self.target()?;
         let lufs = self.measured.get(key)?.lufs;
-        Some(correction(target, lufs))
+        Some(correction(lufs))
     }
     /// Offsets for what is playing: the TONE3000 preset, or the sounding scene.
     pub fn total(&self, playing: &[String]) -> f32 {
@@ -285,6 +263,62 @@ impl Store {
         calibration.measured.extend(copied);
         self.save(calibration)
     }
+    /// A factory sound saved exactly as Oxidal built it carries the loudness
+    /// measured for each scene when the collection was made, so it plays at
+    /// the target on first play without running Even out. The readings are
+    /// tied to this revision: an edited copy is measured like any other sound.
+    /// @see docs/factory-collection.md
+    pub(crate) fn seed_factory(
+        &self,
+        manifest: &oxidal_presets::manifest::Manifest,
+        revision: &str,
+        mono: bool,
+    ) -> Result<(), String> {
+        let Some(author) = manifest.extensions.get("urn:oxidal:authoring") else {
+            return Ok(());
+        };
+        if author.get("origin").and_then(|v| v.as_str()) != Some("oxidal_example") {
+            return Ok(());
+        }
+        let Some(readings) = author.get("factory_loudness").and_then(|v| v.as_object()) else {
+            return Ok(());
+        };
+        let scenes = manifest.scenes().ok().flatten();
+        let mut calibration = self.current();
+        for (scene, reading) in readings.iter().take(64) {
+            // Each reading is [stereo, mono] in LUFS.
+            let Some(lufs) = reading
+                .get(usize::from(mono))
+                .and_then(|v| v.as_f64())
+                .filter(|v| (-70.0..=10.0).contains(v))
+            else {
+                continue;
+            };
+            let (key, name) = if scene.is_empty() {
+                (format!("scenes:{}", manifest.id), manifest.name.clone())
+            } else {
+                let Some(found) = scenes
+                    .as_ref()
+                    .and_then(|s| s.scenes.iter().find(|s| s.id == *scene))
+                else {
+                    continue;
+                };
+                (
+                    crate::boosts::key_scene(&manifest.id, scene),
+                    format!("{} · {}", manifest.name, found.name),
+                )
+            };
+            calibration.measured.insert(
+                key,
+                Measured {
+                    name,
+                    content: measurement_content(revision, mono),
+                    lufs: lufs as f32,
+                },
+            );
+        }
+        self.save(calibration)
+    }
     fn state(&self, mono: bool) -> CalibrationState {
         let calibration = self.current().for_output(mono);
         let target = calibration.target();
@@ -297,7 +331,7 @@ impl Store {
                     key: key.clone(),
                     name: m.name.clone(),
                     lufs: m.lufs,
-                    offset_db: target.map_or(0.0, |t| correction(t, m.lufs)),
+                    offset_db: correction(m.lufs),
                 })
                 .collect(),
             progress: self.progress(),
@@ -454,7 +488,7 @@ async fn measure(
     let request = Request {
         target,
         stream: stream.clone(),
-        peak_db: FACTORY_REFERENCE_PEAK_DB,
+        peak_db: INPUT_LEVEL_PEAK_DB,
         seconds: MEASURE_SECONDS,
     };
     render(
@@ -871,9 +905,10 @@ mod tests {
     #[test]
     fn playback_uses_previous_measurements_until_background_run_finishes() {
         let store = Store::load(std::env::temp_dir().join("oxidal-no-calibration-test.json"));
-        *store.value.lock().unwrap() = measured(&[("a", -26.0), ("b", -20.0)]);
+        let t = TARGET_LUFS;
+        *store.value.lock().unwrap() = measured(&[("a", t - 3.0), ("b", t)]);
         store.hold_playback(true);
-        *store.value.lock().unwrap() = measured(&[("a", -20.0), ("b", -20.0)]);
+        *store.value.lock().unwrap() = measured(&[("a", t), ("b", t)]);
         assert_eq!(store.for_playback().offset("a"), Some(3.0));
         store.hold_playback(false);
         assert_eq!(store.for_playback().offset("a"), Some(0.0));
@@ -910,9 +945,9 @@ mod tests {
         data.measured.get_mut("mono").unwrap().content = measurement_content("a", true);
         data.measured.get_mut("stereo").unwrap().content = measurement_content("a", false);
         *store.value.lock().unwrap() = data;
-        for (mono, key, expected) in [(true, "mono", -20.0), (false, "stereo", -8.0)] {
+        for (mono, key) in [(true, "mono"), (false, "stereo")] {
             let state = store.state(mono);
-            assert_eq!(state.target_lufs, Some(expected));
+            assert_eq!(state.target_lufs, Some(TARGET_LUFS));
             assert_eq!(state.entries.len(), 1);
             assert_eq!(state.entries[0].key, key);
             assert_eq!(store.for_playback().for_output(mono).offset("old"), None);
@@ -921,45 +956,85 @@ mod tests {
     }
 
     #[test]
-    fn offsets_use_the_median_when_every_sound_can_reach_it() {
-        let c = measured(&[("clean", -26.0), ("crunch", -20.0), ("heavy", -14.0)]);
-        assert_eq!(c.target(), Some(-20.0));
+    fn every_sound_is_evened_out_to_the_fixed_target() {
+        let t = TARGET_LUFS;
+        let c = measured(&[("clean", t - 6.0), ("crunch", t), ("heavy", t + 6.0)]);
+        assert_eq!(c.target(), Some(t));
         assert_eq!(c.offset("clean"), Some(6.0));
         assert_eq!(c.offset("crunch"), Some(0.0));
         assert_eq!(c.offset("heavy"), Some(-6.0));
         assert_eq!(c.offset("unknown"), None);
         assert_eq!(c.total(&["heavy".into(), "missing".into()]), -6.0);
-        let even = measured(&[("a", -30.0), ("b", -20.0)]);
-        assert_eq!(even.target(), Some(-25.0));
-        // A wild outlier moves the target down and uses the full bounded host
-        // correction rather than claiming that the median was reached.
-        let wild = measured(&[("quiet", -60.0), ("a", -20.0), ("b", -20.0)]);
-        assert_eq!(wild.target(), Some(-36.0));
-        assert_eq!(wild.offset("quiet"), Some(MAX_OFFSET_DB));
-        assert_eq!(wild.offset("a"), Some(-16.0));
+        // Adding or removing sounds never moves the others.
+        let more = measured(&[("clean", t - 6.0), ("far", t + 20.0), ("further", t + 22.0)]);
+        assert_eq!(more.offset("clean"), Some(6.0));
+        assert_eq!(more.offset("further"), Some(-22.0));
         assert_eq!(Calibration::default().target(), None);
         assert!(c.offset("crunch").unwrap().is_sign_positive());
     }
 
+    /// A sound that hardly reacted to the phrase reads very quiet. Turning it
+    /// up by all of that would be far too loud once it is played for real.
     #[test]
-    fn reachable_target_evens_a_wide_library_inside_the_host_range() {
-        let c = measured(&[
-            ("broken-radio", -46.5),
-            ("median", -17.9),
-            ("studio-glass", -8.6),
-        ]);
-        assert_eq!(c.target(), Some(-22.5));
-        for key in ["broken-radio", "median", "studio-glass"] {
-            let corrected = c.measured[key].lufs + c.offset(key).unwrap();
-            assert!((corrected + 22.5).abs() <= 0.25, "{key}: {corrected}");
-        }
+    fn a_very_quiet_reading_is_turned_up_by_a_bounded_amount() {
+        let c = measured(&[("pad", TARGET_LUFS - 30.0), ("loud", TARGET_LUFS + 40.0)]);
+        assert_eq!(c.offset("pad"), Some(MAX_BOOST_DB));
+        assert_eq!(c.offset("loud"), Some(-MAX_OFFSET_DB));
+    }
+
+    /// A factory sound saved as built brings its measured loudness, for the
+    /// unit's channel mode, and plays at the target without a run.
+    #[test]
+    fn a_factory_sound_arrives_with_its_measured_loudness() {
+        let manifest = |authoring: serde_json::Value| {
+            oxidal_presets::manifest::Manifest::parse(
+                &serde_json::to_vec(&serde_json::json!({
+                    "format":"oxidal.preset","formatVersion":1,
+                    "id":"00000000-0000-4000-8000-0000000000aa","name":"Oxidal · Seeded",
+                    "tone3000":{"instances":[]},"resources":[],"requiredExtensions":[],
+                    "extensions":{"urn:oxidal:authoring": authoring},
+                    "oxidal":{"graph":{"nodes":[
+                        {"id":"in","kind":"input","audioInputs":0,"audioOutputs":2},
+                        {"id":"out","kind":"output","audioInputs":2,"audioOutputs":0}],
+                        "edges":[
+                            {"from":{"node":"in","port":0},"to":{"node":"out","port":0}},
+                            {"from":{"node":"in","port":1},"to":{"node":"out","port":1}}]},
+                        "lv2":[],"recall":{"tails":"cut"}}
+                }))
+                .unwrap(),
+            )
+            .unwrap()
+        };
+        let path = std::env::temp_dir().join(format!(
+            "oxidal-calibration-seed-{}.json",
+            std::process::id()
+        ));
+        let store = Store::load(path.clone());
+        let key = "scenes:00000000-0000-4000-8000-0000000000aa";
+        let factory = manifest(serde_json::json!({
+            "origin":"oxidal_example","factory_loudness":{"":[-21.0,-23.5]}
+        }));
+        store.seed_factory(&factory, "revision-1", true).unwrap();
+        let seeded = store.current();
+        assert_eq!(seeded.measured[key].lufs, -23.5);
+        assert_eq!(
+            seeded.measured[key].content,
+            measurement_content("revision-1", true)
+        );
+        assert_eq!(seeded.offset(key), Some(TARGET_LUFS + 23.5));
+        // Someone else's preset cannot claim a loudness.
+        let other = Store::load(path.with_extension("other"));
+        let mine = manifest(serde_json::json!({"factory_loudness":{"":[-21.0,-23.5]}}));
+        other.seed_factory(&mine, "revision-1", false).unwrap();
+        assert!(other.current().measured.is_empty());
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]
     fn reference_revision_invalidates_personalized_measurements() {
         assert_eq!(
             measurement_content("preset-revision", false),
-            "oxidal-factory-riff-v2:stereo:preset-revision"
+            "oxidal-factory-phrase-v3:stereo:preset-revision"
         );
     }
 
@@ -996,7 +1071,8 @@ mod tests {
     }
     #[test]
     fn scene_correction_replaces_an_older_whole_preset_correction() {
-        let c = measured(&[("preset", -15.0), ("preset#scene", -25.0), ("other", -20.0)]);
+        let t = TARGET_LUFS;
+        let c = measured(&[("preset", t + 5.0), ("preset#scene", t - 5.0), ("other", t)]);
         assert_eq!(c.total(&["preset".into(), "preset#scene".into()]), 5.0);
         assert_eq!(c.total(&["preset".into(), "unknown".into()]), -5.0);
         assert_ne!(

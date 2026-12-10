@@ -41,6 +41,7 @@ import {
 import { AdjustmentDialog } from './AdjustmentDialog';
 import { type AssetArtwork, setOrder } from './api';
 import { CueLinkedMix } from './components/media/SongLinkControls';
+import { allFactoryRecipes } from './factoryCatalog';
 import type { FactoryRecipe } from './factoryRecipes';
 import { LibrarySearch } from './features/library/LibrarySearch';
 import {
@@ -48,6 +49,8 @@ import {
   complexityLabel,
   engineLabel,
   sceneGuide,
+  soundItems,
+  soundSearchText,
 } from './features/library/oxidal/oxidalSounds.model';
 import {
   saveReadySound,
@@ -124,6 +127,18 @@ export function RigPresetSelector({
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  // The Library's own search text for each Oxidal sound, by its saved name,
+  // so the same words find the same sounds here and in the Library.
+  const soundText = useMemo(
+    () =>
+      new Map(
+        soundItems(allFactoryRecipes, [], []).map((item) => [
+          builtName(item.recipe!),
+          soundSearchText(item),
+        ]),
+      ),
+    [],
+  );
   const nativeChoices = useMemo(
     () => items.filter((item) => item.kind === 'tone3000'),
     [items],
@@ -448,13 +463,13 @@ export function RigPresetSelector({
     ...new Set([
       ...items.flatMap((item) => item.details?.categories ?? []),
       ...items.flatMap((item) => item.details?.metadata?.genres ?? []),
-      ...unsaved.flatMap((recipe) => recipe.categories),
       ...unsaved.flatMap((recipe) => recipe.genres),
     ]),
   ].sort((a, b) => a.localeCompare(b));
   const filteredItems = items.filter(
     (item) =>
       (detailsMatch(item.name, item.details, found) ||
+        !!soundText.get(item.name)?.includes(found) ||
         matchesArtworkSource(sourcesOf(item), found) ||
         (item.details?.metadata?.genres ?? []).some((genre) =>
           genre.toLowerCase().includes(found),
@@ -473,12 +488,10 @@ export function RigPresetSelector({
     !activeGear
       ? unsaved.filter(
           (r) =>
-            `${r.name} ${r.description} ${r.categories.join(' ')} ${r.genres.join(' ')}`
-              .toLowerCase()
-              .includes(found) &&
-            (!category ||
-              r.categories.includes(category) ||
-              r.genres.some((genre) => genre === category)),
+            (soundText.get(builtName(r)) ?? r.name.toLowerCase()).includes(
+              found,
+            ) &&
+            (!category || r.genres.some((genre) => genre === category)),
         )
       : [];
   const shown = found
@@ -984,15 +997,18 @@ function PresetThumb({
       aria-hidden={!art.length || undefined}
       className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-md border border-border bg-card text-muted-foreground [&_svg]:size-5"
     >
-      {art.length ? (
-        <ArtworkMosaic sources={art} />
-      ) : Glyph ? (
-        <Glyph />
-      ) : (
-        <span className="font-display text-lg font-semibold">
-          {(choice?.name ?? (recipe ? builtName(recipe) : '')).slice(0, 1)}
-        </span>
-      )}
+      <ArtworkMosaic
+        sources={art}
+        fallback={
+          Glyph ? (
+            <Glyph />
+          ) : (
+            <span className="font-display text-lg font-semibold">
+              {(choice?.name ?? (recipe ? builtName(recipe) : '')).slice(0, 1)}
+            </span>
+          )
+        }
+      />
     </span>
   );
 }

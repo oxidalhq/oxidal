@@ -70,7 +70,7 @@ export function SelectContent({
         data-slot="select-content"
         position={position}
         className={cn(
-          'max-h-[min(24rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-border bg-raised text-foreground shadow-raised',
+          'max-h-[min(24rem,var(--radix-select-content-available-height))] max-w-[var(--radix-select-content-available-width)] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-border bg-raised text-foreground shadow-raised',
           layer,
           position === 'popper' && 'translate-y-1',
           className,

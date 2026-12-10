@@ -1435,6 +1435,57 @@ impl Engine {
             std::thread::sleep(std::time::Duration::from_millis(2));
         }
     }
+    /// Like `wait_ready`, for playing a preset someone gave you: a block whose
+    /// model cannot be loaded, such as one the preset only names for download
+    /// from TONE3000, is removed so the rest of the chain plays. Returns the
+    /// names of the removed blocks. A preset with none of its models inside is
+    /// refused rather than played as a dry guitar. Editing and saving keep the
+    /// strict check.
+    pub fn wait_ready_without_missing(&mut self) -> Result<Vec<String>> {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+        let mut removed = Vec::new();
+        loop {
+            self.pump()?;
+            self.process(&mut vec![0.0; self.frames], &mut vec![0.0; self.frames])?;
+            let state = self.runtime()?;
+            let blocks = state["blocks"]
+                .as_array()
+                .ok_or_else(|| NativeError("missing runtime blocks".into()))?;
+            if state["truncated"] == true {
+                return Err(NativeError("native runtime exceeded bounds".into()));
+            }
+            let failed: Vec<String> = blocks
+                .iter()
+                .filter(|b| b["loadFailed"] == true)
+                .filter_map(|b| b["blockId"].as_str().map(str::to_owned))
+                .collect();
+            if !failed.is_empty() {
+                let chain = self.chain()?;
+                for id in failed {
+                    removed.push(block_title(&chain, &id).unwrap_or_else(|| id.clone()));
+                    self.remove_block(&id)?;
+                }
+                continue;
+            }
+            if blocks
+                .iter()
+                .all(|b| b["loaded"] == true && b["modelLoading"] != true)
+            {
+                // With nothing left the preset would only pass the dry guitar.
+                if blocks.is_empty() && !removed.is_empty() {
+                    return Err(NativeError(
+                        "None of this preset's models are inside the file, so it cannot play here. Use a copy of the preset that includes its models."
+                            .into(),
+                    ));
+                }
+                return Ok(removed);
+            }
+            if std::time::Instant::now() >= deadline {
+                return Err(NativeError("native readiness timeout".into()));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    }
     pub fn pump(&mut self) -> Result<()> {
         // SAFETY: !Send/!Sync and exclusive borrow retain owner-thread message dispatch.
         checked(unsafe { oxidal_t3k_pump(self.ptr.as_ptr()) })
@@ -1808,5 +1859,25 @@ pub(crate) fn parameter_display(p: &crate::protocol::Parameter) -> String {
         "gateRelease" | "gateHold" => format!("{:.1} ms", p.value),
         "toneBass" | "toneMid" | "toneTreble" => format!("{:.1}", p.value),
         _ => p.display.clone(),
+    }
+}
+
+/// The tone title of the chain block with this id, wherever it sits in the chain.
+fn block_title(chain: &serde_json::Value, id: &str) -> Option<String> {
+    match chain {
+        serde_json::Value::Object(map) => {
+            if map.get("blockId").and_then(|v| v.as_str()) == Some(id) {
+                if let Some(title) = map
+                    .get("tone")
+                    .and_then(|t| t.get("title"))
+                    .and_then(|t| t.as_str())
+                {
+                    return Some(title.to_owned());
+                }
+            }
+            map.values().find_map(|v| block_title(v, id))
+        }
+        serde_json::Value::Array(items) => items.iter().find_map(|v| block_title(v, id)),
+        _ => None,
     }
 }

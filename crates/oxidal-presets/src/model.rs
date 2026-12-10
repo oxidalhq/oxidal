@@ -18,6 +18,10 @@ struct IndexEntry {
     downloaded: bool,
     search: String,
     sort: String,
+    /// The folder the file was imported into.
+    folder: String,
+    /// The tone's gear type (amp, amp-cab, pedal…), when known.
+    gear: String,
 }
 #[derive(Debug)]
 struct CachedIndex {
@@ -149,6 +153,101 @@ fn directory(path: &Path) -> Result<()> {
 }
 /// A bounded page of local metadata plus its next immutable identity cursor.
 pub type LocalAssetPage = (Vec<(String, ModelAsset)>, Option<String>);
+
+/// Which part of the library a page shows: one folder and one gear type.
+#[derive(Debug, Clone, Default)]
+pub struct Place {
+    /// Files directly in this folder; `""` is the top level.
+    pub folder: Option<String>,
+    pub gear: Option<String>,
+}
+
+/// Folders the player arranges files in. Kept beside the store, never in a
+/// file's own metadata, so moving a file never changes its identity or
+/// breaks a rig that uses it. A file not moved stays in the folder it was
+/// imported into.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelFolders {
+    /// Folders made by hand, kept while empty.
+    #[serde(default)]
+    pub created: std::collections::BTreeSet<String>,
+    /// Files moved out of their import folder, by asset identifier.
+    #[serde(default)]
+    pub moved: BTreeMap<String, String>,
+}
+impl ModelFolders {
+    /// The folder a file is in now.
+    pub fn of<'a>(&'a self, id: &str, imported: &'a str) -> &'a str {
+        self.moved.get(id).map_or(imported, String::as_str)
+    }
+}
+
+/// One folder and how many files it holds directly.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FolderCount {
+    pub path: String,
+    pub files: u32,
+}
+
+/// A change to the player's folders.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum FolderEdit {
+    Create {
+        path: String,
+    },
+    /// Renames a folder and everything inside it.
+    Rename {
+        from: String,
+        to: String,
+    },
+    /// Removes a folder; what it held moves up one level.
+    Delete {
+        path: String,
+    },
+    /// Moves files into a folder; `""` is the top level.
+    Move {
+        ids: Vec<String>,
+        path: String,
+    },
+}
+
+/// A display folder: relative, `/`-separated, no empty or dot parts.
+pub fn valid_folder(path: &str) -> bool {
+    !path.is_empty()
+        && path.len() <= 512
+        && !path.contains('\\')
+        && !path.chars().any(char::is_control)
+        && path
+            .split('/')
+            .all(|part| !part.trim().is_empty() && !matches!(part, "." | ".."))
+}
+/// Whether `folder` is `path` or a folder inside it.
+fn inside(folder: &str, path: &str) -> bool {
+    folder == path
+        || folder
+            .strip_prefix(path)
+            .is_some_and(|rest| rest.starts_with('/'))
+}
+/// `path` with the folder `from` (or anything inside it) replaced by `to`.
+fn rebase(path: &str, from: &str, to: &str) -> Option<String> {
+    if path == from {
+        Some(to.to_owned())
+    } else {
+        path.strip_prefix(from)
+            .and_then(|rest| rest.strip_prefix('/'))
+            .map(|rest| {
+                if to.is_empty() {
+                    rest.to_owned()
+                } else {
+                    format!("{to}/{rest}")
+                }
+            })
+    }
+}
+
 #[derive(Debug)]
 pub struct ModelStore {
     root: PathBuf,
@@ -386,9 +485,34 @@ impl ModelStore {
         format: Option<&str>,
         query: &str,
     ) -> Result<LocalAssetPage> {
-        if format.is_none() && query.is_empty() {
+        self.filtered_page_in(after, downloads, format, query, &Place::default())
+    }
+    /// Like `filtered_page`, also limited to one folder (as the player has
+    /// arranged it) and one gear type.
+    pub fn filtered_page_in(
+        &self,
+        after: Option<&str>,
+        downloads: bool,
+        format: Option<&str>,
+        query: &str,
+        place: &Place,
+    ) -> Result<LocalAssetPage> {
+        if format.is_none() && query.is_empty() && place.folder.is_none() && place.gear.is_none() {
             return self.page(after, downloads);
         }
+        if place
+            .folder
+            .as_deref()
+            .is_some_and(|f| !f.is_empty() && !valid_folder(f))
+            || place.gear.as_deref().is_some_and(|g| g.len() > 64)
+        {
+            return Err(Error::Invalid("Invalid model folder or gear"));
+        }
+        let folders = if place.folder.is_some() {
+            self.folders()?
+        } else {
+            ModelFolders::default()
+        };
         if format.is_some_and(|f| !matches!(f, "nam" | "ir"))
             || query.chars().count() > 256
             || after.is_some_and(|id| !hash(id))
@@ -416,6 +540,11 @@ impl ModelStore {
                 (downloads || !e.downloaded)
                     && format.is_none_or(|f| e.format == f)
                     && e.search.contains(&query)
+                    && place.gear.as_deref().is_none_or(|g| e.gear == g)
+                    && place
+                        .folder
+                        .as_deref()
+                        .is_none_or(|f| folders.of(&e.id, &e.folder) == f)
             })
             .take(65)
             .collect::<Vec<_>>();
@@ -478,12 +607,15 @@ impl ModelStore {
                     "Model library exceeds the bounded index capacity",
                 ));
             }
+            let gear = asset.tone["gear"].as_str().unwrap_or("").to_owned();
             entries.push(IndexEntry {
                 id,
                 format: asset.format,
                 downloaded: asset.tone_id != 0,
                 search,
                 sort,
+                folder: folder.to_owned(),
+                gear,
             });
         }
         entries.sort_by(|a, b| natural_name(&a.sort, &b.sort).then(a.id.cmp(&b.id)));
@@ -566,6 +698,149 @@ impl ModelStore {
     }
     /// Verified display metadata only. This does not establish model-byte integrity
     /// or authorize playback; audio consumers must continue using `read`.
+    fn folders_path(&self) -> PathBuf {
+        let name = self
+            .root
+            .file_name()
+            .map_or_else(|| "models".into(), |n| n.to_string_lossy().into_owned());
+        self.root.with_file_name(format!("{name}-folders.json"))
+    }
+    /// The player's folders; none yet is an empty arrangement.
+    pub fn folders(&self) -> Result<ModelFolders> {
+        match fs::read(self.folders_path()) {
+            Ok(bytes) if bytes.len() <= 16 * 1024 * 1024 => serde_json::from_slice(&bytes)
+                .map_err(|_| Error::Invalid("Model folders are unreadable")),
+            Ok(_) => Err(Error::Invalid("Model folders exceed their limit")),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(ModelFolders::default()),
+            Err(e) => Err(e.into()),
+        }
+    }
+    fn save_folders(&self, folders: &ModelFolders) -> Result<()> {
+        if folders.created.len() > 4096 || folders.moved.len() > 131072 {
+            return Err(Error::Invalid("Too many folders"));
+        }
+        let bytes = serde_json::to_vec(folders)
+            .map_err(|_| Error::Invalid("Model folders cannot be saved"))?;
+        let path = self.folders_path();
+        let temporary = path.with_extension(format!("json.{}.tmp", std::process::id()));
+        fs::write(&temporary, bytes)?;
+        if let Err(error) = fs::rename(&temporary, &path) {
+            let _ = fs::remove_file(&temporary);
+            return Err(error.into());
+        }
+        Ok(())
+    }
+    /// Every folder that holds files of this kind or was made by hand, with
+    /// how many files it holds directly.
+    pub fn folder_counts(&self, format: Option<&str>, downloads: bool) -> Result<Vec<FolderCount>> {
+        let index = self.browse_index()?;
+        let folders = self.folders()?;
+        let mut counts: BTreeMap<String, u32> = BTreeMap::new();
+        for e in index.iter() {
+            if (downloads || !e.downloaded) && format.is_none_or(|f| e.format == f) {
+                *counts
+                    .entry(folders.of(&e.id, &e.folder).to_owned())
+                    .or_default() += 1;
+            }
+        }
+        for path in &folders.created {
+            counts.entry(path.clone()).or_default();
+        }
+        counts.remove("");
+        Ok(counts
+            .into_iter()
+            .map(|(path, files)| FolderCount { path, files })
+            .collect())
+    }
+    /// Applies a folder change. Files keep their identity; only where the
+    /// library shows them changes.
+    pub fn edit_folders(&self, edit: &FolderEdit) -> Result<()> {
+        let index = self.browse_index()?;
+        let mut folders = self.folders()?;
+        let imported: BTreeMap<&str, &str> = index
+            .iter()
+            .map(|e| (e.id.as_str(), e.folder.as_str()))
+            .collect();
+        let mut place = |folders: &mut ModelFolders, id: &str, path: String| {
+            if imported.get(id).copied() == Some(path.as_str()) {
+                folders.moved.remove(id);
+            } else {
+                folders.moved.insert(id.to_owned(), path);
+            }
+        };
+        match edit {
+            FolderEdit::Create { path } => {
+                if !valid_folder(path) {
+                    return Err(Error::Invalid("Choose a folder name"));
+                }
+                folders.created.insert(path.clone());
+            }
+            FolderEdit::Rename { from, to } => {
+                // A folder cannot move inside itself.
+                if !valid_folder(from) || !valid_folder(to) || rebase(to, from, "").is_some() {
+                    return Err(Error::Invalid("Choose another folder name"));
+                }
+                move_tree(&mut folders, &imported, from, to, &mut place);
+            }
+            FolderEdit::Delete { path } => {
+                if !valid_folder(path) {
+                    return Err(Error::Invalid("Choose a folder"));
+                }
+                let parent = path
+                    .rsplit_once('/')
+                    .map_or(String::new(), |(parent, _)| parent.to_owned());
+                move_tree(&mut folders, &imported, path, &parent, &mut place);
+            }
+            FolderEdit::Move { ids, path } => {
+                if !path.is_empty() && !valid_folder(path) || ids.is_empty() || ids.len() > 4096 {
+                    return Err(Error::Invalid("Choose files and a folder"));
+                }
+                for id in ids {
+                    if !imported.contains_key(id.as_str()) {
+                        return Err(Error::Conflict("A file is no longer in the library"));
+                    }
+                    place(&mut folders, id, path.clone());
+                }
+                if !path.is_empty() {
+                    folders.created.insert(path.clone());
+                }
+            }
+        }
+        // Forget files that are gone.
+        folders
+            .moved
+            .retain(|id, _| imported.contains_key(id.as_str()));
+        self.save_folders(&folders)
+    }
+    /// Every file in this folder or a folder inside it, by asset identifier.
+    pub fn ids_in_folder(&self, path: &str) -> Result<Vec<String>> {
+        if !valid_folder(path) {
+            return Err(Error::Invalid("Choose a folder"));
+        }
+        let index = self.browse_index()?;
+        let folders = self.folders()?;
+        Ok(index
+            .iter()
+            .filter(|e| inside(folders.of(&e.id, &e.folder), path))
+            .map(|e| e.id.clone())
+            .collect())
+    }
+    /// After a folder's files are deleted: forgets them, and once nothing is
+    /// left in the folder, the hand-made folders inside it as well.
+    pub fn forget_deleted(&self, path: &str) -> Result<()> {
+        let index = self.browse_index()?;
+        let mut folders = self.folders()?;
+        let present: std::collections::BTreeSet<&str> =
+            index.iter().map(|e| e.id.as_str()).collect();
+        folders.moved.retain(|id, _| present.contains(id.as_str()));
+        if !index
+            .iter()
+            .any(|e| inside(folders.of(&e.id, &e.folder), path))
+        {
+            folders.created.retain(|f| !inside(f, path));
+        }
+        self.save_folders(&folders)
+    }
     pub fn metadata(&self, id: &str) -> Result<ModelAsset> {
         if !hash(id) {
             return Err(Error::Invalid("Invalid model asset identifier"));
@@ -661,6 +936,37 @@ impl ModelStore {
         result
     }
 }
+/// Moves the folder `from`, its files and the folders inside it, to `to`.
+fn move_tree(
+    folders: &mut ModelFolders,
+    imported: &BTreeMap<&str, &str>,
+    from: &str,
+    to: &str,
+    place: &mut impl FnMut(&mut ModelFolders, &str, String),
+) {
+    let moving: Vec<(String, String)> = imported
+        .iter()
+        .filter_map(|(id, folder)| {
+            rebase(folders.of(id, folder), from, to).map(|next| ((*id).to_owned(), next))
+        })
+        .collect();
+    for (id, next) in moving {
+        place(folders, &id, next);
+    }
+    folders.created = folders
+        .created
+        .iter()
+        .filter_map(|c| match rebase(c, from, to) {
+            Some(next) if next.is_empty() => None,
+            Some(next) => Some(next),
+            None => Some(c.clone()),
+        })
+        .collect();
+    if !to.is_empty() {
+        folders.created.insert(to.to_owned());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

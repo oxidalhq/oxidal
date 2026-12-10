@@ -164,7 +164,6 @@ export const RigAdjustThenAdd: StoryObj = {
     await userEvent.click(
       canvas.getByRole('button', {
         name: 'Add a block after Pitch',
-        exact: true,
       }),
     );
     const chooser = within(page.getByRole('dialog', { name: 'Add a block' }));
@@ -174,7 +173,7 @@ export const RigAdjustThenAdd: StoryObj = {
       'Bloom',
     );
     await userEvent.click(
-      chooser.getByRole('button', { name: 'Add Bloom reverb', exact: true }),
+      chooser.getByRole('button', { name: 'Add Bloom reverb' }),
     );
     await expect(bloomBlocks()).toHaveLength(originalBlooms + 1);
     if (!canvas.queryByRole('slider', { name: 'Pitch Pitch mix' }))
@@ -214,10 +213,10 @@ export const RigImportedGear: StoryObj = {
     await userEvent.click(chooser.getByRole('combobox', { name: 'Gear' }));
     await userEvent.click(await page.findByRole('option', { name: 'Cabinet' }));
     await expect(
-      chooser.getByRole('button', { name: 'Marshall 4×12', exact: true }),
+      chooser.getByRole('button', { name: 'Marshall 4×12' }),
     ).toBeVisible();
     await expect(
-      chooser.queryByRole('button', { name: 'Bogner Fullstack', exact: true }),
+      chooser.queryByRole('button', { name: 'Bogner Fullstack' }),
     ).toBeNull();
   },
 };

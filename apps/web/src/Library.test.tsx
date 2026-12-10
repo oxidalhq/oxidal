@@ -23,6 +23,8 @@ vi.mock('./api', () => ({
   tone3000Tones: vi.fn(async () => ({ data: [], page: 1, total_pages: 1 })),
   tone3000Models: vi.fn(async () => ({ data: [] })),
   stageTone3000: vi.fn(),
+  tone3000Account: vi.fn(async () => ({ client_id: null })),
+  tone3000Tone: vi.fn(),
   toneImage: (id: number) => `/api/v1/tone3000/tones/${id}/image`,
   importPreset: vi.fn(),
   presetLibrary: vi.fn(async () => []),
@@ -100,6 +102,28 @@ it('finds imported presets by capture gear and keeps available pictures', async 
       container.querySelector('img[src="/api/v1/presets/a/artwork/a"]'),
     ).toBeInTheDocument(),
   );
+});
+
+it('shows TONE3000 factory presets apart from the ones the player imported', async () => {
+  window.location.hash = '#library/tone3000';
+  vi.mocked(presetLibrary).mockResolvedValueOnce([
+    { sha256: 'a', name: 'Bogner Fullstack', blocks: 1, factory: true },
+    { sha256: 'b', name: 'My Import', blocks: 1, factory: false },
+  ] as never);
+  vi.mocked(presetArtwork).mockResolvedValue([] as never);
+  render(<Library connected onOpenRig={() => {}} />);
+  fireEvent.click(
+    await screen.findByRole('radio', { name: /^Imported presets/ }),
+  );
+  fireEvent.click(
+    await screen.findByRole('radio', { name: 'TONE3000 factory (1)' }),
+  );
+  expect(await screen.findByText('Bogner Fullstack')).toBeVisible();
+  expect(screen.queryByText('My Import')).toBeNull();
+  fireEvent.click(screen.getByRole('radio', { name: 'Imported (1)' }));
+  expect(await screen.findByText('My Import')).toBeVisible();
+  expect(screen.queryByText('Bogner Fullstack')).toBeNull();
+  fireEvent.click(screen.getByRole('radio', { name: 'All (2)' }));
 });
 
 it('stops a preset import in flight and says what may still happen', async () => {

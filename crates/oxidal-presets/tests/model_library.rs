@@ -76,3 +76,98 @@ fn formats_and_search_are_filtered_before_bounded_metadata_pages() {
     assert!(store.read(id).is_err());
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn folders_move_files_without_changing_their_identity() {
+    use oxidal_presets::{FolderEdit, Place};
+    let root = std::env::temp_dir().join(format!("oxidal-model-folders-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let store = ModelStore::new(root.join("audition-models"));
+    let wav = b"RIFF\x04\x00\x00\x00WAVE";
+    let a = store
+        .stage_local_in_folder("A57.wav", Some("Pack/44.1 kHz/57"), wav)
+        .unwrap()
+        .0;
+    let b = store
+        .stage_local_in_folder(
+            "B57.wav",
+            Some("Pack/44.1 kHz/57"),
+            b"RIFF\x05\x00\x00\x00WAVEb",
+        )
+        .unwrap()
+        .0;
+    let c = store
+        .stage_local_in_folder(
+            "C121.wav",
+            Some("Pack/44.1 kHz/121"),
+            b"RIFF\x05\x00\x00\x00WAVEc",
+        )
+        .unwrap()
+        .0;
+    let place = |folder: &str| Place {
+        folder: Some(folder.into()),
+        gear: None,
+    };
+    let names = |folder: &str| {
+        store
+            .filtered_page_in(None, true, Some("ir"), "", &place(folder))
+            .unwrap()
+            .0
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(names("Pack/44.1 kHz/57"), vec![a.clone(), b.clone()]);
+    // Rename the pack's tidy-up level: everything inside moves with it.
+    store
+        .edit_folders(&FolderEdit::Rename {
+            from: "Pack/44.1 kHz".into(),
+            to: "MZero 69".into(),
+        })
+        .unwrap();
+    assert_eq!(names("MZero 69/57"), vec![a.clone(), b.clone()]);
+    assert_eq!(names("MZero 69/121"), vec![c.clone()]);
+    assert!(names("Pack/44.1 kHz/57").is_empty());
+    // A file keeps its identity wherever it is shown.
+    assert!(store.metadata(&a).is_ok());
+    store
+        .edit_folders(&FolderEdit::Create {
+            path: "Favourites".into(),
+        })
+        .unwrap();
+    store
+        .edit_folders(&FolderEdit::Move {
+            ids: vec![b.clone()],
+            path: "Favourites".into(),
+        })
+        .unwrap();
+    assert_eq!(names("Favourites"), vec![b.clone()]);
+    let counts = store.folder_counts(Some("ir"), true).unwrap();
+    let count = |path: &str| counts.iter().find(|c| c.path == path).map(|c| c.files);
+    assert_eq!(count("Favourites"), Some(1));
+    assert_eq!(count("MZero 69/57"), Some(1));
+    // Deleting a folder moves what it held up one level.
+    store
+        .edit_folders(&FolderEdit::Delete {
+            path: "MZero 69/121".into(),
+        })
+        .unwrap();
+    assert_eq!(names("MZero 69"), vec![c.clone()]);
+    // A folder cannot move inside itself, and paths stay relative.
+    assert!(
+        store
+            .edit_folders(&FolderEdit::Rename {
+                from: "MZero 69".into(),
+                to: "MZero 69/inner".into(),
+            })
+            .is_err()
+    );
+    assert!(
+        store
+            .edit_folders(&FolderEdit::Create {
+                path: "../escape".into(),
+            })
+            .is_err()
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}

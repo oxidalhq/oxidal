@@ -23,6 +23,26 @@ If Library sent you here, its return action appears after sign-in.
 - Use **Change model** on a supported running block to audition a capture or IR.
 - Save a copy after auditioning if you want to recall the new tone offline.
 
+### Find more on TONE3000
+
+Library › TONE3000 and **Change** in the Rig offer **Open TONE3000**. It opens
+TONE3000's own catalogue page (its Select flow) with all its filters, in a
+window over Oxidal, or in a tab on a phone. In **Change** the catalogue only
+shows gear and formats that fit the block.
+
+- The first time, sign in to TONE3000 in that window. The browser remembers it.
+- The page returns to `/tone3000-picked.html` on this device, which passes the
+  picked tone's number to the Oxidal tab that opened it and closes. The tab
+  only accepts the pick it asked for.
+- The device downloads the tone with its existing sign-in. The one-time code
+  TONE3000 adds to the return address is never used and is dropped from it.
+- In **Change**, the picked capture plays at once. If the sheet closes while
+  another capture is playing, the picked one is deleted again, unless a preset
+  uses it. In Library the picked capture is kept.
+- If the browser blocks the window, **Open in a tab** opens the same page.
+- The return address must be allowed for the publishable key. TONE3000 allows
+  any return address while none is registered for the key.
+
 If TONE3000 supplies a creator profile URL on the tone's user record, Oxidal
 shows it in tone details. Only HTTPS profile links on TONE3000 are accepted.
 Downloaded model metadata keeps the supplied link available offline.

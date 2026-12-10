@@ -1,4 +1,4 @@
-import { type FactoryRecipe, nam } from '../factoryRecipes.ts';
+import { type FactoryRecipe, level, nam } from '../factoryRecipes.ts';
 import { BLOOM, ECHO, echo, plainRig, verb } from './refreshKit.ts';
 
 /**
@@ -23,7 +23,12 @@ export const refreshSimpleRecipes: FactoryRecipe[] = [
       'A plain, open clean amp for chords, arpeggios and pedals of your own, with only a small room added.',
     performance:
       'Play it as it is. Use the guitar volume and pick attack for dynamics. The cabinet is the last block: turn it off for a real one.',
-    chain: [nam('twin-wash'), verb(BLOOM.room, 1.1, 8), nam('ir-twin')],
+    chain: [
+      nam('twin-wash'),
+      level(19.5),
+      verb(BLOOM.room, 1.1, 8),
+      nam('ir-twin'),
+    ],
   }),
   plainRig({
     id: 'SM-02',
@@ -51,6 +56,7 @@ export const refreshSimpleRecipes: FactoryRecipe[] = [
       'Play single-note lines and bends; the echo is short and fixed. The cabinet is the last block: turn it off for a real one.',
     chain: [
       nam('slo-ltd'),
+      level(15),
       echo(ECHO.digital, 360, 20, 14),
       verb(BLOOM.room, 1.1, 8),
       nam('ir-jcm900'),
@@ -88,16 +94,15 @@ export const refreshSimpleRecipes: FactoryRecipe[] = [
     genres: ['Ambient', 'Post-rock'],
     era: 'Modern',
     description:
-      'A chiming class-A clean amp, a long echo, a hall and a cabinet impulse as the last block. A plain pad-and-swell rig. Plain rig.',
+      'A chiming class-A clean amp with its cabinet, a long echo and a hall. A plain pad-and-swell rig. Plain rig.',
     inspiration:
       'Ambient and post-rock guitar: a chiming clean amp with a long echo and a hall behind it.',
     performance:
-      'Play slow chords and swells with the volume knob. The echo and hall are fixed. The cabinet is the last block: turn it off for a real one.',
+      'Play slow chords and swells with the volume knob. The echo and hall are fixed.',
     chain: [
       nam('ac30-pad'),
       echo(ECHO.tape, 520, 38, 24),
       verb(BLOOM.hall, 3, 20),
-      nam('ir-vox'),
     ],
   }),
 ];

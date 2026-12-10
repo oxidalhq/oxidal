@@ -588,6 +588,8 @@ pub async fn publish(
             );
         }
     }
+    let calibration = shared.calibration.clone();
+    let mono = shared.levels.current().mono;
     job(shared, false, move |root| {
         if request.working && (request.source.is_none() || request.version_target.is_some()) {
             return Err(Error::Invalid("A working copy names its source"));
@@ -766,6 +768,11 @@ pub async fn publish(
             )?;
         }
         let revision = store.save(&bundle)?;
+        // A sound saved as built, not from another preset, may bring the
+        // loudness measured when the factory collection was made.
+        if request.source.is_none() && !request.working {
+            let _ = calibration.seed_factory(&manifest, &revision, mono);
+        }
         if let Some(source) = &request.source
             && replaces
         {

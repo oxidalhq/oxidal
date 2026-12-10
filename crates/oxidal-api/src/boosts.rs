@@ -228,6 +228,31 @@ async fn playing(shared: &Shared) -> Vec<String> {
     }
 }
 
+/// Before a scene change: when the coming scene needs a lower output offset
+/// than the one playing, lower it first. The scene and its level arrive as two
+/// commands, and the short moment between them is then never louder than
+/// either scene. `follow` settles the level after the change either way.
+/// @see docs/audio.md
+pub(crate) async fn lead(shared: &Shared, scene: &str) {
+    let playing = playing(shared).await;
+    let Some(id) = playing.first().and_then(|key| key.strip_prefix("scenes:")) else {
+        return;
+    };
+    let coming = vec![playing[0].clone(), key_scene(id, scene)];
+    let (lo, hi) = HostLevels::OFFSET_RANGE;
+    let desired_db = (shared.boosts.current().total(&coming)
+        + shared.calibration.for_playback().total(&coming))
+    .clamp(lo, hi);
+    let current = shared.levels.current();
+    if desired_db < current.boost_db {
+        let levels = HostLevels {
+            boost_db: desired_db,
+            ..current
+        };
+        let _ = crate::levels::apply_running(shared, levels).await;
+    }
+}
+
 /// Applies the playing preset's and scene's boost when it differs from the
 /// output's. Called after every confirmed playback command and boost change.
 pub(crate) async fn follow(shared: &Shared) -> BoostState {

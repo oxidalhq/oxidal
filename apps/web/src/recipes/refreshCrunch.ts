@@ -7,6 +7,7 @@ import {
   echo,
   fuzz,
   LEAD,
+  lowCutScene,
   MOTION,
   motion,
   pitchFx,
@@ -46,21 +47,19 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
     era: '2000s',
     showBand: true,
     description:
-      'A big, hot-rodded British-style head with a boosted copy of itself, for huge, beefy blues-rock rhythm and sustaining leads. Both paths stay loaded, so scenes switch instantly. The amp follows the boutique high-gain heads documented for this style.',
+      'A thick, singing medium-to-high gain stack with its own four-by-twelve and a tape echo: one amp, one cabinet and a delay, for beefy blues-rock rhythm and sustaining leads.',
     inspiration:
-      'Huge, thick blues-rock guitar of the 2000s: a loud stack pushed by an overdrive until the low end is as wide as the chords.',
+      'Huge, thick blues-rock guitar of the 2000s: a loud, hot stack with only the guitar volume control in front of it and a delay behind it.',
     performance:
-      'Open is the stack alone for rhythm. Push adds the boosted path for fat chords. Beef is the boosted stack at full drive, and Lead lifts the level and adds a tape echo for solos.',
-    voices: [
-      voice('Stack', nam('friedman-be100')),
-      voice('Boosted', nam('drive-ocd'), nam('friedman-be100')),
-    ],
+      'Open backs the guitar off for rhythm. Push drives the stack harder with a tighter low end for fat chords. Beef is the stack at full drive, and Lead lifts the level and adds a tape echo for solos.',
+    before: [lowCutScene(60)],
+    voices: [voice('Stack', nam('mzero-high'))],
     after: [echo(ECHO.tape, 400, 28, 0), verb(BLOOM.room, 1.3, 12)],
     scenes: blends(
-      ['Open', [0.7, 0], 1.3],
-      ['Push', [0.5, 0.55], 1.15],
-      ['Beef', [0, 0.9], 1],
-      ['Lead', [0, 1], 1.12, { echo: { mix: 24 } }],
+      ['Open', [0.15], 1.4],
+      ['Push', [0.45], 1.2, { cut: { freq: 110 } }],
+      ['Beef', [1], 1.05],
+      ['Lead', [1], 1.12, { echo: { mix: 24 } }],
     ),
   }),
   sceneRig({
@@ -107,7 +106,7 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
       ['Clean', [1, 0], 1.2],
       ['Shuffle', [0.6, 0.5], 1.1],
       ['Heat', [0, 0.85], 1],
-      ['Burn', [0, 1], 1.12],
+      ['Burn', [0, 1], 1.12, { verb: { mix: 24 } }],
     ),
   }),
   plainRig({
@@ -150,7 +149,7 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
     performance:
       'Pick near the neck for warmth and the bridge for bite. The pedal capture adds the push; leave it on for a thick rhythm sound.',
     chain: [
-      nam('drive-ocd'),
+      nam('drive-sd1'),
       nam('prs-archon'),
       nam('ir-greenback'),
       echo(ECHO.tape, 380, 26, 14),
@@ -184,12 +183,12 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
     genres: ['Indie', 'Pop'],
     era: '80s',
     description:
-      'A hollow-sounding early combo with a slow, deep tremolo, for chiming arpeggios and moody riffs.',
+      'A flat, fast solid-state combo clean with a slow, deep tremolo, for chiming arpeggios and moody riffs.',
     inspiration:
       'Ringing, tremolo-washed guitar from 1980s British independent records, with a hollow, vocal midrange.',
     performance:
-      'Ring is the plain amp for arpeggios. Tremble adds a deep tremolo. Hollow drives the amp harder for riffs, and Wash opens a long echo for quiet passages.',
-    voices: [voice('Combo', nam('ac30-fawn'))],
+      'Ring is the plain amp for arpeggios. Tremble adds a deep tremolo. Hollow plays louder and fuller for riffs, and Wash opens a long echo for quiet passages.',
+    voices: [voice('Combo', nam('jc-clean'))],
     after: [
       motion(MOTION.tremolo, 4.2, 65, 0),
       echo(ECHO.tape, 410, 36, 0),
@@ -284,14 +283,15 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
       'Galloping rhythm guitar and harmonised twin leads from early-1980s British heavy metal.',
     performance:
       'Gallop is the tight rhythm sound. Chug drives the amp harder for palm mutes. Lead lifts the level, and Harmony blends in a second path a few semitones above for the twin-lead melody.',
+    before: [lowCutScene(60)],
     voices: [
       voice('Stack', nam('jcm-2204'), nam('ir-marshall-v30')),
       voice('Harmony', nam('jcm-2204'), nam('ir-marshall-v30'), pitchFx(4, 1)),
     ],
     after: [echo(ECHO.digital, 380, 22, 0), verb(BLOOM.room, 1.2, 9)],
     scenes: blends(
-      ['Gallop', [0.7, 0], 1.3],
-      ['Chug', [0.95, 0], 1.1],
+      ['Gallop', [0.7, 0], 1.3, { cut: { freq: 130 } }],
+      ['Chug', [0.95, 0], 1.1, { cut: { freq: 45 } }],
       ['Lead', [1, 0], 1.12, { echo: { mix: 14 } }],
       ['Harmony', [1, 0.55], 1.05, { echo: { mix: 14 } }],
     ),

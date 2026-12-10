@@ -73,7 +73,7 @@ const causes: [RegExp, string][] = [
   ],
   [/aborted|aborterror/i, 'The request was cancelled before it finished.'],
   [
-    /changed; (refresh|review)|preview changed|expected revision|revision changed|stale/i,
+    /changed; (refresh|review)|preview changed|expected revision|revision changed|stale|state_conflict/i,
     'Something changed on the device since this screen loaded. Check again, then retry.',
   ],
   [

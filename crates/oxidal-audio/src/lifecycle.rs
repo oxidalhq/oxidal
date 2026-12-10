@@ -311,6 +311,11 @@ pub enum PlaybackEvent {
     Meter {
         snapshot: crate::meter::Snapshot,
     },
+    /// Sent instead of `Ready` when the preset itself cannot play, such as a
+    /// file with none of its models inside; the worker then exits.
+    Refused {
+        message: String,
+    },
 }
 pub fn valid_controls(controls: &[LiveControl]) -> bool {
     !controls.is_empty()

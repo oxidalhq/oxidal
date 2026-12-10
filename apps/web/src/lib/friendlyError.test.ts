@@ -25,6 +25,15 @@ it('turns stale-confirmation conflicts into a check-again instruction', () => {
   ).toMatch(/^Could not delete this file\. Something changed on the device/);
 });
 
+it('words a rig state conflict as a check-again instruction, not a code', () => {
+  expect(
+    friendlyError(
+      new Error('rig_audio_state_conflict; refresh status'),
+      'update the rig',
+    ),
+  ).toMatch(/^Could not update the rig\. Something changed on the device/);
+});
+
 it('keeps a device sentence and finishes a fragment', () => {
   expect(
     friendlyError(

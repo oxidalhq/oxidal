@@ -174,10 +174,11 @@ export function EvenOutPanel({
               You can keep playing your current rig while it measures.
               Measurements follow the Mono or Stereo output setting. Changing it
               requires measuring again. Your guitar profile does not change the
-              result. Oxidal chooses a reachable common level within its
-              correction range. Boost remains a separate control. This is a
-              reference-riff estimate; playing dynamics and long effect tails
-              can still change perceived loudness.
+              result. Every sound is set to the same fixed level. Oxidal sounds
+              are built to that level and arrive measured, so only sounds you
+              make or change need Even out. Boost remains a separate control.
+              This is a reference-riff estimate; playing dynamics and long
+              effect tails can still change perceived loudness.
             </Caption>
           </SettingDisclosure>
 

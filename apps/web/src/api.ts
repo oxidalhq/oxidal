@@ -1324,7 +1324,14 @@ export async function localModels(
   after: string | null,
   signal: AbortSignal,
   all = false,
-  filter?: { format: 'nam' | 'ir'; query: string },
+  filter?: {
+    format: 'nam' | 'ir';
+    query: string;
+    /** Only files directly in this folder; `''` is the top level. */
+    folder?: string | null;
+    /** Only tones of this gear type, such as amp, amp-cab or pedal. */
+    gear?: string | null;
+  },
 ): Promise<LocalModelPage> {
   const params = new URLSearchParams();
   if (after) params.set('after', after);
@@ -1332,6 +1339,8 @@ export async function localModels(
   if (filter) {
     params.set('format', filter.format);
     if (filter.query.trim()) params.set('query', filter.query.trim());
+    if (filter.folder != null) params.set('folder', filter.folder);
+    if (filter.gear) params.set('gear', filter.gear);
   }
   const query = params.size ? `?${params}` : '';
   const body = await presetResponse(
@@ -1339,6 +1348,42 @@ export async function localModels(
   );
   if (!localModelsValidator(body))
     throw new Error('Incompatible local model library');
+  return body;
+}
+export type ModelFolderList = Contract['model_folder_list'];
+export type ModelFolderEdit = Contract['model_folder_edit'];
+const modelFoldersValidator = ajv.compile<ModelFolderList>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/ModelFolderList',
+});
+const folderQuery = (format?: 'nam' | 'ir') =>
+  `/api/v1/models/local/folders?${new URLSearchParams({ ...(format ? { format } : {}), all: 'true' })}`;
+/** The player's folders for one kind of file, with how many each holds. */
+export async function modelFolders(
+  format?: 'nam' | 'ir',
+  signal?: AbortSignal,
+): Promise<ModelFolderList> {
+  const body = await presetResponse(
+    await fetch(folderQuery(format), { signal, cache: 'no-store' }),
+  );
+  if (!modelFoldersValidator(body))
+    throw new Error('Incompatible model folders');
+  return body;
+}
+/** Creates, renames, deletes or fills a folder; files keep their identity. */
+export async function editModelFolders(
+  edit: ModelFolderEdit,
+  format?: 'nam' | 'ir',
+): Promise<ModelFolderList> {
+  const body = await presetResponse(
+    await fetch(folderQuery(format), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(edit),
+    }),
+  );
+  if (!modelFoldersValidator(body))
+    throw new Error('Incompatible model folders');
   return body;
 }
 export async function uploadLocalModel(
@@ -1639,6 +1684,48 @@ export async function modelRemovalPreview(
   );
   if (!modelRemovalPreviewValidator(body))
     throw new Error('Incompatible deletion preview');
+  return body;
+}
+export type FolderRemovalPreview = Contract['folder_removal_preview'];
+export type FolderRemovalResult = Contract['folder_removal_result'];
+const folderRemovalPreviewValidator = ajv.compile<FolderRemovalPreview>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/FolderRemovalPreview',
+});
+const folderRemovalResultValidator = ajv.compile<FolderRemovalResult>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/FolderRemovalResult',
+});
+/** Every file in a folder and the folders inside it, and what still uses
+ * each, from one check on the device; nothing is deleted. */
+export async function folderRemovalPreview(
+  path: string,
+): Promise<FolderRemovalPreview> {
+  const body = await presetResponse(
+    await fetch(
+      `/api/v1/models/local/removal/folder?${new URLSearchParams({ path })}`,
+    ),
+  );
+  if (!folderRemovalPreviewValidator(body))
+    throw new Error('Incompatible deletion preview');
+  return body;
+}
+/** Deletes the unused files of a folder, confirmed by its preview token. */
+export async function removeFolderFiles(
+  path: string,
+  expectedPreview: string,
+): Promise<FolderRemovalResult> {
+  const body = await presetResponse(
+    await fetch('/api/v1/models/local/removal/folder', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path, expected_preview: expectedPreview }),
+    }),
+  );
+  if (!folderRemovalResultValidator(body))
+    throw new Error(
+      'Deletion outcome could not be read. Refresh Tones and IRs before retrying.',
+    );
   return body;
 }
 /** Deletes one unused NAM/IR file confirmed by its preview token. */

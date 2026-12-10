@@ -93,6 +93,23 @@ pub struct List {
     all: bool,
     format: Option<String>,
     query: Option<String>,
+    /// Only files directly in this folder; empty is the top level.
+    folder: Option<String>,
+    /// Only tones of this gear type, such as amp, amp-cab or pedal.
+    gear: Option<String>,
+}
+/// The player's folders for one kind of file, with how many each holds.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ModelFolderList {
+    pub folders: Vec<oxidal_presets::FolderCount>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FolderQuery {
+    format: Option<String>,
+    #[serde(default)]
+    all: bool,
 }
 fn error(error: Error) -> Response {
     match error {
@@ -206,12 +223,18 @@ pub(super) async fn list(
     match tokio::task::spawn_blocking(move || {
         let _access = access;
         let store = ModelStore::new(root);
-        let (rows, next) = store.filtered_page(
+        let (rows, next) = store.filtered_page_in(
             query.after.as_deref(),
             query.all,
             query.format.as_deref(),
             query.query.as_deref().unwrap_or(""),
+            &oxidal_presets::Place {
+                folder: query.folder.clone(),
+                gear: query.gear.clone(),
+            },
         )?;
+        // Show each file in the folder the player arranged it in.
+        let folders = store.folders()?;
         let data = rows
             .into_iter()
             .map(|(id, asset)| {
@@ -221,6 +244,7 @@ pub(super) async fn list(
                     None
                 };
                 let mut model = LocalModel::new(id, asset);
+                model.folder = folders.of(&model.id, &model.folder).to_owned();
                 model.audio = audio;
                 model
             })
@@ -235,5 +259,55 @@ pub(super) async fn list(
             StatusCode::INTERNAL_SERVER_ERROR,
             "Local model listing stopped",
         ),
+    }
+}
+
+/// The player's folders for one kind of file.
+pub(super) async fn folders(
+    State(shared): State<Arc<Shared>>,
+    query: Result<Query<FolderQuery>, QueryRejection>,
+) -> Response {
+    let Ok(Query(query)) = query else {
+        return failure(StatusCode::BAD_REQUEST, "Invalid folder request");
+    };
+    let root = shared.config.preset_dir.join("audition-models");
+    let access = shared.library_access.clone().read_owned().await;
+    match tokio::task::spawn_blocking(move || {
+        let _access = access;
+        ModelStore::new(root).folder_counts(query.format.as_deref(), query.all)
+    })
+    .await
+    {
+        Ok(Ok(folders)) => (
+            [(header::CACHE_CONTROL, "no-store")],
+            Json(ModelFolderList { folders }),
+        )
+            .into_response(),
+        Ok(Err(e)) => error(e),
+        Err(_) => failure(StatusCode::INTERNAL_SERVER_ERROR, "Folder listing stopped"),
+    }
+}
+/// Creates, renames, deletes or fills a folder; files keep their identity.
+pub(super) async fn edit_folders(
+    State(shared): State<Arc<Shared>>,
+    query: Result<Query<FolderQuery>, QueryRejection>,
+    body: Result<Json<oxidal_presets::FolderEdit>, axum::extract::rejection::JsonRejection>,
+) -> Response {
+    let (Ok(Query(query)), Ok(Json(edit))) = (query, body) else {
+        return failure(StatusCode::BAD_REQUEST, "Invalid folder change");
+    };
+    let root = shared.config.preset_dir.join("audition-models");
+    let access = shared.library_access.clone().write_owned().await;
+    match tokio::task::spawn_blocking(move || {
+        let _access = access;
+        let store = ModelStore::new(root);
+        store.edit_folders(&edit)?;
+        store.folder_counts(query.format.as_deref(), query.all)
+    })
+    .await
+    {
+        Ok(Ok(folders)) => Json(ModelFolderList { folders }).into_response(),
+        Ok(Err(e)) => error(e),
+        Err(_) => failure(StatusCode::INTERNAL_SERVER_ERROR, "Folder change stopped"),
     }
 }

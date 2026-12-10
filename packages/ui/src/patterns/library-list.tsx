@@ -29,7 +29,7 @@ import { Toggle } from '../components/ui/toggle';
 import { glyphForBlock } from '../lib/block-glyphs';
 import { cn } from '../lib/cn';
 import { useMedia } from '../lib/use-media';
-import { ArtworkMosaic } from '../widgets/artwork-mosaic';
+import { ArtworkMosaic, PictureOr } from '../widgets/artwork-mosaic';
 import { BlockGlyph } from '../widgets/block-glyph';
 import {
   type BlockSource,
@@ -280,10 +280,11 @@ export function LibraryDetail({
       {showTitle && (
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
           {item.artwork ? (
-            <img
+            <PictureOr
               src={item.artwork}
               alt=""
               className="size-11 rounded-md border border-border object-cover"
+              fallback={pictureOf(item, tile)}
             />
           ) : (
             pictureOf(item, tile)
@@ -662,19 +663,28 @@ export function LibraryList({
                   )}
                 >
                   <span className="grid aspect-square w-full place-items-center overflow-hidden rounded-pad border border-border bg-card">
-                    {item.artworks?.length ? (
-                      <ArtworkMosaic sources={item.artworks} />
-                    ) : item.artwork ? (
-                      <img
-                        src={item.artwork}
-                        alt=""
-                        className="size-full object-cover"
-                      />
-                    ) : (
-                      <span className="font-display text-3xl font-semibold text-muted-foreground">
-                        {item.title.slice(0, 1)}
-                      </span>
-                    )}
+                    {(() => {
+                      const initial = (
+                        <span className="font-display text-3xl font-semibold text-muted-foreground">
+                          {item.title.slice(0, 1)}
+                        </span>
+                      );
+                      return item.artworks?.length ? (
+                        <ArtworkMosaic
+                          sources={item.artworks}
+                          fallback={initial}
+                        />
+                      ) : item.artwork ? (
+                        <PictureOr
+                          src={item.artwork}
+                          alt=""
+                          className="size-full object-cover"
+                          fallback={initial}
+                        />
+                      ) : (
+                        initial
+                      );
+                    })()}
                   </span>
                   <span className="truncate text-sm font-medium">
                     {item.title}
@@ -729,10 +739,11 @@ export function LibraryList({
                         <Play weight="fill" />
                       </Button>
                     ) : item.artwork ? (
-                      <img
+                      <PictureOr
                         src={item.artwork}
                         alt=""
                         className="size-11 rounded-md border border-border object-cover"
+                        fallback={pictureOf(item, tile)}
                       />
                     ) : (
                       pictureOf(item, tile)

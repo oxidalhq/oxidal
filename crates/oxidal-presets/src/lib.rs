@@ -31,18 +31,22 @@ pub use midi::{
     MidiMapUpdate, MidiTemplate, MidiTemplateTargets, Navigation, SavedLayout, Trigger,
     backing_level_db,
 };
-pub use model::{LocalAssetPage, ModelAsset, ModelStore};
+pub use model::{
+    FolderCount, FolderEdit, LocalAssetPage, ModelAsset, ModelFolders, ModelStore, Place,
+    valid_folder,
+};
 mod owned;
 mod removal;
 pub use owned::{OFFLINE_DRAFT_DIR, OwnedPreset, OwnedStore};
 pub use removal::{
-    LibraryReference, ModelRemoval, ModelRemovalPreview, ModelRemovalRequest, ModelRemovalResult,
-    PendingRemoval, RemovalPreview, RemovalReferences, RemovalRequest, RemovalResult, RemovalStore,
+    FolderRemovalPreview, FolderRemovalRequest, FolderRemovalResult, LibraryReference,
+    ModelRemoval, ModelRemovalPreview, ModelRemovalRequest, ModelRemovalResult, PendingRemoval,
+    RemovalPreview, RemovalReferences, RemovalRequest, RemovalResult, RemovalStore,
 };
 mod store;
 pub use native::{
-    ArtworkSource, Framing, Inspection, MAX_FILE_BYTES, ToneCredit, artwork, embedded_digests,
-    inspect, tone_credit,
+    ArtworkSource, Framing, Inspection, MAX_FILE_BYTES, TONE3000_FACTORY_PRESETS, ToneCredit,
+    artwork, embedded_digests, inspect, tone_credit,
 };
 pub use store::{Library, Store};
 

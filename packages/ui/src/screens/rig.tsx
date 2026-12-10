@@ -23,7 +23,7 @@ import {
 import { RigAudioUnavailable } from '../patterns/rig-audio-unavailable';
 import { RigSurface } from '../patterns/rig-surface';
 import { PresetRow } from '../patterns/rig-top-bar';
-import { useModelDownloads } from '../patterns/swap.demo';
+import { useModelDownloads, useToneSelect } from '../patterns/swap.demo';
 import { BLOCK_TYPES, MODELS } from '../patterns/swap.fixtures';
 import { useRigDemo } from '../patterns/use-rig.demo';
 import { ParallelListeningDemo } from '../widgets/parallel-listening.demo';
@@ -104,6 +104,7 @@ export function Rig({
   const parallel = useRigDemo(PARALLEL_ROUTE);
   const rig = [rhythm, echo, parallel][position]!;
   const store = useModelDownloads(MODELS);
+  const toneSelect = useToneSelect(store);
   if (!audio) return <RigAudioUnavailable />;
   const chooserPresets = (
     importedPresets
@@ -232,6 +233,7 @@ export function Rig({
         downloads={store.downloads}
         onGetModel={store.onGet}
         catalogue={store.catalogue}
+        toneSelect={toneSelect}
         key={position}
         presetName={presetName}
         presetTitle={

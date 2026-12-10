@@ -38,8 +38,6 @@ const READINGS: ResourceReadings = {
 function RigOverlay({
   canvas,
   scene,
-  changed,
-  discard,
   panned,
 }: {
   canvas: ChainCanvasControl;
@@ -107,7 +105,6 @@ function RigOverlay({
         protectedPreset={locked}
         onProtect={setLocked}
         onStopAudio={() => undefined}
-        onDiscard={changed ? discard : undefined}
       />
     </>
   );

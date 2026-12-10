@@ -29,7 +29,56 @@ pub struct Inspection {
     pub block_count: u32,
     pub embedded_bytes: u32,
     pub playback_available: bool,
+    /// One of the TONE3000 plugin's own factory presets (see
+    /// [`TONE3000_FACTORY_PRESETS`]), rather than a preset someone imported.
+    #[serde(default)]
+    pub factory: bool,
 }
+
+/// Whether a file with this SHA-256 is one of [`TONE3000_FACTORY_PRESETS`].
+pub fn is_tone3000_factory(sha256: &str) -> bool {
+    TONE3000_FACTORY_PRESETS
+        .iter()
+        .any(|(_, digest)| *digest == sha256)
+}
+
+/// The TONE3000 plugin's factory presets that Oxidal installs, by name and the
+/// SHA-256 of the unchanged original file. The library shows them apart from
+/// presets the player imports.
+pub const TONE3000_FACTORY_PRESETS: [(&str, &str); 8] = [
+    (
+        "Ampeg Bass Drive",
+        "9cda7807c7d8889681c5a1ba81614fe903d0574267a2f58d3dbba1442c676b7f",
+    ),
+    (
+        "Bogner Fullstack",
+        "ee4d24b07fb70738b59911f4ca4f3acd83756425fd84671ca873adc0c45fc1d8",
+    ),
+    (
+        "Dumble Spread",
+        "a3f281b03f2de5870dba862e478fb2bcd3a9e8fddc258f580573903e5348a8cc",
+    ),
+    (
+        "Marshall Bluesbreaker",
+        "97783d6cfec23121e6320ba04fdbc4c6bf7ceb2662e7643793b441923121f2c7",
+    ),
+    (
+        "Matchless Crunch",
+        "9f9b7ce70daf41667c8f32d1d4452f6fa3aa589e59d691cd50789a34dd855669",
+    ),
+    (
+        "Mesa Pitch Shift",
+        "94a891c40bdffd5c488a4a5b8a6ff2efa2816e44c4be93f5828c552e5c9433fa",
+    ),
+    (
+        "Stereo Crunch Verb",
+        "7fbd53ae302127960166e76999c725c6ebf56b89a96d21e4126319dcce2fe09f",
+    ),
+    (
+        "Stereo Fuzz",
+        "0490c10231489e9a9a701135bd67cdbce2c48dacdeaa6bc83403f120b28cd31b",
+    ),
+];
 
 #[derive(Debug)]
 enum Value<'a> {
@@ -365,8 +414,10 @@ pub fn inspect(bytes: &[u8]) -> Result<Inspection> {
             }
         }
     }
+    let sha256 = format!("{:x}", Sha256::digest(bytes));
+    let factory = is_tone3000_factory(&sha256);
     Ok(Inspection {
-        sha256: format!("{:x}", Sha256::digest(bytes)),
+        sha256,
         name: name.into(),
         source_id: id.filter(|id| !id.is_empty()).map(str::to_owned),
         framing,
@@ -375,6 +426,7 @@ pub fn inspect(bytes: &[u8]) -> Result<Inspection> {
         block_count: blocks,
         embedded_bytes: embedded as u32,
         playback_available: false,
+        factory,
     })
 }
 

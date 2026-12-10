@@ -158,7 +158,7 @@ const songbookEntries: FactoryRecipe[] = [
       voice('Lead', tight(90), drive()),
       voice('Intro', tight(150)),
     ],
-    after: [nam('mark-lead'), keyed('room', room())],
+    after: [nam('mark-iic'), nam('ir-mesa-os'), keyed('room', room())],
     scenes: scenes([
       'Break',
       [0, 0, 1],
@@ -199,16 +199,16 @@ const songbookEntries: FactoryRecipe[] = [
     name: 'Glass Pop',
     era: '80s',
     description:
-      'Open, bell-like combo clean through gentle compression, with a shimmering chorus and a short room for polished pop rhythm and arpeggios.',
+      'Flat, fast solid-state combo clean through gentle compression, with a shimmering chorus and a short room for polished pop rhythm and arpeggios.',
     categories: ['80s', 'Pop', 'Synth-pop'],
     genres: ['Pop', 'Clean'],
     engine: 'hybrid',
     complexity: 'layered',
     inspiration:
-      'Polished 1980s pop: an open, bell-like clean combo with gentle compression, a shimmering chorus and a short room.',
+      'Polished 1980s pop: a flat, fast solid-state clean combo with gentle compression, a shimmering chorus and a short room.',
     performance:
       'Intro adds a dotted echo for picked openings. Rhythm is the compressed clean. Lead adds the shimmering chorus with the level lift, and Space puts the chorus in larger reflections for a sparse bridge.',
-    before: [nam('blackface-clean'), compressor()],
+    before: [nam('jc-clean'), compressor()],
     voices: [
       voice('Rhythm'),
       voice('Lead', silk()),
@@ -251,13 +251,13 @@ const songbookEntries: FactoryRecipe[] = [
     name: 'Groove Hammer',
     era: '90s',
     description:
-      'Aggressive high-gain stack for groove and down-tuned metal. Low end is controlled before the amp; try drop tunings and keep the gain moderate.',
+      'Cutting, scooped 1990s high-gain rig for groove and down-tuned metal. Low end is controlled before the amp, and the fizz above the bite is rolled off after it.',
     categories: ['90s', 'Groove metal', 'Metal'],
     genres: ['Modern metal', 'Hard rock'],
     engine: 'hybrid',
     complexity: 'layered',
     inspiration:
-      '1990s groove metal: an aggressive high-gain stack with a controlled low end, made for down-tuned riffs.',
+      '1990s groove metal: a cutting, scooped solid-state-style rhythm sound with a controlled low end, made for down-tuned riffs.',
     performance:
       'Intro cuts more low end for a thinner single-note part. Rhythm is the tightened stack. Lead adds a boost in front with the level lift for sustain, and Echo break sends the thin voice into long repeats for a breakdown.',
     before: [],
@@ -266,7 +266,11 @@ const songbookEntries: FactoryRecipe[] = [
       voice('Lead', tight(90), drive()),
       voice('Intro', tight(150)),
     ],
-    after: [nam('hotrod-high'), keyed('echo', echo(0.06))],
+    after: [
+      nam('cutting-nineties'),
+      fx('Invada Low Pass Filter (stereo)', { freq: 6800 }),
+      keyed('echo', echo(0.06)),
+    ],
     scenes: scenes([
       'Echo break',
       [0, 0, 1],
@@ -523,13 +527,13 @@ const songbookEntries: FactoryRecipe[] = [
     name: 'Doom Smoke',
     era: 'Modern',
     description:
-      'Slow, heavy, scooped high-gain rhythm behind a fuzz and a long hall, for doom and stoner riffs. Keep the volume up and the notes long.',
+      'Slow, heavy, thick British-stack rhythm behind a fuzz and a long hall, for doom and stoner riffs. Keep the volume up and the notes long.',
     categories: ['Modern', 'Doom', 'Metal'],
     genres: ['Modern metal', 'Hard rock'],
     engine: 'hybrid',
     complexity: 'layered',
     inspiration:
-      'Doom and stoner riffs from the 1990s onward: slow, scooped high-gain rhythm behind a fuzz and a long hall.',
+      'Doom and stoner riffs from the 1970s onward: a loud, thick British stack behind a fuzz and a long hall.',
     performance:
       'Intro is a light drive for open, ringing chords. Rhythm is the fuzz into the amp. Lead tightens the low end and adds a boost with the level lift, and Smoke drowns the fuzz in a long hall for the slowest riffs.',
     before: [],
@@ -538,7 +542,7 @@ const songbookEntries: FactoryRecipe[] = [
       voice('Lead', tight(60), drive()),
       voice('Intro', drive()),
     ],
-    after: [nam('rectifier-high'), keyed('hall', hall(100, 2.5))],
+    after: [nam('laney-ti100'), keyed('hall', hall(100, 2.5))],
     scenes: scenes([
       'Smoke',
       [1, 0, 0],

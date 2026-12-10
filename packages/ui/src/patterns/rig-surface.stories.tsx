@@ -16,7 +16,7 @@ import { EFFECTS } from './block-chooser.data';
 import { NamBlockToolsDemo } from './nam-block.demo';
 import { PARALLEL_ROUTE, SCENES, SERIAL, SERIAL_ROUTE } from './rig.fixtures';
 import { type RigRoute, RigSurface } from './rig-surface';
-import { useModelDownloads } from './swap.demo';
+import { useModelDownloads, useToneSelect } from './swap.demo';
 import { BLOCK_TYPES, MODELS } from './swap.fixtures';
 import { useRigDemo } from './use-rig.demo';
 
@@ -48,6 +48,7 @@ function Rig({
 }) {
   const rig = useRigDemo(initial);
   const store = useModelDownloads(MODELS);
+  const toneSelect = useToneSelect(store);
   return (
     <RigSurface
       chainView="map"
@@ -76,6 +77,7 @@ function Rig({
       downloads={store.downloads}
       onGetModel={store.onGet}
       catalogue={swap ? store.catalogue : undefined}
+      toneSelect={swap ? toneSelect : undefined}
       blockTypes={swap ? BLOCK_TYPES : undefined}
       effects={swap ? EFFECTS : undefined}
     />
@@ -376,6 +378,16 @@ ToneChasing.play = async ({ canvasElement }) => {
   ).toBeVisible();
   await expect(
     sheet.getByRole('button', { name: 'High gain lead', pressed: true }),
+  ).toBeVisible();
+  // Pick one on TONE3000's own page: it downloads and plays straight away.
+  await userEvent.click(sheet.getByRole('button', { name: 'Open TONE3000' }));
+  await expect(sheet.getByText('Pick a capture on TONE3000')).toBeVisible();
+  await expect(
+    await sheet.findByRole(
+      'button',
+      { name: 'Master volume 2203', pressed: true },
+      { timeout: 5000 },
+    ),
   ).toBeVisible();
   await userEvent.click(
     sheet.getByRole('button', { name: /Back to Twin clean/ }),

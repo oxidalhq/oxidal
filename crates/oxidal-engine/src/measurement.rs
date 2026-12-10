@@ -22,9 +22,18 @@ pub struct Request {
     pub seconds: f32,
 }
 
+/// Loudness for the stream's own channel mode.
 #[cfg(feature = "native")]
 pub fn measure(root: &std::path::Path, request: Request) -> Result<f32, String> {
-    use oxidal_audio::tools::{HostSignal, HostUtility};
+    let mono = request.stream.levels.mono;
+    measure_both(root, request).map(|[stereo, folded]| if mono { folded } else { stereo })
+}
+
+/// One render read both ways: `[stereo, mono fold]` in LUFS. The factory level
+/// tool records both, so a sound is right in either output mode.
+#[cfg(feature = "native")]
+pub fn measure_both(root: &std::path::Path, request: Request) -> Result<[f32; 2], String> {
+    use oxidal_audio::tools::{HostLevels, HostSignal, HostUtility};
     use oxidal_tone3000::Engine;
     request.stream.validate()?;
     if !request.peak_db.is_finite()
@@ -119,18 +128,41 @@ pub fn measure(root: &std::path::Path, request: Request) -> Result<f32, String> 
         }
     }
     let mut priming_frames = 0usize;
-    let mut host = HostSignal::new(rate, false, request.stream.levels);
-    host.command(HostUtility::Reference {
-        enabled: true,
-        peak_db: request.peak_db,
-    });
+    // The first host plays the phrase and reads the stereo output; the second
+    // only reads a copy of the same output through the mono fold.
+    let hosts = |rate| {
+        [false, true].map(|mono| {
+            let mut host = HostSignal::new(
+                rate,
+                false,
+                HostLevels {
+                    mono,
+                    ..request.stream.levels
+                },
+            );
+            host.command(HostUtility::Reference {
+                enabled: true,
+                peak_db: request.peak_db,
+            });
+            host
+        })
+    };
+    let [mut host, mut fold] = hosts(rate);
     let mut left = vec![0.0; frames];
+    let mut fold_left = left.clone();
+    let mut fold_right = left.clone();
     let mut right = left.clone();
     let mut out_left = left.clone();
     let mut out_right = left.clone();
     // Pace background work below realtime. Low-priority scheduling is established
     // before processors are constructed so their threads inherit it too.
-    let pause = std::time::Duration::from_secs_f64(frames as f64 / f64::from(rate));
+    // The factory level tool measures a whole collection with nothing playing
+    // and asks for full speed. See `scripts/factory-levels.mjs`.
+    let pause = if std::env::var_os("OXIDAL_MEASURE_UNPACED").is_some() {
+        std::time::Duration::ZERO
+    } else {
+        std::time::Duration::from_secs_f64(frames as f64 / f64::from(rate))
+    };
     loop {
         host.input(&mut left, &mut right);
         match &mut renderer {
@@ -163,23 +195,23 @@ pub fn measure(root: &std::path::Path, request: Request) -> Result<f32, String> 
                     }
                 }
                 // Exclude the seed audio from the measured held scene.
-                host = HostSignal::new(rate, false, request.stream.levels);
-                host.command(HostUtility::Reference {
-                    enabled: true,
-                    peak_db: request.peak_db,
-                });
+                [host, fold] = hosts(rate);
             }
             std::thread::sleep(pause);
             continue;
         }
+        fold_left.copy_from_slice(&left);
+        fold_right.copy_from_slice(&right);
         host.output(&mut left, &mut right);
-        if let Some(reading) = host.state().reference
-            && reading.seconds >= request.seconds
+        fold.output(&mut fold_left, &mut fold_right);
+        if let (Some(stereo), Some(folded)) = (host.state().reference, fold.state().reference)
+            && stereo.seconds >= request.seconds
         {
-            return reading
-                .lufs
-                .filter(|v| v.is_finite())
-                .ok_or_else(|| "The preset made no sound from the reference riff".into());
+            let heard = |lufs: Option<f32>| lufs.filter(|v| v.is_finite());
+            // A sound whose sides cancel in mono still has a stereo reading.
+            let stereo =
+                heard(stereo.lufs).ok_or("The preset made no sound from the reference phrase")?;
+            return Ok([stereo, heard(folded.lufs).unwrap_or(-70.0)]);
         }
         std::thread::sleep(pause);
     }

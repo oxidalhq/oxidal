@@ -117,40 +117,7 @@ fn pinned_external_factory_corpus() {
     let root = PathBuf::from(
         std::env::var_os("OXIDAL_TONE3000_FACTORY_DIR").expect("set OXIDAL_TONE3000_FACTORY_DIR"),
     );
-    let expected = [
-        (
-            "Ampeg Bass Drive",
-            "9cda7807c7d8889681c5a1ba81614fe903d0574267a2f58d3dbba1442c676b7f",
-        ),
-        (
-            "Bogner Fullstack",
-            "ee4d24b07fb70738b59911f4ca4f3acd83756425fd84671ca873adc0c45fc1d8",
-        ),
-        (
-            "Dumble Spread",
-            "a3f281b03f2de5870dba862e478fb2bcd3a9e8fddc258f580573903e5348a8cc",
-        ),
-        (
-            "Marshall Bluesbreaker",
-            "97783d6cfec23121e6320ba04fdbc4c6bf7ceb2662e7643793b441923121f2c7",
-        ),
-        (
-            "Matchless Crunch",
-            "9f9b7ce70daf41667c8f32d1d4452f6fa3aa589e59d691cd50789a34dd855669",
-        ),
-        (
-            "Mesa Pitch Shift",
-            "94a891c40bdffd5c488a4a5b8a6ff2efa2816e44c4be93f5828c552e5c9433fa",
-        ),
-        (
-            "Stereo Crunch Verb",
-            "7fbd53ae302127960166e76999c725c6ebf56b89a96d21e4126319dcce2fe09f",
-        ),
-        (
-            "Stereo Fuzz",
-            "0490c10231489e9a9a701135bd67cdbce2c48dacdeaa6bc83403f120b28cd31b",
-        ),
-    ];
+    let expected = oxidal_presets::TONE3000_FACTORY_PRESETS;
     let storage =
         std::env::temp_dir().join(format!("oxidal-factory-corpus-{}", std::process::id()));
     fs::create_dir(&storage).unwrap();
@@ -164,6 +131,7 @@ fn pinned_external_factory_corpus() {
         assert_eq!(info.name, name);
         assert!(info.parameter_count > 0 && info.block_count > 0 && info.embedded_bytes > 0);
         assert!(!info.playback_available);
+        assert!(info.factory, "{name}: not recognised as a factory preset");
         assert_eq!(store.original(digest).unwrap(), original);
         eprintln!(
             "{name}: {} parameters, {} blocks, {} embedded bytes",

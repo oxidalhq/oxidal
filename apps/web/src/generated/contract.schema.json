@@ -94,6 +94,15 @@
     "error": {
       "$ref": "#/$defs/ApiError"
     },
+    "folder_removal_preview": {
+      "$ref": "#/$defs/FolderRemovalPreview"
+    },
+    "folder_removal_request": {
+      "$ref": "#/$defs/FolderRemovalRequest"
+    },
+    "folder_removal_result": {
+      "$ref": "#/$defs/FolderRemovalResult"
+    },
     "graph_audio_command": {
       "$ref": "#/$defs/GraphAudioCommand"
     },
@@ -171,6 +180,12 @@
     },
     "model_download_progress": {
       "$ref": "#/$defs/ModelDownloadProgress"
+    },
+    "model_folder_edit": {
+      "$ref": "#/$defs/FolderEdit"
+    },
+    "model_folder_list": {
+      "$ref": "#/$defs/ModelFolderList"
     },
     "model_page": {
       "$ref": "#/$defs/Page2"
@@ -500,11 +515,16 @@
     "model_removal_preview",
     "model_removal_request",
     "model_removal_result",
+    "folder_removal_preview",
+    "folder_removal_request",
+    "folder_removal_result",
     "removal_request",
     "removal_result",
     "local_model",
     "capture_levels",
     "local_model_page",
+    "model_folder_list",
+    "model_folder_edit",
     "native_defaults",
     "native_defaults_update",
     "rig_document",
@@ -5271,6 +5291,152 @@
       "additionalProperties": false,
       "required": ["input", "channel"]
     },
+    "FolderCount": {
+      "description": "One folder and how many files it holds directly.",
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["path", "files"]
+    },
+    "FolderEdit": {
+      "description": "A change to the player's folders.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "create"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "path"]
+        },
+        {
+          "description": "Renames a folder and everything inside it.",
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "rename"
+            },
+            "to": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "from", "to"]
+        },
+        {
+          "description": "Removes a folder; what it held moves up one level.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "delete"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "path"]
+        },
+        {
+          "description": "Moves files into a folder; `\"\"` is the top level.",
+          "type": "object",
+          "properties": {
+            "ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "move"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "ids", "path"]
+        }
+      ]
+    },
+    "FolderRemovalPreview": {
+      "description": "Deleting every file in a folder and the folders inside it, after one check.",
+      "type": "object",
+      "properties": {
+        "blocked": {
+          "description": "Why nothing can be deleted now, in plain words.",
+          "type": ["string", "null"]
+        },
+        "files": {
+          "description": "Each file, with what still uses it; those are kept.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ModelRemoval"
+          }
+        },
+        "path": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        }
+      },
+      "required": ["path", "files", "token"]
+    },
+    "FolderRemovalRequest": {
+      "type": "object",
+      "properties": {
+        "expected_preview": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["path", "expected_preview"]
+    },
+    "FolderRemovalResult": {
+      "type": "object",
+      "properties": {
+        "cleanup_pending": {
+          "type": "boolean"
+        },
+        "deleted": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "kept": {
+          "description": "Files kept because something still uses them.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": ["deleted", "kept", "cleanup_pending"]
+    },
     "Framing": {
       "type": "string",
       "enum": ["legacy", "current"]
@@ -6389,6 +6555,11 @@
           "type": "integer",
           "format": "uint32",
           "minimum": 0
+        },
+        "factory": {
+          "description": "One of the TONE3000 plugin's own factory presets (see\n[`TONE3000_FACTORY_PRESETS`]), rather than a preset someone imported.",
+          "type": "boolean",
+          "default": false
         },
         "framing": {
           "$ref": "#/$defs/Framing"
@@ -8055,6 +8226,20 @@
       },
       "additionalProperties": false,
       "required": ["tone_id", "model_id", "phase", "downloaded_bytes"]
+    },
+    "ModelFolderList": {
+      "description": "The player's folders for one kind of file, with how many each holds.",
+      "type": "object",
+      "properties": {
+        "folders": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FolderCount"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": ["folders"]
     },
     "ModelOperation": {
       "oneOf": [
@@ -10824,7 +11009,7 @@
       "type": "object",
       "properties": {
         "lufs": {
-          "description": "K-weighted loudness (LUFS) over those seconds; none until measured.",
+          "description": "Gated K-weighted loudness (LUFS) over those seconds; none until measured.",
           "type": ["number", "null"],
           "format": "float"
         },
