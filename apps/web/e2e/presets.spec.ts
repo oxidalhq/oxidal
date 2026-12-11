@@ -338,7 +338,9 @@ test('rig controls follow the actual session without example effects', async ({
     verticalAfterRotation
       ? page.getByRole('dialog')
       : rig.locator('.rig-inspector-column')
-  ).getByRole('slider', { name: /(?:My amp )?Input gain/ });
+  )
+    .getByRole('group', { name: 'Quick block parameters' })
+    .getByRole('slider', { name: /(?:My amp )?Input gain/ });
   await expect(rotatedControl).toBeVisible();
   await rotatedControl.scrollIntoViewIfNeeded();
   await expect(rotatedControl).toBeInViewport();
@@ -4687,6 +4689,8 @@ test('live model comparison stays open, waits for application and rejects a chan
   await expect(
     picker.getByRole('region', { name: 'On this device' }),
   ).toHaveCount(0);
+  await picker.getByRole('combobox', { name: 'TONE3000 list' }).click();
+  await page.getByRole('option', { name: 'My favourites' }).click();
   await picker.getByRole('button', { name: 'Show more' }).click();
   await expect(
     picker.getByRole('button', { name: 'Try Silver anniversary' }),

@@ -131,9 +131,6 @@ impl Owner {
         match self.start(settings).await {
             Ok(()) => self.cancel_wait(),
             Err(error) => {
-                if !self.wait.as_mut().is_some_and(|w| w.failed()) {
-                    self.cancel_wait();
-                }
                 self.phase(AudioPhase::Failed, Some(error));
             }
         }
@@ -287,6 +284,14 @@ impl Owner {
         Ok(reserved)
     }
     async fn fault(&mut self, error: String) -> String {
+        if self.state.phase == AudioPhase::Running
+            && let Some(settings) = self.state.configured.clone()
+        {
+            let stream = settings.stream.clone();
+            let missing = !crate::device_wait::present(&stream.output.endpoint);
+            self.wait = Some(crate::device_wait::Wait::new(settings, &stream, missing));
+            self.state.waiting_for_device = missing;
+        }
         let error = match self.release().await {
             Ok(()) => error,
             Err(e) => format!("{error}; {e}"),
@@ -1263,13 +1268,13 @@ impl GraphPlayback {
             {
                 let saved = settings.clone();
                 if let Err(error) = owner.start(settings).await {
-                    if crate::device_wait::present(&saved.stream.output.endpoint) {
+                    let stream = saved.stream.clone();
+                    let missing = !crate::device_wait::present(&stream.output.endpoint);
+                    owner.wait = Some(crate::device_wait::Wait::new(saved, &stream, missing));
+                    owner.state.waiting_for_device = missing;
+                    if !missing {
                         owner.phase(AudioPhase::Failed, Some(error));
                     } else {
-                        // Not a fault: the interface is not connected yet.
-                        let stream = saved.stream.clone();
-                        owner.wait = Some(crate::device_wait::Wait::new(saved, &stream, true));
-                        owner.state.waiting_for_device = true;
                         owner.phase(AudioPhase::Stopped, None);
                     }
                 }

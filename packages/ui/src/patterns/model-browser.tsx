@@ -238,22 +238,26 @@ export function ModelBrowser({
   const wordsToFind = query.trim().toLowerCase();
   const remoteQuery = filterLoadedFeed ? '' : query.trim();
   const search = catalogue?.onSearch;
-  const asked = React.useRef(false);
+  const previousFilters = React.useRef<{
+    collection: ToneCollection;
+    gear: string;
+  } | null>(null);
   React.useEffect(() => {
     if (!search) return;
-    if (!asked.current) {
-      asked.current = true;
+    const previous = previousFilters.current;
+    previousFilters.current = { collection, gear };
+    if (!previous) return;
+    const run = () =>
+      search({
+        query: remoteQuery,
+        collection,
+        gear: gear === 'all' ? null : (gear as ToneGear),
+      });
+    if (previous.collection !== collection || previous.gear !== gear) {
+      run();
       return;
     }
-    const timer = setTimeout(
-      () =>
-        search({
-          query: remoteQuery,
-          collection,
-          gear: gear === 'all' ? null : (gear as ToneGear),
-        }),
-      250,
-    );
+    const timer = setTimeout(run, 250);
     return () => clearTimeout(timer);
   }, [search, remoteQuery, collection, gear]);
 

@@ -2350,9 +2350,6 @@ impl Owner {
         };
         self.state.waiting_for_device = false;
         if let Err(error) = self.start(settings, controls, models, eq).await {
-            if !self.wait.as_mut().is_some_and(|w| w.failed()) {
-                self.cancel_wait();
-            }
             self.publish(AudioPhase::Failed, Some(error));
         } else {
             self.cancel_wait();
@@ -2500,11 +2497,11 @@ impl Playback {
                         eq.clone(),
                     );
                     if let Err(error) = owner.start(settings, controls, models, eq).await {
-                        if crate::device_wait::present(&start.0.stream.output.endpoint) {
+                        owner.wait_for_device(start);
+                        if !owner.state.waiting_for_device {
                             owner.publish(AudioPhase::Failed, Some(error));
                         } else {
                             // Not a fault: the interface is not connected yet.
-                            owner.wait_for_device(start);
                             owner.publish(AudioPhase::Stopped, None);
                         }
                     }

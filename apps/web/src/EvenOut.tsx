@@ -22,38 +22,47 @@ export function EvenOut({ connected }: { connected: boolean }) {
   );
   const [error, setError] = useState('');
   const [coverage, setCoverage] = useState<CalibrationCoverage | null>(null);
+  const [refresh, setRefresh] = useState(0);
   const alive = useRef(true);
   const running = state !== 'unsupported' && !!state?.progress.running;
   useEffect(() => {
     alive.current = true;
+    let active = true;
     let timer: ReturnType<typeof setTimeout>;
     const read = async () => {
       try {
         const [next, nextCoverage] = await Promise.all([
           calibration(),
-          calibrationCoverage(),
+          running ? Promise.resolve(null) : calibrationCoverage(),
         ]);
-        if (!alive.current) return;
+        if (!active) return;
         setState(next ?? 'unsupported');
-        setCoverage(nextCoverage);
+        if (nextCoverage) setCoverage(nextCoverage);
         // Poll while a run is going; one read otherwise.
         if (next?.progress.running) timer = setTimeout(() => void read(), 500);
       } catch (cause) {
-        if (alive.current) setError(friendlyError(cause, 'measure the levels'));
+        if (active) {
+          setError(friendlyError(cause, 'measure the levels'));
+          if (running) timer = setTimeout(() => void read(), 1000);
+        }
       }
     };
     void read();
     return () => {
+      active = false;
       alive.current = false;
       clearTimeout(timer);
     };
-  }, [running]);
+  }, [running, refresh]);
   if (state === 'unsupported' || state == null) return null;
   async function send(action: 'run' | 'run_all' | 'cancel' | 'reset') {
     setError('');
     try {
       const next = await calibration(action);
-      if (next && alive.current) setState(next);
+      if (next && alive.current) {
+        setState(next);
+        if (action === 'reset') setRefresh((v) => v + 1);
+      }
     } catch (cause) {
       setError(friendlyError(cause, 'even out the levels'));
     }

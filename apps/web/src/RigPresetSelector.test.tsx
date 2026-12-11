@@ -346,6 +346,26 @@ it('uses the same authoritative recall from performance pads and preserves owned
   expect(select).toHaveBeenLastCalledWith(tone('b', true));
 });
 
+it('starts the performance list with Next when the playing sound is outside it', async () => {
+  library();
+  const select = vi.fn();
+  render(
+    <RigPresetSelector
+      current={state}
+      disabled={false}
+      onSelect={select}
+      pads
+    />,
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Next preset: My A' }),
+  );
+  expect(select).toHaveBeenCalledWith(tone('a', true));
+  expect(
+    screen.getByRole('button', { name: 'Previous preset' }),
+  ).toBeDisabled();
+});
+
 it('opens Mine gig pads on the playing bank and keeps playing identity during initial loading', async () => {
   library();
   vi.mocked(nativeState).mockResolvedValue({

@@ -434,7 +434,7 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
     assert_eq!(state["phase"], "running");
     assert_eq!(state["configured"]["midi"], midi);
     assert!(state["midi"]["error"].is_string());
-    // A saved block control can disappear after authoring. It must not brick audio recovery.
+    // A stale embedded binding must not override the device-local map on restart.
     let mut saved_settings = state["configured"].clone();
     saved_settings["midi"]["parameter_bindings"][0]["target"]["parameter"] =
         json!("deleted-block-control");
@@ -453,7 +453,7 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
     assert_eq!(state["phase"], "running");
     assert_eq!(
         state["configured"]["midi"]["parameter_bindings"][0]["target"]["parameter"],
-        "deleted-block-control"
+        "inputLevel"
     );
     let response = send(
         &client,

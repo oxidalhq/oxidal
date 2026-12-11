@@ -259,10 +259,14 @@ pub(crate) async fn follow(shared: &Shared) -> BoostState {
     let playing = playing(shared).await;
     crate::guitars::follow_preset(shared, &playing).await;
     let boosts = shared.boosts.current();
-    let calibrated_db = shared.calibration.for_playback().total(&playing);
+    let current = shared.levels.current();
+    let calibrated_db = shared
+        .calibration
+        .for_playback()
+        .for_output(current.mono)
+        .total(&playing);
     let (lo, hi) = HostLevels::OFFSET_RANGE;
     let desired_db = (boosts.total(&playing) + calibrated_db).clamp(lo, hi);
-    let current = shared.levels.current();
     let applied_db = desired_db;
     if current.boost_db != desired_db {
         let levels = HostLevels {

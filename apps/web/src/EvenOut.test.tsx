@@ -104,3 +104,24 @@ it('does not claim newly built or changed sounds are already even', async () => 
     screen.getByRole('button', { name: 'Even out 3 new or changed' }),
   ).toBeVisible();
 });
+
+it('enables measuring again immediately after resetting a fully measured library', async () => {
+  let current = idle;
+  vi.mocked(calibration).mockImplementation(async (action) => {
+    if (action === 'reset') {
+      current = { ...idle, entries: [], target_lufs: null };
+      vi.mocked(calibrationCoverage).mockResolvedValue({
+        total: 2,
+        measured: 0,
+        stale: 0,
+        unmeasured: 2,
+      });
+    }
+    return current;
+  });
+  render(<EvenOut connected />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Reset' }));
+  expect(
+    await screen.findByRole('button', { name: 'Even out 2 new or changed' }),
+  ).toBeEnabled();
+});

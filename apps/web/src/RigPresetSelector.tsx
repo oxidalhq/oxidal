@@ -297,7 +297,7 @@ export function RigPresetSelector({
   }
   if (pads) {
     const previous = index > 0 ? pickerItems[index - 1] : undefined;
-    const next = index >= 0 ? pickerItems[index + 1] : undefined;
+    const next = pickerItems[index + 1];
     const steps = (
       <div className="grid min-w-0 grid-cols-2 gap-2">
         <Button

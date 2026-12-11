@@ -43,6 +43,12 @@ interrupted preview restores the previous configuration, and does not enable
 startup playback or replace the selected startup preset. Effects **Resume**
 uses its last confirmed configuration independently of startup playback.
 
+When startup playback or a confirmed playing session loses its interface,
+Oxidal waits for the configured hardware endpoint. It retries after two
+seconds and spaces repeated failed opens up to 32 seconds apart. A mixed
+rig resumes when its worker confirms processed audio frames. Stop cancels
+the pending restart.
+
 The settings dialog distinguishes calculated buffer times from measurements.
 The one-way buffer time is period frames multiplied by periods and divided by
 sample rate. It does not include converter or transport delay. Recovered xruns,

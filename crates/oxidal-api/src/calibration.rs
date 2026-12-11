@@ -59,16 +59,23 @@ pub struct Measured {
 pub struct Calibration {
     pub measured: BTreeMap<String, Measured>,
 }
+fn correction(lufs: f32) -> f32 {
+    (((TARGET_LUFS - lufs) * 2.0).round() / 2.0 + 0.0).clamp(-MAX_OFFSET_DB, MAX_BOOST_DB)
+}
 impl Calibration {
     /// The loudness every preset is evened out to, once anything is measured.
     /// See `docs/audio.md` for the user-visible calibration policy.
     pub fn target(&self) -> Option<f32> {
         (!self.measured.is_empty()).then_some(TARGET_LUFS)
     }
+    pub(crate) fn for_output(mut self, mono: bool) -> Self {
+        let prefix = measurement_content("", mono);
+        self.measured.retain(|_, m| m.content.starts_with(&prefix));
+        self
+    }
     pub fn offset(&self, key: &str) -> Option<f32> {
         let lufs = self.measured.get(key)?.lufs;
-        Some(((TARGET_LUFS - lufs) * 2.0).round() / 2.0 + 0.0)
-            .map(|db| db.clamp(-MAX_OFFSET_DB, MAX_BOOST_DB))
+        Some(correction(lufs))
     }
     /// Offsets for what is playing: the TONE3000 preset, or the sounding scene.
     pub fn total(&self, playing: &[String]) -> f32 {
@@ -147,6 +154,7 @@ pub(crate) struct Store {
     value: Mutex<Calibration>,
     progress: Mutex<Progress>,
     playback: Mutex<Option<Calibration>>,
+    command: tokio::sync::Mutex<()>,
     cancel: AtomicBool,
 }
 impl Store {
@@ -179,6 +187,7 @@ impl Store {
             value: Mutex::new(value),
             progress: Mutex::new(Progress::default()),
             playback: Mutex::new(None),
+            command: tokio::sync::Mutex::new(()),
             cancel: AtomicBool::new(false),
         }
     }
@@ -310,10 +319,11 @@ impl Store {
         }
         self.save(calibration)
     }
-    fn state(&self) -> CalibrationState {
-        let calibration = self.current();
+    fn state(&self, mono: bool) -> CalibrationState {
+        let calibration = self.current().for_output(mono);
+        let target = calibration.target();
         CalibrationState {
-            target_lufs: calibration.target(),
+            target_lufs: target,
             entries: calibration
                 .measured
                 .iter()
@@ -321,7 +331,7 @@ impl Store {
                     key: key.clone(),
                     name: m.name.clone(),
                     lufs: m.lufs,
-                    offset_db: calibration.offset(key).unwrap_or(0.0),
+                    offset_db: correction(m.lufs),
                 })
                 .collect(),
             progress: self.progress(),
@@ -666,7 +676,7 @@ async fn run_inner(shared: &Shared, all: bool) -> Result<(), String> {
 /// Show measurements for the current inventory while retaining stored history.
 /// The target and offsets remain those actually applied to playback.
 async fn visible_state(shared: &Shared) -> CalibrationState {
-    let mut state = shared.calibration.state();
+    let mut state = shared.calibration.state(shared.levels.current().mono);
     let root = shared.config.preset_dir.clone();
     if let Ok(Ok(items)) = tokio::task::spawn_blocking(move || inventory(&root)).await {
         retain_inventory(&mut state, items);
@@ -713,6 +723,7 @@ pub(super) async fn command(
     let Ok(Json(command)) = body else {
         return failure(StatusCode::BAD_REQUEST, "Invalid calibration command");
     };
+    let _command = shared.calibration.command.lock().await;
     let running = shared.calibration.progress().running;
     match command.action {
         CalibrationAction::Run | CalibrationAction::RunAll => {
@@ -802,7 +813,7 @@ mod tests {
                     crate::boosts::key_tone3000(&current.id, true),
                     Measured {
                         name: "Capture".into(),
-                        content: current.id.clone(),
+                        content: measurement_content(&current.id, false),
                         lufs: -20.0,
                     },
                 )]
@@ -810,7 +821,7 @@ mod tests {
                 .collect(),
             })
             .unwrap();
-        let mut visible = store.state();
+        let mut visible = store.state(false);
         assert_eq!(visible.entries.len(), 1);
         retain_inventory(&mut visible, inventory(&root).unwrap());
         assert!(visible.entries.is_empty());
@@ -925,6 +936,23 @@ mod tests {
         let message = stopped_after_failures();
         assert!(message.contains("background measurements failed"));
         assert!(message.contains("completed measurements are kept"));
+    }
+
+    #[test]
+    fn playback_and_levels_exclude_old_reference_and_other_output_measurements() {
+        let store = Store::load(PathBuf::new());
+        let mut data = measured(&[("old", -2.0), ("stereo", -8.0), ("mono", -20.0)]);
+        data.measured.get_mut("mono").unwrap().content = measurement_content("a", true);
+        data.measured.get_mut("stereo").unwrap().content = measurement_content("a", false);
+        *store.value.lock().unwrap() = data;
+        for (mono, key) in [(true, "mono"), (false, "stereo")] {
+            let state = store.state(mono);
+            assert_eq!(state.target_lufs, Some(TARGET_LUFS));
+            assert_eq!(state.entries.len(), 1);
+            assert_eq!(state.entries[0].key, key);
+            assert_eq!(store.for_playback().for_output(mono).offset("old"), None);
+        }
+        assert_eq!(store.current().measured.len(), 3);
     }
 
     #[test]

@@ -275,7 +275,7 @@ export function Library({
     try {
       const { copy } = await duplicatePreset({ kind: 'owned', id });
       setCopyMessage(`"${copy.name}" is in Mine. It is not in the set list.`);
-      setPresets(await presetLibrary());
+      setRefresh((value) => value + 1);
     } catch (cause) {
       setError(friendlyError(cause, 'duplicate this preset'));
     }

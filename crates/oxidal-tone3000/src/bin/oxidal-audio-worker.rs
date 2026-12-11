@@ -180,6 +180,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let periods = settings.stream.output.periods;
     let audio_stop = stop.clone();
     let audio_meters = meter_send.clone();
+    // Startup readback can take longer than a meter interval for a dense rig.
+    // The first frame on stdout must confirm readiness before any telemetry.
+    let ready_sent = std::sync::atomic::AtomicBool::new(false);
+    let meter_enabled = &ready_sent;
     let result = std::thread::scope(|scope| -> Result<(), Box<dyn std::error::Error>> {
         let audio = scope.spawn(move || {
             let outcome = render(
@@ -189,6 +193,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 periods,
                 &audio_stop,
                 &audio_meters,
+                meter_enabled,
                 &host_recv,
                 &note_send,
             );
@@ -212,6 +217,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         slots: engine.slots()?,
                         eq: engine.eq_snapshot()?,
                     })?;
+                    ready_sent.store(true, Ordering::Release);
                     primed = true;
                 }
                 Ok(AudioNote::Failed(error)) => return Err(error.into()),
@@ -840,6 +846,7 @@ fn render(
     periods: u32,
     stop: &std::sync::atomic::AtomicBool,
     meters: &std::sync::mpsc::SyncSender<oxidal_audio::lifecycle::PlaybackEvent>,
+    meter_enabled: &std::sync::atomic::AtomicBool,
     host: &std::sync::mpsc::Receiver<oxidal_audio::tools::HostUtility>,
     notes: &std::sync::mpsc::SyncSender<AudioNote>,
 ) -> Result<(), String> {
@@ -878,7 +885,9 @@ fn render(
                         .map_err(|_| "Worker owner stopped".to_string())?;
                 }
             }
-            if blocks >= periods - 1 && last_meter.elapsed() >= Duration::from_millis(200) {
+            if meter_enabled.load(Ordering::Acquire)
+                && last_meter.elapsed() >= Duration::from_millis(200)
+            {
                 let _ = meters.try_send(oxidal_audio::lifecycle::PlaybackEvent::Meter {
                     snapshot: stream.telemetry(),
                 });
