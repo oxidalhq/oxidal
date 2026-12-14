@@ -11,12 +11,34 @@
 
 The [README](../README.md) shows the current Rig map.
 
+## Focus layout for mixed rigs
+
+Mixed rigs open in **Focus** by default. Switch at **Settings → Display → Mixed rig layout**. From Focus, use **Rig options → Use Classic layout**. In Classic, expand the preset bar and choose **More preset actions → Use Focus layout**. The browser remembers your choice, including a previous choice of Classic. E-paper keeps the list. Standalone native presets and effects-only rigs keep their existing layouts.
+
+Use **Tools** to search for the player, Soundcheck, guitar profiles, MIDI or effects while keeping the graph open. Close the sheet to return to the same controls. In **Perform**, use the on-screen controller selector to choose a layout. **Edit, back to Rig** returns to the current scene with pins intact when the same rig session and source are still playing.
+
+Focus shows gear icons by default. Turn on **NAM block artwork** in **Tools** or **Settings → Display** for full-block capture photos in Map and Tree. This browser remembers the choice. Missing photos keep the icon. The editor keeps the photo and credits in either mode.
+
+In Focus, drag the background to pan. Select **IN** or **OUT** in Map or Tree to see the corresponding channel peaks in dBFS. The input panel includes the guitar picker when multiple guitars are available. The output panel includes master level. Drag a card on the map to arrange it or pull an end to spread the chain out. Use the grip above a movable card to change signal order. **Fit** frames the drawing. **Tidy** clears manual positions and fits the map. Positions last for the current rig session and source revision.
+
+Select an effect to open its controls. On narrow panels, **Graph** and **Values** switch between the drawing and the main controls for supported effects. **All controls** opens the full editor. **Fold** keeps the selection, while closing the block controls clears it. On larger screens you can move the panel or dock it on the right. Use **Pin** on a capture or effect to keep its controls available as you select another block. Drag the handle to move each panel. **Rig options → Group pinned controls** puts them in one panel with numbered tabs. Narrow screens group them automatically. Folded pins can be reopened from their tabs. Closing a pinned panel removes its pin. Pins clear when the rig session or source changes.
+
+A TONE3000 block can show the cached picture, capture, model, creator, licence and links when available. The block offers **Lite** and **Full** only if the worker reports a size setting for that block. Changing size briefly restarts audio. After the device confirms the change, **Undo** and **Redo** follow the order you edited the blocks in Focus, even if you select a different block. Restoring a size can also restart audio.
+
+When changing presets, **Waiting for the audio engine** means the device has yet to confirm the switch. **Audio running · Loading signal path** means the device has confirmed playback and the editor is fetching the graph. You can wait for the controls without selecting the preset again. If the drawing could not load, choose **Retry signal path** to fetch it again. This does not recall the preset again. Check the active scene before repeating an edit after a device change.
+
+The scene button sits beside the edit actions until you open an editor, when those actions move into the panel. The scene button shows **Scene ·** and the active name, such as **Scene · Wide**. Press it to switch or edit scenes. **Rig options** holds changes, split levels when available and **Use Classic layout**. Switching layouts doesn't load a preset or restart audio.
+
 ## The capsule, the chain bar and the dock
 
-Every screen has the Oxidal wordmark (press it to go to the Rig) and one floating capsule at the top: **☰**
+In Focus, press the **Oxidal** wordmark to open **Library**. Select the preset name to choose another sound. The gear menu includes **Search**, **Settings**, **Guitars**, **Levels** and **Tuner**. On phones the dots beside the preset open preset actions and device health. Escape, Close or a click on the canvas dismisses the temporary sheet. Confirm any pending changes when prompted. Navigation leaves the current mixed rig mounted. On a desktop or tablet use the side buttons on Library to dock it. Open the chord sheet or Player from the rig. Each dock has a menu for moving it and a minimise button for getting it out of the way. Restore it from the edge. Focus remembers a separate dock layout from Classic.
+
+An **Unsaved** badge marks a block with changes Focus can identify. Reverting its edits clears that badge. Focus compares NAM sizes with the values seen when the rig opened, so earlier size changes may lose their badge after a reload. **Save preset** in the active form applies to the preset as a whole. The history arrows step through rig edits. For parameter changes, **Review & undo** opens the comparison and individual undo list when there is no rig history. With history available, use **Preset changes** beside the arrows. A parameter revert does not create a redo step.
+
+Classic has the Oxidal wordmark (press it to go to the Rig) and a floating capsule at the top with **☰**
 (tools, display mode, Protect, restart and shut down, About), the page, and
 **Mute**. On the Rig the capsule holds the playing preset with **‹ ›** and
-**Perform**; opening it (pointer, tap or keyboard) adds the pages, Tuner,
+**Perform**. Outside Focus, opening it (pointer, tap or keyboard) adds the pages, Tuner,
 **More**, search and the device status. While a guitar is playing the capsule
 folds into a small bubble after a few seconds; reaching for it brings it back.
 **Settings → Display → Keep the menu open while playing** stops that, and
@@ -120,6 +142,11 @@ off changes the current mix. Use **Update scene** to keep that routing or
 **Ready to switch** lists other loaded presets. **Playing** is audible,
 **Processing** is still rendering a transition or tail, and **Sleeping** is
 loaded without current DSP work.
+
+For a show, use **Keep ready** in the Library before playing. Changes to that
+bank take effect when audio restarts. Confirm the presets are ready before
+the set. Recalling a preset outside the loaded bank can restart audio even
+when the drawing is already cached.
 
 ## Creating without interrupting playback
 

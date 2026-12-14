@@ -35,7 +35,11 @@ import { Loading } from '@oxidal/design-system/components/states';
 import { Switch } from '@oxidal/design-system/components/switch';
 import { Caption, Eyebrow, Title } from '@oxidal/design-system/components/text';
 import { healthOf } from '@oxidal/design-system/lib/health';
-import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
+import {
+  CompactWorkspace,
+  useVerticalRig,
+} from '@oxidal/design-system/lib/use-media';
+import { useRemembered } from '@oxidal/design-system/lib/use-remembered';
 import { useNotice } from '@oxidal/design-system/notices';
 import {
   AppShell,
@@ -48,6 +52,7 @@ import {
   FirstRun,
   type FirstRunRoute,
 } from '@oxidal/design-system/patterns/first-run';
+import { RigSheet } from '@oxidal/design-system/patterns/rig-sheet';
 import { SettingsPage } from '@oxidal/design-system/patterns/settings-page';
 import {
   SettingDisclosure,
@@ -62,6 +67,7 @@ import {
   RigSkeleton,
   SettingsSkeleton,
 } from '@oxidal/design-system/patterns/skeletons';
+import { CaptureArtworkSetting } from '@oxidal/design-system/widgets/capture-cover';
 
 import { About } from './About';
 import {
@@ -168,7 +174,8 @@ function InstrumentApp() {
   const [playingName, setPlayingName] = useState<string | null>(null);
   const [graphName, setGraphName] = useState<string | null>(null);
   const [graphPresent, setGraphPresent] = useState(false);
-  const [mixedPresent, setMixedPresent] = useState(false);
+  // The standalone player can report stopped while the mixed worker plays.
+  const [mixedPresent, setMixedPresent] = useState<boolean | null>(null);
   const [mixedName, setMixedName] = useState<string | null>(null);
   const audioRunning =
     playingName !== null || graphName !== null || mixedName !== null;
@@ -195,7 +202,7 @@ function InstrumentApp() {
     simulator &&
     new URLSearchParams(window.location.search).get('development') ===
       'simulator';
-  const [view, setView] = useWorkspaceNavigation();
+  const [route, setView] = useWorkspaceNavigation();
   const phone = useVerticalRig();
   const [tunerOpen, setTunerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -220,6 +227,11 @@ function InstrumentApp() {
     settingsSections,
     'audio',
   );
+  const [layout, setLayout] = useRemembered<'classic' | 'focus'>(
+    'oxidal.rig.layout',
+    'focus',
+  );
+  const focusRig = layout !== 'classic';
   const [displayMode, setDisplayMode] = useState(() => {
     try {
       const saved = localStorage.getItem('oxidal.display');
@@ -242,7 +254,11 @@ function InstrumentApp() {
       return 'simple';
     }
   });
-  // Settings › Display: keep the capsule open while playing (this browser only).
+  const focus =
+    focusRig && !!mixedPresent && displayMode !== 'epaper' && !setupOpen;
+  // Navigation retains its real URL and leave guards. During Focus it changes
+  // the sheet, while the same mixed rig stays in the same React position.
+  const view = focus ? 'rig' : route;
   const [keepMenuOpen, setKeepMenuOpen] = useState(() => {
     try {
       return localStorage.getItem('oxidal.capsule.keep-open') === 'on';
@@ -556,6 +572,7 @@ function InstrumentApp() {
     showSettings();
     setSettingsSection('audio');
   });
+  const checkingRig = mixedPresent === null || resource.running;
   const presetId = resource.preset?.id;
   const presetKind = resource.preset?.kind;
   const [headerPreset, setHeaderPreset] = useState<{
@@ -583,7 +600,10 @@ function InstrumentApp() {
   }, [view, presetId, presetKind]);
   const headerName =
     view === 'rig'
-      ? (playingName ?? graphName ?? mixedName)
+      ? (playingName ??
+        graphName ??
+        mixedName ??
+        (checkingRig ? 'Loading the rig…' : null))
       : resource.running
         ? headerPreset && headerPreset.id === presetId
           ? headerPreset.name
@@ -684,7 +704,7 @@ function InstrumentApp() {
     const destination = target === 'levels' ? 'monitor' : target;
     const go = () =>
       destination === 'settings' ? showSettings() : setView(destination);
-    if (destination === view) go();
+    if (destination === route) go();
     else leaveScreen(go);
   };
 
@@ -705,7 +725,7 @@ function InstrumentApp() {
         resourceConnected={resource.connected}
         resourceLabel={resource.label}
         status={statusMode}
-        bar="capsule"
+        bar={focus ? 'focus' : 'capsule'}
         capsule={{
           status: {
             word: health.word,
@@ -765,6 +785,22 @@ function InstrumentApp() {
           onTuner={() => setTunerOpen(true)}
         />
         <PerformanceTools
+          focus={focus}
+          library={
+            focus && route !== 'library' ? (
+              <FeatureBoundary name="the docked Library">
+                <Suspense fallback={<Loading label="Loading Library…" />}>
+                  <CompactWorkspace.Provider value>
+                    <Library
+                      connected={connected}
+                      docked
+                      onOpenRig={() => navigate('rig')}
+                    />
+                  </CompactWorkspace.Provider>
+                </Suspense>
+              </FeatureBoundary>
+            ) : undefined
+          }
           rig={view === 'rig'}
           stage={displayMode === 'stage'}
           tunerOpen={tunerOpen}
@@ -832,7 +868,9 @@ function InstrumentApp() {
                         graphName ??
                         mixedName ??
                         (!developmentSimulator
-                          ? 'No preset playing'
+                          ? checkingRig
+                            ? 'Loading the rig…'
+                            : 'No preset playing'
                           : !state
                             ? 'Connecting'
                             : state.preset === 'custom'
@@ -935,34 +973,6 @@ function InstrumentApp() {
                   )
                 }
               />
-            ) : view === 'guitars' ? (
-              <div className="-mx-page">
-                <GuitarSettings />
-              </div>
-            ) : view === 'monitor' ? (
-              <FeatureBoundary name="Levels">
-                <Suspense fallback={<Loading label="Loading Levels…" />}>
-                  <SoundCheck
-                    connected={connected}
-                    displayMode={displayMode}
-                    onGuitars={() => setView('guitars')}
-                    onLibrary={() => setView('library')}
-                    onAudioSetup={() => {
-                      showSettings();
-                      setSettingsSection('audio');
-                    }}
-                  />
-                </Suspense>
-              </FeatureBoundary>
-            ) : view === 'library' ? (
-              <FeatureBoundary name="the Library">
-                <Suspense fallback={<Loading label="Loading Library…" />}>
-                  <Library
-                    connected={connected}
-                    onOpenRig={() => setView('rig')}
-                  />
-                </Suspense>
-              </FeatureBoundary>
             ) : view === 'rig' ? (
               <>
                 {/* Every Rig view's header holds Mute/Protect (7.28). */}
@@ -975,7 +985,10 @@ function InstrumentApp() {
                     setSettingsSection('audio');
                   }}
                   hideInactive={
-                    developmentSimulator || graphPresent || mixedPresent
+                    developmentSimulator ||
+                    graphPresent ||
+                    mixedPresent !== false ||
+                    (resource.running && presetKind === 'rig')
                   }
                 />
                 <Suspense
@@ -988,6 +1001,10 @@ function InstrumentApp() {
                 >
                   <FeatureBoundary name="the mixed rig">
                     <MixedRig
+                      focus={focusRig && displayMode !== 'epaper'}
+                      onLayoutChange={
+                        displayMode === 'epaper' ? undefined : setLayout
+                      }
                       connected={connected}
                       onPlaying={setMixedName}
                       onPresent={setMixedPresent}
@@ -1010,7 +1027,7 @@ function InstrumentApp() {
                       onPresent={setGraphPresent}
                       onBrowseLibrary={() => setView('library')}
                       otherPlaying={playingName !== null || mixedName !== null}
-                      otherPresent={mixedPresent}
+                      otherPresent={!!mixedPresent}
                     />
                   </FeatureBoundary>
                 </Suspense>
@@ -1127,473 +1144,602 @@ function InstrumentApp() {
                   </>
                 )}
               </>
-            ) : settingsSection === 'essentials' && setupOpen ? (
-              // The first-run welcome stands on its own under the capsule
-              // (C2), which already carries the wordmark.
-              <FirstRun
-                wordmark={false}
-                onStep={(route) => {
-                  setSetupOpen(false);
-                  openSetupStep(route);
-                }}
-                onDone={() => {
-                  setSetupOpen(false);
-                  setView('rig');
-                }}
-              />
-            ) : (
-              <SettingsPage
-                className="px-0 pt-4"
-                sections={SETTINGS_SECTIONS}
-                current={settingsSection}
-                onSelect={(value) => {
-                  const section = SETTINGS_SECTIONS.find(
-                    ({ id }) => id === value,
-                  );
-                  if (section && section.id !== settingsSection)
-                    leaveScreen(() => setSettingsSection(section.id));
-                }}
+            ) : null}
+            {state && route !== 'rig' && (
+              <WorkspaceSurface
+                focus={focus}
+                title={
+                  route === 'guitars' ? 'Guitars' : PAGE_WORDS[route].title
+                }
+                close={() => navigate('rig')}
+                dock={
+                  route === 'library' && !phone
+                    ? (side) =>
+                        leaveScreen(() => {
+                          setView('rig');
+                          requestAnimationFrame(() =>
+                            requestTool('library', side),
+                          );
+                        })
+                    : undefined
+                }
               >
-                {settingsSection === 'essentials' &&
-                  (setupOpen ? (
-                    <FirstRun
-                      onStep={(route) => {
-                        setSetupOpen(false);
-                        openSetupStep(route);
-                      }}
-                      onDone={() => {
-                        setSetupOpen(false);
-                        setView('rig');
-                      }}
-                    />
-                  ) : (
-                    <>
-                      <Suspense
-                        fallback={<Loading label="Reading device checks…" />}
-                      >
-                        <SoundCheck
-                          connected={connected}
-                          displayMode={displayMode}
-                          onGuitars={() => setView('guitars')}
-                          onLibrary={() => setView('library')}
-                          onAudioSetup={() => setSettingsSection('audio')}
-                          beforePlay={{
-                            storage: storage?.available
-                              ? (storage.current ?? null)
-                              : null,
-                            onStorage: () => setSettingsSection('maintenance'),
-                            onLevels: () => setView('monitor'),
-                          }}
-                        />
-                      </Suspense>
-                      <SettingGroup title="Setup">
-                        <SettingRow
-                          label="Setup guide"
-                          caption="Step through audio, guitar, controller and network again."
-                        >
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              window.location.hash =
-                                'settings/essentials/setup';
-                            }}
-                          >
-                            Open setup guide
-                          </Button>
-                        </SettingRow>
-                      </SettingGroup>
-                    </>
-                  ))}
-                {settingsSection === 'display' && (
-                  <DisplaySettings
-                    mode={displayMode}
-                    onModeChange={setDisplayMode}
-                    status={statusMode}
-                    onStatusChange={changeStatus}
-                    keepAwake={screen.keepAwake}
-                    onKeepAwakeChange={screen.setKeepAwake}
-                    wakeSupported={screen.wakeSupported}
-                    wakeStatus={screen.wakeStatus}
-                    onRetryWake={screen.retryWake}
-                    fullscreen={screen.fullscreen}
-                    fullscreenSupported={screen.fullscreenSupported}
-                    fullscreenError={screen.fullscreenError}
-                    onToggleFullscreen={() => void screen.toggleFullscreen()}
-                    keepMenuOpen={keepMenuOpen}
-                    onKeepMenuOpenChange={changeKeepMenuOpen}
-                    help={
-                      <SettingDisclosure label="Display & screen help">
-                        <Caption>
-                          Preferences are saved on this browser. Keep-awake
-                          works while Oxidal is visible and retries when you
-                          return. Browser power settings can release it;
-                          fullscreen alone does not prevent sleep.
-                        </Caption>
-                        <Caption>
-                          Night darkens every surface for a dark stage. Sunlight
-                          is pure black on white. E-paper removes colour and
-                          motion. Set brightness and e-paper refresh on your
-                          device.
-                        </Caption>
-                      </SettingDisclosure>
-                    }
+                {route === 'guitars' ? (
+                  <div className="-mx-page">
+                    <GuitarSettings />
+                  </div>
+                ) : route === 'monitor' ? (
+                  <FeatureBoundary name="Levels">
+                    <Suspense fallback={<Loading label="Loading Levels…" />}>
+                      <SoundCheck
+                        connected={connected}
+                        displayMode={displayMode}
+                        onGuitars={() => setView('guitars')}
+                        onLibrary={() => setView('library')}
+                        onAudioSetup={() => {
+                          showSettings();
+                          setSettingsSection('audio');
+                        }}
+                      />
+                    </Suspense>
+                  </FeatureBoundary>
+                ) : route === 'library' ? (
+                  <FeatureBoundary name="the Library">
+                    <Suspense fallback={<Loading label="Loading Library…" />}>
+                      <Library
+                        connected={connected}
+                        onOpenRig={() => setView('rig')}
+                      />
+                    </Suspense>
+                  </FeatureBoundary>
+                ) : settingsSection === 'essentials' && setupOpen ? (
+                  // The first-run welcome stands on its own under the capsule
+                  // (C2), which already carries the wordmark.
+                  <FirstRun
+                    wordmark={false}
+                    onStep={(route) => {
+                      setSetupOpen(false);
+                      openSetupStep(route);
+                    }}
+                    onDone={() => {
+                      setSetupOpen(false);
+                      setView('rig');
+                    }}
                   />
-                )}
-                {settingsSection === 'connections' && (
-                  <NetworkSettings connected={connected} />
-                )}
-                {settingsSection === 'accounts' && (
-                  <Tone3000Account connected={connected} />
-                )}
-                {settingsSection === 'audio' && (
-                  <AudioSettings connected={connected} />
-                )}
-                {settingsSection === 'nam' && (
-                  <section
-                    className="grid min-w-0 items-start gap-3 [&>button]:max-w-full [&>button]:justify-self-start"
-                    aria-label="NAM engine controls"
+                ) : (
+                  <SettingsPage
+                    className="px-0 pt-4"
+                    sections={SETTINGS_SECTIONS}
+                    current={settingsSection}
+                    onSelect={(value) => {
+                      const section = SETTINGS_SECTIONS.find(
+                        ({ id }) => id === value,
+                      );
+                      if (section && section.id !== settingsSection)
+                        leaveScreen(() => setSettingsSection(section.id));
+                    }}
                   >
-                    <EngineSettings connected={connected} />
-                    <NativeDefaults connected={connected} />
-                  </section>
-                )}
-                {settingsSection === 'effects' && (
-                  <InstalledEffects connected={connected} />
-                )}
-                {settingsSection === 'plugins' && (
-                  <EffectPacks
-                    connected={connected}
-                    audioRunning={audioRunning}
-                  />
-                )}
-                {settingsSection === 'device' && (
-                  <>
-                    <SettingGroup title="This device">
-                      <SettingRow label="Memory">
-                        {resource.readings.ram
-                          ? `${(resource.readings.ram.total / 1024).toFixed(1)} GiB`
-                          : 'Unavailable'}
-                      </SettingRow>
-                      <SettingRow label="Temperature">
-                        {resource.readings.temperature != null
-                          ? `${resource.readings.temperature.toFixed(0)} °C`
-                          : 'Unavailable'}
-                      </SettingRow>
-                    </SettingGroup>
-                    <DevicePower
-                      key={powerAsk?.key ?? 0}
-                      connected={connected}
-                      ask={powerAsk?.action ?? null}
-                      onAnswered={() => setPowerAsk(null)}
-                    />
-                  </>
-                )}
-                {settingsSection === 'maintenance' && (
-                  <>
-                    <SettingGroup title="Storage">
-                      <SettingRow
-                        label="Backup"
-                        caption="Presets, set lists, descriptions, MIDI maps and local NAM and IR files."
-                      >
-                        <Button size="sm" variant="outline" asChild>
-                          <a href="/api/v1/backup/library" download>
-                            Download backup
-                          </a>
-                        </Button>
-                      </SettingRow>
-                      <SettingRow
-                        label="Restore chord sheets"
-                        caption="Open Songbook to review and restore a Songbook JSON backup."
-                      >
-                        <Button size="sm" variant="outline" asChild>
-                          <a href="#library/songbook">Open Songbook</a>
-                        </Button>
-                      </SettingRow>
-                    </SettingGroup>
-                    <StorageLock
-                      connected={connected}
-                      state={storage}
-                      onState={setStorage}
-                    />
-                    <SettingGroup title="Diagnostics">
-                      <FeatureBoundary name="the terminal">
-                        <Suspense
-                          fallback={<Loading label="Loading terminal…" />}
-                        >
-                          <WebTerminal />
-                        </Suspense>
-                      </FeatureBoundary>
-                      <DebugConsole />
-                    </SettingGroup>
-                    {developmentSimulator && (
-                      <details className="grid gap-3 rounded-lg border border-border bg-card p-4">
-                        <summary className="min-h-touch">
-                          Rig validation inspector
-                        </summary>
-                        <FormField>
-                          Rig JSON
-                          <textarea
-                            aria-label="Rig JSON"
-                            rows={8}
-                            value={draft || JSON.stringify(state.rig, null, 2)}
-                            onChange={(event) => setDraft(event.target.value)}
-                            spellCheck={false}
-                          />
-                        </FormField>
-                        <Button
-                          variant="outline"
-                          onClick={() => void validateDraft()}
-                          disabled={!connected}
-                        >
-                          Validate rig
-                        </Button>
-                        <p role="status">{validation}</p>
-                      </details>
-                    )}
-                  </>
-                )}
-                {settingsSection === 'about' && <About />}
-                {settingsSection === 'midi' && !developmentSimulator && (
-                  <MidiSettings connected={connected} />
-                )}
-                {settingsSection === 'midi' && developmentSimulator && (
-                  <>
-                    <Card>
-                      <Title as="h2" size="sm">
-                        MIDI mapping
-                      </Title>
-                      <p className="text-sm text-muted-foreground">
-                        Current mapping:{' '}
-                        {state.mappings.mappings
-                          .map(
-                            (mapping) => `CC ${mapping.cc} → ${mapping.target}`,
-                          )
-                          .join(', ') || 'none'}
-                        . This form replaces the PoC knob mapping.
-                      </p>
-                      <FormGrid>
-                        <FormField>
-                          Target
-                          <Select value={target} onValueChange={setTarget}>
-                            <SelectTrigger aria-label="Target">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {state.parameters.map((p) => (
-                                <SelectItem key={p.id} value={p.id}>
-                                  {p.label}
-                                </SelectItem>
-                              ))}
-                              {state.actions.map((action) => (
-                                <SelectItem key={action.id} value={action.id}>
-                                  {action.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </FormField>
-                        <FormField>
-                          MIDI channel
-                          <input
-                            type="number"
-                            min="1"
-                            max="16"
-                            value={channel}
-                            onChange={(e) => setChannel(Number(e.target.value))}
-                          />
-                        </FormField>
-                        <FormField>
-                          CC number
-                          <input
-                            type="number"
-                            min="0"
-                            max="127"
-                            value={cc}
-                            onChange={(e) => setCc(Number(e.target.value))}
-                          />
-                        </FormField>
-                        <FormField>
-                          Knob mode
-                          <Select
-                            value={mode}
-                            onValueChange={(value) =>
-                              setMode(value as typeof mode)
-                            }
-                          >
-                            <SelectTrigger aria-label="Knob mode">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="absolute">Absolute</SelectItem>
-                              <SelectItem value="relative_twos_complement">
-                                Relative · two’s complement
-                              </SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </FormField>
-                      </FormGrid>
-                      <FormGrid>
-                        <FormField>
-                          Mapped minimum (0–1)
-                          <input
-                            type="number"
-                            min="0"
-                            max="1"
-                            step="0.01"
-                            value={minimum}
-                            onChange={(e) => setMinimum(Number(e.target.value))}
-                          />
-                        </FormField>
-                        <FormField>
-                          Mapped maximum (0–1)
-                          <input
-                            type="number"
-                            min="0"
-                            max="1"
-                            step="0.01"
-                            value={maximum}
-                            onChange={(e) => setMaximum(Number(e.target.value))}
-                          />
-                        </FormField>
-                        <FormField>
-                          Scaling curve
-                          <Select
-                            value={curve}
-                            onValueChange={(value) =>
-                              setCurve(value as typeof curve)
-                            }
-                          >
-                            <SelectTrigger aria-label="Scaling curve">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="linear">Linear</SelectItem>
-                              <SelectItem value="logarithmic">
-                                Logarithmic (minimum above zero)
-                              </SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </FormField>
-                      </FormGrid>
-                      <div className="flex min-w-0 flex-wrap items-center gap-3">
-                        <Button
-                          variant="outline"
-                          disabled={!connected || !simulator}
-                          onClick={() => {
-                            learnArmed.current = !learnArmed.current;
-                            setLearning(learnArmed.current);
+                    {settingsSection === 'essentials' &&
+                      (setupOpen ? (
+                        <FirstRun
+                          onStep={(route) => {
+                            setSetupOpen(false);
+                            openSetupStep(route);
                           }}
-                        >
-                          {learning
-                            ? 'Cancel MIDI learn'
-                            : 'Learn next MIDI message'}
-                        </Button>
-                        <span role="status">
-                          {learning
-                            ? 'Move a knob or send a simulator message…'
-                            : state.last_midi
-                              ? `Last input: CH ${state.last_midi.channel} / CC ${state.last_midi.cc} (${state.midi_mapped ? 'mapped' : 'unmapped'})`
-                              : 'No MIDI input yet'}
-                        </span>
-                      </div>
-                      <Caption>
-                        Bypass and preset targets use absolute CC, linear 0–1
-                        range, and no pickup. Values below 64 select off/serial;
-                        64–127 select on/parallel.
-                      </Caption>
-                      <div className="grid max-w-xl gap-2">
-                        <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
-                          <span>Pickup / soft takeover</span>
-                          <Switch
-                            checked={pickup}
-                            onCheckedChange={setPickup}
-                            aria-label="Pickup / soft takeover"
-                          />
-                        </label>
-                        <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
-                          <span>Send controller feedback</span>
-                          <Switch
-                            checked={feedback}
-                            onCheckedChange={setFeedback}
-                            aria-label="Send controller feedback"
-                          />
-                        </label>
-                      </div>
-                      <Button disabled={!connected} onClick={saveMapping}>
-                        Save mapping
-                      </Button>
-                      <Caption>
-                        Feedback updates supported displays, LEDs, or motors.
-                        Ordinary knobs use pickup; they cannot physically follow
-                        web edits.
-                      </Caption>
-                    </Card>
-                    <Card>
-                      <Title as="h2" size="sm">
-                        MIDI simulator
-                      </Title>
-                      <p>
-                        Inject a CC message into the running TONE3000 rig. The
-                        simulator does not require a connected controller.
-                      </p>
-                      <FormField>
-                        MIDI value
-                        <input
-                          aria-label="MIDI value"
-                          type="number"
-                          min="0"
-                          max="127"
-                          value={midiValue}
-                          onChange={(e) => setMidiValue(Number(e.target.value))}
+                          onDone={() => {
+                            setSetupOpen(false);
+                            setView('rig');
+                          }}
                         />
-                      </FormField>
-                      <Button
-                        disabled={!connected || !simulator}
-                        onClick={() =>
-                          void run({
-                            type: 'midi',
-                            input: {
-                              device: 'simulator',
-                              channel,
-                              cc,
-                              value: midiValue,
-                            },
-                          })
-                        }
+                      ) : (
+                        <>
+                          <Suspense
+                            fallback={
+                              <Loading label="Reading device checks…" />
+                            }
+                          >
+                            <SoundCheck
+                              connected={connected}
+                              displayMode={displayMode}
+                              onGuitars={() => setView('guitars')}
+                              onLibrary={() => setView('library')}
+                              onAudioSetup={() => setSettingsSection('audio')}
+                              beforePlay={{
+                                storage: storage?.available
+                                  ? (storage.current ?? null)
+                                  : null,
+                                onStorage: () =>
+                                  setSettingsSection('maintenance'),
+                                onLevels: () => setView('monitor'),
+                              }}
+                            />
+                          </Suspense>
+                          <SettingGroup title="Setup">
+                            <SettingRow
+                              label="Setup guide"
+                              caption="Step through audio, guitar, controller and network again."
+                            >
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  window.location.hash =
+                                    'settings/essentials/setup';
+                                }}
+                              >
+                                Open setup guide
+                              </Button>
+                            </SettingRow>
+                          </SettingGroup>
+                        </>
+                      ))}
+                    {settingsSection === 'display' && (
+                      <>
+                        <SettingGroup title="Mixed rig layout">
+                          <SettingRow
+                            label="Rig workspace"
+                            caption="Focus is the default. This browser remembers your choice. E-paper keeps the list."
+                          >
+                            <div
+                              className="flex gap-1"
+                              role="group"
+                              aria-label="Mixed rig layout"
+                            >
+                              {(['classic', 'focus'] as const).map((option) => (
+                                <Button
+                                  key={option}
+                                  aria-pressed={
+                                    option === 'focus' ? focusRig : !focusRig
+                                  }
+                                  variant={
+                                    (option === 'focus' ? focusRig : !focusRig)
+                                      ? 'default'
+                                      : 'outline'
+                                  }
+                                  onClick={() => setLayout(option)}
+                                >
+                                  {option === 'focus' ? 'Focus' : 'Classic'}
+                                </Button>
+                              ))}
+                            </div>
+                          </SettingRow>
+                        </SettingGroup>
+                        {focusRig && <CaptureArtworkSetting />}
+                        <DisplaySettings
+                          mode={displayMode}
+                          onModeChange={setDisplayMode}
+                          status={statusMode}
+                          onStatusChange={changeStatus}
+                          keepAwake={screen.keepAwake}
+                          onKeepAwakeChange={screen.setKeepAwake}
+                          wakeSupported={screen.wakeSupported}
+                          wakeStatus={screen.wakeStatus}
+                          onRetryWake={screen.retryWake}
+                          fullscreen={screen.fullscreen}
+                          fullscreenSupported={screen.fullscreenSupported}
+                          fullscreenError={screen.fullscreenError}
+                          onToggleFullscreen={() =>
+                            void screen.toggleFullscreen()
+                          }
+                          keepMenuOpen={keepMenuOpen}
+                          onKeepMenuOpenChange={changeKeepMenuOpen}
+                          help={
+                            <SettingDisclosure label="Display & screen help">
+                              <Caption>
+                                Preferences are saved on this browser.
+                                Keep-awake works while Oxidal is visible and
+                                retries when you return. Browser power settings
+                                can release it; fullscreen alone does not
+                                prevent sleep.
+                              </Caption>
+                              <Caption>
+                                Night darkens every surface for a dark stage.
+                                Sunlight is pure black on white. E-paper removes
+                                colour and motion. Set brightness and e-paper
+                                refresh on your device.
+                              </Caption>
+                            </SettingDisclosure>
+                          }
+                        />
+                      </>
+                    )}
+                    {settingsSection === 'connections' && (
+                      <NetworkSettings connected={connected} />
+                    )}
+                    {settingsSection === 'accounts' && (
+                      <Tone3000Account connected={connected} />
+                    )}
+                    {settingsSection === 'audio' && (
+                      <AudioSettings connected={connected} />
+                    )}
+                    {settingsSection === 'nam' && (
+                      <section
+                        className="grid min-w-0 items-start gap-3 [&>button]:max-w-full [&>button]:justify-self-start"
+                        aria-label="NAM engine controls"
                       >
-                        Send MIDI CC
-                      </Button>
-                      <div
-                        className="mt-6 flex flex-col gap-3 rounded-lg bg-muted p-4 text-sm"
-                        aria-label="MIDI feedback"
-                      >
-                        <Eyebrow>
-                          Confirmed output / isolated feedback route
-                        </Eyebrow>
-                        {state.feedback.length ? (
-                          state.feedback.map((item) => (
-                            <code key={item.mapping}>
-                              CH {item.channel} · CC {item.cc} · VALUE{' '}
-                              <span data-testid="feedback-value">
-                                {item.value}
-                              </span>
-                            </code>
-                          ))
-                        ) : (
-                          <span>No feedback yet</span>
+                        <EngineSettings connected={connected} />
+                        <NativeDefaults connected={connected} />
+                      </section>
+                    )}
+                    {settingsSection === 'effects' && (
+                      <InstalledEffects connected={connected} />
+                    )}
+                    {settingsSection === 'plugins' && (
+                      <EffectPacks
+                        connected={connected}
+                        audioRunning={audioRunning}
+                      />
+                    )}
+                    {settingsSection === 'device' && (
+                      <>
+                        <SettingGroup title="This device">
+                          <SettingRow label="Memory">
+                            {resource.readings.ram
+                              ? `${(resource.readings.ram.total / 1024).toFixed(1)} GiB`
+                              : 'Unavailable'}
+                          </SettingRow>
+                          <SettingRow label="Temperature">
+                            {resource.readings.temperature != null
+                              ? `${resource.readings.temperature.toFixed(0)} °C`
+                              : 'Unavailable'}
+                          </SettingRow>
+                        </SettingGroup>
+                        <DevicePower
+                          key={powerAsk?.key ?? 0}
+                          connected={connected}
+                          ask={powerAsk?.action ?? null}
+                          onAnswered={() => setPowerAsk(null)}
+                        />
+                      </>
+                    )}
+                    {settingsSection === 'maintenance' && (
+                      <>
+                        <SettingGroup title="Storage">
+                          <SettingRow
+                            label="Backup"
+                            caption="Presets, set lists, descriptions, MIDI maps and local NAM and IR files."
+                          >
+                            <Button size="sm" variant="outline" asChild>
+                              <a href="/api/v1/backup/library" download>
+                                Download backup
+                              </a>
+                            </Button>
+                          </SettingRow>
+                          <SettingRow
+                            label="Restore chord sheets"
+                            caption="Open Songbook to review and restore a Songbook JSON backup."
+                          >
+                            <Button size="sm" variant="outline" asChild>
+                              <a href="#library/songbook">Open Songbook</a>
+                            </Button>
+                          </SettingRow>
+                        </SettingGroup>
+                        <StorageLock
+                          connected={connected}
+                          state={storage}
+                          onState={setStorage}
+                        />
+                        <SettingGroup title="Diagnostics">
+                          <FeatureBoundary name="the terminal">
+                            <Suspense
+                              fallback={<Loading label="Loading terminal…" />}
+                            >
+                              <WebTerminal />
+                            </Suspense>
+                          </FeatureBoundary>
+                          <DebugConsole />
+                        </SettingGroup>
+                        {developmentSimulator && (
+                          <details className="grid gap-3 rounded-lg border border-border bg-card p-4">
+                            <summary className="min-h-touch">
+                              Rig validation inspector
+                            </summary>
+                            <FormField>
+                              Rig JSON
+                              <textarea
+                                aria-label="Rig JSON"
+                                rows={8}
+                                value={
+                                  draft || JSON.stringify(state.rig, null, 2)
+                                }
+                                onChange={(event) =>
+                                  setDraft(event.target.value)
+                                }
+                                spellCheck={false}
+                              />
+                            </FormField>
+                            <Button
+                              variant="outline"
+                              onClick={() => void validateDraft()}
+                              disabled={!connected}
+                            >
+                              Validate rig
+                            </Button>
+                            <p role="status">{validation}</p>
+                          </details>
                         )}
-                      </div>
-                    </Card>
-                  </>
+                      </>
+                    )}
+                    {settingsSection === 'about' && <About />}
+                    {settingsSection === 'midi' && !developmentSimulator && (
+                      <MidiSettings connected={connected} />
+                    )}
+                    {settingsSection === 'midi' && developmentSimulator && (
+                      <>
+                        <Card>
+                          <Title as="h2" size="sm">
+                            MIDI mapping
+                          </Title>
+                          <p className="text-sm text-muted-foreground">
+                            Current mapping:{' '}
+                            {state.mappings.mappings
+                              .map(
+                                (mapping) =>
+                                  `CC ${mapping.cc} → ${mapping.target}`,
+                              )
+                              .join(', ') || 'none'}
+                            . This form replaces the PoC knob mapping.
+                          </p>
+                          <FormGrid>
+                            <FormField>
+                              Target
+                              <Select value={target} onValueChange={setTarget}>
+                                <SelectTrigger aria-label="Target">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {state.parameters.map((p) => (
+                                    <SelectItem key={p.id} value={p.id}>
+                                      {p.label}
+                                    </SelectItem>
+                                  ))}
+                                  {state.actions.map((action) => (
+                                    <SelectItem
+                                      key={action.id}
+                                      value={action.id}
+                                    >
+                                      {action.label}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </FormField>
+                            <FormField>
+                              MIDI channel
+                              <input
+                                type="number"
+                                min="1"
+                                max="16"
+                                value={channel}
+                                onChange={(e) =>
+                                  setChannel(Number(e.target.value))
+                                }
+                              />
+                            </FormField>
+                            <FormField>
+                              CC number
+                              <input
+                                type="number"
+                                min="0"
+                                max="127"
+                                value={cc}
+                                onChange={(e) => setCc(Number(e.target.value))}
+                              />
+                            </FormField>
+                            <FormField>
+                              Knob mode
+                              <Select
+                                value={mode}
+                                onValueChange={(value) =>
+                                  setMode(value as typeof mode)
+                                }
+                              >
+                                <SelectTrigger aria-label="Knob mode">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="absolute">
+                                    Absolute
+                                  </SelectItem>
+                                  <SelectItem value="relative_twos_complement">
+                                    Relative · two’s complement
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </FormField>
+                          </FormGrid>
+                          <FormGrid>
+                            <FormField>
+                              Mapped minimum (0–1)
+                              <input
+                                type="number"
+                                min="0"
+                                max="1"
+                                step="0.01"
+                                value={minimum}
+                                onChange={(e) =>
+                                  setMinimum(Number(e.target.value))
+                                }
+                              />
+                            </FormField>
+                            <FormField>
+                              Mapped maximum (0–1)
+                              <input
+                                type="number"
+                                min="0"
+                                max="1"
+                                step="0.01"
+                                value={maximum}
+                                onChange={(e) =>
+                                  setMaximum(Number(e.target.value))
+                                }
+                              />
+                            </FormField>
+                            <FormField>
+                              Scaling curve
+                              <Select
+                                value={curve}
+                                onValueChange={(value) =>
+                                  setCurve(value as typeof curve)
+                                }
+                              >
+                                <SelectTrigger aria-label="Scaling curve">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="linear">Linear</SelectItem>
+                                  <SelectItem value="logarithmic">
+                                    Logarithmic (minimum above zero)
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </FormField>
+                          </FormGrid>
+                          <div className="flex min-w-0 flex-wrap items-center gap-3">
+                            <Button
+                              variant="outline"
+                              disabled={!connected || !simulator}
+                              onClick={() => {
+                                learnArmed.current = !learnArmed.current;
+                                setLearning(learnArmed.current);
+                              }}
+                            >
+                              {learning
+                                ? 'Cancel MIDI learn'
+                                : 'Learn next MIDI message'}
+                            </Button>
+                            <span role="status">
+                              {learning
+                                ? 'Move a knob or send a simulator message…'
+                                : state.last_midi
+                                  ? `Last input: CH ${state.last_midi.channel} / CC ${state.last_midi.cc} (${state.midi_mapped ? 'mapped' : 'unmapped'})`
+                                  : 'No MIDI input yet'}
+                            </span>
+                          </div>
+                          <Caption>
+                            Bypass and preset targets use absolute CC, linear
+                            0–1 range, and no pickup. Values below 64 select
+                            off/serial; 64–127 select on/parallel.
+                          </Caption>
+                          <div className="grid max-w-xl gap-2">
+                            <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
+                              <span>Pickup / soft takeover</span>
+                              <Switch
+                                checked={pickup}
+                                onCheckedChange={setPickup}
+                                aria-label="Pickup / soft takeover"
+                              />
+                            </label>
+                            <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
+                              <span>Send controller feedback</span>
+                              <Switch
+                                checked={feedback}
+                                onCheckedChange={setFeedback}
+                                aria-label="Send controller feedback"
+                              />
+                            </label>
+                          </div>
+                          <Button disabled={!connected} onClick={saveMapping}>
+                            Save mapping
+                          </Button>
+                          <Caption>
+                            Feedback updates supported displays, LEDs, or
+                            motors. Ordinary knobs use pickup; they cannot
+                            physically follow web edits.
+                          </Caption>
+                        </Card>
+                        <Card>
+                          <Title as="h2" size="sm">
+                            MIDI simulator
+                          </Title>
+                          <p>
+                            Inject a CC message into the running TONE3000 rig.
+                            The simulator does not require a connected
+                            controller.
+                          </p>
+                          <FormField>
+                            MIDI value
+                            <input
+                              aria-label="MIDI value"
+                              type="number"
+                              min="0"
+                              max="127"
+                              value={midiValue}
+                              onChange={(e) =>
+                                setMidiValue(Number(e.target.value))
+                              }
+                            />
+                          </FormField>
+                          <Button
+                            disabled={!connected || !simulator}
+                            onClick={() =>
+                              void run({
+                                type: 'midi',
+                                input: {
+                                  device: 'simulator',
+                                  channel,
+                                  cc,
+                                  value: midiValue,
+                                },
+                              })
+                            }
+                          >
+                            Send MIDI CC
+                          </Button>
+                          <div
+                            className="mt-6 flex flex-col gap-3 rounded-lg bg-muted p-4 text-sm"
+                            aria-label="MIDI feedback"
+                          >
+                            <Eyebrow>
+                              Confirmed output / isolated feedback route
+                            </Eyebrow>
+                            {state.feedback.length ? (
+                              state.feedback.map((item) => (
+                                <code key={item.mapping}>
+                                  CH {item.channel} · CC {item.cc} · VALUE{' '}
+                                  <span data-testid="feedback-value">
+                                    {item.value}
+                                  </span>
+                                </code>
+                              ))
+                            ) : (
+                              <span>No feedback yet</span>
+                            )}
+                          </div>
+                        </Card>
+                      </>
+                    )}
+                  </SettingsPage>
                 )}
-              </SettingsPage>
+              </WorkspaceSurface>
             )}
           </div>
           <MediaSheets />
         </PerformanceTools>
       </AppShell>
     </ResourceContext.Provider>
+  );
+}
+
+function WorkspaceSurface({
+  focus,
+  title,
+  close,
+  dock,
+  children,
+}: {
+  focus: boolean;
+  title: string;
+  close: () => void;
+  dock?: (side: 'left' | 'right') => void;
+  children: React.ReactNode;
+}) {
+  return focus ? (
+    <RigSheet title={title} onClose={close} onDock={dock}>
+      {children}
+    </RigSheet>
+  ) : (
+    children
   );
 }
 
