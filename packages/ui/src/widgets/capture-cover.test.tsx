@@ -48,7 +48,7 @@ it('only requests artwork on opt-in, remembers it, and falls back on an error', 
   expect(next.container.querySelector('img')).toBeNull();
 });
 
-it('shows the primary logo first and keeps the title and fallback when a thumbnail fails', () => {
+it('shows a gear icon and the primary logo without requesting a capture photo by default', () => {
   const face = (
     <ToneBlock
       src="/capture"
@@ -63,7 +63,7 @@ it('shows the primary logo first and keeps the title and fallback when a thumbna
     'src',
     '/brand/credits/tone3000.svg',
   );
-  fireEvent.error(first.container.querySelector('img[src="/capture"]')!);
+  expect(first.container.querySelector('img[src="/capture"]')).toBeNull();
   expect(screen.getByText('Amp')).toBeVisible();
   expect(screen.getByText('Lake')).toBeVisible();
   first.unmount();

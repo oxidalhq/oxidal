@@ -47,7 +47,7 @@ export function CaptureArtworkSetting() {
       <span className="grid gap-1">
         NAM block artwork
         <span className="text-xs text-muted-foreground">
-          Use full-bleed photos instead of the standard tone thumbnail.
+          Show capture photos across the entire block.
         </span>
       </span>
       <Switch
@@ -154,29 +154,16 @@ export function ToneBlock({
   enabled: boolean;
   fallback: ReactNode;
 }) {
-  const full = useSyncExternalStore(subscribe, read, off);
-  const [failed, setFailed] = useState<string>();
-  const photo = src && src !== failed;
   return (
     <>
-      {full && photo && <CaptureCover src={src} />}
+      {src && <CaptureCover src={src} />}
       <span
         data-slot="tone-block"
         className="flex w-full min-w-0 items-center gap-2.5 text-left"
       >
-        {!full &&
-          (photo ? (
-            <img
-              src={src}
-              aria-hidden="true"
-              alt=""
-              draggable={false}
-              onError={() => setFailed(src)}
-              className="size-11 shrink-0 rounded-md object-cover"
-            />
-          ) : (
-            fallback
-          ))}
+        <span data-slot="tone-gear-icon" className="flex shrink-0 items-center">
+          {fallback}
+        </span>
         <span className="grid min-w-0 flex-1 content-center gap-1">
           <ToneLogo
             compact

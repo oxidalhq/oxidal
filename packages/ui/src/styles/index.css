@@ -74,6 +74,14 @@ button:has(> [data-slot='capture-cover']:not([hidden]))[aria-pressed='true'] {
   outline: 3px solid var(--brand);
   outline-offset: 2px;
 }
+button:has(> [data-slot='capture-cover']:not([hidden]))
+  > [data-slot='tone-block'] {
+  align-self: end;
+}
+button:has(> [data-slot='capture-cover']:not([hidden]))
+  [data-slot='tone-gear-icon'] {
+  display: none;
+}
 [data-slot='capture-cover'] {
   position: absolute;
   inset: 0;
@@ -94,9 +102,9 @@ button:has(> [data-slot='capture-cover']:not([hidden]))[aria-pressed='true'] {
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgb(0 0 0 / 64%),
-    rgb(0 0 0 / 32%) 33%,
-    rgb(0 0 0 / 70%) 62%,
-    rgb(0 0 0 / 82%)
+    rgb(0 0 0 / 12%),
+    rgb(0 0 0 / 26%) 30%,
+    rgb(0 0 0 / 78%) 68%,
+    rgb(0 0 0 / 92%)
   );
 }
