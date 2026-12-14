@@ -1,9 +1,10 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 import type { ChainGraph } from '../lib/chain-graph';
 import { ChainCanvas } from './chain-canvas';
+import { PanZoom } from './pan-zoom';
 
 beforeAll(() => {
   // jsdom has no ResizeObserver; the canvas uses one to fit itself to the space.
@@ -191,3 +192,57 @@ it('tints only sounding scene connections and keeps the selected dashed arrows v
   rerender(<ChainCanvas {...props} tintWires off={(id) => id === 'amp'} />);
   expect(wires()).toHaveLength(1);
 });
+
+for (const surface of ['Map', 'Tree']) {
+  it.each([true, false])(
+    surface + ' wheel zoom is scoped to the free canvas (%s)',
+    (freePan) => {
+      const { container } = render(
+        surface === 'Map' ? (
+          <ChainCanvas
+            graph={graph}
+            selected={null}
+            onSelect={() => undefined}
+            freePan={freePan}
+          />
+        ) : (
+          <PanZoom freePan={freePan}>
+            <div>Tree</div>
+          </PanZoom>
+        ),
+      );
+      const drawing =
+        container.querySelector<HTMLElement>('[style*="scale("]')!;
+      const view = () =>
+        drawing.style.transform
+          .match(/-?[0-9.]+(?:e[+-]?[0-9]+)?/gi)!
+          .map(Number);
+      const wheel = (deltaY: number, options = {}) =>
+        fireEvent.wheel(drawing, {
+          deltaY,
+          clientX: 170,
+          clientY: 90,
+          ...options,
+        });
+      wheel(-100);
+      const [x, y, scale] = view() as [number, number, number];
+      if (freePan) {
+        expect(scale).toBeCloseTo(Math.exp(0.25));
+        expect(x).toBeCloseTo(170 * (1 - scale));
+        expect(y).toBeCloseTo(90 * (1 - scale));
+        wheel(100);
+        expect(view()[2]).toBeCloseTo(1);
+        wheel(-3, { deltaMode: 1 });
+        expect(view()[2]).toBeCloseTo(Math.exp(0.24));
+      } else {
+        expect(scale).toBe(1);
+        expect(y).not.toBe(0);
+      }
+      const before = view()[2]!;
+      wheel(0, { deltaX: 45 });
+      expect(view()[2]).toBe(before);
+      wheel(10, { ctrlKey: true });
+      expect(view()[2]).toBeCloseTo(before * Math.exp(-0.1));
+    },
+  );
+}

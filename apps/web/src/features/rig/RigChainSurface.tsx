@@ -402,7 +402,7 @@ export function ChainDrawing({
   /** Audio is running: the map's lines show the sound flowing. */
   flowing?: boolean;
 }) {
-  const vertical = useVerticalRig();
+  const vertical = useVerticalRig() && !focus;
   if (map)
     return (
       <RouteMap
@@ -420,6 +420,7 @@ export function ChainDrawing({
       control={control}
       selected={props.selected}
       insetSide={insetSide}
+      freePan={!!focus}
       still={vertical}
       className={vertical ? 'px-page pt-2 pb-3' : undefined}
     >

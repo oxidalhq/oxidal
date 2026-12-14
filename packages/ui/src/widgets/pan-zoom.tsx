@@ -10,10 +10,11 @@ import {
 import type { ChainCanvasControl } from '../lib/chain-canvas-control';
 import { frameSelection } from '../lib/chain-graph';
 import { cn } from '../lib/cn';
+import { wheelZoom } from '../lib/wheel-zoom';
 
 /**
  * Any drawing that is moved like the chain map: drag the empty space to pan,
- * pinch or ⌘-scroll to zoom, scroll to move, and the chain bar's zoom, Fit
+ * scroll to zoom on a free canvas or scroll to pan in Classic. Zoom, Fit
  * and Centre drive it through the same control. The Rig's tree view sits in
  * one so it behaves as the map does. `still` keeps the drawing in the page's
  * own scrolling (a phone's tree runs down the page); Fit and Centre then
@@ -208,12 +209,9 @@ export function PanZoom({
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       const r = el.getBoundingClientRect();
-      if (e.ctrlKey || e.metaKey)
-        zoomAt(
-          e.clientX - r.left,
-          e.clientY - r.top,
-          Math.exp(-e.deltaY * 0.01),
-        );
+      const factor = wheelZoom(e, freePan);
+      if (factor !== null)
+        zoomAt(e.clientX - r.left, e.clientY - r.top, factor);
       else {
         touched.current = true;
         setSmooth(false);

@@ -44,6 +44,7 @@ import {
 } from '../lib/chain-graph';
 import { cn } from '../lib/cn';
 import { useRemembered } from '../lib/use-remembered';
+import { wheelZoom } from '../lib/wheel-zoom';
 import { BlockGlyph } from './block-glyph';
 import { DragGrip } from './chain';
 
@@ -566,12 +567,9 @@ export function ChainCanvas({
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       const r = el.getBoundingClientRect();
-      if (e.ctrlKey || e.metaKey)
-        zoomAt(
-          e.clientX - r.left,
-          e.clientY - r.top,
-          Math.exp(-e.deltaY * 0.01),
-        );
+      const factor = wheelZoom(e, freePan);
+      if (factor !== null)
+        zoomAt(e.clientX - r.left, e.clientY - r.top, factor);
       else {
         setSmooth(false);
         setView((v) =>
@@ -587,7 +585,7 @@ export function ChainCanvas({
     };
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
-  }, [listView, pan, zoomAt]);
+  }, [listView, freePan, pan, zoomAt]);
 
   // A control from outside reads the zoom and calls the same commands as the
   // floating toolbar's buttons.
@@ -1675,10 +1673,12 @@ export function ChainCanvas({
       )}
       {floating && (
         <p className="rounded pointer-events-none absolute bottom-3 left-4 max-w-[60%] bg-background/80 px-2 py-1 text-xs text-muted-foreground max-sm:hidden">
-          {editable
-            ? 'Drag to pan · pinch or ⌘-scroll to zoom · arrow keys move along the chain · + on a line adds a block · drag a block onto a line to move it'
-            : (readOnlyNote ??
-              'Drag to pan · pinch or ⌘-scroll to zoom · arrow keys move along the chain')}
+          {freePan
+            ? 'Drag to pan · Scroll or pinch to zoom'
+            : editable
+              ? 'Drag to pan · pinch or ⌘-scroll to zoom · arrow keys move along the chain · + on a line adds a block · drag a block onto a line to move it'
+              : (readOnlyNote ??
+                'Drag to pan · pinch or ⌘-scroll to zoom · arrow keys move along the chain')}
         </p>
       )}
       {overflow && minimap && (
