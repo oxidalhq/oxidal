@@ -239,6 +239,48 @@ function newSceneId(taken: { id: string }[] = []): string {
   }
 }
 
+/** Start scenes on the existing graph without replacing any signal paths. */
+export function startScenes(
+  document: RigDocument,
+  names: string[],
+  live: Record<string, Record<string, number>>,
+  name: string,
+): RigPublish {
+  if (readScenes(document.manifest))
+    throw new Error('This preset already has scenes.');
+  const labels = names.map((label) => label.trim());
+  if (
+    !labels.length ||
+    labels.length > MAX_SCENES ||
+    labels.some((label) => !label || label.length > 128) ||
+    new Set(labels.map((label) => label.toLowerCase())).size !== labels.length
+  )
+    throw new Error('Give each scene a different name.');
+  const manifest = clone(document, live, name);
+  const nodes = manifest.oxidal?.graph.nodes ?? [];
+  const gains = nodes.flatMap((n) =>
+    n.kind === 'merge'
+      ? (n.inputGains?.map((value, port) => ({ node: n.id, port, value })) ??
+        [])
+      : [],
+  );
+  const bypass = nodes
+    .filter((n) => n.kind === 'lv2' || n.kind === 'tone3000')
+    .map((n) => ({ node: n.id, value: n.bypassed ?? false }));
+  if (!bypass.length && !gains.length)
+    throw new Error('Add a block before creating scenes.');
+  const scenes: SceneDef[] = [];
+  for (const label of labels)
+    scenes.push({
+      id: newSceneId(scenes),
+      name: label,
+      gains,
+      ...(bypass.length ? { bypass } : {}),
+    });
+  writeScenes(manifest, { fade_ms: 10, initial_scene: scenes[0]!.id, scenes });
+  return publish(manifest, document.revision);
+}
+
 /** The graph starts where `scene` is: its mix and its effect settings. */
 function startOn(manifest: Manifest, scene: SceneDef) {
   const definition = readScenes<ScenesExtension>(manifest);

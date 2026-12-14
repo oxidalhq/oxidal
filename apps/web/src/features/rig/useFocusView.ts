@@ -82,7 +82,13 @@ export function useFocusView({ rig, vm }: RigViewProps, phone: boolean) {
   const initialTab =
     target && (selected?.kind !== 'tone3000' || nativeTile) ? 'block' : null;
   const [tab, show] = useState<FocusTab | null>(initialTab);
-  const [previous, remember] = useState({ scope, target });
+  const preset = rig.matching?.manifest.id;
+  const [previous, remember] = useState({
+    scope,
+    target,
+    preset,
+    revision: rig.revision,
+  });
   const [offsets, arrange] = useState<Record<string, Offset>>({});
   const tidy = () => arrange({});
   if (previous.scope !== scope || previous.target !== target) {
@@ -93,8 +99,13 @@ export function useFocusView({ rig, vm }: RigViewProps, phone: boolean) {
       setPlacements({});
     }
     if (target) fold((prev) => prev.filter((id) => id !== target));
-    remember({ scope, target });
-    show(initialTab);
+    const editingScenes =
+      tab === 'scenes' &&
+      previous.scope !== scope &&
+      ((preset && previous.preset === preset) ||
+        (!!previous.revision && rig.copyOnEdit?.source === previous.revision));
+    remember({ scope, target, preset, revision: rig.revision });
+    show(editingScenes ? 'scenes' : initialTab);
   }
   if (previous.scope === scope && rig.matching && pins.length !== saved.length)
     setSaved(pins);

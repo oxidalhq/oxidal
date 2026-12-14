@@ -18,6 +18,8 @@ import { DockableSheet } from '@oxidal/design-system/patterns/tool-dock';
 import { AdjustmentDialog } from '../../AdjustmentDialog';
 import { setCommands } from '../../commandStore';
 import { SceneChange } from '../../SceneChange';
+import { startScenes } from '../../sceneEdit';
+import { readScenes } from '../../sceneFormat';
 import { nativeBypassKey } from '../../sceneNativeBypass';
 import { ScenePads } from '../../ScenePads';
 import { rigBusy } from './mixedRigViewModel';
@@ -35,7 +37,11 @@ import type { RigViewProps } from './useMixedRigSession';
  * scene and the save review for presets with scenes.
  * @see docs/interface.md
  */
-export function SceneEditor({ rig, vm }: RigViewProps) {
+export function SceneEditor({
+  rig,
+  vm,
+  focus = false,
+}: RigViewProps & { focus?: boolean }) {
   const waiting = rigBusy(vm, rig) || rig.sceneSharing.conflict;
   const [menu, setMenu] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
@@ -197,6 +203,40 @@ export function SceneEditor({ rig, vm }: RigViewProps) {
             </Button>
           </div>
         </div>
+      )}
+      {focus &&
+        state.control &&
+        !sceneList?.length &&
+        matching &&
+        (readScenes(matching.manifest) ? (
+          <Caption>Waiting for the device to load the saved scenes.</Caption>
+        ) : vm.nodes.some(
+            (node) => node.kind === 'lv2' || node.kind === 'tone3000',
+          ) ? (
+          <FirstScenes
+            key={matching.manifest.id}
+            disabled={waiting}
+            onCreate={(names) =>
+              void rig.rebuild(
+                ({ opened, live, name }) =>
+                  startScenes(opened, names, live, name),
+                { discoverPlugins: false, keepLiveSound: true },
+              )
+            }
+          />
+        ) : (
+          <Caption>
+            Add an effect or capture to the rig to create your first scene.
+          </Caption>
+        ))}
+      {focus && !!sceneList?.length && (
+        <Button
+          variant="outline"
+          disabled={waiting || !matching}
+          onClick={() => setGridOpen(true)}
+        >
+          Edit scene blocks
+        </Button>
       )}
       {!!state.control?.scenes?.scenes.length && (
         <ScenePads
@@ -589,5 +629,69 @@ export function SceneEditor({ rig, vm }: RigViewProps) {
         </>
       )}
     </>
+  );
+}
+
+function FirstScenes({
+  disabled,
+  onCreate,
+}: {
+  disabled: boolean;
+  onCreate: (names: string[]) => void;
+}) {
+  const [names, setNames] = useState(['']);
+  const valid =
+    names.every((n) => n.trim()) &&
+    new Set(names.map((n) => n.trim().toLowerCase())).size === names.length;
+  return (
+    <form
+      className="grid gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (valid && !disabled) onCreate(names);
+      }}
+    >
+      <Caption>
+        Start with the sound you hear. Then choose which blocks play in each
+        scene.
+      </Caption>
+      <div className="flex flex-wrap gap-2">
+        {names.map((name, index) => (
+          <FormField key={index}>
+            <span>Scene {index + 1} name</span>
+            <input
+              className="h-11 w-full min-w-0 rounded-md border border-input bg-card px-3"
+              disabled={disabled}
+              value={name}
+              maxLength={128}
+              placeholder={index ? 'Solo' : 'Clean'}
+              onChange={(event) =>
+                setNames(
+                  names.map((n, i) => (i === index ? event.target.value : n)),
+                )
+              }
+            />
+          </FormField>
+        ))}
+      </div>
+      {!valid && names.every((n) => n.trim()) && (
+        <Caption>Give each scene a different name.</Caption>
+      )}
+      <ActionRow>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          onClick={() =>
+            setNames(names.length === 1 ? [names[0]!, ''] : [names[0]!])
+          }
+        >
+          {names.length === 1 ? 'Add a second scene' : 'Remove second scene'}
+        </Button>
+        <Button disabled={disabled || !valid} type="submit">
+          {names.length === 1 ? 'Create scene' : 'Create scenes'}
+        </Button>
+      </ActionRow>
+    </form>
   );
 }

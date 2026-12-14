@@ -5,6 +5,7 @@ import schema from '../../../docs/presets/manifest.schema.json';
 import type { Lv2Plugin, Preset, RigDocument } from './api';
 import { chainRoute } from './rigChain';
 import { lv2Effect, type NativeDraft, sceneRig } from './rigDraft';
+import { buildRoute } from './rigRoute';
 import {
   addSceneEffect,
   branchEffects,
@@ -19,6 +20,7 @@ import {
   sceneCopyPlan,
   scenePaths,
   setStompGroups,
+  startScenes,
   updateScene,
   updateScenes,
 } from './sceneEdit';
@@ -949,4 +951,53 @@ it('prepares a shared stomp group in every scene while retaining existing bypass
   ) as RigDocument['manifest'];
   expect(removed.requiredExtensions).not.toContain(STOMP_GROUPS);
   expect(values(removed)).toEqual(values(saved));
+});
+
+it('starts independent scenes on the current sound and preserves the source', () => {
+  const effect = (id: string) => ({ ...lv2Effect(stereo), id });
+  const route = buildRoute(
+    '68448a6d-0168-4fc8-b337-c12959165271',
+    'Stage',
+    [
+      effect('echo'),
+      {
+        kind: 'split',
+        split: 'split',
+        merge: 'join',
+        gains: [0.5, 1],
+        branches: [[effect('bloom')], [effect('motion')]],
+      },
+    ],
+    'default',
+  );
+  const doc: RigDocument = {
+    revision,
+    manifest: JSON.parse(route.manifest_json),
+  };
+  const result = startScenes(
+    doc,
+    [' Clean ', 'Solo'],
+    { echo: { level: 0.35 } },
+    'Stage',
+  );
+  const next = JSON.parse(result.manifest_json) as RigDocument['manifest'];
+  expect(validator(next), JSON.stringify(validator.errors)).toBe(true);
+  expect(next.oxidal!.graph).toEqual(doc.manifest.oxidal!.graph);
+  expect(next.oxidal!.lv2[0]!.controls.level).toBe(0.35);
+  expect(readScenes(doc.manifest)).toBeUndefined();
+  const definition = readScenes<{
+    scenes: { id: string; name: string; bypass: unknown[] }[];
+    initial_scene: string;
+  }>(next)!;
+  expect(definition.scenes.map((s) => s.name)).toEqual(['Clean', 'Solo']);
+  expect(definition.initial_scene).toBe(definition.scenes[0]!.id);
+  expect(definition.scenes[0]!.id).not.toBe(definition.scenes[1]!.id);
+  for (const scene of definition.scenes)
+    expect(scene.bypass).toContainEqual({ node: 'bloom', value: false });
+  expect(() => startScenes(doc, ['Solo', ' solo '], {}, 'Stage')).toThrow(
+    'different name',
+  );
+  expect(() =>
+    startScenes({ ...doc, manifest: next }, ['Other'], {}, 'Stage'),
+  ).toThrow('already');
 });

@@ -342,7 +342,16 @@ export function MixedRig(props: {
                   hidden={!!focusTab && focusTab !== 'scenes'}
                   className="min-w-0"
                 >
-                  <SceneEditor rig={rig} vm={vm} />
+                  <SceneEditor
+                    key={
+                      focusTab
+                        ? (rig.copyOnEdit?.source ?? rig.matching?.manifest.id)
+                        : 'classic'
+                    }
+                    rig={rig}
+                    vm={vm}
+                    focus={focusTab === 'scenes'}
+                  />
                 </div>
                 {/* Stomp switches follow the scenes, before the block, as
                     Storybook's Rig orders them. */}
