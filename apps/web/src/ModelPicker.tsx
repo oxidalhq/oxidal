@@ -179,7 +179,9 @@ export function ModelPicker({
     setDownloads((all) => ({ ...all, [String(toneId)]: 50 }));
     try {
       const models = await modelsOf(toneId, controller.signal, allowedFormat);
-      const modelId = variant ? Number(variant) : models.data[0]?.id;
+      const modelId = variant
+        ? models.data.find((item) => String(item.id) === variant)?.id
+        : models.data[0]?.id;
       if (!modelId)
         throw new Error(
           allowedFormat === 'ir'
@@ -312,7 +314,8 @@ export function ModelPicker({
         }
         onGet={
           intent === 'download'
-            ? (choice) => void auditionTone(Number(choice.id), choice.label)
+            ? (choice, variant) =>
+                  void auditionTone(Number(choice.id), choice.label, variant)
             : undefined
         }
       />

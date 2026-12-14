@@ -4689,8 +4689,7 @@ test('live model comparison stays open, waits for application and rejects a chan
   await expect(
     picker.getByRole('region', { name: 'On this device' }),
   ).toHaveCount(0);
-  await picker.getByRole('combobox', { name: 'TONE3000 list' }).click();
-  await page.getByRole('option', { name: 'My favourites' }).click();
+  await picker.getByRole('tab', { name: 'Favourites' }).click();
   await picker.getByRole('button', { name: 'Show more' }).click();
   await expect(
     picker.getByRole('button', { name: 'Try Silver anniversary' }),

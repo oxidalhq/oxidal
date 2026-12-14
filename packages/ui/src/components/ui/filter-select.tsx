@@ -19,6 +19,7 @@ export function FilterSelect({
   options,
   all = `Every ${label.toLowerCase()}`,
   base = 'all',
+  disabled,
   className,
 }: {
   label: string;
@@ -30,10 +31,11 @@ export function FilterSelect({
   all?: string | null;
   /** The value that means the list is not narrowed. */
   base?: string;
+  disabled?: boolean;
   className?: string;
 }) {
   return (
-    <Select value={value} onValueChange={onValue}>
+    <Select disabled={disabled} value={value} onValueChange={onValue}>
       <SelectTrigger
         aria-label={label}
         className={cn(

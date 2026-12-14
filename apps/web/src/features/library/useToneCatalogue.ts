@@ -19,6 +19,7 @@ import type {
 import {
   localModels,
   tone3000Models,
+  tone3000Profile,
   tone3000Tones,
   toneImage,
   type TonePage,
@@ -64,15 +65,19 @@ export function choiceOf(tone: Tone, downloaded: boolean): ModelChoice {
           ? 'pedal'
           : 'amp',
     from: 'tone3000',
-    creator,
+    creator: '@' + tone.user.username,
     licence: tone.license,
     downloaded,
     gear: tone.gear as ToneGear,
     origin: {
       kind: 'tone3000',
       title: tone.title,
+      description: tone.description ?? undefined,
       creator: {
         name: creator,
+        avatar: tone.user.avatar_url
+          ? `/api/v1/tone3000/tones/${tone.id}/creator-image`
+          : undefined,
         username: tone.user.username,
         profile: tone.user.profile_url ?? undefined,
       },
@@ -201,18 +206,22 @@ export function useToneCatalogue({
     setRetry((n) => n + 1);
   }, []);
 
-  /** The tone's models in one format; the first is the one to play. */
+  /** A capture can have more than one page of compatible settings. */
   const modelsOf = useCallback(
     async (toneId: number, signal: AbortSignal, format?: 'nam' | 'ir') => {
       const tone = [...tones, ...pickedNow.current].find(
         (t) => t.id === toneId,
       );
-      return tone3000Models(
-        toneId,
-        1,
-        signal,
-        format ?? (tone && isIr(tone) ? 'ir' : 'nam'),
-      );
+      const type = format ?? (tone && isIr(tone) ? 'ir' : 'nam');
+      const first = await tone3000Models(toneId, 1, signal, type);
+      const data = [...first.data];
+      for (let page = 2; page <= (first.total_pages ?? 1); page++) {
+        signal.throwIfAborted();
+        const next = await tone3000Models(toneId, page, signal, type);
+        if (!next.data.length) break;
+        data.push(...next.data);
+      }
+      return { ...first, data };
     },
     [tones],
   );
@@ -241,7 +250,36 @@ export function useToneCatalogue({
         ? { state: 'searching' }
         : { state: 'ready', page, totalPages };
 
+  const [profile, setProfile] = useState<string>();
+  const ready = status.state === 'ready';
+  useEffect(() => {
+    if (!ready) return;
+    const controller = new AbortController();
+    void tone3000Profile(controller.signal)
+      .then((username) => {
+        if (!controller.signal.aborted) setProfile(username);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setProfile(undefined);
+      });
+    return () => controller.abort();
+  }, [ready]);
+  const loadVariants = useCallback(
+    async (id: string, signal: AbortSignal) => {
+      const page = await modelsOf(Number(id), signal);
+      return page.data.map((model) => ({
+        id: String(model.id),
+        label: model.name,
+      }));
+    },
+    [modelsOf],
+  );
   const catalogue: ToneCatalogue = {
+    profile:
+      ready && profile
+        ? { username: profile, avatar: '/api/v1/tone3000/profile/image' }
+        : undefined,
+    loadVariants,
     status,
     results: tones.map((tone) => choiceOf(tone, kept.has(tone.id))),
     onSearch,

@@ -21,6 +21,7 @@ import {
 import { ModelPicker } from './ModelPicker';
 
 vi.mock('./api', () => ({
+  tone3000Profile: vi.fn(async () => 'sample-player'),
   tone3000Tones: vi.fn(),
   tone3000Models: vi.fn(),
   stageTone3000: vi.fn(),
@@ -244,8 +245,7 @@ it('searches a paged TONE3000 list on TONE3000 and filters Trending here', async
     expect.anything(),
   );
   // A list of your own is searched on TONE3000.
-  await user.click(screen.getByRole('combobox', { name: 'TONE3000 list' }));
-  await user.click(screen.getByRole('option', { name: 'My downloads' }));
+  await user.click(screen.getByRole('tab', { name: 'Downloaded' }));
   await waitFor(() =>
     expect(tone3000Tones).toHaveBeenCalledWith(
       expect.objectContaining({ query: 'plexi', collection: 'downloaded' }),
@@ -346,8 +346,7 @@ it('keeps earlier tones when Show more returns overlapping rows', async () => {
   expect(
     screen.queryByRole('button', { name: /Show more/ }),
   ).not.toBeInTheDocument();
-  await user.click(screen.getByRole('combobox', { name: 'TONE3000 list' }));
-  await user.click(screen.getByRole('option', { name: 'My downloads' }));
+  await user.click(screen.getByRole('tab', { name: 'Downloaded' }));
   fireEvent.click(await screen.findByRole('button', { name: /Show more/ }));
   await screen.findByRole('button', { name: 'Try Amp 3' });
   expect(

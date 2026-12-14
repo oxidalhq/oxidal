@@ -1,12 +1,14 @@
 import { type ReactNode, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
+import { FilterSelect } from '@oxidal/design-system/components/filter-select';
 import { Slider } from '@oxidal/design-system/components/slider';
 import { Switch } from '@oxidal/design-system/components/switch';
 import { safeLink } from '@oxidal/design-system/lib/links';
 import type { BlockControl } from '@oxidal/design-system/widgets/block-editor';
 import {
   type BlockSource,
+  CreatorBadge,
   ExpandablePicture,
   ProviderMark,
 } from '@oxidal/design-system/widgets/block-source';
@@ -52,6 +54,7 @@ function CaptureCredit({ tone, model }: { tone: Tone; model?: string }) {
         <strong className="text-sm">{tone.title}</strong>
         {model && model !== tone.title && <span>{model}</span>}
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm [&_a]:underline [&_a]:decoration-wire [&_a]:underline-offset-4 [&_a]:hover:text-brand">
+          <CreatorBadge src={tone.creator.avatar} name={tone.creator.name} />
           {profile && by ? (
             <a
               href={profile}
@@ -70,6 +73,12 @@ function CaptureCredit({ tone, model }: { tone: Tone; model?: string }) {
             </a>
           )}
         </div>
+        {tone.description && (
+          <details className="max-h-28 overflow-auto">
+            <summary className="cursor-pointer">Creator description</summary>
+            <p className="whitespace-pre-line">{tone.description}</p>
+          </details>
+        )}
         <span className="text-muted-foreground">
           {[
             tone.gear,
@@ -165,6 +174,8 @@ export function FocusCapture({
 }: Props) {
   const [graph, setGraph] = useState(false);
   const { selectedCapture, selectedToneId, eqBlock } = vm;
+  const variants = selectedCapture?.variants ?? [];
+  const control = vm.state.control;
   const model = selectedCapture?.variants?.find(
     (v) => v.id === selectedCapture.active_model,
   )?.name;
@@ -194,9 +205,57 @@ export function FocusCapture({
       <div className="grid min-w-0 items-center gap-x-5 gap-y-1 py-2 @min-[570px]:grid-cols-2">
         <div className="grid min-w-0 gap-2">
           {tone ? (
-            <CaptureCredit tone={tone} model={model} />
+            <CaptureCredit
+              tone={tone}
+              model={variants.length > 1 ? undefined : model}
+            />
           ) : (
             <strong className="text-sm wrap-anywhere">{model ?? label}</strong>
+          )}
+          {control && selectedCapture && variants.length > 1 && (
+            <FilterSelect
+              label="Model variant"
+              className="w-full min-w-0"
+              all={null}
+              disabled={busy || disabled}
+              value={String(selectedCapture.active_model ?? '')}
+              base={String(selectedCapture.active_model ?? '')}
+              options={variants.map((v) => [String(v.id), v.name])}
+              onValue={(value) => {
+                const variant = variants.find((v) => String(v.id) === value);
+                const current = rig.current.current;
+                if (
+                  !vm.selected ||
+                  !variant ||
+                  busy ||
+                  disabled ||
+                  variant.id === selectedCapture.active_model ||
+                  !current?.control ||
+                  current.control.session !== control.session ||
+                  current.control.revision !== control.revision ||
+                  current.control.scene !== control.scene ||
+                  current.configured?.revision !== vm.state.configured?.revision
+                )
+                  return;
+                void rig.command(
+                  {
+                    kind: 'authoring',
+                    command: {
+                      session: control.session,
+                      expected_revision: control.revision,
+                      node: vm.selected.id,
+                      action: {
+                        kind: 'select_model',
+                        block_id: selectedCapture.id,
+                        model_id: variant.id,
+                      },
+                    },
+                  },
+                  true,
+                  vm.state,
+                );
+              }}
+            />
           )}
           <ModelSize
             rig={rig}

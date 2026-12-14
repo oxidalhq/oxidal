@@ -22,6 +22,12 @@ import {
   SheetHeader,
 } from '../components/ui/sheet';
 import { Progress } from '../components/ui/states';
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '../components/ui/tabs';
 import { Caption, Eyebrow, Title } from '../components/ui/text';
 import { glyphFor } from '../lib/block-glyphs';
 import { cn } from '../lib/cn';
@@ -29,10 +35,11 @@ import { folderLabel, shortFolderLabels } from '../lib/folder-path';
 import { useMedia } from '../lib/use-media';
 import {
   type BlockSource,
+  CreatorBadge,
   SourceCard,
   SourcePicture,
 } from '../widgets/block-source';
-import { PoweredByTone3000 } from './credits';
+import { ToneLogo } from '../widgets/capture-cover';
 import { type FolderCount, FolderTree } from './folder-tree';
 
 /** The kinds of gear TONE3000 sorts its tones into. */
@@ -85,6 +92,11 @@ export type ToneCatalogueStatus =
 
 /** TONE3000's catalogue as the device reports it. */
 export type ToneCatalogue = {
+  profile?: { username: string; avatar?: string };
+  loadVariants?: (
+    id: string,
+    signal: AbortSignal,
+  ) => Promise<NonNullable<ModelChoice['variants']>>;
   status: ToneCatalogueStatus;
   /** The tones found so far, across the pages loaded. */
   results: ModelChoice[];
@@ -140,9 +152,9 @@ const GEAR_FOR: Record<ModelChoice['kind'], ToneGear[]> = {
 const COLLECTIONS: [ToneCollection, string][] = [
   ['trending', 'Trending'],
   ['latest', 'Latest'],
-  ['favorites', 'My favourites'],
-  ['downloaded', 'My downloads'],
-  ['created', 'My tones'],
+  ['favorites', 'Favourites'],
+  ['created', 'Created'],
+  ['downloaded', 'Downloaded'],
 ];
 
 type Where = 'all' | 'mine' | 'tone3000';
@@ -201,7 +213,7 @@ export function ModelBrowser({
    */
   onPlay?: (choice: ModelChoice, variant?: string) => void;
   /** Keep a TONE3000 tone on the device. */
-  onGet?: (choice: ModelChoice) => void;
+  onGet?: (choice: ModelChoice, variant?: string) => void;
   /** The folders files on this device are kept in: a Folder filter beside
    * the others, and a Folders button that arranges them. */
   folders?: {
@@ -314,10 +326,36 @@ export function ModelBrowser({
   const listed = [...(showMine ? mine : []), ...(showTones ? tones : [])];
   const shownDetail = listed.find((m) => m.id === opened) ?? listed[0];
 
+  const [loaded, setLoaded] = React.useState<{
+    id: string;
+    models: ModelChoice['variants'];
+  }>();
+  const detail = wide
+    ? shownDetail
+    : [...listed, ...(select?.picked ?? [])].find((item) => item.id === opened);
+  const loadVariants = catalogue?.loadVariants;
+  const activeId =
+    detail?.from === 'tone3000' && !detail.variants ? detail.id : undefined;
+  React.useEffect(() => {
+    if (!activeId || !loadVariants) return;
+    const controller = new AbortController();
+    void loadVariants(activeId, controller.signal)
+      .then((models) => {
+        if (!controller.signal.aborted) setLoaded({ id: activeId, models });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setLoaded({ id: activeId, models: undefined });
+      });
+    return () => controller.abort();
+  }, [activeId, loadVariants]);
   const detailOf = (m: ModelChoice) => {
+    const choices =
+      m.variants ?? (loaded?.id === m.id ? loaded.models : undefined);
     const ready = m.from === 'mine' || m.downloaded;
     const busy = downloads[m.id] !== undefined;
-    const variant = variants[m.id] ?? m.variants?.[0]?.id;
+    const variant =
+      choices?.find((v) => v.id === variants[m.id])?.id ?? choices?.[0]?.id;
     return (
       <div className="grid gap-3">
         {m.origin ? (
@@ -335,14 +373,17 @@ export function ModelBrowser({
             <Caption className="text-sm">{m.caption}</Caption>
           </div>
         )}
-        {m.variants && m.variants.length > 1 && (
+        {loaded?.id === m.id && !choices && (
+          <Caption>Could not load the models for this tone.</Caption>
+        )}
+        {choices && choices.length > 0 && (
           <FilterSelect
             label={`Model in ${m.label}`}
             value={variant ?? ''}
             base={variant ?? ''}
             all={null}
             onValue={(v) => setVariants((all) => ({ ...all, [m.id]: v }))}
-            options={m.variants.map((v) => [v.id, v.label])}
+            options={choices.map((v) => [v.id, v.label])}
             className="w-full"
           />
         )}
@@ -364,7 +405,7 @@ export function ModelBrowser({
           <Button
             variant="outline"
             disabled={disabled}
-            onClick={() => onGet(m)}
+            onClick={() => onGet(m, variant)}
           >
             <DownloadSimple /> Keep on this device
           </Button>
@@ -428,15 +469,43 @@ export function ModelBrowser({
               className="ml-1 size-10"
             />
           }
-          caption={[
-            picked.has(m.id) && 'Picked on TONE3000',
-            m.from === 'tone3000' && m.downloaded && 'Downloaded',
-            // A file on this device names its gear, then format or rate.
-            m.from === 'mine' ? m.caption : (m.size ?? m.caption),
-            m.creator && `by ${m.creator}`,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+          caption={
+            m.origin?.kind === 'tone3000' ? (
+              <span className="flex min-w-0 flex-wrap items-center gap-1">
+                <span>
+                  {[
+                    picked.has(m.id) && 'Picked on TONE3000',
+                    m.downloaded && 'Downloaded',
+                    m.caption,
+                    m.origin.format &&
+                      !m.caption.includes(m.origin.format) &&
+                      m.origin.format,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+                <CreatorBadge
+                  name={m.origin.creator.name}
+                  src={m.origin.creator.avatar}
+                />
+                <span className="truncate">
+                  {m.origin.creator.username
+                    ? '@' + m.origin.creator.username
+                    : m.origin.creator.name}
+                </span>
+              </span>
+            ) : (
+              [
+                picked.has(m.id) && 'Picked on TONE3000',
+                m.from === 'tone3000' && m.downloaded && 'Downloaded',
+                // A file on this device names its gear, then format or rate.
+                m.from === 'mine' ? m.caption : (m.size ?? m.caption),
+                m.creator && `by ${m.creator}`,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            )
+          }
           trailing={
             busy ? (
               <Progress
@@ -456,7 +525,7 @@ export function ModelBrowser({
                     variant="ghost"
                     aria-label={`Get ${m.label}`}
                     disabled={disabled}
-                    onClick={() => onGet(m)}
+                    onClick={() => onGet(m, variant)}
                   >
                     <DownloadSimple />
                   </Button>
@@ -529,20 +598,6 @@ export function ModelBrowser({
       </label>
 
       <div className="flex flex-wrap items-center gap-2">
-        {showTones && catalogue && (
-          <FilterSelect
-            label="TONE3000 list"
-            value={collection}
-            base="trending"
-            all={null}
-            onValue={(v) => setCollection(v as ToneCollection)}
-            options={COLLECTIONS}
-            className={cn(
-              'min-w-0 flex-1 basis-32',
-              beside && 'lg:w-48 lg:flex-none',
-            )}
-          />
-        )}
         {(showTones || only === 'mine') && (
           <FilterSelect
             label="Gear"
@@ -636,8 +691,21 @@ export function ModelBrowser({
 
           {showTones && (
             <section aria-label="From TONE3000" className="grid gap-2">
-              {!only && <Eyebrow>From TONE3000</Eyebrow>}
-              {select && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <ToneLogo className="h-4 w-auto" />
+                {catalogue?.profile && (
+                  <span className="inline-flex min-w-0 items-center gap-2 text-sm">
+                    <CreatorBadge
+                      name={catalogue.profile.username}
+                      src={catalogue.profile.avatar}
+                    />
+                    <span className="truncate">
+                      @{catalogue.profile.username}
+                    </span>
+                  </span>
+                )}
+              </div>
+              {select && status.state !== 'signed-out' && (
                 <>
                   <SelectCard select={select} kind={kind} />
                   {select.picked.length > 0 && (
@@ -654,40 +722,61 @@ export function ModelBrowser({
                   onRetry={catalogue?.onRetry}
                 />
               ) : (
-                <>
-                  {tones.length > 0 && <List>{tones.map(row)}</List>}
-                  {status.state === 'searching' ? (
-                    <p
-                      role="status"
-                      className="m-0 flex items-center gap-2 text-sm text-muted-foreground"
+                <Tabs
+                  value={collection}
+                  onValueChange={(v) => setCollection(v as ToneCollection)}
+                  className="grid min-w-0 gap-2"
+                >
+                  {catalogue && (
+                    <TabsList
+                      aria-label="TONE3000 list"
+                      className="flex-wrap [mask-image:none] px-0"
                     >
-                      <CircleNotch
-                        aria-hidden="true"
-                        className="size-4 animate-spin"
-                      />
-                      Searching TONE3000…
-                    </p>
-                  ) : (
-                    <>
-                      {tones.length === 0 && (
-                        <Caption>
-                          Nothing in this TONE3000 list matches.
-                        </Caption>
-                      )}
-                      {!filterLoadedFeed && status.page < status.totalPages && (
-                        <Button
-                          variant="outline"
-                          className="justify-self-center"
-                          onClick={catalogue?.onMore}
-                        >
-                          Show more
-                        </Button>
-                      )}
-                    </>
+                      {COLLECTIONS.map(([value, label]) => (
+                        <TabsTrigger key={value} value={value}>
+                          {label}
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
                   )}
-                </>
+                  <TabsContent
+                    value={collection}
+                    className="grid min-w-0 gap-2"
+                  >
+                    {tones.length > 0 && <List>{tones.map(row)}</List>}
+                    {status.state === 'searching' ? (
+                      <p
+                        role="status"
+                        className="m-0 flex items-center gap-2 text-sm text-muted-foreground"
+                      >
+                        <CircleNotch
+                          aria-hidden="true"
+                          className="size-4 animate-spin"
+                        />
+                        Searching TONE3000…
+                      </p>
+                    ) : (
+                      <>
+                        {tones.length === 0 && (
+                          <Caption>
+                            Nothing in this TONE3000 list matches.
+                          </Caption>
+                        )}
+                        {!filterLoadedFeed &&
+                          status.page < status.totalPages && (
+                            <Button
+                              variant="outline"
+                              className="justify-self-center"
+                              onClick={catalogue?.onMore}
+                            >
+                              Show more
+                            </Button>
+                          )}
+                      </>
+                    )}
+                  </TabsContent>
+                </Tabs>
               )}
-              <PoweredByTone3000 />
             </section>
           )}
         </div>
@@ -801,7 +890,10 @@ function SelectCard({
         </span>
       ) : (
         <Button size="sm" onClick={() => select.onOpen(kind)}>
-          <ArrowSquareOut /> Open TONE3000
+          <span aria-hidden="true">
+            <ToneLogo compact className="h-3 w-auto" />
+          </span>{' '}
+          Open TONE3000
         </Button>
       )}
     </div>

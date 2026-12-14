@@ -21,6 +21,7 @@ vi.mock('../../api', () => ({
   localModels: vi.fn(),
   stageTone3000: vi.fn(),
   tone3000Models: vi.fn(),
+  tone3000Profile: vi.fn(async () => 'sample-player'),
   tone3000Tones: vi.fn(),
   tone3000Account: vi.fn(() => Promise.resolve({ client_id: null })),
   tone3000Tone: vi.fn(),

@@ -192,3 +192,30 @@ it('keeps unsupported controls and unavailable or unsafe links out of the panel'
   expect(screen.queryByRole('img', { name: 'TONE3000' })).toBeNull();
   expect(screen.getByRole('slider')).toBeEnabled();
 });
+
+it.each([false, true])(
+  'only changes the selected capture variant in its opening session (stale %s)',
+  async (stale) => {
+    const p = props();
+    const capture = p.vm.selectedCapture!;
+    Object.assign(capture, {
+      variants: [
+        { id: 12, name: 'Bright' },
+        { id: 15, name: 'Warm' },
+      ],
+    });
+    render(<FocusCapture {...p} />);
+    if (stale) p.rig.current.current = null;
+    fireEvent.click(screen.getByRole('combobox', { name: 'Model variant' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Warm' }));
+    if (stale) expect(p.rig.command).not.toHaveBeenCalled();
+    else
+      expect(vi.mocked(p.rig.command).mock.calls[0]?.[0]).toMatchObject({
+        kind: 'authoring',
+        command: {
+          node: 'native-1',
+          action: { kind: 'select_model', block_id: 'amp', model_id: 15 },
+        },
+      });
+  },
+);

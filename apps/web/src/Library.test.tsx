@@ -20,6 +20,7 @@ import { Library } from './Library';
 vi.mock('./api', () => ({
   // The TONE3000 browser above the imported files.
   localModels: vi.fn(async () => ({ data: [] })),
+  tone3000Profile: vi.fn(async () => 'sample-player'),
   tone3000Tones: vi.fn(async () => ({ data: [], page: 1, total_pages: 1 })),
   tone3000Models: vi.fn(async () => ({ data: [] })),
   stageTone3000: vi.fn(),

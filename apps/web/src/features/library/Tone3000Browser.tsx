@@ -53,16 +53,18 @@ export function Tone3000Browser({
     };
   }, []);
 
-  /** Keeps the tone's first model on the device; returns its device file. */
+  /** Keeps the chosen model on the device; returns its device file. */
   const keep = useCallback(
-    async (choice: ModelChoice) => {
+    async (choice: ModelChoice, variant?: string) => {
       const id = Number(choice.id);
       setError('');
       setDownloads((all) => ({ ...all, [choice.id]: 50 }));
       try {
         const controller = new AbortController();
         const models = await modelsOf(id, controller.signal);
-        const model = models.data[0];
+        const model = variant
+          ? models.data.find((model) => String(model.id) === variant)
+          : models.data[0];
         if (!model) throw new Error('This tone has no model Oxidal can play');
         const staged = await stageTone3000(id, model.id, controller.signal);
         if (alive.current) markKept(id);
@@ -88,14 +90,16 @@ export function Tone3000Browser({
    * already on the device reuses it.
    */
   const playStraight = useCallback(
-    async (choice: ModelChoice) => {
+    async (choice: ModelChoice, variant?: string) => {
       const id = Number(choice.id);
       setError('');
       setDownloads((all) => ({ ...all, [choice.id]: 50 }));
       try {
         const controller = new AbortController();
         const models = await modelsOf(id, controller.signal);
-        const model = models.data[0];
+        const model = variant
+          ? models.data.find((model) => String(model.id) === variant)
+          : models.data[0];
         if (!model) throw new Error('This tone has no model Oxidal can play');
         const ready = await downloadVoice(
           id,
@@ -147,10 +151,10 @@ export function Tone3000Browser({
         downloads={downloads}
         catalogue={catalogue}
         select={{ ...select, picked }}
-        onGet={(choice) => void keep(choice)}
-        onPlay={(choice) => void playStraight(choice)}
-        onTry={(choice) =>
-          void keep(choice).then((asset) => {
+        onGet={(choice, variant) => void keep(choice, variant)}
+        onPlay={(choice, variant) => void playStraight(choice, variant)}
+        onTry={(choice, variant) =>
+          void keep(choice, variant).then((asset) => {
             if (asset) setTrying({ asset, label: choice.label });
           })
         }
