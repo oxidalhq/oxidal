@@ -8,6 +8,7 @@ import {
 } from 'react';
 
 import type { ChainCanvasControl } from '../lib/chain-canvas-control';
+import { frameSelection } from '../lib/chain-graph';
 import { cn } from '../lib/cn';
 
 /**
@@ -33,9 +34,25 @@ const keepInView = (v: View, w: number, h: number, cw: number, ch: number) => ({
 const OWN =
   'button, input, select, textarea, a, label, [role=slider], [data-tile], [data-block]';
 
+function tileCentre(tile: HTMLElement, drawing: HTMLElement | null) {
+  let x = tile.offsetWidth / 2;
+  let y = tile.offsetHeight / 2;
+  for (
+    let el: HTMLElement | null = tile;
+    el && el !== drawing;
+    el = el.offsetParent as HTMLElement | null
+  ) {
+    x += el.offsetLeft;
+    y += el.offsetTop;
+  }
+  return { x, y };
+}
+
 export function PanZoom({
   control,
   selected,
+  freePan = false,
+  frame,
   insetTop = 0,
   insetSide = 0,
   still = false,
@@ -48,6 +65,10 @@ export function PanZoom({
   selected?: string | null;
   /** Room kept clear along the top (a header over the drawing). */
   insetTop?: number;
+  /** A floating workspace can recover an offscreen graph with Fit or Centre. */
+  freePan?: boolean;
+  /** Initial and explicit framing only. The hit area is always the full viewport. */
+  frame?: { right: number; bottom: number; zoom?: number };
   /** Room kept clear down each side (the edge lanes). */
   insetSide?: number;
   still?: boolean;
@@ -76,17 +97,43 @@ export function PanZoom({
     moved: boolean;
   } | null>(null);
 
+  const initialZoom = frame?.zoom;
+  const right = frame?.right ?? 0;
+  const bottom = frame?.bottom ?? 0;
   const fit = useCallback(
     (w: number, h: number, whole = true) => {
       const c = content.current;
       if (!w || !c.w) return;
+      w = Math.max(1, w - right);
+      h = Math.max(1, h - bottom);
       const all = clamp(
         Math.min((w - 64 - 2 * insetSide) / c.w, (h - insetTop - 32) / c.h),
-        0.3,
+        freePan ? 0.1 : 0.3,
         1.5,
       );
-      // On opening a long chain starts readable from its left end, as the map does.
-      const s = whole ? all : Math.max(all, 0.6);
+      // Open a long Focus tree at reading size. Fit still shows the whole route.
+      const s = whole ? all : (initialZoom ?? Math.max(all, freePan ? 1 : 0.6));
+      if (freePan && !whole && (initialZoom || s > all)) {
+        const tile =
+          inner.current?.querySelector<HTMLElement>(
+            '[data-block][data-selected]',
+          ) ?? inner.current?.querySelector<HTMLElement>('[data-block]');
+        if (tile) {
+          const centre = tileCentre(tile, inner.current);
+          const x = (w - c.w * s) / 2;
+          const y = (insetTop + h - c.h * s) / 2;
+          setSmooth(false);
+          setView(
+            frameSelection(
+              { x, y, s },
+              centre,
+              { width: tile.offsetWidth, height: tile.offsetHeight },
+              { w, h, top: insetTop, side: insetSide },
+            ),
+          );
+          return;
+        }
+      }
       setSmooth(whole);
       setView({
         s,
@@ -94,7 +141,7 @@ export function PanZoom({
         y: insetTop + Math.max(16, (h - insetTop - c.h * s) / 2),
       });
     },
-    [insetTop, insetSide],
+    [insetTop, insetSide, right, bottom, freePan, initialZoom],
   );
 
   useLayoutEffect(() => {
@@ -116,20 +163,25 @@ export function PanZoom({
     return () => ro.disconnect();
   }, [still, fit]);
 
-  const zoomAt = (cx: number, cy: number, f: number, animate = false) => {
-    touched.current = true;
-    setSmooth(animate);
-    setView((v) => {
-      const s = clamp(v.s * f, 0.3, 1.6);
-      return {
-        s,
-        x: cx - (cx - v.x) * (s / v.s),
-        y: cy - (cy - v.y) * (s / v.s),
-      };
-    });
-  };
+  const zoomAt = useCallback(
+    (cx: number, cy: number, f: number, animate = false) => {
+      touched.current = true;
+      setSmooth(animate);
+      setView((v) => {
+        const s = clamp(v.s * f, freePan ? 0.1 : 0.3, 1.6);
+        return {
+          s,
+          x: cx - (cx - v.x) * (s / v.s),
+          y: cy - (cy - v.y) * (s / v.s),
+        };
+      });
+    },
+    [freePan],
+  );
   const panTo = (v: View) =>
-    keepInView(v, size.w, size.h, content.current.w, content.current.h);
+    freePan
+      ? v
+      : keepInView(v, size.w, size.h, content.current.w, content.current.h);
 
   const focus = (id: string) => {
     const tile = inner.current?.querySelector<HTMLElement>(
@@ -140,22 +192,13 @@ export function PanZoom({
       tile.scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
-    // The tile's place in the drawing, unscaled.
-    let x = tile.offsetWidth / 2;
-    let y = tile.offsetHeight / 2;
-    for (
-      let el: HTMLElement | null = tile;
-      el && el !== inner.current;
-      el = el.offsetParent as HTMLElement | null
-    ) {
-      x += el.offsetLeft;
-      y += el.offsetTop;
-    }
+    if (freePan) touched.current = true;
+    const { x, y } = tileCentre(tile, inner.current);
     setSmooth(true);
     setView((v) => ({
       ...v,
-      x: size.w / 2 - x * v.s,
-      y: insetTop + (size.h - insetTop) / 2 - y * v.s,
+      x: (size.w - right) / 2 - x * v.s,
+      y: insetTop + (size.h - insetTop - bottom) / 2 - y * v.s,
     }));
   };
 
@@ -175,19 +218,21 @@ export function PanZoom({
         touched.current = true;
         setSmooth(false);
         setView((v) =>
-          keepInView(
-            { ...v, x: v.x - e.deltaX, y: v.y - e.deltaY },
-            r.width,
-            r.height,
-            content.current.w,
-            content.current.h,
-          ),
+          freePan
+            ? { ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }
+            : keepInView(
+                { ...v, x: v.x - e.deltaX, y: v.y - e.deltaY },
+                r.width,
+                r.height,
+                content.current.w,
+                content.current.h,
+              ),
         );
       }
     };
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
-  }, [still]);
+  }, [still, freePan, zoomAt]);
 
   useEffect(() => {
     control?.reportZoom(still ? 1 : view.s);
@@ -291,7 +336,11 @@ export function PanZoom({
         setView((v) => panTo({ ...v, x: v.x + dx, y: v.y + dy }));
       }}
       onPointerDown={(e) => {
-        if ((e.target as HTMLElement).closest(OWN)) return;
+        const target = e.target as HTMLElement;
+        const card =
+          freePan && target.closest('[data-drag-handle] [data-block]');
+        if (!card && target.closest(OWN)) return;
+        if (freePan && !card) e.currentTarget.setPointerCapture?.(e.pointerId);
         pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         drag.current = {
           x: e.clientX,
@@ -338,10 +387,12 @@ export function PanZoom({
       }}
       onPointerUp={(e) => {
         pointers.current.delete(e.pointerId);
+        if (freePan && pinch.current) drag.current = null;
         pinch.current = 0;
       }}
       onPointerCancel={(e) => {
         pointers.current.delete(e.pointerId);
+        if (freePan && pinch.current) drag.current = null;
         pinch.current = 0;
       }}
       onClickCapture={(e) => {

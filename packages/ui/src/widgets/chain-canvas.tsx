@@ -27,9 +27,13 @@ import { Eyebrow } from '../components/ui/text';
 import type { GlyphKey } from '../lib/block-glyphs';
 import type { ChainCanvasControl } from '../lib/chain-canvas-control';
 import {
+  CARD_W,
   type ChainGraph,
+  dropEdge,
   edgeMid,
   edgeShape,
+  frameSelection,
+  graphBounds,
   type GraphEdge,
   type GraphNode,
   layoutGraph,
@@ -191,6 +195,11 @@ export function ChainCanvas({
   insetSide = 0,
   control,
   flowing = false,
+  freePan = false,
+  frame,
+  nodeContent,
+  onPosition,
+  onEndpoint,
   className,
 }: {
   graph: ChainGraph;
@@ -247,6 +256,26 @@ export function ChainCanvas({
   control?: ChainCanvasControl;
   /** Audio is running: the dashes move along the lines the sound takes. */
   flowing?: boolean;
+  /** Allow the drawing to leave the viewport when Fit and Centre remain available. */
+  freePan?: boolean;
+  /** Account for floating controls when framing, without shrinking the pan area. */
+  frame?: {
+    right: number;
+    bottom: number;
+    editorBottom?: number;
+    zoom?: number;
+    fitRows?: boolean;
+  };
+  /** Optional contents for a node. The canvas still owns movement and selection. */
+  nodeContent?: (node: GraphNode) => ReactNode;
+  onEndpoint?: (side: 'in' | 'out') => void;
+  /** Drag in open space to arrange a node. A connection drop still edits the route. */
+  onPosition?: (
+    id: string,
+    offset: { x: number; y: number },
+    phase: 'move' | 'end' | 'cancel',
+    target?: GraphEdge,
+  ) => void;
   className?: string;
 }) {
   const { nodes, edges } = graph;
@@ -332,10 +361,12 @@ export function ChainCanvas({
     x: number;
     y: number;
     over: GraphEdge | null;
+    reorder: boolean;
   } | null>(null);
   const didMove = useRef(false);
   const viewRef = useRef(view);
-  const dims = useRef({ w: lay.w, h: lay.h });
+  const bounds = useMemo(() => graphBounds(nodes, lay), [nodes, lay]);
+  const dims = useRef(bounds);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const drag = useRef<{
     x: number;
@@ -347,75 +378,185 @@ export function ChainCanvas({
   const pinch = useRef(0);
   useEffect(() => {
     viewRef.current = view;
-    dims.current = { w: lay.w, h: lay.h };
+    dims.current = bounds;
   });
 
   // Fitting the whole chain can leave blocks too small to read on a narrow
   // screen. On opening (not when asked to fit) the chain then starts at a
   // readable size from its left end, and the player pans along it.
+  const openingTarget = useRef<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    const n = nodes.find((n) => n.id === selected);
+    openingTarget.current = n ? { x: nodeX(n, lay), y: nodeY(n) } : null;
+  }, [nodes, selected, lay]);
+  const fitRows = frame?.fitRows;
+  const initialZoom = frame?.zoom;
+  const right = frame?.right ?? 0;
+  const bottom = frame?.bottom ?? 0;
+  // Selection opens the editor after the pointer event. Frame the paths
+  // for that panel immediately, while Fit still uses the visible canvas.
+  const editorBottom = frame?.editorBottom ?? bottom;
+  const padding = frame ? 88 : 64;
+  const minZoom = freePan ? (frame ? 0.02 : 0.1) : 0.3;
   const fit = useCallback(
-    (w: number, h: number, whole = true) => {
+    (
+      w: number,
+      h: number,
+      whole = true,
+      selection = openingTarget.current,
+      reserve = bottom,
+    ) => {
       if (!w) return;
       const d = dims.current;
+      w = Math.max(1, w - right);
+      h = Math.max(1, h - reserve);
       // The toolbar sits along the top; the chain is centred in the space below it.
       const top = floating ? TOOLBAR_H : insetTop;
       const side = floating ? 0 : insetSide;
       const all = clamp(
-        Math.min((w - 64 - 2 * side) / d.w, (h - top - 32) / d.h),
-        0.3,
+        Math.min((w - padding - 2 * side) / d.w, (h - top - 32) / d.h),
+        minZoom,
         1.5,
       );
-      const s = whole ? all : Math.max(all, 0.6);
-      setSmooth(true);
-      setView({
-        s,
-        x: s > all ? 24 + side : (w - d.w * s) / 2,
-        y: top + (h - top - d.h * s) / 2,
-      });
+      // Keep the current scale when switching views. Fit is always explicit
+      // for long Focus rigs so that card labels are readable on opening.
+      const target = freePan && !whole ? selection : null;
+      // Keep adjacent paths tappable above the phone editor. On taller
+      // rigs keep a readable scale and let the player pan to other rows.
+      const rowHeight = Math.max(1, d.h - 80);
+      const reading = fitRows
+        ? clamp((h - top) / rowHeight, 0.5, 0.72)
+        : graph.cardSize?.width
+          ? 0.72
+          : 0.85;
+      const s = whole
+        ? all
+        : freePan
+          ? (initialZoom ?? (target ? Math.max(all, reading) : all))
+          : Math.max(all, 0.6);
+      let x = (w - d.w * s) / 2 - d.x * s;
+      const y = top + (h - top - d.h * s) / 2 - d.y * s;
+      if (!freePan && s > all) x = 24 + side;
+      setSmooth(!freePan || whole);
+      setView(
+        target
+          ? frameSelection(
+              { x, y, s },
+              fitRows && rowHeight * s <= h - top + 24
+                ? { x: target.x, y: d.y + d.h / 2 }
+                : target,
+              {
+                width: graph.cardSize?.width ?? CARD_W,
+                height: graph.cardSize?.height ?? 114,
+              },
+              { w, h, top, side },
+            )
+          : { s, x, y },
+      );
     },
-    [floating, insetTop, insetSide],
+    [
+      floating,
+      minZoom,
+      padding,
+      insetTop,
+      insetSide,
+      right,
+      bottom,
+      freePan,
+      initialZoom,
+      fitRows,
+      graph.cardSize?.width,
+      graph.cardSize?.height,
+    ],
   );
+  // React Activity reconnects observers when returning from Perform. Preserve
+  // the player's view when the canvas has the same available space.
+  const lastFrame = useRef<{ w: number; h: number } | null>(null);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
       const r = el.getBoundingClientRect();
-      setSize({ w: r.width, h: r.height });
+      if (!r.width || !r.height) return;
+      const previous = lastFrame.current;
+      const next = { w: r.width, h: r.height };
+      lastFrame.current = next;
+      if (freePan && previous) {
+        const dx = next.w - previous.w;
+        const dy = next.h - previous.h;
+        if (!dx && !dy) return;
+        setSize(next);
+        setView((v) => ({ ...v, x: v.x + dx / 2, y: v.y + dy / 2 }));
+        return;
+      }
+      setSize(next);
       fit(r.width, r.height, false);
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [fit]);
+  }, [fit, freePan]);
 
-  const focus = (id: string) => {
+  const focus = (id: string, following = false) => {
     const n = nodes.find((x) => x.id === id);
     if (!n) return;
+    if (fitRows && following && size.w) {
+      fit(
+        size.w,
+        size.h,
+        false,
+        { x: nodeX(n, lay), y: nodeY(n) },
+        editorBottom,
+      );
+      return;
+    }
     setSmooth(true);
     setView((v) => {
-      const s = Math.max(v.s, 0.9);
+      const reserve = following ? editorBottom : bottom;
+      const available = size.h - reserve - insetTop;
+      const height = Math.max(1, bounds.h - 80);
+      const current = freePan && size.w >= 680 ? v.s : Math.max(v.s, 0.9);
+      const showPaths =
+        following && freePan && frame?.editorBottom !== undefined;
+      const s = showPaths
+        ? Math.min(current, Math.max(0.5, available / height))
+        : current;
+      const fits =
+        following &&
+        freePan &&
+        frame &&
+        (showPaths ? height : bounds.h) * s <= available + 1;
+      const centreY = fits ? bounds.y + bounds.h / 2 : nodeY(n);
       return {
         s,
-        x: size.w / 2 - nodeX(n, lay) * s,
-        y: size.h / 2 - nodeY(n) * s,
+        x: (size.w - right) / 2 - nodeX(n, lay) * s,
+        y: (size.h - reserve + (frame ? insetTop : 0)) / 2 - centreY * s,
       };
     });
   };
   const pick = (id: string) => {
     setMenu(null);
     onSelect(id);
-    if (follow) focus(id);
+    if (follow) focus(id, true);
   };
-  const zoomAt = (cx: number, cy: number, f: number, animate = false) => {
-    setSmooth(animate);
-    setView((v) => {
-      const s = clamp(v.s * f, 0.3, 1.6);
-      return {
-        s,
-        x: cx - (cx - v.x) * (s / v.s),
-        y: cy - (cy - v.y) * (s / v.s),
-      };
-    });
-  };
+  const pan = useCallback(
+    (v: View, w: number, h: number, cw: number, ch: number) =>
+      freePan ? v : keepInView(v, w, h, cw, ch),
+    [freePan],
+  );
+  const zoomAt = useCallback(
+    (cx: number, cy: number, f: number, animate = false) => {
+      setSmooth(animate);
+      setView((v) => {
+        const s = clamp(v.s * f, minZoom, 1.6);
+        return {
+          s,
+          x: cx - (cx - v.x) * (s / v.s),
+          y: cy - (cy - v.y) * (s / v.s),
+        };
+      });
+    },
+    [minZoom],
+  );
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -431,7 +572,7 @@ export function ChainCanvas({
       else {
         setSmooth(false);
         setView((v) =>
-          keepInView(
+          pan(
             { ...v, x: v.x - e.deltaX, y: v.y - e.deltaY },
             r.width,
             r.height,
@@ -443,7 +584,7 @@ export function ChainCanvas({
     };
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
-  }, [listView]);
+  }, [listView, pan, zoomAt]);
 
   // A control from outside reads the zoom and calls the same commands as the
   // floating toolbar's buttons.
@@ -471,13 +612,7 @@ export function ChainCanvas({
       panBy: (dx, dy) => {
         setSmooth(true);
         setView((v) =>
-          keepInView(
-            { ...v, x: v.x + dx, y: v.y + dy },
-            size.w,
-            size.h,
-            lay.w,
-            lay.h,
-          ),
+          pan({ ...v, x: v.x + dx, y: v.y + dy }, size.w, size.h, lay.w, lay.h),
         );
       },
     });
@@ -505,7 +640,25 @@ export function ChainCanvas({
       const i = same.findIndex((n) => n.id === cur.id);
       next = same[dir === 'up' ? i - 1 : i + 1];
     }
-    if (next?.kind === 'block') pick(next.id);
+    if (freePan && (dir === 'left' || dir === 'right')) {
+      while (next?.kind === 'cap') {
+        const id: string | undefined =
+          dir === 'right'
+            ? edges.find((e) => e[0] === next?.id)?.[1]
+            : edges.find((e) => e[1] === next?.id)?.[0];
+        next = nodes.find((n) => n.id === id);
+      }
+    }
+    if (next?.kind === 'block') {
+      pick(next.id);
+      if (freePan)
+        Array.from(
+          box.current?.querySelectorAll<HTMLElement>('[data-block]') ?? [],
+        )
+          .find((el) => el.dataset.block === next?.id)
+          ?.querySelector('button')
+          ?.focus({ preventScroll: true });
+    }
   };
 
   const toContent = (cx: number, cy: number) => {
@@ -516,50 +669,97 @@ export function ChainCanvas({
       : { x: 0, y: 0 };
   };
   /** A block that can be dragged now: it shows the grab cursor and grip. */
+  const endpoint = (n: GraphNode) =>
+    !!onEndpoint && n.kind === 'cap' && (n.id === 'in' || n.id === 'out');
   const canMove = (n: GraphNode) =>
     !!onMove && !disabled && n.kind === 'block' && (!movable || movable(n.id));
   const startMove = (e: ReactPointerEvent, n: GraphNode) => {
     if (
-      !onMove ||
       disabled ||
-      n.kind !== 'block' ||
       e.button !== 0 ||
-      (movable && !movable(n.id))
+      (!canMove(n) && !(onPosition && (endpoint(n) || n.kind === 'block')))
     )
       return;
     e.stopPropagation();
+    // Keep the release on the dragged button even if Escape restores it
+    // under a different pointer location. A canvas click would close the editor.
+    if (onPosition) e.currentTarget.setPointerCapture?.(e.pointerId);
+    didMove.current = false;
+    // Decide once, on press. Crossing a cable while arranging the drawing
+    // must never turn a position drag into an edit of the signal path.
+    const reorder =
+      !onPosition || !!(e.target as Element).closest('[data-reorder]');
     const sx = e.clientX;
     const sy = e.clientY;
     let active = false;
     const over = (x: number, y: number) =>
-      nearestEdge(graph, lay, toContent(x, y), n.id);
+      !reorder || !canMove(n) || endpoint(n)
+        ? null
+        : onPosition
+          ? dropEdge(graph, lay, toContent(x, y), n.id, viewRef.current.s)
+          : nearestEdge(graph, lay, toContent(x, y), n.id);
+    const offset = (ev: PointerEvent) => ({
+      x: (n.offset?.x ?? 0) + (ev.clientX - sx) / view.s,
+      y: (n.offset?.y ?? 0) + (ev.clientY - sy) / view.s,
+    });
     const mv = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
       if (!active && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) {
         active = true;
         didMove.current = true;
         setMenu(null);
       }
-      if (active)
-        setMoving({
-          id: n.id,
-          x: ev.clientX,
-          y: ev.clientY,
-          over: over(ev.clientX, ev.clientY),
-        });
-    };
-    const up = (ev: PointerEvent) => {
-      window.removeEventListener('pointermove', mv);
       if (!active) return;
       const target = over(ev.clientX, ev.clientY);
+      onPosition?.(n.id, offset(ev), 'move', target ?? undefined);
+      setMoving({
+        id: n.id,
+        x: ev.clientX,
+        y: ev.clientY,
+        over: target,
+        reorder,
+      });
+    };
+    function clear() {
+      window.removeEventListener('pointermove', mv);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      window.removeEventListener('keydown', escape, true);
+      window.removeEventListener('blur', cancel);
+    }
+    function cancel() {
+      clear();
+      if (!active) return;
+      onPosition?.(n.id, n.offset ?? { x: 0, y: 0 }, 'cancel');
+      setMoving(null);
+    }
+    function escape(ev: KeyboardEvent) {
+      if (ev.key !== 'Escape' || !active) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      cancel();
+    }
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      if (ev.type === 'pointercancel') return cancel();
+      clear();
+      if (!active) return;
+      const target = over(ev.clientX, ev.clientY);
+      onPosition?.(n.id, offset(ev), reorder ? 'cancel' : 'end');
       setMoving(null);
       if (target) {
         dropped.current = n.id;
-        onMove(n.id, target);
-        if (follow) setTimeout(() => focus(n.id), 0);
+        onMove?.(n.id, target);
+        if (follow && !onPosition) setTimeout(() => focus(n.id), 0);
       }
     };
+    if (onPosition) {
+      window.addEventListener('keydown', escape, true);
+      window.addEventListener('blur', cancel);
+    }
     window.addEventListener('pointermove', mv);
-    window.addEventListener('pointerup', up, { once: true });
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   };
 
   // A block moved by its buttons or keys, or by an edit elsewhere, can leave
@@ -570,8 +770,15 @@ export function ChainCanvas({
   })();
   const lastAt = useRef(selectedAt);
   const followMoved = useEffectEvent((before: string) => {
-    if (follow && selected && before && selectedAt && before !== selectedAt)
-      focus(selected);
+    if (
+      follow &&
+      !moving &&
+      selected &&
+      before &&
+      selectedAt &&
+      before !== selectedAt
+    )
+      focus(selected, true);
   });
   useEffect(() => {
     const before = lastAt.current;
@@ -580,14 +787,14 @@ export function ChainCanvas({
   }, [selectedAt]);
 
   const far = view.s < 0.55;
-  const mini = 200 / lay.w;
+  const mini = 200 / bounds.w;
   const lanes = Array.from(
     new Set(nodes.filter((n) => n.lane !== undefined).map((n) => n.lane!)),
   ).sort((a, b) => a - b);
   const anySolo = Object.values(solo).some(Boolean);
   const dim = (n: GraphNode) =>
     n.lane !== undefined && (muted[n.lane] || (anySolo && !solo[n.lane]));
-  const overflow = lay.w * view.s > size.w || lay.h * view.s > size.h;
+  const overflow = bounds.w * view.s > size.w || bounds.h * view.s > size.h;
 
   // One row of the list: a block as the map's card shows it, or a free slot.
   const row = (n: GraphNode) => {
@@ -710,6 +917,8 @@ export function ChainCanvas({
       role="application"
       aria-label="Signal chain. Drag to pan, pinch or press plus and minus to zoom, arrow keys to move between blocks."
       data-slot="chain-canvas"
+      data-positioning={onPosition && moving ? true : undefined}
+      data-reordering={onPosition && moving?.over ? true : undefined}
       className={cn(
         'relative h-full min-h-0 cursor-grab touch-none overflow-clip outline-none select-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing',
         className,
@@ -723,7 +932,10 @@ export function ChainCanvas({
           '+': () => zoomAt(size.w / 2, size.h / 2, 1.25, true),
           '-': () => zoomAt(size.w / 2, size.h / 2, 0.8, true),
           '0': () => fit(size.w, size.h),
-          Escape: () => setMenu(null),
+          Escape: () => {
+            if (freePan && !menu) onSelect(null);
+            setMenu(null);
+          },
         };
         const f = m[e.key];
         if (f) {
@@ -732,6 +944,8 @@ export function ChainCanvas({
         }
       }}
       onPointerDown={(e) => {
+        if (freePan && (e.target as HTMLElement).closest('button')) return;
+        if (freePan) e.currentTarget.setPointerCapture?.(e.pointerId);
         pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         drag.current = {
           x: e.clientX,
@@ -773,7 +987,7 @@ export function ChainCanvas({
         if (d.moved) {
           setSmooth(false);
           setView((v) =>
-            keepInView(
+            pan(
               { ...v, x: d.vx + dx, y: d.vy + dy },
               size.w,
               size.h,
@@ -785,11 +999,28 @@ export function ChainCanvas({
       }}
       onPointerUp={(e) => {
         pointers.current.delete(e.pointerId);
+        if (freePan && pinch.current) drag.current = null;
         pinch.current = 0;
       }}
-      onPointerCancel={(e) => pointers.current.delete(e.pointerId)}
+      onPointerCancel={(e) => {
+        pointers.current.delete(e.pointerId);
+        if (freePan) {
+          drag.current = null;
+          pinch.current = 0;
+        }
+      }}
+      onClick={
+        freePan
+          ? (e) => {
+              if (!(e.target as Element).closest('button')) onSelect(null);
+            }
+          : undefined
+      }
       onClickCapture={(e) => {
-        if (drag.current?.moved) {
+        if (
+          drag.current?.moved &&
+          (!freePan || !(e.target as HTMLElement).closest('button'))
+        ) {
           e.stopPropagation();
           drag.current.moved = false;
         }
@@ -809,6 +1040,11 @@ export function ChainCanvas({
       >
         <svg
           className="absolute inset-0"
+          style={
+            onPosition
+              ? { overflow: 'visible', pointerEvents: 'none' }
+              : undefined
+          }
           width={lay.w}
           height={lay.h}
           aria-hidden
@@ -824,8 +1060,8 @@ export function ChainCanvas({
                 viewBox="0 0 10 10"
                 refX="9"
                 refY="5"
-                markerWidth="9"
-                markerHeight="9"
+                markerWidth={freePan ? 14 : 9}
+                markerHeight={freePan ? 14 : 9}
                 markerUnits="userSpaceOnUse"
                 orient="auto"
               >
@@ -851,6 +1087,13 @@ export function ChainCanvas({
                 key={`${a}-${b}`}
                 d={d}
                 data-flow={(flowing && !faded) || undefined}
+                data-drop-preview={
+                  onPosition &&
+                  moving?.over &&
+                  (moving.id === a || moving.id === b)
+                    ? true
+                    : undefined
+                }
                 data-line-new={arrived.lines.has(`${a}>${b}`) || undefined}
                 fill="none"
                 strokeWidth={hi ? 1.75 : 1.25}
@@ -995,8 +1238,13 @@ export function ChainCanvas({
                 far && 'opacity-0',
               )}
               style={{
-                left: nodeX(first, lay) - 60,
-                top: nodeY(first) - 66,
+                left: nodeX(first, lay) - (graph.cardSize ? 0 : 60),
+                top:
+                  nodeY(first) -
+                  (graph.cardSize ? graph.cardSize.height / 2 + 20 : 66),
+                transform: graph.cardSize
+                  ? 'translate(-50%, -100%)'
+                  : undefined,
               }}
             >
               <span className="font-semibold">
@@ -1042,6 +1290,7 @@ export function ChainCanvas({
           // A free slot is round like a joint, but it can be pressed.
           const slot = n.kind === 'slot';
           const round = cap || slot;
+          const custom = endpoint(n) ? n.id.toUpperCase() : nodeContent?.(n);
           const info = round ? undefined : card?.(n.id);
           const on = info?.on ?? true;
           const mark = !cap && tint?.(n.id);
@@ -1050,14 +1299,43 @@ export function ChainCanvas({
               key={n.id}
               className={cn(
                 'absolute -translate-x-1/2 -translate-y-1/2',
-                round ? 'size-10' : 'h-14 w-[168px]',
-                (dim(n) || off?.(n.id) || moving?.id === n.id) && 'opacity-30',
+                round ? 'size-10' : 'h-14',
+                (dim(n) ||
+                  off?.(n.id) ||
+                  (!onPosition && moving?.id === n.id)) &&
+                  'opacity-30',
               )}
               data-slot="chain-node"
+              data-block={custom && !round ? n.id : undefined}
+              data-dragging={
+                onPosition && moving?.id === n.id
+                  ? moving.reorder
+                    ? 'order'
+                    : 'position'
+                  : undefined
+              }
+              data-drop-preview={
+                onPosition && moving?.over && moving.id === n.id
+                  ? true
+                  : undefined
+              }
               data-settle={arrived.blocks.has(n.id) || undefined}
-              style={{ left: nodeX(n, lay), top: nodeY(n) }}
+              style={{
+                left: nodeX(n, lay),
+                top: nodeY(n),
+                width: round ? undefined : lay.cardWidth,
+              }}
             >
               <button
+                data-endpoint={endpoint(n) ? n.id : undefined}
+                disabled={freePan && cap && !endpoint(n)}
+                aria-description={
+                  endpoint(n)
+                    ? 'Drag horizontally or use Alt and an arrow key to stretch the rig. Select to open levels.'
+                    : onPosition && canMove(n)
+                      ? 'Drag the card to position it. Drag the six dots or use Alt and an arrow key to change signal order.'
+                      : undefined
+                }
                 onPointerDown={(e) => startMove(e, n)}
                 onKeyDown={(e) => {
                   if (!onKeyMove || disabled || !e.altKey) return;
@@ -1072,44 +1350,80 @@ export function ChainCanvas({
                   if (!key) return;
                   e.preventDefault();
                   e.stopPropagation();
-                  onKeyMove(n.id, key);
+                  if (endpoint(n)) {
+                    if (key === 'left' || key === 'right')
+                      onPosition?.(
+                        n.id,
+                        {
+                          x: (n.offset?.x ?? 0) + (key === 'left' ? -40 : 40),
+                          y: 0,
+                        },
+                        'end',
+                      );
+                  } else onKeyMove(n.id, key);
                 }}
                 style={
-                  mark
+                  // Keep the outer ends legible on a long fitted rig. Anchor the
+                  // edge facing the wire so the adjacent insert stays usable.
+                  endpoint(n) && view.s < 1
                     ? {
-                        borderColor: mark,
-                        backgroundColor: sel
-                          ? undefined
-                          : `color-mix(in oklab, ${mark} 12%, var(--color-card))`,
+                        transformOrigin:
+                          n.id === 'in' ? 'right center' : 'left center',
+                        transform: 'scale(' + 1 / view.s + ')',
                       }
-                    : undefined
+                    : mark
+                      ? {
+                          borderColor: mark,
+                          backgroundColor: sel
+                            ? undefined
+                            : `color-mix(in oklab, ${mark} 12%, var(--color-card))`,
+                        }
+                      : undefined
                 }
                 onClick={() => {
                   if (didMove.current) {
                     didMove.current = false;
                     return;
                   }
-                  if (!cap) pick(n.id);
+                  if (endpoint(n)) onEndpoint?.(n.id === 'in' ? 'in' : 'out');
+                  else if (!cap) pick(n.id);
                 }}
                 aria-pressed={sel}
                 aria-label={
-                  round
-                    ? n.name
-                    : [
-                        n.name,
-                        info?.caption,
-                        info?.preview,
-                        !on && 'Off',
-                        on && info?.unsaved && 'Unsaved',
-                        info?.sceneMark && 'changed by this scene',
-                      ]
-                        .filter(Boolean)
-                        .join(' ')
+                  endpoint(n)
+                    ? n.id === 'in'
+                      ? 'Input levels'
+                      : 'Output levels'
+                    : custom
+                      ? undefined
+                      : round
+                        ? n.name
+                        : [
+                            n.name,
+                            info?.caption,
+                            info?.preview,
+                            !on && 'Off',
+                            on && info?.unsaved && 'Unsaved',
+                            info?.sceneMark && 'changed by this scene',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')
                 }
-                title={canMove(n) ? 'Drag onto a line to move it' : undefined}
+                title={
+                  endpoint(n)
+                    ? 'Drag to stretch the chain · Click for levels'
+                    : canMove(n)
+                      ? onPosition
+                        ? 'Drag to position. Use the six dots to change signal order.'
+                        : 'Drag onto a line to move it'
+                      : undefined
+                }
                 className={cn(
                   'group/block relative size-full outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  canMove(n) && 'cursor-grab active:cursor-grabbing',
+                  endpoint(n) &&
+                    'cursor-pointer touch-none text-[13px]! after:absolute after:-inset-1 hover:border-brand hover:text-brand active:cursor-grabbing',
+                  (canMove(n) || (onPosition && !disabled && !round)) &&
+                    'cursor-grab active:cursor-grabbing',
                   slot
                     ? 'grid place-items-center rounded-full border-2 border-dashed border-input bg-background text-muted-foreground hover:border-foreground hover:text-foreground'
                     : cap
@@ -1125,106 +1439,117 @@ export function ChainCanvas({
                         ),
                 )}
               >
-                {canMove(n) && <DragGrip selected={sel} />}
-                {slot ? (
-                  <Plus aria-hidden="true" className="size-4" />
-                ) : cap ? (
-                  n.name
-                ) : (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        'relative grid size-9 place-items-center rounded-lg border [&_img]:size-full [&_img]:rounded-md [&_img]:object-cover [&_svg]:size-5',
-                        sel
-                          ? 'border-background/40 bg-background/10'
-                          : 'border-border bg-background',
-                        !on && 'border-dashed [&_svg]:opacity-60',
-                      )}
-                    >
-                      {face?.(n.id) ?? (
-                        <BlockGlyph glyph={n.glyph!} className="size-5" />
-                      )}
-                      <Led
-                        kind={
-                          !info?.kind || info.kind === 'other'
-                            ? info
-                              ? 'lv2'
-                              : 'amp'
-                            : info.kind
-                        }
-                        on={on}
-                        className={cn(
-                          'absolute -top-1 -right-1 size-2.5',
-                          sel && 'border-background',
-                        )}
-                      />
-                    </span>
-                    <span className="grid min-w-0">
-                      <span className="truncate text-sm font-semibold">
-                        {n.name}
-                      </span>
-                      {/* Spaces between the lines (a grid draws none) keep the
-                          visible words matching the block's spoken name. */}
-                      {info?.caption && ' '}
-                      {info?.caption && (
-                        <span
-                          className={cn(
-                            'truncate small-caps text-xs',
-                            sel
-                              ? 'text-background/70'
-                              : 'text-muted-foreground',
-                          )}
-                        >
-                          {info.caption}
-                        </span>
-                      )}
-                      {info?.preview && ' '}
-                      {info?.preview && (
-                        <span
-                          className={cn(
-                            'truncate font-mono text-xs tabular-nums',
-                            sel ? 'text-background/80' : 'text-foreground/80',
-                          )}
-                        >
-                          {info.preview}
-                        </span>
-                      )}
-                    </span>
-                    {(!on || info?.unsaved) && ' '}
-                    {(!on || info?.unsaved) && (
+                {canMove(n) && (
+                  <DragGrip selected={sel} reorder={!!onPosition} />
+                )}
+                {custom ??
+                  (slot ? (
+                    <Plus aria-hidden="true" className="size-4" />
+                  ) : cap ? (
+                    n.name
+                  ) : (
+                    <>
                       <span
                         aria-hidden="true"
                         className={cn(
-                          'absolute -top-2 right-2 rounded-full border px-1.5 small-caps text-2xs leading-4 font-medium',
+                          'relative grid size-9 place-items-center rounded-lg border [&_img]:size-full [&_img]:rounded-md [&_img]:object-cover [&_svg]:size-5',
                           sel
-                            ? 'border-background/60 bg-foreground text-background'
-                            : !on
-                              ? 'border-border bg-background text-muted-foreground'
-                              : 'border-brand bg-background text-foreground',
+                            ? 'border-background/40 bg-background/10'
+                            : 'border-border bg-background',
+                          !on && 'border-dashed [&_svg]:opacity-60',
                         )}
                       >
-                        {!on ? 'Off' : 'Unsaved'}
-                      </span>
-                    )}
-                    {info?.sceneMark && (
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          'absolute bottom-1 left-1 size-1.5 rotate-45',
-                          sel ? 'bg-background' : 'bg-foreground',
+                        {face?.(n.id) ?? (
+                          <BlockGlyph glyph={n.glyph!} className="size-5" />
                         )}
-                      />
-                    )}
-                  </>
-                )}
+                        <Led
+                          kind={
+                            !info?.kind || info.kind === 'other'
+                              ? info
+                                ? 'lv2'
+                                : 'amp'
+                              : info.kind
+                          }
+                          on={on}
+                          className={cn(
+                            'absolute -top-1 -right-1 size-2.5',
+                            sel && 'border-background',
+                          )}
+                        />
+                      </span>
+                      <span className="grid min-w-0">
+                        <span className="truncate text-sm font-semibold">
+                          {n.name}
+                        </span>
+                        {/* Spaces between the lines (a grid draws none) keep the
+                          visible words matching the block's spoken name. */}
+                        {info?.caption && ' '}
+                        {info?.caption && (
+                          <span
+                            className={cn(
+                              'truncate small-caps text-xs',
+                              sel
+                                ? 'text-background/70'
+                                : 'text-muted-foreground',
+                            )}
+                          >
+                            {info.caption}
+                          </span>
+                        )}
+                        {info?.preview && ' '}
+                        {info?.preview && (
+                          <span
+                            className={cn(
+                              'truncate font-mono text-xs tabular-nums',
+                              sel ? 'text-background/80' : 'text-foreground/80',
+                            )}
+                          >
+                            {info.preview}
+                          </span>
+                        )}
+                      </span>
+                      {(!on || info?.unsaved) && ' '}
+                      {(!on || info?.unsaved) && (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'absolute -top-2 right-2 rounded-full border px-1.5 small-caps text-2xs leading-4 font-medium',
+                            sel
+                              ? 'border-background/60 bg-foreground text-background'
+                              : !on
+                                ? 'border-border bg-background text-muted-foreground'
+                                : 'border-brand bg-background text-foreground',
+                          )}
+                        >
+                          {!on ? 'Off' : 'Unsaved'}
+                        </span>
+                      )}
+                      {info?.sceneMark && (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'absolute bottom-1 left-1 size-1.5 rotate-45',
+                            sel ? 'bg-background' : 'bg-foreground',
+                          )}
+                        />
+                      )}
+                    </>
+                  ))}
               </button>
             </div>
           );
         })}
       </div>
 
+      {moving?.over && onPosition && (
+        <span className="sr-only" role="status">
+          Move {byId(moving.id).name} between{' '}
+          {byId(moving.over[0])?.name ?? 'input'} and{' '}
+          {byId(moving.over[1])?.name ?? 'output'}
+        </span>
+      )}
       {moving &&
+        !onPosition &&
         (() => {
           const n = byId(moving.id);
           const over = moving.over;
@@ -1347,12 +1672,12 @@ export function ChainCanvas({
           role="group"
           aria-label="Chain overview map"
           className="shadow-md absolute right-3 bottom-3 overflow-hidden rounded-lg border border-border bg-popover/90"
-          style={{ width: 200, height: lay.h * mini }}
+          style={{ width: 200, height: bounds.h * mini }}
           onPointerDown={(e) => {
             e.stopPropagation();
             const rect = e.currentTarget.getBoundingClientRect();
-            const cx = (e.clientX - rect.left) / mini;
-            const cy = (e.clientY - rect.top) / mini;
+            const cx = bounds.x + (e.clientX - rect.left) / mini;
+            const cy = bounds.y + (e.clientY - rect.top) / mini;
             setSmooth(true);
             setView((v) => ({
               ...v,
@@ -1368,14 +1693,17 @@ export function ChainCanvas({
                 'absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-sm',
                 selected === n.id ? 'bg-brand' : 'bg-foreground/60',
               )}
-              style={{ left: nodeX(n, lay) * mini, top: nodeY(n) * mini }}
+              style={{
+                left: (nodeX(n, lay) - bounds.x) * mini,
+                top: (nodeY(n) - bounds.y) * mini,
+              }}
             />
           ))}
           <span
             className="absolute border border-brand bg-brand/10"
             style={{
-              left: (-view.x / view.s) * mini,
-              top: (-view.y / view.s) * mini,
+              left: (-view.x / view.s - bounds.x) * mini,
+              top: (-view.y / view.s - bounds.y) * mini,
               width: (size.w / view.s) * mini,
               height: (size.h / view.s) * mini,
             }}

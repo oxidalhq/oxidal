@@ -18,6 +18,7 @@ import {
   isSplit,
   joinSplit,
   type ListPath,
+  locate,
   moveStep,
   nameBranch,
   setBranchLevel,
@@ -283,6 +284,8 @@ export function RouteView<B extends RouteBlock = RouteBlock>({
   onSelect,
   editing = false,
   orientation = 'auto',
+  blockContent,
+  dragHandle = false,
   levels,
   inputLevel,
   onAudition,
@@ -299,6 +302,9 @@ export function RouteView<B extends RouteBlock = RouteBlock>({
   onSelect: (id: string) => void;
   editing?: boolean;
   orientation?: 'auto' | 'horizontal' | 'vertical';
+  blockContent?: (id: string) => React.ReactNode;
+  /** Require the grip for routing, leaving the rest of the card for canvas gestures. */
+  dragHandle?: boolean;
   /** Level after each block, dBFS, by block id. */
   levels?: Record<string, number>;
   inputLevel?: number;
@@ -399,6 +405,17 @@ export function RouteView<B extends RouteBlock = RouteBlock>({
       event.button > 0
     )
       return;
+    if (dragHandle) {
+      if (!(event.target as Element).closest('[data-reorder]')) return;
+      event.stopPropagation();
+      event.preventDefault();
+      activePointer.current = event.pointerId;
+      held.current = false;
+      grabbed.current = { x: event.clientX, y: event.clientY };
+      root.current?.setPointerCapture?.(event.pointerId);
+      setLifted(id);
+      return;
+    }
     activePointer.current = event.pointerId;
     held.current = false;
     grabbed.current = { x: event.clientX, y: event.clientY };
@@ -439,13 +456,18 @@ export function RouteView<B extends RouteBlock = RouteBlock>({
       if (activePointer.current !== null) cancel();
     };
     const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') blur();
+      if (event.key !== 'Escape') return;
+      if (dragHandle && activePointer.current !== null) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      blur();
     };
     window.addEventListener('blur', blur);
-    window.addEventListener('keydown', escape);
+    window.addEventListener('keydown', escape, dragHandle);
     return () => {
       window.removeEventListener('blur', blur);
-      window.removeEventListener('keydown', escape);
+      window.removeEventListener('keydown', escape, dragHandle);
     };
   });
   const drop = () => {
@@ -505,8 +527,17 @@ export function RouteView<B extends RouteBlock = RouteBlock>({
           }
           sceneMark={sceneChanged?.includes(step.id)}
           onSelect={select}
+          movable={dragHandle && editing}
+          reorder={dragHandle}
+          aria-description={
+            dragHandle && editing
+              ? 'Drag the six dots to change signal order. Drag the card to pan the tree.'
+              : undefined
+          }
           className={cn(vertical && 'w-full')}
-        />
+        >
+          {blockContent?.(step.id)}
+        </ChainBlock>
       </span>
       {editing && lifted && lifted !== step.id && (
         <span
@@ -516,7 +547,9 @@ export function RouteView<B extends RouteBlock = RouteBlock>({
             'inline-flex items-center justify-center gap-1 rounded-full border border-dashed border-wire px-2 small-caps text-2xs text-muted-foreground',
             vertical
               ? 'absolute top-1/2 right-2 h-7 -translate-y-1/2 bg-background'
-              : 'mt-1 h-6',
+              : dragHandle
+                ? 'absolute bottom-1 left-1/2 h-6 -translate-x-1/2 bg-background'
+                : 'mt-1 h-6',
             target === `branch:${step.id}` &&
               'border-solid border-foreground bg-foreground text-background',
           )}
@@ -565,6 +598,7 @@ export function RouteView<B extends RouteBlock = RouteBlock>({
                 vertical
                   ? 'grid gap-3'
                   : 'grid shrink-0 grid-cols-[max-content_max-content] gap-y-3 py-1',
+                blockContent && !vertical && 'gap-y-8',
               )}
             >
               {step.branches
@@ -750,6 +784,7 @@ export function RouteView<B extends RouteBlock = RouteBlock>({
     <div
       ref={root}
       data-slot="route"
+      data-drag-handle={dragHandle || undefined}
       data-orientation={vertical ? 'vertical' : 'horizontal'}
       data-editing={editing || undefined}
       role="group"
@@ -770,12 +805,38 @@ export function RouteView<B extends RouteBlock = RouteBlock>({
         }
         // The lifted block follows the finger.
         const node = dragged();
-        if (node)
-          node.style.translate = `${(event.clientX - grabbed.current.x) / scale}px ${(event.clientY - grabbed.current.y) / scale}px`;
-        const under = document
-          .elementFromPoint(event.clientX, event.clientY)
-          ?.closest<HTMLElement>('[data-drop]');
-        setTarget(under?.dataset.drop ?? null);
+        if (node) {
+          const zoom = dragHandle
+            ? node.getBoundingClientRect().width / node.offsetWidth
+            : scale;
+          node.style.translate = `${(event.clientX - grabbed.current.x) / zoom}px ${(event.clientY - grabbed.current.y) / zoom}px`;
+        }
+        const under = document.elementFromPoint(event.clientX, event.clientY);
+        const gap = under?.closest<HTMLElement>('[data-drop]');
+        const card = dragHandle && under?.closest<HTMLElement>('[data-block]');
+        if (
+          !gap &&
+          card &&
+          card.dataset.block &&
+          card.dataset.block !== lifted
+        ) {
+          const to = locate(route, card.dataset.block);
+          if (to) {
+            const r = card.getBoundingClientRect();
+            const after = vertical
+              ? event.clientY > r.y + r.height / 2
+              : event.clientX > r.x + r.width / 2;
+            const from = locate(route, lifted);
+            const swap =
+              from &&
+              JSON.stringify(from.path) === JSON.stringify(to.path) &&
+              from.index === to.index + (after ? 1 : -1);
+            const index = to.index + Number(swap ? !after : after);
+            setTarget(`gap:${JSON.stringify(to.path)}:${index}`);
+            return;
+          }
+        }
+        setTarget(gap?.dataset.drop ?? null);
       }}
       onPointerUp={(event) => {
         if (activePointer.current !== event.pointerId) return;

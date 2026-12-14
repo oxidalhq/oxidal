@@ -17,6 +17,7 @@ export type ChainBlockModel = {
   on: boolean;
   unsaved?: boolean;
   icon?: React.ReactNode;
+  cover?: React.ReactNode;
   /** One line of the main values, as in "380 ms · 35%". */
   preview?: string;
 };
@@ -32,11 +33,19 @@ export type ChainLaneModel = {
  * mouse, and stays on the selected block, saying Drag on a touch screen, so
  * moving a block is never a guess. The block itself shows the grab cursor.
  */
-export function DragGrip({ selected = false }: { selected?: boolean }) {
+export function DragGrip({
+  selected = false,
+  reorder = false,
+}: {
+  selected?: boolean;
+  reorder?: boolean;
+}) {
   return (
     <span
       aria-hidden="true"
       data-slot="drag-grip"
+      data-reorder={reorder || undefined}
+      title={reorder ? 'Drag to change the signal order' : undefined}
       className={cn(
         'pointer-events-none absolute -top-3 left-1/2 z-10 inline-flex h-5 -translate-x-1/2 items-center gap-1 rounded-full border border-input bg-card px-2 text-muted-foreground shadow-raised transition-opacity duration-[var(--duration-fast)] motion-reduce:transition-none [&_svg]:size-3.5',
         selected
@@ -47,7 +56,7 @@ export function DragGrip({ selected = false }: { selected?: boolean }) {
       <DotsSix weight="bold" />
       {selected && (
         <span className="hidden text-2xs [@media(pointer:coarse)]:inline">
-          Drag
+          {reorder ? 'Move' : 'Drag'}
         </span>
       )}
     </span>
@@ -69,7 +78,9 @@ export function ChainBlock({
   sceneMark = false,
   muted = false,
   movable = false,
+  reorder = false,
   size = 'md',
+  children,
   tint,
   onSelect,
   onPointerDown,
@@ -77,6 +88,7 @@ export function ChainBlock({
   ...buttonProps
 }: {
   block: ChainBlockModel;
+  children?: React.ReactNode;
   selected?: boolean;
   disabled?: boolean;
   lifted?: boolean;
@@ -86,6 +98,7 @@ export function ChainBlock({
   muted?: boolean;
   /** It can be dragged: the grab cursor and the grip above it. */
   movable?: boolean;
+  reorder?: boolean;
   size?: 'md' | 'lg';
   /** A scene colour: a faint wash showing the playing scene uses this block. */
   tint?: string;
@@ -102,7 +115,7 @@ export function ChainBlock({
         block.caption ?? block.kind,
         block.preview,
         !block.on && 'Off',
-        block.on && block.unsaved && 'Unsaved',
+        block.unsaved && 'Unsaved',
         sceneMark && 'changed by this scene',
       ]
         .filter(Boolean)
@@ -144,64 +157,71 @@ export function ChainBlock({
         className,
       )}
     >
-      {movable && <DragGrip selected={selected} />}
-      <span
-        aria-hidden="true"
-        className={cn(
-          'relative grid size-9 place-items-center rounded-lg border [&_img]:size-full [&_img]:rounded-md [&_img]:object-cover [&_svg]:size-5',
-          selected
-            ? 'border-background/40 bg-background/10'
-            : 'border-border bg-background',
-          !block.on && 'border-dashed [&_svg]:opacity-60',
-        )}
-      >
-        {block.icon ?? (
-          <BlockGlyph
-            glyph={glyphForBlock(
-              block as ChainBlockModel & {
-                role?: string;
-                origin?: { kind: string; gear?: string; type?: string };
-              },
-            )}
-          />
-        )}
-        <Led
-          kind={block.kind}
-          on={block.on}
-          className={cn(
-            'absolute -top-1 -right-1 size-2.5',
-            selected && 'border-background',
-          )}
-        />
-      </span>
-      <span className="grid min-w-0 gap-0">
-        <span
-          className={cn(
-            'truncate font-semibold',
-            size === 'md' ? 'text-sm' : 'text-md',
-          )}
-        >
-          {block.label}
-        </span>{' '}
-        <span
-          className={cn(
-            'flex min-w-0 items-center gap-1 small-caps text-xs',
-            selected ? 'text-background/70' : 'text-muted-foreground',
-          )}
-        >
-          <span className="truncate">{block.caption ?? block.kind}</span>{' '}
-        </span>{' '}
-        {block.preview && (
+      {block.cover}
+      {movable && <DragGrip selected={selected} reorder={reorder} />}
+      {children ?? (
+        <>
           <span
+            aria-hidden="true"
             className={cn(
-              'truncate font-mono text-xs tabular-nums',
-              selected ? 'text-background/80' : 'text-foreground/80',
+              'relative grid size-9 place-items-center rounded-lg border [&_img]:size-full [&_img]:rounded-md [&_img]:object-cover [&_svg]:size-5',
+              selected
+                ? 'border-background/40 bg-background/10'
+                : 'border-border bg-background',
+              !block.on && 'border-dashed [&_svg]:opacity-60',
             )}
           >
-            {block.preview}
+            {block.icon ?? (
+              <BlockGlyph
+                glyph={glyphForBlock(
+                  block as ChainBlockModel & {
+                    role?: string;
+                    origin?: { kind: string; gear?: string; type?: string };
+                  },
+                )}
+              />
+            )}
+            <Led
+              kind={block.kind}
+              on={block.on}
+              className={cn(
+                'absolute -top-1 -right-1 size-2.5',
+                selected && 'border-background',
+              )}
+            />
           </span>
-        )}
-      </span>
+          <span className="grid min-w-0 gap-0">
+            <span
+              className={cn(
+                'truncate font-semibold',
+                size === 'md' ? 'text-sm' : 'text-md',
+              )}
+            >
+              {block.label}
+            </span>{' '}
+            <span
+              className={cn(
+                'flex min-w-0 items-center gap-1 small-caps text-xs',
+                selected ? 'text-background/70' : 'text-muted-foreground',
+              )}
+            >
+              <span className="truncate">
+                {block.caption ?? block.kind}
+              </span>{' '}
+            </span>{' '}
+            {block.preview && (
+              <span
+                className={cn(
+                  'truncate font-mono text-xs tabular-nums',
+                  selected ? 'text-background/80' : 'text-foreground/80',
+                )}
+              >
+                {block.preview}
+              </span>
+            )}
+          </span>
+        </>
+      )}
       {(!block.on || block.unsaved) && ' '}
       {(!block.on || block.unsaved) && (
         // On the top edge, over the border: a state tag never changes the
@@ -218,7 +238,7 @@ export function ChainBlock({
                 : 'border-brand bg-background text-foreground',
           )}
         >
-          {!block.on ? 'Off' : 'Unsaved'}
+          {!block.on ? (block.unsaved ? 'Off · Unsaved' : 'Off') : 'Unsaved'}
         </span>
       )}
       {sceneMark && (
