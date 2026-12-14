@@ -1,4 +1,4 @@
-// Layout check over the built Storybook: every Screens and Patterns story
+// Layout check over the built Storybook: Focus and existing Classic screens and patterns
 // at the widths the owner plays from, failing when the page or an element
 // runs off the side of the screen. (Accessibility and interactions are
 // covered by `pnpm test:stories`; this checks what they cannot: overflow.)
@@ -7,6 +7,10 @@ import { chromium } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
+
+import { journeys } from '../../../packages/ui/src/focus/experience.ts';
+import { checkFocusRig } from './check-focus-rig.mjs';
+import { checkFocusWorkflows } from './check-focus-workflows.mjs';
 
 const WIDTHS = [
   ['Z Fold 4 cover', 344, 882],
@@ -31,7 +35,17 @@ const CONTRAST = [
 const SCROLLERS =
   '[data-slot=route],[data-slot=chain],[data-slot=chain-canvas],[data-slot=pan-zoom],[data-slot=tabs-list],[data-slot=stem-mixer],[data-slot=scroll-area],[data-slot=sheet-viewer]';
 
-const root = resolve(process.argv[2] ?? 'storybook-static');
+const focusOnly = process.argv.includes('--focus');
+const requestedStory = process.argv
+  .slice(2)
+  .find((arg) => arg.startsWith('--story='))
+  ?.slice('--story='.length);
+const root = resolve(
+  process.argv
+    .slice(2)
+    .find((arg) => arg !== '--focus' && !arg.startsWith('--story=')) ??
+    'storybook-static',
+);
 if (!existsSync(join(root, 'index.json'))) {
   console.error(`No Storybook build at ${root}; run \`pnpm build\` first.`);
   process.exit(2);
@@ -63,9 +77,29 @@ const server = createServer((request, response) => {
 await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const index = JSON.parse(readFileSync(join(root, 'index.json'), 'utf8'));
+// A working link must open the intended interface, even after moving a story.
+for (const task of journeys) {
+  for (const group of ['Focus', 'Classic', 'Shared']) {
+    for (const { id } of task[group.toLowerCase()]) {
+      const entry = index.entries[id];
+      if (entry?.type !== 'story' || !entry.title.startsWith(group + '/'))
+        throw new Error(`${task.name} needs a ${group} story at ${id}`);
+    }
+  }
+}
 const stories = Object.values(index.entries).filter(
-  (e) => e.type === 'story' && /^(screens|patterns)-/.test(e.id),
+  (e) =>
+    (!requestedStory || e.id === requestedStory) &&
+    e.type === 'story' &&
+    (e.title.startsWith('Focus/') ||
+      (!focusOnly && /^(screens|patterns)-/.test(e.id))),
 );
+if (
+  !stories.length ||
+  (!requestedStory &&
+    !stories.some((story) => story.title.startsWith('Focus/')))
+)
+  throw new Error('Missing Focus stories');
 
 // Dialog-only stories can mount their content in a portal outside the canvas.
 const storyContent =
@@ -73,13 +107,21 @@ const storyContent =
 async function openStory(page, id, mode) {
   await page.goto(
     `${origin}/iframe.html?id=${id}&viewMode=story&globals=display:${mode}`,
-    { waitUntil: 'networkidle' },
+    { waitUntil: focusOnly ? 'load' : 'networkidle' },
   );
   try {
     await page
       .locator(storyContent)
       .first()
       .waitFor({ state: 'attached', timeout: 10000 });
+    if (focusOnly) {
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        );
+      });
+    }
   } catch (error) {
     throw new Error(
       `Story ${id} did not render in ${mode}: ${await page.locator('body').innerText()}`,
@@ -88,14 +130,88 @@ async function openStory(page, id, mode) {
   }
 }
 
+// Regression: the blank space below the editor must still belong to the graph.
+async function checkCanvas(page, width, height) {
+  const panel = page.getByRole('region', { name: 'Block editor' });
+  const block = page
+    .getByRole('navigation', { name: 'Signal path' })
+    .locator('[aria-pressed=true]');
+  const canvas = await page.locator('[data-slot=chain-canvas]').boundingBox();
+  const before = await block.boundingBox();
+  const editor = await panel.boundingBox();
+  if (!before || !editor || canvas?.width !== width || canvas.height !== height)
+    return false;
+  const x = Math.floor(width * 0.55);
+  const y = height - 52;
+  if (y <= editor.y + editor.height) return false;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 120, y - 12, { steps: 8 });
+  await page.mouse.up();
+  const after = await block.boundingBox();
+  return (
+    after &&
+    Math.abs(after.x - before.x + 120) < 1 &&
+    Math.abs(after.y - before.y + 12) < 1 &&
+    JSON.stringify(editor) === JSON.stringify(await panel.boundingBox()) &&
+    (await page.evaluate(() => !window.scrollX && !window.scrollY))
+  );
+}
+
 const browser = await chromium.launch();
 const failures = [];
+try {
+  await checkFocusRig(browser, origin);
+} catch (error) {
+  failures.push('Focus Rig interaction failed\n' + error.stack);
+}
+try {
+  await checkFocusWorkflows(browser, origin);
+} catch (error) {
+  failures.push('Focus workflow failed\n' + error.stack);
+}
 for (const [device, width, height] of WIDTHS)
   for (const mode of MODES) {
     const context = await browser.newContext({ viewport: { width, height } });
     const page = await context.newPage();
     for (const story of stories) {
       await openStory(page, story.id, mode);
+      if (
+        mode === 'default' &&
+        width >= 680 &&
+        story.id === 'rig-layouts-rig-focus--long-chain' &&
+        !(await checkCanvas(page, width, height))
+      ) {
+        failures.push(
+          device + ' · Cannot pan from below Echo with the editor fixed',
+        );
+      }
+      if (story.id === 'focus-experience-workspace--restored-tone') {
+        const logo = page
+          .getByRole('navigation', { name: 'Signal path' })
+          .getByRole('img', { name: 'TONE3000' });
+        await logo.waitFor({ state: 'visible' });
+        if (
+          !(await logo.evaluate(async (mark) => {
+            await mark.decode();
+            return (
+              mark.getAttribute('src') === '/brand/credits/tone3000.svg' &&
+              mark.naturalWidth > 0 &&
+              getComputedStyle(mark).filter === 'none' &&
+              Math.abs(
+                mark.width / mark.height -
+                  mark.naturalWidth / mark.naturalHeight,
+              ) < 0.1
+            );
+          }))
+        )
+          failures.push(
+            device +
+              ' · ' +
+              mode +
+              ' · Restored tone wordmark is missing or altered',
+          );
+      }
       const result = await page.evaluate((scrollers) => {
         const doc = document.documentElement;
         const over = [...document.querySelectorAll('#storybook-root *')]
@@ -135,10 +251,18 @@ for (const [device, mode] of CONTRAST) {
   const page = await context.newPage();
   for (const story of stories) {
     await openStory(page, story.id, mode);
-    const { violations } = await new AxeBuilder({ page })
-      .include('#storybook-root')
-      .withRules(['color-contrast'])
-      .analyze();
+    // Let Storybook's own accessibility pass complete before starting ours.
+    await page.waitForLoadState('networkidle');
+    const contrast = () =>
+      new AxeBuilder({ page })
+        .include('#storybook-root')
+        .withRules(['color-contrast'])
+        .analyze();
+    const { violations } = await contrast().catch(async (error) => {
+      if (!String(error).includes('Axe is already running')) throw error;
+      await page.waitForFunction(() => !window.axe?._running);
+      return contrast();
+    });
     for (const v of violations)
       failures.push(
         `${device} · ${mode} · ${story.id}: contrast on ${v.nodes
