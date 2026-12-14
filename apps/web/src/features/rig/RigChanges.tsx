@@ -4,7 +4,7 @@ import { type ReactNode, useRef, useState } from 'react';
 import { Button } from '@oxidal/design-system/components/button';
 import { RigEditHistory } from '@oxidal/design-system/patterns/rig-edit-history';
 
-import { rigBusy } from './mixedRigViewModel';
+import { laneBlockId, rigBusy } from './mixedRigViewModel';
 import type { RigViewProps } from './useMixedRigSession';
 import { type RigChange, useRigChanges } from './useRigChanges';
 
@@ -18,6 +18,7 @@ const MESSAGES = {
 export type RigChangeTools = {
   /** How many changes are listed; 0 when nothing differs. */
   count: number;
+  changedBlocks: Set<string>;
   showChanges: boolean;
   /** The list, each line with its own Undo. */
   list: ReactNode;
@@ -85,7 +86,19 @@ export function useRigChangeTools({ rig, vm }: RigViewProps): RigChangeTools {
     else if (held) void apply(held, 'current', () => setHeld(null));
   };
 
+  const changedBlocks = new Set(vm.changed ? rig.changedNative : undefined);
+  for (const change of shown) {
+    for (const { target } of change.values) {
+      if (!('node' in target) || target.kind === 'merge') continue;
+      const block =
+        target.kind === 'native'
+          ? /^block:(.+):[^:]+$/.exec(target.parameter)?.[1]
+          : undefined;
+      changedBlocks.add(laneBlockId(target.node, block ?? ''));
+    }
+  }
   return {
+    changedBlocks,
     count: shown.length,
     showChanges: unsaved || history,
     compare: viewing,

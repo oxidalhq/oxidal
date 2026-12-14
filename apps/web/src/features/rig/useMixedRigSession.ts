@@ -54,10 +54,17 @@ import { readScenes, writeScenes } from '../../sceneFormat';
 import { canPreviewNativeBypass } from '../../sceneNativeBypass';
 import {
   key,
+  laneBlockId,
   mixedRigViewModel,
   type SceneDraft,
   type SceneGain,
 } from './mixedRigViewModel';
+import {
+  changedNativeBlocks,
+  type NativeHistory,
+  nativeStep,
+  observeNative,
+} from './nativeHistory';
 import { applyTogether } from './pathSides';
 import {
   afterStep,
@@ -66,6 +73,7 @@ import {
   recordEdit,
   type RigHistory,
 } from './rigHistory';
+import { RigSwitchTiming } from './rigSwitchTiming';
 
 /**
  * State and commands of the sounding mixed rig: confirmed-state polling, the
@@ -74,6 +82,24 @@ import {
  * @see docs/mixed-engine.md
  * @see docs/interface.md
  */
+
+// Returning to the same preset starts a new control session.
+function samePlayingRig(
+  before: RigAudioState | null,
+  after: RigAudioState | null,
+) {
+  return !!(
+    before?.phase === 'running' &&
+    after?.phase === 'running' &&
+    before.session === after.session &&
+    before.control &&
+    after.control &&
+    before.control.session === after.control.session &&
+    before.control.source_revision === before.configured?.revision &&
+    before.control.source_revision === after.control.source_revision &&
+    after.control.source_revision === after.configured?.revision
+  );
+}
 
 /** An edit that names the rig state it expects, pointed at the state now. */
 function rebase(action: RigAudioAction, state: RigAudioState): RigAudioAction {
@@ -96,11 +122,13 @@ function rebase(action: RigAudioAction, state: RigAudioState): RigAudioAction {
 }
 
 export function useMixedRigSession({
+  focus = false,
   connected,
   onPlaying,
   onPresent,
   otherPlaying,
 }: {
+  focus?: boolean;
   connected: boolean;
   onPlaying: (name: string | null) => void;
   onPresent: (present: boolean) => void;
@@ -163,7 +191,11 @@ export function useMixedRigSession({
   const [actionsOpen, setActionsOpen] = useState(false);
   const [routingSplit, setRoutingSplit] = useState<string | null>(null);
   const narrow = useNarrow();
-  const [switching, setSwitching] = useState(false);
+  const [requestedPreset, setRequestedPreset] = useState<PresetChoice | null>(
+    null,
+  );
+  const switching = requestedPreset !== null;
+  const requesting = useRef(false);
   const [discardOpening, setDiscardOpening] = useState<RigAudioState | null>(
     null,
   );
@@ -240,41 +272,61 @@ export function useMixedRigSession({
   const generation = useRef(0);
   const queue = useRef<EditQueue<RigAudioState> | null>(null);
   const latest = useRef(0);
-  const accept = useCallback((next: RigAudioState) => {
-    if (!alive.current) return;
-    const previous = current.current;
-    if (
-      previous?.session === next.session &&
-      (previous.revision > next.revision ||
-        (previous.revision === next.revision &&
-          previous.control &&
-          next.control &&
-          previous.control.session === next.control.session &&
-          previous.control.revision > next.control.revision))
-    )
-      return;
-    current.current = next;
-    setState(next);
-  }, []);
+  const [timing] = useState(() => new RigSwitchTiming());
+  const [native, setNative] = useState<NativeHistory | null>(null);
+  const accept = useCallback(
+    (next: RigAudioState, action?: RigAudioAction, direction?: -1 | 1) => {
+      if (!alive.current) return;
+      const previous = current.current;
+      if (
+        previous?.session === next.session &&
+        (previous.revision > next.revision ||
+          (previous.revision === next.revision &&
+            previous.control &&
+            next.control &&
+            previous.control.session === next.control.session &&
+            previous.control.revision > next.control.revision))
+      )
+        return;
+      // Discard any older poll still in flight, even across audio sessions.
+      generation.current++;
+      timing.accept(previous, next);
+      current.current = next;
+      setNative((previous) =>
+        observeNative(
+          previous,
+          next,
+          action?.kind === 'authoring'
+            ? { command: action.command, direction }
+            : undefined,
+        ),
+      );
+      setState(next);
+    },
+    [timing],
+  );
   useEffect(() => {
     alive.current = true;
+    let active = true;
     let timer: ReturnType<typeof setTimeout>;
     const tick = async () => {
       const requested = generation.current;
+      const canApply = () =>
+        active &&
+        !sending.current &&
+        !requesting.current &&
+        requested === generation.current;
       try {
+        if (!canApply()) return;
         const next = await rigAudioState();
-        if (
-          alive.current &&
-          !sending.current &&
-          requested === generation.current
-        ) {
+        if (canApply()) {
           accept(next);
           setReadError('');
         }
       } catch (cause) {
-        if (alive.current) setReadError(friendlyError(cause, 'read the rig'));
+        if (canApply()) setReadError(friendlyError(cause, 'read the rig'));
       } finally {
-        if (alive.current)
+        if (active)
           timer = setTimeout(
             () => void tick(),
             current.current?.control?.authoring?.some(
@@ -291,52 +343,84 @@ export function useMixedRigSession({
     };
     void tick();
     return () => {
+      active = false;
       alive.current = false;
       clearTimeout(timer);
       void queue.current?.finish(latest.current).catch(() => {});
     };
   }, [accept]);
   const revision = state?.configured?.revision;
+  const awaitingControl =
+    state?.phase === 'running' &&
+    (!state.control || state.control.source_revision !== revision);
+  const [documentFailure, setDocumentFailure] = useState<{
+    revision: string;
+    message: string;
+  } | null>(null);
+  const [documentAttempt, setDocumentAttempt] = useState(0);
+  function retryDocument() {
+    setDocumentFailure(null);
+    setDocumentAttempt((attempt) => attempt + 1);
+  }
   /** Preset documents by revision, fetched ahead of a switch so the new rig
    * draws at once instead of emptying while its document loads. A revision
    * is immutable, so a cached document never goes stale. */
   const documents = useRef(new Map<string, Promise<RigDocument>>());
-  const [loaded, setLoaded] = useState<ReadonlyMap<string, RigDocument>>(
-    () => new Map(),
+  // Warming the prepared bank must not redraw the playing rig. The active
+  // revision's effect below publishes its own document when it resolves.
+  const loaded = useRef(new Map<string, RigDocument>());
+  const loadDocument = useCallback(
+    (id: string) => {
+      let pending = documents.current.get(id);
+      if (!pending) {
+        pending = rigDocument(id).then((result) => {
+          if (result.revision !== id)
+            throw new Error(
+              'The device returned a different preset. Try again.',
+            );
+          return result;
+        });
+        documents.current.set(id, pending);
+        pending.then(
+          (d) => {
+            if (alive.current) {
+              timing.document(id, true);
+              loaded.current.set(id, d);
+            }
+          },
+          // A failed read is not kept, so the next look tries again.
+          () => {
+            if (alive.current) timing.document(id, false);
+            documents.current.delete(id);
+          },
+        );
+      }
+      return pending;
+    },
+    [timing],
   );
-  const loadDocument = useCallback((id: string) => {
-    let pending = documents.current.get(id);
-    if (!pending) {
-      pending = rigDocument(id);
-      documents.current.set(id, pending);
-      pending.then(
-        (d) => {
-          if (alive.current)
-            setLoaded((m) => (m.has(id) ? m : new Map(m).set(id, d)));
-        },
-        // A failed read is not kept, so the next look tries again.
-        () => documents.current.delete(id),
-      );
-    }
-    return pending;
-  }, []);
   useEffect(() => {
     let active = true;
     if (revision)
       void loadDocument(revision)
         .then((d) => {
           if (active) {
+            setDocumentFailure(null);
             setDocument(d);
             setName(d.manifest.name);
           }
         })
         .catch((e: unknown) => {
-          if (active) setError(friendlyError(e, 'update the rig'));
+          if (active)
+            setDocumentFailure({
+              revision,
+              message: friendlyError(e, 'load the signal path'),
+            });
         });
     return () => {
       active = false;
     };
-  }, [revision, loadDocument]);
+  }, [revision, loadDocument, documentAttempt]);
   // Prepared presets (set lists, MIDI program changes) load in the background.
   const preparedKey = (state?.control?.prepared ?? [])
     .map((p) => p.revision)
@@ -345,10 +429,18 @@ export function useMixedRigSession({
     for (const id of preparedKey.split(' '))
       if (id) void loadDocument(id).catch(() => {});
   }, [preparedKey, loadDocument]);
-  const matching =
-    document?.revision === revision
+  const matching = awaitingControl
+    ? null
+    : document?.revision === revision
       ? document
-      : ((revision ? loaded.get(revision) : undefined) ?? null);
+      : ((revision ? loaded.current.get(revision) : undefined) ?? null);
+  const documentError =
+    !matching &&
+    !awaitingControl &&
+    documentFailure &&
+    documentFailure.revision === revision
+      ? documentFailure.message
+      : '';
   const sourceOrigin = (() => {
     const value = matching?.manifest.extensions['urn:oxidal:authoring']?.origin;
     return value === 'tone3000' || value === 'oxidal_example' ? value : 'mine';
@@ -540,11 +632,13 @@ export function useMixedRigSession({
       state?.phase === 'running' ? (matching?.manifest.name ?? 'Rig') : null,
     );
   }, [state?.phase, matching, onPlaying]);
+  const checked = !!state || !!readError;
   useEffect(() => {
+    if (!checked) return;
     onPresent(
       !!state?.configured && state.phase !== 'unavailable' && !otherPlaying,
     );
-  }, [state?.configured, state?.phase, otherPlaying, onPresent]);
+  }, [checked, state?.configured, state?.phase, otherPlaying, onPresent]);
   async function exportWorkingRig(opening: RigAudioState, name: string) {
     let cursor = await rigAudioCommand(opening, {
       kind: 'save',
@@ -614,9 +708,26 @@ export function useMixedRigSession({
     action: RigAudioAction,
     promote = true,
     opening?: RigAudioState,
+    direction?: -1 | 1,
   ) {
-    if (!current.current || sending.current) return;
-    const control = current.current.control;
+    const before = current.current;
+    if (!before || sending.current || requesting.current) return;
+    if (
+      action.kind !== 'stop' &&
+      action.kind !== 'restart' &&
+      (!connected ||
+        readError ||
+        !matching ||
+        !samePlayingRig(state, before) ||
+        ('command' in action &&
+          'session' in action.command &&
+          action.command.session !== before.control?.session) ||
+        (opening && !samePlayingRig(opening, before)))
+    )
+      return;
+    if (action.kind === 'switch')
+      timing.start(before, action.command.revision, 'prepared');
+    const control = before.control;
     if (action.kind === 'branch' && control?.scene)
       setSceneDraft({ session: control.session, scene: control.scene });
     generation.current++;
@@ -635,10 +746,10 @@ export function useMixedRigSession({
       if (
         action.kind === 'control' &&
         target?.kind === 'native' &&
-        current.current.control?.authoring?.some((r) => r.node === target.node)
+        before.control?.authoring?.some((r) => r.node === target.node)
       ) {
         const token = crypto.randomUUID();
-        let cursor = current.current;
+        let cursor = before;
         cursor = await rigAudioCommand(cursor, {
           kind: 'authoring',
           command: {
@@ -677,22 +788,21 @@ export function useMixedRigSession({
         accept(next);
       } else {
         try {
-          next = await rigAudioCommand(opening ?? current.current, action);
+          next = await rigAudioCommand(opening ?? before, action);
         } catch (first) {
-          // A restart, a measuring pass or another screen moved the rig's
-          // session or revision on. While the same preset is still playing the
-          // edit means the same thing, so send it again against the rig as it
-          // is now; the device still checks the blocks it names. An edit is
-          // never applied to a different preset.
+          // Refresh a moved revision only within the original session and scene.
           if (opening || !/state_conflict/.test(errorDetails(first)))
             throw first;
-          const before = current.current.configured?.revision;
           const fresh = await rigAudioState();
           accept(fresh);
-          if (!before || fresh.configured?.revision !== before) throw first;
+          if (
+            !samePlayingRig(before, fresh) ||
+            before.control?.scene !== fresh.control?.scene
+          )
+            throw first;
           next = await rigAudioCommand(fresh, rebase(action, fresh));
         }
-        accept(next);
+        accept(next, action, direction);
       }
       if (
         promote &&
@@ -707,11 +817,12 @@ export function useMixedRigSession({
         await promoteMixedEdit(next);
       return true;
     } catch (cause) {
+      if (action.kind === 'switch') timing.failed('request-failed');
       setError(friendlyError(cause, 'update the rig'));
       try {
         accept(await rigAudioState());
       } catch {
-        /* retain confirmed state */
+        if (action.kind === 'switch') timing.failed('readback-failed');
       }
       return false;
     } finally {
@@ -952,6 +1063,19 @@ export function useMixedRigSession({
     const { changed } = view!;
     const opening = current.current;
     if (
+      requesting.current ||
+      sending.current ||
+      !connected ||
+      readError ||
+      editing ||
+      busy ||
+      edit ||
+      picker ||
+      eqBusy ||
+      awaitingControl
+    )
+      return;
+    if (
       choice.kind === 'scenes' &&
       choice.revision === opening?.configured?.revision &&
       opening.phase === 'running'
@@ -983,24 +1107,49 @@ export function useMixedRigSession({
       return;
     }
     setDiscarding(null);
-    setSwitching(true);
+    requesting.current = true;
+    generation.current++;
+    setRequestedPreset(choice);
     setError('');
     // Fetch the new rig's document while the device switches, so it is ready
     // the moment the new revision is reported.
-    if (choice.kind === 'scenes')
-      void loadDocument(choice.revision).catch(() => {});
+    if (choice.kind === 'scenes' && opening && !working)
+      timing.start(opening, choice.revision, 'picker');
     try {
-      if (working && !(await resolveMixedCopy(false))) return;
-      await playChoice(
+      if (working) {
+        if (!(await resolveMixedCopy(false))) return;
+        if (choice.kind === 'scenes' && current.current)
+          timing.start(current.current, choice.revision, 'picker');
+      }
+      // Start the device request before competing for a connection or
+      // parsing the graph. A failed drawing never blocks the audio request.
+      const playback = playChoice(
         choice,
         reviewColdStart ? () => setDiscarding(choice) : undefined,
       );
-      // Show the new rig now rather than at the next status poll.
-      if (alive.current) await rigAudioState().then(accept, () => {});
+      if (choice.kind === 'scenes')
+        void loadDocument(choice.revision).catch(() => {});
+      await playback;
     } catch (cause) {
-      if (alive.current) setError(friendlyError(cause, 'update the rig'));
+      if (choice.kind === 'scenes') timing.failed('request-failed');
+      if (alive.current) setError(friendlyError(cause, 'change the preset'));
     } finally {
-      if (alive.current) setSwitching(false);
+      // A lost reply can follow a successful switch. Read back once, without
+      // repeating the command or enabling the previous preset's controls.
+      try {
+        if (alive.current) {
+          const next = await rigAudioState();
+          accept(next);
+          if (alive.current) setReadError('');
+        }
+      } catch (cause) {
+        if (choice.kind === 'scenes') timing.failed('readback-failed');
+        if (alive.current)
+          setReadError(friendlyError(cause, 'confirm the playing preset'));
+      } finally {
+        requesting.current = false;
+        if (alive.current) setRequestedPreset(null);
+      }
     }
   }
   const [editing, setEditing] = useState(false);
@@ -1044,10 +1193,12 @@ export function useMixedRigSession({
     }: { discoverPlugins?: boolean; keepLiveSound?: boolean } = {},
   ) {
     const run = async () => {
-      const opened = document?.revision === revision ? document : null;
+      const opened = matching;
       const opening = current.current;
       if (
         !opened ||
+        requesting.current ||
+        !samePlayingRig(state, opening) ||
         !opening ||
         opening.configured?.revision !== opened.revision ||
         editing ||
@@ -1190,10 +1341,30 @@ export function useMixedRigSession({
       : nativeRows?.length === 1
         ? nativeRows[0]
         : undefined;
-  const nativeHistory =
-    state?.phase === 'running' && !selectedNativeHistory?.status.gesture
-      ? selectedNativeHistory
-      : undefined;
+  function historyCommand(step: -1 | 1) {
+    if (state?.phase !== 'running' || !state.control) return;
+    if (focus)
+      return nativeStep(
+        native,
+        state.control,
+        step,
+        selectedNativeHistory?.node,
+      );
+    if (
+      !selectedNativeHistory ||
+      selectedNativeHistory.status.gesture ||
+      !(step < 0
+        ? selectedNativeHistory.status.can_undo
+        : selectedNativeHistory.status.can_redo)
+    )
+      return;
+    return {
+      session: state.control.session,
+      expected_revision: state.control.revision,
+      node: selectedNativeHistory.node,
+      action: { kind: step < 0 ? ('undo' as const) : ('redo' as const) },
+    };
+  }
   /**
    * Undo (-1) or Redo (1): republishes the earlier or later revision with the
    * playing one as its source, so it takes the playing one's place in the
@@ -1203,24 +1374,23 @@ export function useMixedRigSession({
    */
   function stepHistory(step: -1 | 1, confirmed = false) {
     const target = step < 0 ? undoTarget : redoTarget;
-    const control = state?.control;
+    const edit = historyCommand(step);
+    if (!confirmed && edit && state)
+      return command(
+        { kind: 'authoring', command: edit },
+        true,
+        focus ? state : undefined,
+        step,
+      );
+    const opened = matching;
     if (
-      !confirmed &&
-      control &&
-      nativeHistory &&
-      (step < 0 ? nativeHistory.status.can_undo : nativeHistory.status.can_redo)
+      !target ||
+      !opened ||
+      editing ||
+      requesting.current ||
+      !samePlayingRig(state, current.current)
     )
-      return command({
-        kind: 'authoring',
-        command: {
-          session: control.session,
-          expected_revision: control.revision,
-          node: nativeHistory.node,
-          action: { kind: step < 0 ? 'undo' : 'redo' },
-        },
-      });
-    const opened = document?.revision === revision ? document : null;
-    if (!target || !opened || editing) return;
+      return;
     setStepping(null);
     if (!confirmed && view?.changed) {
       setStepping(step);
@@ -1349,7 +1519,15 @@ export function useMixedRigSession({
     });
   }
   function open(control: RigControl) {
-    if (!current.current?.control || queue.current || sending.current) return;
+    if (
+      !current.current?.control ||
+      queue.current ||
+      sending.current ||
+      requesting.current ||
+      !matching ||
+      !samePlayingRig(state, current.current)
+    )
+      return;
     let cursor = current.current;
     const opening = control.value;
     latest.current = opening;
@@ -1380,6 +1558,11 @@ export function useMixedRigSession({
             },
           },
         }).then((next) => {
+          if (
+            !samePlayingRig(cursor, current.current) ||
+            !samePlayingRig(cursor, next)
+          )
+            throw new Error('Sounding controls changed');
           cursor = next;
           accept(next);
         })
@@ -1392,6 +1575,13 @@ export function useMixedRigSession({
       token,
       ready,
       async (e) => {
+        if (
+          !cursor.control ||
+          requesting.current ||
+          !samePlayingRig(cursor, current.current) ||
+          cursor.control.scene !== current.current?.control?.scene
+        )
+          throw new Error('Sounding controls changed');
         const value = e.phase === 'cancel' ? opening : e.value;
         if (
           (!native || e.phase === 'preview') &&
@@ -1399,7 +1589,6 @@ export function useMixedRigSession({
             ?.value === value
         )
           return cursor;
-        if (!cursor.control) throw new Error('Sounding controls changed');
         generation.current++;
         sending.current = true;
         try {
@@ -1441,7 +1630,8 @@ export function useMixedRigSession({
       if (cancel) await pending.cancel();
       else {
         await pending.finish(latest.current);
-        if (current.current) await promoteMixedEdit(current.current);
+        if (current.current && samePlayingRig(state, current.current))
+          await promoteMixedEdit(current.current);
       }
     } catch (e) {
       if (alive.current) setError(friendlyError(e, 'update the rig'));
@@ -1453,13 +1643,13 @@ export function useMixedRigSession({
       }
     }
   }
-  const model =
+  const modelInput =
     !state ||
     state.phase === 'unavailable' ||
     !state.configured ||
     (otherPlaying && state.phase !== 'running')
       ? null
-      : mixedRigViewModel({
+      : {
           state,
           connected,
           matching,
@@ -1477,15 +1667,44 @@ export function useMixedRigSession({
           narrow,
           switching,
           applying: editing || applying,
-        });
-  // The block sheet's Close clears the selection (phones: a bottom sheet).
-  const view = model && {
-    ...model,
-    selectedSheet: model.selectedSheet && {
-      ...model.selectedSheet,
-      onClose: clearSelection,
-    },
-  };
+        };
+  function withSelection(model: ReturnType<typeof mixedRigViewModel>) {
+    return {
+      ...model,
+      selectedSheet: model.selectedSheet && {
+        ...model.selectedSheet,
+        onClose: clearSelection,
+      },
+    };
+  }
+  const view = modelInput && withSelection(mixedRigViewModel(modelInput));
+  const graphReady = !!view?.canvasRoute && !view.performSwitching;
+  const graphSession = state?.control?.session;
+  useEffect(() => {
+    if (graphReady && graphSession && revision && connected && !readError)
+      timing.committed(revision, graphSession);
+  }, [timing, graphReady, graphSession, revision, connected, readError]);
+  function viewForBlock(node: string, block: string) {
+    if (!revision || !modelInput || !matching) return null;
+    const model = mixedRigViewModel({
+      ...modelInput,
+      selection: { revision, node },
+      nativeSelection: block ? { node, target: block } : null,
+    });
+    if (model.selected?.id !== node) return null;
+    if (
+      block &&
+      (model.selected.kind !== 'tone3000' ||
+        (model.eqBlock?.block_id !== block &&
+          !model
+            .nativeTiles(model.selected)
+            .some(
+              (tile) => !tile.empty && tile.id === laneBlockId(node, block),
+            )))
+    )
+      return null;
+    return withSelection(model);
+  }
   // A move, an added block or any other chain edit saves a revised preset
   // and plays it. While the device swaps them it can briefly report no
   // preset; the Rig keeps showing the chain it had, so nothing is redrawn
@@ -1704,6 +1923,11 @@ export function useMixedRigSession({
   }
   return {
     view: shownView,
+    viewForBlock,
+    awaitingControl,
+    requestedPreset,
+    documentError,
+    retryDocument,
     sourceOrigin,
     connected,
     revision,
@@ -1789,8 +2013,9 @@ export function useMixedRigSession({
     setPerforming,
     unsaved,
     setUnsaved,
-    canUndo: !!undoTarget || !!nativeHistory?.status.can_undo,
-    canRedo: !!redoTarget || !!nativeHistory?.status.can_redo,
+    changedNative: focus ? changedNativeBlocks(native) : undefined,
+    canUndo: !!undoTarget || !!historyCommand(-1),
+    canRedo: !!redoTarget || !!historyCommand(1),
     stepHistory,
     stepping,
     setStepping,
