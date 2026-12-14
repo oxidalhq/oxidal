@@ -145,7 +145,12 @@ export function RigWorkspace({
         collapsed={collapsed}
         onCollapsedChange={setCollapsed}
         chain={
-          <RigFileDrop enabled={!!active} measure={measure} rig={rig} vm={vm}>
+          <RigFileDrop
+            enabled={!!active && !f.pending}
+            measure={measure}
+            rig={rig}
+            vm={vm}
+          >
             <RigChainSurface
               changedBlocks={active ? changes.changedBlocks : undefined}
               focus={active ? f : undefined}

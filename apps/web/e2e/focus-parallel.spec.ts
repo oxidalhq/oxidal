@@ -240,8 +240,13 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
     expect(new Set(columns).size).toBe(1);
     await page.keyboard.press('Escape');
     await button('Tree').click();
-    await expect(button('Input levels')).toBeVisible();
-    await expect(button('Output levels')).toBeVisible();
+    await button('Fit rig').click();
+    for (const name of ['Input levels', 'Output levels']) {
+      const port = button(name);
+      await expect(port).toBeVisible();
+      // A fully rendered endpoint can still sit behind a floating toolbar.
+      await port.click({ trial: true });
+    }
     await button('Map').click();
     await button('Fit rig').click();
     for (const side of ['Input', 'Output']) {

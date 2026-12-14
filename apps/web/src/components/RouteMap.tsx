@@ -12,6 +12,7 @@ import { ChainCanvas } from '@oxidal/design-system/widgets/chain-canvas';
 import { SilentBranchesToggle } from '@oxidal/design-system/widgets/silent-branches-toggle';
 import { UnsavedBlock } from '@oxidal/design-system/widgets/unsaved-block';
 
+import { focusFrame } from '../features/rig/focusFrame';
 import { edgeKey, routeGraph } from '../features/rig/routeGraph';
 import type { FocusMap } from '../features/rig/useFocusView';
 import type { RouteTreeProps } from './RouteTree';
@@ -76,13 +77,7 @@ export function RouteMap(
           drag,
         )
       : null;
-  const docked = f && !f.phone && f.position === 'right';
-  const editorBottom =
-    docked || typeof f?.position === 'object'
-      ? 68
-      : f?.phone
-        ? window.innerHeight * 0.5 + 36
-        : window.innerHeight * 0.48 + 44;
+  const { insetTop, frame } = focusFrame(f);
   const canAdd =
     !props.disabled && !!(props.onGap || props.onAdd || props.onAddBefore);
   const canMove = !props.disabled && !!props.onMove;
@@ -115,15 +110,13 @@ export function RouteMap(
           flowing={props.flowing}
           graph={focus?.graph ?? graph}
           freePan={!!f}
-          insetTop={f ? (f.phone ? 158 : 128) : undefined}
+          insetTop={insetTop}
           frame={
-            f
+            frame && f
               ? {
-                  right: docked && f.tab ? 388 : 0,
+                  ...frame,
                   fitRows: f.phone,
                   zoom: !f.phone && graph.nodes.length <= 4 ? 1 : undefined,
-                  editorBottom,
-                  bottom: f.tab ? editorBottom : 68,
                 }
               : undefined
           }

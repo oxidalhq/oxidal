@@ -18,6 +18,7 @@ import { useEpaper } from '../../components/RouteTree.display';
 import { type IdStep, routeSpot } from '../../rigChain';
 import { pathMix, type RouteAt } from '../../rigRoute';
 import { useChainView } from './chainView';
+import { focusFrame } from './focusFrame';
 import { focusSlotAtEnd } from './focusSlotAtEnd';
 import { laneBlockId, rigLocked } from './mixedRigViewModel';
 import { RigChainSurfaceChooser } from './RigChainSurfaceChooser';
@@ -197,9 +198,8 @@ export function RigChainSurface({
   };
   const drawnRoute = stereo.size ? expand(canvasRoute) : canvasRoute;
   const inStereo = (at: RouteAt) => !!at.split?.endsWith(STEREO);
-  // In the work area the tree pans and zooms like the map (not on a phone,
-  // where it runs down the page, nor on E-paper, which edits a list).
-  const drawn = map || (!!control && !epaper && !vertical);
+  // Only Classic phones and the E-paper list need a scrolling tree.
+  const drawn = map || (!!control && !epaper && (!!focus || !vertical));
   const audible = new Set(
     vm.stageLanes.flatMap((lane) =>
       lane.blocks.filter((b) => b.on).map((b) => b.id),
@@ -420,6 +420,7 @@ export function ChainDrawing({
       control={control}
       selected={props.selected}
       insetSide={insetSide}
+      {...focusFrame(focus)}
       freePan={!!focus}
       still={vertical}
       className={vertical ? 'px-page pt-2 pb-3' : undefined}
