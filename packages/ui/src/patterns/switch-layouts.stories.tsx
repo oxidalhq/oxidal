@@ -10,7 +10,8 @@ import { LAYOUT_LISTS } from './switch-layouts.data';
  * tempo note values and freeze on any switch.
  */
 const meta: Meta = {
-  title: 'Patterns/Switch layouts',
+  id: 'patterns-switch-layouts',
+  title: 'Classic/Stage/Switch layouts',
   parameters: { layout: 'padded' },
 };
 export default meta;

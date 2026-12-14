@@ -6,7 +6,8 @@ import { ChangeScope, type ChangeScopeValue } from './change-scope';
 
 /** Where a change goes: the whole preset, or the scene playing now. */
 const meta: Meta = {
-  title: 'Widgets/Change scope',
+  id: 'widgets-change-scope',
+  title: 'Shared/Widgets/Change scope',
   parameters: { layout: 'padded' },
 };
 export default meta;

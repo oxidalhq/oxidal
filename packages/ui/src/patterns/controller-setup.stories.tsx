@@ -8,7 +8,8 @@ import {
 
 /** Settings › MIDI: set up a foot controller step by step. */
 const meta: Meta = {
-  title: 'Patterns/Controller setup',
+  id: 'patterns-controller-setup',
+  title: 'Classic/Stage/Controller setup',
   parameters: { layout: 'padded' },
 };
 export default meta;

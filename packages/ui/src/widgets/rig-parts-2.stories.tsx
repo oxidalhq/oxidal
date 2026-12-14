@@ -20,7 +20,8 @@ import {
  * settings. Each is checked to keep its size while its state changes.
  */
 const meta: Meta = {
-  title: 'Widgets/Rig parts 2',
+  id: 'widgets-rig-parts-2',
+  title: 'Shared/Widgets/Rig parts 2',
   parameters: { layout: 'padded' },
 };
 export default meta;

@@ -5,7 +5,10 @@ import { expect, userEvent, within } from 'storybook/test';
 import { BlockOutputLevels, IrStereo } from './ir-facts';
 import { NativeBandGraph } from './native-band-graph';
 
-const meta: Meta = { title: 'Widgets/Native block EQ and IR' };
+const meta: Meta = {
+  id: 'widgets-native-block-eq-and-ir',
+  title: 'Shared/Widgets/Native block EQ and IR',
+};
 export default meta;
 function Editor() {
   const [bands, setBands] = useState(

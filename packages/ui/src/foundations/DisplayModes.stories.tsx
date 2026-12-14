@@ -8,7 +8,8 @@ import { Caption, Eyebrow, Title } from '../components/ui/text';
  * story pins each mode with `data-display` on a wrapper.
  */
 const meta: Meta = {
-  title: 'Foundations/Display modes',
+  id: 'foundations-display-modes',
+  title: 'Shared/Foundations/Display modes',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

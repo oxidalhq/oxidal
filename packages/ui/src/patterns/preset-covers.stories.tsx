@@ -10,7 +10,8 @@ import {
 } from './preset-covers';
 
 const meta: Meta = {
-  title: 'Patterns/Preset covers',
+  id: 'patterns-preset-covers',
+  title: 'Classic/Tones/Preset covers',
   parameters: { layout: 'padded' },
 };
 export default meta;

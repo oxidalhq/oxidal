@@ -15,7 +15,8 @@ import { ScenePads } from './scene-pad';
  * a scene or a label never moves anything around it.
  */
 const meta: Meta = {
-  title: 'Widgets/Rig parts',
+  id: 'widgets-rig-parts',
+  title: 'Shared/Widgets/Rig parts',
   parameters: { layout: 'padded' },
 };
 export default meta;

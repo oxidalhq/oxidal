@@ -23,7 +23,8 @@ import {
  * the device reports today.
  */
 const meta: Meta = {
-  title: 'Patterns/LV2 plugin panel',
+  id: 'patterns-lv2-plugin-panel',
+  title: 'Classic/Rig/LV2 plugin panel',
   parameters: { layout: 'padded' },
 };
 export default meta;

@@ -19,7 +19,8 @@ import { SERIAL_ROUTE } from './rig.fixtures';
  * playing, and delete it with its set lists named first.
  */
 const meta: Meta = {
-  title: 'Patterns/Presets',
+  id: 'patterns-presets',
+  title: 'Classic/Tones/Presets',
   parameters: { layout: 'padded' },
 };
 export default meta;

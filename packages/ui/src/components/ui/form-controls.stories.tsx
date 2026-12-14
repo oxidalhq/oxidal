@@ -21,7 +21,8 @@ import { Caption, Label } from './text';
  * a touch target high.
  */
 const meta: Meta = {
-  title: 'Components/Switch, checkbox, select',
+  id: 'components-switch-checkbox-select',
+  title: 'Shared/Components/Switch, checkbox, select',
   parameters: { layout: 'padded' },
 };
 export default meta;

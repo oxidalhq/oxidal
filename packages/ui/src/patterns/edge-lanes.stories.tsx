@@ -14,7 +14,8 @@ import { type EdgeFigure, EdgeLanes } from './edge-lanes';
  * lights up in oxide. The figures step aside when the lanes are too narrow.
  */
 const meta: Meta = {
-  title: 'Patterns/Edge lanes',
+  id: 'patterns-edge-lanes',
+  title: 'Classic/Workspace/Edge lanes',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

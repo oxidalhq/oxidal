@@ -11,7 +11,8 @@ import {
 import { VisualControl } from './visual-control';
 
 const meta: Meta = {
-  title: 'Widgets/Control graph',
+  id: 'widgets-control-graph',
+  title: 'Shared/Widgets/Control graph',
   parameters: {
     layout: 'fullscreen',
     docs: {

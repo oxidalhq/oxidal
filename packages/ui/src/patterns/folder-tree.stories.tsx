@@ -12,7 +12,8 @@ import {
 } from './folder-tree';
 
 const meta: Meta = {
-  title: 'Patterns/Folder tree',
+  id: 'patterns-folder-tree',
+  title: 'Classic/Tones/Folder tree',
   parameters: { layout: 'padded' },
 };
 export default meta;

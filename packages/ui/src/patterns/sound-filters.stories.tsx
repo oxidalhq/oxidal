@@ -15,7 +15,8 @@ import {
  * list of what is narrowing the list. Not used by the app until approved.
  */
 const meta: Meta = {
-  title: 'Patterns/Oxidal sounds/Filters (draft)',
+  id: 'patterns-oxidal-sounds-filters-draft',
+  title: 'Classic/Tones/Sound filters (draft)',
   parameters: { layout: 'padded' },
 };
 export default meta;

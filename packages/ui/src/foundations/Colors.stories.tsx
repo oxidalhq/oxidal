@@ -8,7 +8,8 @@ import { Caption } from '../components/ui/text';
  * surface. Utilities use the `--color-*` names (bg-card, text-danger-ink).
  */
 const meta: Meta = {
-  title: 'Foundations/Colours',
+  id: 'foundations-colours',
+  title: 'Shared/Foundations/Colours',
   parameters: { layout: 'padded' },
 };
 export default meta;

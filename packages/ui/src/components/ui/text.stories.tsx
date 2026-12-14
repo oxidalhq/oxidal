@@ -3,7 +3,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Caption, Eyebrow, Label, Readout, Title } from './text';
 
 const meta: Meta = {
-  title: 'Components/Text styles',
+  id: 'components-text-styles',
+  title: 'Shared/Components/Text styles',
   parameters: { layout: 'padded' },
 };
 export default meta;

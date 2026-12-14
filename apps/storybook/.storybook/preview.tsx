@@ -28,6 +28,45 @@ const preview: Preview = {
   },
   initialGlobals: { display: 'default' },
   parameters: {
+    options: {
+      storySort: {
+        order: [
+          'Focus',
+          [
+            'Experience',
+            'Workspace',
+            'Rig',
+            'Tones',
+            'Rehearsal',
+            'Stage',
+            'Device',
+          ],
+          'Classic',
+          [
+            'Screens',
+            'Workspace',
+            'Rig',
+            'Tones',
+            'Rehearsal',
+            'Stage',
+            'Device',
+            'App examples',
+            'Layouts',
+          ],
+          'Shared',
+          ['Foundations', 'Components', 'Widgets'],
+          'Guide',
+          [
+            'Principles',
+            'Components',
+            'Container ladder',
+            'Display modes',
+            'Screens',
+          ],
+          'Archive',
+        ],
+      },
+    },
     layout: 'padded',
     a11y: { test: 'error' },
     viewport: {

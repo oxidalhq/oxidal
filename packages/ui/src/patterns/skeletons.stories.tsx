@@ -18,7 +18,8 @@ import {
  * spinners: older and non-technical players read words, not animation.
  */
 const meta: Meta = {
-  title: 'Patterns/Loading screens and credits',
+  id: 'patterns-loading-screens-and-credits',
+  title: 'Classic/Workspace/Loading screens and credits',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

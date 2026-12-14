@@ -10,7 +10,8 @@ import {
 } from './stomp-group';
 
 export default {
-  title: 'Rig/Stomp assignments',
+  id: 'rig-stomp-assignments',
+  title: 'Shared/Widgets/Stomp assignments',
   parameters: { layout: 'padded' },
 } satisfies Meta;
 const blocks = [

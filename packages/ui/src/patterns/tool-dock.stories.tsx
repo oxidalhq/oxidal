@@ -10,7 +10,8 @@ import { ToolDockDemo } from './tool-dock.demo';
  * pin it left or right, and it stays while you work.
  */
 const meta: Meta = {
-  title: 'Patterns/Tool dock',
+  id: 'patterns-tool-dock',
+  title: 'Classic/Workspace/Tool dock',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

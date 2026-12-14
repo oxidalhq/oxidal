@@ -7,7 +7,8 @@ import { DeleteFilesDialog, type FilesReview } from './delete-files-dialog';
  * device checks every file at once; files something still uses are kept.
  */
 const meta: Meta<typeof DeleteFilesDialog> = {
-  title: 'Patterns/Delete files dialog',
+  id: 'patterns-delete-files-dialog',
+  title: 'Classic/Tones/Delete files dialog',
   component: DeleteFilesDialog,
   args: {
     folder: 'Cabinet IRs/Studio 4x12',

@@ -16,7 +16,8 @@ import { SOURCES } from './block-source.data';
  * the card goes in the block's full editor and Library's About.
  */
 const meta: Meta = {
-  title: 'Widgets/Block source',
+  id: 'widgets-block-source',
+  title: 'Shared/Widgets/Block source',
   parameters: { layout: 'padded' },
 };
 export default meta;

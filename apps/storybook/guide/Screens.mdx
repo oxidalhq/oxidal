@@ -2,50 +2,61 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 <Meta title="Guide/Screens" />
 
-# Screens: coverage
+# Find a workflow
 
-Every screen of the product rebuilt on the system, with the story that
-shows it and the product files it replaces. Open each on the iPhone 16 and
-BOOX viewports and in the four display modes.
+Start with **Focus › Experience › Workflows**. Pick a player task to see the
+proposed interaction, the Classic examples and the shared controls behind them.
+Interactive studies use sample data. A proposal still needs a working example.
 
-| Product screen             | Story                                                           | Patterns used                                       | Replaces (`apps/web/src`)                                                    |
-| -------------------------- | --------------------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Rig (playing)              | Screens › Rig, Stage, Library › Rig · playing                   | AppShell, RigSurface, Chain, BlockEditor            | `LiveRig`, `MixedRig`, `ChainView`, `RigSheet`, `RigComposer`, `RouteTree`   |
-| Rig (audio unavailable)    | Screens › … › Rig · audio unavailable                           | Card                                                | the inline card in `LiveRig`                                                 |
-| Perform (stage)            | Screens › … › Stage (Perform)                                   | PresetStepper, ScenePads, Meter, Transport          | `PerformView`, `PresetSteps`, `EdgeMeter`, `PerformPlayerRow`                |
-| Library · Mine             | Screens › … › Library · Mine                                    | Workspace, LibraryList, DropdownMenu, Confirm       | `Library`, `LibraryManagement`, `LibraryRow`, `MediaRow`                     |
-| Library · Oxidal sounds    | Screens › … › Library · Oxidal sounds                           | LibraryList with filters                            | `Library` (oxidal), `factoryRecipes`                                         |
-| Library · TONE3000         | Screens › … › Library · TONE3000                                | LibraryList, PoweredByTone3000                      | `ModelLibrary`, `LibraryModelAudition`, `Tone3000Account`                    |
-| Library · Set list         | Screens › … › Library · Set list                                | LibraryList                                         | `Library` (setlist), `SetListMenu`, `useSetListDrag`                         |
-| Library · Tones and IRs    | Screens › … › Library · Tones and IRs                           | LibraryList with filters, Led                       | `ModelLibrary`, `ModelPicker`, `ToneDetails`                                 |
-| Library · Backing tracks   | Screens › … › Library · Backing tracks                          | LibraryList with play                               | `BackingTracks`, `UploadQueue`, `TrackDialogs`                               |
-| Library · Stems            | Screens › … › Library · Stems                                   | LibraryList                                         | `StemSongs`, `StemImportForm`                                                |
-| Library · DI and reamps    | Screens › … › Library · DI and reamps                           | LibraryList                                         | `DiReamps`                                                                   |
-| Guitars                    | Screens › Guitars, Levels, Settings › Guitars                   | Card, List, Meter, NumberField, StepProgress        | `GuitarSettings`, `SoundCheck`, `LevelMatch`, `EvenOut`                      |
-| Levels (Monitoring)        | Screens › … › Levels                                            | StereoMeter, Card, SegmentedControl                 | `Monitoring`, `MonitoringHistory`, `chart.tsx`                               |
-| Settings · Audio           | Screens › … › Settings · Audio                                  | SettingsPage, SettingRow, Segmented, Select, Switch | `AudioSettings`, `AudioReconfigure`, `BufferFinder`, `BootPlayback`          |
-| Settings · Network         | Screens › … › Settings · Network                                | SettingsPage                                        | `NetworkSettings`                                                            |
-| Settings · Accounts        | Screens › … › Settings · Accounts                               | SettingsPage                                        | `Tone3000Account`                                                            |
-| Settings · MIDI            | Screens › … › Settings · MIDI                                   | SettingsPage                                        | `MidiSettings`, `ControllerSetup`, `MidiMapScreen`, `ExtraControllers`       |
-| Settings · Effects         | Screens › … › Settings · Effects                                | SettingsPage, Checkbox                              | `EffectPacks`, `EngineSettings`, `EffectsPlaybackSettings`                   |
-| Settings · Display         | Screens › … › Settings · Display                                | SettingsPage, SegmentedControl                      | the Display tab in `App.tsx`                                                 |
-| Settings · Device          | Screens › … › Settings · Device                                 | SettingsPage, NumberField                           | `DevicePower`, `StorageLock`                                                 |
-| Settings · Maintenance     | Screens › … › Settings · Maintenance                            | SettingsPage, Collapsible                           | the Maintenance tab, `DebugConsole`                                          |
-| Settings · About           | Screens › … › Settings · About                                  | Credits                                             | `About`                                                                      |
-| Player and stems sheets    | Screens › … › Player sheet over the stage                       | Sheet, Transport, PositionBar, StemMixer            | `PlayerSheet`, `StemsSheet`, `StemMixer`, `PracticeControls`, `TransportBar` |
-| Block editor               | Patterns › Rig surface › Quick editor, Full editor              | BlockEditor, BlockVisual                            | `RigSheet`, `ControlEditor`, `NativeEditor`                                  |
-| Tuner                      | Widgets › … › Tuner on stage                                    | TunerFace                                           | `GlobalTuner`, `TunerButton`                                                 |
-| Loading                    | Patterns › Loading screens and credits                          | LoadingScreen, skeletons                            | `Loading`, `Reading…` strings                                                |
-| Notices                    | Components › Notices …                                          | NoticeTray                                          | `NoticeTray`, `ResourceStrip` alerts, `RecoveryNotice`                       |
-| Settings · Before you play | Screens › … › Before you play                                   | SettingsPage, SoundCheck                            | (new)                                                                        |
-| Settings · NAM engine, LV2 | Screens › … › NAM engine, LV2                                   | NamEngineSettings, PluginPacks                      | `EngineSettings`, `NativeDefaults`, `EffectPacks`                            |
-| Levels · Device details    | Screens › … › Device details                                    | DeviceDashboard, chart                              | `Monitoring`, `MonitoringHistory`, `ControlAudit`                            |
-| Library · Oxidal sounds    | Patterns › Oxidal sounds                                        | SoundBrowser                                        | `features/library/oxidal/*`                                                  |
-| First run                  | Screens › First run                                             | FirstRun                                            | (new)                                                                        |
-| Tools beside any page      | Patterns › Tool dock                                            | ToolDock, BackingPanel, SheetViewer, VenueEq        | `PlayerSheet` (as a sheet only)                                              |
-| An LV2 block's controls    | Patterns › LV2 plugin panel                                     | PluginPanel                                         | `ControlEditor`                                                              |
-| Scenes                     | Widgets › Scene editor; Patterns › Rig surface › Editing scenes | SceneEditor, SceneChange                            | `features/rig/SceneEditor*`, `SceneChange`                                   |
+- **Focus** groups new studies by what a player is doing. Try Rig › Signal path,
+  Rig › Preset switching and Rehearsal › Playing along.
+- **Classic** keeps full screens, existing workflows, app examples and layout studies together.
+- **Shared** is the single reference for foundations, components and instrument widgets.
+- **Guide** explains how to choose and combine those parts.
+- **Archive** keeps earlier layout explorations available for comparison.
 
-Everything in the product's interface is drawn. The file-by-file map, the
-order to move in and what each design feature needs from the backend are in
-`docs/migration.md`.
+Use the same display toolbar and viewport for both interfaces. Check the phone,
+tablet and laptop before testing the corresponding action in the app.
+
+## Classic coverage
+
+| Product screen             | Story                                                                         | Patterns used                                       | Replaces (`apps/web/src`)                                                    |
+| -------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Rig (playing)              | Classic › Screens › Rig, Stage, Library › Rig · playing                       | AppShell, RigSurface, Chain, BlockEditor            | `LiveRig`, `MixedRig`, `ChainView`, `RigSheet`, `RigComposer`, `RouteTree`   |
+| Rig (audio unavailable)    | Classic › Screens › … › Rig · audio unavailable                               | Card                                                | the inline card in `LiveRig`                                                 |
+| Perform (stage)            | Classic › Screens › … › Stage (Perform)                                       | PresetStepper, ScenePads, Meter, Transport          | `PerformView`, `PresetSteps`, `EdgeMeter`, `PerformPlayerRow`                |
+| Library · Mine             | Classic › Screens › … › Library · Mine                                        | Workspace, LibraryList, DropdownMenu, Confirm       | `Library`, `LibraryManagement`, `LibraryRow`, `MediaRow`                     |
+| Library · Oxidal sounds    | Classic › Screens › … › Library · Oxidal sounds                               | LibraryList with filters                            | `Library` (oxidal), `factoryRecipes`                                         |
+| Library · TONE3000         | Classic › Screens › … › Library · TONE3000                                    | LibraryList, PoweredByTone3000                      | `ModelLibrary`, `LibraryModelAudition`, `Tone3000Account`                    |
+| Library · Set list         | Classic › Screens › … › Library · Set list                                    | LibraryList                                         | `Library` (setlist), `SetListMenu`, `useSetListDrag`                         |
+| Library · Tones and IRs    | Classic › Screens › … › Library · Tones and IRs                               | LibraryList with filters, Led                       | `ModelLibrary`, `ModelPicker`, `ToneDetails`                                 |
+| Library · Backing tracks   | Classic › Screens › … › Library · Backing tracks                              | LibraryList with play                               | `BackingTracks`, `UploadQueue`, `TrackDialogs`                               |
+| Library · Stems            | Classic › Screens › … › Library · Stems                                       | LibraryList                                         | `StemSongs`, `StemImportForm`                                                |
+| Library · DI and reamps    | Classic › Screens › … › Library · DI and reamps                               | LibraryList                                         | `DiReamps`                                                                   |
+| Guitars                    | Classic › Screens › Guitars, Levels, Settings › Guitars                       | Card, List, Meter, NumberField, StepProgress        | `GuitarSettings`, `SoundCheck`, `LevelMatch`, `EvenOut`                      |
+| Levels (Monitoring)        | Classic › Screens › … › Levels                                                | StereoMeter, Card, SegmentedControl                 | `Monitoring`, `MonitoringHistory`, `chart.tsx`                               |
+| Settings · Audio           | Classic › Screens › … › Settings · Audio                                      | SettingsPage, SettingRow, Segmented, Select, Switch | `AudioSettings`, `AudioReconfigure`, `BufferFinder`, `BootPlayback`          |
+| Settings · Network         | Classic › Screens › … › Settings · Network                                    | SettingsPage                                        | `NetworkSettings`                                                            |
+| Settings · Accounts        | Classic › Screens › … › Settings · Accounts                                   | SettingsPage                                        | `Tone3000Account`                                                            |
+| Settings · MIDI            | Classic › Screens › … › Settings · MIDI                                       | SettingsPage                                        | `MidiSettings`, `ControllerSetup`, `MidiMapScreen`, `ExtraControllers`       |
+| Settings · Effects         | Classic › Screens › … › Settings · Effects                                    | SettingsPage, Checkbox                              | `EffectPacks`, `EngineSettings`, `EffectsPlaybackSettings`                   |
+| Settings · Display         | Classic › Screens › … › Settings · Display                                    | SettingsPage, SegmentedControl                      | the Display tab in `App.tsx`                                                 |
+| Settings · Device          | Classic › Screens › … › Settings · Device                                     | SettingsPage, NumberField                           | `DevicePower`, `StorageLock`                                                 |
+| Settings · Maintenance     | Classic › Screens › … › Settings · Maintenance                                | SettingsPage, Collapsible                           | the Maintenance tab, `DebugConsole`                                          |
+| Settings · About           | Classic › Screens › … › Settings · About                                      | Credits                                             | `About`                                                                      |
+| Player and stems sheets    | Classic › Screens › … › Player sheet over the stage                           | Sheet, Transport, PositionBar, StemMixer            | `PlayerSheet`, `StemsSheet`, `StemMixer`, `PracticeControls`, `TransportBar` |
+| Block editor               | Classic › Rig › Rig surface › Quick editor, Full editor                       | BlockEditor, BlockVisual                            | `RigSheet`, `ControlEditor`, `NativeEditor`                                  |
+| Tuner                      | Shared › Widgets › … › Tuner on stage                                         | TunerFace                                           | `GlobalTuner`, `TunerButton`                                                 |
+| Loading                    | Classic › Workspace › Loading screens and credits                             | LoadingScreen, skeletons                            | `Loading`, `Reading…` strings                                                |
+| Notices                    | Shared › Components › Notices …                                               | NoticeTray                                          | `NoticeTray`, `ResourceStrip` alerts, `RecoveryNotice`                       |
+| Settings · Before you play | Classic › Screens › … › Before you play                                       | SettingsPage, SoundCheck                            | (new)                                                                        |
+| Settings · NAM engine, LV2 | Classic › Screens › … › NAM engine, LV2                                       | NamEngineSettings, PluginPacks                      | `EngineSettings`, `NativeDefaults`, `EffectPacks`                            |
+| Levels · Device details    | Classic › Screens › … › Device details                                        | DeviceDashboard, chart                              | `Monitoring`, `MonitoringHistory`, `ControlAudit`                            |
+| Library · Oxidal sounds    | Classic › Tones › Oxidal sounds                                               | SoundBrowser                                        | `features/library/oxidal/*`                                                  |
+| First run                  | Classic › Screens › First run                                                 | FirstRun                                            | (new)                                                                        |
+| Tools beside any page      | Classic › Workspace › Tool dock                                               | ToolDock, BackingPanel, SheetViewer, VenueEq        | `PlayerSheet` (as a sheet only)                                              |
+| An LV2 block's controls    | Classic › Rig › LV2 plugin panel                                              | PluginPanel                                         | `ControlEditor`                                                              |
+| Scenes                     | Shared › Widgets › Scene editor; Classic › Rig › Rig surface › Editing scenes | SceneEditor, SceneChange                            | `features/rig/SceneEditor*`, `SceneChange`                                   |
+
+The Classic migration notes are in `apps/storybook/docs/migration.md`. Check the
+current web adapter before using any example as evidence of app behaviour.

@@ -10,7 +10,8 @@ import { SOUNDS } from './sound-browser.data';
  * "Details" and little else.
  */
 const meta: Meta = {
-  title: 'Patterns/Oxidal sounds',
+  id: 'patterns-oxidal-sounds',
+  title: 'Classic/Tones/Oxidal sounds',
   parameters: { layout: 'padded' },
 };
 export default meta;

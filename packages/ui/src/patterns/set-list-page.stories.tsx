@@ -9,7 +9,8 @@ import { type SetListEntry, SetListPage } from './set-list-page';
  * has no number and cannot be played; it takes its place when it is ready.
  */
 const meta: Meta = {
-  title: 'Patterns/Set list page',
+  id: 'patterns-set-list-page',
+  title: 'Classic/Stage/Set list page',
   parameters: { layout: 'padded' },
 };
 export default meta;

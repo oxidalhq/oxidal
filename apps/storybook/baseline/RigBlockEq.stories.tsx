@@ -12,7 +12,8 @@ import type { EqState } from '../../web/src/generated/contract';
 import { LiveEq } from '../../web/src/LiveEq';
 
 const meta: Meta = {
-  title: 'Product/Rig block EQ',
+  id: 'product-rig-block-eq',
+  title: 'Classic/App examples/Rig block EQ',
   parameters: { layout: 'padded' },
 };
 export default meta;

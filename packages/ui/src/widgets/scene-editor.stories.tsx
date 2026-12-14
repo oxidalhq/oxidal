@@ -11,7 +11,8 @@ import { FOUR_JOBS, FOUR_SCENES } from './scene-editor.fixtures';
  * their level, and copies of a block with other settings.
  */
 const meta: Meta = {
-  title: 'Widgets/Scene editor',
+  id: 'widgets-scene-editor',
+  title: 'Shared/Widgets/Scene editor',
   parameters: { layout: 'padded' },
 };
 export default meta;

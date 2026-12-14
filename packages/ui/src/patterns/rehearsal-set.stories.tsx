@@ -4,7 +4,8 @@ import { expect, userEvent, within } from 'storybook/test';
 
 import { type RehearsalEntry, RehearsalSet } from './rehearsal-set';
 export default {
-  title: 'Patterns/Rehearsal set',
+  id: 'patterns-rehearsal-set',
+  title: 'Classic/Stage/Rehearsal set',
   parameters: { layout: 'padded' },
 } satisfies Meta;
 const entries: RehearsalEntry[] = [

@@ -10,7 +10,8 @@ import { VENUE_PROFILES } from './venue-eq.data';
  * output and watch the peak boost. The curve uses the device's own filters.
  */
 const meta: Meta<typeof VenueEq> = {
-  title: 'Widgets/Venue EQ',
+  id: 'widgets-venue-eq',
+  title: 'Shared/Widgets/Venue EQ',
   component: VenueEq,
   args: { profiles: VENUE_PROFILES },
   parameters: { layout: 'padded' },

@@ -1,11 +1,12 @@
-# Moving the product onto the design system
+# Classic migration to the design system
 
 This maps every interface file in `apps/web/src` to the part of
 `@oxidal/design-system` that replaces it, in the order to do it. The design
 system lives in `packages/ui`; the product imports it as
 `@oxidal/design-system/<folder>/<name>`.
 
-The owner has visually approved the Storybook stories as the target for
+This record covers the approved Classic examples. Focus studies remain independent.
+The owner visually approved the Classic stories as the target for
 `apps/web`. Deliver their screens and improved workflows, including backend
 changes where required. Existing layouts, API limitations and test selectors
 are implementation inputs, not the target UX. Preserve working sound, saved

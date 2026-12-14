@@ -4,7 +4,8 @@ import { expect, userEvent, within } from 'storybook/test';
 import { ParallelListeningDemo } from './parallel-listening.demo';
 
 export default {
-  title: 'Rig/Parallel path audition',
+  id: 'rig-parallel-path-audition',
+  title: 'Shared/Widgets/Parallel path audition',
   parameters: { layout: 'padded' },
 } satisfies Meta;
 

@@ -27,7 +27,8 @@ import { useRigDemo } from './use-rig.demo';
  * clashes.
  */
 const meta: Meta = {
-  title: 'Patterns/MIDI Learn',
+  id: 'patterns-midi-learn',
+  title: 'Classic/Stage/MIDI Learn',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

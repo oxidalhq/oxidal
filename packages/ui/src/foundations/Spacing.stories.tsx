@@ -7,7 +7,8 @@ import { Caption } from '../components/ui/text';
  * named steps for the page and panel insets and the touch target.
  */
 const meta: Meta = {
-  title: 'Foundations/Space, radius, layers',
+  id: 'foundations-space-radius-layers',
+  title: 'Shared/Foundations/Space, radius, layers',
   parameters: { layout: 'padded' },
 };
 export default meta;

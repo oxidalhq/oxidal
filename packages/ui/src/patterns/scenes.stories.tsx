@@ -19,7 +19,8 @@ import { type SceneModel, THREE_SCENES, THREE_SOUNDS } from './scenes.fixtures';
  * while a preset change loads a different rig.
  */
 const meta: Meta = {
-  title: 'Patterns/Scenes',
+  id: 'patterns-scenes',
+  title: 'Classic/Rig/Scenes',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

@@ -62,7 +62,8 @@ import { Caption, Label, Readout } from './text';
  * confirm, sheet. Open each on the phone viewport too.
  */
 const meta: Meta = {
-  title: 'Components/Popover, menu, dialog, sheet',
+  id: 'components-popover-menu-dialog-sheet',
+  title: 'Shared/Components/Popover, menu, dialog, sheet',
   parameters: { layout: 'padded' },
 };
 export default meta;

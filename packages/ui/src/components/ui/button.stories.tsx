@@ -11,7 +11,8 @@ import { Button } from './button';
  * default, `lg` on the stage.
  */
 const meta: Meta<typeof Button> = {
-  title: 'Components/Button',
+  id: 'components-button',
+  title: 'Shared/Components/Button',
   component: Button,
   args: { children: 'Save rig' },
   argTypes: {

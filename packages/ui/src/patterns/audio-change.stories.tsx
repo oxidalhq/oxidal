@@ -9,7 +9,8 @@ import { AudioChangeDemo } from './audio-change.demo';
  * setting that plays without dropouts.
  */
 const meta: Meta = {
-  title: 'Patterns/Audio change',
+  id: 'patterns-audio-change',
+  title: 'Classic/Device/Audio change',
   parameters: { layout: 'padded' },
 };
 export default meta;

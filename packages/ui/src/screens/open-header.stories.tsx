@@ -13,7 +13,8 @@ import { OpenPageSample, OpenRigSample } from './open-header.demo';
  * hairline. Design samples with fixed example data; nothing is saved.
  */
 const meta: Meta = {
-  title: 'Rig layouts/Layout A - Open header',
+  id: 'rig-layouts-layout-a-open-header',
+  title: 'Classic/Layouts/Layout A - Open header',
   parameters: {
     layout: 'fullscreen',
     viewport: {

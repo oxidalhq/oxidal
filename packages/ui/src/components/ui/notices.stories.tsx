@@ -20,7 +20,8 @@ import { Caption } from './text';
  * are the two remaining containers.
  */
 const meta: Meta = {
-  title: 'Components/Notices, scroll area, collapsible',
+  id: 'components-notices-scroll-area-collapsible',
+  title: 'Shared/Components/Notices, scroll area, collapsible',
   parameters: { layout: 'padded' },
 };
 export default meta;

@@ -12,7 +12,8 @@ import { ChainBarRigSample } from './rig-chain-bar.demo';
  * fixed example data; nothing is saved.
  */
 const meta: Meta = {
-  title: 'Rig layouts/Layout A - Chain bar',
+  id: 'rig-layouts-layout-a-chain-bar',
+  title: 'Classic/Layouts/Layout A - Chain bar',
   parameters: {
     layout: 'fullscreen',
     viewport: {

@@ -14,7 +14,8 @@ import { MODELS } from './swap.fixtures';
  * chain plays as one piece.
  */
 const meta: Meta = {
-  title: 'Patterns/Block chooser',
+  id: 'patterns-block-chooser',
+  title: 'Classic/Rig/Block chooser',
   parameters: { layout: 'padded' },
 };
 export default meta;

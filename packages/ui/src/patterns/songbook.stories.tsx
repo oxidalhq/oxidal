@@ -8,7 +8,8 @@ import { type SheetDraft, Songbook, SongbookEditor } from './songbook';
 const SOURCE =
   '{title: Harbour lights}\n{key: G}\n[G]Carry the [D]light\n[Em]Home through the [C]night';
 const meta: Meta = {
-  title: 'Patterns/Songbook',
+  id: 'patterns-songbook',
+  title: 'Classic/Rehearsal/Songbook',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

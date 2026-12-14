@@ -28,7 +28,8 @@ import { useRigDemo } from './use-rig.demo';
  * switch the viewport to iPhone 16 for the top-to-bottom route.
  */
 const meta: Meta = {
-  title: 'Patterns/Rig surface',
+  id: 'patterns-rig-surface',
+  title: 'Classic/Rig/Rig surface',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

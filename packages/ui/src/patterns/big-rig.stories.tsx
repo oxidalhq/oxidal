@@ -59,7 +59,8 @@ const loadOf = (list: Branch[]) =>
  * more, and the processing card says how much this rig uses.
  */
 const meta: Meta = {
-  title: 'Patterns/Rig surface/Many amps',
+  id: 'patterns-rig-surface-many-amps',
+  title: 'Classic/Rig/Many amps',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

@@ -9,6 +9,7 @@ import {
   moveBlock,
 } from '../lib/chain-graph';
 import { ChainCanvas } from './chain-canvas';
+import { SERIAL } from './chain-canvas.fixtures';
 
 /**
  * The chain drawn as a map. Try: drag to pan, ⌘-scroll or pinch to zoom, click
@@ -17,7 +18,8 @@ import { ChainCanvas } from './chain-canvas';
  * whose routing cannot be edited looks like.
  */
 const meta: Meta = {
-  title: 'Widgets/Chain canvas',
+  id: 'widgets-chain-canvas',
+  title: 'Shared/Widgets/Chain canvas',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;
@@ -31,45 +33,6 @@ const CHOICES = [
   { glyph: 'reverb' as const, name: 'Reverb' },
   { glyph: 'trem' as const, name: 'Tremolo' },
 ];
-
-const SERIAL: ChainGraph = {
-  nodes: [
-    { id: 'in', kind: 'cap', name: 'IN', col: 0, row: 0 },
-    { id: 'gate', kind: 'block', glyph: 'gate', name: 'Gate', col: 1, row: 0 },
-    {
-      id: 'amp',
-      kind: 'block',
-      glyph: 'amp',
-      name: 'Fender Super Reverb 1977',
-      col: 2,
-      row: 0,
-    },
-    {
-      id: 'delay',
-      kind: 'block',
-      glyph: 'delay',
-      name: 'Delay',
-      col: 3,
-      row: 0,
-    },
-    {
-      id: 'verb',
-      kind: 'block',
-      glyph: 'reverb',
-      name: 'Reverb',
-      col: 4,
-      row: 0,
-    },
-    { id: 'out', kind: 'cap', name: 'OUT', col: 5, row: 0 },
-  ],
-  edges: [
-    ['in', 'gate'],
-    ['gate', 'amp'],
-    ['amp', 'delay'],
-    ['delay', 'verb'],
-    ['verb', 'out'],
-  ],
-};
 
 function Editable({ start }: { start: ChainGraph }) {
   const [graph, setGraph] = useState(start);

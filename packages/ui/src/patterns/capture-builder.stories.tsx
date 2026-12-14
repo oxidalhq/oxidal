@@ -4,7 +4,8 @@ import { expect, userEvent, within } from 'storybook/test';
 import { CaptureBuilderDemo } from './capture-builder.demo';
 import { models } from './capture-builder.fixtures';
 export default {
-  title: 'Patterns/Build a rig from captures',
+  id: 'patterns-build-a-rig-from-captures',
+  title: 'Classic/Tones/Build a rig from captures',
   parameters: { layout: 'padded' },
 } satisfies Meta;
 export const AssignScenes: StoryObj = {

@@ -14,7 +14,8 @@ import { MODELS } from './swap.fixtures';
 
 /** Find the next tone from the rig: the device and TONE3000 in one list. */
 const meta: Meta = {
-  title: 'Patterns/Model browser',
+  id: 'patterns-model-browser',
+  title: 'Classic/Tones/Model browser',
   parameters: { layout: 'padded' },
 };
 export default meta;

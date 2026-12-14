@@ -24,7 +24,8 @@ import type { RigLaneVM } from '../../web/src/rigChain';
  * beside the new one, with the same rig. The owner judges D-4 here.
  */
 const meta: Meta = {
-  title: 'Baseline/Current chain view',
+  id: 'baseline-current-chain-view',
+  title: 'Classic/Rig/Current chain view',
   parameters: {
     layout: 'padded',
     // The product's current ChainView names its tiles with an aria-label that

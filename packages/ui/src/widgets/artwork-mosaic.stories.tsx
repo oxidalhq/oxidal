@@ -3,7 +3,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ArtworkMosaic } from './artwork-mosaic';
 
 const meta: Meta<typeof ArtworkMosaic> = {
-  title: 'Widgets/Artwork mosaic',
+  id: 'widgets-artwork-mosaic',
+  title: 'Shared/Widgets/Artwork mosaic',
   component: ArtworkMosaic,
   parameters: { layout: 'padded' },
 };

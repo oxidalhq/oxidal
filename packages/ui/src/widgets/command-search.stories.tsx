@@ -11,7 +11,8 @@ import { CommandSearch, type SearchGroup } from './command-search';
  * Escape to close.
  */
 const meta: Meta = {
-  title: 'Widgets/Command search',
+  id: 'widgets-command-search',
+  title: 'Shared/Widgets/Command search',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

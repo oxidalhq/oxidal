@@ -20,7 +20,8 @@ import { Caption } from './text';
  * StateNotice composes a section's error from a Card and one recovery action.
  */
 const meta: Meta = {
-  title: 'Components/Loading, empty, progress',
+  id: 'components-loading-empty-progress',
+  title: 'Shared/Components/Loading, empty, progress',
   parameters: { layout: 'padded' },
 };
 export default meta;

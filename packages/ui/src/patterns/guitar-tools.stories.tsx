@@ -9,7 +9,8 @@ import {
 
 /** Guitars: what to fix next, level match one preset, even out all of them. */
 const meta: Meta = {
-  title: 'Patterns/Guitar tools',
+  id: 'patterns-guitar-tools',
+  title: 'Classic/Device/Guitar tools',
   parameters: { layout: 'padded' },
 };
 export default meta;

@@ -10,7 +10,8 @@ import { type ReadyPreset, ReadyPresets } from './ready-presets';
  * hear, which is still finishing a tail and which sleep.
  */
 const meta: Meta = {
-  title: 'Widgets/Loaded presets',
+  id: 'widgets-loaded-presets',
+  title: 'Shared/Widgets/Loaded presets',
   parameters: { layout: 'centered' },
 };
 export default meta;

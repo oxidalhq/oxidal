@@ -12,7 +12,8 @@ import { RigHeader } from '../../web/src/features/rig/RigHeader';
 import type { RigViewProps } from '../../web/src/features/rig/useMixedRigSession';
 
 const meta: Meta = {
-  title: 'Product/Rig working preset',
+  id: 'product-rig-working-preset',
+  title: 'Classic/App examples/Rig working preset',
   parameters: { layout: 'padded' },
 };
 export default meta;

@@ -3,7 +3,10 @@ import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { MidiPrograms, MidiProgramToggle } from './preset-steps';
-const meta: Meta = { title: 'Widgets/Preset MIDI program numbers' };
+const meta: Meta = {
+  id: 'widgets-preset-midi-program-numbers',
+  title: 'Shared/Widgets/Preset MIDI program numbers',
+};
 export default meta;
 function RepeatedPreset() {
   const [shown, setShown] = useState(false);

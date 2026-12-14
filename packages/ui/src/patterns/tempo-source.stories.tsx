@@ -6,7 +6,8 @@ import { Button } from '../components/ui/button';
 import { type PerformanceTempo, TempoSource } from './tempo-source';
 
 export default {
-  title: 'Patterns/Performance tempo',
+  id: 'patterns-performance-tempo',
+  title: 'Classic/Stage/Performance tempo',
   parameters: { layout: 'padded' },
 } satisfies Meta;
 function Performance() {

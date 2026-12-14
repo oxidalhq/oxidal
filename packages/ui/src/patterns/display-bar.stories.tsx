@@ -17,7 +17,8 @@ import { RigHeading } from './rig-heading';
  * the phone masthead and bottom bar, which are unchanged.
  */
 const meta: Meta = {
-  title: 'Patterns/Display bar',
+  id: 'patterns-display-bar',
+  title: 'Classic/Workspace/Display bar',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

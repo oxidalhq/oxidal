@@ -8,7 +8,8 @@ import { Caption } from '../components/ui/text';
  * values. Line heights ride with the size.
  */
 const meta: Meta = {
-  title: 'Foundations/Typography',
+  id: 'foundations-typography',
+  title: 'Shared/Foundations/Typography',
   parameters: { layout: 'padded' },
 };
 export default meta;

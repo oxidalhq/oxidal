@@ -16,7 +16,8 @@ import { SheetViewer } from './sheet-viewer';
  * step the size, the play button scrolls, a tap on the words pauses it.
  */
 const meta: Meta = {
-  title: 'Widgets/Chord sheet',
+  id: 'widgets-chord-sheet',
+  title: 'Shared/Widgets/Chord sheet',
   parameters: { layout: 'padded' },
 };
 export default meta;

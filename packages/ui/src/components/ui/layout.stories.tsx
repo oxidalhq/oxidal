@@ -15,7 +15,8 @@ import { Tooltip, TooltipProvider } from './tooltip';
  * of an icon-only control.
  */
 const meta: Meta = {
-  title: 'Components/Card, list, separator, tooltip',
+  id: 'components-card-list-separator-tooltip',
+  title: 'Shared/Components/Card, list, separator, tooltip',
   parameters: { layout: 'padded' },
 };
 export default meta;

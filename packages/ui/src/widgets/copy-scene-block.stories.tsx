@@ -9,7 +9,8 @@ import {
 } from './copy-scene-block';
 
 export default {
-  title: 'Rig/Copy block settings',
+  id: 'rig-copy-block-settings',
+  title: 'Shared/Widgets/Copy block settings',
   parameters: { layout: 'padded' },
 } satisfies Meta;
 

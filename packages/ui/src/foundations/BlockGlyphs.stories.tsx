@@ -10,7 +10,8 @@ import { BlockGlyph } from '../widgets/block-glyph';
  * effect is matched by its name; anything unknown is the generic plugin.
  */
 const meta: Meta = {
-  title: 'Foundations/Block glyphs',
+  id: 'foundations-block-glyphs',
+  title: 'Shared/Foundations/Block glyphs',
   parameters: { layout: 'padded' },
 };
 export default meta;

@@ -7,7 +7,8 @@ import { PositionBar, Transport, type TransportState } from './transport';
 
 /** The backing player's parts: transport, position with A–B, and the stem strips. */
 const meta: Meta = {
-  title: 'Widgets/Transport, position, stems',
+  id: 'widgets-transport-position-stems',
+  title: 'Shared/Widgets/Transport, position, stems',
   parameters: { layout: 'padded' },
 };
 export default meta;

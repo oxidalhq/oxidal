@@ -35,7 +35,8 @@ function Draft() {
 }
 
 const meta: Meta = {
-  title: 'Product/Offline TONE3000 draft',
+  id: 'product-offline-tone3000-draft',
+  title: 'Classic/App examples/Offline TONE3000 draft',
   parameters: { layout: 'padded' },
 };
 export default meta;

@@ -7,7 +7,8 @@ import {
 } from './capture-listening.demo';
 
 export default {
-  title: 'Levels/Capture listening',
+  id: 'levels-capture-listening',
+  title: 'Shared/Widgets/Capture listening',
   parameters: { layout: 'padded' },
 } satisfies Meta;
 

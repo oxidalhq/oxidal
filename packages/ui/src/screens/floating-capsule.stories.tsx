@@ -16,7 +16,8 @@ import { C2PerformSample } from './floating-capsule.perform.demo';
  * switch Playing on and shorten the idle time.
  */
 const meta: Meta<typeof C2Sample> = {
-  title: 'Header layouts/C2 - Floating capsule',
+  id: 'header-layouts-c2-floating-capsule',
+  title: 'Classic/Layouts/C2 - Floating capsule',
   component: C2Sample,
   parameters: {
     layout: 'fullscreen',

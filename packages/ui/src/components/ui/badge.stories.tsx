@@ -10,7 +10,8 @@ import { Caption } from './text';
  * chosen one. Text is small caps so it reads as a label, never a button.
  */
 const meta: Meta<typeof Badge> = {
-  title: 'Components/Badge and LED',
+  id: 'components-badge-and-led',
+  title: 'Shared/Components/Badge and LED',
   component: Badge,
   parameters: { layout: 'padded' },
 };

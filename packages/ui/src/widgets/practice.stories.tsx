@@ -12,7 +12,8 @@ const WAVEFORM = exampleWaveform();
  * click that follows the song's own beats or a steady tempo.
  */
 const meta: Meta<typeof PracticePanel> = {
-  title: 'Widgets/Practice',
+  id: 'widgets-practice',
+  title: 'Shared/Widgets/Practice',
   component: PracticePanel,
   args: { duration: 222, position: 64, bpm: 118, waveform: WAVEFORM },
   parameters: { layout: 'padded' },

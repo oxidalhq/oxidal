@@ -8,7 +8,8 @@ import { InstrumentSample, PanelsSample } from './rig-samples-2.demo';
  * Chain in the middle, scene tabs between it and the docked editor, side panels that minimise, peek and pin. Instrument adds the display bar and footswitch badges. Design samples with fixed example data; nothing is saved.
  */
 const meta: Meta = {
-  title: 'Rig layouts/Layout A - Workbench',
+  id: 'rig-layouts-layout-a-workbench',
+  title: 'Classic/Layouts/Layout A - Workbench',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

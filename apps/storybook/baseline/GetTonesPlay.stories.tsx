@@ -9,7 +9,10 @@ import { GetTonesDialog } from '../../web/src/features/library/oxidal/GetTonesDi
 import { soundItems } from '../../web/src/features/library/oxidal/oxidalSounds.model';
 import type { OxidalSounds } from '../../web/src/features/library/oxidal/useOxidalSounds';
 
-const meta: Meta = { title: 'Product/Play a downloaded sound' };
+const meta: Meta = {
+  id: 'product-play-a-downloaded-sound',
+  title: 'Classic/App examples/Play a downloaded sound',
+};
 export default meta;
 
 function Preview() {

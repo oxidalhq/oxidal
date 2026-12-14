@@ -9,7 +9,8 @@ import { SideRail } from './side-rail';
  * other side, or minimise it again. This browser remembers the choice.
  */
 const meta: Meta = {
-  title: 'Widgets/Side rail',
+  id: 'widgets-side-rail',
+  title: 'Shared/Widgets/Side rail',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

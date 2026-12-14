@@ -14,7 +14,8 @@ import { StreamStatus } from './stream-status';
  * phone's now-playing strip.
  */
 const meta: Meta = {
-  title: 'Widgets/Edge controls',
+  id: 'widgets-edge-controls',
+  title: 'Shared/Widgets/Edge controls',
   parameters: { layout: 'padded' },
 };
 export default meta;

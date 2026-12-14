@@ -11,7 +11,8 @@ import {
 
 /** Block EQ, DI and reamps, startup playback, storage lock and the debug console. */
 const meta: Meta = {
-  title: 'Patterns/Device and block tools',
+  id: 'patterns-device-and-block-tools',
+  title: 'Classic/Device/Device and block tools',
   parameters: { layout: 'padded' },
 };
 export default meta;

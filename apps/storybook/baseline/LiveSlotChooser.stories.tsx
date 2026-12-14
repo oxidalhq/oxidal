@@ -11,7 +11,8 @@ import { SlotChooser } from '../../web/src/SlotChooser';
 
 /** The actual native Rig chooser, shown with a free model position. */
 const meta: Meta = {
-  title: 'Product/Rig insertion chooser',
+  id: 'product-rig-insertion-chooser',
+  title: 'Classic/App examples/Rig insertion chooser',
   parameters: { layout: 'padded' },
 };
 export default meta;

@@ -16,7 +16,8 @@ import { SetListEditor, type SetListEntry } from './set-list-editor';
  * chord sheet, then Play this set.
  */
 const meta: Meta = {
-  title: 'Widgets/Set list editor',
+  id: 'widgets-set-list-editor',
+  title: 'Shared/Widgets/Set list editor',
   parameters: { layout: 'padded' },
 };
 export default meta;

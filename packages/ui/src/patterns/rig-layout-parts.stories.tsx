@@ -10,7 +10,8 @@ import {
  * Pieces any layout can use: three top bar designs, a scene overview, and one search for everything. Design samples with fixed example data; nothing is saved.
  */
 const meta: Meta = {
-  title: 'Rig layouts/Parts - Top bar, scenes, search',
+  id: 'rig-layouts-parts-top-bar-scenes-search',
+  title: 'Classic/Layouts/Parts - Top bar, scenes, search',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

@@ -21,7 +21,8 @@ import { DockSheet, type DockTool, DockZones } from './dock-zones';
  * tools as tabs in one bottom sheet, with the mini player above the tabs.
  */
 const meta: Meta = {
-  title: 'Patterns/Dock zones',
+  id: 'patterns-dock-zones',
+  title: 'Classic/Workspace/Dock zones',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

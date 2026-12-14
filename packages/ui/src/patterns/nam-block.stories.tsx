@@ -5,7 +5,8 @@ import { NamBlockToolsDemo } from './nam-block.demo';
 
 /** A NAM amp block's own tools, from its full editor. */
 const meta: Meta = {
-  title: 'Patterns/NAM block tools',
+  id: 'patterns-nam-block-tools',
+  title: 'Classic/Rig/NAM block tools',
   parameters: { layout: 'padded' },
 };
 export default meta;

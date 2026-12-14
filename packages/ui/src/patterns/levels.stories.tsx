@@ -16,7 +16,8 @@ import {
  * @see docs/interface.md
  */
 const meta: Meta = {
-  title: 'Patterns/Levels page',
+  id: 'patterns-levels-page',
+  title: 'Classic/Device/Levels page',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

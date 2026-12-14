@@ -13,7 +13,8 @@ import { Screen } from './shell';
  * each on stage. The coverage table is in Guide › Screens.
  */
 const meta: Meta = {
-  title: 'Screens/Rig, Stage, Library',
+  id: 'screens-rig-stage-library',
+  title: 'Classic/Screens/Rig, Stage, Library',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

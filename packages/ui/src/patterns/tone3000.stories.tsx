@@ -10,7 +10,8 @@ import { GetTonesDemo, Tone3000AccountDemo } from './tone3000.demo';
 
 /** Sign in to TONE3000 on the device, and get tones with plain-word failures. */
 const meta: Meta = {
-  title: 'Patterns/TONE3000',
+  id: 'patterns-tone3000',
+  title: 'Classic/Tones/TONE3000',
   parameters: { layout: 'padded' },
 };
 export default meta;

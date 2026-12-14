@@ -13,7 +13,8 @@ import { Caption, Label } from './text';
  * to find one of many by typing.
  */
 const meta: Meta = {
-  title: 'Components/Number field, slider, combobox',
+  id: 'components-number-field-slider-combobox',
+  title: 'Shared/Components/Number field, slider, combobox',
   parameters: { layout: 'padded' },
 };
 export default meta;

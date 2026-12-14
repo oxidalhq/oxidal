@@ -13,7 +13,8 @@ import { TopBarRigSample } from './rig-top-bar.demo';
  * sample with fixed example data; nothing is saved.
  */
 const meta: Meta = {
-  title: 'Rig layouts/Layout A - Top bar and chain bar',
+  id: 'rig-layouts-layout-a-top-bar-and-chain-bar',
+  title: 'Classic/Layouts/Layout A - Top bar and chain bar',
   parameters: {
     layout: 'fullscreen',
     viewport: {

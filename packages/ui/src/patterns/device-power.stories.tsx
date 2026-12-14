@@ -5,7 +5,8 @@ import { expect, userEvent, within } from 'storybook/test';
 import { DevicePower, PowerReceipt } from './device-power';
 
 const meta: Meta = {
-  title: 'Patterns/Device power',
+  id: 'patterns-device-power',
+  title: 'Classic/Device/Device power',
   parameters: { layout: 'padded' },
 };
 export default meta;

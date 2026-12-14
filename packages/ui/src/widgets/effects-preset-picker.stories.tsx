@@ -16,7 +16,8 @@ import {
 } from './effects-preset-picker';
 
 export default {
-  title: 'Rig/Effects preset switching',
+  id: 'rig-effects-preset-switching',
+  title: 'Shared/Widgets/Effects preset switching',
   parameters: { layout: 'padded' },
 } satisfies Meta;
 

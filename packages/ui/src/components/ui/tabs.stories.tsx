@@ -17,7 +17,8 @@ import { Caption } from './text';
  * to see it.
  */
 const meta: Meta = {
-  title: 'Components/Tabs',
+  id: 'components-tabs',
+  title: 'Shared/Components/Tabs',
   parameters: { layout: 'padded' },
 };
 export default meta;

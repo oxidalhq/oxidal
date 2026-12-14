@@ -5,7 +5,8 @@ import { FirstRun } from '../patterns/first-run';
 
 /** The first time Oxidal opens: five steps, Wi-Fi first. */
 const meta: Meta = {
-  title: 'Screens/First run',
+  id: 'screens-first-run',
+  title: 'Classic/Screens/First run',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;

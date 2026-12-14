@@ -5,7 +5,8 @@ import { NetworkSettingsDemo } from './network-settings.demo';
 
 /** Settings › Network: join a network and confirm it from the new connection. */
 const meta: Meta = {
-  title: 'Patterns/Network',
+  id: 'patterns-network',
+  title: 'Classic/Device/Network',
   parameters: { layout: 'padded' },
 };
 export default meta;

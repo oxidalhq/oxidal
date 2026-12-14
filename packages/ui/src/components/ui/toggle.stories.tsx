@@ -11,7 +11,8 @@ import { Toggle, ToggleGroup, ToggleGroupItem } from './toggle';
  * and paper for the active state, so they read in black and white.
  */
 const meta: Meta = {
-  title: 'Components/Toggle and segmented',
+  id: 'components-toggle-and-segmented',
+  title: 'Shared/Components/Toggle and segmented',
   parameters: { layout: 'padded' },
 };
 export default meta;

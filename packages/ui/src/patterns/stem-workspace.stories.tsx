@@ -8,7 +8,8 @@ import { StemWorkspaceDemo } from './stem-workspace.demo';
  * stems while they play, and save it as a backing track.
  */
 const meta: Meta = {
-  title: 'Patterns/Stems',
+  id: 'patterns-stems',
+  title: 'Classic/Rehearsal/Stems',
   parameters: { layout: 'padded' },
 };
 export default meta;

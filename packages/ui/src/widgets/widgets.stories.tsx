@@ -16,7 +16,8 @@ import { TunerFace } from './tuner-face';
  * product drew four different ways. One drawing each, in every state.
  */
 const meta: Meta = {
-  title: 'Widgets/Meter, scenes, preset, strip, tuner',
+  id: 'widgets-meter-scenes-preset-strip-tuner',
+  title: 'Shared/Widgets/Meter, scenes, preset, strip, tuner',
   parameters: { layout: 'padded' },
 };
 export default meta;

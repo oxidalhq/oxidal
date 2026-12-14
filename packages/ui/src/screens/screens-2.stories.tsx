@@ -8,7 +8,8 @@ import { Settings } from './settings';
 import { Screen } from './shell';
 
 const meta: Meta = {
-  title: 'Screens/Guitars, Levels, Settings, sheets',
+  id: 'screens-guitars-levels-settings-sheets',
+  title: 'Classic/Screens/Guitars, Levels, Settings, sheets',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;
