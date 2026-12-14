@@ -1,0 +1,371 @@
+import { expect, test } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+
+import type {
+  Lv2Plugin,
+  RigAudioAction,
+  RigAudioState,
+  RigControl,
+} from '../src/api';
+import { lv2Effect } from '../src/rigDraft';
+import { buildRoute } from '../src/rigRoute';
+
+const time = {
+  symbol: 'time',
+  name: 'Time',
+  minimum: 20,
+  maximum: 4000,
+  integer: true,
+  logarithmic: false,
+};
+const echo: Lv2Plugin = {
+  uri: 'urn:oxidal:plugin:echo#stereo',
+  name: 'Oxidal Echo (Stereo)',
+  category: 'Delay',
+  ports: [
+    ...['in_l', 'in_r', 'out_l', 'out_r'].map((symbol, index) => ({
+      index,
+      symbol,
+      audio: true,
+      control: false,
+      input: index < 2,
+      output: index >= 2,
+      integer: false,
+      logarithmic: false,
+      latency: false,
+      toggled: false,
+    })),
+    {
+      ...time,
+      index: 4,
+      default: 380,
+      unit: 'ms',
+      audio: false,
+      control: true,
+      input: true,
+      output: false,
+      latency: false,
+      toggled: false,
+    },
+  ],
+};
+const echoTime = (node: string) => ({
+  kind: 'lv2' as const,
+  node,
+  symbol: time.symbol,
+});
+
+test('mixed rig authoring: Focus pins an Echo and edits each parallel path independently', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(150000);
+  page.setDefaultTimeout(20000);
+  const name = 'Parallel Echoes';
+  const echoes = [
+    {
+      ...lv2Effect(echo),
+      id: 'echo-a',
+      name: 'Echo A',
+      controls: { time: 375 },
+    },
+    {
+      ...lv2Effect(echo),
+      id: 'echo-b',
+      name: 'Echo B',
+      controls: { time: 625 },
+    },
+  ];
+  const gains = [1, 0.65];
+  const published = await request.post('/api/v1/presets/rigs', {
+    data: buildRoute(
+      randomUUID(),
+      name,
+      [
+        {
+          kind: 'split',
+          split: 'split',
+          merge: 'merge',
+          gains,
+          branches: echoes.map((effect) => [effect]),
+        },
+      ],
+      'prof',
+    ),
+  });
+  expect(published.ok(), await published.text()).toBe(true);
+  const { revision } = (await published.json()) as { revision: string };
+
+  try {
+    const baseline: RigAudioState = await (
+      await request.get('/api/v1/rig-audio')
+    ).json();
+    const stream = {
+      endpoint: 'default',
+      sample_rate: 48000,
+      channels: 2,
+      format: 's16' as const,
+      period_frames: 128,
+      periods: 3,
+    };
+    const controls: RigControl[] = [
+      ...echoes.map(({ id, controls }) => ({
+        target: echoTime(id),
+        label: time.name,
+        value: controls.time,
+        minimum: time.minimum,
+        maximum: time.maximum,
+        integer: time.integer,
+        logarithmic: time.logarithmic,
+        toggle: false,
+        display: `${controls.time} ms`,
+      })),
+      ...gains.flatMap((value, port) =>
+        ['left', 'right'].map((side) => ({
+          target: { kind: 'merge' as const, node: `merge-${side}`, port },
+          label: 'Level',
+          value,
+          minimum: 0,
+          maximum: 4,
+          integer: false,
+          logarithmic: false,
+          toggle: false,
+          display: `${Math.round(value * 100)}%`,
+        })),
+      ),
+    ];
+    const state: RigAudioState = {
+      ...baseline,
+      phase: 'running',
+      device_owned: true,
+      configured: {
+        revision,
+        stream: {
+          input: { ...stream, direction: 'capture' },
+          output: { ...stream, direction: 'playback' },
+          input_map: [0, 1],
+          output_map: [0, 1],
+        },
+      },
+      control: {
+        session: randomUUID(),
+        revision: 1,
+        source_revision: revision,
+        buffer_bytes: 1024,
+        latency_frames: 0,
+        modified: false,
+        controls,
+      },
+    };
+    const writes: RigAudioAction[] = [];
+    await page.route('**/api/v1/plugins/lv2?*', (route) =>
+      route.fulfill({ json: { sample_rate: 48000, plugins: [echo] } }),
+    );
+    // Only the live audio worker and LV2 scan are simulated. The browser reads
+    // the published routing from the daemon's preset store.
+    await page.route('**/api/v1/rig-audio', (route) => {
+      if (route.request().method() === 'POST') {
+        const { action } = route.request().postDataJSON() as {
+          action: RigAudioAction;
+        };
+        writes.push(action);
+        if (action.kind === 'control') {
+          const snapshot = state.control!;
+          const { target, value, session, expected_revision } = action.command;
+          expect(session).toBe(snapshot.session);
+          expect(expected_revision).toBe(snapshot.revision);
+          const control = snapshot.controls.find(
+            (c) =>
+              target.kind === 'lv2' &&
+              c.target.kind === 'lv2' &&
+              c.target.node === target.node &&
+              c.target.symbol === target.symbol,
+          );
+          expect(control).toBeDefined();
+          control!.saved ??= control!.value;
+          control!.value = value;
+          control!.display = `${value} ms`;
+          snapshot.revision += 1;
+          snapshot.modified = true;
+        }
+      }
+      return route.fulfill({ json: state });
+    });
+    await page.goto('/#rig');
+    const focus = page.getByRole('region', { name: 'Focus rig' });
+    const button = (name: string) =>
+      focus.getByRole('button', { name, exact: true });
+    const slider = (name: string) =>
+      focus.getByRole('slider', { name, exact: true });
+    const cards = focus.locator('[data-block] > button');
+    const echoA = cards.filter({ hasText: 'Echo A' });
+    const echoB = cards.filter({ hasText: 'Echo B' });
+    await expect(page.getByTestId('active-preset')).toHaveText(name, {
+      timeout: 45000,
+    });
+    await expect(echoA).toBeVisible();
+    await expect(echoB).toBeVisible();
+
+    await button('Rig options').click();
+    await page
+      .getByRole('button', { name: 'Split 1 · 2 paths: path levels' })
+      .click();
+    const split = page.getByRole('dialog', { name: 'Split · 2 paths' });
+    await expect(
+      split.getByRole('slider', { name: 'Path 1 level' }),
+    ).toHaveValue('1');
+    await expect(
+      split.getByRole('slider', { name: 'Path 2 level' }),
+    ).toHaveValue('0.65');
+    await split.getByRole('button', { name: 'Close dialog' }).click();
+
+    if (
+      await page.getByRole('button', { name: 'Use Classic layout' }).isVisible()
+    )
+      await page.keyboard.press('Escape');
+    const menu = page.getByRole('button', { name: 'Menu', exact: true });
+    await menu.click();
+    const popup = page.getByRole('menu');
+    await expect(
+      popup.getByRole('menuitem', { name: 'Settings', exact: true }),
+    ).toBeVisible();
+    await expect(
+      popup.getByRole('menuitemcheckbox', { name: 'Player', exact: true }),
+    ).toBeVisible();
+    const columns = await popup
+      .locator('[role^=menuitem] > svg')
+      .evaluateAll((icons) =>
+        icons.map((icon) => Math.round(icon.getBoundingClientRect().left)),
+      );
+    expect(new Set(columns).size).toBe(1);
+    await page.keyboard.press('Escape');
+    await button('Tree').click();
+    await expect(button('Input levels')).toBeVisible();
+    await expect(button('Output levels')).toBeVisible();
+    await button('Map').click();
+    await button('Fit graph').click();
+    for (const side of ['Input', 'Output']) {
+      const port = button(side + ' levels');
+      await expect(port).toHaveText(side === 'Input' ? 'IN' : 'OUT');
+      await expect
+        .poll(async () => (await port.boundingBox())?.width ?? 0)
+        .toBeGreaterThan(30);
+      await port.click();
+      const editor = focus.getByRole('region', { name: side + ' editor' });
+      await expect(editor.getByText(/Peak · dBFS/)).toBeVisible();
+      await expect(editor.getByRole('meter')).toHaveCount(2);
+      await button('Close controls').click();
+    }
+    expect(writes).toEqual([]);
+    await button('Tidy').click();
+    await echoA.click();
+    await button('Pin Echo A').click();
+    await button('Tools').click();
+    const tools = page.getByRole('dialog', { name: 'Tools', exact: true });
+    await tools.getByRole('searchbox', { name: 'Find a tool' }).fill('LV2');
+    await tools.getByRole('button', { name: 'Installed effects' }).click();
+    const effects = page.getByRole('dialog', { name: 'Installed effects' });
+    await expect(effects.getByText(/^Echo$/).first()).toBeVisible({
+      timeout: 20000,
+    });
+    await effects.getByRole('button', { name: 'Tools', exact: true }).click();
+    await expect(tools.getByRole('searchbox')).toHaveValue('LV2');
+    await page.keyboard.press('Escape');
+    await expect(button('Unpin Echo A')).toBeVisible();
+    await button('Tools').click();
+    await tools.getByRole('button', { name: 'Soundcheck' }).click();
+    await expect(
+      page.getByRole('region', { name: 'Levels', exact: true }),
+    ).toBeVisible({ timeout: 20000 });
+    await page.getByRole('button', { name: 'Close tools' }).click();
+    await expect(page).toHaveURL(/#rig$/);
+    await expect(button('Unpin Echo A')).toBeVisible();
+    await echoB.click();
+    await expect(echoB).toHaveAttribute('aria-pressed', 'true');
+    const a = slider('Echo A Time');
+    const b = slider('Echo B Time');
+    const grouped = (page.viewportSize()?.width ?? 0) < 900;
+    if (grouped) {
+      await button('Pin Echo B').click();
+      await button('Show pinned Echo A').click();
+    } else {
+      await expect(b).toHaveAttribute('aria-valuenow', '625');
+    }
+    await expect(a).toHaveAttribute('aria-valuenow', '375');
+    if (!grouped) {
+      await button('Pin Echo B').click();
+      const left = focus.getByRole('region', { name: 'Pinned Echo A' });
+      const right = focus.getByRole('region', { name: 'Pinned Echo B' });
+      const assertOrder = async () => {
+        const first = await left.boundingBox();
+        const second = await right.boundingBox();
+        expect(first!.x + first!.width).toBeLessThan(second!.x);
+      };
+      await assertOrder();
+      await echoA.click();
+      await expect(echoA).toHaveAttribute('aria-pressed', 'true');
+      await assertOrder();
+      await button('Fold controls').click();
+      await expect(a).toBeHidden();
+      await button('Show pinned Echo A').click();
+      await expect(a).toBeVisible();
+      await button('Dock controls right for Echo B').click();
+      await assertOrder();
+      await button('Dock controls below for Echo B').click();
+      await assertOrder();
+    }
+    expect(writes).toEqual([]);
+    await page.screenshot({
+      path: test.info().outputPath('parallel.png'),
+      scale: 'css',
+    });
+
+    await expect(a).toBeEnabled();
+    await a.press('ArrowRight');
+    await expect
+      .poll(() => writes)
+      .toMatchObject([
+        {
+          kind: 'control',
+          command: { target: echoTime('echo-a'), value: 376 },
+        },
+      ]);
+    await expect(a).toHaveAttribute('aria-valuenow', '376');
+    if (grouped) await button('Show pinned Echo B').click();
+    await expect(b).toHaveAttribute('aria-valuenow', '625');
+    await expect(b).toBeEnabled();
+    await b.press('ArrowLeft');
+    await expect
+      .poll(() => writes)
+      .toMatchObject([
+        {
+          kind: 'control',
+          command: { target: echoTime('echo-a'), value: 376 },
+        },
+        {
+          kind: 'control',
+          command: { target: echoTime('echo-b'), value: 624 },
+        },
+      ]);
+    await expect(b).toHaveAttribute('aria-valuenow', '624');
+    if (grouped) await button('Show pinned Echo A').click();
+    await expect(a).toHaveAttribute('aria-valuenow', '376');
+    await button('Unpin Echo A').click();
+    await expect(button('Unpin Echo A')).toHaveCount(0);
+    expect(writes).toHaveLength(2);
+  } finally {
+    const path = '/api/v1/presets/removal';
+    const preview = await request.get(`${path}?kind=rig&id=${revision}`);
+    expect(preview.ok(), await preview.text()).toBe(true);
+    const { token } = await preview.json();
+    const deleted = await request.post(path, {
+      data: {
+        entry_kind: 'rig',
+        id: revision,
+        expected_preview: token,
+        delete_models: false,
+      },
+    });
+    expect(deleted.ok(), await deleted.text()).toBe(true);
+  }
+});

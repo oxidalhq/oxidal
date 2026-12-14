@@ -7,7 +7,7 @@ import {
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import type { MidiMap, Preset, RigControl } from '../src/api';
+import type { MidiMap, Preset, RigAudioAction, RigControl } from '../src/api';
 import type { RigPublish } from '../src/generated/contract';
 import { sceneRig } from '../src/rigDraft';
 import {
@@ -473,6 +473,26 @@ async function mockRig(
             stomp_groups: [wetGroup(testingWet)],
           },
         };
+      } else if (action.kind === 'control') {
+        expect(action.command.session).toBe(state.control.session);
+        expect(action.command.expected_revision).toBe(state.control.revision);
+        state = {
+          ...state,
+          control: {
+            ...state.control,
+            revision: state.control.revision + 1,
+            modified: true,
+            controls: state.control.controls.map((c: RigControl) =>
+              JSON.stringify(c.target) === JSON.stringify(action.command.target)
+                ? {
+                    ...c,
+                    value: action.command.value,
+                    display: String(action.command.value) + ' ms',
+                  }
+                : c,
+            ),
+          },
+        };
       } else if (action.kind === 'scene') {
         testingWet = false;
         state = {
@@ -503,6 +523,9 @@ async function mockRig(
     },
     recall: async (next: string) => {
       state = await running(next);
+    },
+    requestPreset: (next: string) => {
+      state = { ...state, configured: { ...state.configured, revision: next } };
     },
     addWetReadback: () => {
       state.control = {
@@ -1117,11 +1140,8 @@ for (const count of [5, 7, 10]) {
   });
 }
 
-test('mixed rig authoring: scene grid saves block On/Off in version 3 and reopens it', async ({
-  page,
-  request,
-}, info) => {
-  const document = manifest(`Grid ${info.project.name} ${Date.now()}`, [
+function echoRig(name: string) {
+  const document = manifest(name, [
     { id: 'clean', name: 'Clean', value: 1 },
     { id: 'lead', name: 'Lead', value: 0.5 },
   ]);
@@ -1153,6 +1173,13 @@ test('mixed rig authoring: scene grid saves block On/Off in version 3 and reopen
   Object.assign(document.extensions['urn:oxidal:authoring'], {
     labels: { echo: 'Echo' },
   });
+  return document;
+}
+test('mixed rig authoring: scene grid saves block On/Off in version 3 and reopens it', async ({
+  page,
+  request,
+}, info) => {
+  const document = echoRig(`Grid ${info.project.name} ${Date.now()}`);
   const first = await publish(request, document);
   const playing = await mockRig(page, request, first);
   try {
@@ -1611,5 +1638,655 @@ test('mixed rig authoring: copy one block into a saved scene and refuse a stale 
     expect(writes).toEqual([]);
   } finally {
     await remove(request, await current(request, [name, staleName]));
+  }
+});
+
+test('mixed rig authoring: Focus uses the playing rig and keeps layout gestures silent', async ({
+  page,
+  request,
+}, info) => {
+  test.setTimeout(150000);
+  const name = 'After hours';
+  const revision = await publish(request, echoRig(name));
+  const target = { kind: 'lv2' as const, node: 'echo', symbol: 'time' };
+  await mockRig(page, request, revision, [
+    {
+      target,
+      label: 'Time',
+      value: 375,
+      saved: 375,
+      minimum: 20,
+      maximum: 4000,
+      toggle: false,
+      integer: true,
+      logarithmic: false,
+      display: '375 ms',
+    },
+    ...['Feedback', 'Mix'].map((label, index) => ({
+      target: { ...target, symbol: label.toLowerCase() },
+      label,
+      value: index ? 28 : 42,
+      minimum: 0,
+      maximum: 100,
+      toggle: false,
+      integer: true,
+      logarithmic: false,
+      display: index ? '28 %' : '42 %',
+    })),
+  ]);
+  const sent: { kind: string; command?: { target: unknown; value: number } }[] =
+    [];
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && req.url().endsWith('/api/v1/rig-audio'))
+      sent.push(req.postDataJSON().action);
+  });
+  const button = (name: string) =>
+    page.getByRole('button', { name, exact: true });
+  const focus = page.getByRole('region', { name: 'Focus rig' });
+  let resume!: () => void;
+  const blocked = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route(
+    '**/api/v1/rig-audio',
+    async (route) => {
+      await blocked;
+      await route.fallback();
+    },
+    { times: 1 },
+  );
+  try {
+    try {
+      await page.goto('/#rig');
+      await expect(page.getByTestId('active-preset')).toHaveText(
+        'Loading the rig…',
+      );
+      await expect(
+        page.getByRole('heading', { name: 'Audio stopped' }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByText('No preset playing', { exact: true }),
+      ).toHaveCount(0);
+    } finally {
+      resume();
+    }
+    await expect(page.getByTestId('active-preset')).toHaveText(name);
+    await expect(focus).toBeVisible();
+    await button('Rig options').click();
+    await button('Use Classic layout').click();
+    await expect(focus).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId('active-preset')).toHaveText(name, {
+      timeout: 45000,
+    });
+    await expect(focus).toHaveCount(0);
+    await openCapsule(page);
+    await button('More preset actions').click();
+    await button('Use Focus layout').click();
+    await expect(focus).toBeVisible();
+    await expect(button('Scenes · Clean')).toBeVisible();
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(500);
+    await page.screenshot({
+      scale: 'css',
+      path: info.outputPath('opened.png'),
+    });
+    const echo = focus
+      .locator('[data-block] > button')
+      .filter({ hasText: 'Echo' })
+      .first();
+    await echo.click();
+    await expect(
+      focus.getByRole('region', { name: 'Block controls' }),
+    ).toBeVisible();
+    await page.screenshot({
+      scale: 'css',
+      path: info.outputPath('selected.png'),
+    });
+    await button('Fold controls').click();
+    await button('Fit graph').click();
+    await page.waitForTimeout(350);
+    const box = await echo.boundingBox();
+    if (!box) throw new Error('Echo card missing');
+    const x = box.x + box.width / 2,
+      y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 35, y + 36, { steps: 8 });
+    await page.mouse.up();
+    await expect
+      .poll(async () => Math.round((await echo.boundingBox())!.x - box.x))
+      .toBeGreaterThan(20);
+    await button('Tidy').click();
+    await expect
+      .poll(async () => Math.abs((await echo.boundingBox())!.x - box.x))
+      .toBeLessThan(2);
+    await echo.click();
+    expect(sent).toEqual([]);
+    const slider = focus.getByRole('slider', {
+      name: 'Echo Time',
+      exact: true,
+    });
+    const canvas = focus.getByRole('application', { name: /^Signal chain/ });
+    const beforeZoom = (await echo.boundingBox())!;
+    const controlWidth = (await slider.boundingBox())!.width;
+    await canvas.press('+');
+    await expect
+      .poll(async () => (await echo.boundingBox())!.width)
+      .toBeGreaterThan(beforeZoom.width);
+    await canvas.evaluate(async (el) => {
+      await Promise.all(
+        el
+          .getAnimations({ subtree: true })
+          .filter(
+            (animation) =>
+              animation instanceof CSSTransition &&
+              animation.transitionProperty === 'transform',
+          )
+          .map((animation) => animation.finished),
+      );
+    });
+    const zoomed = (await echo.boundingBox())!;
+    expect((await slider.boundingBox())!.width).toBeCloseTo(controlWidth, 0);
+    await slider.press('ArrowRight');
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]).toMatchObject({
+      kind: 'control',
+      command: { target, value: 376 },
+    });
+    await expect(slider).toHaveAttribute('aria-valuenow', '376');
+    const unsaved = focus.locator('[data-slot="unsaved-block"]');
+    await expect(unsaved).toHaveCount(1);
+    await expect(echo).toContainText('Unsaved');
+    const edited = (await echo.boundingBox())!;
+    for (const axis of ['x', 'y', 'width'] as const)
+      expect(edited[axis]).toBeCloseTo(zoomed[axis], 0);
+    await button('Review & undo').click();
+    await page.screenshot({
+      scale: 'css',
+      path: info.outputPath('review-change.png'),
+    });
+    await page.getByRole('button', { name: /^Undo: Echo .*Time/ }).click();
+    await expect(slider).toHaveAttribute('aria-valuenow', '375');
+    await expect(unsaved).toHaveCount(0);
+    expect(sent[1]).toMatchObject({
+      kind: 'control',
+      command: { target, value: 375 },
+    });
+    await page.keyboard.press('Escape');
+    await expect(button('Scenes · Clean')).toContainText('Scene · Clean');
+    await button('Scenes · Clean').click();
+    if ((page.viewportSize()?.width ?? 0) >= 768) {
+      const editor = focus.getByRole('region', { name: 'Scenes editor' });
+      const dragScenePanel = async (dx: number) => {
+        const before = await editor.boundingBox();
+        const grip = await editor.getByTitle('Drag controls').boundingBox();
+        if (!before || !grip) throw new Error('Scene panel not visible');
+        const x = grip.x + grip.width / 2;
+        const y = grip.y + grip.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + dx, y - 20, { steps: 4 });
+        const atPointer = async () => {
+          const box = await editor.boundingBox();
+          expect(box!.x).toBeCloseTo(before.x + dx, 0);
+          expect(box!.y).toBeCloseTo(before.y - 20, 0);
+          expect(box!.width).toBeCloseTo(before.width, 0);
+          expect(box!.height).toBeCloseTo(before.height, 0);
+        };
+        try {
+          await expect(atPointer).toPass({ timeout: 2500 });
+        } finally {
+          await page.mouse.up();
+        }
+        await atPointer();
+      };
+      await dragScenePanel(18);
+      await button('Dock controls right').click();
+      await button('Fold controls').click();
+      await button('Scenes · Clean').click();
+      await dragScenePanel(-18);
+    }
+    await button('Scene 2: Lead').click();
+    await expect(button('Scenes · Lead')).toBeVisible();
+    await button('Rig options').click();
+    await button('Use Classic layout').click();
+    await expect(focus).toHaveCount(0);
+    await expect(page.getByTestId('active-preset')).toHaveText(name);
+    expect(sent.map((c) => c.kind)).toEqual(['control', 'control', 'scene']);
+  } finally {
+    await remove(request, [revision]);
+  }
+});
+
+test('mixed rig authoring: Focus ignores a late graph after another recall', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(150000);
+  const start = await publish(request, echoRig('First song'));
+  const slow = await publish(request, echoRig('Slow song'));
+  const last = await publish(request, echoRig('Last song'));
+  const playing = await mockRig(page, request, start);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const writes = audioWrites(page);
+  await page.addInitScript(() =>
+    localStorage.setItem('oxidal.rig.layout', JSON.stringify('focus')),
+  );
+  const focus = page.getByRole('region', { name: 'Focus rig' });
+  const title = page.getByTestId('active-preset');
+  try {
+    await page.goto('/#rig');
+    await expect(title).toHaveText('First song');
+    await focus
+      .locator('[data-block] > button')
+      .filter({ hasText: 'Echo' })
+      .first()
+      .click();
+    await expect(
+      focus.getByRole('button', { name: 'Fold controls' }),
+    ).toBeVisible();
+    await page.route('**/api/v1/presets/rigs/' + slow, async (route) => {
+      await gate;
+      await route.continue();
+    });
+    await playing.recall(slow);
+    await expect(focus.getByText('Loading signal path…')).toBeVisible({
+      timeout: 20000,
+    });
+    await expect(focus.locator('[data-block]')).toHaveCount(0);
+    await expect(
+      focus.getByRole('button', { name: 'Save preset' }),
+    ).toHaveCount(0);
+    await playing.recall(last);
+    await expect(title).toHaveText('Last song', { timeout: 20000 });
+    const response = page.waitForResponse((res) =>
+      res.url().endsWith('/api/v1/presets/rigs/' + slow),
+    );
+    release();
+    await (await response).finished();
+    await expect(focus.getByText('Loading signal path…')).toHaveCount(0);
+    await expect(
+      focus.locator('[data-block] > button').filter({ hasText: 'Echo' }),
+    ).toBeVisible();
+    await expect(title).toHaveText('Last song');
+    expect(writes).toEqual([]);
+  } finally {
+    release();
+    await remove(request, [start, slow, last]);
+  }
+});
+
+test('mixed rig authoring: Focus retries a missing or mismatched signal path without restarting audio', async ({
+  page,
+  request,
+}) => {
+  const first = await publish(request, echoRig('First path'));
+  const second = await publish(request, echoRig('Second path'));
+  const playing = await mockRig(page, request, first);
+  const writes = audioWrites(page);
+  await page.addInitScript(() =>
+    localStorage.setItem('oxidal.rig.layout', JSON.stringify('focus')),
+  );
+  const focus = page.getByRole('region', { name: 'Focus rig' });
+  const title = page.getByTestId('active-preset');
+  const retry = page.getByRole('button', { name: 'Retry signal path' });
+  const blocks = focus.locator('[data-block]');
+  const path = '**/api/v1/presets/rigs/' + second;
+  try {
+    await page.goto('/#rig');
+    await expect(title).toHaveText('First path');
+    await page.route(path, (route) =>
+      route.fulfill({ status: 404, json: { error: 'Preset missing.' } }),
+    );
+    await playing.recall(second);
+    await expect(retry).toBeVisible({ timeout: 20000 });
+    await expect(blocks).toHaveCount(0);
+    await expect(focus.getByText('Loading signal path…')).toHaveCount(0);
+    await page.unroute(path);
+    const wrong = await request.get('/api/v1/presets/rigs/' + first);
+    await page.route(path, (route) => route.fulfill({ response: wrong }));
+    await retry.click();
+    await expect(
+      page.getByText(/device returned a different preset/),
+    ).toBeVisible();
+    await expect(blocks).toHaveCount(0);
+    await page.unroute(path);
+    await retry.click();
+    await expect(title).toHaveText('Second path');
+    await expect(retry).toHaveCount(0);
+    await expect(blocks.first()).toBeVisible();
+    expect(writes).toEqual([]);
+  } finally {
+    await remove(request, [first, second]);
+  }
+});
+
+test('mixed rig authoring: Focus waits for worker confirmation and follows a reversed switch', async ({
+  page,
+  request,
+}) => {
+  const first = await publish(request, echoRig('Before reversal'));
+  const second = await publish(request, echoRig('Interrupted change'));
+  const playing = await mockRig(page, request, first);
+  const writes = audioWrites(page);
+  await page.addInitScript(() =>
+    localStorage.setItem('oxidal.rig.layout', JSON.stringify('focus')),
+  );
+  const focus = page.getByRole('region', { name: 'Focus rig' });
+  const title = page.getByTestId('active-preset');
+  const pending = focus.getByText('Waiting for preset confirmation…');
+  try {
+    await page.goto('/#rig');
+    await expect(title).toHaveText('Before reversal');
+    const document = page.waitForResponse((res) =>
+      res.url().endsWith('/api/v1/presets/rigs/' + second),
+    );
+    playing.requestPreset(second);
+    await (await document).finished();
+    await expect(pending).toBeVisible();
+    await expect(focus.locator('[data-block]')).toHaveCount(0);
+    await expect(
+      focus.getByRole('button', { name: 'Save preset' }),
+    ).toHaveCount(0);
+    await playing.recall(first);
+    await expect(pending).toHaveCount(0);
+    await expect(title).toHaveText('Before reversal');
+    await expect(focus.locator('[data-block]').first()).toBeVisible();
+    expect(writes).toEqual([]);
+  } finally {
+    await remove(request, [first, second]);
+  }
+});
+
+test('mixed rig authoring: Focus does not replay a rejected scene change after the same preset reopens', async ({
+  page,
+  request,
+}) => {
+  const first = await publish(request, echoRig('Reopened song'));
+  const playing = await mockRig(page, request, first);
+  const writes: string[] = [];
+  await page.route('**/api/v1/rig-audio', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    writes.push(route.request().postDataJSON().action.kind);
+    await playing.recall(first);
+    await route.fulfill({
+      status: 409,
+      json: { error: 'audio_state_conflict' },
+    });
+  });
+  await page.addInitScript(() =>
+    localStorage.setItem('oxidal.rig.layout', JSON.stringify('focus')),
+  );
+  const focus = page.getByRole('region', { name: 'Focus rig' });
+  try {
+    await page.goto('/#rig');
+    await expect(page.getByTestId('active-preset')).toHaveText('Reopened song');
+    await focus.getByRole('button', { name: 'Scenes · Clean' }).click();
+    await page.getByRole('button', { name: 'Scene 2: Lead' }).click();
+    await expect(
+      page.getByText(/Could not update the rig/).first(),
+    ).toBeVisible();
+    await expect(
+      focus.getByRole('button', { name: 'Scenes · Clean' }),
+    ).toBeVisible();
+    expect(writes).toEqual(['scene']);
+  } finally {
+    await remove(request, [first]);
+  }
+});
+
+test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and Perform', async ({
+  page,
+  request,
+}, info) => {
+  test.setTimeout(150000);
+  page.setDefaultTimeout(15000);
+  const name = 'Evening show';
+  const scenes = [
+    'Opening',
+    'Verse',
+    'Lift',
+    'Chorus',
+    'Break',
+    'Solo',
+    'Quiet verse',
+    'Last chorus',
+    'Outro',
+    'Final chord',
+  ].map((name, index) => ({
+    id: `cue-${index + 1}`,
+    name,
+    value: (100 - index * 5) / 100,
+  }));
+  const effects = (
+    [
+      ['Wah', 'wah'],
+      ['Swell', 'swell'],
+      ['Fuzz', 'fuzz'],
+      ['Sustain', 'sustain'],
+      ['Motion', 'motion'],
+      ['Show Echo', 'echo'],
+      ['Bloom', 'bloom'],
+      ['Moment', 'moment'],
+      ['Hold', 'hold'],
+      ['Throw Echo', 'echo'],
+      ['Outro Motion', 'motion'],
+      ['Outro Bloom', 'bloom'],
+    ] as const
+  ).map(([name, plugin], index) => ({
+    id: `fx-${index + 1}`,
+    name,
+    plugin,
+  }));
+  const document = manifest(name, scenes);
+  document.oxidal.graph.nodes.splice(
+    1,
+    0,
+    ...effects.map(({ id }) => ({
+      id,
+      kind: 'lv2',
+      audioInputs: 1,
+      audioOutputs: 1,
+      instance: id,
+      bypassed: false,
+    })),
+  );
+  document.oxidal.graph.edges = document.oxidal.graph.nodes
+    .slice(1)
+    .map(({ id }, index) => ({
+      from: { node: document.oxidal.graph.nodes[index]!.id, port: 0 },
+      to: { node: id, port: 0 },
+    }));
+  Object.assign(document.oxidal, {
+    lv2: effects.map(({ id, plugin }) => ({
+      id,
+      pluginUri: `urn:oxidal:plugin:${plugin}#mono`,
+      controls: id === 'fx-6' ? { time: 375 } : {},
+      assets: [],
+      requiredFeatures: [],
+    })),
+  });
+  Object.assign(document.extensions['urn:oxidal:authoring'], {
+    labels: Object.fromEntries(effects.map(({ id, name }) => [id, name])),
+  });
+  const revision = await publish(request, document);
+
+  try {
+    await mockRig(page, request, revision, [
+      {
+        target: { kind: 'lv2', node: 'fx-6', symbol: 'time' },
+        label: 'Time',
+        value: 375,
+        minimum: 20,
+        maximum: 4000,
+        toggle: false,
+        integer: true,
+        logarithmic: false,
+        display: '375 ms',
+      },
+    ]);
+    const writes: RigAudioAction[] = [];
+    page.on('request', (req) => {
+      if (req.method() === 'POST' && req.url().endsWith('/api/v1/rig-audio'))
+        writes.push(req.postDataJSON().action);
+    });
+    await page.addInitScript(() =>
+      localStorage.setItem('oxidal.rig.layout', JSON.stringify('focus')),
+    );
+    await page.goto('/#rig');
+    const focus = page.getByRole('region', { name: 'Focus rig', exact: true });
+    const title = page.getByTestId('active-preset');
+    const button = (name: string) =>
+      focus.getByRole('button', { name, exact: true });
+    const cards = focus.locator('[data-block] > button');
+    await expect(title).toHaveText(name);
+    await expect(cards).toHaveCount(12);
+    const wordmark = page.locator(
+      '[data-slot="focus-navigation"] img[alt="Oxidal"]',
+    );
+    await expect(wordmark).toHaveAttribute('src', '/brand/wordmark.svg');
+    await expect
+      .poll(() => wordmark.evaluate((el: HTMLImageElement) => el.naturalWidth))
+      .toBeGreaterThan(0);
+    await button('Fit graph').click();
+    for (const label of ['Input levels', 'Output levels']) {
+      await expect(button(label)).toBeInViewport({ ratio: 0.98 });
+      await expect
+        .poll(async () => (await button(label).boundingBox())?.width ?? 0)
+        .toBeGreaterThan(30);
+    }
+    await cards.filter({ hasText: 'Show Echo' }).click();
+    await button('Pin Show Echo').click();
+    const header = page.locator('[data-slot="focus-navigation"]');
+    await expect(header).toBeVisible();
+    await expect(page.locator('[data-slot="floating-capsule"]')).toHaveCount(0);
+    const nav = (name: string) =>
+      header.getByRole('button', { name, exact: true });
+    const desktop = (page.viewportSize()?.width ?? 0) >= 768;
+    if (desktop) {
+      const initial = await button('Fit graph').innerText();
+      await button('Zoom in').click();
+      await expect(button('Fit graph')).not.toHaveText(initial);
+    }
+    const zoom = await button('Fit graph').innerText();
+    const pinned = button('Unpin Show Echo');
+    await nav('Library').click();
+    await expect(
+      page.getByRole('button', { name: 'Close Library' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('searchbox', { name: 'Search presets' }),
+    ).toBeVisible();
+    await page.screenshot({
+      scale: 'css',
+      path: info.outputPath('focus-library.png'),
+    });
+    await page.keyboard.press('Escape');
+    await expect(pinned).toBeVisible();
+    await expect(button('Fit graph')).toHaveText(zoom);
+    await nav('Menu').click();
+    await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+    await expect(
+      page.getByRole('button', { name: 'Close Settings' }),
+    ).toBeVisible();
+    if (desktop) await page.mouse.click(20, 210);
+    else await page.keyboard.press('Escape');
+    await expect(pinned).toBeVisible();
+    await expect(button('Fit graph')).toHaveText(zoom);
+    if (desktop) {
+      await nav('Library').click();
+      await page.getByRole('button', { name: 'Dock Library left' }).click();
+      const search = page.getByRole('searchbox', { name: 'Search presets' });
+      await search.fill(name);
+      await page
+        .getByRole('button', { name: 'Minimise the left dock' })
+        .click();
+      await page
+        .getByRole('button', { name: 'Open Library', exact: true })
+        .click();
+      await expect(search).toHaveValue(name);
+      await expect(
+        page.getByRole('button', { name: 'Favourite ' + name }),
+      ).toBeVisible();
+      await page.screenshot({
+        scale: 'css',
+        path: info.outputPath('focus-docked.png'),
+      });
+      await page
+        .getByRole('button', { name: 'Library: where to keep it' })
+        .click();
+      await page.getByRole('menuitem', { name: 'Close', exact: true }).click();
+      await expect(search).toBeHidden();
+      await expect(button('Fit graph')).toHaveText(zoom);
+    }
+    await page.screenshot({
+      scale: 'css',
+      path: info.outputPath('focus-return.png'),
+    });
+    await button('Scenes · Opening').click();
+    await expect(
+      focus.getByRole('button', { name: /^Scene \d+: / }),
+    ).toHaveCount(10);
+    await button('Scene 10: Final chord').click();
+    await expect(button('Scenes · Final chord')).toBeVisible();
+
+    const unpin = button('Unpin Show Echo');
+    const reopen = button('Show pinned Show Echo');
+    await expect(unpin.or(reopen).first()).toBeVisible();
+    if (await reopen.isVisible()) await reopen.click();
+    await expect(unpin).toBeVisible();
+    await expect(
+      focus.getByRole('slider', { name: 'Show Echo Time', exact: true }),
+    ).toHaveAttribute('aria-valuenow', '375');
+
+    await page
+      .getByRole('button', { name: 'Perform view', exact: true })
+      .click();
+    const perform = page.getByRole('region', { name: 'Perform', exact: true });
+    await expect(
+      perform.getByText('Scene · Final chord', { exact: true }),
+    ).toBeVisible();
+    const layout = perform.getByRole('combobox', {
+      name: 'On-screen controller layout',
+    });
+    await expect(layout).toHaveText('Ten switches');
+    await page.screenshot({
+      scale: 'css',
+      path: info.outputPath('focus-perform.png'),
+    });
+    await layout.click();
+    await page.getByRole('option', { name: 'Four switches' }).click();
+    await expect(
+      perform
+        .getByRole('group', { name: /Footswitches.*4 switches/ })
+        .getByRole('button'),
+    ).toHaveCount(4);
+    await layout.click();
+    await page.getByRole('option', { name: 'Ten switches' }).click();
+    const board = perform.getByRole('group', {
+      name: /Footswitches.*10 switches/,
+    });
+    await expect(board.getByRole('button')).toHaveCount(10);
+    await board.getByRole('button', { name: '2 Verse', exact: true }).click();
+    await expect(
+      perform.getByText('Scene · Verse', { exact: true }),
+    ).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Edit, back to Rig', exact: true })
+      .click();
+    await expect(button('Scenes · Verse')).toBeVisible();
+    await expect(button('Fit graph')).toHaveText(zoom);
+    await expect(title).toHaveText(name);
+    await expect(cards).toHaveCount(12);
+    expect(writes).toMatchObject([
+      { kind: 'scene', command: { scene: 'cue-10', expected_revision: 1 } },
+      { kind: 'scene', command: { scene: 'cue-2', expected_revision: 2 } },
+    ]);
+  } finally {
+    await remove(request, [revision]);
   }
 });
