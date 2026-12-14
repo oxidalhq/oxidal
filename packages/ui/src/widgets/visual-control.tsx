@@ -272,18 +272,23 @@ export function VisualControl({
                 vectorEffect="non-scaling-stroke"
               />
             ))}
-            <polyline
-              points={handles
-                .map(
-                  (h) =>
-                    `${h.at!.x! * 100},${Number(((0.9 - 0.8 * toUnit(byId[h.y!.control]!)) * 100).toFixed(4))}`,
-                )
-                .join(' ')}
-              fill="none"
-              className="stroke-current"
-              strokeWidth="1.5"
-              vectorEffect="non-scaling-stroke"
-            />
+            {handles.map((handle) => {
+              const x = handle.at!.x! * 100;
+              const value = toUnit(byId[handle.y!.control]!);
+              return (
+                <line
+                  key={handle.id}
+                  data-control-guide={handle.id}
+                  x1={x}
+                  x2={x}
+                  y1={90}
+                  y2={Number(((0.9 - 0.8 * value) * 100).toFixed(4))}
+                  className="stroke-wire"
+                  strokeWidth="1.5"
+                  vectorEffect="non-scaling-stroke"
+                />
+              );
+            })}
           </svg>
         ) : (
           <BlockVisual

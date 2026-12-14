@@ -193,10 +193,17 @@ it('plots normalized capture controls at their actual positions and follows read
     <VisualControl kind="amp" controls={controls} onControl={onControl} />,
   );
   expect(screen.getByText('Control values · drag vertically')).toBeVisible();
-  expect(container.querySelector('polyline')).toHaveAttribute(
-    'points',
-    '25,50 50,50 75,50',
-  );
+  expect(container.querySelector('polyline')).toBeNull();
+  const guides = () =>
+    [...container.querySelectorAll('[data-control-guide]')].map((guide) => [
+      guide.getAttribute('x1'),
+      guide.getAttribute('y2'),
+    ]);
+  expect(guides()).toEqual([
+    ['25', '50'],
+    ['50', '50'],
+    ['75', '50'],
+  ]);
   fireEvent.keyDown(screen.getByRole('slider', { name: 'Input gain' }), {
     key: 'ArrowUp',
   });
@@ -226,15 +233,19 @@ it('plots normalized capture controls at their actual positions and follows read
   rerender(
     <VisualControl
       kind="amp"
-      controls={controls.map((c) => ({ ...c, value: 0.75 }))}
+      controls={controls.map((c, index) => ({
+        ...c,
+        value: index === 2 ? 0.75 : 0.5,
+      }))}
       onControl={onControl}
       disabled
     />,
   );
-  expect(container.querySelector('polyline')).toHaveAttribute(
-    'points',
-    '25,30 50,30 75,30',
-  );
+  expect(guides()).toEqual([
+    ['25', '50'],
+    ['50', '50'],
+    ['75', '30'],
+  ]);
   expect(screen.getByRole('slider', { name: 'Mix' })).toHaveAttribute(
     'aria-valuenow',
     '0.75',
