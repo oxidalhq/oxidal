@@ -153,9 +153,9 @@ export function RigHeader({
                     revision,
                   })
                 : '',
-              name: matching?.manifest.name,
+              name: rig.displayName ?? matching?.manifest.name,
               modified: !!changed || !!copyOnEdit,
-              refresh: revision,
+              refresh: copyOnEdit ? `working-${revision}` : revision,
             }}
             disabled={waiting && !canChooseWithoutEditor}
             onSelect={(choice) => void choose(choice)}
@@ -407,8 +407,9 @@ export function RigHeader({
           onCancel={() => setStepping(null)}
         >
           <p>
-            {matching?.manifest.name ?? 'This preset'} has changes that are not
-            saved. {stepping < 0 ? 'Undo' : 'Redo'} plays the preset as it was{' '}
+            {rig.displayName ?? matching?.manifest.name ?? 'This preset'} has
+            changes that are not saved. {stepping < 0 ? 'Undo' : 'Redo'} plays
+            the preset as it was{' '}
             {stepping < 0 ? 'before your last edit' : 'after that edit'}, so
             those changes are not kept. Save a copy first to keep them.
           </p>
@@ -429,7 +430,10 @@ export function RigHeader({
         >
           <p>
             Reload the saved version of{' '}
-            {copyOnEdit?.sourceName ?? matching?.manifest.name ?? 'this preset'}
+            {copyOnEdit?.sourceName ??
+              rig.displayName ??
+              matching?.manifest.name ??
+              'this preset'}
             . Audio will restart and release any caught loop.
           </p>
           <ActionRow>
@@ -473,9 +477,9 @@ export function RigHeader({
           onCancel={() => setDiscarding(null)}
         >
           <p>
-            {matching?.manifest.name ?? 'This preset'} has unsaved changes.
-            Opening {discarding.name} will discard these edits. Choose Keep
-            editing to return to the rig and save them.
+            {rig.displayName ?? matching?.manifest.name ?? 'This preset'} has
+            unsaved changes. Opening {discarding.name} will discard these edits.
+            Choose Keep editing to return to the rig and save them.
           </p>
           <ActionRow>
             <Button variant="outline" onClick={() => setDiscarding(null)}>

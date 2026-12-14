@@ -116,7 +116,7 @@ export function MixedRig(props: {
         now={{
           session: state.session,
           playing: running,
-          name: matching?.manifest.name,
+          name: rig.displayName ?? matching?.manifest.name,
           modified: !!changed,
           scene: state.control?.scenes?.scenes.find(
             (scene) =>
@@ -242,7 +242,7 @@ export function MixedRig(props: {
                     revision,
                   })
                 : '',
-              name: matching?.manifest.name,
+              name: rig.displayName ?? matching?.manifest.name,
               modified: !!changed,
               refresh: revision,
             }}
@@ -258,7 +258,7 @@ export function MixedRig(props: {
             phase={state.phase}
             current={{
               key: revision ? choiceKey({ kind: 'scenes', revision }) : '',
-              name: matching?.manifest.name,
+              name: rig.displayName ?? matching?.manifest.name,
               modified: !!changed,
               refresh: revision,
             }}

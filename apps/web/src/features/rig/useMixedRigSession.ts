@@ -557,6 +557,10 @@ export function useMixedRigSession({
       );
     else sessionStorage.removeItem('oxidal.mixed.copy-on-edit');
   }, [copyOnEdit]);
+  const [catalogName, setCatalogName] = useState<{
+    revision: string;
+    name: string;
+  }>();
   // The device marks an edit's copy of a preset that is not in Mine as an
   // unsaved working copy, and the mark follows every later edit. The banner
   // follows the playing revision's mark, so it also returns after a reload.
@@ -570,6 +574,7 @@ export function useMixedRigSession({
         const item = catalog.items.find(
           (i) => i.kind === 'rig' && i.id === revision,
         );
+        if (item) setCatalogName({ revision, name: item.name });
         const source = item?.working_of;
         if (!item || !source) {
           setCopyOnEdit(null);
@@ -627,11 +632,14 @@ export function useMixedRigSession({
     });
     return () => abort.abort();
   }, [matching]);
+  // Keeping a working copy can rename its catalogue entry without rewriting the bundle.
+  const displayName =
+    catalogName && catalogName.revision === revision
+      ? catalogName.name
+      : matching?.manifest.name;
   useEffect(() => {
-    onPlaying(
-      state?.phase === 'running' ? (matching?.manifest.name ?? 'Rig') : null,
-    );
-  }, [state?.phase, matching, onPlaying]);
+    onPlaying(state?.phase === 'running' ? (displayName ?? 'Rig') : null);
+  }, [state?.phase, displayName, onPlaying]);
   const checked = !!state || !!readError;
   useEffect(() => {
     if (!checked) return;
@@ -1301,9 +1309,10 @@ export function useMixedRigSession({
               before: before.revision,
               to: published.revision,
             },
-            !firstEdit &&
-              origin === 'mine' &&
-              manifest.id === opened.manifest.id,
+            (focus && firstEdit && origin === 'mine') ||
+              (!firstEdit &&
+                origin === 'mine' &&
+                manifest.id === opened.manifest.id),
           ),
         );
         setDocument(published);
@@ -1403,8 +1412,22 @@ export function useMixedRigSession({
       setError('');
       try {
         const earlier = await rigDocument(target);
-        const manifest_json =
-          publishedJson.current.get(target) ?? JSON.stringify(earlier.manifest);
+        // First undo can cross from a working copy to the saved original.
+        // Keep the copy's identity so its source and set entries stay intact.
+        const restoreCopy = earlier.manifest.id !== opened.manifest.id;
+        if (
+          restoreCopy &&
+          (!history ||
+            history.preset !== opened.manifest.id ||
+            copyOnEdit?.copy !== opened.revision ||
+            step !== -1 ||
+            history.at !== 1)
+        )
+          throw new Error('This change belongs to another preset.');
+        const manifest_json = restoreCopy
+          ? JSON.stringify({ ...earlier.manifest, id: opened.manifest.id })
+          : (publishedJson.current.get(target) ??
+            JSON.stringify(earlier.manifest));
         const published = await publishRig({
           manifest_json,
           resources: Object.fromEntries(
@@ -1416,13 +1439,18 @@ export function useMixedRigSession({
           source: { kind: 'rig', id: opened.revision },
         });
         publishedJson.current.set(published.revision, manifest_json);
+        await loadDocument(published.revision);
+        await playScenes(published.revision);
+        const next = await rigAudioState();
+        if (copyOnEdit?.copy === opened.revision)
+          setCopyOnEdit({ ...copyOnEdit, copy: published.revision });
         setHistory((h) =>
           h && h.revisions[h.at] === opened.revision
             ? afterStep(h, step, published.revision)
             : h,
         );
-        await playScenes(published.revision);
-        accept(await rigAudioState());
+        setDocument(published);
+        accept(next);
       } catch (cause) {
         if (alive.current)
           failEdit(
@@ -1718,7 +1746,9 @@ export function useMixedRigSession({
   function openSave(opening: RigAudioState) {
     if (!matching) return;
     setName(
-      copyOnEdit ? `${copyOnEdit.sourceName} copy` : matching.manifest.name,
+      copyOnEdit
+        ? `${copyOnEdit.sourceName} copy`
+        : (displayName ?? matching.manifest.name),
     );
     setSaveOpening(opening);
     setError('');
@@ -1922,6 +1952,7 @@ export function useMixedRigSession({
     });
   }
   return {
+    displayName,
     view: shownView,
     viewForBlock,
     awaitingControl,

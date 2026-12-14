@@ -175,3 +175,23 @@ it('separates audio confirmation from loading a Classic graph', () => {
   rerender(<RigHeader {...view} />);
   expect(screen.queryByText(/Loading signal path/)).toBeNull();
 });
+
+it('uses the saved Library name in a switch warning when the embedded name differs', () => {
+  const { view } = props();
+  const discarding = {
+    kind: 'tone3000',
+    id: 'other',
+    owned: false,
+    origin: 'tone3000',
+    name: 'Clean',
+  } as const;
+  render(
+    <RigHeader
+      {...view}
+      rig={{ ...view.rig, displayName: 'Saved Lead', discarding }}
+    />,
+  );
+  expect(screen.getByRole('dialog')).toHaveTextContent(
+    'Saved Lead has unsaved changes. Opening Clean',
+  );
+});

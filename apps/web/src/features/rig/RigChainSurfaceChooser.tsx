@@ -34,7 +34,7 @@ export function RigChainSurfaceChooser({ rig, vm }: RigViewProps) {
   if (format)
     return (
       <ModelPicker
-        name={matching?.manifest.name ?? 'this rig'}
+        name={rig.displayName ?? matching?.manifest.name ?? 'this rig'}
         intent="add"
         initialFormat={format}
         allowedFormat={format}
@@ -66,7 +66,7 @@ export function RigChainSurfaceChooser({ rig, vm }: RigViewProps) {
   return (
     <SlotChooser
       sampleRate={state.configured.stream.input.sample_rate}
-      presetName={matching?.manifest.name ?? 'this preset'}
+      presetName={rig.displayName ?? matching?.manifest.name ?? 'this preset'}
       modified={!!changed}
       allowEffects
       modelsAllowed
