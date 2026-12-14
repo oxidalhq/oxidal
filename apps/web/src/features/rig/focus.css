@@ -459,3 +459,27 @@
     padding-right: 0;
   }
 }
+
+/* Keep the common edit actions together even when the inspector moves. */
+.focus-grip .focus-scene {
+  max-width: 9rem;
+  padding-inline: 0.5rem;
+}
+@container (max-width: 420px) {
+  .focus-grip .focus-scene {
+    max-width: 6.5rem;
+  }
+  .focus-grip [data-slot='preset-actions'] > button[aria-label='Save preset'] {
+    width: 44px;
+    padding-inline: 0;
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (min-width: 1240px) and (min-height: 560px) {
+  .focus-top[data-folded='true'] {
+    inset: auto auto 8px 50%;
+    transform: translateX(-50%);
+    max-width: min(410px, 33%);
+  }
+}

@@ -269,7 +269,8 @@ export function RouteMap(
                 }
               : undefined
           }
-          tint={f ? undefined : (id) => tile.get(id)?.tint}
+          tint={(id) => tile.get(id)?.tint}
+          tintWires={!!f}
           off={(id) => {
             const t = tile.get(id);
             return (t?.on === false && !t.empty) || silent.has(id);

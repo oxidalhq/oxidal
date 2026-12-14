@@ -476,6 +476,7 @@ function Workspace({
             </PanZoom>
           ) : (
             <SignalPath
+              sceneIndex={sceneIndex}
               route={s.compare ? s.saved.route : sound.route}
               rig={rig}
               selected={selected}

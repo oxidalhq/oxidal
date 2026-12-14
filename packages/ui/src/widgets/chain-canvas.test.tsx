@@ -170,3 +170,24 @@ it('keeps the minimap off until asked, and remembers the choice', async () => {
     screen.queryByRole('group', { name: 'Chain overview map' }),
   ).toBeNull();
 });
+
+it('tints only sounding scene connections and keeps the selected dashed arrows visible', () => {
+  const props = {
+    graph,
+    selected: 'gate',
+    onSelect: () => {},
+    flowing: true,
+    tint: (id: string) => (id === 'gate' ? 'var(--scene-1)' : undefined),
+  };
+  const { container, rerender } = render(<ChainCanvas {...props} />);
+  const wires = () => container.querySelectorAll('path[data-in-scene]');
+  expect(wires()).toHaveLength(0);
+  rerender(<ChainCanvas {...props} tintWires />);
+  expect(wires()).toHaveLength(2);
+  for (const wire of wires()) {
+    expect(wire).toHaveAttribute('stroke-dasharray', '5 5');
+    expect(wire).toHaveAttribute('marker-end', 'url(#chain-arrowHi)');
+  }
+  rerender(<ChainCanvas {...props} tintWires off={(id) => id === 'amp'} />);
+  expect(wires()).toHaveLength(1);
+});

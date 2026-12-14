@@ -133,6 +133,22 @@ export function FocusWorkspace({
   // Parameter changes have individual reverts, separate from rig history.
   const individual =
     open && changes && !rig.canUndo && !rig.canRedo && edits.count > 0;
+  const sceneButton = (
+    <Button
+      variant="ghost"
+      aria-label={vm.soundingScene ? 'Scenes · ' + showScene : 'Scenes'}
+      className="focus-scene"
+      aria-expanded={f.tab === 'scenes'}
+      onClick={() =>
+        f.show(f.tab === 'scenes' ? (selected ? 'block' : null) : 'scenes')
+      }
+    >
+      <span className="truncate">
+        {vm.soundingScene ? <>Scene · {showScene}</> : showScene}
+      </span>
+      <CaretDown />
+    </Button>
+  );
   const actions = (
     <PresetActions
       compact={!open}
@@ -155,6 +171,7 @@ export function FocusWorkspace({
         }
       }
     >
+      {open && sceneButton}
       {open && changes && (
         <Popover>
           <PopoverTrigger asChild>
@@ -247,19 +264,9 @@ export function FocusWorkspace({
       }}
     >
       <div className="focus-stage">{chain}</div>
-      <div className="focus-top">
+      <div className="focus-top" data-folded={!open}>
         <div className="focus-strip">
-          <Button
-            variant="ghost"
-            aria-label={vm.soundingScene ? 'Scenes · ' + showScene : 'Scenes'}
-            aria-expanded={f.tab === 'scenes'}
-            onClick={() => f.show(f.tab === 'scenes' ? null : 'scenes')}
-          >
-            <span className="truncate">
-              {vm.soundingScene ? <>Scene · {showScene}</> : showScene}
-            </span>
-            <CaretDown />
-          </Button>
+          {!open && sceneButton}
           {!open && actions}
           <Popover>
             <PopoverTrigger asChild>

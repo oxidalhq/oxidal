@@ -7,6 +7,7 @@ import type { GraphEdge } from '../lib/chain-graph';
 import { focusGraph, type Offsets } from '../lib/focus-graph';
 import { moveStep } from '../lib/route';
 import { edgeKey, type RouteAt, routeGraph } from '../lib/route-graph';
+import { sceneColour } from '../lib/scene-colours';
 import { ToneBlock } from '../widgets/capture-cover';
 import { ChainCanvas } from '../widgets/chain-canvas';
 import { UnsavedBlock } from '../widgets/unsaved-block';
@@ -20,6 +21,7 @@ export function SignalPath({
   route,
   rig,
   selected,
+  sceneIndex = -1,
   select,
   pins,
   canvas,
@@ -38,6 +40,7 @@ export function SignalPath({
   route: Route;
   rig: Rig;
   selected: string | null;
+  sceneIndex?: number;
   select: (id: string | null) => void;
   pins: string[];
   canvas: ChainCanvasControl;
@@ -105,6 +108,13 @@ export function SignalPath({
         insetTop={insetTop}
         disabled={locked}
         flowing={!muted}
+        off={(id) => blocks.get(id)?.enabled === false}
+        tintWires
+        tint={(id) =>
+          sceneIndex >= 0 && blocks.get(id)?.enabled
+            ? sceneColour(sceneIndex)
+            : undefined
+        }
         plusAlways={() => true}
         plusAllowed={([from]) => !from.includes(':dry:')}
         onSelect={select}

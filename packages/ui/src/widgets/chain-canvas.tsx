@@ -180,6 +180,7 @@ export function ChainCanvas({
   plusLabel,
   laneLabel,
   tint,
+  tintWires = false,
   off,
   movable,
   onKeyMove,
@@ -227,6 +228,8 @@ export function ChainCanvas({
   laneLabel?: (lane: number) => string;
   /** A colour for a block's outline, such as the sounding scene's. */
   tint?: (id: string) => string | undefined;
+  /** Extend the sounding scene colour to the connected dashed lines. */
+  tintWires?: boolean;
   /** A bypassed block is drawn faded. */
   off?: (id: string) => boolean;
   /** Which blocks can be dragged. */
@@ -1082,11 +1085,21 @@ export function ChainCanvas({
             const { d } = edgeShape(p, q, lay);
             const hi = selected === a || selected === b;
             const faded = dim(p) || dim(q) || !lay.reach.has(a);
+            const scene =
+              tintWires &&
+              !faded &&
+              !off?.(a) &&
+              !off?.(b) &&
+              (tint?.(a) ?? tint?.(b));
+            const ink = hi
+              ? 'var(--color-foreground)'
+              : 'var(--color-muted-foreground)';
             return (
               <path
                 key={`${a}-${b}`}
                 d={d}
                 data-flow={(flowing && !faded) || undefined}
+                data-in-scene={scene ? true : undefined}
                 data-drop-preview={
                   onPosition &&
                   moving?.over &&
@@ -1100,9 +1113,9 @@ export function ChainCanvas({
                 strokeDasharray="5 5"
                 markerEnd={`url(#chain-${hi ? 'arrowHi' : 'arrow'})`}
                 style={{
-                  stroke: hi
-                    ? 'var(--color-foreground)'
-                    : 'var(--color-muted-foreground)',
+                  stroke: scene
+                    ? `color-mix(in oklab, ${scene} ${hi ? 32 : 56}%, ${ink})`
+                    : ink,
                   opacity: faded ? 0.2 : hi ? 0.85 : 0.5,
                 }}
               />
@@ -1307,6 +1320,7 @@ export function ChainCanvas({
               )}
               data-slot="chain-node"
               data-block={custom && !round ? n.id : undefined}
+              data-in-scene={mark ? true : undefined}
               data-dragging={
                 onPosition && moving?.id === n.id
                   ? moving.reorder
