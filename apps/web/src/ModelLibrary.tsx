@@ -28,12 +28,12 @@ import { CaptureRigBuilder } from './features/library/CaptureRigBuilder';
 import { DeleteFolderFiles } from './features/library/DeleteFolderFiles';
 import { DeleteSoundDialog } from './features/library/DeleteSoundDialog';
 import { deviceChoice } from './features/library/deviceChoice';
+import { modelFileFormat } from './features/library/importFile';
 import { errorDetails, friendlyError } from './lib/friendlyError';
 import { LibraryModelPreview } from './LibraryModelPreview';
 import { ModelPicker } from './ModelPicker';
 import { useWorkspaceState } from './workspaceMemory';
 
-const FILE_LIMIT = 32 * 1024 * 1024;
 const size = (bytes: number) =>
   bytes >= 1024 ** 3
     ? `${(bytes / 1024 ** 3).toFixed(1)} GB`
@@ -165,10 +165,7 @@ export function ModelLibrary({
         state.current = file.webkitRelativePath || file.name;
         publish();
         try {
-          if (!/\.(nam|wav)$/i.test(file.name))
-            throw new Error('Choose .nam captures or .wav IRs');
-          if (!file.size || file.size > FILE_LIMIT)
-            throw new Error('Each file must contain 1 byte to 32 MB');
+          modelFileFormat(file);
           await uploadLocalModel(file, controller.signal);
           state.imported++;
         } catch (cause) {

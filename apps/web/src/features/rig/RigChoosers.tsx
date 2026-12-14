@@ -53,7 +53,9 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
       {laneSlot && state.configured && (
         <SlotChooser
           sampleRate={state.configured.stream.input.sample_rate}
-          presetName={matching?.manifest.name ?? 'this preset'}
+          presetName={
+            rig.displayName ?? matching?.manifest.name ?? 'this preset'
+          }
           modified={!!changed}
           allowEffects={!!afterChain}
           placement="here"
@@ -155,6 +157,7 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
         <ModelPicker
           name={picker.name}
           initialFormat={picker.format}
+          droppedFile={picker.droppedFile}
           allowedFormat={picker.allowedFormat}
           intent={picker.insert ? 'add' : 'replace'}
           comparison={

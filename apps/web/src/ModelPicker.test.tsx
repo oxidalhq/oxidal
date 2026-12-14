@@ -17,6 +17,7 @@ import {
   tone3000Models,
   tone3000Tone,
   tone3000Tones,
+  uploadLocalModel,
 } from './api';
 import { ModelPicker } from './ModelPicker';
 
@@ -363,3 +364,35 @@ it('keeps earlier tones when Show more returns overlapping rows', async () => {
       screen.getAllByRole('button', { name: `Try Amp ${id}` }),
     ).toHaveLength(1);
 });
+
+it.each(['cab.wav', 'model.nam'])(
+  'uses Library upload for dropped %s only after confirmation',
+  async (name) => {
+    const file = new File(['sound'], name);
+    const onAudition = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(uploadLocalModel).mockResolvedValue({
+      id: 'local-file',
+    } as never);
+    render(
+      <ModelPicker
+        name="Second"
+        droppedFile={file}
+        allowedFormat={name.endsWith('wav') ? 'ir' : 'nam'}
+        onClose={vi.fn()}
+        onAudition={onAudition}
+      />,
+    );
+    expect(screen.getByText(name)).toBeVisible();
+    expect(screen.getByText('Replace Second')).toBeVisible();
+    expect(tone3000Tones).not.toHaveBeenCalled();
+    expect(uploadLocalModel).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Import and audition file' }),
+    );
+    await waitFor(() => expect(onAudition).toHaveBeenCalledWith('local-file'));
+    expect(uploadLocalModel).toHaveBeenCalledWith(
+      file,
+      expect.any(AbortSignal),
+    );
+  },
+);

@@ -165,6 +165,7 @@ export function useMixedRigSession({
     insert: boolean;
     format?: 'nam' | 'ir';
     allowedFormat?: 'nam' | 'ir';
+    droppedFile?: File;
     reorder?: { lane: 'left' | 'right'; block_ids: string[] };
   } | null>(null);
   const [adding, setAdding] = useState(false);

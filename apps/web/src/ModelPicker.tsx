@@ -35,6 +35,7 @@ export function ModelPicker({
   intent = 'replace',
   initialFormat = 'nam',
   allowedFormat,
+  droppedFile,
   onClose,
   onAudition,
   onTone,
@@ -58,13 +59,14 @@ export function ModelPicker({
   intent?: 'add' | 'replace' | 'download';
   initialFormat?: 'nam' | 'ir';
   allowedFormat?: 'nam' | 'ir';
+  droppedFile?: File;
   onClose: () => void;
   onAudition: (asset: string) => Promise<void>;
   /** Build a new host block from a selected TONE3000 capture. */
   onTone?: (tone: number, model: number, name: string) => Promise<string>;
 }) {
   const format = allowedFormat ?? initialFormat;
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<File[]>(droppedFile ? [droppedFile] : []);
   const [local, setLocal] = useState<LocalModel[]>([]);
   const [localNext, setLocalNext] = useState<string | null>(null);
   const [localAfter, setLocalAfter] = useState<string | null>(null);
@@ -127,13 +129,13 @@ export function ModelPicker({
     });
   const { catalogue, kept, markKept, modelsOf, picked, addPicked } =
     useToneCatalogue({
-      connected: true,
+      connected: !droppedFile,
       onSignIn: signIn,
     });
   // Replacing keeps the block's kind: a model for a model, an IR for an IR.
   const only = allowedFormat ?? (intent === 'replace' ? initialFormat : null);
   const select = useToneSelect({
-    connected: true,
+    connected: !droppedFile,
     purpose: comparison ? 'try' : onTone ? 'add' : 'keep',
     format: only ?? undefined,
     // A capture picked on TONE3000 is tried (or kept) straight away.
@@ -145,7 +147,7 @@ export function ModelPicker({
     },
   });
   // Models on this unit join the list, except when only TONE3000 is asked for.
-  const deviceToo = !onTone && intent !== 'download';
+  const deviceToo = !droppedFile && !onTone && intent !== 'download';
   useEffect(() => {
     if (!deviceToo) return;
     const controller = new AbortController();
@@ -291,34 +293,46 @@ export function ModelPicker({
           {intent === 'add' ? 'Add to' : 'Replace'} {name}
         </Caption>
       )}
-      <ModelBrowser
-        models={deviceToo ? deviceChoices : []}
-        only={deviceToo ? undefined : 'tone3000'}
-        kind={only === 'ir' ? 'cab' : undefined}
-        downloads={downloads}
-        disabled={locked}
-        // Marked sounding only once the comparison confirms it is applied.
-        playing={
-          choice &&
-          !comparison?.blocked &&
-          comparison?.appliedAsset === choice.asset
-            ? choice.id
-            : null
-        }
-        catalogue={catalogue}
-        select={{ ...select, picked }}
-        onTry={(choice, variant) =>
-          choice.from === 'mine'
-            ? void auditionLocal(choice.id)
-            : void auditionTone(Number(choice.id), choice.label, variant)
-        }
-        onGet={
-          intent === 'download'
-            ? (choice, variant) =>
+      {droppedFile ? (
+        <div className="grid gap-2">
+          <strong className="break-words">{droppedFile.name}</strong>
+          <Caption>This file will also appear in Library.</Caption>
+          {!choice && (
+            <Button disabled={locked} onClick={() => void auditionLocal()}>
+              {busy ? 'Importing…' : 'Import and audition file'}
+            </Button>
+          )}
+        </div>
+      ) : (
+        <ModelBrowser
+          models={deviceToo ? deviceChoices : []}
+          only={deviceToo ? undefined : 'tone3000'}
+          kind={only === 'ir' ? 'cab' : undefined}
+          downloads={downloads}
+          disabled={locked}
+          // Marked sounding only once the comparison confirms it is applied.
+          playing={
+            choice &&
+            !comparison?.blocked &&
+            comparison?.appliedAsset === choice.asset
+              ? choice.id
+              : null
+          }
+          catalogue={catalogue}
+          select={{ ...select, picked }}
+          onTry={(choice, variant) =>
+            choice.from === 'mine'
+              ? void auditionLocal(choice.id)
+              : void auditionTone(Number(choice.id), choice.label, variant)
+          }
+          onGet={
+            intent === 'download'
+              ? (choice, variant) =>
                   void auditionTone(Number(choice.id), choice.label, variant)
-            : undefined
-        }
-      />
+              : undefined
+          }
+        />
+      )}
       {deviceToo && localNext && (
         <Button
           size="sm"

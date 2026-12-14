@@ -23,6 +23,7 @@ import { rigBusy, rigLocked } from './mixedRigViewModel';
 import { RigChainSurface } from './RigChainSurface';
 import { useRigChangeTools } from './RigChanges';
 import { RigEdgeLanes } from './RigEdgeLanes';
+import { RigFileDrop } from './RigFileDrop';
 import { type FocusTab, useFocusView } from './useFocusView';
 import type { RigViewProps } from './useMixedRigSession';
 
@@ -144,7 +145,7 @@ export function RigWorkspace({
         collapsed={collapsed}
         onCollapsedChange={setCollapsed}
         chain={
-          <div ref={measure} className="relative h-full">
+          <RigFileDrop enabled={!!active} measure={measure} rig={rig} vm={vm}>
             <RigChainSurface
               changedBlocks={active ? changes.changedBlocks : undefined}
               focus={active ? f : undefined}
@@ -163,7 +164,7 @@ export function RigWorkspace({
                 figuresFrom={FIGURES_FROM}
               />
             )}
-          </div>
+          </RigFileDrop>
         }
         // E-paper keeps the list; the choice of drawing has nothing to switch.
         aboveBar={dock?.bottom || undefined}
