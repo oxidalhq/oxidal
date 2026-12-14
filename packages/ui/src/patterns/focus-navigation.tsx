@@ -56,7 +56,7 @@ export function FocusNavigation({
       data-slot="focus-navigation"
       className="pointer-events-none sticky top-0 z-strip flex h-16 min-w-0 items-center justify-between gap-1 px-2 pt-[var(--safe-top)] md:px-page"
     >
-      <div className="pointer-events-auto flex min-w-0 items-center gap-0.5 md:pointer-fine:relative md:pointer-fine:translate-y-2 md:pointer-fine:pt-6">
+      <div className="focus-nav-group pointer-events-auto flex min-w-0 items-center gap-0.5 md:pointer-fine:relative md:pointer-fine:translate-y-2 md:pointer-fine:pt-6">
         <Button
           size="sm"
           className="h-11 shrink-0 px-1 md:pointer-fine:absolute md:pointer-fine:top-0 md:pointer-fine:left-0 md:pointer-fine:h-6 md:pointer-fine:gap-2"
@@ -110,7 +110,7 @@ export function FocusNavigation({
           {compact && health}
         </div>
       </div>
-      <div className="pointer-events-auto flex shrink-0 items-center gap-0.5 md:gap-1 max-md:[&_button]:min-h-11 max-md:[&_button]:min-w-11">
+      <div className="focus-nav-group pointer-events-auto flex shrink-0 items-center gap-0.5 md:gap-1 max-md:[&_button]:min-h-11 max-md:[&_button]:min-w-11">
         <span ref={actions} className="flex items-center" />
         {!compact && (
           <div className="[&_[data-slot=health-status]]:h-11 [&_[data-slot=health-status]]:min-w-11 [&_[data-slot=health-status]]:justify-center max-lg:[&_[data-slot=health-word]]:sr-only [&_[data-tone=good]_[data-slot=health-word]]:sr-only">
