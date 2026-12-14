@@ -121,6 +121,7 @@ export function VisualControl({
   controls,
   onControl,
   onCommit,
+  singleAxisLabel,
   disabled = false,
   className,
 }: {
@@ -128,6 +129,8 @@ export function VisualControl({
   role?: string;
   controls: BlockControl[];
   onControl: (control: string, value: number) => void;
+  /** Distinguish a plot point from a slider with the same name beside it. */
+  singleAxisLabel?: (label: string) => string;
   /** Preview a drawing drag locally and commit both axes together on release. */
   onCommit?: (controls: [string, number][]) => void;
   disabled?: boolean;
@@ -309,7 +312,11 @@ export function VisualControl({
               aria-orientation={handle.y && !handle.x ? 'vertical' : undefined}
               tabIndex={disabled ? -1 : 0}
               aria-disabled={disabled || undefined}
-              aria-label={handle.label}
+              aria-label={
+                handle.x && handle.y
+                  ? handle.label
+                  : (singleAxisLabel?.(handle.label) ?? handle.label)
+              }
               aria-valuemin={main.min}
               aria-valuemax={main.max}
               aria-valuenow={main.value}
