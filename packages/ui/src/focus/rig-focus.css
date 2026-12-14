@@ -1,0 +1,1191 @@
+.rf {
+  background:
+    radial-gradient(
+        circle,
+        color-mix(in srgb, var(--wire) 25%, transparent) 0.8px,
+        transparent 1px
+      )
+      center/20px 20px,
+    var(--background);
+  color: var(--foreground);
+
+  --pad: clamp(16px, 2.5vw, 44px);
+  position: relative;
+  isolation: isolate;
+  height: 100dvh;
+  width: 100%;
+  overflow: clip;
+}
+.rf-paper,
+.rf dialog {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 2px 3px color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+.rf-row,
+.rf-title,
+.rf-gripbar,
+.rf-pins {
+  display: flex;
+  align-items: center;
+}
+.rf-row button,
+.rf-gripbar button {
+  min-width: 44px;
+}
+.rf-overlay {
+  position: absolute;
+  inset-inline: var(--pad);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;
+  z-index: 4;
+}
+.rf-overlay > *,
+.rf-name button {
+  pointer-events: auto;
+}
+.rf-overlay .rf-name {
+  pointer-events: none;
+}
+.rf header {
+  top: var(--pad);
+}
+.rf footer {
+  bottom: var(--pad);
+  align-items: center;
+}
+.rf small {
+  font: 600 11px var(--font-mono);
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+.rf-name {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+}
+.rf-name h1 {
+  font-size: clamp(22px, 2.5vw, 38px);
+  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+}
+.rf-name h1 span {
+  color: var(--brand);
+  font-size: 14px;
+}
+.rf-path {
+  height: 100%;
+  position: relative;
+}
+.rf-path [data-block] {
+  height: auto;
+}
+.rf-path
+  [data-positioning]
+  :is([data-slot='chain-node'], [data-slot='chain-plus']) {
+  transition: none !important;
+}
+.rf-path [data-positioning] [data-flow] {
+  animation: none !important;
+  opacity: 0.8 !important;
+}
+.rf-path [data-slot='chain-plus'] button {
+  width: 36px;
+  height: 36px;
+  opacity: 1;
+  border-color: var(--wire);
+}
+.rf-path [data-slot='chain-plus'] button svg {
+  width: 18px;
+  height: 18px;
+}
+.rf-path [data-slot='chain-plus'] button:hover {
+  background: var(--foreground);
+  color: var(--background);
+}
+.rf-path [data-slot='chain-node']:not([data-block]) button {
+  border: none;
+  background: transparent;
+}
+.rf-graph :is([data-block] > button, [data-slot='chain-block']) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  width: var(--rf-card-width, 168px);
+  height: 114px;
+  border-radius: calc(1.5 * var(--radius-pad));
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px;
+  background: var(--card);
+  box-shadow: 0 3px 0 var(--border);
+  border-color: var(--border);
+}
+.rf-graph strong {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+.rf-graph :is([data-block] > button, [data-slot='chain-block']):hover {
+  border-color: var(--foreground);
+}
+.rf-graph
+  :is([data-block] > button, [data-slot='chain-block'])[aria-pressed='true'],
+.rf dialog > button[aria-pressed='true'],
+.rf-pins button[aria-pressed='true'] {
+  color: var(--background);
+  background: var(--foreground);
+  border-color: var(--foreground);
+}
+.rf-graph
+  :is([data-block] > button, [data-slot='chain-block'])[aria-pressed='true'] {
+  box-shadow: 0 3px 0 var(--brand);
+}
+.rf-floating {
+  --width: min(760px, calc(100% - 2 * var(--pad)));
+  position: absolute;
+  width: var(--width);
+  left: 50%;
+  translate: -50% 0;
+  bottom: clamp(108px, 15dvh, 24dvh);
+  z-index: 2;
+  box-shadow: var(--shadow-raised);
+  max-height: calc(100dvh - 188px);
+  overflow: auto;
+  container-type: inline-size;
+}
+.rf-floating[data-place='free'] {
+  translate: none;
+  bottom: auto;
+}
+.rf-floating:is([data-place='left'], [data-place='right']) {
+  --width: min(360px, 45vw);
+  top: 50%;
+  bottom: auto;
+  translate: 0 -50%;
+}
+.rf-floating[data-place='left'] {
+  left: var(--pad);
+}
+.rf-floating[data-place='right'] {
+  left: auto;
+  right: var(--pad);
+}
+.rf-gripbar {
+  padding: 0 6px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+}
+.rf-gripbar button[aria-pressed='true']:not(.rf-pins button) {
+  color: var(--brand);
+}
+.rf-grip {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 44px;
+  padding-left: 8px;
+  height: 44px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.rf-grip:active {
+  cursor: grabbing;
+}
+.rf-gripbar > small {
+  flex: 10;
+}
+.rf-pins {
+  min-width: 0;
+  flex: 10;
+  overflow: auto;
+  gap: 4px;
+}
+.rf-pins button {
+  padding-inline: 10px;
+}
+.rf-panel {
+  padding: 4px 20px 10px;
+}
+.rf-title {
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+.rf-title > button {
+  border: 0;
+  padding: 0 6px;
+}
+.rf-title button[aria-pressed='true'] {
+  color: var(--brand);
+}
+.rf-tracks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 8px 28px;
+  padding-top: 12px;
+}
+.rf .rf-exact {
+  margin: -12px 0;
+  padding: 0 4px;
+  font: inherit;
+  min-width: 44px;
+  border: 0;
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+}
+.rf dialog {
+  margin: auto;
+  width: min(340px, 90vw);
+  padding: 16px;
+  color: inherit;
+}
+.rf dialog::backdrop {
+  background: color-mix(in srgb, var(--foreground) 40%, transparent);
+}
+.rf dialog > button {
+  margin-top: 8px;
+  width: 100%;
+}
+.rf input[type='number'] {
+  display: block;
+  min-height: 44px;
+  width: 100%;
+  border: 1px solid var(--wire);
+  padding: 8px;
+  margin: 12px 0;
+}
+.rf-identity {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.rf-identity img {
+  height: 13px;
+  width: auto;
+  align-self: center;
+}
+.rf-identity .rf-maker {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.rf-graph .rf-identity {
+  align-items: center;
+  max-width: 100%;
+  flex-direction: column;
+  gap: 3px;
+}
+.rf-graph .rf-maker {
+  font-size: 12px;
+}
+.rf dialog > button .rf-identity {
+  width: 100%;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  white-space: normal;
+  text-align: left;
+  row-gap: 3px;
+}
+.rf dialog > button:has(.rf-identity) {
+  height: auto;
+  min-height: var(--spacing-touch, 44px);
+}
+.rf dialog > button[aria-pressed='true'] img {
+  filter: invert(1);
+}
+[data-display='stage'] .rf-identity img {
+  filter: invert(1);
+}
+[data-display='stage'] .rf dialog > button[aria-pressed='true'] img {
+  filter: none;
+}
+.rf-tools {
+  position: absolute;
+  top: calc(var(--pad) + 96px);
+  right: var(--pad);
+  width: 224px;
+}
+.rf-tools {
+  z-index: 3;
+  width: min(345px, 100% - 2 * var(--pad));
+  box-shadow: var(--shadow-raised);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 2 * var(--pad) - 130px);
+}
+.rf-tools[data-side='left'] {
+  left: var(--pad);
+  right: auto;
+}
+.rf-tools[data-detail='true'] {
+  width: min(680px, 100% - 2 * var(--pad));
+}
+.rf-tools[data-tool='Scenes'] {
+  width: min(580px, 100% - 2 * var(--pad));
+}
+.rf-tools[data-side='left'],
+.rf-tools[data-tool='Scenes'] {
+  top: calc(var(--pad) + 118px);
+  max-height: calc(100% - 2 * var(--pad) - 182px);
+}
+.rf-body {
+  padding: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.rf-tools [data-slot='workspace'] {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+}
+.rf-tools [data-slot='workspace'] > nav {
+  display: none;
+}
+.rf-tools [data-slot='workspace'] > div:first-child {
+  display: block;
+}
+.rf-scenes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.rf-scenes button {
+  padding: 7px 2px;
+  flex-direction: column;
+  font-size: 13px;
+  gap: 4px;
+  white-space: normal;
+}
+.rf footer .rf-paper .rf-paper {
+  box-shadow: none;
+  border: none;
+}
+@container (max-width:520px) {
+  .rf-tracks {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .rf-panel {
+    padding: 4px 14px;
+  }
+  .rf-title {
+    gap: 6px;
+    font-size: 17px;
+  }
+  .rf-title .rf-identity {
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+@media (max-width: 1099px) {
+  .rf-floating {
+    --width: min(660px, 100% - 2 * var(--pad));
+  }
+}
+@media (max-width: 679px), (max-height: 560px) {
+  .rf {
+    --pad: 12px;
+  }
+  .rf .rf-extra {
+    display: none;
+  }
+  .rf header {
+    align-items: start;
+  }
+  .rf-name {
+    gap: 2px;
+  }
+  .rf-name h1 {
+    font-size: 18px;
+  }
+  .rf-name small {
+    font-size: 9px;
+  }
+  .rf-name button {
+    padding-inline: 8px;
+  }
+  .rf-name .rf-paper {
+    font-size: 13px;
+  }
+  .rf footer button {
+    padding-inline: 6px;
+  }
+  .rf footer .rf-paper {
+    min-width: 0;
+  }
+  .rf-floating {
+    bottom: 80px;
+    max-height: calc(100dvh - 202px);
+  }
+  .rf-scenes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rf-scenes button {
+    flex-direction: row;
+    gap: 6px;
+  }
+  .rf-tools[data-side='left'],
+  .rf-tools,
+  .rf-tools[data-tool='Scenes'] {
+    top: 116px;
+    max-height: calc(100dvh - 194px);
+  }
+  .rf-gripbar {
+    padding: 0;
+  }
+  .rf-pins button {
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+}
+@media (max-height: 560px) {
+  .rf-floating[data-place='below'] {
+    --width: min(420px, 56vw);
+    right: var(--pad);
+    left: auto;
+    translate: none;
+    bottom: 68px;
+  }
+  .rf-floating {
+    max-height: calc(100dvh - 144px);
+  }
+  .rf-scenes {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .rf .rf-tracks [data-slot='slider'] {
+    grid-template-columns: 70px 1fr 64px;
+  }
+  .rf .rf-tracks [data-slot='slider-track'] {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .rf .rf-tracks [data-slot='slider'] > span:nth-child(2) {
+    grid-column: 3;
+  }
+  .rf-tracks {
+    padding-top: 0;
+  }
+}
+
+/* At overview scale keep names and state readable. Detail stays in the editor. */
+.rf[data-overview='true'] .rf-path [data-slot='chain-plus'] button {
+  width: 42px;
+  height: 42px;
+}
+.rf[data-overview='true'] .rf-path [data-slot='chain-plus'] button svg {
+  width: 26px;
+  height: 26px;
+}
+.rf[data-overview='true'] .rf-path path[stroke-dasharray] {
+  stroke-width: 2.8;
+  stroke-dasharray: 10 10;
+}
+.rf[data-overview='true']
+  .rf-graph
+  :is([data-block] > button, [data-slot='chain-block']) {
+  border-radius: calc(2.25 * var(--radius-pad));
+  height: var(--rf-card-height, 136px);
+  padding: 8px;
+  gap: 4px;
+  justify-content: center;
+}
+.rf[data-overview='true'] .rf-graph strong {
+  font-size: 26px;
+  line-height: 1;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.rf[data-overview='true'] .rf-graph .rf-maker {
+  font-size: 18px;
+}
+.rf[data-overview='true'] .rf-graph small {
+  font-size: 19px;
+}
+.rf[data-small='true']
+  .rf-graph
+  :is([data-block] > button, [data-slot='chain-block']) {
+  height: var(--rf-card-height, 148px);
+  padding: 4px;
+  gap: 5px;
+}
+.rf[data-small='true'] .rf-graph strong {
+  font-size: 27px;
+}
+.rf[data-small='true'] .rf-graph small {
+  font-size: 24px;
+}
+.rf[data-small='true'] .rf-graph .rf-maker {
+  font-size: 22px;
+}
+.rf-phone-path {
+  position: absolute;
+  inset-inline: var(--pad);
+  top: calc(50% - 145px);
+  translate: 0 -50%;
+  display: grid;
+  grid-template-columns: 1fr 1.3fr 1fr;
+  gap: 6px;
+  align-items: center;
+}
+.rf-phone-path button {
+  padding: 6px 3px;
+  white-space: normal;
+  min-width: 0;
+  line-height: 1.2;
+}
+.rf-phone-path button[data-variant='outline'] {
+  background: var(--card);
+}
+.rf-phone-path button[aria-pressed] {
+  min-height: 62px;
+  flex-direction: column;
+  gap: 4px;
+}
+.rf-phone-path:before {
+  content: '';
+  height: 2px;
+  background: var(--wire);
+  position: absolute;
+  top: 31px;
+  width: 100%;
+  z-index: -1;
+}
+@media (max-width: 679px) {
+  .rf[data-chart='true'] .rf-phone-path {
+    top: clamp(286px, calc(50% - 106px), 420px);
+  }
+  .rf .rf-pins {
+    overflow: hidden;
+  }
+}
+@media (max-width: 679px) and (max-height: 740px) {
+  .rf[data-chart='true'] .rf-phone-path {
+    top: calc(50% - 116px);
+  }
+}
+@media (min-width: 680px) and (max-width: 1099px) and (min-height: 561px) {
+  .rf-floating:is([data-place='left'], [data-place='right']) .rf-pins button {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+}
+
+/* Preserve the full-colour provider asset on selected and dark surfaces. */
+.rf .rf-tone-mark {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  flex: none;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: white;
+}
+.rf .rf-tone-mark img {
+  height: 15px;
+  width: auto;
+  filter: none;
+}
+.rf-graph
+  :is([data-block] > button, [data-slot='chain-block']):has(.rf-tone-mark) {
+  padding: 6px 10px;
+  gap: 2px;
+}
+.rf-graph
+  :is([data-block] > button, [data-slot='chain-block']):has(.rf-tone-mark)
+  strong {
+  font-size: 20px;
+}
+.rf[data-overview='true'] .rf-graph .rf-tone-mark img {
+  height: 20px;
+}
+.rf[data-overview='true']
+  .rf-graph
+  :is([data-block] > button, [data-slot='chain-block']):has(.rf-tone-mark)
+  strong {
+  font-size: 26px;
+}
+.rf .rf-tone-info {
+  font-size: 14px;
+  min-width: 0;
+  flex-wrap: wrap;
+  height: auto;
+  gap: 4px;
+}
+.rf-phone-tone {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.rf-phone-tone .rf-tone-mark {
+  padding: 3px;
+}
+.rf-phone-tone .rf-tone-mark img {
+  height: 11px;
+}
+.rf dialog {
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+.rf-phone-path button[data-variant='outline'] .rf-tone-mark img {
+  height: 10px;
+}
+.rf-phone-path button[data-variant='outline'] .rf-tone-mark {
+  padding: 2px;
+}
+.rf-graph {
+  position: absolute;
+  inset: 0;
+}
+.rf-graph :is([data-block] > button, [data-slot='chain-block']) {
+  border-radius: max(var(--radius-pad), 11px);
+  white-space: normal;
+  line-height: 1.1;
+}
+.rf-graph
+  :is([data-block] > button, [data-slot='chain-block']):has(
+    [data-linked='true']
+  ) {
+  outline: 3px solid var(--brand);
+  outline-offset: 4px;
+}
+.rf-graph
+  :is([data-block] > button, [data-slot='chain-block']):has(
+    [data-bypassed='true']
+  ) {
+  border: 2px dashed var(--wire);
+}
+.rf-graph [data-block] strong {
+  overflow-wrap: anywhere;
+  max-width: calc(var(--rf-card-width, 168px) - 18px);
+}
+.rf-path [data-slot='chain-plus'] button {
+  background: var(--background);
+  color: var(--muted-foreground);
+}
+.rf-path [data-slot='chain-plus'] button:hover {
+  color: var(--background);
+  background: var(--foreground);
+}
+.rf-path [data-slot='chain-node']:not([data-block]) {
+  pointer-events: none;
+}
+.rf-graph :is([data-block] > button, [data-slot='chain-block']):focus-visible {
+  outline: 3px solid var(--brand);
+}
+.rf-graph
+  :is([data-block] > button, [data-slot='chain-block'])
+  img:not([data-slot='capture-cover'] > img) {
+  object-fit: contain;
+}
+.rf-graph :is([data-block] > button, [data-slot='chain-block']) [data-linked] {
+  flex-shrink: 0;
+}
+.rf-preset {
+  margin-left: -10px;
+}
+.rf-preset h1 button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  letter-spacing: inherit;
+  font-weight: inherit;
+  cursor: pointer;
+  min-height: 44px;
+  max-width: 46vw;
+}
+.rf-preset h1 button svg {
+  flex-shrink: 0;
+}
+.rf-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  padding: 0 8px 6px;
+}
+.rf-actions button {
+  font-size: 12px;
+  padding-inline: 8px;
+}
+.rf-actions button:last-child {
+  border-color: transparent;
+}
+.rf-gripbar > button {
+  padding-inline: 6px;
+  min-width: 36px;
+}
+.rf-floating[data-place='below']:not([data-count='1']) {
+  bottom: 94px;
+  translate: none;
+  left: var(--pad);
+  --width: calc((100vw - 2 * var(--pad) - 12px) / 2);
+  max-height: calc(100dvh - 235px);
+}
+.rf-floating[data-place='below'][data-count='3'] {
+  --width: calc((100vw - 2 * var(--pad) - 24px) / 3);
+}
+.rf-floating[data-place='below'][data-order='1'] {
+  left: calc(var(--pad) + var(--width) + 12px);
+}
+.rf-floating[data-place='below'][data-order='2'] {
+  left: calc(var(--pad) + (var(--width) + 12px) * 2);
+}
+.rf-floating:focus-within,
+.rf-floating:hover {
+  z-index: 3;
+}
+.rf .rf-tools {
+  z-index: 6;
+}
+.rf-tools:is([data-tool='Edit scenes'], [data-tool='All controls']) {
+  width: min(860px, 100% - 2 * var(--pad));
+}
+.rf-tools[data-tool='All controls'] {
+  width: min(480px, 100% - 2 * var(--pad));
+}
+.rf-bank {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: 6px;
+}
+.rf-bank button {
+  min-width: 0;
+  overflow: hidden;
+  padding-inline: 6px;
+}
+.rf-live-bank {
+  position: absolute;
+  inset-inline: var(--pad);
+  top: calc(var(--pad) + 126px);
+  z-index: 2;
+}
+
+.rf-perform {
+  position: absolute;
+  inset: calc(var(--pad) + 116px) var(--pad) calc(var(--pad) + 68px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: auto;
+}
+.rf-stage-bar,
+.rf-stats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.rf-stage-bar select {
+  min-height: 44px;
+  padding-inline: 10px;
+  cursor: pointer;
+}
+.rf-stats {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 16px;
+}
+.rf-perform [data-slot='footswitches'],
+.rf-stage-pads {
+  flex: 1;
+  min-height: 240px;
+}
+.rf-stage-pads {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.rf-perform [data-slot='footswitches'] button,
+.rf-stage-pads button {
+  border-radius: 12px;
+  min-width: 0;
+}
+.rf-perform .rf-bank {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+@media (min-width: 1100px) {
+  .rf-perform:not([data-chart='true']) .rf-bank {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1099px) {
+  .rf-wide {
+    display: none;
+  }
+  .rf .rf-toolbar button {
+    padding-inline: 6px;
+  }
+  .rf-gripbar > button {
+    min-width: 32px;
+  }
+  .rf-actions {
+    flex-wrap: wrap;
+  }
+  .rf-actions button {
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 679px), (max-height: 560px) {
+  .rf-toolbar {
+    position: absolute;
+    right: 0;
+    top: 0;
+  }
+  .rf-preset h1 button {
+    font-size: 18px;
+    letter-spacing: -0.035em;
+    padding: 0;
+    gap: 3px;
+    max-width: 38vw;
+  }
+  .rf-name .rf-preset {
+    margin: 0;
+  }
+  .rf-name .rf-preset > button {
+    display: none;
+  }
+  .rf-name small,
+  .rf-edit-scenes,
+  .rf-wide {
+    display: none;
+  }
+  .rf .rf-toolbar button,
+  .rf footer .rf-row button {
+    padding-inline: 5px;
+    min-width: 36px;
+  }
+  .rf .rf-toolbar button {
+    font-size: 12px;
+  }
+  .rf .rf-gripbar > button {
+    min-width: 30px;
+  }
+  .rf .rf-tools {
+    top: 106px;
+    max-height: calc(100dvh - 180px);
+  }
+
+  .rf .rf-actions button {
+    font-size: 11px;
+  }
+  .rf-perform {
+    top: 112px;
+    gap: 8px;
+  }
+  .rf-stage-bar {
+    gap: 5px;
+  }
+  .rf-stage-bar select {
+    max-width: 45vw;
+  }
+  .rf-perform [data-slot='footswitches'],
+  .rf-stage-pads {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-height: fit-content;
+  }
+  .rf-perform .rf-bank,
+  .rf .rf-live-bank {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    right: var(--pad);
+  }
+  .rf-perform [data-slot='footswitches'] button,
+  .rf-stage-pads button {
+    min-height: 104px;
+  }
+  .rf .rf-name button {
+    padding-inline: 6px;
+  }
+  .rf .rf-bank button {
+    font-size: 12px;
+  }
+  .rf .rf-stats {
+    grid-template-columns: 1fr;
+  }
+}
+.rf-history {
+  gap: 0;
+}
+.rf .rf-path [data-slot='chain-plus'] button {
+  border-style: solid;
+  border-color: var(--wire);
+}
+.rf-path svg path[stroke-dasharray] {
+  stroke-width: 2;
+}
+.rf .rf-graph .rf-path [data-flow] {
+  opacity: 0.9 !important;
+}
+.rf-graph [data-linked] {
+  line-height: 1;
+}
+.rf-graph [data-block] small {
+  letter-spacing: 0.05em;
+}
+@container (min-width:540px) {
+  .rf-panel .rf-tracks {
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    gap: 12px;
+  }
+}
+@media (max-width: 679px) {
+  .rf-history {
+    position: absolute;
+    top: 51px;
+    right: 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  .rf .rf-toolbar button {
+    padding-inline: 6px;
+  }
+  .rf .rf-name .rf-preset h1 button {
+    font-size: 16px;
+    max-width: 37vw;
+    padding: 0;
+    text-align: left;
+  }
+  .rf footer .rf-row > button {
+    padding-inline: 5px;
+    gap: 3px;
+  }
+  .rf footer > .rf-row > button svg {
+    flex-shrink: 0;
+  }
+  .rf .rf-gripbar {
+    gap: 0;
+  }
+  .rf .rf-gripbar > button {
+    padding-inline: 4px;
+    min-width: 44px;
+  }
+  .rf .rf-gripbar > button[title^='Locate'] {
+    min-width: 0;
+    flex: 1;
+  }
+  .rf .rf-perform .rf-bank {
+    display: none;
+  }
+  .rf .rf-actions button {
+    padding-inline: 6px;
+  }
+
+  .rf .rf-floating[data-place='below'] {
+    bottom: 68px;
+  }
+}
+
+.rf-effect {
+  display: grid;
+  gap: 14px;
+  align-items: stretch;
+}
+.rf-effect [data-slot='visual-control'] > div:first-child > span:first-child {
+  display: none;
+}
+.rf-effect [data-slot='visual-control'] > div:first-child {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: -0.025em;
+}
+.rf-effect [data-slot='visual-control'] > div:last-child {
+  min-height: 82px;
+}
+.rf-effect [data-slot='visual-control'] [role='slider'] {
+  min-width: 44px;
+  min-height: 44px;
+}
+.rf-effect [data-slot='visual-control'] [role='slider'] > span:first-child {
+  background: var(--brand);
+  border-color: var(--card);
+  box-shadow: 0 0 0 1px var(--foreground);
+}
+.rf .rf-panel :is(.rf-effect, .rf-artwork + .rf-values) .rf-tracks {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-content: center;
+  gap: 4px;
+  padding: 0;
+}
+.rf
+  .rf-panel
+  :is(.rf-effect, .rf-artwork + .rf-values)
+  .rf-tracks
+  [data-slot='slider'] {
+  grid-template-columns: 66px 1fr 60px;
+  align-items: center;
+}
+.rf
+  .rf-panel
+  :is(.rf-effect, .rf-artwork + .rf-values)
+  .rf-tracks
+  [data-slot='slider-track'] {
+  grid-column: 2;
+  grid-row: 1;
+}
+.rf
+  .rf-panel
+  :is(.rf-effect, .rf-artwork + .rf-values)
+  .rf-tracks
+  [data-slot='slider']
+  > span:nth-child(2) {
+  grid-column: 3;
+}
+@container (min-width:548px) {
+  .rf-effect {
+    grid-template-columns: minmax(212px, 0.91fr) 1.09fr;
+    gap: 22px;
+  }
+}
+@container (max-width:520px) {
+  .rf .rf-panel .rf-title {
+    gap: 6px;
+    font-size: 16px;
+  }
+  .rf-panel .rf-identity {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .rf-effect {
+    gap: 6px;
+  }
+}
+
+.rf-settings {
+  font-size: 14px;
+}
+.rf-settings > details {
+  border-bottom: 1px solid var(--border);
+}
+.rf-settings > details > summary {
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 44px;
+}
+.rf-settings fieldset input,
+.rf-settings fieldset textarea {
+  width: 100%;
+  color: inherit;
+}
+.rf-settings button {
+  white-space: normal;
+}
+.rf
+  .rf-name
+  .rf-row
+  button[aria-label='Preset settings'][aria-expanded='true'] {
+  color: var(--brand);
+}
+
+.rf-effect [data-slot='visual-control'] [role='slider'] > span:nth-child(2) {
+  display: none;
+}
+.rf-effect
+  [data-slot='visual-control']
+  [role='slider']:hover
+  > span:first-child {
+  transform: scale(1.25);
+}
+.rf .rf-effect [data-slot='visual-control'] [role='slider']:focus-visible {
+  outline-color: var(--foreground);
+}
+.rf .rf-title button[aria-expanded='true'] {
+  color: var(--foreground);
+  background: var(--muted);
+}
+@media (max-width: 679px) {
+  .rf .rf-name .rf-preset h1 button {
+    max-width: 42vw;
+    gap: 3px;
+  }
+  .rf .rf-title .rf-identity img {
+    max-width: 40px;
+  }
+  .rf .rf-title .rf-identity strong {
+    white-space: nowrap;
+  }
+  .rf .rf-effect [data-slot='visual-control'] > div:last-child {
+    min-height: 70px;
+  }
+}
+
+.rf .rf-path [data-positioning] [data-slot='chain-plus'][data-pulse] button {
+  background: var(--foreground);
+  color: var(--background);
+  border: 2px solid var(--brand);
+  outline: 4px solid var(--card);
+}
+.rf-plot [data-slot='visual-control'] > div:first-child {
+  overflow-wrap: anywhere;
+}
+
+.rf-plot [data-slot='visual-control'] [role='slider'] > span:nth-child(2) {
+  display: none;
+}
+.rf-plot [data-slot='visual-control'] > div:first-child > span:first-child {
+  display: none;
+}
+.rf .rf-panel .rf-plot [data-slot='visual-control'] > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.rf-plot [data-slot='visual-control'] > div:last-child {
+  min-height: 96px;
+}
+.rf .rf-panel .rf-plot [data-slot='visual-control'] > div:last-child {
+  min-height: 76px;
+}
+.rf .rf-floating [data-slot='native-eq-graph'] {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (min-width: 680px) and (min-height: 561px) {
+  .rf .rf-graph :is([data-block] > button, [data-slot='chain-block']) {
+    height: var(--rf-card-height, 136px);
+    padding: 12px 16px;
+    justify-content: space-between;
+  }
+  .rf
+    .rf-graph
+    :is([data-block] > button, [data-slot='chain-block']):has(.rf-tone-mark) {
+    padding-block: 9px;
+  }
+  .rf .rf-graph [data-block] strong,
+  .rf
+    .rf-graph
+    :is([data-block] > button, [data-slot='chain-block']):has(.rf-tone-mark)
+    strong {
+    font-size: 24px;
+  }
+  .rf .rf-graph [data-block] small,
+  .rf .rf-graph [data-block] .rf-maker {
+    font-size: 17px;
+  }
+  .rf-graph [data-orientation='horizontal'] [data-drop^='gap:'] {
+    width: 36px;
+    height: 36px;
+    margin-inline: 4px;
+  }
+  .rf-graph [data-orientation='horizontal'] [data-drop^='gap:'] svg {
+    width: 18px;
+    height: 18px;
+  }
+  .rf .rf-graph [data-block] .rf-tone-mark img {
+    height: 20px;
+  }
+}

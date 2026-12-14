@@ -1,0 +1,842 @@
+/* The map owns the viewport. Only the controls in each group receive hits. */
+.rf-monitor-lanes {
+  position: absolute;
+  z-index: 1;
+  inset: calc(var(--pad) + 92px) var(--pad) auto;
+  height: clamp(198px, 100dvh - 446px, 640px);
+  top: max(calc(var(--pad) + 78px), calc(50dvh - 126px - 320px));
+  pointer-events: none;
+}
+.rf-monitor-lanes [data-slot='edge-lane'] {
+  padding: 0;
+}
+.rf-monitor-lanes [role='group'] {
+  gap: clamp(4px, 2dvh, 24px);
+}
+.rf-monitor-lanes button {
+  min-height: 44px;
+}
+.rf-monitor-lanes button:hover {
+  background: var(--card);
+}
+.rf-monitor-strip {
+  position: absolute;
+  inset: 109px var(--pad) auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font: 500 12px var(--font-mono);
+  pointer-events: none;
+}
+.rf-monitor-strip button {
+  pointer-events: auto;
+  min-height: 44px;
+  cursor: pointer;
+}
+.rf-monitor-strip button:first-child,
+.rf-monitor-strip button:last-child {
+  width: min(31%, 154px);
+}
+.rf-monitor-strip [data-slot='meter'] {
+  gap: 3px;
+  font-size: 11px;
+}
+.rf-monitor-strip [data-slot='meter'] span {
+  font-size: inherit;
+}
+.rf-monitor-strip button:nth-child(2) {
+  display: grid;
+  line-height: 1.4;
+}
+.rf [data-endpoint] {
+  pointer-events: auto;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.rf [data-endpoint]:hover,
+.rf [data-endpoint]:focus-visible {
+  color: var(--brand);
+  outline: 2px dashed currentColor;
+  outline-offset: 4px;
+}
+.rf-path [data-reordering] [data-slot='chain-plus'] {
+  visibility: hidden;
+}
+.rf-path [data-reordering] [data-block]:not([data-drop-preview]) {
+  opacity: 0.68;
+}
+.rf-path [data-block][data-drop-preview] > button {
+  background: var(--card);
+  color: var(--foreground);
+  outline: 5px solid var(--brand);
+  box-shadow: 0 0 0 14px color-mix(in srgb, var(--brand) 16%, transparent);
+}
+.rf-path [data-drop-preview][stroke-dasharray] {
+  stroke: var(--brand) !important;
+  stroke-width: 5 !important;
+  opacity: 1 !important;
+  stroke-dasharray: none !important;
+}
+.rf .rf-actions {
+  gap: 2px;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border);
+}
+.rf-actions .rf-delete {
+  margin-left: auto;
+  color: var(--danger-ink);
+}
+.rf .rf-actions button {
+  min-height: 40px;
+}
+@container (max-width:510px) {
+  .rf-actions .rf-action-label,
+  .rf-actions .rf-wide {
+    display: none;
+  }
+  .rf .rf-actions button {
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+}
+@container (max-width:375px) {
+  .rf .rf-actions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .rf-actions .rf-delete {
+    margin: 0;
+  }
+  .rf-actions .rf-action-label {
+    display: inline;
+  }
+}
+.rf .rf-history {
+  position: relative;
+}
+.rf .rf-history::after,
+.rf .rf-playback:has(.rf-chart) [aria-label='Backing track']::after,
+.rf [aria-label='Graph view'] [aria-label='Zoom out']::before {
+  content: '';
+  height: 22px;
+  width: 1px;
+  margin: 0 4px;
+  background: var(--border);
+  flex-shrink: 0;
+}
+.rf [aria-label='Graph view'] [aria-label='Zoom out'] {
+  position: relative;
+}
+.rf [aria-label='Graph view'] [aria-label='Zoom out']::before {
+  position: absolute;
+  left: -4px;
+}
+.rf .rf-chart,
+.rf-chords {
+  display: flex;
+  align-items: center;
+}
+.rf-chords {
+  gap: 14px;
+  padding: 0 12px;
+}
+.rf-chords b {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+.rf .rf-chart-info {
+  order: 1;
+  padding: 0;
+}
+.rf .rf-playback [aria-pressed='true'] {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.rf .rf-chart .rf-section-name {
+  min-width: 4ch;
+  text-align: center;
+}
+.rf .rf-toolbar,
+.rf .rf-playback,
+.rf [aria-label='Graph view'],
+.rf .rf-scene-tools {
+  padding: 3px;
+}
+.rf .rf-toolbar button,
+.rf .rf-scene-tools button,
+.rf footer button {
+  min-height: 44px;
+  padding-inline: 10px;
+}
+@media (min-width: 960px) and (min-height: 561px) {
+  .rf .rf-name {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: center;
+    gap: 1px 18px;
+  }
+  .rf .rf-name small {
+    grid-column: 1;
+    margin-left: 34px;
+  }
+  .rf .rf-name h1 {
+    font-size: clamp(21px, 2vw, 30px);
+  }
+  .rf .rf-scene-tools {
+    grid-area: 1/2/3/3;
+    pointer-events: auto;
+  }
+}
+@media (max-width: 1240px) {
+  .rf .rf-chart-info {
+    display: none;
+  }
+  .rf .rf-playback button,
+  .rf [aria-label='Graph view'] button {
+    padding-inline: 6px;
+  }
+  .rf-chords {
+    gap: 8px;
+    padding: 0 6px;
+  }
+}
+@media (max-width: 1099px) {
+  .rf [aria-label='Graph view'] button,
+  .rf .rf-playback button {
+    min-width: 38px;
+  }
+  .rf .rf-section-name,
+  .rf .rf-playback .rf-extra {
+    display: none;
+  }
+  .rf-chords b {
+    font-size: 16px;
+  }
+}
+@media (min-width: 680px) and (max-width: 959px) and (min-height: 561px) {
+  .rf .rf-name {
+    gap: 2px;
+  }
+  .rf .rf-name small {
+    display: none;
+  }
+  .rf-monitor-lanes {
+    top: calc(var(--pad) + 110px);
+    height: clamp(164px, 100dvh - 498px, 520px);
+  }
+  .rf-monitor-lanes [role='group'] {
+    gap: 6px;
+  }
+  .rf .rf-playback {
+    padding: 0;
+  }
+  .rf .rf-playback [aria-label='Backing track']::after {
+    margin: 0 !important;
+  }
+  /* Fold already lives in the open editor. Keep the space below it pannable. */
+  .rf [aria-label='Graph view'] button[aria-label='Fold controls'] {
+    display: none;
+  }
+  .rf [aria-label='Graph view'] button {
+    min-width: 39px;
+    width: 39px;
+    padding-inline: 4px;
+  }
+  .rf [aria-label='Graph view'] .rf-extra {
+    display: none;
+  }
+}
+@media (max-width: 679px), (max-height: 560px) {
+  .rf .rf-history {
+    position: absolute;
+  }
+  .rf .rf-history::after,
+  .rf .rf-playback:has(.rf-chart) [aria-label='Backing track']::after {
+    display: none;
+  }
+  .rf .rf-toolbar,
+  .rf .rf-playback,
+  .rf [aria-label='Graph view'],
+  .rf .rf-scene-tools {
+    padding: 0;
+  }
+  .rf .rf-name .rf-scene-tools button {
+    padding-inline: 6px;
+  }
+  .rf .rf-overlay .rf-chart {
+    position: absolute;
+    bottom: calc(100dvh - 210px - var(--pad));
+    inset-inline: 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    justify-content: space-between;
+  }
+  .rf .rf-overlay .rf-chart-info {
+    display: flex;
+  }
+  .rf .rf-overlay .rf-chart-info small {
+    display: none;
+  }
+  .rf .rf-overlay .rf-chart .rf-section-name {
+    display: block;
+    font-size: 12px;
+  }
+  .rf .rf-overlay .rf-chart button {
+    min-width: 32px;
+  }
+  .rf .rf-overlay [aria-label='Graph view'] button {
+    min-width: 32px;
+    width: 32px;
+    padding: 0;
+  }
+  .rf .rf-playback button {
+    min-width: 34px;
+  }
+  .rf .rf-playback .rf-row button:nth-child(2) {
+    padding-inline: 2px;
+  }
+  .rf .rf-perform[data-chart='true'] {
+    top: 214px;
+  }
+}
+@media (max-height: 560px) {
+  .rf-monitor-strip {
+    top: 12px;
+    left: 50%;
+    right: auto;
+    translate: -50% 0;
+    width: min(37%, 380px);
+  }
+  .rf .rf-overlay .rf-chart {
+    width: 43%;
+    left: 0;
+    bottom: 56px;
+  }
+}
+
+.rf-monitor-strip {
+  background: var(--background);
+  border-radius: 10px;
+  padding: 0 4px;
+}
+.rf:has(.rf-floating[data-count]:not([data-count='1'])) .rf-monitor-lanes {
+  height: clamp(146px, 100dvh - 526px, 550px);
+}
+.rf:has(.rf-floating[data-count]:not([data-count='1']))
+  .rf-monitor-lanes
+  [role='group'] {
+  gap: 4px;
+}
+@media (min-width: 680px) and (max-width: 760px) {
+  .rf .rf-overlay [aria-label='Graph view'] button {
+    width: 34px;
+    min-width: 34px;
+    padding: 0;
+  }
+  .rf .rf-overlay .rf-playback button {
+    min-width: 34px;
+    width: 34px;
+    padding: 0;
+  }
+  .rf .rf-overlay .rf-playback [title='Player and stems'] {
+    width: 52px;
+  }
+}
+@media (max-width: 679px) and (min-height: 561px) {
+  .rf .rf-floating[data-place='below'] {
+    max-height: calc(100dvh - 350px);
+  }
+  .rf[data-chart='true'] .rf-floating[data-place='below'] {
+    max-height: calc(100dvh - 408px);
+  }
+  .rf .rf-overlay [aria-label='Graph view'] button {
+    width: clamp(30px, 8.8vw, 44px);
+    min-width: 30px;
+  }
+}
+@media (max-height: 560px) and (max-width: 679px) {
+  .rf .rf-monitor-strip {
+    top: 59px;
+    left: auto;
+    right: 12px;
+    translate: none;
+    width: 51%;
+  }
+  .rf .rf-floating {
+    max-height: calc(100dvh - 186px);
+  }
+}
+
+.rf[data-overview='true'] [data-endpoint] {
+  scale: 1.45;
+}
+.rf[data-small='true'] [data-endpoint] {
+  scale: 1.75;
+}
+.rf .rf-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--card);
+  z-index: 1;
+}
+.rf .rf-actions .rf-delete {
+  color: var(--danger-ink);
+}
+.rf-monitor-lanes [role='group'] button {
+  background: color-mix(in srgb, var(--background) 94%, transparent);
+}
+.rf-monitor-lanes [role='group'] button:hover {
+  background: var(--card);
+}
+@media (max-width: 679px) and (min-height: 561px) {
+  .rf .rf-graph {
+    mask-image: linear-gradient(transparent 150px, black 172px);
+  }
+  .rf[data-chart='true'] .rf-graph {
+    mask-image: linear-gradient(transparent 200px, black 222px);
+  }
+}
+@media (max-height: 560px) {
+  .rf .rf-graph {
+    mask-image: linear-gradient(transparent 56px, black 92px);
+  }
+  .rf .rf-actions .rf-action-label {
+    display: none;
+  }
+}
+@media (min-width: 680px) and (max-width: 959px) {
+  .rf .rf-monitor-lanes {
+    height: clamp(150px, 100dvh - 558px, 520px);
+  }
+}
+
+@media (min-width: 680px) and (max-width: 979px) and (min-height: 870px) {
+  .rf .rf-monitor-lanes {
+    height: clamp(216px, 85dvh - 444px, 516px);
+  }
+  .rf:has(.rf-floating[data-count]:not([data-count='1'])) .rf-monitor-lanes {
+    height: clamp(165px, 85dvh - 603px, 390px);
+  }
+  .rf .rf-graph {
+    mask-image: linear-gradient(
+      to right,
+      transparent 38px,
+      black 64px,
+      black calc(100% - 64px),
+      transparent calc(100% - 38px)
+    );
+  }
+}
+
+/* Keep a clear corridor for a branch that grows during a route preview. */
+@media (min-width: 680px) and (min-height: 870px),
+  (min-width: 1100px) and (min-height: 720px) {
+  .rf .rf-monitor-lanes [role='group'] {
+    justify-content: flex-end;
+  }
+  .rf .rf-monitor-lanes [role='group'] > :first-child {
+    margin-bottom: auto;
+  }
+}
+
+@media (min-width: 980px) and (min-height: 561px) {
+  .rf .rf-graph {
+    mask-image: linear-gradient(
+      to right,
+      transparent calc(var(--pad) + 22px),
+      black calc(var(--pad) + 60px),
+      black calc(100% - var(--pad) - 60px),
+      transparent calc(100% - var(--pad) - 22px)
+    );
+  }
+}
+
+/* Only the grip edits routing. Keep it attached to the card at every zoom. */
+.rf-graph [data-reorder] {
+  top: 0;
+  translate: -50% -50%;
+  min-width: 50px;
+  height: 28px;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+  pointer-events: none;
+}
+.rf-graph [data-reorder] svg {
+  width: 20px;
+  height: 20px;
+}
+.rf-graph
+  button:is(:hover, :focus-visible, [aria-pressed='true'])
+  [data-reorder] {
+  pointer-events: auto;
+}
+.rf-graph [data-reorder]:hover,
+.rf-graph [data-dragging='order'] [data-reorder],
+.rf-graph [data-lifted] [data-reorder] {
+  color: var(--brand);
+  border-color: currentColor;
+  opacity: 1;
+}
+.rf-graph [data-reorder]:active {
+  cursor: grabbing;
+}
+.rf-graph [data-lifted] [data-reorder] {
+  pointer-events: none;
+}
+.rf-path [data-block] {
+  z-index: 11;
+}
+.rf-path [data-block]:focus-within,
+.rf-graph [data-dragging] {
+  z-index: 12;
+}
+.rf-graph [data-dragging='position'] [data-reorder] {
+  opacity: 0;
+}
+.rf-graph [data-drag-handle] [data-drop-before] {
+  background: var(--foreground);
+  color: var(--background);
+}
+.rf-graph [data-drag-handle] [data-flip]:has([data-lifted]) {
+  opacity: 0.68;
+}
+.rf-graph [data-reorder]::after {
+  content: '';
+  position: absolute;
+  inset: -5px -3px;
+}
+.rf[data-small='true'] .rf-graph [data-reorder] {
+  scale: 1.45;
+}
+
+/* Keep the full source mark inside the block, independent of the inspector. */
+.rf .rf-graph [data-block] .rf-tone-mark {
+  padding: 3px 5px;
+}
+.rf .rf-graph [data-block] .rf-tone-mark img {
+  height: 12px;
+}
+.rf .rf-graph [data-block] .rf-identity {
+  max-width: 100%;
+  gap: 2px;
+}
+.rf .rf-graph [data-block] .rf-identity :is(strong, .rf-maker),
+.rf-block-summary {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rf-block-summary {
+  font: 500 15px/1.2 var(--font-mono);
+}
+.rf-graph [data-block] .rf-identity {
+  flex-shrink: 0;
+}
+.rf[data-overview='true'] .rf-block-summary {
+  display: none;
+}
+@media (max-width: 679px), (max-height: 560px) {
+  .rf .rf-graph [data-block] .rf-tone-mark img {
+    height: 11px;
+  }
+  .rf-block-summary {
+    display: none;
+  }
+}
+.rf-artwork {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 16px;
+  margin: 8px 0 14px;
+}
+.rf-artwork .rf-title {
+  grid-column: 2;
+}
+.rf-artwork .rf-capture,
+.rf-artwork .rf-capture-row {
+  display: contents;
+}
+.rf-artwork .rf-capture > :first-child {
+  grid-column: 1;
+  grid-row: 1/3;
+}
+.rf-artwork .rf-capture > div {
+  grid-column: 2;
+  grid-row: 2;
+  padding-right: 180px;
+}
+.rf-artwork .rf-nam {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
+}
+.rf-artwork:not(:has(.rf-nam)) .rf-capture > div {
+  padding: 0;
+}
+@container (max-width: 620px) {
+  .rf-artwork {
+    column-gap: 12px;
+    row-gap: 6px;
+  }
+  .rf-artwork .rf-title {
+    grid-column: 1/-1;
+  }
+  .rf-artwork .rf-capture > :first-child {
+    grid-row: 2;
+  }
+  .rf-artwork [data-slot='source-picture'] {
+    width: 80px;
+    height: 80px;
+  }
+  .rf-artwork .rf-capture > div {
+    padding: 0;
+  }
+  .rf-artwork .rf-nam {
+    grid-column: 1/-1;
+    grid-row: 3;
+    justify-self: stretch;
+  }
+}
+/* Keep the panel's label and factory-default indicator beside the slider readout. */
+.rf [data-slot='plugin-panel'] div:has(> .rf-plugin-slider) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 8px;
+}
+.rf .rf-plugin-slider {
+  display: contents;
+}
+.rf .rf-plugin-slider > span:first-child {
+  display: none;
+}
+.rf-capture-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 4px 0 8px;
+}
+.rf-capture {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rf-capture a {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-decoration-color: var(--wire);
+  text-underline-offset: 3px;
+}
+.rf-capture a:hover {
+  color: var(--brand);
+}
+.rf-capture p {
+  font-size: 12px;
+}
+.rf-nam {
+  display: grid;
+  gap: 3px;
+}
+@container (max-width: 510px) {
+  .rf-nam {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 12px;
+  }
+}
+.rf-context {
+  display: none;
+}
+@media (min-width: 1140px) and (min-height: 720px) {
+  .rf:not(
+      :has(
+        .rf-floating:is(
+          [data-place='left'],
+          [data-place='right'],
+          [data-place='free']
+        )
+      )
+    )
+    .rf-context {
+    display: grid;
+    width: min(144px, calc((100vw - 860px) / 2));
+    gap: 4px;
+    position: absolute;
+    top: calc(100% + 20px);
+    pointer-events: auto;
+    align-content: center;
+    min-height: 48px;
+    font: 500 13px/1.2 var(--font-mono);
+    background: color-mix(in srgb, var(--background) 94%, transparent);
+    border-radius: var(--radius-pad);
+    cursor: pointer;
+  }
+  .rf-context span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rf-context:hover {
+    color: var(--brand);
+  }
+  .rf-context small {
+    font: 600 10px/1.3 var(--font-sans);
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+  .rf-context.rf-left {
+    left: 40px;
+    text-align: left;
+  }
+  .rf-context.rf-right {
+    right: 40px;
+    text-align: right;
+  }
+}
+
+/* A long branch can pass under the title while the player pans. */
+.rf-name > small,
+.rf-name .rf-preset {
+  background: var(--background);
+  border-radius: var(--radius-pad);
+  box-shadow: 0 0 0 4px var(--background);
+}
+@media (min-width: 680px) and (max-width: 1139px) and (min-height: 561px) {
+  .rf:has(.rf-floating .rf-artwork) .rf-monitor-lanes {
+    height: clamp(146px, 85dvh - 540px, 514px);
+  }
+  .rf:has(.rf-floating .rf-artwork) .rf-monitor-lanes [role='group'] {
+    gap: 4px;
+  }
+}
+
+.rf-gripbar .rf-scope {
+  margin-inline: 6px;
+  padding-inline: 9px;
+  max-width: 32%;
+  font-size: 12px;
+  overflow: hidden;
+}
+.rf-gripbar .rf-scope + button {
+  min-width: 0;
+}
+.rf-graph [data-block]:has([data-preview]) {
+  outline: 3px solid var(--brand);
+  outline-offset: 4px;
+  border-radius: var(--radius-pad);
+}
+.rf-graph [data-block]:has([data-preview]) .rf-block-summary {
+  font-weight: 700;
+}
+.rf-transition {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  background: color-mix(in srgb, var(--background) 78%, transparent);
+  padding: 16px;
+  overflow: auto;
+}
+.rf-switch-study {
+  width: min(480px, 100%);
+  padding: 20px;
+  display: grid;
+  gap: 12px;
+}
+.rf-switch-study strong {
+  font-size: 19px;
+}
+.rf-switch-study small {
+  font: 500 12px var(--font-mono);
+  text-transform: uppercase;
+}
+@container (max-width:450px) {
+  .rf .rf-gripbar {
+    gap: 0;
+    padding: 0;
+  }
+  .rf .rf-gripbar button {
+    min-width: 32px;
+    padding-inline: 4px;
+  }
+  .rf .rf-gripbar .rf-scope {
+    margin-inline: 2px;
+    min-width: 60px;
+    max-width: 95px;
+  }
+  .rf .rf-gripbar button[aria-label^='Locate '] {
+    min-width: 0;
+  }
+}
+
+.rf-transition > div {
+  background: var(--background);
+  border-radius: var(--radius-pad);
+}
+@container (min-width: 800px) {
+  .rf-tools[data-tool='Scenes'] {
+    width: min(485px, 48%);
+  }
+}
+
+.rf-gripbar [data-slot='preset-actions'] {
+  margin-inline: 4px;
+  padding-right: 4px;
+  border-right: 1px solid var(--border);
+}
+.rf-gripbar [data-slot='preset-actions'] button:enabled {
+  color: var(--foreground);
+}
+@container (max-width: 679px) {
+  .rf-gripbar:has([data-slot='preset-actions']) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .rf-gripbar [data-slot='preset-actions'] {
+    order: 1;
+    flex-basis: 100%;
+    margin: 0;
+    padding: 0;
+    justify-content: center;
+    border-right: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
+.rf .rf-name .rf-wordmark {
+  display: inline-flex;
+  height: 44px;
+  padding: 0 8px;
+}
+@media (min-width: 960px) and (min-height: 561px) {
+  .rf .rf-name > small {
+    margin-left: 146px;
+  }
+}
+@media (max-width: 679px), (max-height: 560px) {
+  .rf .rf-name .rf-preset > button.rf-wordmark {
+    display: inline-flex;
+    padding: 0 6px 0 0;
+  }
+  .rf .rf-wordmark img {
+    width: 64px;
+  }
+  .rf .rf-name .rf-preset h1 button {
+    max-width: min(40vw, 100vw - 264px);
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+}
