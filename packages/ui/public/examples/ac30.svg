@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+  <title>AC30 · Coastal sessions</title>
+  <defs>
+    <linearGradient id="water" x2=".5" y2="1">
+      <stop stop-color="#66b9bc"/><stop offset="1" stop-color="#11384b"/>
+    </linearGradient>
+    <path id="wave" d="M-10 0 Q78 -60 173 -10 T348 -10 T523 -10 T698 -10"/>
+    <g id="lines"><use href="#wave"/><use href="#wave" y="18"/><use href="#wave" y="36"/><use href="#wave" y="54"/><use href="#wave" y="72"/></g>
+  </defs>
+  <rect width="640" height="640" fill="#efe5ca"/>
+  <circle cx="455" cy="285" r="122" fill="#e3623d"/>
+  <path fill="url(#water)" d="M0 297Q92 255 173 304T348 295T523 295T698 295V640H0Z"/>
+  <g fill="none" stroke="#efe5ca" stroke-width="6" transform="rotate(-8 320 370)">
+    <use href="#lines" y="353"/><use href="#lines" y="443"/><use href="#lines" y="533"/>
+  </g>
+  <g font-family="Helvetica,Arial,sans-serif" fill="#11384b">
+    <text x="26" y="168" font-size="212" font-weight="900" letter-spacing="-13">AC30</text>
+    <text x="44" y="217" font-size="23" letter-spacing="4">COASTAL</text>
+    <text x="44" y="250" font-size="23" letter-spacing="4">SESSIONS</text>
+  </g>
+</svg>

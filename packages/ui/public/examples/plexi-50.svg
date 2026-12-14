@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+  <title>Plexi 50 · Studio series</title>
+  <defs>
+    <linearGradient id="sky" x2=".15" y2="1">
+      <stop stop-color="#271d37"/><stop offset=".46" stop-color="#bd3823"/><stop offset="1" stop-color="#ffc46c"/>
+    </linearGradient>
+    <pattern id="lines" patternUnits="userSpaceOnUse" width="16" height="16">
+      <rect width="16" height="12" fill="#ffdf95"/>
+    </pattern>
+    <path id="mesa" d="M0 510l64-46 51-9 32-55 38-3 14-88 23 4 20 78 21 3 43 88 44 14 20-12 74-36 17-88 45-22 19-58 62-14 53-40v414H0Z"/>
+  </defs>
+  <rect width="640" height="640" fill="url(#sky)"/>
+  <circle cx="355" cy="360" r="180" fill="url(#lines)"/>
+  <use href="#mesa" fill="#b83f26" transform="translate(-50 6)"/>
+  <use href="#mesa" fill="#241b27"/>
+  <path d="M293 640c24-64 141-89 71-115s-15-46 50-67c-50 21-104 42-26 62s-18 70-5 120" fill="#ee7336"/>
+  <g fill="#fff0c7" font-family="Helvetica,Arial,sans-serif">
+    <text x="33" y="143" font-size="141" font-weight="900" letter-spacing="-9">Plexi 50</text>
+    <text x="44" y="191" font-size="23" letter-spacing="7">STUDIO SERIES</text>
+    <text x="42" y="595" font-size="24" letter-spacing="3">VOL. 01</text>
+  </g>
+</svg>
