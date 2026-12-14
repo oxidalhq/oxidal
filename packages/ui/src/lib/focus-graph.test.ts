@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+
+import type { ChainGraph } from './chain-graph';
+import { focusGraph } from './focus-graph';
+
+const source: ChainGraph = {
+  nodes: [
+    { id: 'in', name: 'Input', kind: 'cap', col: 0, row: 0 },
+    { id: 'a', name: 'Echo', kind: 'block', col: 1, row: 0 },
+    { id: 'b', name: 'Echo', kind: 'block', col: 1, row: 1 },
+    { id: 'out', name: 'Output', kind: 'cap', col: 2, row: 0 },
+  ],
+  edges: [
+    ['in', 'a'],
+    ['in', 'b'],
+    ['a', 'out'],
+    ['b', 'out'],
+  ],
+};
+
+describe('Focus map placement', () => {
+  it('stretches both paths while keeping a manual move on just one instance', () => {
+    const before = structuredClone(source);
+    const view = focusGraph(source, { out: { x: 160, y: 0 } });
+    const move = view.relative('b', { x: 100, y: 30 });
+    expect(move).toEqual({ x: 20, y: 30 });
+    const moved = focusGraph(source, { out: { x: 160, y: 0 }, b: move });
+    expect(moved.graph.nodes[1]?.offset).toEqual({ x: 80, y: 0 });
+    expect(moved.graph.nodes[2]?.offset).toEqual({ x: 100, y: 30 });
+    expect(moved.graph.edges).toEqual(before.edges);
+    expect(source).toEqual(before);
+  });
+
+  it('keeps endpoints level and discards a cancelled preview', () => {
+    const view = focusGraph(source, {});
+    const drag = { in: view.relative('in', { x: -100, y: 80 }) };
+    const preview = focusGraph(source, {}, drag);
+    expect(preview.graph.nodes[0]?.offset).toEqual({ x: -100, y: 0 });
+    expect(preview.graph.nodes[2]?.offset).toEqual({ x: -50, y: 0 });
+    expect(focusGraph(source, {}).graph).toEqual(view.graph);
+  });
+});

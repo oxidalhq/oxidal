@@ -42,6 +42,7 @@ function rowsOf<B>(steps: Step<B>[]): number {
 export function routeGraph<B extends { id: string; label: string }>(
   route: Step<B>[],
   glyph: (block: B) => GlyphKey,
+  separateJunctions = false,
 ): RouteGraph {
   const nodes: GraphNode[] = [];
   const edges: GraphEdge[] = [];
@@ -83,6 +84,13 @@ export function routeGraph<B extends { id: string; label: string }>(
         col += 1;
         return;
       }
+      if (separateJunctions) {
+        const fork = step.id + ':split';
+        nodes.push({ id: fork, kind: 'cap', name: 'Split', col, row });
+        link(prev, fork, { path, index: i });
+        prev = fork;
+        col++;
+      }
       const height = rowsOf([step]);
       let branchTop = top + (rows - height) / 2;
       const mix = `${step.id}:mix`;
@@ -94,7 +102,22 @@ export function routeGraph<B extends { id: string; label: string }>(
         lanes.push(branchName(step, b));
         const branchLane = lanes.length - 1;
         if (!branch.length) {
-          into.push([prev, { path: here, index: 0 }]);
+          // Give each empty lane its own insertion target, including adjacent dry paths.
+          const atStart = { path: here, index: 0 };
+          if (separateJunctions) {
+            const dry = step.id + ':dry:' + b;
+            nodes.push({
+              id: dry,
+              kind: 'cap',
+              name: 'Dry',
+              col,
+              row: branchTop,
+              lane: branchLane,
+            });
+            link(prev, dry, atStart);
+            into.push([dry, atStart]);
+            end = Math.max(end, col + 1);
+          } else into.push([prev, atStart]);
         } else {
           const done = walk(
             branch,

@@ -24,9 +24,16 @@ export type GraphNode = {
   row: number;
   /** The parallel path this block is on, if any. */
   lane?: number;
+  /** Optional free placement relative to the automatic column and lane. */
+  offset?: { x: number; y: number };
 };
 export type GraphEdge = [from: string, to: string];
-export type ChainGraph = { nodes: GraphNode[]; edges: GraphEdge[] };
+export type ChainGraph = {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  gap?: number;
+  cardSize?: { width: number; height: number };
+};
 export type NewBlock = { glyph: GlyphKey; name: string };
 
 /** A block card is this wide; a joint (in, out, split, mix) is a small circle. */
@@ -39,6 +46,8 @@ export const ROW = 120;
 
 /** Column of every node, which nodes the input reaches, and the drawing size. */
 export function layoutGraph(g: ChainGraph) {
+  const gap = g.gap ?? GAP;
+  const cardWidth = g.cardSize?.width ?? CARD_W;
   const col: Record<string, number> = Object.fromEntries(
     g.nodes.map((n) => [n.id, n.col]),
   );
@@ -55,15 +64,18 @@ export function layoutGraph(g: ChainGraph) {
   const widths = Array.from({ length: maxCol + 1 }, () => 0);
   for (const n of g.nodes) {
     const c = col[n.id] ?? n.col;
-    widths[c] = Math.max(widths[c] ?? 0, n.kind === 'block' ? CARD_W : CAP_W);
+    widths[c] = Math.max(
+      widths[c] ?? 0,
+      n.kind === 'block' ? cardWidth : CAP_W,
+    );
   }
   const xs: number[] = [];
   let at = 40;
   for (const w of widths) {
     xs.push(at + w / 2);
-    at += w + GAP;
+    at += w + gap;
   }
-  return { col, xs, reach, w: at - GAP + 40, h: maxRow * ROW + 200 };
+  return { col, xs, reach, cardWidth, w: at - gap + 40, h: maxRow * ROW + 200 };
 }
 
 const node = (g: ChainGraph, id: string) => g.nodes.find((n) => n.id === id);
@@ -197,10 +209,57 @@ export function nearestEdge(
 }
 
 /** Where a node is drawn, and the middle of a connection. */
-export type ColumnLayout = { col: Record<string, number>; xs: number[] };
+export type ColumnLayout = {
+  col: Record<string, number>;
+  xs: number[];
+  cardWidth: number;
+};
 export const nodeX = (n: GraphNode, lay: ColumnLayout) =>
-  lay.xs[lay.col[n.id] ?? n.col] ?? 40;
-export const nodeY = (n: GraphNode) => n.row * ROW + 100;
+  (lay.xs[lay.col[n.id] ?? n.col] ?? 40) + (n.offset?.x ?? 0);
+export const nodeY = (n: GraphNode) => n.row * ROW + 100 + (n.offset?.y ?? 0);
+
+/** Centre the drawing where possible. On a compact screen, or where the
+ * selection would be obscured, centre that block along the affected axis. */
+export function frameSelection(
+  view: { x: number; y: number; s: number },
+  target: { x: number; y: number },
+  card: { width: number; height: number },
+  area: { w: number; h: number; top: number; side: number },
+) {
+  let { x, y } = view;
+  const { s } = view;
+  const { w, h, top, side } = area;
+  const margin = Math.min(side, 64) + (card.width * s) / 2;
+  const halfH = (card.height * s) / 2;
+  const midX = x + target.x * s;
+  const midY = y + target.y * s;
+  if (!side || midX < margin || midX > w - margin) x = w / 2 - target.x * s;
+  if (!side || midY < top + halfH || midY > h - halfH)
+    y = (top + h) / 2 - target.y * s;
+  return { x, y, s };
+}
+
+/** Keep the initial drawing coordinates stable during a drag. Only Fit and
+ * the overview need to expand to include blocks outside the original rows. */
+export function graphBounds(
+  nodes: GraphNode[],
+  lay: ReturnType<typeof layoutGraph>,
+) {
+  let x = 0,
+    y = 0,
+    right = lay.w,
+    bottom = lay.h;
+  for (const n of nodes) {
+    if (!n.offset || (!n.offset.x && !n.offset.y)) continue;
+    const cx = nodeX(n, lay),
+      cy = nodeY(n);
+    x = Math.min(x, cx - lay.cardWidth / 2 - 40);
+    right = Math.max(right, cx + lay.cardWidth / 2 + 40);
+    y = Math.min(y, cy - 100);
+    bottom = Math.max(bottom, cy + 100);
+  }
+  return { x, y, w: right - x, h: bottom - y };
+}
 /** How far a line runs to bend from one row to another. */
 const BEND = 64;
 
@@ -212,10 +271,43 @@ const BEND = 64;
  * two blocks, or two joins, it bends half way.
  */
 export function edgeShape(p: GraphNode, q: GraphNode, lay: ColumnLayout) {
-  const x1 = nodeX(p, lay) + (p.kind !== 'block' ? 24 : CARD_HALF);
-  const x2 = nodeX(q, lay) - (q.kind !== 'block' ? 26 : CARD_HALF + 2);
+  const x1 = nodeX(p, lay) + (p.kind !== 'block' ? 24 : lay.cardWidth / 2);
+  const x2 = nodeX(q, lay) - (q.kind !== 'block' ? 26 : lay.cardWidth / 2 + 2);
   const y1 = nodeY(p);
   const y2 = nodeY(q);
+  if (p.offset || q.offset) {
+    if (y1 === y2 && x1 < x2)
+      return { d: `M ${x1} ${y1} H ${x2}`, x: (x1 + x2) / 2, y: y1, x1, x2 };
+    // Fan out by the fork and converge by the mixer. Keep each + in its lane.
+    if (y1 !== y2 && x2 - x1 >= 88) {
+      if (p.kind === 'cap' && p.name === 'Split')
+        return {
+          d: `M ${x1} ${y1} C ${x1 + 24} ${y1}, ${x1 + 20} ${y2}, ${x1 + 44} ${y2} H ${x2}`,
+          x: x2 - 32,
+          y: y2,
+          x1,
+          x2,
+        };
+      if (q.kind === 'cap' && q.name === 'Mix')
+        return {
+          d: `M ${x1} ${y1} H ${x2 - 44} C ${x2 - 20} ${y1}, ${x2 - 24} ${y2}, ${x2} ${y2}`,
+          x: x1 + 32,
+          y: y1,
+          x1,
+          x2,
+        };
+    }
+    // Keep the insertion point on the cubic, even if a card crosses its neighbour.
+    const reach = Math.max(32, Math.abs(x2 - x1) * 0.48);
+    const sag = x2 < x1 ? Math.max(0, 1 - Math.abs(y1 - y2) / 60) * 118 : 0;
+    return {
+      d: `M ${x1} ${y1} C ${x1 + reach} ${y1 + sag}, ${x2 - reach} ${y2 + sag}, ${x2} ${y2}`,
+      x: (x1 + x2) / 2,
+      y: (y1 + y2) / 2 + 0.75 * sag,
+      x1,
+      x2,
+    };
+  }
   const b = Math.min(BEND, Math.max(0, x2 - x1));
   const into = q.kind === 'cap' && p.kind !== 'cap';
   const outOf = p.kind === 'cap' && q.kind !== 'cap';
@@ -251,4 +343,39 @@ export function edgeShape(p: GraphNode, q: GraphNode, lay: ColumnLayout) {
 export function edgeMid(p: GraphNode, q: GraphNode, lay: ColumnLayout) {
   const { x, y, x1, x2 } = edgeShape(p, q, lay);
   return { x, y, x1, x2 };
+}
+
+/** Free placement has two drop targets: a cable's insertion button, or either
+ * half of another card. Hit testing uses the layout before the drag started. */
+export function dropEdge(
+  g: ChainGraph,
+  lay: ColumnLayout,
+  point: { x: number; y: number },
+  id: string,
+  scale: number,
+): GraphEdge | null {
+  const target = g.nodes.find(
+    (n) =>
+      n.id !== id &&
+      n.kind === 'block' &&
+      Math.abs(nodeX(n, lay) - point.x) <= lay.cardWidth / 2 &&
+      Math.abs(nodeY(n) - point.y) <= (g.cardSize?.height ?? 112) / 2,
+  );
+  if (target) {
+    const before = point.x < nodeX(target, lay);
+    const side = (left: boolean) =>
+      g.edges.find(([a, b]) => (left ? b === target.id : a === target.id));
+    const edge = side(before);
+    // Dropping on the neighbour's shared side would be a no-op. Swap order instead.
+    return edge?.includes(id) ? (side(!before) ?? null) : (edge ?? null);
+  }
+  const dry = g.nodes.find(
+    (n) =>
+      n.kind === 'cap' &&
+      n.name === 'Dry' &&
+      Math.hypot(nodeX(n, lay) - point.x, nodeY(n) - point.y) < 32,
+  );
+  if (dry) return g.edges.find(([, b]) => b === dry.id) ?? null;
+  const radius = Math.min(86, Math.max(32, 26 / scale));
+  return nearestEdge(g, lay, point, id, radius);
 }
