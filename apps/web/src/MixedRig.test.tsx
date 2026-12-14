@@ -160,6 +160,7 @@ function setup(
     configured: { revision: 'rig' },
     control: {
       session: 'audio',
+      source_revision: 'rig',
       revision: 3,
       controls,
       eq: [],
@@ -170,55 +171,58 @@ function setup(
   } as unknown as Awaited<ReturnType<typeof rigAudioState>>;
   vi.mocked(rigAudioState).mockResolvedValue(state);
   vi.mocked(rigAudioCommand).mockResolvedValue(state);
-  vi.mocked(rigDocument).mockResolvedValue({
-    revision: 'rig',
-    manifest: {
-      name: 'Test rig',
-      extensions: {
-        ...(origin === 'mine' && !withRoutingNodes
-          ? {}
-          : {
-              'urn:oxidal:authoring': {
-                ...(origin === 'mine' ? {} : { origin }),
+  vi.mocked(rigDocument).mockImplementation(
+    async (revision) =>
+      ({
+        revision,
+        manifest: {
+          name: 'Test rig',
+          extensions: {
+            ...(origin === 'mine' && !withRoutingNodes
+              ? {}
+              : {
+                  'urn:oxidal:authoring': {
+                    ...(origin === 'mine' ? {} : { origin }),
+                    ...(withRoutingNodes
+                      ? {
+                          labels: {
+                            'merge-left': 'Merge · L',
+                            'merge-right': 'Merge · R',
+                          },
+                        }
+                      : {}),
+                  },
+                }),
+            ...(withScenes
+              ? {
+                  'urn:oxidal:scenes:1': {
+                    fade_ms: 15,
+                    branches: [{ id: 'amp', name: 'Amp', gains: [] }],
+                    scenes: [],
+                  },
+                }
+              : {}),
+          },
+          tone3000: { instances: [{ id: 'native' }] },
+          oxidal: {
+            lv2: [],
+            graph: {
+              nodes: [
+                { id: 'amp', kind: 'tone3000', instance: 'native' },
                 ...(withRoutingNodes
-                  ? {
-                      labels: {
-                        'merge-left': 'Merge · L',
-                        'merge-right': 'Merge · R',
-                      },
-                    }
-                  : {}),
-              },
-            }),
-        ...(withScenes
-          ? {
-              'urn:oxidal:scenes:1': {
-                fade_ms: 15,
-                branches: [{ id: 'amp', name: 'Amp', gains: [] }],
-                scenes: [],
-              },
-            }
-          : {}),
-      },
-      tone3000: { instances: [{ id: 'native' }] },
-      oxidal: {
-        lv2: [],
-        graph: {
-          nodes: [
-            { id: 'amp', kind: 'tone3000', instance: 'native' },
-            ...(withRoutingNodes
-              ? [
-                  { id: 'split-left', kind: 'split' },
-                  { id: 'merge-left', kind: 'merge', inputGains: [1, 1] },
-                  { id: 'merge-right', kind: 'merge', inputGains: [1, 1] },
-                  { id: 'lane-gain', kind: 'gain', inputGains: [1] },
-                ]
-              : []),
-          ],
+                  ? [
+                      { id: 'split-left', kind: 'split' },
+                      { id: 'merge-left', kind: 'merge', inputGains: [1, 1] },
+                      { id: 'merge-right', kind: 'merge', inputGains: [1, 1] },
+                      { id: 'lane-gain', kind: 'gain', inputGains: [1] },
+                    ]
+                  : []),
+              ],
+            },
+          },
         },
-      },
-    },
-  } as unknown as Awaited<ReturnType<typeof rigDocument>>);
+      }) as unknown as Awaited<ReturnType<typeof rigDocument>>,
+  );
   render(
     <MixedRig
       connected
@@ -626,9 +630,7 @@ it('hides the old Rig chain behind a loader while a preset prepares', async () =
   const rig = await screen.findByRole('region', { name: 'Sounding mixed rig' });
   expect(rig).toHaveAttribute('data-loading', 'true');
   expect(screen.getByText('Preparing preset…')).toBeVisible();
-  expect(
-    screen.getByText('The chain will appear when its audio state is ready.'),
-  ).toBeVisible();
+  expect(screen.getByText('Waiting for the audio engine…')).toBeVisible();
 });
 it('groups native controls in hybrid rigs and toggles booleans without a slider', async () => {
   const state = setup();
@@ -1001,6 +1003,7 @@ it('performs a preset with effects: a Hold tile engages the hold, other tiles sw
     configured: { revision: 'rig' },
     control: {
       session: 'audio',
+      source_revision: 'rig',
       revision: 3,
       controls: [toggle('hold', 'lv2', 'hold'), toggle('hold', 'bypass')],
       eq: [],
@@ -1132,13 +1135,21 @@ it('keeps an edit of a TONE3000 rig as an unsaved Oxidal working copy until Save
     working: true,
   });
   expect(playScenes).toHaveBeenCalledWith(copy);
-  // The chain tools are behind the open All controls sheet.
-  closeTop();
+  // The working copy replaces the original document. Close its sheet only
+  // after the new controls have mounted, including on a slow document read.
+  await waitFor(() => expect(rigDocument).toHaveBeenCalledWith(copy));
+  fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
   await waitFor(() =>
     expect(screen.queryAllByRole('dialog', { hidden: true })).toHaveLength(0),
   );
-  const tools = screen.getByRole('toolbar', { name: 'Chain tools' });
-  fireEvent.click(within(tools).getByRole('button', { name: /^Save$/ }));
+  // Wait for the working copy's document and controls to match before saving.
+  const save = await waitFor(() => {
+    const tools = screen.getByRole('toolbar', { name: 'Chain tools' });
+    const button = within(tools).getByRole('button', { name: /^Save$/ });
+    expect(button).toBeEnabled();
+    return button;
+  });
+  fireEvent.click(save);
   const dialog = await screen.findByRole('dialog', { name: 'Save a copy' });
   const name = within(dialog).getByRole('textbox', { name: 'Preset name' });
   expect(name).toHaveValue('Test rig copy');
@@ -1217,6 +1228,7 @@ function twoPaths(
     configured: { revision: 'rig', stream: { input: { sample_rate: 48000 } } },
     control: {
       session: 'audio',
+      source_revision: 'rig',
       revision: 3,
       modified: false,
       eq: [],
@@ -2246,45 +2258,65 @@ it('lists nothing when the device reports no saved values that differ', async ()
   expect(screen.queryByRole('button', { name: /^\d+ changes?$/ })).toBeNull();
 });
 
-it('sends an edit again when the same preset moved on, and never to another preset', async () => {
-  const state = setup();
-  const moved = {
-    ...state,
-    session: 'audio-restarted',
-    revision: 9,
-    control: { ...state.control!, session: 'restarted', revision: 12 },
-  };
-  state.control!.authoring = [
-    {
-      node: 'amp',
-      status: {
-        can_undo: true,
-        can_redo: false,
-        layout: { left: [], right: [], stereo: false },
-        settings: [],
+it.each(['revision', 'session', 'scene'])(
+  'retries an edit only for a newer revision within the same session and scene (%s changed)',
+  async (change) => {
+    const state = setup();
+    const moved = {
+      ...state,
+      revision: 9,
+      control: {
+        ...state.control!,
+        revision: 12,
+        ...(change === 'session'
+          ? { session: 'reopened' }
+          : change === 'scene'
+            ? { scene: 'lead' }
+            : {}),
       },
-    },
-  ] as NonNullable<typeof state.control>['authoring'];
-  vi.mocked(rigAudioCommand)
-    .mockRejectedValueOnce(
-      new Error('rig_audio_state_conflict; refresh status'),
-    )
-    .mockResolvedValueOnce(moved as never);
-  vi.mocked(rigAudioState).mockResolvedValue(moved as never);
-
-  const bar = await screen.findByRole('toolbar', { name: 'Chain tools' });
-  fireEvent.click(await within(bar).findByRole('button', { name: 'Changes' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Undo edit' }));
-  await waitFor(() =>
-    expect(rigAudioCommand).toHaveBeenLastCalledWith(moved, {
-      kind: 'authoring',
-      command: {
-        session: 'restarted',
-        expected_revision: 12,
+    };
+    state.control!.authoring = [
+      {
         node: 'amp',
-        action: { kind: 'undo' },
+        status: {
+          can_undo: true,
+          can_redo: false,
+          layout: { left: [], right: [], stereo: false },
+          settings: [],
+        },
       },
-    }),
-  );
-  expect(screen.queryByText(/Could not update the rig/)).toBeNull();
-});
+    ] as NonNullable<typeof state.control>['authoring'];
+    vi.mocked(rigAudioCommand)
+      .mockImplementationOnce(async () => {
+        // The conflict happens on submit, after any number of normal polls.
+        vi.mocked(rigAudioState).mockResolvedValue(moved as never);
+        throw new Error('rig_audio_state_conflict; refresh status');
+      })
+      .mockResolvedValueOnce(moved as never);
+
+    const bar = await screen.findByRole('toolbar', { name: 'Chain tools' });
+    fireEvent.click(
+      await within(bar).findByRole('button', { name: 'Changes' }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo edit' }));
+    if (change !== 'revision') {
+      await screen.findByText(
+        /Could not update the rig. Something changed on the device/,
+      );
+      expect(rigAudioCommand).toHaveBeenCalledTimes(1);
+      return;
+    }
+    await waitFor(() =>
+      expect(rigAudioCommand).toHaveBeenLastCalledWith(moved, {
+        kind: 'authoring',
+        command: {
+          session: 'audio',
+          expected_revision: 12,
+          node: 'amp',
+          action: { kind: 'undo' },
+        },
+      }),
+    );
+    expect(screen.queryByText(/Could not update the rig/)).toBeNull();
+  },
+);

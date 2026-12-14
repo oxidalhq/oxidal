@@ -1,4 +1,9 @@
-import { ArrowsClockwise, FloppyDisk, Play } from '@phosphor-icons/react';
+import {
+  ArrowsClockwise,
+  DotsThree,
+  FloppyDisk,
+  Play,
+} from '@phosphor-icons/react';
 import { useContext, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -31,7 +36,15 @@ import type { RigViewProps } from './useMixedRigSession';
  * while typing in a text field.
  * @see docs/interface.md
  */
-export function RigHeader({ rig, vm }: RigViewProps) {
+export function RigHeader({
+  rig,
+  vm,
+  focus,
+  onLayoutChange,
+}: RigViewProps & {
+  focus?: boolean;
+  onLayoutChange?: (layout: 'classic' | 'focus') => void;
+}) {
   const waiting = rigBusy(vm, rig);
   const { setStepping, stepHistory, stepping } = rig;
   const drafts = vm.draftCount;
@@ -94,8 +107,15 @@ export function RigHeader({ rig, vm }: RigViewProps) {
     });
     return () => setPresetChooser(null);
   }, []);
-  const chooseFromStopped =
-    state.phase === 'stopped' &&
+  // A slow document must not trap the player on this preset. The session
+  // still checks for unsaved edits before accepting another choice.
+  const canChooseWithoutEditor =
+    (state.phase === 'stopped' ||
+      (running &&
+        !matching &&
+        !rig.awaitingControl &&
+        !vm.measuring &&
+        !vm.modelPending)) &&
     !!state.configured &&
     !state.waiting_for_device &&
     connected &&
@@ -125,7 +145,7 @@ export function RigHeader({ rig, vm }: RigViewProps) {
         identity={
           <RigPresetSelector
             heading
-            phase={state.phase}
+            phase={rig.awaitingControl ? 'starting' : state.phase}
             current={{
               key: revision
                 ? choiceKey({
@@ -137,7 +157,7 @@ export function RigHeader({ rig, vm }: RigViewProps) {
               modified: !!changed || !!copyOnEdit,
               refresh: revision,
             }}
-            disabled={waiting && !chooseFromStopped}
+            disabled={waiting && !canChooseWithoutEditor}
             onSelect={(choice) => void choose(choice)}
           />
         }
@@ -148,17 +168,17 @@ export function RigHeader({ rig, vm }: RigViewProps) {
         {/* Save is on the chain bar; Save a copy stays in More. */}
         {!inCapsule && performButton}
         <div role="group" aria-label="Rig tools" className="flex items-center">
-          <TunerButton disabled={!running} compact />
+          {!focus && <TunerButton disabled={!running} compact />}
           <Button
             variant="ghost"
-            size="sm"
+            size={focus && !phone ? 'icon' : 'sm'}
             aria-label="More preset actions"
             aria-haspopup="dialog"
             title="More preset actions"
             disabled={waiting}
             onClick={() => setActionsOpen(true)}
           >
-            More
+            {focus ? phone ? 'Preset' : <DotsThree /> : 'More'}
           </Button>
           {actionsOpen && (
             <AdjustmentDialog
@@ -166,6 +186,18 @@ export function RigHeader({ rig, vm }: RigViewProps) {
               onCancel={() => setActionsOpen(false)}
             >
               <div className="grid divide-y divide-border [&>button]:h-auto [&>button]:justify-start [&>button]:rounded-none [&>button]:py-2.5 [&>button]:text-left [&>button]:whitespace-normal">
+                {onLayoutChange && (
+                  <Button
+                    variant="ghost"
+                    disabled={waiting || !!edit || !!picker}
+                    onClick={() => {
+                      setActionsOpen(false);
+                      onLayoutChange(focus ? 'classic' : 'focus');
+                    }}
+                  >
+                    {focus ? 'Use Classic layout' : 'Use Focus layout'}
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   type="button"
@@ -277,7 +309,7 @@ export function RigHeader({ rig, vm }: RigViewProps) {
           <RigPresetPanel
             playingKey={revision ? choiceKey({ kind: 'scenes', revision }) : ''}
             refresh={revision}
-            disabled={waiting && !chooseFromStopped}
+            disabled={waiting && !canChooseWithoutEditor}
             onSelect={(choice) => void choose(choice)}
           />,
           presetSlot,
@@ -291,11 +323,52 @@ export function RigHeader({ rig, vm }: RigViewProps) {
         >
           <ArrowsClockwise aria-hidden="true" />
           <span>
-            <strong>Preparing preset…</strong>
-            <small>The chain will appear when its audio state is ready.</small>
+            <strong>
+              {rig.requestedPreset
+                ? `Changing to ${rig.requestedPreset.name}…`
+                : 'Preparing preset…'}
+            </strong>
+            <small>Waiting for the audio engine…</small>
           </span>
         </div>
       )}
+      {rig.documentError && !performSwitching && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="min-w-0 flex-1 wrap-anywhere">
+            {rig.documentError}
+          </span>
+          <Button
+            variant="outline"
+            disabled={!connected || !!rig.readError}
+            onClick={rig.retryDocument}
+          >
+            Retry signal path
+          </Button>
+        </div>
+      )}
+      {!focus && !performSwitching && rig.awaitingControl && (
+        <Caption role="status">Waiting for preset confirmation…</Caption>
+      )}
+      {!focus &&
+        !performSwitching &&
+        running &&
+        connected &&
+        !rig.readError &&
+        !rig.awaitingControl &&
+        !rig.matching &&
+        !rig.documentError &&
+        !rig.editing && (
+          <div
+            role="status"
+            className="flex items-center justify-center gap-2 text-sm text-muted-foreground"
+          >
+            <ArrowsClockwise
+              aria-hidden="true"
+              className="motion-safe:animate-spin [[data-display=epaper]_&]:animate-none"
+            />
+            Audio running · Loading signal path…
+          </div>
+        )}
       {copyOnEdit && (
         <span className="sr-only" role="status">
           Unsaved changes to {copyOnEdit.sourceName}. Use Save to keep a copy in

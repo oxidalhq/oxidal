@@ -161,3 +161,17 @@ it('invalidates a reviewed discard when another viewer edits the same preset', (
   fireEvent.click(reload);
   expect(command).not.toHaveBeenCalled();
 });
+
+it('separates audio confirmation from loading a Classic graph', () => {
+  const { view } = props();
+  const rig = { ...view.rig, matching: null };
+  const { rerender } = render(
+    <RigHeader {...view} rig={{ ...rig, awaitingControl: true }} />,
+  );
+  expect(screen.getByText('Waiting for preset confirmation…')).toBeVisible();
+  expect(screen.queryByText(/Audio running/)).toBeNull();
+  rerender(<RigHeader {...view} rig={rig} />);
+  expect(screen.getByText(/Audio running · Loading signal path/)).toBeVisible();
+  rerender(<RigHeader {...view} />);
+  expect(screen.queryByText(/Loading signal path/)).toBeNull();
+});

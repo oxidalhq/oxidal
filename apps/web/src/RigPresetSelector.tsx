@@ -551,7 +551,9 @@ export function RigPresetSelector({
           {/* A phone's capsule keeps the room for the sound's own name. */}
           {inCapsule && name.startsWith('Oxidal · ') ? (
             <>
-              <span className="max-sm:hidden">Oxidal · </span>
+              <span data-preset-prefix="" className="max-sm:hidden">
+                Oxidal ·{' '}
+              </span>
               {name.slice('Oxidal · '.length)}
             </>
           ) : (

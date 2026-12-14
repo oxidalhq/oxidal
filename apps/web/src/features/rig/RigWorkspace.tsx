@@ -16,11 +16,14 @@ import { useEpaper } from '../../components/RouteTree.display';
 import { routeAfter } from '../../rigChain';
 import { requestScreen } from '../../screenNavigation';
 import { useDockParts } from '../dock/dockParts';
+import { BlockControls } from './BlockControls';
 import { useChainView } from './chainView';
+import { FocusWorkspace } from './FocusWorkspace';
 import { rigBusy, rigLocked } from './mixedRigViewModel';
 import { RigChainSurface } from './RigChainSurface';
 import { useRigChangeTools } from './RigChanges';
 import { RigEdgeLanes } from './RigEdgeLanes';
+import { type FocusTab, useFocusView } from './useFocusView';
 import type { RigViewProps } from './useMixedRigSession';
 
 /** The chain always has room to show itself; it can grow from here. */
@@ -56,12 +59,19 @@ export function RigWorkspace({
   rig,
   vm,
   children,
+  focus = false,
+  onClassic = () => {},
 }: RigViewProps & {
+  focus?: boolean;
+  onClassic?: () => void;
   /** The panel under the bar: scenes, the selected block and the rest. */
-  children: (layout: ChainWorkspaceLayout) => ReactNode;
+  children: (
+    layout: ChainWorkspaceLayout & { focusTab?: FocusTab },
+  ) => ReactNode;
 }) {
   const canvas = useChainCanvasControl();
-  const [view, setView] = useChainView();
+  const [classicView, setClassicView] = useChainView();
+  const [focusView, setFocusView] = useState<'map' | 'tree'>('map');
   const epaper = useEpaper();
   const [height, setHeight] = useRemembered<number>(
     'oxidal.rig.chain-height',
@@ -76,6 +86,11 @@ export function RigWorkspace({
   const dock = useDockParts();
   // A phone has no edge lanes: its guitar and level stay in the panel.
   const phone = useVerticalRig();
+  const active = focus && !epaper;
+  const f = useFocusView({ rig, vm }, phone);
+  const view = active ? focusView : classicView;
+  const setView = active ? setFocusView : setClassicView;
+  const Layout = active ? FocusWorkspace : ChainWorkspace;
   const [measure, width] = useWidth();
   const insetSide = phone ? 0 : width >= FIGURES_FROM ? 148 : 56;
   const { matching, copyOnEdit, edit, picker, openSave } = rig;
@@ -88,8 +103,9 @@ export function RigWorkspace({
   useEffect(() => {
     const before = lastSelected.current;
     lastSelected.current = selectedKey;
-    if (selectedKey && selectedKey !== before && collapsed) setCollapsed(false);
-  }, [selectedKey, collapsed, setCollapsed]);
+    if (!active && selectedKey && selectedKey !== before && collapsed)
+      setCollapsed(false);
+  }, [selectedKey, collapsed, setCollapsed, active]);
 
   const block = selected ? vm.describeNode(selected).block : null;
 
@@ -112,138 +128,157 @@ export function RigWorkspace({
   const stream = state.configured?.stream?.input;
 
   return (
-    <ChainWorkspace
-      className="-mx-page"
-      canvas={canvas}
-      chainMin={CHAIN_MIN_HEIGHT}
-      chainHeight={height}
-      onChainHeight={setHeight}
-      collapsed={collapsed}
-      onCollapsedChange={setCollapsed}
-      chain={
-        <div ref={measure} className="relative h-full">
-          <RigChainSurface
-            rig={rig}
-            vm={vm}
-            view={view}
-            onView={setView}
-            control={canvas}
-            insetSide={insetSide}
-          />
-          {!phone && (
-            <RigEdgeLanes rig={rig} vm={vm} figuresFrom={FIGURES_FROM} />
-          )}
-        </div>
-      }
-      // E-paper keeps the list; the choice of drawing has nothing to switch.
-      aboveBar={dock?.bottom || undefined}
-      chainView={epaper ? undefined : view}
-      onChainView={epaper ? undefined : setView}
-      selected={block ? { name: block.label, on: block.on } : null}
-      // Add is always on the bar, as C2 draws it; it says why when it waits.
-      onAdd={() => {
-        if (canAdd && addAt) rig.setCanvasChoice({ kind: 'gap', at: addAt });
-      }}
-      addWaits={
-        !running
-          ? 'Resume audio to add blocks'
-          : (!editable && !sceneMixRouting) || !fullRoute
-            ? 'This preset has no editable connection here'
-            : rigLocked(rig)
-              ? 'Finish the open change first'
-              : !selected
-                ? 'Select a block to choose where to add'
-                : !addAt
-                  ? 'This block has no editable connection'
-                  : undefined
-      }
-      edits={
-        matching
-          ? {
-              count: changes.count,
-              showChanges: changes.showChanges,
-              list: changes.list,
-              compare: changes.compare,
-              onCompare: changes.onCompare,
-              compareDisabled: changes.compareDisabled,
-              canSave:
-                (changes.count > 0 || vm.changed || !!copyOnEdit) && !saveWaits,
-              saveTitle: draftCount
-                ? 'Save or discard your scene updates first'
-                : copyOnEdit
-                  ? 'Save a copy to Mine'
-                  : undefined,
-              saving: !!state.save?.running,
-              onSave: () => openSave(state),
-            }
-          : undefined
-      }
-      barCentre={
-        // A chain edit is saved and played as a revised preset: the bar says
-        // so quietly instead of the chain going blank.
-        rig.editing ? (
-          <span
-            role="status"
-            className="truncate text-xs text-muted-foreground"
-          >
-            Applying the change…
-          </span>
-        ) : running && stream ? (
-          <StreamStatus
-            stream={stream}
-            onAudioSettings={() =>
-              requestScreen({ screen: 'settings', section: 'audio' })
-            }
-          />
-        ) : undefined
-      }
-      barTrail={
-        <ReadyPresets
-          disabled={waiting}
-          onSwitch={(revision) => void rig.switchPrepared(revision)}
-          presets={[
-            {
-              id: 'playing',
-              name: matching?.manifest.name ?? 'Current preset',
-              state: 'playing',
-            },
-            ...(state.control?.prepared ?? []).map((p) => ({
-              id: p.revision,
-              name: p.name,
-              state: p.rendering
-                ? ('processing' as const)
-                : ('sleeping' as const),
-              note: p.error ? undefined : p.modified ? 'Modified' : undefined,
-              unavailable: !!p.error,
-            })),
-          ]}
-        />
-      }
-      panelClassName="px-page pb-3"
-    >
-      {(layout) => (
-        <div className="grid min-w-0 content-start gap-3 pt-2">
-          {changes.count > 0 && !layout.barHasCompare && (
-            <div
-              data-slot="panel-changes"
-              className="flex flex-wrap items-center gap-2"
-            >
-              <CompareToggle
-                size="xs"
-                value={changes.compare}
-                onChange={changes.onCompare}
-                disabled={waiting}
+    <BlockControls rig={rig} vm={vm}>
+      <Layout
+        {...{
+          focus: f,
+          session: { rig, vm },
+          onClassic,
+          workspaceWidth: width,
+        }}
+        className="-mx-page"
+        canvas={canvas}
+        chainMin={CHAIN_MIN_HEIGHT}
+        chainHeight={height}
+        onChainHeight={setHeight}
+        collapsed={collapsed}
+        onCollapsedChange={setCollapsed}
+        chain={
+          <div ref={measure} className="relative h-full">
+            <RigChainSurface
+              changedBlocks={active ? changes.changedBlocks : undefined}
+              focus={active ? f : undefined}
+              rig={rig}
+              vm={vm}
+              view={view}
+              onView={setView}
+              control={canvas}
+              insetSide={insetSide}
+            />
+            {!phone && (
+              <RigEdgeLanes
+                className={active ? 'focus-edges' : undefined}
+                rig={rig}
+                vm={vm}
+                figuresFrom={FIGURES_FROM}
               />
-            </div>
-          )}
-          {changes.hearingSaved && (
-            <Caption role="status" className="text-xs">
-              You are hearing the saved sound. Edited brings your changes back.
-            </Caption>
-          )}
-          {children(layout)}
-        </div>
-      )}
-    </ChainWorkspace>
+            )}
+          </div>
+        }
+        // E-paper keeps the list; the choice of drawing has nothing to switch.
+        aboveBar={dock?.bottom || undefined}
+        chainView={epaper ? undefined : view}
+        onChainView={epaper ? undefined : setView}
+        selected={block ? { name: block.label, on: block.on } : null}
+        // Add is always on the bar, as C2 draws it; it says why when it waits.
+        onAdd={() => {
+          if (canAdd && addAt) rig.setCanvasChoice({ kind: 'gap', at: addAt });
+        }}
+        addWaits={
+          !running
+            ? 'Resume audio to add blocks'
+            : (!editable && !sceneMixRouting) || !fullRoute
+              ? 'This preset has no editable connection here'
+              : rigLocked(rig)
+                ? 'Finish the open change first'
+                : !selected
+                  ? 'Select a block to choose where to add'
+                  : !addAt
+                    ? 'This block has no editable connection'
+                    : undefined
+        }
+        edits={
+          matching
+            ? {
+                count: changes.count,
+                showChanges: changes.showChanges,
+                list: changes.list,
+                compare: changes.compare,
+                onCompare: changes.onCompare,
+                compareDisabled: changes.compareDisabled,
+                canSave:
+                  (changes.count > 0 || vm.changed || !!copyOnEdit) &&
+                  !saveWaits,
+                saveTitle: draftCount
+                  ? 'Save or discard your scene updates first'
+                  : copyOnEdit
+                    ? 'Save a copy to Mine'
+                    : undefined,
+                saving: !!state.save?.running,
+                onSave: () => openSave(state),
+              }
+            : undefined
+        }
+        barCentre={
+          // A chain edit is saved and played as a revised preset: the bar says
+          // so quietly instead of the chain going blank.
+          rig.editing ? (
+            <span
+              role="status"
+              className="truncate text-xs text-muted-foreground"
+            >
+              Applying the change…
+            </span>
+          ) : running && stream ? (
+            <StreamStatus
+              stream={stream}
+              onAudioSettings={() =>
+                requestScreen({ screen: 'settings', section: 'audio' })
+              }
+            />
+          ) : undefined
+        }
+        barTrail={
+          <ReadyPresets
+            disabled={waiting}
+            onSwitch={(revision) => void rig.switchPrepared(revision)}
+            presets={[
+              {
+                id: 'playing',
+                name: matching?.manifest.name ?? 'Current preset',
+                state: 'playing',
+              },
+              ...(state.control?.prepared ?? []).map((p) => ({
+                id: p.revision,
+                name: p.name,
+                state: p.rendering
+                  ? ('processing' as const)
+                  : ('sleeping' as const),
+                note: p.error ? undefined : p.modified ? 'Modified' : undefined,
+                unavailable: !!p.error,
+              })),
+            ]}
+          />
+        }
+        panelClassName="px-page pb-3"
+      >
+        {(layout) => (
+          <div className="grid min-w-0 content-start gap-3 pt-2">
+            {changes.count > 0 && !layout.barHasCompare && (
+              <div
+                data-slot="panel-changes"
+                className="flex flex-wrap items-center gap-2"
+              >
+                <CompareToggle
+                  size="xs"
+                  value={changes.compare}
+                  onChange={changes.onCompare}
+                  disabled={waiting}
+                />
+              </div>
+            )}
+            {changes.hearingSaved && (
+              <Caption role="status" className="text-xs">
+                You are hearing the saved sound. Edited brings your changes
+                back.
+              </Caption>
+            )}
+            {children(
+              active ? { ...layout, focusTab: f.tab ?? 'block' } : layout,
+            )}
+          </div>
+        )}
+      </Layout>
+    </BlockControls>
   );
 }
