@@ -102,7 +102,10 @@ export function BlockChooser({
   open,
   onOpenChange,
   models,
+  makeModel,
+  modelRow,
   effects,
+  atConnection = false,
   tone3000Chain = false,
   onChoose,
   onInstall,
@@ -110,8 +113,14 @@ export function BlockChooser({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   models: ModelChoice[];
+  makeModel?: (model: ModelChoice, id: string, variant?: number) => BlockModel;
+  modelRow?: (
+    model: ModelChoice,
+    add: (variant: number) => void,
+  ) => React.ReactNode;
   effects: EffectChoice[];
   /** The + is inside a TONE3000 chain: effects need a placement. */
+  atConnection?: boolean;
   tone3000Chain?: boolean;
   onChoose: (block: BlockModel, placement?: Placement) => void;
   onInstall?: (pack: string) => void;
@@ -138,7 +147,7 @@ export function BlockChooser({
   const q = query.toLowerCase();
   const matches = (text: string) => text.toLowerCase().includes(q);
   const finish = (block: BlockModel, placement?: Placement) => {
-    onChoose(block, placement);
+    onChoose(block, atConnection && branch ? 'beside' : placement);
     close(false);
   };
   const count = React.useRef(0);
@@ -206,6 +215,16 @@ export function BlockChooser({
         />
         <SheetBody className="grid content-start gap-3">
           {back}
+          {atConnection &&
+            (branch ? (
+              <Button variant="outline" onClick={() => setBranch(false)}>
+                Parallel path · Change to series
+              </Button>
+            ) : (
+              step === 'what' && (
+                <BranchChoice atConnection onClick={() => setBranch(true)} />
+              )
+            ))}
           {step === 'what' && (
             <div className="grid gap-2">
               {[
@@ -252,24 +271,38 @@ export function BlockChooser({
                   .filter((m) =>
                     step === 'ir' ? m.kind === 'cab' : m.kind !== 'cab',
                   )
-                  .filter((m) => matches(`${m.label} ${m.caption}`))
-                  .map((m) => (
-                    <ListRow
-                      key={m.id}
-                      title={m.label}
-                      caption={`${m.caption}${m.from === 'tone3000' ? ' · TONE3000' : ''}`}
-                      trailing={
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          aria-label={`Add ${m.label}`}
-                          onClick={() => finish(fromModel(m))}
-                        >
-                          Add
-                        </Button>
-                      }
-                    />
-                  ))}
+                  .filter((m) =>
+                    matches(`${m.label} ${m.caption} ${m.creator ?? ''}`),
+                  )
+                  .map(
+                    (m) =>
+                      (makeModel &&
+                        modelRow?.(m, (variant) =>
+                          finish(makeModel(m, crypto.randomUUID(), variant)),
+                        )) ?? (
+                        <ListRow
+                          key={m.id}
+                          title={m.label}
+                          caption={`${m.caption}${m.from === 'tone3000' ? ' · TONE3000' : ''}`}
+                          trailing={
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              aria-label={`Add ${m.label}`}
+                              onClick={() =>
+                                finish(
+                                  makeModel
+                                    ? makeModel(m, nextId())
+                                    : fromModel(m),
+                                )
+                              }
+                            >
+                              Add
+                            </Button>
+                          }
+                        />
+                      ),
+                  )}
               </List>
             </>
           )}
