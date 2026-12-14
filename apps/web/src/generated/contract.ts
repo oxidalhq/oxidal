@@ -3081,6 +3081,7 @@ export interface Tone {
   a1_models_count?: number;
   a2_models_count?: number;
   custom_models_count?: number;
+  description?: string | null;
   format: string;
   gear: string;
   id: number;
@@ -3092,6 +3093,7 @@ export interface Tone {
   user: Creator;
 }
 export interface Creator {
+  avatar_url?: string | null;
   display_name?: string | null;
   profile_url?: string | null;
   username: string;

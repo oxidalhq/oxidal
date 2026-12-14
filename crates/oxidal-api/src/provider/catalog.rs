@@ -116,6 +116,8 @@ pub struct ModelQuery {
 }
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 pub struct Creator {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar_url: Option<String>,
     pub username: String,
     pub display_name: Option<String>,
     #[serde(
@@ -127,6 +129,8 @@ pub struct Creator {
 }
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 pub struct Tone {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     pub id: u64,
     pub title: String,
     pub user: Creator,
@@ -233,7 +237,16 @@ pub(super) fn provider_tone(mut value: serde_json::Value) -> Result<Tone, &'stat
             user.insert("profile_url".into(), url);
         }
     }
-    serde_json::from_value(value).map_err(|_| "Invalid TONE3000 tone response")
+    let mut tone: Tone =
+        serde_json::from_value(value).map_err(|_| "Invalid TONE3000 tone response")?;
+    tone.user.avatar_url = tone
+        .user
+        .avatar_url
+        .filter(|url| url.len() <= 4096 && https(url));
+    tone.description = tone
+        .description
+        .filter(|text| !text.trim().is_empty() && text.len() <= 16384);
+    Ok(tone)
 }
 impl Tone {
     pub(super) fn valid(&self) -> bool {
@@ -264,7 +277,7 @@ impl Model {
     }
 }
 impl Account {
-    async fn catalog<T: serde::de::DeserializeOwned>(
+    pub(super) async fn catalog<T: serde::de::DeserializeOwned>(
         &self,
         path: &str,
         query: &[(&str, String)],
@@ -416,8 +429,10 @@ fn reply<T: Serialize>(result: Result<T, &'static str>) -> Response {
     }
 }
 #[derive(Deserialize, Serialize)]
-struct Profile {
+pub(super) struct Profile {
     username: String,
+    #[serde(default, skip_serializing)]
+    pub(super) avatar_url: Option<String>,
 }
 pub(crate) async fn profile(State(shared): State<Arc<Shared>>) -> Response {
     let profile = shared

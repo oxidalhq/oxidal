@@ -12,6 +12,23 @@ pub(in crate::provider) fn tone() -> serde_json::Value {
     json!({"id": 7,"title":"Fixture amp", "user":{"username":"creator","display_name":null}, "gear":"amp","format":"nam","license":"t3k","images":["https://images.example.test/amp.png"],"url":"https://www.tone3000.com/tones/fixture","models_count":1,"a2_models_count":1})
 }
 #[test]
+fn optional_tone_details_do_not_block_older_or_incomplete_records() {
+    let mut record = tone();
+    let original = provider_tone(record.clone()).unwrap();
+    assert!(original.description.is_none() && original.user.avatar_url.is_none());
+    let avatar = "https://images.example.test/creator.png";
+    record["user"]["avatar_url"] = json!(avatar);
+    record["description"] = json!("Bridge pickup");
+    let full = provider_tone(record.clone()).unwrap();
+    assert_eq!(full.description.as_deref(), Some("Bridge pickup"));
+    assert_eq!(full.user.avatar_url.as_deref(), Some(avatar));
+    record["user"]["avatar_url"] = json!("http://images.example.test/creator.png");
+    record["description"] = json!("x".repeat(16385));
+    let partial = provider_tone(record).unwrap();
+    assert!(partial.description.is_none() && partial.user.avatar_url.is_none());
+}
+
+#[test]
 fn only_supplied_safe_creator_profiles_survive_provider_and_stored_metadata() {
     let mut record = tone();
     record["user"]["profile_url"] = json!("https://tone3000.com/Fabricated");

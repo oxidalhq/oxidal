@@ -98,6 +98,49 @@ async fn fetch(url: &str) -> Result<(Vec<u8>, String), &'static str> {
     Ok((bytes, kind))
 }
 
+// Avatar requests take only a tone ID or the current account. The browser
+// cannot supply a remote URL. Apply the same download limits as tone images.
+async fn avatar(url: Option<String>, cache: &'static str) -> Response {
+    let Some(url) = url else {
+        return failure(StatusCode::NOT_FOUND, "No profile picture");
+    };
+    match fetch(&url).await {
+        Ok((bytes, kind)) => (
+            [
+                (header::CONTENT_TYPE, kind),
+                (header::CACHE_CONTROL, cache.to_owned()),
+            ],
+            Body::from(bytes),
+        )
+            .into_response(),
+        Err(e) => failure(StatusCode::BAD_GATEWAY, e),
+    }
+}
+
+pub(crate) async fn profile_image(State(shared): State<Arc<Shared>>) -> Response {
+    match shared
+        .account
+        .catalog::<super::catalog::Profile>("user", &[])
+        .await
+    {
+        Ok(profile) => avatar(profile.avatar_url, "private, no-store").await,
+        Err(e) => failure(StatusCode::BAD_GATEWAY, e),
+    }
+}
+
+pub(crate) async fn creator_image(
+    State(shared): State<Arc<Shared>>,
+    Path(id): Path<u64>,
+) -> Response {
+    if id == 0 {
+        return failure(StatusCode::BAD_REQUEST, "Invalid tone");
+    }
+    match shared.account.tone(id).await {
+        Ok(tone) => avatar(tone.user.avatar_url, "private, max-age=86400").await,
+        Err(e) => failure(StatusCode::BAD_GATEWAY, e),
+    }
+}
+
 #[derive(serde::Deserialize)]
 pub(crate) struct PictureQuery {
     /// Which of the tone's pictures, counting from 0 (the card picture).

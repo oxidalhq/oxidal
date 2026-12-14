@@ -23,6 +23,10 @@ If Library sent you here, its return action appears after sign-in.
 - Use **Change model** on a supported running block to audition a capture or IR.
 - Save a copy after auditioning if you want to recall the new tone offline.
 
+### Images and details
+
+A tone may include a description and a creator image. The browser requests the signed-in profile image at `/api/v1/tone3000/profile/image` and creator images at `/api/v1/tone3000/tones/{id}/creator-image`. The device resolves these from the provider account or tone. The browser never supplies a remote image address. Older captures can omit both fields. Keep the creator name and any supplied profile link visible if an image is unavailable.
+
 ### Find more on TONE3000
 
 Library › TONE3000 and **Change** in the Rig offer **Open TONE3000**. It opens

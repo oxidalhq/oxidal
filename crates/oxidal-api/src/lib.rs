@@ -613,6 +613,14 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
             get(provider::voice::list).post(provider::voice::create),
         )
         .route("/tone3000/profile", get(provider::catalog::profile))
+        .route(
+            "/tone3000/profile/image",
+            get(provider::images::profile_image),
+        )
+        .route(
+            "/tone3000/tones/{id}/creator-image",
+            get(provider::images::creator_image),
+        )
         .route("/tone3000/tones", get(provider::catalog::tones))
         .route("/tone3000/tones/{id}", get(provider::catalog::tone))
         .route(
