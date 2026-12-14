@@ -24,6 +24,7 @@ export function Meter({
   orientation = 'horizontal',
   label,
   showValue = true,
+  unit = 'dB',
   size = 'md',
   className,
 }: {
@@ -38,6 +39,8 @@ export function Meter({
   orientation?: 'horizontal' | 'vertical';
   label: string;
   showValue?: boolean;
+  /** Keep the measured peak in dBFS even below the visible bar's floor. */
+  unit?: 'dB' | 'dBFS';
   size?: 'sm' | 'md' | 'lg';
   className?: string;
 }) {
@@ -54,7 +57,10 @@ export function Meter({
         ? 'Stopped'
         : value === null
           ? '—'
-          : `${value <= FLOOR ? '−∞' : value.toFixed(1)} dB`;
+          : unit === 'dBFS'
+            ? value.toFixed(1).replace('-', '−') + ' dBFS'
+            : `${value <= FLOOR ? '−∞' : value.toFixed(1)} dB`;
+  const minimum = unit === 'dBFS' ? -120 : FLOOR;
   const thickness = { sm: 'h-1.5', md: 'h-2.5', lg: 'h-4' }[size];
   const width = { sm: 'w-1.5', md: 'w-2.5', lg: 'w-4' }[size];
   return (
@@ -64,9 +70,9 @@ export function Meter({
       data-clipped={clipped || undefined}
       role="meter"
       aria-label={label}
-      aria-valuemin={FLOOR}
+      aria-valuemin={minimum}
       aria-valuemax={0}
-      aria-valuenow={live ? Math.max(FLOOR, Math.min(0, value)) : FLOOR}
+      aria-valuenow={live ? Math.max(minimum, Math.min(0, value)) : minimum}
       aria-valuetext={text}
       className={cn(
         vertical
