@@ -2,11 +2,16 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it } from 'vitest';
 
-import { CaptureArtworkSetting, CaptureCover } from './capture-cover';
+import {
+  CaptureArtworkSetting,
+  CaptureCover,
+  ToneBlock,
+} from './capture-cover';
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 it('only requests artwork on opt-in, remembers it, and falls back on an error', async () => {
@@ -41,4 +46,31 @@ it('only requests artwork on opt-in, remembers it, and falls back on an error', 
   expect(toggle()).toBeChecked();
   await user.click(toggle());
   expect(next.container.querySelector('img')).toBeNull();
+});
+
+it('shows the primary logo first and keeps the title and fallback when a thumbnail fails', () => {
+  const face = (
+    <ToneBlock
+      src="/capture"
+      label="Lake"
+      format="NAM"
+      enabled
+      fallback={<span>Amp</span>}
+    />
+  );
+  const first = render(face);
+  expect(screen.getByRole('img', { name: 'TONE3000' })).toHaveAttribute(
+    'src',
+    '/brand/credits/tone3000.svg',
+  );
+  fireEvent.error(first.container.querySelector('img[src="/capture"]')!);
+  expect(screen.getByText('Amp')).toBeVisible();
+  expect(screen.getByText('Lake')).toBeVisible();
+  first.unmount();
+  sessionStorage.setItem('oxidal.tone3000.logo-seen', 'yes');
+  render(face);
+  expect(screen.getByRole('img', { name: 'TONE3000' })).toHaveAttribute(
+    'src',
+    '/brand/credits/t3k.svg',
+  );
 });

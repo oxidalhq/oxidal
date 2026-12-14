@@ -27,7 +27,13 @@ export type BlockSource =
   | {
       kind: 'tone3000';
       title: string;
-      creator: { name: string; username?: string; profile?: string };
+      creator: {
+        name: string;
+        username?: string;
+        profile?: string;
+        avatar?: string;
+      };
+      description?: string;
       /** The tone's page on TONE3000. */
       page: string;
       /** The tone's picture, served by the device. */
@@ -536,8 +542,19 @@ function CompactFact({
   );
 }
 
-/** A small round stand-in for the creator's avatar: their first letter. */
-function CreatorBadge({ name }: { name: string }) {
+/** Keep the initial when the creator has no picture or the unit is offline. */
+export function CreatorBadge({ name, src }: { name: string; src?: string }) {
+  const [failed, setFailed] = React.useState<string>();
+  if (src && failed !== src)
+    return (
+      <img
+        src={src}
+        alt=""
+        loading="lazy"
+        className="size-6 shrink-0 rounded-full object-cover"
+        onError={() => setFailed(src)}
+      />
+    );
   return (
     <span
       aria-hidden="true"
@@ -592,7 +609,10 @@ function ToneSourceCard({
             {source.title}
           </span>
           <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-            <CreatorBadge name={source.creator.name} />
+            <CreatorBadge
+              name={source.creator.name}
+              src={source.creator.avatar}
+            />
             <Out href={profile}>{source.creator.name}</Out>
             {source.creator.username && (
               <span className="text-xs text-muted-foreground">
@@ -603,6 +623,12 @@ function ToneSourceCard({
         </div>
       </div>
 
+      {source.description && (
+        <details className="text-sm wrap-anywhere">
+          <summary className="cursor-pointer">Creator description</summary>
+          <p className="whitespace-pre-line">{source.description}</p>
+        </details>
+      )}
       <ul
         aria-label="Details"
         className="m-0 flex list-none flex-wrap gap-1.5 p-0"

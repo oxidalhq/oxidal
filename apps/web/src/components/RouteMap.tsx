@@ -156,39 +156,40 @@ export function RouteMap(
                   const pin = f.pins.findIndex((item) => item.id === n.id);
                   return (
                     <>
-                      {t.cover}
-                      {t.unsaved && <UnsavedBlock />}
-                      <span className="flex w-full items-center justify-between gap-2">
-                        <span className="focus-symbol" aria-hidden="true">
-                          {t.face}
-                        </span>
-                        {pin >= 0 && (
-                          <span
-                            className="ml-auto inline-flex items-center gap-1 text-xs"
-                            aria-label={'Pinned ' + (pin + 1)}
-                          >
-                            <PushPin weight="fill" />
-                            {pin + 1}
+                      {t.cover ?? (
+                        <>
+                          <span className="flex w-full items-center justify-between gap-2">
+                            <span className="focus-symbol" aria-hidden="true">
+                              {t.face}
+                            </span>
+                            {pin >= 0 && (
+                              <span
+                                className="ml-auto inline-flex items-center gap-1 text-xs"
+                                aria-label={'Pinned ' + (pin + 1)}
+                              >
+                                <PushPin weight="fill" />
+                                {pin + 1}
+                              </span>
+                            )}
+                            <small className="truncate font-mono uppercase">
+                              {t.on ? t.caption : 'Bypass'}
+                            </small>
                           </span>
-                        )}
-                        {t.cover && t.on ? (
-                          <img
-                            className="bg-white h-3 w-auto rounded-sm p-0.5"
-                            alt="TONE3000"
-                            src="/brand/credits/tone3000.svg"
-                          />
-                        ) : (
-                          <small className="truncate font-mono uppercase">
-                            {t.on ? t.caption : 'Bypass'}
-                          </small>
-                        )}
-                      </span>
-                      <strong className="max-w-full truncate text-lg">
-                        {t.label}
-                      </strong>
-                      <span className="max-w-full truncate font-mono text-xs">
-                        {t.preview ?? (t.on ? '' : t.caption)}
-                      </span>
+                          <strong className="max-w-full truncate text-lg">
+                            {t.label}
+                          </strong>
+                          <span className="max-w-full truncate font-mono text-xs">
+                            {t.preview ?? (t.on ? '' : t.caption)}
+                          </span>
+                        </>
+                      )}
+                      {t.cover && pin >= 0 && (
+                        <span className="absolute top-2 right-2 inline-flex items-center gap-1 text-xs">
+                          <PushPin weight="fill" />
+                          {pin + 1}
+                        </span>
+                      )}
+                      {t.unsaved && <UnsavedBlock />}
                     </>
                   );
                 }

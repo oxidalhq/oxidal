@@ -413,7 +413,9 @@ export async function checkFocusRig(browser, origin) {
       const wide = width >= 680 && height > 560;
       assert.ok(map.width >= (wide ? 160 : 140), width + ' opening width');
       if (wide) {
-        const logo = await card('nam-A').locator('.rf-tone-mark').boundingBox();
+        const logo = await card('nam-A')
+          .getByRole('img', { name: 'TONE3000' })
+          .boundingBox();
         assert.ok(logo.width < map.width * 0.75, 'TONE3000 needs clear space');
       }
       await button('Show tree').click();

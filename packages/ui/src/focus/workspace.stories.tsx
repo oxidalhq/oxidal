@@ -76,7 +76,10 @@ export const RestoredTone: Story = {
       canvas.getByRole('navigation', { name: 'Signal path' }),
     );
     const logo = path.getByRole('img', { name: 'TONE3000' });
-    await expect(logo).toHaveAttribute('src', '/brand/credits/tone3000.svg');
+    await expect(logo).toHaveAttribute(
+      'src',
+      /^\/brand\/credits\/(tone3000|t3k)\.svg$/,
+    );
     await expect(logo).toBeVisible();
     await userEvent.click(
       canvas.getByRole('button', { name: /Tone details.*Plexi 50/ }),
@@ -100,7 +103,7 @@ export const CaptureArtwork: Story = {
       canvas.getByRole('navigation', { name: 'Signal path' }),
     );
     await userEvent.click(
-      path.getByRole('button', { name: /^NAM .*AC30 swell$/ }),
+      path.getByRole('button', { name: /TONE3000 AC30 swell/ }),
     );
     await userEvent.click(
       canvas.getByRole('button', { name: 'Find selected block' }),

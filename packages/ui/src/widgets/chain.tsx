@@ -157,9 +157,8 @@ export function ChainBlock({
         className,
       )}
     >
-      {block.cover}
       {movable && <DragGrip selected={selected} reorder={reorder} />}
-      {children ?? (
+      {children ?? block.cover ?? (
         <>
           <span
             aria-hidden="true"

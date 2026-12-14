@@ -195,7 +195,10 @@ for (const [device, width, height] of WIDTHS)
           !(await logo.evaluate(async (mark) => {
             await mark.decode();
             return (
-              mark.getAttribute('src') === '/brand/credits/tone3000.svg' &&
+              [
+                '/brand/credits/tone3000.svg',
+                '/brand/credits/t3k.svg',
+              ].includes(mark.getAttribute('src')) &&
               mark.naturalWidth > 0 &&
               getComputedStyle(mark).filter === 'none' &&
               Math.abs(

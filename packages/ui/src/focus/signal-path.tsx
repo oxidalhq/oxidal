@@ -7,14 +7,13 @@ import type { GraphEdge } from '../lib/chain-graph';
 import { focusGraph, type Offsets } from '../lib/focus-graph';
 import { moveStep } from '../lib/route';
 import { edgeKey, type RouteAt, routeGraph } from '../lib/route-graph';
-import { CaptureCover } from '../widgets/capture-cover';
+import { ToneBlock } from '../widgets/capture-cover';
 import { ChainCanvas } from '../widgets/chain-canvas';
 import { UnsavedBlock } from '../widgets/unsaved-block';
 import { GearIdentity } from './gear-identity';
 import { moveTarget } from './path-edit';
 import { type Block, blockSummary, nameOf, type Rig } from './rig-model';
 import type { Route } from './session-model';
-import { ToneMark } from './tone-source';
 
 export type { Offsets } from '../lib/focus-graph';
 export function SignalPath({
@@ -154,10 +153,37 @@ export function BlockFace({
   inspect: string | null;
 }) {
   const pin = pins.indexOf(b.id);
+  const tone = b.gear.tone;
+  if (tone)
+    return (
+      <>
+        {b.unsaved && <UnsavedBlock />}
+        {pin >= 0 && (
+          <span className="absolute top-2 right-2 inline-flex items-center gap-1 text-xs">
+            <PushPin weight="fill" aria-label="Pinned" />
+            {pin + 1}
+          </span>
+        )}
+        <ToneBlock
+          label={nameOf(b)}
+          src={tone.image}
+          fallback={<b.slot.icon />}
+          enabled={b.enabled}
+          format={[tone.gear, tone.format ?? b.slot.type]
+            .filter(Boolean)
+            .join(' · ')}
+          by={
+            tone.creator.username
+              ? '@' + tone.creator.username
+              : tone.creator.name
+          }
+        />
+      </>
+    );
   return (
     <>
       {b.unsaved && <UnsavedBlock />}
-      {b.gear.tone?.image && <CaptureCover src={b.gear.tone.image} />}
+
       <span
         className="flex w-full items-center justify-between"
         data-preview={b.preview ? true : undefined}
@@ -173,7 +199,7 @@ export function BlockFace({
         )}
         <small>{b.enabled ? b.slot.type : 'Bypass'}</small>
       </span>
-      {b.gear.tone && <ToneMark tone={b.gear.tone} />}
+
       <GearIdentity gear={{ ...b.gear, name: nameOf(b) }} compact />
       <span aria-hidden="true" className="rf-block-summary">
         {b.preview ?? blockSummary(b)}

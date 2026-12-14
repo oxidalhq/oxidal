@@ -1,4 +1,10 @@
-import { useState, useSyncExternalStore } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import { Switch } from '../components/ui/switch';
 
@@ -41,7 +47,7 @@ export function CaptureArtworkSetting() {
       <span className="grid gap-1">
         NAM block artwork
         <span className="text-xs text-muted-foreground">
-          Fill Focus blocks with available capture photos.
+          Use full-bleed photos instead of the standard tone thumbnail.
         </span>
       </span>
       <Switch
@@ -72,5 +78,118 @@ function Picture({ src }: { src: string }) {
         onError={() => setLoaded(false)}
       />
     </span>
+  );
+}
+
+// A rig can be restored before the player has ever opened the catalogue.
+// Only allow the compact mark after a visible, loaded primary logo.
+const contextKey = 'oxidal.tone3000.logo-seen';
+export function ToneLogo({
+  compact = false,
+  className,
+}: {
+  compact?: boolean;
+  className?: string;
+}) {
+  const [short] = useState(() => {
+    try {
+      return compact && sessionStorage.getItem(contextKey) === 'yes';
+    } catch {
+      return false;
+    }
+  });
+  const ref = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    const image = ref.current;
+    if (!image || short || typeof IntersectionObserver === 'undefined') return;
+    const seen = new IntersectionObserver(
+      (entries) => {
+        if (
+          !entries.some(
+            (e) => e.isIntersecting && e.intersectionRatio >= 0.9,
+          ) ||
+          !image.naturalWidth
+        )
+          return;
+        try {
+          sessionStorage.setItem(contextKey, 'yes');
+        } catch {
+          /* Keep using full logos. */
+        }
+        seen.disconnect();
+      },
+      { threshold: 0.9 },
+    );
+    const observe = () => seen.observe(image);
+    if (image.complete) observe();
+    else image.addEventListener('load', observe);
+    return () => {
+      image.removeEventListener('load', observe);
+      seen.disconnect();
+    };
+  }, [short]);
+  return (
+    <img
+      ref={ref}
+      src={short ? '/brand/credits/t3k.svg' : '/brand/credits/tone3000.svg'}
+      alt="TONE3000"
+      draggable={false}
+      className={className}
+    />
+  );
+}
+
+export function ToneBlock({
+  src,
+  label,
+  format,
+  by,
+  enabled,
+  fallback,
+}: {
+  src?: string;
+  label: string;
+  format: string;
+  by?: string;
+  enabled: boolean;
+  fallback: ReactNode;
+}) {
+  const full = useSyncExternalStore(subscribe, read, off);
+  const [failed, setFailed] = useState<string>();
+  const photo = src && src !== failed;
+  return (
+    <>
+      {full && photo && <CaptureCover src={src} />}
+      <span
+        data-slot="tone-block"
+        className="flex w-full min-w-0 items-center gap-2.5 text-left"
+      >
+        {!full &&
+          (photo ? (
+            <img
+              src={src}
+              aria-hidden="true"
+              alt=""
+              draggable={false}
+              onError={() => setFailed(src)}
+              className="size-11 shrink-0 rounded-md object-cover"
+            />
+          ) : (
+            fallback
+          ))}
+        <span className="grid min-w-0 flex-1 content-center gap-1">
+          <ToneLogo
+            compact
+            className="h-3 w-auto max-w-full justify-self-start"
+          />
+          <strong className="line-clamp-2 text-sm leading-tight wrap-anywhere">
+            {label}
+          </strong>
+          <span className="truncate text-xs">
+            {[!enabled && 'Bypass', format, by].filter(Boolean).join(' · ')}
+          </span>
+        </span>
+      </span>
+    </>
   );
 }

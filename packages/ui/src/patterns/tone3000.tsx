@@ -14,6 +14,7 @@ import { FormField } from '../components/ui/form-layout';
 import { List, ListRow } from '../components/ui/list-row';
 import { Progress } from '../components/ui/states';
 import { Caption } from '../components/ui/text';
+import { ToneLogo } from '../widgets/capture-cover';
 import { PoweredByTone3000 } from './credits';
 import { SettingDisclosure } from './settings-page';
 
@@ -111,9 +112,22 @@ export function Tone3000Account({
       )}
       {(state === 'none' || state === 'error') && (
         <div className="grid gap-2">
-          <Caption>
-            Sign in to get tones from TONE3000 straight onto this device.
-          </Caption>
+          <div className="grid gap-3 rounded-lg border border-border bg-card p-4">
+            <span className="flex flex-wrap items-center gap-3">
+              <img
+                alt="Oxidal"
+                src="/brand/wordmark.svg"
+                className="h-5 w-auto"
+              />
+              <span aria-hidden="true">×</span>
+              <ToneLogo className="h-5 w-auto" />
+            </span>
+            <Caption>
+              Explore community NAM captures and impulse responses on TONE3000.
+              Try real amps, cabinets and pedals in your Oxidal rig and keep the
+              ones you like on this device.
+            </Caption>
+          </div>
 
           <FormField>
             Publishable API key

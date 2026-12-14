@@ -47,9 +47,13 @@ export function useToneSource(toneId: number | null, initialTone?: Tone) {
   const source: BlockSource = {
     kind: 'tone3000',
     title: tone.title,
+    description: tone.description ?? undefined,
     creator: {
       name: tone.user.display_name || tone.user.username,
-      username: tone.user.display_name ? tone.user.username : undefined,
+      username: tone.user.username,
+      avatar: tone.user.avatar_url
+        ? `/api/v1/tone3000/tones/${tone.id}/creator-image`
+        : undefined,
       profile: tone.user.profile_url ?? undefined,
     },
     page: !tone.url || safeLink(tone.url) ? toneLink(tone) : '',

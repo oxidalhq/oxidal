@@ -4,7 +4,7 @@ import { Caption } from '@oxidal/design-system/components/text';
 import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
 import { sceneColour } from '@oxidal/design-system/lib/scene-colours';
 import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
-import { CaptureCover } from '@oxidal/design-system/widgets/capture-cover';
+import { ToneBlock } from '@oxidal/design-system/widgets/capture-cover';
 import { PanZoom } from '@oxidal/design-system/widgets/pan-zoom';
 
 import { toneImage } from '../../api';
@@ -269,7 +269,13 @@ export function RigChainSurface({
                     changedBlocks?.has(laneBlockId(id, ''))),
                 cover:
                   tone != null ? (
-                    <CaptureCover src={toneImage(tone)} />
+                    <ToneBlock
+                      src={toneImage(tone)}
+                      label={b.label}
+                      format={b.caption ?? KIND_LABEL[b.kind]}
+                      enabled={b.on}
+                      fallback={b.face}
+                    />
                   ) : undefined,
                 ...(card
                   ? {
