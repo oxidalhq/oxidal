@@ -154,10 +154,14 @@ export function openTools(layout: DockLayout, order: string[]): string[] {
   return order.filter((t) => placeOf(layout, t) !== 'closed');
 }
 
-/** Open a tool, as the capsule's menu does: where it was, unfolded, or at the right. */
-export function showTool(layout: DockLayout, id: string): DockLayout {
+/** Only a new tool uses the initial side. Reopening unfolds its saved place. */
+export function showTool(
+  layout: DockLayout,
+  id: string,
+  initial: 'left' | 'right' = 'right',
+): DockLayout {
   const place = placeOf(layout, id);
-  if (place === 'closed') return moveTool(layout, id, 'right');
+  if (place === 'closed') return moveTool(layout, id, initial);
   if (place === 'float') return layout;
   return setZone(layout, place, { collapsed: false, active: id });
 }

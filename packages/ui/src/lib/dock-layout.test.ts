@@ -69,6 +69,13 @@ describe('dock layout', () => {
     expect(showTool(folded, 'player').zones.right.tools).toEqual(['player']);
   });
 
+  it('uses the requested starting side until the player moves a tool', () => {
+    const first = showTool(layoutOf({}), 'sheet', 'left');
+    expect(first.zones.left.tools).toEqual(['sheet']);
+    const moved = moveTool(first, 'sheet', 'right');
+    expect(showTool(moved, 'sheet', 'left').zones.right.active).toBe('sheet');
+  });
+
   it('with room for one side, joins the left tools to the right, floating', () => {
     const fitted = fitLayout(MULTI, false);
     expect(fitted.zones.left.tools).toEqual([]);

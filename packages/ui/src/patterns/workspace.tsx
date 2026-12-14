@@ -1,5 +1,5 @@
 import { CaretRight } from '@phosphor-icons/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useContext } from 'react';
 
 import {
   Select,
@@ -10,6 +10,7 @@ import {
 } from '../components/ui/select';
 import { Description } from '../components/ui/text';
 import { cn } from '../lib/cn';
+import { CompactWorkspace } from '../lib/use-media';
 
 export type Section = {
   id: string;
@@ -38,17 +39,19 @@ export function Workspace({
   children: ReactNode;
   className?: string;
 }) {
+  const compact = useContext(CompactWorkspace);
   const titleId = `${label.toLowerCase()}-section-title`;
   const section = sections.find((s) => s.id === current);
   return (
     <div
       data-slot="workspace"
       className={cn(
-        'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 px-page md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8',
+        'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 px-page',
+        !compact && 'md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8',
         className,
       )}
     >
-      <div className="min-w-0 md:hidden">
+      <div className={cn('min-w-0', !compact && 'md:hidden')}>
         <Select value={current} onValueChange={onSelect}>
           <SelectTrigger aria-label={`${label} section`}>
             <SelectValue />
@@ -64,7 +67,7 @@ export function Workspace({
       </div>
       <nav
         aria-label={`${label} sections`}
-        className="hidden content-start gap-0.5 md:grid"
+        className={cn('hidden content-start gap-0.5', !compact && 'md:grid')}
       >
         {sections.map((s) => (
           <button

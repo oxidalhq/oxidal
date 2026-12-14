@@ -39,3 +39,12 @@ export function useMotion(): boolean {
 export function useVerticalRig() {
   return useMedia('(max-width: 47.99rem)');
 }
+
+/** Sheets and docked tools have less room than the window containing them. */
+export const CompactWorkspace = React.createContext(false);
+
+export function useWideWorkspace(query: string) {
+  const compact = React.useContext(CompactWorkspace);
+  const wide = useMedia(query);
+  return wide && !compact;
+}

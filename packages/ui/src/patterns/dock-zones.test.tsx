@@ -40,14 +40,17 @@ function wideScreen() {
 
 function Dock({
   initial,
+  focus,
   onChange,
 }: {
   initial: DockLayout;
+  focus?: boolean;
   onChange?: (layout: DockLayout) => void;
 }) {
   const [layout, setLayout] = useState(initial);
   return (
     <DockZones
+      focus={focus}
       tools={TOOLS}
       layout={layout}
       onLayout={(next) => {
@@ -199,6 +202,39 @@ describe('DockZones', () => {
     expect(
       screen.queryByRole('region', { name: 'Notes, floating' }),
     ).toBeNull();
+  });
+
+  it('keeps both Focus sides over a tablet canvas and restores the same panel after minimising', async () => {
+    vi.restoreAllMocks();
+    const user = userEvent.setup();
+    render(
+      <Dock focus initial={layoutOf({ left: ['sheet'], right: ['player'] })} />,
+    );
+    const left = screen.getByRole('region', { name: 'Left dock' });
+    const right = screen.getByRole('region', { name: 'Right dock' });
+    expect(left).toHaveAttribute('data-glass', 'true');
+    expect(right).toHaveAttribute('data-glass', 'true');
+    const reader = within(left).getByRole('tabpanel');
+    reader.scrollTop = 74;
+    await user.click(
+      screen.getByRole('button', { name: 'Minimise the left dock' }),
+    );
+    expect(left).not.toBeVisible();
+    expect(right).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Open Sheet' }));
+    expect(within(left).getByRole('tabpanel').scrollTop).toBe(74);
+    await user.click(
+      screen.getByRole('button', { name: 'Sheet: where to keep it' }),
+    );
+    expect(
+      screen.queryByRole('menuitem', { name: 'Pin beside the chain' }),
+    ).toBeNull();
+    await user.click(screen.getByRole('menuitem', { name: 'Dock right' }));
+    expect(screen.queryByRole('region', { name: 'Left dock' })).toBeNull();
+    expect(within(right).getByRole('tab', { name: 'Sheet' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
   });
 
   it('floats glass over the middle when there is room for one side only', () => {

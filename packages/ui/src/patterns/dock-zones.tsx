@@ -99,6 +99,7 @@ const OPEN_ICON: Record<ZoneId, ReactNode> = {
 };
 
 type Act = {
+  focus: boolean;
   move: (id: string, to: DockTarget, at?: { x: number; y: number }) => void;
   zone: (id: ZoneId, change: Partial<Zone>) => void;
   drag: (id: string | null) => void;
@@ -170,7 +171,7 @@ function ToolMenu({
                     : 'Show stacked'}
               </DropdownMenuItem>
             )}
-            {zoneId !== 'bottom' && (
+            {!act.focus && zoneId !== 'bottom' && (
               <DropdownMenuItem
                 onSelect={() => act.zone(zoneId, { glass: !zone.glass })}
               >
@@ -181,7 +182,8 @@ function ToolMenu({
             <DropdownMenuItem
               onSelect={() => act.zone(zoneId, { collapsed: true })}
             >
-              {FOLD_ICON[zoneId]} Fold to a strip
+              {FOLD_ICON[zoneId]}{' '}
+              {act.focus ? 'Minimise dock' : 'Fold to a strip'}
             </DropdownMenuItem>
           </>
         )}
@@ -234,7 +236,7 @@ function Grip({
         const now = across ? e.clientX : e.clientY;
         onSize(clamp(drag.current.size + sign * (now - drag.current.at)));
       }}
-      onPointerUp={() => (drag.current = null)}
+      onLostPointerCapture={() => (drag.current = null)}
       onKeyDown={(e) => {
         const by = across
           ? { ArrowRight: 24 * sign, ArrowLeft: -24 * sign }[e.key]
@@ -245,7 +247,7 @@ function Grip({
         }
       }}
       className={cn(
-        'group/grip absolute z-10 grid place-items-center outline-none',
+        'group/grip absolute z-10 grid touch-none place-items-center outline-none',
         across
           ? 'top-1/2 h-14 w-4 -translate-y-1/2 cursor-col-resize'
           : 'top-0 left-1/2 h-4 w-14 -translate-x-1/2 -translate-y-1/2 cursor-row-resize',
@@ -410,7 +412,8 @@ function ZonePanel({
         <Button
           variant="ghost"
           size="icon-xs"
-          aria-label={`Fold the ${ZONE_NAMES[zoneId].toLowerCase()}`}
+          title={act.focus ? 'Minimise dock' : undefined}
+          aria-label={`${act.focus ? 'Minimise' : 'Fold'} the ${ZONE_NAMES[zoneId].toLowerCase()}`}
           onClick={() => act.zone(zoneId, { collapsed: true })}
         >
           {FOLD_ICON[zoneId]}
@@ -422,8 +425,9 @@ function ZonePanel({
     <section
       aria-label={ZONE_NAMES[zoneId]}
       data-slot="dock-zone"
+      hidden={zone.collapsed}
       data-zone={zoneId}
-      data-glass={zone.glass || undefined}
+      data-glass={(!bottom && act.focus) || zone.glass || undefined}
       style={bottom ? { height: zone.size } : { width: zone.size }}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
@@ -444,10 +448,12 @@ function ZonePanel({
         'relative flex min-h-0 shrink-0 flex-col text-foreground',
         bottom
           ? cn(OUTER, 'mx-2 mb-1.5 border border-border bg-card')
-          : zone.glass
+          : act.focus || zone.glass
             ? cn(
                 GLASS,
-                'absolute top-14 z-20 max-h-[calc(100%-4.5rem)]',
+                act.focus
+                  ? 'absolute top-24 z-20 max-h-[calc(100%-12rem)] max-w-[calc(50%-2rem)] bg-card'
+                  : 'absolute top-14 z-20 max-h-[calc(100%-4.5rem)]',
                 zoneId === 'left' ? 'left-2' : 'right-2',
               )
             : cn(
@@ -457,6 +463,7 @@ function ZonePanel({
                   : 'border-l border-border',
               ),
         over && 'ring-2 ring-ring ring-inset',
+        zone.collapsed && 'hidden',
       )}
     >
       <Grip
@@ -509,7 +516,7 @@ function ZonePanel({
                   onDragEnd={() => act.drag(null)}
                   className="min-h-control [@media(pointer:coarse)]:min-h-touch"
                 >
-                  {tool.icon}
+                  <span aria-hidden="true">{tool.icon}</span>
                   {tool.title}
                 </TabsTrigger>
               ))}
@@ -603,7 +610,8 @@ function FloatingWindow({
 function DropTargets({ layout, act }: { layout: DockLayout; act: Act }) {
   const [over, setOver] = useState<DockTarget | null>(null);
   const target = (to: ZoneId, className: string) =>
-    layout.zones[to].tools.length === 0 && (
+    (layout.zones[to].tools.length === 0 ||
+      (act.focus && layout.zones[to].collapsed)) && (
       <div
         data-slot="dock-target"
         onDragOver={(e) => {
@@ -682,6 +690,7 @@ export function DockZones({
   onLayout,
   menuOpenFor,
   inside = false,
+  focus = false,
   children,
   className,
 }: {
@@ -698,10 +707,12 @@ export function DockZones({
    * `strips` (beside IN and OUT), and at the edges when it does not.
    */
   inside?: boolean;
+  /** Overlay the full canvas on either side, including on tablets. */
+  focus?: boolean;
   children: (parts: DockParts) => ReactNode;
   className?: string;
 }) {
-  const bothSides = useMedia('(min-width: 75rem)');
+  const bothSides = useMedia('(min-width: 75rem)') || focus;
   const tall = useMedia('(min-height: 45rem)');
   const shown = fitLayout(layout, bothSides);
   const root = useRef<HTMLDivElement>(null);
@@ -715,6 +726,7 @@ export function DockZones({
   );
   const [over, setOver] = useState<ZoneId | null>(null);
   const act: Act = {
+    focus,
     move: (id, to, at) => {
       setDragging(null);
       onLayout(moveTool(layout, id, to, at));
@@ -736,7 +748,9 @@ export function DockZones({
   const zone = (id: ZoneId) => {
     const z = shown.zones[id];
     if (!z.tools.some((t) => act.tool(t))) return null;
-    if (z.collapsed)
+    // On a Focus side keep the panel mounted while minimised so the
+    // reader's page, scroll position and unfinished search survive.
+    if (z.collapsed && (!focus || id === 'bottom'))
       return id === 'bottom' ? (
         <Strip
           zoneId={id}
@@ -759,7 +773,7 @@ export function DockZones({
     );
   };
   const glass = (id: 'left' | 'right') =>
-    shown.zones[id].glass && !shown.zones[id].collapsed;
+    focus || (shown.zones[id].glass && !shown.zones[id].collapsed);
   const floating = (
     <>
       {glass('left') && zone('left')}
@@ -769,17 +783,26 @@ export function DockZones({
   // A folded side zone takes no room: its icons float at the edge.
   const strip = (id: 'left' | 'right', across: boolean, className?: string) => {
     const z = shown.zones[id];
-    return z.tools.length && z.collapsed ? (
+    return z.collapsed && z.tools.some((t) => act.tool(t)) ? (
       <Strip
         zoneId={id}
         zone={z}
         act={act}
         across={across}
-        className={className}
+        className={
+          focus
+            ? cn(
+                GLASS,
+                'absolute top-1/2 z-20 max-h-[calc(100%-12rem)] -translate-y-1/2 overflow-y-auto bg-card p-1 [&_svg]:opacity-100',
+                id === 'left' ? 'left-2' : 'right-2',
+              )
+            : className
+        }
       />
     ) : null;
   };
   const placeable = (id: 'left' | 'right') => {
+    if (focus) return null;
     const folded = strip(id, true);
     return (
       folded && (
@@ -819,9 +842,9 @@ export function DockZones({
         }}
       >
         {children(parts)}
-        {!inside && (
+        {!inside && floating}
+        {(!inside || focus) && (
           <>
-            {floating}
             {/* Folded panels wait at the top of the edge, under the capsule,
                 where they are seen, unless the screen placed them (the
                 Rig's lanes, so they never sit on a meter). */}
