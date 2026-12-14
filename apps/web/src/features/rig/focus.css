@@ -147,8 +147,7 @@
   bottom: 8px;
 }
 .focus-strip,
-.focus-inspector,
-.focus-status {
+.focus-inspector {
   pointer-events: auto;
   display: flex;
   align-items: center;
@@ -172,15 +171,6 @@
 }
 .focus-strip > button[aria-expanded='true'] {
   background: var(--accent);
-}
-.focus-status {
-  position: absolute;
-  z-index: 13;
-  left: 50%;
-  top: 92px;
-  translate: -50% 0;
-  padding: 8px 12px;
-  font-size: 14px;
 }
 .focus-inspector {
   position: absolute;

@@ -255,10 +255,10 @@ function InstrumentApp() {
       return 'simple';
     }
   });
-  const focus =
-    focusRig && !!mixedPresent && displayMode !== 'epaper' && !setupOpen;
+  // The layout belongs to the player, including between audio engines.
+  const focus = focusRig && displayMode !== 'epaper' && !setupOpen;
   // Navigation retains its real URL and leave guards. During Focus it changes
-  // the sheet, while the same mixed rig stays in the same React position.
+  // the sheet, while the same rig stays in the same React position.
   const view = focus ? 'rig' : route;
   const [keepMenuOpen, setKeepMenuOpen] = useState(() => {
     try {
@@ -980,6 +980,7 @@ function InstrumentApp() {
               <>
                 {/* Every Rig view's header holds Mute/Protect (7.28). */}
                 <LiveRig
+                  focus={focus}
                   connected={connected}
                   onPlaying={setPlayingName}
                   onLibrary={() => setView('library')}
@@ -1008,7 +1009,7 @@ function InstrumentApp() {
                 >
                   <FeatureBoundary name="the mixed rig">
                     <MixedRig
-                      focus={focusRig && displayMode !== 'epaper'}
+                      focus={focus}
                       onLayoutChange={
                         displayMode === 'epaper' ? undefined : setLayout
                       }
@@ -1028,6 +1029,7 @@ function InstrumentApp() {
                   </FeatureBoundary>
                   <FeatureBoundary name="the effects rig">
                     <GraphAuthor
+                      focus={focus}
                       connected={connected}
                       liveOnly
                       onPlaying={setGraphName}

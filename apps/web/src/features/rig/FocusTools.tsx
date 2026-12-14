@@ -156,7 +156,8 @@ function ToolsList({
 
 // Browsing a tool keeps the rig mounted. Docked tools still use AppDock's
 // single player, chart, set list and tuner. See docs/interface.md.
-export function FocusTools({ rig }: Pick<RigViewProps, 'rig'>) {
+export type ToolRig = Pick<RigViewProps['rig'], 'connected' | 'choose'>;
+export function FocusTools({ rig }: { rig: ToolRig }) {
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [query, setQuery] = useState('');

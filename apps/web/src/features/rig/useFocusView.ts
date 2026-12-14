@@ -166,3 +166,16 @@ export function useFocusView({ rig, vm }: RigViewProps, phone: boolean) {
   };
 }
 export type FocusView = ReturnType<typeof useFocusView>;
+
+// Only the interactions owned by the map are shared across audio engines.
+export type FocusMap = Pick<
+  FocusView,
+  | 'phone'
+  | 'offsets'
+  | 'position'
+  | 'tab'
+  | 'show'
+  | 'arrange'
+  | 'pins'
+  | 'select'
+>;

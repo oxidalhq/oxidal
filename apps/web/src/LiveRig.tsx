@@ -23,6 +23,7 @@ import { shortValue } from '@oxidal/design-system/lib/preview';
 import { useAllControls } from '@oxidal/design-system/lib/use-all-controls';
 import { useMedia, useVerticalRig } from '@oxidal/design-system/lib/use-media';
 import { BarSlotContext } from '@oxidal/design-system/patterns/dock-context';
+import { FocusLoading } from '@oxidal/design-system/patterns/focus-loading';
 import { RigAudioUnavailable } from '@oxidal/design-system/patterns/rig-audio-unavailable';
 import { RigHeading } from '@oxidal/design-system/patterns/rig-heading';
 import { PerformButton } from '@oxidal/design-system/patterns/rig-top-bar';
@@ -33,6 +34,10 @@ import {
   type BlockModel,
 } from '@oxidal/design-system/widgets/block-editor';
 import { SourceCard } from '@oxidal/design-system/widgets/block-source';
+import {
+  CaptureArtworkSetting,
+  ToneBlock,
+} from '@oxidal/design-system/widgets/capture-cover';
 import { IrStereo } from '@oxidal/design-system/widgets/ir-facts';
 import {
   BlockPanelControl,
@@ -55,6 +60,7 @@ import {
   removePreset,
   rigLibrary,
   startOxidalWorkingRig,
+  toneImage,
 } from './api';
 import { ArtworkDeck } from './AssetArtwork';
 import { BoostControl } from './BoostControl';
@@ -122,12 +128,14 @@ export function LiveRig({
   onPlaying,
   onLibrary,
   onAudioSetup,
+  focus = false,
   hideInactive = false,
 }: {
   connected: boolean;
   onPlaying: (name: string | null) => void;
   onLibrary: () => void;
   onAudioSetup: () => void;
+  focus?: boolean;
   hideInactive?: boolean;
 }) {
   // With the floating capsule, Perform sits beside the preset in the capsule.
@@ -370,6 +378,7 @@ export function LiveRig({
     !!state.configured &&
     !state.configured.owned &&
     !state.configured.draft;
+  const [recalling, setRecalling] = useState<string>();
   async function recall(choice: PresetChoice, confirmed = false) {
     if (!state || sending.current || adjustment.current || eqEditing) return;
     if (originalEdited && !confirmed) {
@@ -380,6 +389,7 @@ export function LiveRig({
     generation.current += 1;
     setBusy(true);
     setError('');
+    setRecalling(choice.name);
     try {
       if (choice.kind === 'scenes') {
         // The scenes engine takes over the interface; the Rig page follows it.
@@ -411,7 +421,10 @@ export function LiveRig({
       }
     } finally {
       sending.current = false;
-      if (alive.current) setBusy(false);
+      if (alive.current) {
+        setBusy(false);
+        setRecalling(undefined);
+      }
     }
   }
   const openOxidalWorkingPreset = useCallback(
@@ -808,6 +821,14 @@ export function LiveRig({
   }
   if (state?.phase !== 'running') {
     if (hideInactive) return null;
+    if (
+      focus &&
+      state?.phase === 'starting' &&
+      !state.waiting_for_device &&
+      !state.error &&
+      !error
+    )
+      return <FocusLoading label="Preparing sound…" />;
     if (state?.phase === 'unavailable' && !state.waiting_for_device) {
       return (
         <RigAudioUnavailable
@@ -1037,22 +1058,43 @@ export function LiveRig({
               };
             const id = c.target.slice(6, -8);
             const model = state.models?.find((m) => m.target === id);
-            const gear = model
-              ? ''
-              : ((artwork &&
-                artwork.id === artworkId &&
-                artwork.owned === artworkOwned
-                  ? artwork.items
-                  : []
-                ).find((item) => item.block_id === id)?.gear ?? '');
+            const image =
+              !model &&
+              artwork?.id === artworkId &&
+              artwork?.owned === artworkOwned
+                ? artwork?.items.find((item) => item.block_id === id)
+                : undefined;
+            const gear = image?.gear ?? '';
+            const tone =
+              focus && !model
+                ? [
+                    ...(nativeLayout?.left ?? []),
+                    ...(nativeLayout?.right ?? []),
+                  ].find((b) => !b.insert && b.id === id)?.tone_id
+                : null;
             const kind = blockKind(gear);
             const showArtwork =
+              !focus &&
               chainView === 'artwork' &&
               !!state.configured &&
               !state.configured.draft;
             return {
               id,
               label: blockName(c.label),
+              cover:
+                tone != null ? (
+                  <ToneBlock
+                    src={
+                      image?.key && artworkId
+                        ? artworkPath(artworkId, artworkOwned, image.key)
+                        : toneImage(tone)
+                    }
+                    label={blockName(c.label)}
+                    format={gear ? gearLabel(gear) : 'Model'}
+                    enabled={c.value === 1}
+                    fallback={<GearIcon gear={gear} />}
+                  />
+                ) : undefined,
               kind,
               caption: `${model ? 'NAM / IR' : 'TONE3000'} · ${gear ? gearLabel(gear) : 'Model'}`,
               preview:
@@ -1098,8 +1140,8 @@ export function LiveRig({
     );
     setDraft(null);
     setFullBlock(null);
-    setQuickBlock(phone ? id : null);
-    if (!phone) revealInspector();
+    setQuickBlock(phone && !focus ? id : null);
+    if (!phone && !focus) revealInspector();
   };
   const selectedEnabled = groups.find(
     (item) => item.target === `block:${selectedBlock}:enabled`,
@@ -1427,7 +1469,7 @@ export function LiveRig({
     <BlockEditor
       key={`${state.session}:${selectedBlock}`}
       block={blockModel}
-      open={!adjusting && phone && quickBlock === selectedBlock}
+      open={!focus && !adjusting && phone && quickBlock === selectedBlock}
       onOpenChange={(open) => {
         if (!open && adjustment.current && !adjusting)
           void finishAdjustment(true);
@@ -1494,7 +1536,7 @@ export function LiveRig({
     />
   );
   const desktopBlock =
-    !phone && selectedBlock && selectedEnabled ? (
+    (!phone || focus) && selectedBlock && selectedEnabled ? (
       <SelectedBlockPanel
         title={selectedName}
         caption={selectedCaption}
@@ -1623,6 +1665,7 @@ export function LiveRig({
     return (
       <>
         <PerformView
+          focus={focus}
           now={{
             session: state.session,
             playing: state.phase === 'running',
@@ -1687,6 +1730,12 @@ export function LiveRig({
       className="live-rig landscape:max-h-[500px]:p-0 min-w-0 space-y-2 py-0 py-1 max-[600px]:p-0 [&_[data-slot=caption]]:my-2 [&>[data-slot=rig-heading]]:-mx-page [&>details]:border-t [&>details]:border-border [&>details]:py-1 [&>details[open]>summary]:mb-2 [&>details[open]>summary]:text-foreground"
       aria-label="Sounding rig"
     >
+      {focus && recalling && (
+        <FocusLoading
+          label={`Changing to ${recalling}…`}
+          detail="Waiting for the audio engine…"
+        />
+      )}
       <RigHeading
         playing={state.phase === 'running'}
         identity={
@@ -1711,7 +1760,7 @@ export function LiveRig({
         {/* Save a copy is on the chain bar; Tuner and the preset actions
             sit with the capsule's Rig tools, as on a mixed preset. */}
         <div role="group" aria-label="Rig tools" className="flex items-center">
-          <TunerButton compact />
+          {!focus && <TunerButton compact />}
           <Button
             variant="ghost"
             size="sm"
@@ -1775,6 +1824,25 @@ export function LiveRig({
           share the screen's height and the panel scrolls on its own. */}
       <div className="flex h-[calc(100dvh-4rem-var(--safe-top)-var(--app-bottom-height,0px)-var(--spacing-page))] min-h-[30rem]">
         <NativeChainWorkspace
+          focus={
+            focus
+              ? {
+                  scope: state.session,
+                  tools: { connected, choose: recall },
+                  clear: () => {
+                    if (!draft) setTarget('outputLevel');
+                  },
+                  endpoint: (side) => {
+                    if (!draft) {
+                      setTarget(
+                        side === 'input' ? 'inputLevel' : 'outputLevel',
+                      );
+                      setGroup('tone');
+                    }
+                  },
+                }
+              : undefined
+          }
           lanes={chainLanes.map((lane) => ({
             ...lane,
             // An entirely empty stereo lane needs its slot tile: unlike a
@@ -1962,36 +2030,40 @@ export function LiveRig({
                       </Caption>
                     </Button>
                   </div>
-                  <div
-                    className="mt-3 flex flex-wrap items-center gap-2 [&_[aria-pressed=true]]:bg-foreground [&_[aria-pressed=true]]:text-background [&>span]:mr-auto [&>span]:font-semibold"
-                    role="group"
-                    aria-label="Chain appearance"
-                  >
-                    <span>Chain appearance</span>
-                    {(
-                      [
-                        ['compact', 'Connected icons', 'Icons'],
-                        ['artwork', 'Model artwork', 'Artwork'],
-                      ] as const
-                    ).map(([view, label, text]) => (
-                      <Button
-                        key={view}
-                        variant="outline"
-                        aria-label={label}
-                        aria-pressed={chainView === view}
-                        onClick={() => {
-                          setChainView(view);
-                          try {
-                            localStorage.setItem('oxidal-chain-view', view);
-                          } catch {
-                            /* Optional preference. */
-                          }
-                        }}
-                      >
-                        {text}
-                      </Button>
-                    ))}
-                  </div>
+                  {focus ? (
+                    <CaptureArtworkSetting />
+                  ) : (
+                    <div
+                      className="mt-3 flex flex-wrap items-center gap-2 [&_[aria-pressed=true]]:bg-foreground [&_[aria-pressed=true]]:text-background [&>span]:mr-auto [&>span]:font-semibold"
+                      role="group"
+                      aria-label="Chain appearance"
+                    >
+                      <span>Chain appearance</span>
+                      {(
+                        [
+                          ['compact', 'Connected icons', 'Icons'],
+                          ['artwork', 'Model artwork', 'Artwork'],
+                        ] as const
+                      ).map(([view, label, text]) => (
+                        <Button
+                          key={view}
+                          variant="outline"
+                          aria-label={label}
+                          aria-pressed={chainView === view}
+                          onClick={() => {
+                            setChainView(view);
+                            try {
+                              localStorage.setItem('oxidal-chain-view', view);
+                            } catch {
+                              /* Optional preference. */
+                            }
+                          }}
+                        >
+                          {text}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
                 </AdjustmentDialog>
               )}
               {leaving && (

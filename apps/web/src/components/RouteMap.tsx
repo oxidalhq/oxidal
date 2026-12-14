@@ -13,7 +13,7 @@ import { SilentBranchesToggle } from '@oxidal/design-system/widgets/silent-branc
 import { UnsavedBlock } from '@oxidal/design-system/widgets/unsaved-block';
 
 import { edgeKey, routeGraph } from '../features/rig/routeGraph';
-import type { FocusView } from '../features/rig/useFocusView';
+import type { FocusMap } from '../features/rig/useFocusView';
 import type { RouteTreeProps } from './RouteTree';
 
 /**
@@ -28,7 +28,7 @@ import type { RouteTreeProps } from './RouteTree';
 export function RouteMap(
   props: RouteTreeProps & {
     /** The chain bar's control: the bar holds the map tools. */
-    focus?: FocusView;
+    focus?: FocusMap;
     control?: ChainCanvasControl;
     /** Room kept clear at each side, for the edge lanes over the map. */
     insetSide?: number;

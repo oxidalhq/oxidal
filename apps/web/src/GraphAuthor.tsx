@@ -69,6 +69,7 @@ const emptyRig: GraphSettings['rig'] = {
 /** Installed-effect authoring uses the real graph worker, never the simulator. */
 export function GraphAuthor({
   connected,
+  focus = false,
   liveOnly = false,
   onPlaying,
   onPresent,
@@ -78,6 +79,7 @@ export function GraphAuthor({
   onBrowseLibrary,
 }: {
   connected: boolean;
+  focus?: boolean;
   liveOnly?: boolean;
   onPlaying?: (name: string | null) => void;
   onPresent?: (present: boolean) => void;
@@ -723,6 +725,11 @@ export function GraphAuthor({
         }
       >
         <NativeChainWorkspace
+          focus={
+            focus && liveOnly
+              ? { scope: playingName, clear: () => setSelected(undefined) }
+              : undefined
+          }
           lanes={lanes}
           running={running}
           selected={selectedEffect}

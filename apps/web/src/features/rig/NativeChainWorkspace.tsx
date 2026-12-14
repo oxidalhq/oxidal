@@ -28,6 +28,7 @@ import type { RouteAt } from '../../rigRoute';
 import { requestScreen } from '../../screenNavigation';
 import { useDockParts } from '../dock/dockParts';
 import { useChainView } from './chainView';
+import { type NativeFocus, NativeFocusWorkspace } from './NativeFocusWorkspace';
 import { ChainDrawing } from './RigChainSurface';
 import { DeviceEdgeLanes } from './RigEdgeLanes';
 
@@ -70,6 +71,7 @@ function nativeRoute(lanes: RigLaneVM[]): IdStep[] {
 }
 
 export function NativeChainWorkspace({
+  focus,
   lanes,
   running,
   selected,
@@ -93,6 +95,7 @@ export function NativeChainWorkspace({
   boost,
   children,
 }: {
+  focus?: NativeFocus;
   lanes: RigLaneVM[];
   selected?: string;
   /** Audio is running: the map's lines show the sound flowing. */
@@ -154,8 +157,8 @@ export function NativeChainWorkspace({
   const insetSide = phone ? 0 : width >= FIGURES_FROM ? 148 : 56;
   // Selecting a block brings the hidden panel back with its settings.
   useEffect(() => {
-    if (selected) setCollapsed(false);
-  }, [selected, setCollapsed]);
+    if (!focus && selected) setCollapsed(false);
+  }, [selected, setCollapsed, focus]);
 
   const blocks = new Map(
     lanes.flatMap((lane) => lane.blocks.map((block) => [block.id, block])),
@@ -182,6 +185,80 @@ export function NativeChainWorkspace({
     label: 'Sounding tone blocks',
     list: epaper,
   };
+  if (focus && !epaper)
+    return (
+      <NativeFocusWorkspace
+        key={focus.scope}
+        focus={focus}
+        canvas={canvas}
+        phone={phone}
+        label={current?.label}
+        selected={selected}
+        disabled={disabled}
+        add={onAdd}
+        addWaits={addWaits}
+        undo={undo}
+        discard={onDiscard}
+        save={
+          onSave && {
+            label: saveLabel,
+            title: saveTitle,
+            onClick: canSave ? onSave : undefined,
+          }
+        }
+        dock={dock?.bottom}
+        chain={(map, frame, open) => (
+          <div ref={measure} className="relative h-full">
+            <ChainDrawing
+              {...props}
+              focus={frame}
+              selected={frame.tab === 'block' ? selected : undefined}
+              map={map}
+              control={canvas}
+              flowing={running}
+              insetSide={insetSide}
+              onSelect={(id) => {
+                open();
+                onSelect(id);
+              }}
+              onGap={
+                onGap &&
+                ((at) => {
+                  open();
+                  onGap(at);
+                })
+              }
+              onSlot={
+                onSlot &&
+                ((id) => {
+                  open();
+                  onSlot(id);
+                })
+              }
+            />
+            {!phone && (
+              <DeviceEdgeLanes
+                className="focus-edges"
+                figuresFrom={FIGURES_FROM}
+                midi={midi}
+                midiPort={midiPort}
+                boost={boost}
+              />
+            )}
+          </div>
+        )}
+      >
+        {stream && (
+          <StreamStatus
+            stream={stream}
+            onAudioSettings={() =>
+              requestScreen({ screen: 'settings', section: 'audio' })
+            }
+          />
+        )}
+        {children({ phone, barHasCompare: false })}
+      </NativeFocusWorkspace>
+    );
   return (
     <ChainWorkspace
       // May shrink below its content, as the mixed Rig's can, so a wide row

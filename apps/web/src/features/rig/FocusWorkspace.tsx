@@ -1,10 +1,7 @@
 import {
-  ArrowsClockwise,
-  ArrowsOut,
   CaretDown,
   CaretUp,
   ListDashes,
-  Minus,
   Plus,
   PushPin,
   SlidersHorizontal,
@@ -18,54 +15,19 @@ import {
   PopoverTrigger,
 } from '@oxidal/design-system/components/popover';
 import type { ChainWorkspace } from '@oxidal/design-system/patterns/chain-workspace';
+import { FocusLoading } from '@oxidal/design-system/patterns/focus-loading';
 import { PresetActions } from '@oxidal/design-system/patterns/rig-edit-history';
 import { CompareToggle } from '@oxidal/design-system/widgets/versions';
 
 import './focus.css';
-import { useResource } from '../../resourceContext';
 import { BlockBox } from './BlockBox';
+import { FocusCanvasTools, PhoneMeters } from './FocusCanvasTools';
 import { FocusPanel } from './FocusPanel';
 import { FocusTools } from './FocusTools';
 import { rigBusy, rigLocked } from './mixedRigViewModel';
 import { SplitControls } from './RigChainSurface';
 import type { FocusView, Placement } from './useFocusView';
 import type { RigViewProps } from './useMixedRigSession';
-
-function PhoneMeters({ show }: Pick<FocusView, 'show'>) {
-  const data = useResource();
-  function peak(channels?: (number | null)[] | null) {
-    const values = channels?.filter(
-      (n): n is number => n != null && Number.isFinite(n),
-    );
-    return values?.length ? Math.max(...values).toFixed(1) + ' dBFS' : '—';
-  }
-  const cpu = data?.readings.cpu;
-  const dsp = data?.readings.dsp;
-  return (
-    <div
-      className="focus-peaks"
-      role="group"
-      aria-label="Signal and processing"
-    >
-      <button
-        type="button"
-        aria-label="Input levels and guitar"
-        onClick={() => show('input')}
-      >
-        IN {peak(data?.levels?.input)}
-      </button>
-      <span>CPU {cpu == null ? '—' : Math.round(cpu) + '%'}</span>
-      <span>DSP {dsp == null ? '—' : Math.round(dsp.p95 * 100) + '%'}</span>
-      <button
-        type="button"
-        aria-label="Output and guitar"
-        onClick={() => show('output')}
-      >
-        OUT {peak(data?.levels?.output)}
-      </button>
-    </div>
-  );
-}
 
 type FrameProps = ComponentProps<typeof ChainWorkspace> & {
   focus: FocusView;
@@ -310,25 +272,21 @@ export function FocusWorkspace({
         </div>
       </div>
       {f.phone && <PhoneMeters show={f.show} />}
-      {f.pending && (
-        <p className="focus-status" role="status">
-          {vm.running &&
+      {f.pending && !vm.performSwitching && (
+        <FocusLoading
+          label={f.pending}
+          detail={
+            vm.running &&
             !rig.matching &&
             !rig.awaitingControl &&
             rig.connected &&
             !rig.readError &&
             !rig.documentError &&
-            !rig.switching && (
-              <>
-                <ArrowsClockwise
-                  aria-hidden="true"
-                  className="mr-2 shrink-0 motion-safe:animate-spin"
-                />
-                <span className="mr-1">Audio running ·</span>
-              </>
-            )}
-          <span>{f.pending}</span>
-        </p>
+            !rig.switching
+              ? 'Audio running'
+              : undefined
+          }
+        />
       )}
       {otherPins.map((pin) => {
         const pinnedView = rig.viewForBlock(pin.node, pin.block);
@@ -413,49 +371,13 @@ export function FocusWorkspace({
           </Button>
           <FocusTools rig={rig} />
         </div>
-        <div className="focus-strip">
-          {map && (
-            <Button
-              variant="ghost"
-              onClick={() => {
-                f.tidy();
-                requestAnimationFrame(canvas.fit);
-              }}
-            >
-              Tidy
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            onClick={() => onChainView?.(map ? 'tree' : 'map')}
-          >
-            {map ? 'Tree' : 'Map'}
-          </Button>
-          {!f.phone && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Zoom out"
-              onClick={canvas.zoomOut}
-            >
-              <Minus />
-            </Button>
-          )}
-          <Button variant="ghost" aria-label="Fit graph" onClick={canvas.fit}>
-            <ArrowsOut />
-            {!f.phone && Math.round(canvas.zoom * 100) + '%'}
-          </Button>
-          {!f.phone && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Zoom in"
-              onClick={canvas.zoomIn}
-            >
-              <Plus />
-            </Button>
-          )}
-        </div>
+        <FocusCanvasTools
+          phone={f.phone}
+          map={map}
+          tidy={f.tidy}
+          canvas={canvas}
+          onChainView={onChainView}
+        />
       </div>
       {aboveBar && <div className="focus-dock">{aboveBar}</div>}
     </section>

@@ -148,9 +148,10 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.resetAllMocks();
 });
-function show() {
+function show(focus = false) {
   return render(
     <LiveRig
+      focus={focus}
       connected
       onPlaying={() => {}}
       onLibrary={() => {}}
@@ -158,6 +159,25 @@ function show() {
     />,
   );
 }
+it('keeps a native preset on the Focus canvas through folding and reopening the editor', async () => {
+  show(true);
+  const canvas = await screen.findByRole('region', { name: 'Focus rig' });
+  const amp = within(canvas).getByRole('button', { name: /Amp.*0 dB/i });
+  fireEvent.click(amp);
+  expect(screen.getByRole('button', { name: 'Change Amp…' })).toBeVisible();
+  fireEvent.click(
+    within(canvas).getByRole('button', { name: 'Fold controls' }),
+  );
+  expect(screen.queryByRole('button', { name: 'Change Amp…' })).toBeNull();
+  fireEvent.click(within(canvas).getByRole('button', { name: 'Controls' }));
+  expect(screen.getByRole('button', { name: 'Change Amp…' })).toBeVisible();
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Close controls' }), {
+    key: 'Escape',
+  });
+  expect(screen.queryByRole('button', { name: 'Change Amp…' })).toBeNull();
+  expect(playbackCommand).not.toHaveBeenCalled();
+});
+
 it('opens a confirmed native edit as an unsaved Oxidal rig using its prepared payload', async () => {
   const source = 'a'.repeat(64);
   const snapshot = 'b'.repeat(64);

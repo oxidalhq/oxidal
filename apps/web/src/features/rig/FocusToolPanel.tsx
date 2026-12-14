@@ -12,8 +12,7 @@ import { SoundCheck } from '../../SoundCheck';
 import { Tone3000Account } from '../../Tone3000Account';
 import { Songbook } from '../library/Songbook';
 import { Tone3000Browser } from '../library/Tone3000Browser';
-import type { Panel } from './FocusTools';
-import type { RigViewProps } from './useMixedRigSession';
+import type { Panel, ToolRig } from './FocusTools';
 
 // Only the visible tool mounts. Controls and confirmations stay with the
 // same components used by Settings, Levels and Library.
@@ -24,7 +23,7 @@ export default function FocusToolPanel({
   close,
 }: {
   panel: Exclude<Panel, 'tempo'>;
-  rig: RigViewProps['rig'];
+  rig: ToolRig;
   choose: (id: Panel | 'library') => void;
   close: () => void;
 }) {

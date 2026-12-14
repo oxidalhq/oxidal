@@ -20,7 +20,7 @@ import { pathMix, type RouteAt } from '../../rigRoute';
 import { useChainView } from './chainView';
 import { laneBlockId, rigLocked } from './mixedRigViewModel';
 import { RigChainSurfaceChooser } from './RigChainSurfaceChooser';
-import type { FocusView } from './useFocusView';
+import type { FocusMap, FocusView } from './useFocusView';
 import { effectControls, shortValue, useLv2Catalog } from './useLv2Controls';
 import type { RigViewProps } from './useMixedRigSession';
 
@@ -357,7 +357,7 @@ export function ChainDrawing({
   flowing,
   ...props
 }: RouteTreeProps & {
-  focus?: FocusView;
+  focus?: FocusMap;
   map: boolean;
   control?: ChainCanvasControl;
   insetSide?: number;
