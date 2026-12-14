@@ -814,6 +814,9 @@ export function useMixedRigSession({
       }
       if (
         promote &&
+        // Keep Focus slider changes on the sounding worker. Exporting a
+        // working copy here reloads the rig in the middle of a drag.
+        !(focus && action.kind === 'control') &&
         [
           'authoring',
           'control',

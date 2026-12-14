@@ -2320,3 +2320,57 @@ it.each(['revision', 'session', 'scene'])(
     expect(screen.queryByText(/Could not update the rig/)).toBeNull();
   },
 );
+
+it('keeps Focus live control edits on the same TONE3000 worker until explicit save', async () => {
+  const state = setup('tone3000');
+  cleanup();
+  const { result } = renderHook(() =>
+    useMixedRigSession({
+      connected: true,
+      focus: true,
+      otherPlaying: false,
+      onPlaying: () => {},
+      onPresent: () => {},
+    }),
+  );
+  await waitFor(() => expect(result.current.sourceOrigin).toBe('tone3000'));
+  for (const value of [0.35, 0.8]) {
+    const before = result.current.current.current!;
+    const control = before.control!;
+    const target = control.controls[0]!.target;
+    const after = {
+      ...before,
+      revision: before.revision + 1,
+      control: {
+        ...control,
+        modified: true,
+        revision: control.revision + 1,
+        controls: control.controls.map((c, i) => (i ? c : { ...c, value })),
+      },
+    };
+    vi.mocked(rigAudioCommand).mockResolvedValueOnce(after);
+    vi.mocked(rigAudioState).mockResolvedValue(after);
+    await act(async () => {
+      await result.current.command({
+        kind: 'control',
+        command: {
+          session: control.session,
+          expected_revision: control.revision,
+          target,
+          value,
+        },
+      });
+    });
+    expect(result.current.current.current?.control?.session).toEqual(
+      state.control!.session,
+    );
+    expect(result.current.current.current?.control?.controls[0]?.value).toEqual(
+      value,
+    );
+  }
+  expect(
+    vi.mocked(rigAudioCommand).mock.calls.map(([, action]) => action.kind),
+  ).toEqual(['control', 'control']);
+  expect(playScenes).not.toHaveBeenCalled();
+  expect(result.current.view?.changed).toBe(true);
+});
