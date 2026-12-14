@@ -692,9 +692,16 @@ it('offers ready Oxidal sounds that are not saved yet, and saves one before play
       screen.getByRole('searchbox', { name: 'Find a preset' }),
     ).toHaveFocus(),
   );
+  await userEvent.click(screen.getByRole('combobox', { name: 'Preset type' }));
+  await userEvent.click(
+    screen.getByRole('option', { name: 'TONE3000 chains' }),
+  );
   await userEvent.click(
     await screen.findByRole('tab', { name: /Oxidal sounds 1/ }),
   );
+  expect(
+    screen.getByRole('combobox', { name: 'Preset type' }),
+  ).toHaveTextContent('All types');
   const row = screen.getByRole('button', { name: /saved when chosen/ });
   expect(row).toHaveTextContent(recipe.name);
   expect(

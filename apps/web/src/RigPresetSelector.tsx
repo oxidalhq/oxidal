@@ -227,7 +227,7 @@ export function RigPresetSelector({
     return () => {
       active = false;
     };
-  }, [refresh, playing.refresh]);
+  }, [refresh, playing.refresh, open]);
   const [lastRunning, setLastRunning] = useState<{
     key: string;
     name?: string | null;
@@ -699,7 +699,16 @@ export function RigPresetSelector({
           <MidiProgramToggle shown={showPrograms} onChange={setShowPrograms} />
           <Tabs
             value={shownSource}
-            onValueChange={(id) => setSource(id as Source)}
+            onValueChange={(id) => {
+              setSource(id as Source);
+              if (
+                (id === 'oxidal_example' && presetType === 'tone3000') ||
+                (id === 'tone3000' && presetType === 'scenes')
+              ) {
+                setPresetType('all');
+                setGear('');
+              }
+            }}
           >
             {!found && (
               <TabsList aria-label="Preset source">
@@ -727,6 +736,31 @@ export function RigPresetSelector({
               {/* One height for every tab, so switching tabs never resizes the
                   chooser; the list scrolls inside it. */}
               <div className="h-[min(28rem,55dvh)] overflow-y-auto overscroll-contain">
+                {!loading && !shown.length && !unsavedShown.length && (
+                  <div className="grid justify-items-start gap-2 py-4">
+                    <p role="status">
+                      {found || category || activeGear || presetType !== 'all'
+                        ? 'No presets match.'
+                        : 'Nothing here yet.'}
+                    </p>
+                    {(found ||
+                      category ||
+                      activeGear ||
+                      presetType !== 'all') && (
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setQuery('');
+                          setCategory('');
+                          setGear('');
+                          setPresetType('all');
+                        }}
+                      >
+                        Clear preset filters
+                      </Button>
+                    )}
+                  </div>
+                )}
                 <ul
                   className="grid min-w-0 list-none border-t border-border p-0"
                   aria-label={
@@ -841,11 +875,6 @@ export function RigPresetSelector({
             </TabsContent>
           </Tabs>
           {saveError && <p role="alert">{saveError}</p>}
-          {!loading && !shown.length && !unsavedShown.length && (
-            <p role="status">
-              {found ? 'No presets match.' : 'Nothing here yet.'}
-            </p>
-          )}
           <Caption>
             Editing starts an unsaved Oxidal preset. Save to keep your changes.
           </Caption>
