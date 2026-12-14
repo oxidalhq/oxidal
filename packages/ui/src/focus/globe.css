@@ -1,0 +1,208 @@
+.orb-stage {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  overflow: hidden;
+}
+.orb-stage:active {
+  cursor: grabbing;
+}
+.orb-route {
+  stroke: var(--wire);
+}
+.orb-route[data-active='true'] {
+  stroke: var(--brand);
+}
+.orb-wire {
+  fill: none;
+  stroke-width: 1.4;
+  stroke-dasharray: 5 5;
+}
+.orb-route[data-active='true'] .orb-wire {
+  stroke-width: 2;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .orb-wire {
+    animation: orb-flow 1.4s linear infinite;
+  }
+}
+@keyframes orb-flow {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+.orb-block,
+.orb-port {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow:
+    0 3px 0 var(--border),
+    0 calc(9px + var(--orb-depth) * 8px) 24px -7px rgb(0 0 0 / 14%);
+}
+.orb-block {
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  width: 192px;
+  height: 118px;
+  border-radius: 16px;
+  padding: 13px 16px;
+  cursor: pointer;
+  text-align: center;
+}
+.orb-block:has([data-slot='tone-block']) {
+  justify-content: center;
+}
+.orb-block[aria-pressed='true'] {
+  background: var(--foreground);
+  color: var(--background);
+  box-shadow: 0 4px 0 var(--brand);
+}
+.orb-block:is(:hover, :focus-visible) {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+.orb-block .rf-identity {
+  flex-direction: column;
+  align-items: center;
+  font-size: 19px;
+  line-height: 1;
+  gap: 2px;
+}
+.orb-block small,
+.orb-block .rf-block-summary,
+.orb-port {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.orb-port {
+  border-color: var(--wire);
+  font-size: var(--orb-port);
+  border-radius: 50%;
+  width: 54px;
+  height: 54px;
+}
+.orb-head,
+.orb-foot,
+.orb-levels {
+  position: absolute;
+  left: var(--pad);
+  right: var(--pad);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 15;
+  pointer-events: none;
+}
+.orb-head {
+  top: var(--pad);
+}
+.orb-foot {
+  bottom: var(--pad);
+  gap: 1rem;
+}
+.orb-foot > div {
+  margin-left: auto;
+}
+.orb-levels {
+  top: calc(var(--pad) + 68px);
+  justify-content: flex-end;
+  gap: 14px;
+  font: 12px var(--font-mono);
+  color: var(--muted-foreground);
+}
+.orb-head .rf-paper,
+.orb-foot .rf-paper {
+  pointer-events: auto;
+}
+.orb-panel {
+  position: absolute;
+  z-index: 16;
+  bottom: calc(var(--pad) + 58px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(530px, 100% - 24px);
+  max-height: 42dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 16px 14px;
+}
+.orb-block[data-compact='true'] {
+  justify-content: center;
+  padding: 5px;
+  height: 96px;
+}
+.orb-stage[data-zoom='true'] {
+  mask-image: linear-gradient(
+    transparent 122px,
+    black 170px,
+    black calc(100% - 90px),
+    transparent calc(100% - 60px)
+  );
+}
+@media (max-height: 570px) {
+  .orb-stage[data-zoom='true'] {
+    mask-image: linear-gradient(transparent 72px, black 114px);
+  }
+  .orb-levels {
+    display: none;
+  }
+}
+.orb-block[data-back='true']:not(
+    :hover,
+    :focus-visible,
+    [aria-pressed='true']
+  ) {
+  color: var(--muted-foreground);
+  border-color: var(--wire);
+  box-shadow: none;
+}
+.orb-name {
+  font-size: var(--orb-font);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.orb-panel button[aria-pressed='true'] {
+  color: var(--brand);
+}
+.orb-panel button {
+  flex-shrink: 0;
+}
+.orb-panel .truncate {
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  .orb-panel button {
+    padding-inline: 6px;
+    min-width: 32px;
+  }
+  .orb-panel > div:first-child {
+    gap: 2px;
+  }
+}
+@media (max-width: 680px) {
+  .orb-head h1 {
+    font-size: 18px;
+  }
+  .orb-levels {
+    justify-content: space-between;
+    top: 74px;
+  }
+  .orb-panel {
+    padding: 6px 10px 12px;
+  }
+  .orb-foot > span {
+    font-size: 12px;
+  }
+  .orb-foot {
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+}
