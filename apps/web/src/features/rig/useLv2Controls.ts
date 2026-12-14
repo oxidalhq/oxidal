@@ -93,9 +93,11 @@ export function shortValue(c: PluginControl) {
 }
 
 /** The selected LV2 effect's controls. */
-export function useLv2Controls(props: RigViewProps) {
-  const plugins = useLv2Catalog(props);
-  const { selected, selectedPluginUri, visibleControls } = props.vm;
+export function selectedEffect(
+  plugins: readonly Lv2Plugin[],
+  vm: RigViewProps['vm'],
+) {
+  const { selected, selectedPluginUri, visibleControls } = vm;
   return effectControls(
     plugins,
     selectedPluginUri,

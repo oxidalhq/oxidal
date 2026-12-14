@@ -1,0 +1,194 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { FocusCapture } from './FocusCapture';
+import type { RigViewProps } from './useMixedRigSession';
+
+afterEach(cleanup);
+
+const tone = {
+  kind: 'tone3000' as const,
+  title: 'Studio amp',
+  image: '/api/v1/tone3000/tones/7/image',
+  creator: {
+    name: 'Jane',
+    username: 'jane.capture',
+    profile: 'https://www.tone3000.com/jane.capture',
+  },
+  page: 'https://www.tone3000.com/tones/7',
+  format: 'NAM',
+  licence: 'TONE3000 license',
+};
+function props() {
+  const target = {
+    kind: 'native',
+    node: 'native-1',
+    parameter: 'block:amp:inputGain',
+  };
+  const control = {
+    session: 'session-1',
+    revision: 3,
+    authoring: [
+      {
+        node: 'native-1',
+        status: { settings: [{ target: 'block:amp:slimSize', value: 1 }] },
+      },
+    ],
+  };
+  const state = { control, configured: { revision: 'preset-1' } };
+  const session = {
+    rig: { command: vi.fn(), current: { current: state } },
+    vm: {
+      state,
+      selected: { id: 'native-1', kind: 'tone3000' },
+      eqBlock: { block_id: 'amp' },
+      visibleControls: [{ target }],
+      selectedToneId: 7,
+      selectedCapture: {
+        id: 'amp',
+        active_model: 12,
+        variants: [{ id: 12, name: 'Bright' }],
+      },
+    },
+  } as unknown as RigViewProps;
+  return {
+    ...session,
+    label: 'Amp',
+    source: tone,
+    controls: [
+      {
+        id: JSON.stringify(target),
+        label: 'Input gain',
+        value: 0.5,
+        min: 0,
+        max: 1,
+        step: 0.001,
+        display: '0.0 dB',
+      },
+    ],
+    disabled: false,
+    busy: false,
+    power: null,
+    visual: <span>Block EQ</span>,
+    irStereo: null,
+    onChange: vi.fn(),
+    onAll: vi.fn(),
+    onRouting: vi.fn(),
+    onReplace: vi.fn(),
+  };
+}
+
+it('credits the sounding capture, preserving the active model and existing actions', () => {
+  const p = props();
+  render(<FocusCapture {...p} />);
+  expect(screen.getByRole('img', { name: 'TONE3000' })).toBeVisible();
+  expect(
+    screen
+      .getByRole('button', { name: /Show pictures of Studio amp/ })
+      .querySelector('img'),
+  ).toHaveAttribute('src', tone.image);
+  expect(screen.getByRole('link', { name: '@jane.capture' })).toHaveAttribute(
+    'href',
+    tone.creator.profile,
+  );
+  expect(screen.getByRole('link', { name: /View capture/ })).toHaveAttribute(
+    'href',
+    tone.page,
+  );
+  expect(screen.getByText('Bright')).toBeVisible();
+  expect(p.rig.command).not.toHaveBeenCalled();
+  for (const [name, action] of [
+    ['Change model', p.onReplace],
+    ['All controls', p.onAll],
+    ['Routing', p.onRouting],
+  ] as const) {
+    fireEvent.click(screen.getByRole('button', { name }));
+    expect(action).toHaveBeenCalledOnce();
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Graph' }));
+  expect(screen.getByText('Block EQ')).toBeVisible();
+  const slider = screen.getByRole('slider', { name: 'Input gain' });
+  expect(slider).toHaveAttribute('aria-valuetext', '0.0 dB');
+  fireEvent.keyDown(slider, { key: 'ArrowRight' });
+  expect(p.onChange).toHaveBeenCalledWith(p.controls[0]!.id, 0.501);
+});
+
+it('binds NAM size to the selected block and rejects a stale revision', () => {
+  const p = props();
+  render(<FocusCapture {...p} />);
+  expect(screen.getByText('Full')).toHaveAttribute('data-state', 'on');
+  fireEvent.click(screen.getByText('Lite'));
+  expect(p.rig.command).toHaveBeenCalledExactlyOnceWith(
+    {
+      kind: 'authoring',
+      command: {
+        session: 'session-1',
+        expected_revision: 3,
+        node: 'native-1',
+        action: {
+          kind: 'parameter',
+          parameter: 'block:amp:slimSize',
+          value: 0,
+        },
+      },
+    },
+    true,
+    p.vm.state,
+  );
+  p.rig.current.current = {
+    ...p.vm.state,
+    control: { ...p.vm.state.control!, revision: 4 },
+  };
+  fireEvent.click(screen.getByText('Lite'));
+  expect(p.rig.command).toHaveBeenCalledTimes(1);
+});
+
+it('shows intermediate NAM sizes honestly and prevents redundant restarts', () => {
+  const p = props();
+  const { rerender } = render(<FocusCapture {...p} />);
+  expect(
+    screen.getByRole('radiogroup', { name: 'NAM size · Studio amp' }),
+  ).toBeVisible();
+  fireEvent.click(screen.getByText('Full'));
+  expect(p.rig.command).not.toHaveBeenCalled();
+  const setting = p.vm.state.control!.authoring![0]!.status.settings![0]!;
+  setting.value = 0.5;
+  setting.display = 'Half';
+  rerender(<FocusCapture {...p} busy />);
+  expect(screen.getByText('NAM size · Half')).toBeVisible();
+  for (const label of ['Lite', 'Full']) {
+    const segment = screen.getByText(label);
+    expect(segment).toHaveAttribute('data-state', 'off');
+    expect(segment).toBeDisabled();
+    fireEvent.click(segment);
+  }
+  expect(p.rig.command).not.toHaveBeenCalled();
+});
+
+it('keeps unsupported controls and unavailable or unsafe links out of the panel', () => {
+  const p = props();
+  p.vm.state.control!.authoring = [];
+  const { rerender } = render(
+    <FocusCapture
+      {...p}
+      source={{
+        ...tone,
+        page: 'javascript:alert(1)',
+        creator: { ...tone.creator, profile: 'http://invalid.example' },
+      }}
+    />,
+  );
+  expect(screen.getByText('@jane.capture')).toBeVisible();
+  expect(screen.queryByRole('link')).toBeNull();
+  expect(screen.queryByText('Lite')).toBeNull();
+  rerender(
+    <FocusCapture
+      {...p}
+      source={undefined}
+      vm={{ ...p.vm, selectedToneId: null }}
+    />,
+  );
+  expect(screen.queryByText('@jane.capture')).toBeNull();
+  expect(screen.queryByRole('img', { name: 'TONE3000' })).toBeNull();
+  expect(screen.getByRole('slider')).toBeEnabled();
+});

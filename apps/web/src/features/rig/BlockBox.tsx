@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import {
@@ -18,7 +18,10 @@ import {
   type BlockControl,
   BlockFullEditor,
 } from '@oxidal/design-system/widgets/block-editor';
-import { SourceCard } from '@oxidal/design-system/widgets/block-source';
+import {
+  ProviderMark,
+  SourceCard,
+} from '@oxidal/design-system/widgets/block-source';
 import { IrStereo } from '@oxidal/design-system/widgets/ir-facts';
 import {
   BlockPanelControl,
@@ -27,20 +30,22 @@ import {
 } from '@oxidal/design-system/widgets/selected-block-panel';
 import { VisualControl } from '@oxidal/design-system/widgets/visual-control';
 
-import type { RigControl } from '../../api';
 import { controlLabel } from '../../lv2Control';
 import { type IdStep, routeAfter } from '../../rigChain';
 import { usePluginSource } from '../../usePluginSource';
 import { useToneSource } from '../../useToneSource';
 import { BlockEq } from './BlockEq';
 import { BlockPresetSettings } from './BlockPresetSettings';
+import { FocusCapture } from './FocusCapture';
+import { FocusEffect } from './FocusEffect';
 import { LiveLv2Panel } from './LiveLv2Panel';
-import { key, rigBusy, rigLocked } from './mixedRigViewModel';
+import { key, rigBusy } from './mixedRigViewModel';
 import { NativeLoad } from './NativeLoad';
 import { sceneFollowTarget } from './sceneFollow';
 import { SelectedBlockPanel as RoutingPanel } from './SelectedBlockPanel';
 import { SelectedModelControls } from './SelectedModelControls';
-import { useLv2Controls } from './useLv2Controls';
+import { useBlockControls } from './useBlockControls';
+import { selectedEffect } from './useLv2Controls';
 import type { RigViewProps } from './useMixedRigSession';
 
 /** The capture engine's tone controls, as the amp drawing names its points. */
@@ -73,7 +78,12 @@ function whereIn(route: IdStep[], id: string, path?: number): string | null {
  * full control list and the routing buttons open from the same box.
  * @see docs/interface.md
  */
-export function BlockBox({ rig, vm }: RigViewProps) {
+export function BlockBox({
+  rig,
+  vm,
+  focus,
+  fixed = false,
+}: RigViewProps & { focus?: boolean; fixed?: boolean }) {
   const { command, selectLaneTile, setPicker } = rig;
   const {
     eqBlock,
@@ -95,83 +105,19 @@ export function BlockBox({ rig, vm }: RigViewProps) {
   const [routing, setRouting] = useState(false);
   const [minimised, setMinimised] = useState(false);
   const tone = useToneSource(selectedToneId ?? null);
-  const lv2 = useLv2Controls({ rig, vm });
+  const { plugins, shown, writeControl, controlsBusy } = useBlockControls();
+  const lv2 = selectedEffect(plugins, vm);
   // An effect credits its maker, website and pack (Guitarix and its site,
   // the package and version), as a TONE3000 block credits its creator.
   const pluginSource = usePluginSource(
     selected?.kind === 'lv2' ? lv2.plugin : null,
   );
-  // While a value is on its way to the device the controls stay usable: the
-  // slider shows where it was dragged, and the newest value waits and goes
-  // next. Disabling them for each step made the whole box flicker.
-  const [dragged, setDragged] = useState<Record<string, number>>({});
   const followedScene = useRef<string | null | undefined>(state.control?.scene);
-  const waiting = useRef(
-    new Map<
-      string,
-      {
-        target: RigControl['target'];
-        session: string;
-        scene: string | null | undefined;
-        preset: string | undefined;
-        value: number;
-      }
-    >(),
-  );
-  const sendingControl = useRef(false);
-  useEffect(() => {
-    const pending = waiting.current;
-    return () => pending.clear();
-  }, []);
-  const flushControl = useCallback(async () => {
-    if (
-      sendingControl.current ||
-      rig.sending.current ||
-      vm.controlsHeld ||
-      !waiting.current.size
-    )
-      return;
-    sendingControl.current = true;
-    try {
-      for (const [id, next] of waiting.current) {
-        waiting.current.delete(id);
-        const current = rig.current.current;
-        const control = current?.control;
-        if (
-          !control ||
-          control.session !== next.session ||
-          control.scene !== next.scene ||
-          current?.configured?.revision !== next.preset ||
-          !control.controls.some((c) => key(c) === id)
-        )
-          continue;
-        const confirmed = await command({
-          kind: 'control',
-          command: {
-            session: control.session,
-            expected_revision: control.revision,
-            target: next.target,
-            value: next.value,
-          },
-        });
-        if (!confirmed) {
-          waiting.current.clear();
-          break;
-        }
-      }
-    } finally {
-      sendingControl.current = false;
-      setDragged({});
-    }
-  }, [command, rig, vm.controlsHeld]);
-  useEffect(() => {
-    void flushControl();
-  }, [flushControl]);
   useEffect(() => {
     const scene = state.control?.scene;
     const previous = followedScene.current;
     followedScene.current = scene;
-    if (!scene || scene === previous || !selected) return;
+    if (fixed || !scene || scene === previous || !selected) return;
 
     // A scene-based parallel preset owns a different block instance on each
     // path. Keep the editor on the sounding path when the player changes
@@ -183,6 +129,7 @@ export function BlockBox({ rig, vm }: RigViewProps) {
     );
     if (next && next !== vm.selectedLaneTile) selectLaneTile(next);
   }, [
+    fixed,
     selectLaneTile,
     selected,
     state.control?.scene,
@@ -192,8 +139,6 @@ export function BlockBox({ rig, vm }: RigViewProps) {
   ]);
   if (!running || !selected || !selectedView) return null;
   const busy = rigBusy(vm, rig);
-  /** Held for anything but a value in flight. */
-  const controlsBusy = vm.controlsHeld || rigLocked(rig) || !!rig.switching;
   const bypass = selectedView.branch ? undefined : selectedView.bypass;
   const on = selectedView.branch
     ? selectedView.branch.enabled
@@ -228,14 +173,6 @@ export function BlockBox({ rig, vm }: RigViewProps) {
       : key(c);
   const ordinary = visibleControls.filter((c) => !c.toggle);
   const plain = ordinary.slice(0, 4);
-  /** The value a control shows: where it was dragged, until the device has it. */
-  const scope = JSON.stringify([
-    state.control?.session,
-    state.configured?.revision,
-    state.control?.scene,
-  ]);
-  const shown = (c: { target: unknown; value: number }) =>
-    dragged[scope + JSON.stringify(c.target)] ?? c.value;
   const asTile = (c: (typeof vm.controls)[number]): BlockControl => ({
     id: idOf(c),
     label: controlLabel(c.label),
@@ -245,6 +182,13 @@ export function BlockBox({ rig, vm }: RigViewProps) {
     step: c.integer ? 1 : (c.maximum - c.minimum) / 1000,
     main: true,
   });
+  // A worker can report a unit before the plugin catalog arrives.
+  const unitFor = (id: string, unit?: string) => {
+    if (!focus || unit) return unit;
+    const c = lv2.live.get(id);
+    const parts = c?.display.match(/^([-+]?\d+(?:\.\d+)?)\s*([^\d\s]+)$/);
+    return parts && Number(parts[1]) === c?.value ? parts[2] : undefined;
+  };
   const tiles: BlockControl[] = effect
     ? lv2.main.map((c) => {
         const live = lv2.live.get(c.symbol);
@@ -255,7 +199,7 @@ export function BlockBox({ rig, vm }: RigViewProps) {
           min: c.min,
           max: c.max,
           step: c.integer ? 1 : (c.max - c.min) / 1000,
-          unit: c.unit,
+          unit: unitFor(c.symbol, c.unit),
           main: true,
         };
       })
@@ -274,7 +218,7 @@ export function BlockBox({ rig, vm }: RigViewProps) {
               min: control.min,
               max: control.max,
               step: control.integer ? 1 : (control.max - control.min) / 1000,
-              unit: control.unit,
+              unit: unitFor(control.symbol, control.unit),
             };
           })
       : tiles
@@ -286,18 +230,6 @@ export function BlockBox({ rig, vm }: RigViewProps) {
       ? lv2.live.get(id)
       : (visibleControls.find((c) => idOf(c) === id || key(c) === id) ??
         vm.controls.find((c) => idOf(c) === id || key(c) === id));
-  const writeControl = (target: RigControl | undefined, value: number) => {
-    if (!target || !state.control || controlsBusy) return;
-    setDragged((d) => ({ ...d, [scope + key(target)]: value }));
-    waiting.current.set(key(target), {
-      target: target.target,
-      value,
-      session: state.control.session,
-      scene: state.control.scene,
-      preset: state.configured?.revision,
-    });
-    void flushControl();
-  };
   const setValue = (id: string, value: number) =>
     writeControl(targetOf(id), value);
   const toggle = (next: boolean) => {
@@ -385,6 +317,18 @@ export function BlockBox({ rig, vm }: RigViewProps) {
 
   // Every control of the block: in the card on a laptop, in a sheet on a
   // narrower screen.
+  const captureEditor = focus && selected.kind === 'tone3000' && eqBlock;
+  const compact =
+    !!captureEditor ||
+    (focus && effect && lv2.main.every((c) => c.kind === 'range'));
+  const power = (bypass || selectedView.branch) && (
+    <Switch
+      aria-label={label + ' on'}
+      checked={on}
+      disabled={busy}
+      onCheckedChange={toggle}
+    />
+  );
   const everything = (
     <>
       {/* LV2 has one authoritative editor. The old generic editor repeated
@@ -396,7 +340,7 @@ export function BlockBox({ rig, vm }: RigViewProps) {
           vm={vm}
           onRange={writeControl}
           shown={shown}
-          hideVisual={allControls.inPlace}
+          hideVisual={allControls.inPlace && !compact}
         />
       ) : (
         <>
@@ -437,109 +381,155 @@ export function BlockBox({ rig, vm }: RigViewProps) {
   );
   return (
     <>
-      <BlockPanel
-        className="rounded-xl border border-border bg-card [.rig-sheet_&]:rounded-none [.rig-sheet_&]:border-0 [.rig-sheet_&]:bg-transparent"
-        title={label}
-        caption={caption}
-        position={where}
-        source={source}
-        glyph={glyphFor(selectedView.block.kind, label)}
-        on={on}
-        onPrevious={at > 0 ? () => go(at - 1) : undefined}
-        onNext={
-          at >= 0 && at < blocks.length - 1 ? () => go(at + 1) : undefined
-        }
-        onMinimise={() => setMinimised(true)}
-        minimised={minimised}
-        onExpand={() => setMinimised(false)}
-        preview={tiles
-          .map(
-            (c) =>
-              // Device values arrive as 32-bit floats (0.3440000116825104):
-              // show at most two decimals, as the tiles do.
-              `${c.label} ${typeof c.value === 'number' ? Number(c.value.toFixed(2)) : c.value}${c.unit ? ` ${c.unit}` : ''}`,
-          )
-          .join(' · ')}
-        renderSwitch={(id) => (
-          <Switch
-            id={id}
-            aria-label={`${label} on`}
-            checked={on}
-            disabled={busy || !(bypass || selectedView.branch)}
-            onCheckedChange={toggle}
-          />
-        )}
-        onChange={change}
-        changeDisabled={busy}
-        onAllControls={() =>
-          allControls.inPlace ? allControls.toggle() : setAll(true)
-        }
-        allControls={allControls.open ? everything : undefined}
-        controlCount={visibleControls.length}
-        actions={
-          <Button
-            size="sm"
-            variant="outline"
-            aria-label="Routing…"
-            title="Routing: split, add a path, move or remove"
-            onClick={() => setRouting(true)}
-          >
-            ⋯
-          </Button>
-        }
-        visualEditor={
-          hasEq ? (
-            <div className="grid min-w-0 gap-2">
-              <BlockEq rig={rig} vm={vm} />
-              {irStereo}
-            </div>
-          ) : undefined
-        }
-        visual={
-          !hasEq && (tiles.length || irStereo) ? (
-            <div className="flex h-full min-h-0 flex-col gap-2">
-              {tiles.length > 0 && (
-                <VisualControl
-                  kind={kind}
-                  role={lv2.layout?.role}
-                  controls={drawn}
-                  onControl={setValue}
-                  disabled={controlsBusy}
-                  className={cn(
-                    blockPanelVisualClass,
-                    'min-h-0 flex-1',
-                    !on && 'text-muted-foreground',
-                  )}
-                />
+      {captureEditor ? (
+        <FocusCapture
+          key={JSON.stringify([selected.id, captureEditor.block_id])}
+          rig={rig}
+          vm={vm}
+          label={label}
+          source={tone.source}
+          controls={fullControls}
+          disabled={controlsBusy}
+          busy={busy}
+          onChange={setValue}
+          onAll={() => setAll(true)}
+          onRouting={() => setRouting(true)}
+          onReplace={change}
+          power={power}
+          visual={<BlockEq rig={rig} vm={vm} />}
+          irStereo={irStereo}
+        />
+      ) : compact ? (
+        <FocusEffect
+          key={selected.id}
+          label={label}
+          controls={tiles}
+          disabled={controlsBusy}
+          onChange={setValue}
+          onAll={() => setAll(true)}
+          onRouting={() => setRouting(true)}
+          credit={source && <ProviderMark source={source} />}
+          power={power}
+          visual={
+            <VisualControl
+              kind={kind}
+              role={lv2.layout?.role}
+              controls={drawn}
+              onControl={setValue}
+              disabled={controlsBusy}
+              className={cn(
+                blockPanelVisualClass,
+                'h-full',
+                !on && 'text-muted-foreground',
               )}
-              {irStereo}
-            </div>
-          ) : undefined
-        }
-        controls={tiles.map((c) => (
-          <BlockPanelControl
-            key={c.id}
-            caption={c.label}
-            field={{
-              label: `${label} ${c.label}`,
-              value: c.value,
-              min: c.min,
-              max: c.max,
-              step: c.step ?? 0.5,
-              fine: (c.step ?? 0.5) / 5,
-              unit: c.unit,
-              digits: c.step && c.step >= 1 ? 0 : 1,
-              disabled: controlsBusy,
-              onChange: (value) => setValue(c.id, value),
-            }}
-          />
-        ))}
-      />
+            />
+          }
+        />
+      ) : (
+        <BlockPanel
+          className="rounded-xl border border-border bg-card [.rig-sheet_&]:rounded-none [.rig-sheet_&]:border-0 [.rig-sheet_&]:bg-transparent"
+          title={label}
+          caption={caption}
+          position={where}
+          source={source}
+          glyph={glyphFor(selectedView.block.kind, label)}
+          on={on}
+          onPrevious={at > 0 ? () => go(at - 1) : undefined}
+          onNext={
+            at >= 0 && at < blocks.length - 1 ? () => go(at + 1) : undefined
+          }
+          onMinimise={() => setMinimised(true)}
+          minimised={minimised}
+          onExpand={() => setMinimised(false)}
+          preview={tiles
+            .map(
+              (c) =>
+                // Device values arrive as 32-bit floats (0.3440000116825104):
+                // show at most two decimals, as the tiles do.
+                `${c.label} ${typeof c.value === 'number' ? Number(c.value.toFixed(2)) : c.value}${c.unit ? ` ${c.unit}` : ''}`,
+            )
+            .join(' · ')}
+          renderSwitch={(id) => (
+            <Switch
+              id={id}
+              aria-label={`${label} on`}
+              checked={on}
+              disabled={busy || !(bypass || selectedView.branch)}
+              onCheckedChange={toggle}
+            />
+          )}
+          onChange={change}
+          changeDisabled={busy}
+          onAllControls={() =>
+            allControls.inPlace ? allControls.toggle() : setAll(true)
+          }
+          allControls={allControls.open ? everything : undefined}
+          controlCount={visibleControls.length}
+          actions={
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label="Routing…"
+              title="Routing: split, add a path, move or remove"
+              onClick={() => setRouting(true)}
+            >
+              ⋯
+            </Button>
+          }
+          visualEditor={
+            hasEq ? (
+              <div className="grid min-w-0 gap-2">
+                <BlockEq rig={rig} vm={vm} />
+                {irStereo}
+              </div>
+            ) : undefined
+          }
+          visual={
+            !hasEq && (tiles.length || irStereo) ? (
+              <div className="flex h-full min-h-0 flex-col gap-2">
+                {tiles.length > 0 && (
+                  <VisualControl
+                    kind={kind}
+                    role={lv2.layout?.role}
+                    controls={drawn}
+                    onControl={setValue}
+                    disabled={controlsBusy}
+                    className={cn(
+                      blockPanelVisualClass,
+                      'min-h-0 flex-1',
+                      !on && 'text-muted-foreground',
+                    )}
+                  />
+                )}
+                {irStereo}
+              </div>
+            ) : undefined
+          }
+          controls={tiles.map((c) => (
+            <BlockPanelControl
+              key={c.id}
+              caption={c.label}
+              field={{
+                label: `${label} ${c.label}`,
+                value: c.value,
+                min: c.min,
+                max: c.max,
+                step: c.step ?? 0.5,
+                fine: (c.step ?? 0.5) / 5,
+                unit: c.unit,
+                digits: c.step && c.step >= 1 ? 0 : 1,
+                disabled: controlsBusy,
+                onChange: (value) => setValue(c.id, value),
+              }}
+            />
+          ))}
+        />
+      )}
       <DockableSheet
         id="all-controls"
         title={label}
         description={`${caption} · every control`}
-        open={all && !allControls.inPlace}
+        open={all && (compact || !allControls.inPlace)}
         onOpenChange={setAll}
         footer={
           <Button variant="outline" onClick={() => setAll(false)}>
