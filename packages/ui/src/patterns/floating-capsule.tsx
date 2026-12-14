@@ -15,7 +15,6 @@ import {
 
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -37,6 +36,7 @@ import {
   useCapsuleSqueeze,
 } from '../lib/use-capsule-squeeze';
 import { useMedia } from '../lib/use-media';
+import { MenuGroups } from './menu-groups';
 import { MuteToggle, type RigDestination } from './rig-top-bar';
 
 /**
@@ -523,32 +523,7 @@ export function FloatingCapsule({
                   <DropdownMenuSeparator />
                 </div>
               )}
-              {menu.map((group, g) => (
-                <DropdownMenuGroup key={g}>
-                  {g > 0 && <DropdownMenuSeparator />}
-                  {group.map((item) =>
-                    item.checked === undefined ? (
-                      <DropdownMenuItem
-                        key={item.id}
-                        destructive={item.destructive}
-                        disabled={item.disabled}
-                        onSelect={item.onSelect}
-                      >
-                        {item.icon} {item.label}
-                      </DropdownMenuItem>
-                    ) : (
-                      <DropdownMenuCheckboxItem
-                        key={item.id}
-                        checked={item.checked}
-                        disabled={item.disabled}
-                        onSelect={item.onSelect}
-                      >
-                        {item.icon} {item.label}
-                      </DropdownMenuCheckboxItem>
-                    ),
-                  )}
-                </DropdownMenuGroup>
-              ))}
+              <MenuGroups groups={menu} />
             </DropdownMenuContent>
           </DropdownMenu>
           {rule}

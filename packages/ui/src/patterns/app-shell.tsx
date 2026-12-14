@@ -26,6 +26,7 @@ import {
   ToolLauncherContext,
 } from './dock-context';
 import { type CapsuleMenuItem, FloatingCapsule } from './floating-capsule';
+import { FocusNavigation } from './focus-navigation';
 
 export type Destination = 'rig' | 'guitars' | 'library' | 'levels' | 'settings';
 
@@ -139,7 +140,7 @@ export function AppShell({
    * `display` replaces the masthead and the resource strip with the display
    * bar on tablet width and wider; narrower screens keep the classic masthead.
    */
-  bar?: 'classic' | 'display' | 'capsule';
+  bar?: 'classic' | 'display' | 'capsule' | 'focus';
   /**
    * `capsule` replaces the masthead and the resource strip with the
    * wordmark and the floating capsule on every width; a phone keeps its
@@ -163,7 +164,8 @@ export function AppShell({
     null,
   );
   const wide = useWide();
-  const floating = bar === 'capsule' && !!capsule;
+  const focus = bar === 'focus' && !!capsule;
+  const floating = focus || (bar === 'capsule' && !!capsule);
   const display = bar === 'display' && wide;
   const rigInCapsule = floating && !!capsule?.rig;
   const barSlots = React.useMemo(
@@ -207,6 +209,24 @@ export function AppShell({
     observer.observe(container);
     return () => observer.disconnect();
   }, []);
+  const health = (
+    <aside
+      aria-label="DSP and system resources"
+      data-connected={resourceConnected}
+    >
+      {resourceLabel && (
+        <span className="sr-only" data-testid="resource-state">
+          {resourceLabel}
+        </span>
+      )}
+      <HealthStatus
+        readings={readings}
+        state={resourceState}
+        onDetails={() => onNavigate('levels')}
+        className="h-control-xs border-transparent bg-transparent px-2 [@media(pointer:coarse)]:min-h-touch"
+      />
+    </aside>
+  );
   return (
     <div
       ref={frame}
@@ -217,7 +237,22 @@ export function AppShell({
         className,
       )}
     >
-      {floating && capsule ? (
+      {focus ? (
+        <FocusNavigation
+          identity={setIdentity}
+          actions={setActions}
+          extras={setExtras}
+          health={health}
+          onNavigate={onNavigate}
+          onSearch={() => onSearch?.()}
+          presetName={capsule.presetName}
+          wordmark={capsule.wordmark}
+          muted={capsule.muted}
+          onMute={capsule.onMute}
+          muteDisabled={capsule.muteDisabled}
+          menu={[...toolMenu, ...capsule.menu]}
+        />
+      ) : floating && capsule ? (
         <div
           data-slot="capsule-header"
           className="pointer-events-none sticky top-0 z-strip h-16 pt-[var(--safe-top)]"
@@ -236,24 +271,7 @@ export function AppShell({
             onMute={capsule.onMute}
             muteDisabled={capsule.muteDisabled}
             onSearch={() => onSearch?.()}
-            statusDetails={
-              <aside
-                aria-label="DSP and system resources"
-                data-connected={resourceConnected}
-              >
-                {resourceLabel && (
-                  <span className="sr-only" data-testid="resource-state">
-                    {resourceLabel}
-                  </span>
-                )}
-                <HealthStatus
-                  readings={readings}
-                  state={resourceState}
-                  onDetails={() => onNavigate('levels')}
-                  className="h-control-xs border-transparent bg-transparent px-2 [@media(pointer:coarse)]:min-h-touch"
-                />
-              </aside>
-            }
+            statusDetails={health}
             menu={[...toolMenu, ...capsule.menu]}
             menuNote={capsule.menuNote}
             playing={capsule.playing}
@@ -433,25 +451,27 @@ export function AppShell({
         className="fixed inset-x-0 bottom-0 z-strip bg-raised pb-[var(--safe-bottom)]"
       >
         {bottomBar}
-        <nav
-          aria-label="Instrument navigation"
-          className="grid grid-cols-5 border-t border-border bg-raised md:hidden"
-        >
-          {DESTINATIONS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-current={destination === item.id ? 'page' : undefined}
-              onClick={() => onNavigate(item.id)}
-              className="grid min-h-touch justify-items-center gap-0.5 py-1.5 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:text-foreground [&_svg]:size-5"
-            >
-              {item.icon}
-              <span className="small-caps text-xs font-medium">
-                {item.label}
-              </span>
-            </button>
-          ))}
-        </nav>
+        {!focus && (
+          <nav
+            aria-label="Instrument navigation"
+            className="grid grid-cols-5 border-t border-border bg-raised md:hidden"
+          >
+            {DESTINATIONS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={destination === item.id ? 'page' : undefined}
+                onClick={() => onNavigate(item.id)}
+                className="grid min-h-touch justify-items-center gap-0.5 py-1.5 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:text-foreground [&_svg]:size-5"
+              >
+                {item.icon}
+                <span className="small-caps text-xs font-medium">
+                  {item.label}
+                </span>
+              </button>
+            ))}
+          </nav>
+        )}
       </div>
     </div>
   );

@@ -1,0 +1,163 @@
+import {
+  ChartLine,
+  DotsThree,
+  Gear,
+  Guitar,
+  MagnifyingGlass,
+} from '@phosphor-icons/react';
+import { type ReactNode, type Ref, useId } from 'react';
+
+import { Button } from '../components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu';
+import { cn } from '../lib/cn';
+import { useMedia } from '../lib/use-media';
+import type { CapsuleShell, Destination } from './app-shell';
+import { MenuGroups } from './menu-groups';
+import { MuteToggle } from './rig-top-bar';
+
+type Props = Pick<
+  CapsuleShell,
+  'muted' | 'onMute' | 'muteDisabled' | 'menu' | 'presetName' | 'wordmark'
+> & {
+  identity: Ref<HTMLSpanElement>;
+  actions: Ref<HTMLSpanElement>;
+  extras: Ref<HTMLSpanElement>;
+  health: ReactNode;
+  onNavigate: (destination: Destination) => void;
+  onSearch: () => void;
+};
+
+// Keep the picker and performance actions anchored to opposite edges. The
+// space between them belongs to the signal path, even when the menu is open.
+export function FocusNavigation({
+  identity,
+  actions,
+  extras,
+  health,
+  onNavigate,
+  onSearch,
+  muted,
+  onMute,
+  muteDisabled,
+  menu,
+  presetName,
+  wordmark,
+}: Props) {
+  const compact = useMedia('(max-width: 47.99rem)');
+  const tray = useId();
+  return (
+    <header
+      data-slot="focus-navigation"
+      className="pointer-events-none sticky top-0 z-strip flex h-16 min-w-0 items-center justify-between gap-1 px-2 pt-[var(--safe-top)] md:px-page"
+    >
+      <div className="pointer-events-auto flex min-w-0 items-center gap-0.5">
+        <Button
+          size="sm"
+          className="h-11 shrink-0 px-1 md:mr-2 md:px-2"
+          variant="ghost"
+          title="Oxidal · Library"
+          aria-label="Library"
+          onClick={() => onNavigate('library')}
+        >
+          <img
+            src={wordmark || '/brand/wordmark.svg'}
+            alt="Oxidal"
+            className={cn(
+              'h-auto w-[clamp(64px,18vw,84px)] md:w-24',
+              !wordmark && '[[data-display=stage]_&]:invert',
+            )}
+          />
+        </Button>
+        <span
+          ref={identity}
+          className={cn(
+            'peer flex min-w-0 items-center [&_[aria-haspopup]]:font-sans [&_[data-preset-prefix]]:sr-only',
+            'md:[&_[aria-haspopup]]:text-2xl md:[&_[aria-haspopup]]:tracking-tight',
+            'max-md:[&_[aria-haspopup]]:min-h-11 max-md:[&_[data-no-neighbour]]:hidden max-[480px]:[&_[data-preset-step]]:hidden',
+            'max-[380px]:[&_[aria-haspopup]]:gap-0.5 max-[380px]:[&_[aria-haspopup]]:px-0 max-[380px]:[&_[aria-haspopup]_svg]:size-3',
+            'max-[380px]:[&_.truncate]:line-clamp-2 max-[380px]:[&_.truncate]:text-sm max-[380px]:[&_.truncate]:leading-tight max-[380px]:[&_.truncate]:wrap-anywhere max-[380px]:[&_.truncate]:text-clip max-[380px]:[&_.truncate]:whitespace-normal',
+          )}
+        />
+        <strong className="hidden truncate text-lg peer-empty:inline">
+          {presetName}
+        </strong>
+        {compact && (
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label="Preset actions"
+            title="Preset actions and device health"
+            popoverTarget={tray}
+          >
+            <DotsThree />
+          </Button>
+        )}
+        <div
+          id={tray}
+          popover={compact ? 'auto' : undefined}
+          className="m-0 items-center gap-1 text-foreground open:flex max-md:fixed max-md:inset-auto max-md:top-16 max-md:left-2 max-md:max-w-[calc(100vw-1rem)] max-md:flex-wrap max-md:rounded-xl max-md:border max-md:border-border max-md:bg-card max-md:p-1 max-md:shadow-raised md:flex"
+        >
+          <span ref={extras} className="flex shrink-0 items-center" />
+          {compact && health}
+        </div>
+      </div>
+      <div className="pointer-events-auto flex shrink-0 items-center gap-0.5 md:gap-1 max-md:[&_button]:min-h-11 max-md:[&_button]:min-w-11">
+        <span ref={actions} className="flex items-center" />
+        {!compact && (
+          <div className="[&_[data-slot=health-status]]:h-11 [&_[data-slot=health-status]]:min-w-11 [&_[data-slot=health-status]]:justify-center max-lg:[&_[data-slot=health-word]]:sr-only [&_[data-tone=good]_[data-slot=health-word]]:sr-only">
+            {health}
+          </div>
+        )}
+        <MuteToggle
+          size="sm"
+          compact
+          muted={muted}
+          onMute={onMute}
+          disabled={muteDisabled}
+        />
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              size="icon"
+              variant="ghost"
+              title="Settings and tools"
+              aria-label="Menu"
+            >
+              <Gear />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            className="max-h-[min(90dvh,var(--radix-dropdown-menu-content-available-height))] w-60 overflow-y-auto overscroll-contain rounded-xl [&_[role^=menuitem]]:min-h-11 [@media(pointer:fine)]:[&_[role^=menuitem]]:min-h-9"
+          >
+            <DropdownMenuItem onSelect={onSearch}>
+              <MagnifyingGlass />
+              Search
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => onNavigate('settings')}>
+              <Gear />
+              Settings
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onNavigate('guitars')}>
+              <Guitar />
+              Guitars
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onNavigate('levels')}>
+              <ChartLine />
+              Levels
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <MenuGroups groups={menu} trailingCheck />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </header>
+  );
+}

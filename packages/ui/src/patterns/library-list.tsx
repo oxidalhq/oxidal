@@ -28,7 +28,7 @@ import { Caption } from '../components/ui/text';
 import { Toggle } from '../components/ui/toggle';
 import { glyphForBlock } from '../lib/block-glyphs';
 import { cn } from '../lib/cn';
-import { useMedia } from '../lib/use-media';
+import { useWideWorkspace } from '../lib/use-media';
 import { ArtworkMosaic, PictureOr } from '../widgets/artwork-mosaic';
 import { BlockGlyph } from '../widgets/block-glyph';
 import {
@@ -143,7 +143,10 @@ function ActionButton({
 function MiniChain({ chain }: { chain: NonNullable<LibraryItem['chain']> }) {
   const shown = chain.slice(0, 6);
   return (
-    <span aria-hidden="true" className="inline-flex items-center">
+    <span
+      aria-hidden="true"
+      className="inline-flex max-w-full flex-wrap items-center gap-y-1"
+    >
       {shown.map((b, i) => (
         <span key={`${b.label}-${i}`} className="inline-flex items-center">
           {i > 0 && <span className="h-px w-2 bg-wire" />}
@@ -207,7 +210,7 @@ export function LibraryRow({
       data-slot="library-row"
       data-active={active || undefined}
       className={cn(
-        'relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 hover:border-foreground/40',
+        'relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 hover:border-foreground/40 @max-[26rem]/rows:grid-cols-[auto_minmax(0,1fr)] @max-[26rem]/rows:gap-y-1',
         active && 'border-foreground shadow-raised',
       )}
     >
@@ -245,7 +248,7 @@ export function LibraryRow({
           </span>
         )}
       </button>
-      <span className="relative z-10 flex flex-wrap items-center justify-end gap-1">
+      <span className="relative z-10 flex flex-wrap items-center justify-end gap-1 @max-[26rem]/rows:col-span-full">
         {actions}
       </span>
     </li>
@@ -451,7 +454,7 @@ export function LibraryList({
   className?: string;
 }) {
   const searchInput = React.useRef<HTMLInputElement>(null);
-  const wide = useMedia('(min-width: 72rem)');
+  const wide = useWideWorkspace('(min-width: 72rem)');
   const [sheet, setSheet] = React.useState(false);
   const [sort, setSort] = React.useState<SortId>(sortOptions?.[0] ?? 'library');
   const [favouritesOnly, setFavouritesOnly] = React.useState(false);
@@ -490,7 +493,10 @@ export function LibraryList({
   return (
     <div
       data-slot="library-list"
-      className={cn('grid content-start gap-3', className)}
+      className={cn(
+        'grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3',
+        className,
+      )}
     >
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex min-h-touch min-w-48 flex-1 items-center gap-2 rounded-lg border border-input bg-background px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
@@ -618,7 +624,7 @@ export function LibraryList({
       </Caption>
       <div
         className={cn(
-          'grid gap-4',
+          'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4',
           beside &&
             wide &&
             'grid-cols-[minmax(0,1fr)_minmax(0,24rem)] items-start',
@@ -699,7 +705,10 @@ export function LibraryList({
             ))}
           </ul>
         ) : (
-          <ul aria-label={noun[1]} className="m-0 grid list-none gap-2 p-0">
+          <ul
+            aria-label={noun[1]}
+            className="@container/rows m-0 grid min-w-0 list-none grid-cols-[minmax(0,1fr)] gap-2 p-0"
+          >
             {shown.map((item) => {
               const favourite = onFavourite && (
                 <Button

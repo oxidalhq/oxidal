@@ -97,6 +97,8 @@ export function PresetSteps({
         variant={size === 'xs' ? 'ghost' : 'outline'}
         aria-label={name ? label + ': ' + name : label}
         title={name ? label + ': ' + name : label}
+        data-preset-step=""
+        data-no-neighbour={!name || undefined}
         disabled={disabled || !name}
         onClick={() => onStep(direction)}
       >
