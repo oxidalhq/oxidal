@@ -262,6 +262,8 @@ export function RigTile({
         kind: block.kind === 'other' ? 'lv2' : block.kind,
         on: block.on,
         icon: block.face,
+        cover: block.cover,
+        unsaved: block.unsaved,
       }}
       selected={selected}
       tint={block.tint}

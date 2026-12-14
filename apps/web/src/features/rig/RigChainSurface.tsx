@@ -4,8 +4,10 @@ import { Caption } from '@oxidal/design-system/components/text';
 import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
 import { sceneColour } from '@oxidal/design-system/lib/scene-colours';
 import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
+import { CaptureCover } from '@oxidal/design-system/widgets/capture-cover';
 import { PanZoom } from '@oxidal/design-system/widgets/pan-zoom';
 
+import { toneImage } from '../../api';
 import { RouteMap } from '../../components/RouteMap';
 import {
   type MoveKey,
@@ -18,6 +20,7 @@ import { pathMix, type RouteAt } from '../../rigRoute';
 import { useChainView } from './chainView';
 import { laneBlockId, rigLocked } from './mixedRigViewModel';
 import { RigChainSurfaceChooser } from './RigChainSurfaceChooser';
+import type { FocusView } from './useFocusView';
 import { effectControls, shortValue, useLv2Catalog } from './useLv2Controls';
 import type { RigViewProps } from './useMixedRigSession';
 
@@ -47,13 +50,17 @@ const LEFT = '~L';
 const RIGHT = '~R';
 
 export function RigChainSurface({
+  changedBlocks,
   rig,
   vm,
+  focus,
   view: viewIn,
   onView,
   control,
   insetSide,
 }: RigViewProps & {
+  changedBlocks?: Set<string>;
+  focus?: FocusView;
   view?: 'map' | 'tree';
   onView?: (view: 'map' | 'tree') => void;
   /** The chain bar's control for the map. */
@@ -66,7 +73,6 @@ export function RigChainSurface({
     selectLaneTile,
     setCanvasChoice,
     setLaneSlot,
-    setRoutingSplit,
     shift,
     shiftPath,
   } = rig;
@@ -79,7 +85,6 @@ export function RigChainSurface({
     laneTarget,
     nativeTiles,
     nodes,
-    routeSplits,
     running,
     sceneCanvas,
     selected,
@@ -92,7 +97,7 @@ export function RigChainSurface({
   const vertical = useVerticalRig();
   const view = viewIn ?? ownView;
   const setView = onView ?? setOwnView;
-  const locked = rigLocked(rig);
+  const locked = rigLocked(rig) || !!focus?.pending;
   if (!canvasRoute) return <RigChainSurfaceChooser rig={rig} vm={vm} />;
   const editing = editable && !!fullRoute;
   /** Blocks go anywhere but ahead of a scene's tone. */
@@ -172,12 +177,16 @@ export function RigChainSurface({
         }
         // The tree keeps clear of the edge lanes, as the map does.
         style={
-          control && !drawn && insetSide
-            ? { paddingLeft: insetSide, paddingRight: insetSide }
-            : undefined
+          control && !drawn && focus
+            ? { paddingBlock: '6rem' }
+            : control && !drawn && insetSide
+              ? { paddingLeft: insetSide, paddingRight: insetSide }
+              : undefined
         }
       >
         <ChainDrawing
+          key={focus?.scope}
+          focus={focus}
           map={map}
           control={control}
           insetSide={insetSide}
@@ -244,26 +253,42 @@ export function RigChainSurface({
                   vm.state.control?.controls ?? [],
                 )
               : undefined;
-            const values = fx?.main.slice(0, 2).map(shortValue).join(' · ');
-            return tiles.map((b) => ({
-              ...b,
-              ...(card
-                ? {
-                    caption: b.caption ?? fx?.category ?? KIND_LABEL[b.kind],
-                    preview: values || undefined,
-                  }
-                : {}),
-              tint:
-                sceneIndex >= 0 && b.on && audible.has(b.id)
-                  ? sceneColour(sceneIndex)
-                  : undefined,
-            }));
+            const values = fx?.main
+              .slice(0, 2)
+              .map((c) =>
+                focus && !c.unit && c.display ? c.display : shortValue(c),
+              )
+              .join(' · ');
+            return tiles.map((b) => {
+              const tone = card ? focus?.toneFor(b.id) : undefined;
+              return {
+                ...b,
+                unsaved:
+                  changedBlocks?.has(b.id) ||
+                  (inner.length === 1 &&
+                    changedBlocks?.has(laneBlockId(id, ''))),
+                cover:
+                  tone != null ? (
+                    <CaptureCover src={toneImage(tone)} />
+                  ) : undefined,
+                ...(card
+                  ? {
+                      caption: b.caption ?? fx?.category ?? KIND_LABEL[b.kind],
+                      preview: values || undefined,
+                    }
+                  : {}),
+                tint:
+                  sceneIndex >= 0 && b.on && audible.has(b.id)
+                    ? sceneColour(sceneIndex)
+                    : undefined,
+              };
+            });
           }}
           selected={
             selectedLaneTile ??
             (selected ? laneBlockId(selected.id, '') : undefined)
           }
-          onSelect={selectLaneTile}
+          onSelect={focus?.select ?? selectLaneTile}
           onSlot={(tile) => {
             const at = laneTarget(tile);
             if (at?.block) setLaneSlot({ node: at.node, target: at.block });
@@ -307,6 +332,65 @@ export function RigChainSurface({
           </Caption>
         )}
       </div>
+      {!focus && <SplitControls rig={rig} vm={vm} />}
+      <RigChainSurfaceChooser rig={rig} vm={vm} />
+    </>
+  );
+}
+
+/**
+ * The map, or the tree (also E-paper's list), from the same props. With the
+ * chain bar's control the tree pans, zooms and centres as the map does; a
+ * phone's tree stays in the page's own scrolling.
+ */
+export function ChainDrawing({
+  focus,
+  map,
+  control,
+  insetSide,
+  flowing,
+  ...props
+}: RouteTreeProps & {
+  focus?: FocusView;
+  map: boolean;
+  control?: ChainCanvasControl;
+  insetSide?: number;
+  /** Audio is running: the map's lines show the sound flowing. */
+  flowing?: boolean;
+}) {
+  const vertical = useVerticalRig();
+  if (map)
+    return (
+      <RouteMap
+        focus={focus}
+        {...props}
+        control={control}
+        insetSide={insetSide}
+        flowing={flowing}
+      />
+    );
+  if (!control || props.list)
+    return <RouteTree {...props} onEndpoint={focus?.show} flowing={flowing} />;
+  return (
+    <PanZoom
+      control={control}
+      selected={props.selected}
+      insetSide={insetSide}
+      still={vertical}
+      className={vertical ? 'px-page pt-2 pb-3' : undefined}
+    >
+      <div className="p-4">
+        <RouteTree {...props} onEndpoint={focus?.show} flowing={flowing} />
+      </div>
+    </PanZoom>
+  );
+}
+
+export function SplitControls({ rig, vm }: RigViewProps) {
+  const { setRoutingSplit } = rig;
+  const { running, routeSplits } = vm;
+  return (
+    <>
       {running && routeSplits.length > 0 && (
         <ActionRow role="group" aria-label="Splits">
           {routeSplits.map((split, index) => (
@@ -335,51 +419,6 @@ export function RigChainSurface({
           ))}
         </ActionRow>
       )}
-      <RigChainSurfaceChooser rig={rig} vm={vm} />
     </>
-  );
-}
-
-/**
- * The map, or the tree (also E-paper's list), from the same props. With the
- * chain bar's control the tree pans, zooms and centres as the map does; a
- * phone's tree stays in the page's own scrolling.
- */
-export function ChainDrawing({
-  map,
-  control,
-  insetSide,
-  flowing,
-  ...props
-}: RouteTreeProps & {
-  map: boolean;
-  control?: ChainCanvasControl;
-  insetSide?: number;
-  /** Audio is running: the map's lines show the sound flowing. */
-  flowing?: boolean;
-}) {
-  const vertical = useVerticalRig();
-  if (map)
-    return (
-      <RouteMap
-        {...props}
-        control={control}
-        insetSide={insetSide}
-        flowing={flowing}
-      />
-    );
-  if (!control || props.list) return <RouteTree {...props} flowing={flowing} />;
-  return (
-    <PanZoom
-      control={control}
-      selected={props.selected}
-      insetSide={insetSide}
-      still={vertical}
-      className={vertical ? 'px-page pt-2 pb-3' : undefined}
-    >
-      <div className="p-4">
-        <RouteTree {...props} flowing={flowing} />
-      </div>
-    </PanZoom>
   );
 }

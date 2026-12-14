@@ -88,6 +88,7 @@ export type SceneLanes = {
 export type RouteTreeProps = Props;
 
 type Props = {
+  onEndpoint?: (side: 'input' | 'output') => void;
   route: IdStep[];
   /** Audio is running: the lines between blocks show the sound flowing. */
   flowing?: boolean;
@@ -194,10 +195,7 @@ export function RouteTree(props: Props) {
         tabIndex={vertical ? undefined : 0}
       >
         <div className="flex w-max shrink-0 items-center group-data-[orientation=vertical]/route:w-full group-data-[orientation=vertical]/route:min-w-0 group-data-[orientation=vertical]/route:flex-col group-data-[orientation=vertical]/route:items-stretch">
-          <ChainPort
-            className="group-data-[orientation=vertical]/route:ml-3 group-data-[orientation=vertical]/route:self-start"
-            label="IN"
-          />
+          <TreeEndpoint side="input" onSelect={props.onEndpoint} />
           <RowSteps
             {...props}
             drag={drag}
@@ -206,13 +204,35 @@ export function RouteTree(props: Props) {
             silentExpanded={expanded ?? !vertical}
             onToggleSilent={() => setExpanded(!(expanded ?? !vertical))}
           />
-          <ChainPort
-            className="group-data-[orientation=vertical]/route:ml-3 group-data-[orientation=vertical]/route:self-start"
-            label="OUT"
-          />
+          <TreeEndpoint side="output" onSelect={props.onEndpoint} />
         </div>
       </div>
     </div>
+  );
+}
+
+function TreeEndpoint({
+  side,
+  onSelect,
+}: {
+  side: 'input' | 'output';
+  onSelect: Props['onEndpoint'];
+}) {
+  const align =
+    'group-data-[orientation=vertical]/route:ml-3 group-data-[orientation=vertical]/route:self-start';
+  const label = side === 'input' ? 'IN' : 'OUT';
+  if (!onSelect) return <ChainPort label={label} className={align} />;
+  return (
+    <button
+      type="button"
+      aria-label={side === 'input' ? 'Input levels' : 'Output levels'}
+      className={
+        align + ' rounded-full p-0.5 hover:text-brand focus-visible:ring-2'
+      }
+      onClick={() => onSelect(side)}
+    >
+      <ChainPort label={label} className="border-current text-[13px]" />
+    </button>
   );
 }
 

@@ -1,12 +1,19 @@
-import { Plus } from '@phosphor-icons/react';
+import { GitFork, GitMerge, Plus, PushPin } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
+import { layoutGraph } from '@oxidal/design-system/lib/chain-graph';
+import {
+  focusGraph,
+  type Offsets,
+} from '@oxidal/design-system/lib/focus-graph';
 import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
 import { ChainCanvas } from '@oxidal/design-system/widgets/chain-canvas';
 import { SilentBranchesToggle } from '@oxidal/design-system/widgets/silent-branches-toggle';
+import { UnsavedBlock } from '@oxidal/design-system/widgets/unsaved-block';
 
 import { edgeKey, routeGraph } from '../features/rig/routeGraph';
+import type { FocusView } from '../features/rig/useFocusView';
 import type { RouteTreeProps } from './RouteTree';
 
 /**
@@ -21,6 +28,7 @@ import type { RouteTreeProps } from './RouteTree';
 export function RouteMap(
   props: RouteTreeProps & {
     /** The chain bar's control: the bar holds the map tools. */
+    focus?: FocusView;
     control?: ChainCanvasControl;
     /** Room kept clear at each side, for the edge lanes over the map. */
     insetSide?: number;
@@ -29,6 +37,9 @@ export function RouteMap(
   },
 ) {
   const vertical = useVerticalRig();
+  const f = props.focus;
+  const [drag, setDrag] = useState<Offsets>();
+
   const [expanded, setExpanded] = useState<boolean | null>(null);
   const open = expanded ?? !vertical;
   const model = routeGraph(props.route, props.tiles, {
@@ -50,6 +61,27 @@ export function RouteMap(
     splits,
     foldable,
   } = model;
+  const col = f ? layoutGraph(graph).col : null;
+  const focus =
+    f && col
+      ? focusGraph(
+          {
+            ...graph,
+            gap: lanes.length ? 100 : 80,
+            cardSize: { width: f.phone ? 180 : 224, height: 114 },
+            nodes: graph.nodes.map((n) => ({ ...n, col: col[n.id]! })),
+          },
+          f.offsets,
+          drag,
+        )
+      : null;
+  const docked = f && !f.phone && f.position === 'right';
+  const editorBottom =
+    docked || typeof f?.position === 'object'
+      ? 68
+      : f?.phone
+        ? window.innerHeight * 0.5 + 36
+        : window.innerHeight * 0.48 + 44;
   const canAdd =
     !props.disabled && !!(props.onGap || props.onAdd || props.onAddBefore);
   const canMove = !props.disabled && !!props.onMove;
@@ -65,6 +97,7 @@ export function RouteMap(
     >
       {foldable.length > 0 && (
         <SilentBranchesToggle
+          className={f ? 'focus-branches' : undefined}
           names={foldable.map((f) => f.name)}
           expanded={open}
           onToggle={() => setExpanded(!open)}
@@ -79,10 +112,91 @@ export function RouteMap(
       >
         <ChainCanvas
           flowing={props.flowing}
-          graph={graph}
+          graph={focus?.graph ?? graph}
+          freePan={!!f}
+          insetTop={f ? (f.phone ? 158 : 128) : undefined}
+          frame={
+            f
+              ? {
+                  right: docked && f.tab ? 388 : 0,
+                  fitRows: f.phone,
+                  zoom: !f.phone && graph.nodes.length <= 4 ? 1 : undefined,
+                  editorBottom,
+                  bottom: f.tab ? editorBottom : 68,
+                }
+              : undefined
+          }
+          onEndpoint={
+            f ? (side) => f.show(side === 'in' ? 'input' : 'output') : undefined
+          }
+          onPosition={
+            f && focus
+              ? (id, offset, phase) => {
+                  const local = focus.relative(id, offset);
+                  if (phase === 'move') {
+                    setDrag({ [id]: local });
+                  } else {
+                    setDrag(undefined);
+                    if (phase === 'end')
+                      f.arrange({ ...f.offsets, [id]: local });
+                  }
+                }
+              : undefined
+          }
+          nodeContent={
+            f
+              ? (n) => {
+                  if (n.kind === 'slot') return undefined;
+                  if (n.kind === 'cap') {
+                    const Icon = n.name === 'Split' ? GitFork : GitMerge;
+                    return <Icon aria-label={n.name} size={28} />;
+                  }
+                  const t = tile.get(n.id);
+                  if (!t) return undefined;
+                  const pin = f.pins.findIndex((item) => item.id === n.id);
+                  return (
+                    <>
+                      {t.cover}
+                      {t.unsaved && <UnsavedBlock />}
+                      <span className="flex w-full items-center justify-between gap-2">
+                        <span className="focus-symbol" aria-hidden="true">
+                          {t.face}
+                        </span>
+                        {pin >= 0 && (
+                          <span
+                            className="ml-auto inline-flex items-center gap-1 text-xs"
+                            aria-label={'Pinned ' + (pin + 1)}
+                          >
+                            <PushPin weight="fill" />
+                            {pin + 1}
+                          </span>
+                        )}
+                        {t.cover && t.on ? (
+                          <img
+                            className="bg-white h-3 w-auto rounded-sm p-0.5"
+                            alt="TONE3000"
+                            src="/brand/credits/tone3000.svg"
+                          />
+                        ) : (
+                          <small className="truncate font-mono uppercase">
+                            {t.on ? t.caption : 'Bypass'}
+                          </small>
+                        )}
+                      </span>
+                      <strong className="max-w-full truncate text-lg">
+                        {t.label}
+                      </strong>
+                      <span className="max-w-full truncate font-mono text-xs">
+                        {t.preview ?? (t.on ? '' : t.caption)}
+                      </span>
+                    </>
+                  );
+                }
+              : undefined
+          }
           selected={props.selected ?? null}
           onSelect={(id) => {
-            if (!id) return;
+            if (!id) return f?.select(null);
             const t = tile.get(id);
             if (t?.empty) props.onSlot?.(id);
             else props.onSelect(id);
@@ -110,7 +224,7 @@ export function RouteMap(
               on: t.on,
             };
           }}
-          plusAlways={(edge) => emptyPaths.has(edgeKey(edge))}
+          plusAlways={(edge) => !!f || emptyPaths.has(edgeKey(edge))}
           plusAllowed={(edge) => {
             if (inner.has(edgeKey(edge))) return !!props.onAddBefore;
             const where = at.get(edgeKey(edge));
@@ -154,7 +268,7 @@ export function RouteMap(
                 }
               : undefined
           }
-          tint={(id) => tile.get(id)?.tint}
+          tint={f ? undefined : (id) => tile.get(id)?.tint}
           off={(id) => {
             const t = tile.get(id);
             return (t?.on === false && !t.empty) || silent.has(id);
