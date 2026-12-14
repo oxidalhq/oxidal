@@ -204,6 +204,9 @@ test.afterEach(async ({ request }) => {
 test('backing tracks import an MP3 through the device and play needs running audio', async ({
   page,
 }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('oxidal.rig.layout', JSON.stringify('classic')),
+  );
   const list = await importFixture(page);
   const row = list
     .locator('[data-slot=library-row]')
@@ -381,6 +384,9 @@ test('backing tracks rename and delete, and say why a playing track stays', asyn
 test('backing player shows Playing with Pause and Stop track from the device stream', async ({
   page,
 }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('oxidal.rig.layout', JSON.stringify('classic')),
+  );
   const track = {
     id: '01M00000000000000000000000',
     title: 'Rehearsal 01',

@@ -1744,7 +1744,7 @@ test('mixed rig authoring: Focus uses the playing rig and keeps layout gestures 
       path: info.outputPath('selected.png'),
     });
     await button('Fold controls').click();
-    await button('Fit graph').click();
+    await button('Fit rig').click();
     await page.waitForTimeout(350);
     const box = await echo.boundingBox();
     if (!box) throw new Error('Echo card missing');
@@ -2145,6 +2145,13 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
     const cards = focus.locator('[data-block] > button');
     await expect(title).toHaveText(name);
     await expect(cards).toHaveCount(12);
+    const originalSize = page.viewportSize()!;
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(button('Fit rig')).toBeInViewport({ ratio: 0.98 });
+    await expect(focus.locator('[data-focus-toggle]')).toBeInViewport({
+      ratio: 0.98,
+    });
+    await page.setViewportSize(originalSize);
     const wordmark = page.locator(
       '[data-slot="focus-navigation"] img[alt="Oxidal"]',
     );
@@ -2152,7 +2159,7 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
     await expect
       .poll(() => wordmark.evaluate((el: HTMLImageElement) => el.naturalWidth))
       .toBeGreaterThan(0);
-    await button('Fit graph').click();
+    await button('Fit rig').click();
     for (const label of ['Input levels', 'Output levels']) {
       await expect(button(label)).toBeInViewport({ ratio: 0.98 });
       await expect
@@ -2168,11 +2175,11 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
       header.getByRole('button', { name, exact: true });
     const desktop = (page.viewportSize()?.width ?? 0) >= 768;
     if (desktop) {
-      const initial = await button('Fit graph').innerText();
+      const initial = (await button('Fit rig').getAttribute('title'))!;
       await button('Zoom in').click();
-      await expect(button('Fit graph')).not.toHaveText(initial);
+      await expect(button('Fit rig')).not.toHaveAttribute('title', initial);
     }
-    const zoom = await button('Fit graph').innerText();
+    const zoom = (await button('Fit rig').getAttribute('title'))!;
     const pinned = button('Unpin Show Echo');
     await nav('Library').click();
     await expect(
@@ -2187,7 +2194,7 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
     });
     await page.keyboard.press('Escape');
     await expect(pinned).toBeVisible();
-    await expect(button('Fit graph')).toHaveText(zoom);
+    await expect(button('Fit rig')).toHaveAttribute('title', zoom);
     await nav('Menu').click();
     await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
     await expect(
@@ -2196,7 +2203,7 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
     if (desktop) await page.mouse.click(20, 210);
     else await page.keyboard.press('Escape');
     await expect(pinned).toBeVisible();
-    await expect(button('Fit graph')).toHaveText(zoom);
+    await expect(button('Fit rig')).toHaveAttribute('title', zoom);
     if (desktop) {
       await nav('Library').click();
       await page.getByRole('button', { name: 'Dock Library left' }).click();
@@ -2221,7 +2228,7 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
         .click();
       await page.getByRole('menuitem', { name: 'Close', exact: true }).click();
       await expect(search).toBeHidden();
-      await expect(button('Fit graph')).toHaveText(zoom);
+      await expect(button('Fit rig')).toHaveAttribute('title', zoom);
     }
     await page.screenshot({
       scale: 'css',
@@ -2279,7 +2286,7 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
       .getByRole('button', { name: 'Edit, back to Rig', exact: true })
       .click();
     await expect(button('Scenes · Verse')).toBeVisible();
-    await expect(button('Fit graph')).toHaveText(zoom);
+    await expect(button('Fit rig')).toHaveAttribute('title', zoom);
     await expect(title).toHaveText(name);
     await expect(cards).toHaveCount(12);
     expect(writes).toMatchObject([

@@ -129,8 +129,11 @@ test('songbook two viewers retain a stale draft and explicitly replace the revie
 test('songbook dock remembers placement through close, rotation and reload without audio commands', async ({
   page,
 }) => {
+  // These cases use the Classic tools menu while on the Songbook page.
+  await page.addInitScript(() =>
+    localStorage.setItem('oxidal.rig.layout', JSON.stringify('classic')),
+  );
   await page.goto('/#library/songbook');
-  // The tools are in the capsule's ☰ menu.
   await expect(
     page.getByRole('button', { name: 'Menu', exact: true }),
   ).toBeVisible();
@@ -190,6 +193,10 @@ test('opening and moving the player, tuner and venue tools leaves the device con
     )
       writes.push(request.url());
   });
+  // These cases use the Classic tools menu while on the Songbook page.
+  await page.addInitScript(() =>
+    localStorage.setItem('oxidal.rig.layout', JSON.stringify('classic')),
+  );
   await page.goto('/#library/songbook');
   await page.setViewportSize({ width: 1280, height: 800 });
   for (const title of ['Player', 'Tuner', 'Venue EQ']) {

@@ -334,6 +334,9 @@ test('guitar profiles explain automatic Levels use and guard removal', async ({
   page,
   request,
 }, testInfo) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('oxidal.rig.layout', JSON.stringify('classic')),
+  );
   const configured = await request.post('/api/v1/guitars', {
     data: {
       guitars: [
@@ -371,10 +374,9 @@ test('guitar profiles explain automatic Levels use and guard removal', async ({
   await expect(
     page.locator('[data-slot=badge]').filter({ hasText: /^Playing$/ }),
   ).toBeVisible();
+  await expect(page.getByText('Applied guitar trim 6.0 dB')).toBeVisible();
   await expect(
-    page
-      .getByRole('region', { name: 'Guitar profiles' })
-      .getByText('Level reference', { exact: true }),
+    page.getByRole('spinbutton', { name: 'Interface input reference (dBu)' }),
   ).toBeVisible();
 
   await expect(
@@ -594,6 +596,9 @@ test('MIDI learn persists a bypass mapping and preset controls reflect both ways
   page,
   request,
 }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('oxidal.rig.layout', JSON.stringify('classic')),
+  );
   await page.goto('/?development=simulator');
   await expect(
     page.getByRole('complementary', { name: 'DSP and system resources' }),
