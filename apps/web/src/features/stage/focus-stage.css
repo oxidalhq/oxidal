@@ -1,0 +1,62 @@
+.focus-scene-bank {
+  container-type: inline-size;
+}
+
+.focus-scene-bank[data-compact] [role='group'][aria-label='Scenes'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-height: auto;
+  gap: 6px;
+}
+
+@container (min-width: 560px) {
+  .focus-scene-bank[data-compact] [role='group'][aria-label='Scenes'] {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 1080px) {
+  .focus-scene-bank[data-compact] [role='group'][aria-label='Scenes'] {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+}
+
+.focus-scene-bank[data-compact] [data-slot='scene-pad'] {
+  padding: 8px 10px;
+  min-height: 52px;
+  border-radius: 10px;
+}
+
+.focus-scene-bank[data-compact] [data-slot='scene-pad'] .line-clamp-2 {
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.focus-scene-bank[data-compact] [data-slot='scene-pad'] + [aria-hidden='true'] {
+  display: none;
+}
+
+[data-slot='stage'][data-focus] [data-slot='footswitches'] button {
+  border-radius: 12px;
+}
+
+@media (min-width: 1080px) {
+  [data-slot='stage'][data-focus]
+    .focus-stage-board:has([aria-label='Linked chord sheet']) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* Leave the capsule tray above the live controls on compact screens. */
+.focus-stage-heading {
+  min-height: 58px;
+}
+@media (min-width: 768px) {
+  .focus-stage-heading {
+    min-height: 0;
+  }
+}
+@media (max-width: 639px) {
+  .focus-scene-bank[data-compact]:not([data-board='pads']) {
+    display: none;
+  }
+}

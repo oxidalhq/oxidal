@@ -27,6 +27,7 @@ import { StageHeading } from '@oxidal/design-system/patterns/stage-heading';
 import { FootswitchPad } from '@oxidal/design-system/widgets/footswitches';
 import { Meter } from '@oxidal/design-system/widgets/meter';
 
+import './features/stage/focus-stage.css';
 import {
   type MidiPosition,
   midiPosition,
@@ -39,6 +40,7 @@ import { PerformPlayerRow } from './components/media/PerformPlayerRow';
 import { CueEntryBacking } from './components/media/SongLinkControls';
 import { LinkedSheet } from './features/library/LinkedSheet';
 import { RehearsalReport } from './features/library/RehearsalReport';
+import { FocusSetPads, FocusStagePads } from './features/stage/FocusStagePads';
 import {
   StageFootswitches,
   type StageSceneControls,
@@ -250,6 +252,7 @@ function PresetSteps({
 }
 
 export function PerformView({
+  focus = false,
   now,
   lanes,
   disabled,
@@ -263,6 +266,7 @@ export function PerformView({
   selector,
   identity = null,
 }: {
+  focus?: boolean;
   /** What is playing: the surface is the same for every engine. */
   now: {
     session: string;
@@ -309,9 +313,10 @@ export function PerformView({
     showing: false,
   });
   const [layout, setLayout] = useSessionState<'pads' | 'four' | 'ten'>(
-    'stage-controller-layout',
-    'pads',
+    focus ? 'focus-stage-controller-layout' : 'stage-controller-layout',
+    focus ? 'ten' : 'pads',
   );
+  const [details, setDetails] = useState(false);
   const [stepping, setStepping] = useState(false);
   const [navigationRefresh, setNavigationRefresh] = useState(0);
   const [stepRefusal, setStepRefusal] = useState('');
@@ -475,6 +480,71 @@ export function PerformView({
           : undefined,
     })),
   );
+  const layoutChoice = (
+    <Select
+      value={layout}
+      onValueChange={(value) => {
+        if (value === 'pads' || value === 'four' || value === 'ten')
+          setLayout(value);
+      }}
+    >
+      <SelectTrigger
+        aria-label="On-screen controller layout"
+        size={focus ? 'md' : 'sm'}
+        className="w-auto"
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="pads">Rig pads</SelectItem>
+        <SelectItem value="four">Four switches</SelectItem>
+        <SelectItem value="ten">Ten switches</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+  const viewChoice = (
+    <div
+      className={
+        focus
+          ? 'inline-flex rounded-xl border border-border bg-card p-0.5'
+          : 'inline-flex'
+      }
+      role="group"
+      aria-label="Perform view"
+    >
+      {(
+        [
+          ['play', 'Play'],
+          ['presets', 'Presets'],
+        ] as const
+      ).map(([id, label]) => (
+        <Button
+          size={focus ? 'md' : 'sm'}
+          variant={mode === id ? (focus ? 'default' : 'secondary') : 'ghost'}
+          key={id}
+          type="button"
+          aria-pressed={mode === id}
+          onClick={() => setMode(id)}
+        >
+          {label}
+        </Button>
+      ))}
+    </div>
+  );
+  const rigPad = (index: number) => {
+    const { block, tag } = boxes[index]!;
+    return (
+      <FootswitchPad
+        key={block.id}
+        name={focus ? String(index + 1) : (tag ?? block.kind)}
+        label={block.label}
+        accessibleName={`${tag ?? block.kind} ${block.label} on`}
+        pressed={block.on}
+        disabled={disabled}
+        onTap={() => onToggle(block.id)}
+      />
+    );
+  };
   // A one-line read of the live stats; the full set opens beneath it.
   const summary = stats
     .slice(0, 4)
@@ -484,6 +554,7 @@ export function PerformView({
     <section
       className="grid min-w-0 gap-3"
       data-slot="stage"
+      data-focus={focus || undefined}
       aria-label="Perform"
       data-mode={mode}
     >
@@ -506,45 +577,12 @@ export function PerformView({
           </Button>
         }
       >
-        <Select
-          value={layout}
-          onValueChange={(value) => {
-            if (value === 'pads' || value === 'four' || value === 'ten')
-              setLayout(value);
-          }}
-        >
-          <SelectTrigger
-            aria-label="On-screen controller layout"
-            size="sm"
-            className="w-auto"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="pads">Rig pads</SelectItem>
-            <SelectItem value="four">Four switches</SelectItem>
-            <SelectItem value="ten">Ten switches</SelectItem>
-          </SelectContent>
-        </Select>
-        <div className="inline-flex" role="group" aria-label="Perform view">
-          {(
-            [
-              ['play', 'Play'],
-              ['presets', 'Presets'],
-            ] as const
-          ).map(([id, label]) => (
-            <Button
-              size="sm"
-              variant={mode === id ? 'secondary' : 'ghost'}
-              key={id}
-              type="button"
-              aria-pressed={mode === id}
-              onClick={() => setMode(id)}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
+        {!focus && (
+          <>
+            {layoutChoice}
+            {viewChoice}
+          </>
+        )}
         {inCapsule ? (
           // The capsule keeps one quiet ⋯ for the set list's songs and steps.
           <Popover>
@@ -615,7 +653,15 @@ export function PerformView({
         <div className="flex min-w-0 flex-col gap-3">
           {/* The capsule carries the preset's name: under it the heading is
               said to screen readers only, so the cards get the screen (C2). */}
-          <div className={inCapsule ? 'sr-only' : undefined}>
+          <div
+            className={
+              focus && inCapsule
+                ? 'focus-stage-heading'
+                : inCapsule
+                  ? 'sr-only'
+                  : undefined
+            }
+          >
             <StageHeading
               compact
               name={
@@ -641,6 +687,24 @@ export function PerformView({
               }
             />
           </div>
+          {focus && (
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              {viewChoice}
+              {mode === 'play' && layoutChoice}
+              <TunerButton />
+              <OutLevelButton className="min-h-touch" />
+              {mode === 'play' && !!scenes && (
+                <Button
+                  className="ml-auto"
+                  variant="ghost"
+                  aria-pressed={details}
+                  onClick={() => setDetails(!details)}
+                >
+                  {details ? 'Hide details' : 'Scene details'}
+                </Button>
+              )}
+            </div>
+          )}
           {stepRefusal && <p role="alert">{stepRefusal}</p>}
           {switching ? (
             <div
@@ -657,65 +721,102 @@ export function PerformView({
               </span>
             </div>
           ) : mode === 'presets' ? (
-            <div className="grid min-w-0 flex-1 content-start">{selector}</div>
+            focus ? (
+              <FocusSetPads
+                key={recallKey}
+                active={
+                  link != null ? snapshot?.set_entry?.entry.id : undefined
+                }
+                disabled={disabled || stepping}
+              >
+                {selector}
+              </FocusSetPads>
+            ) : (
+              <div className="grid min-w-0 flex-1 content-start">
+                {selector}
+              </div>
+            )
           ) : null}
-          <LinkedSheet stage />
-          {!switching && mode === 'play' && (
-            <>
-              {layout === 'pads' && scenes}
-              {layout !== 'pads' && (
-                <StageFootswitches
-                  key={[
-                    layout,
-                    switchPreset?.kind,
-                    switchPreset?.id,
-                    switchPreset?.session,
-                  ].join('/')}
-                  preset={switchPreset}
-                  layout={layout}
-                  scenes={sceneControls}
-                  blocks={boxes.map(({ block }) => block)}
-                  disabled={disabled || stepping}
-                  tempo={snapshot?.tempo ?? undefined}
-                  boost={
-                    now.playing && audio?.monitoring
-                      ? (audio.monitoring.boost_active ?? false)
-                      : undefined
-                  }
-                  onStep={(direction) => void step(direction)}
-                  onToggle={onToggle}
-                  className="min-h-[clamp(14rem,40vh,32rem)]"
-                />
-              )}
-              {layout !== 'pads' && scenes}
-              {layout === 'pads' &&
-                (boxes.length > 0 ? (
-                  <div
-                    className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] [&>button]:min-h-24"
-                    role="group"
-                    aria-label="Blocks"
-                  >
-                    {boxes.map(({ block, tag }) => (
-                      <FootswitchPad
-                        key={block.id}
-                        name={tag ?? block.kind}
-                        label={block.label}
-                        accessibleName={`${tag ?? block.kind} ${block.label} on`}
-                        pressed={block.on}
-                        disabled={disabled}
-                        onTap={() => onToggle(block.id)}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  !scenes && (
-                    <Caption>
-                      Nothing to switch in this preset. Presets has the rest.
-                    </Caption>
-                  )
-                ))}
-            </>
+          {focus && !switching && mode === 'play' && !!scenes && (
+            <div
+              className="focus-scene-bank"
+              data-compact={!details || undefined}
+              data-board={layout}
+            >
+              {scenes}
+            </div>
           )}
+          <div
+            className={
+              focus && mode === 'play' && !switching
+                ? 'focus-stage-board grid min-w-0 flex-1 gap-3'
+                : 'contents'
+            }
+          >
+            <LinkedSheet stage />
+            {!switching && mode === 'play' && (
+              <div
+                className={focus ? 'flex min-w-0 flex-col gap-2' : 'contents'}
+              >
+                {!focus && layout === 'pads' && scenes}
+                {layout !== 'pads' && (
+                  <StageFootswitches
+                    key={[
+                      layout,
+                      switchPreset?.kind,
+                      switchPreset?.id,
+                      switchPreset?.session,
+                    ].join('/')}
+                    preset={switchPreset}
+                    layout={layout}
+                    scenes={sceneControls}
+                    blocks={boxes.map(({ block }) => block)}
+                    disabled={disabled || stepping}
+                    tempo={snapshot?.tempo ?? undefined}
+                    boost={
+                      now.playing && audio?.monitoring
+                        ? (audio.monitoring.boost_active ?? false)
+                        : undefined
+                    }
+                    onStep={(direction) => void step(direction)}
+                    onToggle={onToggle}
+                    className={
+                      focus
+                        ? 'min-h-60 flex-1 max-sm:grid-cols-2'
+                        : 'min-h-[clamp(14rem,40vh,32rem)]'
+                    }
+                  />
+                )}
+                {!focus && layout !== 'pads' && scenes}
+                {layout === 'pads' &&
+                  (boxes.length > 0 ? (
+                    focus ? (
+                      <FocusStagePads
+                        key={recallKey}
+                        label="Blocks"
+                        count={boxes.length}
+                      >
+                        {rigPad}
+                      </FocusStagePads>
+                    ) : (
+                      <div
+                        className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] [&>button]:min-h-24"
+                        role="group"
+                        aria-label="Blocks"
+                      >
+                        {boxes.map((_, index) => rigPad(index))}
+                      </div>
+                    )
+                  ) : (
+                    !scenes && (
+                      <Caption>
+                        Nothing to switch in this preset. Presets has the rest.
+                      </Caption>
+                    )
+                  ))}
+              </div>
+            )}
+          </div>
           {/* One bottom row, as C2 Perform: tempo, Tuner, the guitar, the
               cued track and the player, then the output level. */}
           <section
@@ -742,7 +843,7 @@ export function PerformView({
                 <PerformanceTempo />
               </PopoverContent>
             </Popover>
-            <TunerButton />
+            {!focus && <TunerButton />}
             {/* One height per row: these take the row's full height. */}
             <GuitarLane className="h-auto min-h-touch" />
             {snapshot?.set_entry && (
@@ -754,7 +855,7 @@ export function PerformView({
             <div className="min-w-0 flex-1 basis-64">
               <PerformPlayerRow />
             </div>
-            <OutLevelButton className="h-auto min-h-touch" />
+            {!focus && <OutLevelButton className="h-auto min-h-touch" />}
           </section>
           {knobs}
           {/* As C2 keeps the stage clean: the live figures as one quiet
