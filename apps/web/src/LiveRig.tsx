@@ -1719,6 +1719,7 @@ export function LiveRig({
   const performButton = (
     <PerformButton
       size={inCapsule ? 'xs' : 'sm'}
+      variant={focus ? 'ghost' : 'default'}
       compact={narrow}
       label="Perform view"
       disabled={disabled || !!draft || !!picker}
@@ -1822,7 +1823,9 @@ export function LiveRig({
       )}
       {/* The C2 workspace, as on a mixed preset: the chain and the panel
           share the screen's height and the panel scrolls on its own. */}
-      <div className="flex h-[calc(100dvh-4rem-var(--safe-top)-var(--app-bottom-height,0px)-var(--spacing-page))] min-h-[30rem]">
+      <div
+        className={`flex h-[calc(100dvh-4rem-var(--safe-top)-var(--app-bottom-height,0px)-var(--spacing-page))] ${focus ? 'min-h-0' : 'min-h-[30rem]'}`}
+      >
         <NativeChainWorkspace
           focus={
             focus

@@ -284,6 +284,7 @@ export function PerformButton({
   compact = false,
   size = 'sm',
   label = 'Perform',
+  variant = 'default',
   disabled,
   className,
 }: {
@@ -293,15 +294,21 @@ export function PerformButton({
   size?: 'sm' | 'xs';
   /** What a screen reader hears. */
   label?: string;
+  variant?: 'default' | 'ghost';
   disabled?: boolean;
   className?: string;
 }) {
   return (
     <Button
       size={size}
+      variant={variant}
       aria-label={label}
       disabled={disabled}
-      title="Scene pads and effect switches for playing live"
+      title={
+        variant === 'default'
+          ? 'Scene pads and effect switches for playing live'
+          : undefined
+      }
       className={cn(
         '[@media(pointer:coarse)]:min-w-0',
         compact && 'px-2',

@@ -56,10 +56,10 @@ export function FocusNavigation({
       data-slot="focus-navigation"
       className="pointer-events-none sticky top-0 z-strip flex h-16 min-w-0 items-center justify-between gap-1 px-2 pt-[var(--safe-top)] md:px-page"
     >
-      <div className="focus-nav-group pointer-events-auto flex min-w-0 items-center gap-0.5 md:pointer-fine:relative md:pointer-fine:translate-y-2 md:pointer-fine:pt-6">
+      <div className="flex min-w-0 items-center gap-0.5 md:pointer-fine:relative md:pointer-fine:translate-y-2 md:pointer-fine:pt-7">
         <Button
           size="sm"
-          className="h-11 shrink-0 px-1 md:pointer-fine:absolute md:pointer-fine:top-0 md:pointer-fine:left-0 md:pointer-fine:h-6 md:pointer-fine:gap-2"
+          className="pointer-events-auto h-11 shrink-0 px-1 md:pointer-fine:absolute md:pointer-fine:top-0 md:pointer-fine:left-0 md:pointer-fine:h-6 md:pointer-fine:gap-2"
           variant="ghost"
           title="Oxidal · Library"
           aria-label="Library"
@@ -77,40 +77,42 @@ export function FocusNavigation({
             / Rig
           </span>
         </Button>
-        <span
-          ref={identity}
-          className={cn(
-            'peer flex min-w-0 items-center [&_[aria-haspopup]]:font-sans [&_[data-preset-prefix]]:sr-only',
-            'md:[&_[aria-haspopup]]:max-w-[min(48vw,42rem)] md:[&_[aria-haspopup]]:text-2xl md:[&_[aria-haspopup]]:tracking-tight md:[&_[data-no-neighbour]]:hidden',
-            'max-md:[&_[aria-haspopup]]:min-h-11 max-md:[&_[data-no-neighbour]]:hidden max-[480px]:[&_[data-preset-step]]:hidden',
-            'max-[380px]:[&_[aria-haspopup]]:gap-0.5 max-[380px]:[&_[aria-haspopup]]:px-0 max-[380px]:[&_[aria-haspopup]_svg]:size-3',
-            'max-[380px]:[&_.truncate]:line-clamp-2 max-[380px]:[&_.truncate]:text-sm max-[380px]:[&_.truncate]:leading-tight max-[380px]:[&_.truncate]:wrap-anywhere max-[380px]:[&_.truncate]:text-clip max-[380px]:[&_.truncate]:whitespace-normal',
+        <div className="focus-nav-group pointer-events-auto flex min-w-0 items-center gap-0.5">
+          <span
+            ref={identity}
+            className={cn(
+              'peer flex min-w-0 items-center [&_[aria-haspopup]]:font-sans [&_[data-preset-prefix]]:sr-only',
+              'md:[&_[aria-haspopup]]:max-w-[min(48vw,42rem)] md:[&_[aria-haspopup]]:text-2xl md:[&_[aria-haspopup]]:tracking-tight md:[&_[data-no-neighbour]]:hidden',
+              'max-md:[&_[aria-haspopup]]:min-h-11 max-md:[&_[data-no-neighbour]]:hidden max-[480px]:[&_[data-preset-step]]:hidden',
+              'max-[380px]:[&_[aria-haspopup]]:gap-0.5 max-[380px]:[&_[aria-haspopup]]:px-0 max-[380px]:[&_[aria-haspopup]_svg]:size-3',
+              'max-[380px]:[&_.truncate]:line-clamp-2 max-[380px]:[&_.truncate]:text-sm max-[380px]:[&_.truncate]:leading-tight max-[380px]:[&_.truncate]:wrap-anywhere max-[380px]:[&_.truncate]:text-clip max-[380px]:[&_.truncate]:whitespace-normal',
+            )}
+          />
+          <strong className="hidden truncate text-lg peer-empty:inline">
+            {presetName}
+          </strong>
+          {compact && (
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label="Preset actions"
+              title="Preset actions and device health"
+              popoverTarget={tray}
+            >
+              <DotsThree />
+            </Button>
           )}
-        />
-        <strong className="hidden truncate text-lg peer-empty:inline">
-          {presetName}
-        </strong>
-        {compact && (
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label="Preset actions"
-            title="Preset actions and device health"
-            popoverTarget={tray}
+          <div
+            id={tray}
+            popover={compact ? 'auto' : undefined}
+            className="m-0 items-center gap-1 text-foreground open:flex max-md:fixed max-md:inset-auto max-md:top-16 max-md:left-2 max-md:max-w-[calc(100vw-1rem)] max-md:flex-wrap max-md:rounded-xl max-md:border max-md:border-border max-md:bg-card max-md:p-1 max-md:shadow-raised md:flex"
           >
-            <DotsThree />
-          </Button>
-        )}
-        <div
-          id={tray}
-          popover={compact ? 'auto' : undefined}
-          className="m-0 items-center gap-1 text-foreground open:flex max-md:fixed max-md:inset-auto max-md:top-16 max-md:left-2 max-md:max-w-[calc(100vw-1rem)] max-md:flex-wrap max-md:rounded-xl max-md:border max-md:border-border max-md:bg-card max-md:p-1 max-md:shadow-raised md:flex"
-        >
-          <span ref={extras} className="flex shrink-0 items-center" />
-          {compact && health}
+            <span ref={extras} className="flex shrink-0 items-center" />
+            {compact && health}
+          </div>
         </div>
       </div>
-      <div className="focus-nav-group pointer-events-auto flex shrink-0 items-center gap-0.5 md:gap-1 max-md:[&_button]:min-h-11 max-md:[&_button]:min-w-11">
+      <div className="focus-nav-group pointer-events-auto flex shrink-0 items-center gap-0.5 md:gap-1 md:pointer-fine:px-1 max-md:[&_button]:min-h-11 max-md:[&_button]:min-w-11">
         <span ref={actions} className="flex items-center" />
         {!compact && (
           <div className="[&_[data-slot=health-status]]:h-11 [&_[data-slot=health-status]]:min-w-11 [&_[data-slot=health-status]]:justify-center max-lg:[&_[data-slot=health-word]]:sr-only [&_[data-tone=good]_[data-slot=health-word]]:sr-only">
@@ -122,6 +124,7 @@ export function FocusNavigation({
           compact
           muted={muted}
           onMute={onMute}
+          className="size-touch justify-center p-0 data-[state=off]:border-transparent"
           disabled={muteDisabled}
         />
         <DropdownMenu modal={false}>

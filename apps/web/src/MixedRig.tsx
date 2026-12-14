@@ -287,7 +287,9 @@ export function MixedRig(props: {
     <>
       {/* The Rig fills the screen under the capsule: the chain, its bar and
           the panel share it, and the panel scrolls on its own. */}
-      <div className="flex h-[calc(100dvh-4rem-var(--safe-top)-var(--app-bottom-height,0px)-var(--spacing-page))] min-h-[30rem]">
+      <div
+        className={`flex h-[calc(100dvh-4rem-var(--safe-top)-var(--app-bottom-height,0px)-var(--spacing-page))] ${focusStage ? 'min-h-0' : 'min-h-[30rem]'}`}
+      >
         <Card
           className="rig-editor flex min-h-0 min-w-0 flex-1 flex-col gap-3 border-0 bg-transparent p-0 shadow-none data-loading:[&>:not([data-slot=rig-heading]):not([data-rig-switching])]:hidden"
           aria-label="Sounding mixed rig"

@@ -133,6 +133,7 @@ export function RigHeader({
   const performButton = (
     <PerformButton
       size={inCapsule ? 'xs' : 'sm'}
+      variant={focus ? 'ghost' : 'default'}
       compact={phone}
       label="Perform view"
       disabled={waiting}
