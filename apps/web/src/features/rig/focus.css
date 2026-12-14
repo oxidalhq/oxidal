@@ -97,6 +97,15 @@
   height: 26px;
   touch-action: none;
 }
+.focus-rig
+  button:is(:hover, :focus-visible, [aria-pressed='true'])
+  [data-reorder] {
+  pointer-events: auto;
+}
+.focus-rig [data-reorder]:hover {
+  color: var(--brand);
+  border-color: currentColor;
+}
 .focus-rig [data-reorder]::after {
   content: '';
   position: absolute;

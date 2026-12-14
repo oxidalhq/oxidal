@@ -18,8 +18,23 @@ export function focusGraph(
   const left = extent('in'),
     right = extent('out');
   const shift = (col: number) => left + ((right - left) * col) / columns;
+  // A native insertion slot belongs to its adjacent block. Keep it attached
+  // during drag as well as after release, without moving the next path.
+  const anchors = new Map<string, string>();
+  const kinds = new Map(source.nodes.map((n) => [n.id, n.kind]));
+  for (const [from, to] of source.edges) {
+    if (kinds.get(to) === 'slot' && kinds.get(from) === 'block')
+      anchors.set(to, from);
+    if (
+      kinds.get(from) === 'slot' &&
+      kinds.get(to) === 'block' &&
+      !anchors.has(from)
+    )
+      anchors.set(from, to);
+  }
   const nodes = source.nodes.map((n) => {
-    const offset = drag?.[n.id] ?? offsets[n.id];
+    const anchor = anchors.get(n.id) ?? n.id;
+    const offset = drag?.[anchor] ?? offsets[anchor];
     const end = n.id === 'in' || n.id === 'out';
     return {
       ...n,

@@ -40,3 +40,30 @@ describe('Focus map placement', () => {
     expect(focusGraph(source, {}).graph).toEqual(view.graph);
   });
 });
+
+it('keeps an empty native slot aligned with its block during drag and on release', () => {
+  const graph: ChainGraph = {
+    nodes: [
+      ...source.nodes,
+      { id: 'end', kind: 'slot', name: 'Add', col: 2, row: 1 },
+    ],
+    edges: [
+      ['in', 'b'],
+      ['b', 'end'],
+      ['end', 'out'],
+    ],
+  };
+  const offset = { b: { x: -37, y: 83 } };
+  for (const view of [
+    focusGraph(graph, {}, offset),
+    focusGraph(graph, offset),
+  ]) {
+    expect(view.graph.nodes.find((n) => n.id === 'end')?.offset).toEqual(
+      offset.b,
+    );
+    expect(view.graph.nodes.find((n) => n.id === 'a')?.offset).toEqual({
+      x: 0,
+      y: 0,
+    });
+  }
+});

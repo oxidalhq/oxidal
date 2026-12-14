@@ -417,7 +417,7 @@
 
 @media (min-width: 680px) and (max-width: 979px) and (min-height: 870px) {
   .rf .rf-monitor-lanes {
-    height: clamp(216px, 85dvh - 444px, 516px);
+    height: clamp(216px, 85dvh - 484px, 516px);
   }
   .rf:has(.rf-floating[data-count]:not([data-count='1'])) .rf-monitor-lanes {
     height: clamp(165px, 85dvh - 603px, 390px);
