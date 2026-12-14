@@ -23,6 +23,8 @@ export function PerformanceTools({
   stage = false,
   tunerOpen = false,
   rig = false,
+  focus = false,
+  library,
   children,
 }: {
   connected: boolean;
@@ -31,10 +33,14 @@ export function PerformanceTools({
   tunerOpen?: boolean;
   /** The Rig is showing: it offers its set list and places the bottom zone itself. */
   rig?: boolean;
+  focus?: boolean;
+  library?: ReactNode;
   children: ReactNode;
 }) {
-  // This browser keeps where the tools are; they start closed.
-  const [layout, setLayout] = useDockLayout('oxidal.dock.v1', layoutOf({}));
+  // Keep the page mounted and the two layouts independent when switching views.
+  const classicDock = useDockLayout('oxidal.dock.v1', layoutOf({}));
+  const focusDock = useDockLayout('oxidal.dock.focus.v1', layoutOf({}));
+  const [layout, setLayout] = focus ? focusDock : classicDock;
   return (
     <LinkedSheetProvider connected={connected} slow={slow}>
       <TunerProvider
@@ -44,6 +50,8 @@ export function PerformanceTools({
       >
         <VenueProvider connected={connected}>
           <AppDock
+            focus={focus}
+            library={library}
             layout={layout}
             onLayout={setLayout}
             connected={connected}

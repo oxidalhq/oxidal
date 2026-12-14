@@ -4,7 +4,7 @@ import { Button } from '@oxidal/design-system/components/button';
 import { Checkbox } from '@oxidal/design-system/components/checkbox';
 import { ActionRow } from '@oxidal/design-system/components/form-layout';
 import { Caption, Title } from '@oxidal/design-system/components/text';
-import { useMedia } from '@oxidal/design-system/lib/use-media';
+import { useWideWorkspace } from '@oxidal/design-system/lib/use-media';
 import {
   type LibraryBadge,
   LibraryDetail,
@@ -232,7 +232,7 @@ export function SavedRigs({
     {},
   );
   /** Wide screens show the chosen preset in a panel beside the list (C2). */
-  const wide = useMedia('(min-width: 80rem)');
+  const wide = useWideWorkspace('(min-width: 80rem)');
   const [chosen, setChosen] = useState<string | null>(null);
   function readMembers() {
     return libraryCatalog()

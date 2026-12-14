@@ -91,7 +91,9 @@ export function SoundCheck({
   onGuitars,
   onLibrary,
   beforePlay,
+  embedded = false,
 }: {
+  embedded?: boolean;
   connected: boolean;
   displayMode: string;
   onAudioSetup: () => void;
@@ -113,11 +115,14 @@ export function SoundCheck({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
-  const [view, setView] = useSectionLocation<LevelsSection>(
+  const [panel, setPanel] = useState<LevelsSection>('overview');
+  const [page, setPage] = useSectionLocation<LevelsSection>(
     'monitor',
     sections,
     'overview',
   );
+  const view = embedded ? panel : page;
+  const setView = embedded ? setPanel : setPage;
   const feed = useMonitorFeed(displayMode === 'epaper' ? 5000 : 1000);
 
   const load = useCallback(() => {

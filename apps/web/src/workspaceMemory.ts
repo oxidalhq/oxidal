@@ -89,18 +89,20 @@ export function useSectionLocation<T extends string>(
   view: WorkspaceView,
   sections: readonly T[],
   initial: T,
+  embedded = false,
 ): [T, (section: T) => void] {
   const memory = useContext(WorkspaceMemory);
   const key = `${view}-section`;
   // The link wins; otherwise return to the section last used in this session.
   const read = () => {
-    const found = locationSection() as T;
+    const found = (embedded ? '' : locationSection()) as T;
     if (sections.includes(found)) return found;
     const remembered = memory?.get(key) as T | undefined;
     return remembered && sections.includes(remembered) ? remembered : initial;
   };
   const [section, setSection] = useState<T>(read);
   useEffect(() => {
+    if (embedded) return;
     const restore = () => {
       if (locationView() === view) setSection(read());
     };
@@ -113,9 +115,11 @@ export function useSectionLocation<T extends string>(
   return [
     section,
     (next) => {
-      const url = new URL(window.location.href);
-      url.hash = `${view}/${next}`;
-      replaceWorkspaceLocation(url);
+      if (!embedded) {
+        const url = new URL(window.location.href);
+        url.hash = `${view}/${next}`;
+        replaceWorkspaceLocation(url);
+      }
       memory?.set(key, next);
       setSection(next);
     },

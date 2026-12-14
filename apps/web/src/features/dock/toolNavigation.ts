@@ -4,12 +4,22 @@ export const OPEN_TOOL_EVENT = 'oxidal-open-tool';
 export type ToolId =
   'player' | 'stems' | 'sheet' | 'setlist' | 'tuner' | 'venue';
 
+export type DockToolId = ToolId | 'library';
+export type ToolRequest =
+  | DockToolId
+  | {
+      id: DockToolId;
+      side: 'left' | 'right';
+    };
+
 /**
  * Opens a docked tool from anywhere, such as the capsule's now-playing part
  * or a phone's mini player opening the Player. The dock owns where it shows.
  */
-export function requestTool(id: ToolId) {
+export function requestTool(id: DockToolId, side?: 'left' | 'right') {
   window.dispatchEvent(
-    new CustomEvent<ToolId>(OPEN_TOOL_EVENT, { detail: id }),
+    new CustomEvent<ToolRequest>(OPEN_TOOL_EVENT, {
+      detail: side ? { id, side } : id,
+    }),
   );
 }

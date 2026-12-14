@@ -1,0 +1,301 @@
+import {
+  ArrowLeft,
+  BookOpen,
+  CaretRight,
+  ChartLine,
+  Faders,
+  FileText,
+  Gear,
+  Guitar,
+  Headphones,
+  List,
+  ListNumbers,
+  Metronome,
+  MusicNote,
+  Pause,
+  PianoKeys,
+  Play,
+  Plugs,
+  Record,
+  SlidersHorizontal,
+  Stack,
+  Waveform,
+  WifiHigh,
+} from '@phosphor-icons/react';
+import { lazy, type ReactNode, Suspense, useRef, useState } from 'react';
+
+import { Button } from '@oxidal/design-system/components/button';
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetHeader,
+  SheetTrigger,
+} from '@oxidal/design-system/components/sheet';
+import { Eyebrow } from '@oxidal/design-system/components/text';
+import { CaptureArtworkSetting } from '@oxidal/design-system/widgets/capture-cover';
+
+import { PerformanceTempo } from '../../components/media/PerformanceTempo';
+import { useSessionMedia } from '../../components/media/sessionMedia';
+import { useResource } from '../../resourceContext';
+import { PlayerTime } from '../dock/AppDock';
+import { requestTool, type ToolId } from '../dock/toolNavigation';
+import { LibrarySearch } from '../library/LibrarySearch';
+import type { RigViewProps } from './useMixedRigSession';
+
+const ToolPanel = lazy(() => import('./FocusToolPanel'));
+const groups = [
+  [
+    'Practice',
+    [
+      ['setlist', 'Set list', ListNumbers, 'Presets and songs'],
+      ['player', 'Player', MusicNote, 'Backing tracks and loops'],
+      ['sheet', 'Chord sheet', FileText, 'Current song'],
+      ['stems', 'Stems', Faders, 'Live mix'],
+      ['tempo', 'Tempo', Metronome, 'Tap and sync'],
+      ['tuner', 'Tuner', Waveform, 'Pitch'],
+      ['venue', 'Venue EQ', SlidersHorizontal, 'Whole mix'],
+    ],
+  ],
+  [
+    'Library',
+    [
+      ['tone3000', 'TONE3000', Stack, 'Captures and IRs'],
+      ['backing', 'Backing tracks', MusicNote, 'Import and split'],
+      ['split', 'Song splitter', Faders, 'Stem mixes'],
+      ['songbook', 'Songbook', BookOpen, 'Chords and lyrics'],
+      ['record', 'DI and reamps', Record, 'Record and replay'],
+      ['library', 'Library', Stack, 'Presets and versions'],
+    ],
+  ],
+  [
+    'Rig and device',
+    [
+      ['guitars', 'Guitars', Guitar, 'Profiles and Even Out'],
+      ['levels', 'Soundcheck', ChartLine, 'Levels and diagnostics'],
+      ['audio', 'Audio settings', Headphones, 'Interface and buffer'],
+      ['nam', 'NAM engine', Waveform, 'Defaults'],
+      ['effects', 'Installed effects', Plugs, 'LV2 plugins'],
+      ['midi', 'MIDI', PianoKeys, 'Controller setup'],
+      ['network', 'Network', WifiHigh, 'Wi-Fi'],
+      ['accounts', 'TONE3000 account', Stack, 'Sign in'],
+      ['settings', 'All settings', Gear, 'Display, storage and power'],
+    ],
+  ],
+] as const;
+type Tool = (typeof groups)[number][1][number][0];
+export type Panel = Exclude<Tool, ToolId | 'library' | 'settings'>;
+const dock = (id: Tool): id is ToolId =>
+  id === 'player' ||
+  id === 'stems' ||
+  id === 'sheet' ||
+  id === 'setlist' ||
+  id === 'tuner' ||
+  id === 'venue';
+
+function ToolsList({
+  query,
+  choose,
+}: {
+  query: string;
+  choose: (tool: Tool) => void;
+}) {
+  const match = query.trim().toLowerCase();
+  const visible = groups
+    .map(([title, items]) => ({
+      title,
+      items: items.filter(([, name, , hint]) =>
+        (name + ' ' + hint + ' ' + title).toLowerCase().includes(match),
+      ),
+    }))
+    .filter((g) => g.items.length);
+  const artwork = 'nam block artwork capture photos'.includes(match);
+  if (!visible.length && !artwork)
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        No matching tools.
+      </p>
+    );
+  return (
+    <>
+      {artwork && <CaptureArtworkSetting />}
+      {visible.map(({ title, items }) => (
+        <section key={title} className="grid gap-1">
+          <Eyebrow>{title}</Eyebrow>
+          {items.map(([id, name, Icon, hint]) => (
+            <Button
+              className="h-auto min-h-12 justify-start gap-3 px-2 py-2 text-left"
+              variant="ghost"
+              key={id}
+              aria-label={name}
+              onClick={() => choose(id)}
+            >
+              <Icon aria-hidden="true" />
+              <span className="grid flex-1 gap-1">
+                {id === 'tone3000' ? (
+                  <img
+                    src="/brand/credits/tone3000.svg"
+                    alt="TONE3000"
+                    className="h-4 w-auto"
+                  />
+                ) : (
+                  name
+                )}
+                <span className="text-xs font-normal text-muted-foreground">
+                  {hint}
+                </span>
+              </span>
+              <CaretRight />
+            </Button>
+          ))}
+        </section>
+      ))}
+    </>
+  );
+}
+
+// Browsing a tool keeps the rig mounted. Docked tools still use AppDock's
+// single player, chart, set list and tuner. See docs/interface.md.
+export function FocusTools({ rig }: Pick<RigViewProps, 'rig'>) {
+  const [open, setOpen] = useState(false);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [query, setQuery] = useState('');
+  const list = useRef<HTMLInputElement>(null);
+  const media = useSessionMedia();
+  const { player, shown, pending, send } = media;
+  const playing = shown === 'playing' || shown === 'stalled';
+  const track = player?.track;
+  const tempo = useResource()?.tempo;
+  const change = (next: boolean) => {
+    setOpen(next);
+    if (!next) {
+      setPanel(null);
+      setQuery('');
+    }
+  };
+  const choose = (id: Tool) => {
+    if (dock(id)) {
+      change(false);
+      requestTool(id);
+    } else if (id === 'library' || id === 'settings') {
+      change(false);
+      window.location.hash = id;
+    } else setPanel(id);
+  };
+  const title = groups
+    .flatMap(([, items]) => [...items])
+    .find(([id]) => id === panel)?.[1];
+  const back = () => {
+    setPanel(null);
+    requestAnimationFrame(() => list.current?.focus());
+  };
+  let content: ReactNode;
+  if (panel === 'tempo') content = <PerformanceTempo />;
+  else if (panel)
+    content = (
+      <Suspense fallback={<span role="status">Opening {title}…</span>}>
+        <ToolPanel
+          key={panel}
+          panel={panel}
+          rig={rig}
+          choose={choose}
+          close={() => change(false)}
+        />
+      </Suspense>
+    );
+  else
+    content = (
+      <>
+        <LibrarySearch
+          label="Find a tool"
+          placeholder="Search tools and settings"
+          value={query}
+          onChange={setQuery}
+          clearLabel="Clear search"
+          inputRef={list}
+        />
+        <ToolsList query={query} choose={choose} />
+      </>
+    );
+  return (
+    <>
+      <Sheet open={open} onOpenChange={change}>
+        <SheetTrigger asChild>
+          <Button variant="ghost" aria-label="Tools" className="focus-tools">
+            <List />
+            <span>Tools</span>
+          </Button>
+        </SheetTrigger>
+        <SheetContent
+          onOpenChange={change}
+          className={panel && panel !== 'tempo' ? 'md:w-[min(50rem,88vw)]' : ''}
+          aria-describedby={undefined}
+        >
+          <SheetHeader
+            title={title ?? 'Tools'}
+            closeLabel="Close tools"
+            actions={
+              panel && (
+                <Button variant="ghost" onClick={back}>
+                  <ArrowLeft />
+                  Tools
+                </Button>
+              )
+            }
+          />
+          <SheetBody
+            key={panel ?? 'tools'}
+            className="min-w-0 overflow-x-hidden"
+          >
+            {content}
+          </SheetBody>
+        </SheetContent>
+      </Sheet>
+      <div className="focus-rehearsal">
+        {track && shown !== 'empty' && shown !== 'unavailable' && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={playing ? 'Pause backing' : 'Play backing'}
+            disabled={!rig.connected || pending}
+            onClick={() =>
+              void send({ kind: playing ? 'pause' : 'play' }, track.id)
+            }
+          >
+            {playing ? <Pause weight="fill" /> : <Play weight="fill" />}
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          aria-label="Player and stems"
+          title={track?.title ?? 'Player and stems'}
+          onClick={() => requestTool('player')}
+        >
+          <MusicNote />
+          {track ? <PlayerTime /> : 'Player'}
+        </Button>
+        <Button
+          variant="ghost"
+          aria-label="Tempo"
+          title="Tap and sync"
+          onClick={() => {
+            setPanel('tempo');
+            setOpen(true);
+          }}
+        >
+          <Metronome />
+          {tempo && Math.round(tempo.bpm) + ' BPM'}
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Chord sheet"
+          title="Chord sheet"
+          onClick={() => requestTool('sheet')}
+        >
+          <BookOpen />
+        </Button>
+      </div>
+    </>
+  );
+}

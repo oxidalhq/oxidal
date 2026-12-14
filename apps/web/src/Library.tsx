@@ -113,7 +113,9 @@ function migrateLegacyHash() {
 export function Library({
   connected,
   onOpenRig,
+  docked = false,
 }: {
+  docked?: boolean;
   connected: boolean;
   onOpenRig: () => void;
 }) {
@@ -122,8 +124,10 @@ export function Library({
     'library',
     sections,
     'mine',
+    docked,
   );
   useEffect(() => {
+    if (docked) return;
     const redirect = () => {
       const next = legacySection();
       if (next) setSection(next);

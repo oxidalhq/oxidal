@@ -4,6 +4,7 @@ import {
   ListNumbers,
   MusicNote,
   SlidersHorizontal,
+  Stack,
   Waveform,
 } from '@phosphor-icons/react';
 import {
@@ -17,6 +18,7 @@ import {
 import {
   type DockLayout,
   layoutOf,
+  moveTool,
   openTools,
   placeOf,
   showTool,
@@ -44,14 +46,20 @@ import { requestTuner } from '../../tunerNavigation';
 import { LinkedSheet } from '../library/LinkedSheet';
 import { setPresetSlot } from '../rig/PresetSlot';
 import { DockPartsContext } from './dockParts';
-import { OPEN_TOOL_EVENT, requestTool, type ToolId } from './toolNavigation';
+import {
+  type DockToolId,
+  OPEN_TOOL_EVENT,
+  requestTool,
+  type ToolRequest,
+} from './toolNavigation';
 
 /** The order tools are listed in, in the ☰ menu and a phone's sheet. */
-const ORDER: ToolId[] = [
+const ORDER: DockToolId[] = [
   'player',
   'stems',
   'sheet',
   'setlist',
+  'library',
   'tuner',
   'venue',
 ];
@@ -101,6 +109,8 @@ function StemsTool() {
 export function AppDock({
   layout,
   onLayout,
+  focus = false,
+  library,
   connected,
   stage,
   setList,
@@ -108,6 +118,8 @@ export function AppDock({
   children,
 }: {
   layout: DockLayout;
+  focus?: boolean;
+  library?: ReactNode;
   onLayout: (layout: DockLayout) => void;
   connected: boolean;
   stage: boolean;
@@ -123,9 +135,9 @@ export function AppDock({
   const track = player?.track;
   const playing = shown === 'playing' || shown === 'stalled';
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [tab, setTab] = useState<ToolId>('player');
+  const [tab, setTab] = useState<DockToolId>('player');
 
-  const all: (DockTool & { id: ToolId })[] = [
+  const all: (DockTool & { id: DockToolId })[] = [
     {
       id: 'player',
       title: 'Player',
@@ -159,6 +171,16 @@ export function AppDock({
           },
         ]
       : []),
+    ...(focus && library
+      ? [
+          {
+            id: 'library' as const,
+            title: 'Library',
+            icon: <Stack />,
+            content: library,
+          },
+        ]
+      : []),
     {
       id: 'tuner',
       title: 'Tuner',
@@ -172,38 +194,23 @@ export function AppDock({
       content: <VenueEq connected={connected} />,
     },
   ];
-  const offered = (id: ToolId) => all.some((t) => t.id === id);
+  const offered = (id: DockToolId) => all.some((t) => t.id === id);
 
-  const open = (id: ToolId) => {
+  const open = (id: DockToolId, side?: 'left' | 'right') => {
     if (!offered(id)) return;
     setTab(id);
     // A phone shows it in the sheet; the layout keeps it for a wider screen.
-    onLayout(showTool(layout, id));
+    const initial =
+      focus && ['sheet', 'setlist', 'library'].includes(id) ? 'left' : 'right';
+    onLayout(side ? moveTool(layout, id, side) : showTool(layout, id, initial));
     if (phone) setSheetOpen(true);
   };
-  const toggle = (id: ToolId) => {
+  const toggle = (id: DockToolId) => {
     if (phone) {
       if (sheetOpen && tab === id) setSheetOpen(false);
       else open(id);
     } else if (placeOf(layout, id) === 'closed') open(id);
-    else
-      onLayout({
-        ...layout,
-        zones: Object.fromEntries(
-          Object.entries(layout.zones).map(([z, zone]) => {
-            const tools = zone.tools.filter((t) => t !== id);
-            return [
-              z,
-              {
-                ...zone,
-                tools,
-                active: zone.active === id ? (tools[0] ?? null) : zone.active,
-              },
-            ];
-          }),
-        ) as DockLayout['zones'],
-        floating: layout.floating.filter((f) => f.id !== id),
-      });
+    else onLayout(moveTool(layout, id, 'closed'));
   };
 
   // A phone shows one sheet at a time: the full player or a track's
@@ -216,7 +223,7 @@ export function AppDock({
 
   // The capsule's ☰ menu lists every tool, ticked while it is open.
   const setEntries = useContext(ToolLauncherContext);
-  const shownOn = (id: ToolId) =>
+  const shownOn = (id: DockToolId) =>
     phone ? sheetOpen && tab === id : placeOf(layout, id) !== 'closed';
   const entries = all.map((t) => ({
     id: t.id,
@@ -233,16 +240,19 @@ export function AppDock({
   useEffect(() => () => setEntries?.(null), [setEntries]);
 
   // Other screens open a tool by event (the capsule's now-playing part).
-  const onOpenTool = useEffectEvent((id: ToolId) => open(id));
+  const onOpenTool = useEffectEvent((request: ToolRequest) => {
+    if (typeof request === 'string') open(request);
+    else open(request.id, request.side);
+  });
   useEffect(() => {
     const on = (event: Event) =>
-      onOpenTool((event as CustomEvent<ToolId>).detail);
+      onOpenTool((event as CustomEvent<ToolRequest>).detail);
     window.addEventListener(OPEN_TOOL_EVENT, on);
     return () => window.removeEventListener(OPEN_TOOL_EVENT, on);
   }, []);
 
   const inSheet = openTools(layout, ORDER).filter((id) =>
-    offered(id as ToolId),
+    offered(id as DockToolId),
   );
   const tabs = all.filter(
     (t) =>
@@ -257,6 +267,7 @@ export function AppDock({
   return (
     <>
       <DockZones
+        focus={focus}
         tools={all}
         layout={phone ? EMPTY : layout}
         onLayout={(next) => {
@@ -278,7 +289,7 @@ export function AppDock({
           open={sheetOpen}
           onOpenChange={setSheetOpen}
           active={tab}
-          onActive={(id) => setTab(id as ToolId)}
+          onActive={(id) => setTab(id as DockToolId)}
           tools={tabs}
         />
       )}
