@@ -195,3 +195,17 @@ it('uses the saved Library name in a switch warning when the embedded name diffe
     'Saved Lead has unsaved changes. Opening Clean',
   );
 });
+
+it('centres the Focus switch indicator without the Classic card', () => {
+  const { view } = props();
+  render(
+    <RigHeader {...view} focus vm={{ ...view.vm, performSwitching: true }} />,
+  );
+  const status = screen.getByText('Waiting for the audio engine…');
+  expect(status.closest('[data-rig-switching]')).toHaveClass(
+    'fixed',
+    'inset-0',
+    'place-items-center',
+    'pointer-events-none',
+  );
+});

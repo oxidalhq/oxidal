@@ -52,6 +52,7 @@ import {
   FirstRun,
   type FirstRunRoute,
 } from '@oxidal/design-system/patterns/first-run';
+import { FocusLoading } from '@oxidal/design-system/patterns/focus-loading';
 import { RigSheet } from '@oxidal/design-system/patterns/rig-sheet';
 import { SettingsPage } from '@oxidal/design-system/patterns/settings-page';
 import {
@@ -954,7 +955,9 @@ function InstrumentApp() {
                 </Button>
               </div>
             )}
-            {!state ? (
+            {!state && focus ? (
+              <FocusLoading label="Connecting to Oxidal…" />
+            ) : !state ? (
               <LoadingScreen
                 label="Connecting to Oxidal"
                 skeleton={
@@ -993,10 +996,14 @@ function InstrumentApp() {
                 />
                 <Suspense
                   fallback={
-                    <LoadingScreen
-                      label="Loading the rig"
-                      skeleton={<RigSkeleton />}
-                    />
+                    focus ? (
+                      <FocusLoading label="Loading the rig…" />
+                    ) : (
+                      <LoadingScreen
+                        label="Loading the rig"
+                        skeleton={<RigSkeleton />}
+                      />
+                    )
                   }
                 >
                   <FeatureBoundary name="the mixed rig">

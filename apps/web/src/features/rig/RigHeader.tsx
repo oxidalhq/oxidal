@@ -12,6 +12,7 @@ import { ActionRow } from '@oxidal/design-system/components/form-layout';
 import { Caption } from '@oxidal/design-system/components/text';
 import { useMedia } from '@oxidal/design-system/lib/use-media';
 import { BarSlotContext } from '@oxidal/design-system/patterns/dock-context';
+import { FocusLoading } from '@oxidal/design-system/patterns/focus-loading';
 import { RigHeading } from '@oxidal/design-system/patterns/rig-heading';
 import { PerformButton } from '@oxidal/design-system/patterns/rig-top-bar';
 
@@ -314,24 +315,34 @@ export function RigHeader({
           />,
           presetSlot,
         )}
-      {performSwitching && (
-        <div
-          data-rig-switching
-          className="flex min-h-48 items-center justify-center gap-3 rounded-md border border-border bg-card p-6 [&_small]:text-muted-foreground [&>span]:grid [&>span]:gap-0.5 [&>svg]:size-6 motion-safe:[&>svg]:animate-spin [[data-display=epaper]_&>svg]:animate-none"
-          role="status"
-          aria-live="polite"
-        >
-          <ArrowsClockwise aria-hidden="true" />
-          <span>
-            <strong>
-              {rig.requestedPreset
+      {performSwitching &&
+        (focus ? (
+          <FocusLoading
+            label={
+              rig.requestedPreset
                 ? `Changing to ${rig.requestedPreset.name}…`
-                : 'Preparing preset…'}
-            </strong>
-            <small>Waiting for the audio engine…</small>
-          </span>
-        </div>
-      )}
+                : 'Preparing preset…'
+            }
+            detail="Waiting for the audio engine…"
+          />
+        ) : (
+          <div
+            data-rig-switching
+            className="flex min-h-48 items-center justify-center gap-3 rounded-md border border-border bg-card p-6 [&_small]:text-muted-foreground [&>span]:grid [&>span]:gap-0.5 [&>svg]:size-6 motion-safe:[&>svg]:animate-spin [[data-display=epaper]_&>svg]:animate-none"
+            role="status"
+            aria-live="polite"
+          >
+            <ArrowsClockwise aria-hidden="true" />
+            <span>
+              <strong>
+                {rig.requestedPreset
+                  ? `Changing to ${rig.requestedPreset.name}…`
+                  : 'Preparing preset…'}
+              </strong>
+              <small>Waiting for the audio engine…</small>
+            </span>
+          </div>
+        ))}
       {rig.documentError && !performSwitching && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
           <span className="min-w-0 flex-1 wrap-anywhere">
