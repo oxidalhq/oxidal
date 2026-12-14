@@ -1,0 +1,4077 @@
+[
+  {
+    "uri": "http://guitarix.sourceforge.net/plugins/gxautowah#autowah",
+    "name": "GxAutoWah",
+    "category": "Filter",
+    "author": "Guitarix team",
+    "ports": [
+      { "symbol": "BYPASS", "min": 0, "max": 1, "default": 1, "kind": "toggle" }
+    ]
+  },
+  {
+    "uri": "http://guitarix.sourceforge.net/plugins/gx_bmp_#_bmp_",
+    "name": "GxBigMuffPi",
+    "category": "Distortion",
+    "author": "Guitarix team",
+    "ports": [
+      {
+        "symbol": "SUSTAIN",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      { "symbol": "TONE", "min": 0, "max": 1, "default": 0.5, "kind": "range" },
+      {
+        "symbol": "VOLUME",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://guitarix.sourceforge.net/plugins/gx_chorus_stereo#_chorus_stereo",
+    "name": "GxChorus-Stereo",
+    "category": "Chorus",
+    "author": "Guitarix team",
+    "ports": [
+      {
+        "symbol": "level",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "delay",
+        "min": 0,
+        "max": 0.2,
+        "default": 0.02,
+        "kind": "range"
+      },
+      {
+        "symbol": "depth",
+        "min": 0,
+        "max": 1,
+        "default": 0.02,
+        "kind": "range"
+      },
+      {
+        "symbol": "freq",
+        "min": 0.1,
+        "max": 10,
+        "default": 3,
+        "kind": "range"
+      },
+      { "symbol": "BYPASS", "min": 0, "max": 1, "default": 1, "kind": "toggle" }
+    ]
+  },
+  {
+    "uri": "http://guitarix.sourceforge.net/plugins/gx_compressor#_compressor",
+    "name": "GxCompressor",
+    "category": "Compressor",
+    "author": "Guitarix team",
+    "ports": [
+      { "symbol": "RATIO", "min": 1, "max": 20, "default": 2, "kind": "range" },
+      { "symbol": "KNEE", "min": 0, "max": 20, "default": 3, "kind": "range" },
+      {
+        "symbol": "THRESHOLD",
+        "min": -96,
+        "max": 10,
+        "default": -20,
+        "kind": "range"
+      },
+      {
+        "symbol": "RELEASE",
+        "min": 0,
+        "max": 10,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "ATTACK",
+        "min": 0,
+        "max": 1,
+        "default": 0.002,
+        "kind": "range"
+      },
+      { "symbol": "BYPASS", "min": 0, "max": 1, "default": 1, "kind": "toggle" }
+    ]
+  },
+  {
+    "uri": "http://guitarix.sourceforge.net/plugins/gx_phaser#_phaser",
+    "name": "GxPhaser",
+    "category": "Phaser",
+    "author": "Guitarix team",
+    "ports": [
+      {
+        "symbol": "dry_wet",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "kind": "range"
+      },
+      {
+        "symbol": "level",
+        "min": -60,
+        "max": 10,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "speed",
+        "min": 0,
+        "max": 10,
+        "default": 0.5,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://guitarix.sourceforge.net/plugins/gx_aclipper_#_aclipper_",
+    "name": "GxRat",
+    "category": "Distortion",
+    "author": "Guitarix team",
+    "ports": [
+      {
+        "symbol": "DRIVE",
+        "min": 0,
+        "max": 1,
+        "default": 0.3,
+        "kind": "range"
+      },
+      {
+        "symbol": "LEVEL",
+        "min": -20,
+        "max": 12,
+        "default": -7,
+        "kind": "range"
+      },
+      { "symbol": "TONE", "min": 0, "max": 1, "default": 0.5, "kind": "range" },
+      { "symbol": "BYPASS", "min": 0, "max": 1, "default": 1, "kind": "toggle" }
+    ]
+  },
+  {
+    "uri": "http://guitarix.sourceforge.net/plugins/gx_reverb_stereo#_reverb_stereo",
+    "name": "GxReverb-Stereo",
+    "category": "Reverb",
+    "author": "Guitarix team",
+    "ports": [
+      {
+        "symbol": "dry_wet",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "kind": "range"
+      },
+      {
+        "symbol": "lfo",
+        "min": 0.2,
+        "max": 5,
+        "default": 0.2,
+        "kind": "range"
+      },
+      {
+        "symbol": "roomsize",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      { "symbol": "damp", "min": 0, "max": 1, "default": 0.2, "kind": "range" },
+      {
+        "symbol": "mode",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "linear" },
+          { "value": 1, "label": "pingpong" }
+        ]
+      }
+    ]
+  },
+  {
+    "uri": "http://guitarix.sourceforge.net/plugins/gx_tremolo#_tremolo",
+    "name": "GxTremolo",
+    "category": "Modulator",
+    "author": "Guitarix team",
+    "ports": [
+      {
+        "symbol": "dry_wet",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "kind": "range"
+      },
+      {
+        "symbol": "mode",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "triangle" },
+          { "value": 1, "label": "sine" }
+        ]
+      },
+      {
+        "symbol": "depth",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "freq",
+        "min": 0.1,
+        "max": 50,
+        "default": 5,
+        "kind": "range"
+      },
+      {
+        "symbol": "reset",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "integer": true,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://guitarix.sourceforge.net/plugins/gxts9#ts9sim",
+    "name": "GxTubeScreamer",
+    "category": "Distortion",
+    "author": "Guitarix team",
+    "ports": [
+      {
+        "symbol": "fslider0_",
+        "min": -20,
+        "max": 4,
+        "default": -16,
+        "kind": "range"
+      },
+      {
+        "symbol": "fslider1_",
+        "min": 100,
+        "max": 1000,
+        "default": 400,
+        "kind": "range"
+      },
+      {
+        "symbol": "fslider2_",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      { "symbol": "BYPASS", "min": 0, "max": 1, "default": 1, "kind": "toggle" }
+    ]
+  },
+  {
+    "uri": "http://guitarix.sourceforge.net/plugins/gx_zita_rev1_stereo#_zita_rev1_stereo",
+    "name": "GxZita_rev1-Stereo",
+    "category": "Reverb",
+    "author": "Guitarix team",
+    "ports": [
+      {
+        "symbol": "level",
+        "min": -60,
+        "max": 4,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "EQ2_FREQ",
+        "min": 160,
+        "max": 10000,
+        "default": 1500,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "EQ1_LEVEL",
+        "min": -15,
+        "max": 15,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "EQ1_FREQ",
+        "min": 40,
+        "max": 2500,
+        "default": 315,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "IN_DELAY",
+        "min": 20,
+        "max": 100,
+        "default": 60,
+        "kind": "range"
+      },
+      {
+        "symbol": "LOW_RT60",
+        "min": 1,
+        "max": 8,
+        "default": 3,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "LF_X",
+        "min": 50,
+        "max": 1000,
+        "default": 200,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "HF_DAMPING",
+        "min": 1500,
+        "max": 23520,
+        "default": 6000,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "MID_RT60",
+        "min": 1,
+        "max": 8,
+        "default": 2,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "DRY_WET_MIX",
+        "min": -1,
+        "max": 1,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "EQ2_LEVEL",
+        "min": -15,
+        "max": 15,
+        "default": 0,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://invadarecords.com/plugins/lv2/filter/hpf/stereo",
+    "name": "Invada High Pass Filter (stereo)",
+    "category": "Highpass",
+    "author": "Invada",
+    "ports": [
+      {
+        "symbol": "bypass",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "freq",
+        "min": 20,
+        "max": 20000,
+        "default": 1000,
+        "kind": "range"
+      },
+      { "symbol": "gain", "min": 0, "max": 12, "default": 0, "kind": "range" },
+      { "symbol": "noClip", "min": 0, "max": 1, "default": 0, "kind": "toggle" }
+    ]
+  },
+  {
+    "uri": "http://invadarecords.com/plugins/lv2/filter/lpf/stereo",
+    "name": "Invada Low Pass Filter (stereo)",
+    "category": "Lowpass",
+    "author": "Invada",
+    "ports": [
+      {
+        "symbol": "bypass",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "freq",
+        "min": 20,
+        "max": 20000,
+        "default": 1000,
+        "kind": "range"
+      },
+      { "symbol": "gain", "min": 0, "max": 12, "default": 0, "kind": "range" },
+      { "symbol": "noClip", "min": 0, "max": 1, "default": 0, "kind": "toggle" }
+    ]
+  },
+  {
+    "uri": "http://drobilla.net/plugins/mda/DubDelay",
+    "name": "MDA DubDelay",
+    "category": "Delay",
+    "author": "David Robillard",
+    "ports": [
+      {
+        "symbol": "delay",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "feedback",
+        "min": 0,
+        "max": 1,
+        "default": 0.7,
+        "kind": "range"
+      },
+      {
+        "symbol": "fb_tone",
+        "min": 0,
+        "max": 1,
+        "default": 0.4,
+        "kind": "range"
+      },
+      {
+        "symbol": "lfo_depth",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "lfo_rate",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "fx_mix",
+        "min": 0,
+        "max": 1,
+        "default": 0.33,
+        "kind": "range"
+      },
+      {
+        "symbol": "output",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://drobilla.net/plugins/mda/RezFilter",
+    "name": "MDA RezFilter",
+    "category": "Filter",
+    "author": "David Robillard",
+    "ports": [
+      {
+        "symbol": "freq",
+        "min": 0,
+        "max": 1,
+        "default": 0.33,
+        "kind": "range"
+      },
+      { "symbol": "res", "min": 0, "max": 1, "default": 0.7, "kind": "range" },
+      {
+        "symbol": "output",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "env_vcf",
+        "min": 0,
+        "max": 1,
+        "default": 0.85,
+        "kind": "range"
+      },
+      { "symbol": "attack", "min": 0, "max": 1, "default": 0, "kind": "range" },
+      {
+        "symbol": "release",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "lfo_vcf",
+        "min": 0,
+        "max": 1,
+        "default": 0.7,
+        "kind": "range"
+      },
+      {
+        "symbol": "lfo_rate",
+        "min": 0,
+        "max": 1,
+        "default": 0.4,
+        "kind": "range"
+      },
+      {
+        "symbol": "trigger",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "max_freq",
+        "min": 0,
+        "max": 1,
+        "default": 0.75,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://drobilla.net/plugins/mda/Tracker",
+    "name": "MDA Tracker",
+    "category": "Spectral",
+    "author": "David Robillard",
+    "ports": [
+      { "symbol": "mode", "min": 0, "max": 1, "default": 0, "kind": "range" },
+      {
+        "symbol": "dynamics",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "kind": "range"
+      },
+      { "symbol": "mix", "min": 0, "max": 1, "default": 1, "kind": "range" },
+      {
+        "symbol": "glide",
+        "min": 0,
+        "max": 1,
+        "default": 0.97,
+        "kind": "range"
+      },
+      {
+        "symbol": "transpose",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "maximum",
+        "min": 0,
+        "max": 1,
+        "default": 0.8,
+        "kind": "range"
+      },
+      {
+        "symbol": "trigger",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "output",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:hold#stereo",
+    "name": "Oxidal Hold (Stereo)",
+    "category": "Spectral",
+    "ports": [
+      {
+        "symbol": "hold",
+        "name": "Hold",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "integer": true,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "attack",
+        "name": "Attack",
+        "min": 10,
+        "max": 5000,
+        "default": 300,
+        "unit": "ms",
+        "kind": "range"
+      },
+      {
+        "symbol": "release",
+        "name": "Release",
+        "min": 10,
+        "max": 10000,
+        "default": 1500,
+        "unit": "ms",
+        "kind": "range"
+      },
+      {
+        "symbol": "level",
+        "name": "Level",
+        "min": -40,
+        "max": 6,
+        "default": 0,
+        "unit": "dB",
+        "kind": "range"
+      },
+      {
+        "symbol": "dry",
+        "name": "Dry",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "integer": true,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "focus",
+        "name": "Focus",
+        "min": 0,
+        "max": 100,
+        "default": 80,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "width",
+        "name": "Width",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:swell#stereo",
+    "name": "Oxidal Swell (Stereo)",
+    "category": "Envelope",
+    "ports": [
+      {
+        "symbol": "threshold",
+        "name": "Threshold",
+        "min": -70,
+        "max": -10,
+        "default": -45,
+        "unit": "dB",
+        "kind": "range"
+      },
+      {
+        "symbol": "sensitivity",
+        "name": "Sensitivity",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "time",
+        "name": "Swell time",
+        "min": 20,
+        "max": 4000,
+        "default": 600,
+        "unit": "ms",
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "release",
+        "name": "Release",
+        "min": 10,
+        "max": 5000,
+        "default": 300,
+        "unit": "ms",
+        "kind": "range"
+      },
+      {
+        "symbol": "curve",
+        "name": "Curve",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "mix",
+        "name": "Mix",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "unit": "%",
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://guitarix.sourceforge.net/plugins/gxtape#tape",
+    "name": "GxTape",
+    "category": "Filter",
+    "author": "Guitarix team",
+    "ports": [
+      { "symbol": "on", "min": 0, "max": 1, "default": 1, "kind": "range" },
+      {
+        "symbol": "drive",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "wowdepth",
+        "min": 0,
+        "max": 0.03,
+        "default": 0.02,
+        "kind": "range"
+      },
+      {
+        "symbol": "wowfreq",
+        "min": 0,
+        "max": 4,
+        "default": 1.4,
+        "kind": "range"
+      },
+      {
+        "symbol": "flutdepth",
+        "min": 0,
+        "max": 0.03,
+        "default": 0.02,
+        "kind": "range"
+      },
+      {
+        "symbol": "flutfreq",
+        "min": 4,
+        "max": 60,
+        "default": 20,
+        "kind": "range"
+      },
+      { "symbol": "hiss", "min": 0, "max": 1, "default": 0.4, "kind": "range" },
+      { "symbol": "type", "min": 0, "max": 1, "default": 0, "kind": "range" },
+      { "symbol": "speed", "min": 0, "max": 1, "default": 0, "kind": "range" },
+      { "symbol": "gain", "min": 0, "max": 1, "default": 0.5, "kind": "range" }
+    ]
+  },
+  {
+    "uri": "http://drobilla.net/plugins/mda/Degrade",
+    "name": "MDA Degrade",
+    "category": "Distortion",
+    "author": "David Robillard",
+    "ports": [
+      {
+        "symbol": "headroom",
+        "min": 0,
+        "max": 1,
+        "default": 0.8,
+        "kind": "range"
+      },
+      {
+        "symbol": "quant",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "rate",
+        "min": 0,
+        "max": 1,
+        "default": 0.65,
+        "kind": "range"
+      },
+      {
+        "symbol": "post_filt",
+        "min": 0,
+        "max": 1,
+        "default": 0.9,
+        "kind": "range"
+      },
+      {
+        "symbol": "non_lin",
+        "min": 0,
+        "max": 1,
+        "default": 0.58,
+        "kind": "range"
+      },
+      {
+        "symbol": "output",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://drobilla.net/plugins/mda/Leslie",
+    "name": "MDA Leslie",
+    "category": "Simulator",
+    "author": "David Robillard",
+    "ports": [
+      { "symbol": "mode", "min": 0, "max": 1, "default": 0.5, "kind": "range" },
+      {
+        "symbol": "lo_width",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "lo_throb",
+        "min": 0,
+        "max": 1,
+        "default": 0.6,
+        "kind": "range"
+      },
+      {
+        "symbol": "hi_width",
+        "min": 0,
+        "max": 1,
+        "default": 0.7,
+        "kind": "range"
+      },
+      {
+        "symbol": "hi_depth",
+        "min": 0,
+        "max": 1,
+        "default": 0.6,
+        "kind": "range"
+      },
+      {
+        "symbol": "hi_throb",
+        "min": 0,
+        "max": 1,
+        "default": 0.7,
+        "kind": "range"
+      },
+      {
+        "symbol": "x_over",
+        "min": 0,
+        "max": 1,
+        "default": 0.48,
+        "kind": "range"
+      },
+      {
+        "symbol": "output",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      { "symbol": "speed", "min": 0, "max": 1, "default": 0.5, "kind": "range" }
+    ]
+  },
+  {
+    "uri": "http://drobilla.net/plugins/mda/RingMod",
+    "name": "MDA RingMod",
+    "category": "Modulator",
+    "author": "David Robillard",
+    "ports": [
+      {
+        "symbol": "freq",
+        "min": 0,
+        "max": 1,
+        "default": 0.0625,
+        "kind": "range"
+      },
+      { "symbol": "fine", "min": 0, "max": 1, "default": 0, "kind": "range" },
+      {
+        "symbol": "feedback",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://drobilla.net/plugins/mda/SubSynth",
+    "name": "MDA SubSynth",
+    "category": "Distortion",
+    "author": "David Robillard",
+    "ports": [
+      { "symbol": "type", "min": 0, "max": 1, "default": 0, "kind": "range" },
+      {
+        "symbol": "level",
+        "min": 0,
+        "max": 1,
+        "default": 0.3,
+        "kind": "range"
+      },
+      { "symbol": "tune", "min": 0, "max": 1, "default": 0.6, "kind": "range" },
+      {
+        "symbol": "dry_mix",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "kind": "range"
+      },
+      {
+        "symbol": "thresh",
+        "min": 0,
+        "max": 1,
+        "default": 0.6,
+        "kind": "range"
+      },
+      {
+        "symbol": "release",
+        "min": 0,
+        "max": 1,
+        "default": 0.65,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:pitch#stereo",
+    "name": "Oxidal Pitch (Stereo)",
+    "category": "Pitch Shifter",
+    "ports": [
+      {
+        "symbol": "enabled",
+        "name": "Enabled",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "integer": true,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "semitones",
+        "name": "Semitones",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "st",
+        "kind": "range"
+      },
+      {
+        "symbol": "step",
+        "name": "Step",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "integer": true,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "tonality",
+        "name": "Tonality (top = off)",
+        "min": 1000,
+        "max": 20000,
+        "default": 20000,
+        "unit": "Hz",
+        "kind": "range"
+      },
+      {
+        "symbol": "window",
+        "name": "Buffer",
+        "min": 0,
+        "max": 3,
+        "default": 1,
+        "integer": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "input_mode",
+        "name": "Input",
+        "min": 0,
+        "max": 2,
+        "default": 0,
+        "integer": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "mix",
+        "name": "Pitch mix",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://plugin.org.uk/swh-plugins/revdelay",
+    "name": "Reverse Delay (5s max)",
+    "category": "Delay",
+    "author": "Steve Harris",
+    "ports": [
+      {
+        "symbol": "delay_time",
+        "min": 0,
+        "max": 5,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "dry_level",
+        "min": -70,
+        "max": 0,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "wet_level",
+        "min": -70,
+        "max": 0,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "feedback",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "xfade_samp",
+        "min": 0,
+        "max": 5000,
+        "default": 1250,
+        "integer": true,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://drobilla.net/plugins/fomp/autowah",
+    "name": "Auto-wah",
+    "category": "Filter",
+    "author": "David Robillard",
+    "ports": [
+      {
+        "symbol": "drive",
+        "min": -20,
+        "max": 20,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "decay",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "range",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      { "symbol": "freq", "min": 0, "max": 1, "default": 0.5, "kind": "range" },
+      { "symbol": "mix", "min": 0, "max": 1, "default": 0.5, "kind": "range" }
+    ]
+  },
+  {
+    "uri": "http://drobilla.net/plugins/fomp/cs_chorus2",
+    "name": "CS Chorus 2",
+    "category": "Chorus",
+    "author": "David Robillard",
+    "ports": [
+      { "symbol": "delay", "min": 0, "max": 30, "default": 1, "kind": "range" },
+      {
+        "symbol": "mod_freq_1",
+        "min": 0.003,
+        "max": 10,
+        "default": 0.25,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "mod_amp_1",
+        "min": 0,
+        "max": 10,
+        "default": 1,
+        "kind": "range"
+      },
+      {
+        "symbol": "mod_freq_2",
+        "min": 0.01,
+        "max": 30,
+        "default": 0.125,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "mod_amp_2",
+        "min": 0,
+        "max": 3,
+        "default": 0.5,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://drobilla.net/plugins/fomp/cs_phaser1_lfo",
+    "name": "CS Phaser 1 with LFO",
+    "category": "Phaser",
+    "author": "David Robillard",
+    "ports": [
+      {
+        "symbol": "in_gain",
+        "min": -40,
+        "max": 10,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "sections",
+        "min": 1,
+        "max": 30,
+        "default": 2,
+        "integer": true,
+        "kind": "range"
+      },
+      { "symbol": "freq", "min": -6, "max": 6, "default": 0, "kind": "range" },
+      {
+        "symbol": "lfo_freq",
+        "min": 0.01,
+        "max": 30,
+        "default": 1,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "lfo_waveform",
+        "min": -1,
+        "max": 1,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "mod_gain",
+        "min": 0,
+        "max": 10,
+        "default": 1,
+        "kind": "range"
+      },
+      {
+        "symbol": "fb_gain",
+        "min": -1,
+        "max": 1,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "out_mix",
+        "min": -1,
+        "max": 1,
+        "default": 0,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "urn:dragonfly:early",
+    "name": "Dragonfly Early Reflections",
+    "category": "Reverb",
+    "author": "Michael Willis",
+    "ports": [
+      {
+        "symbol": "dry_level",
+        "min": 0,
+        "max": 100,
+        "default": 80,
+        "kind": "range"
+      },
+      {
+        "symbol": "early_level",
+        "min": 0,
+        "max": 100,
+        "default": 20,
+        "kind": "range"
+      },
+      {
+        "symbol": "program",
+        "min": 0,
+        "max": 7,
+        "default": 2,
+        "integer": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "size",
+        "min": 10,
+        "max": 60,
+        "default": 20,
+        "kind": "range"
+      },
+      {
+        "symbol": "width",
+        "min": 50,
+        "max": 150,
+        "default": 100,
+        "kind": "range"
+      },
+      {
+        "symbol": "low_cut",
+        "min": 0,
+        "max": 200,
+        "default": 50,
+        "kind": "range"
+      },
+      {
+        "symbol": "high_cut",
+        "min": 1000,
+        "max": 16000,
+        "default": 10000,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "https://github.com/michaelwillis/dragonfly-reverb",
+    "name": "Dragonfly Hall Reverb",
+    "category": "Reverb",
+    "author": "Michael Willis and Rob vd Berg",
+    "ports": [
+      {
+        "symbol": "dry_level",
+        "min": 0,
+        "max": 100,
+        "default": 80,
+        "kind": "range"
+      },
+      {
+        "symbol": "early_level",
+        "min": 0,
+        "max": 100,
+        "default": 10,
+        "kind": "range"
+      },
+      {
+        "symbol": "late_level",
+        "min": 0,
+        "max": 100,
+        "default": 20,
+        "kind": "range"
+      },
+      {
+        "symbol": "size",
+        "min": 10,
+        "max": 60,
+        "default": 24,
+        "kind": "range"
+      },
+      {
+        "symbol": "width",
+        "min": 50,
+        "max": 150,
+        "default": 100,
+        "kind": "range"
+      },
+      {
+        "symbol": "delay",
+        "min": 0,
+        "max": 100,
+        "default": 4,
+        "kind": "range"
+      },
+      {
+        "symbol": "diffuse",
+        "min": 0,
+        "max": 100,
+        "default": 90,
+        "kind": "range"
+      },
+      {
+        "symbol": "low_cut",
+        "min": 0,
+        "max": 200,
+        "default": 4,
+        "kind": "range"
+      },
+      {
+        "symbol": "low_xo",
+        "min": 200,
+        "max": 1200,
+        "default": 500,
+        "kind": "range"
+      },
+      {
+        "symbol": "low_mult",
+        "min": 0.5,
+        "max": 2.5,
+        "default": 1.3,
+        "kind": "range"
+      },
+      {
+        "symbol": "high_cut",
+        "min": 1000,
+        "max": 16000,
+        "default": 7600,
+        "kind": "range"
+      },
+      {
+        "symbol": "high_xo",
+        "min": 1000,
+        "max": 16000,
+        "default": 5500,
+        "kind": "range"
+      },
+      {
+        "symbol": "high_mult",
+        "min": 0.2,
+        "max": 1.2,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "spin",
+        "min": 0,
+        "max": 10,
+        "default": 3.3,
+        "kind": "range"
+      },
+      {
+        "symbol": "wander",
+        "min": 0,
+        "max": 40,
+        "default": 15,
+        "kind": "range"
+      },
+      {
+        "symbol": "decay",
+        "min": 0.1,
+        "max": 10,
+        "default": 1.3,
+        "kind": "range"
+      },
+      {
+        "symbol": "early_send",
+        "min": 0,
+        "max": 100,
+        "default": 20,
+        "kind": "range"
+      },
+      {
+        "symbol": "modulation",
+        "min": 0,
+        "max": 100,
+        "default": 15,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://gareus.org/oss/lv2/darc#stereo",
+    "name": "x42-comp - Dynamic Compressor Stereo",
+    "category": "Compressor",
+    "author": "Robin Gareus",
+    "ports": [
+      {
+        "symbol": "enable",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "integer": true,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "hold",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "integer": true,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "inputgain",
+        "min": -10,
+        "max": 30,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "threshold",
+        "min": -50,
+        "max": -10,
+        "default": -30,
+        "kind": "range"
+      },
+      { "symbol": "Ratio", "min": 0, "max": 1, "default": 0, "kind": "range" },
+      {
+        "symbol": "attack",
+        "min": 0.001,
+        "max": 0.1,
+        "default": 0.01,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "release",
+        "min": 0.03,
+        "max": 3,
+        "default": 0.3,
+        "logarithmic": true,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://guitarix.sourceforge.net/plugins/gx_shimmizita_#_shimmizita_",
+    "name": "Gxshimmizita",
+    "category": "Reverb",
+    "author": "Guitarix team",
+    "ports": [
+      {
+        "symbol": "CONTROL",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      { "symbol": "DEPTH", "min": 0, "max": 1, "default": 0, "kind": "range" },
+      {
+        "symbol": "DRYWET",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "ENVELOPE",
+        "min": 0.1,
+        "max": 3,
+        "default": 1,
+        "kind": "range"
+      },
+      {
+        "symbol": "F1",
+        "min": 50,
+        "max": 1000,
+        "default": 200,
+        "kind": "range"
+      },
+      {
+        "symbol": "F2",
+        "min": 1500,
+        "max": 23520,
+        "default": 6000,
+        "kind": "range"
+      },
+      { "symbol": "MODE", "min": -3, "max": 3, "default": 0, "kind": "range" },
+      {
+        "symbol": "PSDRYWET",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      { "symbol": "SHIFT", "min": -6, "max": 6, "default": 0, "kind": "range" },
+      {
+        "symbol": "SPEED",
+        "min": 0.1,
+        "max": 10,
+        "default": 0.1,
+        "kind": "range"
+      },
+      { "symbol": "T60DS", "min": 1, "max": 8, "default": 3, "kind": "range" },
+      { "symbol": "T60M", "min": 1, "max": 8, "default": 2, "kind": "range" }
+    ]
+  },
+  {
+    "uri": "http://guitarix.sourceforge.net/plugins/gx_duck_delay_st_#_duck_delay_st_",
+    "name": "Gxduck_delay_st",
+    "category": "Delay",
+    "author": "Guitarix team",
+    "ports": [
+      {
+        "symbol": "AMOUNT",
+        "min": 0,
+        "max": 56,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "ATTACK",
+        "min": 0.05,
+        "max": 0.5,
+        "default": 0.1,
+        "kind": "range"
+      },
+      {
+        "symbol": "COLORATION",
+        "min": -1,
+        "max": 1,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "EFFECT",
+        "min": -16,
+        "max": 4,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "FEEDBACK",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "PINGPONG",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "RELEASE",
+        "min": 0.05,
+        "max": 2,
+        "default": 0.1,
+        "kind": "range"
+      },
+      {
+        "symbol": "TIME",
+        "min": 1,
+        "max": 2000,
+        "default": 500,
+        "kind": "range"
+      },
+      { "symbol": "BYPASS", "min": 0, "max": 1, "default": 1, "kind": "toggle" }
+    ]
+  },
+  {
+    "uri": "http://guitarix.sourceforge.net/plugins/gx_oc_2_#_oc_2_",
+    "name": "Gxoc_2",
+    "category": "Pitch Shifter",
+    "author": "Guitarix team",
+    "ports": [
+      {
+        "symbol": "DIRECT",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "OCTAVE1",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "OCTAVE2",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://calf.sourceforge.net/plugins/VintageDelay",
+    "name": "Calf Vintage Delay",
+    "category": "Delay",
+    "author": "Calf Studio Gear",
+    "ports": [
+      { "symbol": "on", "min": 0, "max": 1, "default": 1, "kind": "toggle" },
+      {
+        "symbol": "level_in",
+        "min": 0.015625,
+        "max": 64,
+        "default": 1,
+        "kind": "range"
+      },
+      {
+        "symbol": "level_out",
+        "min": 0.015625,
+        "max": 64,
+        "default": 1,
+        "kind": "range"
+      },
+      {
+        "symbol": "subdiv",
+        "min": 1,
+        "max": 16,
+        "default": 4,
+        "integer": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "time_l",
+        "min": 1,
+        "max": 16,
+        "default": 3,
+        "integer": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "time_r",
+        "min": 1,
+        "max": 16,
+        "default": 5,
+        "integer": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "feedback",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "amount",
+        "min": 0,
+        "max": 4,
+        "default": 0.25,
+        "kind": "range"
+      },
+      {
+        "symbol": "mix_mode",
+        "min": 0,
+        "max": 3,
+        "default": 1,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "Stereo" },
+          { "value": 1, "label": "Ping-Pong" },
+          { "value": 2, "label": "L then R" },
+          { "value": 3, "label": "R then L" }
+        ]
+      },
+      {
+        "symbol": "medium",
+        "min": 0,
+        "max": 2,
+        "default": 1,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "Plain" },
+          { "value": 1, "label": "Tape" },
+          { "value": 2, "label": "Old Tape" }
+        ]
+      },
+      { "symbol": "dry", "min": 0, "max": 4, "default": 1, "kind": "range" },
+      { "symbol": "width", "min": -1, "max": 1, "default": 1, "kind": "range" },
+      {
+        "symbol": "fragmentation",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "Repeating" },
+          { "value": 1, "label": "Pattern" }
+        ]
+      },
+      {
+        "symbol": "pbeats",
+        "min": 1,
+        "max": 8,
+        "default": 4,
+        "integer": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "pfrag",
+        "min": 1,
+        "max": 8,
+        "default": 4,
+        "integer": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "timing",
+        "min": 0,
+        "max": 3,
+        "default": 0,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "BPM" },
+          { "value": 1, "label": "ms" },
+          { "value": 2, "label": "Hz" },
+          { "value": 3, "label": "Sync" }
+        ]
+      },
+      {
+        "symbol": "bpm",
+        "min": 30,
+        "max": 300,
+        "default": 120,
+        "kind": "range"
+      },
+      {
+        "symbol": "ms",
+        "min": 10,
+        "max": 2000,
+        "default": 500,
+        "integer": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "hz",
+        "min": 0.01,
+        "max": 100,
+        "default": 2,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "bpm_host",
+        "min": 1,
+        "max": 300,
+        "default": 120,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://calf.sourceforge.net/plugins/ReverseDelay",
+    "name": "Calf Reverse Delay",
+    "category": "Delay",
+    "author": "Calf Studio Gear",
+    "ports": [
+      {
+        "symbol": "bpm",
+        "min": 30,
+        "max": 300,
+        "default": 120,
+        "kind": "range"
+      },
+      {
+        "symbol": "bpm_host",
+        "min": 1,
+        "max": 300,
+        "default": 120,
+        "kind": "range"
+      },
+      {
+        "symbol": "subdiv",
+        "min": 1,
+        "max": 16,
+        "default": 4,
+        "integer": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "time_l",
+        "min": 1,
+        "max": 16,
+        "default": 5,
+        "integer": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "time_r",
+        "min": 1,
+        "max": 16,
+        "default": 5,
+        "integer": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "feedback",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "amount",
+        "min": -1,
+        "max": 1,
+        "default": 0,
+        "kind": "range"
+      },
+      { "symbol": "width", "min": 0, "max": 1, "default": 0, "kind": "range" },
+      { "symbol": "sync", "min": 0, "max": 1, "default": 0, "kind": "toggle" },
+      { "symbol": "reset", "min": 0, "max": 1, "default": 0, "kind": "toggle" },
+      {
+        "symbol": "window",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "bypass",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "level_in",
+        "min": 0.015625,
+        "max": 64,
+        "default": 1,
+        "kind": "range"
+      },
+      {
+        "symbol": "level_out",
+        "min": 0.015625,
+        "max": 64,
+        "default": 1,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://calf.sourceforge.net/plugins/MultiChorus",
+    "name": "Calf Multi Chorus",
+    "category": "Modulator",
+    "author": "Calf Studio Gear",
+    "ports": [
+      {
+        "symbol": "min_delay",
+        "min": 0.1,
+        "max": 10,
+        "default": 5,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "mod_depth",
+        "min": 0.1,
+        "max": 10,
+        "default": 6,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "mod_rate",
+        "min": 0.01,
+        "max": 20,
+        "default": 0.1,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "stereo",
+        "min": 0,
+        "max": 360,
+        "default": 180,
+        "kind": "range"
+      },
+      {
+        "symbol": "voices",
+        "min": 1,
+        "max": 8,
+        "default": 4,
+        "integer": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "vphase",
+        "min": 0,
+        "max": 360,
+        "default": 64,
+        "kind": "range"
+      },
+      {
+        "symbol": "amount",
+        "min": 0,
+        "max": 4,
+        "default": 0.5,
+        "kind": "range"
+      },
+      { "symbol": "dry", "min": 0, "max": 4, "default": 0.5, "kind": "range" },
+      {
+        "symbol": "freq",
+        "min": 10,
+        "max": 20000,
+        "default": 100,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "freq2",
+        "min": 10,
+        "max": 20000,
+        "default": 5000,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "q",
+        "min": 0.125,
+        "max": 8,
+        "default": 0.125,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "overlap",
+        "min": 0,
+        "max": 1,
+        "default": 0.75,
+        "kind": "range"
+      },
+      { "symbol": "on", "min": 0, "max": 1, "default": 1, "kind": "toggle" },
+      {
+        "symbol": "level_in",
+        "min": 0.015625,
+        "max": 64,
+        "default": 1,
+        "kind": "range"
+      },
+      {
+        "symbol": "level_out",
+        "min": 0.015625,
+        "max": 64,
+        "default": 1,
+        "kind": "range"
+      },
+      { "symbol": "lfo", "min": 0, "max": 1, "default": 1, "kind": "toggle" }
+    ]
+  },
+  {
+    "uri": "http://calf.sourceforge.net/plugins/Saturator",
+    "name": "Calf Saturator",
+    "category": "Distortion",
+    "author": "Calf Studio Gear",
+    "ports": [
+      {
+        "symbol": "bypass",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "level_in",
+        "min": 0.015625,
+        "max": 64,
+        "default": 1,
+        "kind": "range"
+      },
+      {
+        "symbol": "level_out",
+        "min": 0.015625,
+        "max": 64,
+        "default": 1,
+        "kind": "range"
+      },
+      { "symbol": "mix", "min": 0, "max": 1, "default": 1, "kind": "range" },
+      {
+        "symbol": "drive",
+        "min": 0.1,
+        "max": 10,
+        "default": 5,
+        "kind": "range"
+      },
+      {
+        "symbol": "blend",
+        "min": -10,
+        "max": 10,
+        "default": 10,
+        "kind": "range"
+      },
+      {
+        "symbol": "lp_pre_freq",
+        "min": 10,
+        "max": 20000,
+        "default": 20000,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "hp_pre_freq",
+        "min": 10,
+        "max": 20000,
+        "default": 10,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "lp_post_freq",
+        "min": 10,
+        "max": 20000,
+        "default": 20000,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "hp_post_freq",
+        "min": 10,
+        "max": 20000,
+        "default": 10,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "p_freq",
+        "min": 80,
+        "max": 8000,
+        "default": 2000,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "p_level",
+        "min": 0.0625,
+        "max": 16,
+        "default": 1,
+        "kind": "range"
+      },
+      {
+        "symbol": "p_q",
+        "min": 0.1,
+        "max": 10,
+        "default": 1,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      { "symbol": "pre", "min": 0, "max": 1, "default": 0, "kind": "toggle" },
+      { "symbol": "post", "min": 0, "max": 1, "default": 0, "kind": "toggle" }
+    ]
+  },
+  {
+    "uri": "http://distrho.sf.net/plugins/3BandEQ",
+    "name": "3 Band EQ",
+    "category": "Equaliser",
+    "author": "DISTRHO",
+    "ports": [
+      { "symbol": "low", "min": -24, "max": 24, "default": 0, "kind": "range" },
+      { "symbol": "mid", "min": -24, "max": 24, "default": 0, "kind": "range" },
+      {
+        "symbol": "high",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "master",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "low_mid",
+        "min": 0,
+        "max": 1000,
+        "default": 440,
+        "kind": "range"
+      },
+      {
+        "symbol": "mid_high",
+        "min": 1000,
+        "max": 20000,
+        "default": 1000,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://www.niallmoody.com/ndcplugs/cycleshifter.htm",
+    "name": "Cycle Shifter",
+    "author": "ndc Plugs",
+    "ports": [
+      {
+        "symbol": "ncvolume",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "kind": "range"
+      },
+      {
+        "symbol": "ipvolume",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://distrho.sf.net/plugins/MVerb",
+    "name": "MVerb",
+    "category": "Reverb",
+    "author": "Martin Eastwood, falkTX",
+    "ports": [
+      {
+        "symbol": "damping",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "kind": "range"
+      },
+      {
+        "symbol": "density",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "kind": "range"
+      },
+      {
+        "symbol": "bandwidth",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "kind": "range"
+      },
+      {
+        "symbol": "decay",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "kind": "range"
+      },
+      {
+        "symbol": "predelay",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "kind": "range"
+      },
+      {
+        "symbol": "size",
+        "min": 5,
+        "max": 100,
+        "default": 75,
+        "kind": "range"
+      },
+      {
+        "symbol": "gain",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "kind": "range"
+      },
+      { "symbol": "mix", "min": 0, "max": 100, "default": 50, "kind": "range" },
+      {
+        "symbol": "earlymix",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://distrho.sf.net/plugins/MaFreeverb",
+    "name": "MaFreeverb",
+    "category": "Reverb",
+    "author": "DISTRHO",
+    "ports": [
+      { "symbol": "fb2", "min": 0, "max": 1, "default": 0.5, "kind": "range" },
+      { "symbol": "damp", "min": 0, "max": 1, "default": 0.5, "kind": "range" },
+      { "symbol": "fb1", "min": 0, "max": 1, "default": 0.9, "kind": "range" },
+      {
+        "symbol": "spread",
+        "min": 0,
+        "max": 400,
+        "default": 0,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://distrho.sf.net/plugins/MaGigaverb",
+    "name": "MaGigaverb",
+    "category": "Reverb",
+    "author": "DISTRHO",
+    "ports": [
+      {
+        "symbol": "damping",
+        "min": 0,
+        "max": 1,
+        "default": 0.7,
+        "kind": "range"
+      },
+      {
+        "symbol": "revtime",
+        "min": 0.1,
+        "max": 360,
+        "default": 11,
+        "kind": "range"
+      },
+      {
+        "symbol": "roomsize",
+        "min": 0.1,
+        "max": 300,
+        "default": 75,
+        "kind": "range"
+      },
+      {
+        "symbol": "spread",
+        "min": 0,
+        "max": 100,
+        "default": 23,
+        "kind": "range"
+      },
+      {
+        "symbol": "bandwidth",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "tail",
+        "min": 0,
+        "max": 1,
+        "default": 0.25,
+        "kind": "range"
+      },
+      { "symbol": "dry", "min": 0, "max": 1, "default": 1, "kind": "range" },
+      {
+        "symbol": "early",
+        "min": 0,
+        "max": 1,
+        "default": 0.25,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://distrho.sf.net/plugins/PingPongPan",
+    "name": "Ping Pong Pan",
+    "category": "Spatial",
+    "author": "DISTRHO",
+    "ports": [
+      {
+        "symbol": "freq",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "kind": "range"
+      },
+      {
+        "symbol": "width",
+        "min": 0,
+        "max": 100,
+        "default": 75,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://www.niallmoody.com/ndcplugs/soulforce.htm",
+    "name": "Soul Force",
+    "category": "Waveshaper",
+    "author": "ndc Plugs",
+    "ports": [
+      {
+        "symbol": "shape",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      { "symbol": "fback", "min": 0, "max": 1, "default": 0, "kind": "range" },
+      {
+        "symbol": "source",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "kind": "toggle"
+      },
+      { "symbol": "foot", "min": 0, "max": 1, "default": 1, "kind": "toggle" }
+    ]
+  },
+  {
+    "uri": "urn:zamaudio:ZaMultiCompX2",
+    "name": "ZaMultiCompX2",
+    "category": "Dynamics",
+    "author": "Damien Zammit",
+    "ports": [
+      {
+        "symbol": "att1",
+        "min": 0.1,
+        "max": 100,
+        "default": 10,
+        "kind": "range"
+      },
+      {
+        "symbol": "att2",
+        "min": 0.1,
+        "max": 100,
+        "default": 10,
+        "kind": "range"
+      },
+      {
+        "symbol": "att3",
+        "min": 0.1,
+        "max": 100,
+        "default": 10,
+        "kind": "range"
+      },
+      {
+        "symbol": "rel1",
+        "min": 1,
+        "max": 500,
+        "default": 80,
+        "kind": "range"
+      },
+      {
+        "symbol": "rel2",
+        "min": 1,
+        "max": 500,
+        "default": 80,
+        "kind": "range"
+      },
+      {
+        "symbol": "rel3",
+        "min": 1,
+        "max": 500,
+        "default": 80,
+        "kind": "range"
+      },
+      { "symbol": "kn1", "min": 0, "max": 8, "default": 0, "kind": "range" },
+      { "symbol": "kn2", "min": 0, "max": 8, "default": 0, "kind": "range" },
+      { "symbol": "kn3", "min": 0, "max": 8, "default": 0, "kind": "range" },
+      {
+        "symbol": "rat1",
+        "min": 1,
+        "max": 20,
+        "default": 4,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "rat2",
+        "min": 1,
+        "max": 20,
+        "default": 4,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "rat3",
+        "min": 1,
+        "max": 20,
+        "default": 4,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "thr1",
+        "min": -60,
+        "max": 0,
+        "default": -20,
+        "kind": "range"
+      },
+      {
+        "symbol": "thr2",
+        "min": -60,
+        "max": 0,
+        "default": -18,
+        "kind": "range"
+      },
+      {
+        "symbol": "thr3",
+        "min": -60,
+        "max": 0,
+        "default": -16,
+        "kind": "range"
+      },
+      { "symbol": "mak1", "min": 0, "max": 30, "default": 0, "kind": "range" },
+      { "symbol": "mak2", "min": 0, "max": 30, "default": 0, "kind": "range" },
+      { "symbol": "mak3", "min": 0, "max": 30, "default": 0, "kind": "range" },
+      {
+        "symbol": "xover1",
+        "min": 20,
+        "max": 1400,
+        "default": 160,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "xover2",
+        "min": 1400,
+        "max": 14000,
+        "default": 1400,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "toggle1",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "toggle2",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "toggle3",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "listen1",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "listen2",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "listen3",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "stereodet",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "globalgain",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "urn:zamaudio:ZamAutoSat",
+    "name": "ZamAutoSat",
+    "category": "Dynamics",
+    "author": "Damien Zammit",
+    "ports": []
+  },
+  {
+    "uri": "urn:zamaudio:ZamEQ2",
+    "name": "ZamEQ2",
+    "category": "Equaliser",
+    "author": "Damien Zammit",
+    "ports": [
+      {
+        "symbol": "boost1",
+        "min": -50,
+        "max": 20,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "bw1",
+        "min": 0.1,
+        "max": 6,
+        "default": 1,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "f1",
+        "min": 20,
+        "max": 14000,
+        "default": 500,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "boost2",
+        "min": -50,
+        "max": 20,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "bw2",
+        "min": 0.1,
+        "max": 6,
+        "default": 1,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "f2",
+        "min": 20,
+        "max": 14000,
+        "default": 3000,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "boostl",
+        "min": -50,
+        "max": 20,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "fl",
+        "min": 20,
+        "max": 14000,
+        "default": 250,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "boosth",
+        "min": -50,
+        "max": 20,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "fh",
+        "min": 20,
+        "max": 14000,
+        "default": 8000,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "master",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      { "symbol": "peaks", "min": 0, "max": 1, "default": 0, "kind": "toggle" }
+    ]
+  },
+  {
+    "uri": "urn:zamaudio:ZamGEQ31",
+    "name": "ZamGEQ31",
+    "category": "Equaliser",
+    "author": "Damien Zammit",
+    "ports": [
+      {
+        "symbol": "master",
+        "min": -30,
+        "max": 30,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band1",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band2",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band3",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band4",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band5",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band6",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band7",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band8",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band9",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band10",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band11",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band12",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band13",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band14",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band15",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band16",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band17",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band18",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band19",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band20",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band21",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band22",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band23",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band24",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band25",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band26",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band27",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band28",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "band29",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "urn:zamaudio:ZamGrains",
+    "name": "ZamGrains",
+    "category": "Delay",
+    "author": "Damien Zammit",
+    "ports": [
+      { "symbol": "gain", "min": -60, "max": 0, "default": 0, "kind": "range" },
+      {
+        "symbol": "grains",
+        "min": 1,
+        "max": 100,
+        "default": 1,
+        "integer": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "gs",
+        "min": 0.1,
+        "max": 20,
+        "default": 1,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "ps",
+        "min": 0.1,
+        "max": 20,
+        "default": 1,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "time",
+        "min": 5,
+        "max": 1000,
+        "default": 160,
+        "kind": "range"
+      },
+      { "symbol": "freeze", "min": 0, "max": 1, "default": 0, "kind": "toggle" }
+    ]
+  },
+  {
+    "uri": "urn:zamaudio:ZamTube",
+    "name": "ZamTube",
+    "category": "Distortion",
+    "author": "Damien Zammit",
+    "ports": [
+      {
+        "symbol": "tubedrive",
+        "min": 0.1,
+        "max": 11,
+        "default": 0.1,
+        "kind": "range"
+      },
+      { "symbol": "bass", "min": 0, "max": 10, "default": 5, "kind": "range" },
+      { "symbol": "mids", "min": 0, "max": 10, "default": 5, "kind": "range" },
+      { "symbol": "treb", "min": 0, "max": 10, "default": 5, "kind": "range" },
+      {
+        "symbol": "tonestack",
+        "min": 0,
+        "max": 24,
+        "default": 0,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "1959 Bassman 5F6-A" },
+          { "value": 1, "label": "Mesa Boogie Mark" },
+          { "value": 2, "label": "1969 Twin Reverb AA270" },
+          { "value": 3, "label": "1964 Princeton AA1164" },
+          { "value": 4, "label": "1959/81 JCM-800 Lead 100" },
+          { "value": 5, "label": "1981 JCM-2000 Lead" },
+          { "value": 6, "label": "JTM 45" },
+          { "value": 7, "label": "1967 Major Lead 200" },
+          { "value": 8, "label": "M2199 30W" },
+          { "value": 9, "label": "1959/86 AC-30" },
+          { "value": 10, "label": "VOX AC-15" },
+          { "value": 11, "label": "Soldano SLO 100" },
+          { "value": 12, "label": "Sovtek MIG 100 H" },
+          { "value": 13, "label": "Peavey C20" },
+          { "value": 14, "label": "Ibanez GX20" },
+          { "value": 15, "label": "Roland Cube 60" },
+          { "value": 16, "label": "Ampeg VL 501" },
+          { "value": 17, "label": "Ampeg Reverb Rocket" },
+          { "value": 18, "label": "Bogner Triple Giant Preamp" },
+          { "value": 19, "label": "Groove Trio Preamp" },
+          { "value": 20, "label": "Hughes&Kettner" },
+          { "value": 21, "label": "Fender Blues Junior" },
+          { "value": 22, "label": "Fender" },
+          { "value": 23, "label": "Fender Hot Rod" },
+          { "value": 24, "label": "Gibsen GS12 Reverb Rocket" }
+        ]
+      },
+      {
+        "symbol": "gain",
+        "min": -30,
+        "max": 30,
+        "default": 0,
+        "kind": "range"
+      },
+      { "symbol": "insane", "min": 0, "max": 1, "default": 0, "kind": "toggle" }
+    ]
+  },
+  {
+    "uri": "urn:zamaudio:ZamVerb",
+    "name": "ZamVerb",
+    "category": "Reverb",
+    "author": "Damien Zammit",
+    "ports": [
+      {
+        "symbol": "master",
+        "min": -30,
+        "max": 30,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "wetdry",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "kind": "range"
+      },
+      {
+        "symbol": "room",
+        "min": 0,
+        "max": 6,
+        "default": 0,
+        "integer": true,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://guitarix.sourceforge.net/plugins/gxechocat#echocat",
+    "name": "GxEchoCat",
+    "category": "Delay",
+    "author": "Guitarix team",
+    "ports": [
+      {
+        "symbol": "input",
+        "min": 0,
+        "max": 1,
+        "default": 0.25,
+        "kind": "range"
+      },
+      { "symbol": "swell", "min": 0, "max": 1, "default": 0, "kind": "range" },
+      {
+        "symbol": "sustain",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "kind": "range"
+      },
+      { "symbol": "output", "min": 0, "max": 4, "default": 1, "kind": "range" },
+      {
+        "symbol": "bpm",
+        "min": 24,
+        "max": 360,
+        "default": 120,
+        "kind": "range"
+      },
+      {
+        "symbol": "head1",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "integer": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "head2",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "integer": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "head3",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "integer": true,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://guitarix.sourceforge.net/plugins/gxtubedelay#tubedelay",
+    "name": "GxTubeDelay",
+    "category": "Delay",
+    "author": "Hermann Meyer",
+    "ports": [
+      {
+        "symbol": "drive",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "delay",
+        "min": 1,
+        "max": 2500,
+        "default": 160,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "feedback",
+        "min": 0.01,
+        "max": 0.7,
+        "default": 0.35,
+        "kind": "range"
+      },
+      {
+        "symbol": "level",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "output",
+        "min": -20,
+        "max": 20,
+        "default": 0,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://guitarix.sourceforge.net/plugins/gxtubetremelo#tubetremelo",
+    "name": "GxTubeTremelo",
+    "category": "Modulator",
+    "author": "Hermann Meyer",
+    "ports": [
+      {
+        "symbol": "sinewave",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "integer": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "depth",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "speed",
+        "min": 0.1,
+        "max": 14,
+        "default": 3,
+        "kind": "range"
+      },
+      {
+        "symbol": "drive",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "output",
+        "min": -20,
+        "max": 20,
+        "default": 0,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://guitarix.sourceforge.net/plugins/gx_susta_#_susta_",
+    "name": "GxSustainer",
+    "category": "Distortion",
+    "author": "Guitarix team",
+    "ports": [
+      {
+        "symbol": "SUSTAIN",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      {
+        "symbol": "VOLUME",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:bloom#stereo",
+    "name": "Oxidal Bloom (Stereo)",
+    "category": "Reverb",
+    "ports": [
+      {
+        "symbol": "mode",
+        "name": "Mode",
+        "min": 0,
+        "max": 7,
+        "default": 1,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "Room" },
+          { "value": 1, "label": "Hall" },
+          { "value": 2, "label": "Plate" },
+          { "value": 3, "label": "Spring" },
+          { "value": 4, "label": "Cloud" },
+          { "value": 5, "label": "Bloom" },
+          { "value": 6, "label": "Shimmer" },
+          { "value": 7, "label": "Nonlinear" }
+        ]
+      },
+      {
+        "symbol": "decay",
+        "name": "Decay",
+        "min": 0.1,
+        "max": 60,
+        "default": 2.5,
+        "unit": "s",
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "predelay",
+        "name": "Pre-delay",
+        "min": 0,
+        "max": 250,
+        "default": 10,
+        "unit": "ms",
+        "kind": "range"
+      },
+      {
+        "symbol": "size",
+        "name": "Size",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "tone",
+        "name": "Tone",
+        "min": 0,
+        "max": 100,
+        "default": 60,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "lowcut",
+        "name": "Low cut",
+        "min": 20,
+        "max": 1000,
+        "default": 100,
+        "unit": "Hz",
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "mod",
+        "name": "Mod",
+        "min": 0,
+        "max": 100,
+        "default": 30,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "speed",
+        "name": "Mod speed",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "shimmer",
+        "name": "Shimmer",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "interval",
+        "name": "Shimmer interval",
+        "min": 0,
+        "max": 2,
+        "default": 0,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "Octave up" },
+          { "value": 1, "label": "Fifth up" },
+          { "value": 2, "label": "Octave down" }
+        ]
+      },
+      {
+        "symbol": "shape",
+        "name": "Shape",
+        "min": 0,
+        "max": 2,
+        "default": 0,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "Gate" },
+          { "value": 1, "label": "Reverse" },
+          { "value": 2, "label": "Swell" }
+        ]
+      },
+      {
+        "symbol": "build",
+        "name": "Build",
+        "min": 0.1,
+        "max": 5,
+        "default": 1,
+        "unit": "s",
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "mix",
+        "name": "Mix",
+        "min": 0,
+        "max": 100,
+        "default": 30,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "freeze",
+        "name": "Freeze",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "integer": true,
+        "kind": "toggle"
+      }
+    ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:echo#stereo",
+    "name": "Oxidal Echo (Stereo)",
+    "category": "Delay",
+    "ports": [
+      {
+        "symbol": "mode",
+        "name": "Mode",
+        "min": 0,
+        "max": 7,
+        "default": 0,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "Digital" },
+          { "value": 1, "label": "Tape" },
+          { "value": 2, "label": "Heads" },
+          { "value": 3, "label": "Bucket" },
+          { "value": 4, "label": "Reverse" },
+          { "value": 5, "label": "Duck" },
+          { "value": 6, "label": "Filter" },
+          { "value": 7, "label": "Ping" }
+        ]
+      },
+      {
+        "symbol": "time",
+        "name": "Time",
+        "min": 20,
+        "max": 4000,
+        "default": 380,
+        "unit": "ms",
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "sync",
+        "name": "Sync",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "integer": true,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "bpm",
+        "name": "BPM",
+        "min": 40,
+        "max": 240,
+        "default": 120,
+        "unit": "BPM",
+        "kind": "range"
+      },
+      {
+        "symbol": "division",
+        "name": "Division",
+        "min": 0,
+        "max": 12,
+        "default": 6,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "label": "4 bars", "value": 0 },
+          { "label": "2 bars", "value": 1 },
+          { "label": "1 bar", "value": 2 },
+          { "label": "1/2 dotted", "value": 3 },
+          { "label": "1/2", "value": 4 },
+          { "label": "1/4 dotted", "value": 5 },
+          { "label": "1/4", "value": 6 },
+          { "label": "1/8 dotted", "value": 7 },
+          { "label": "1/4 triplet", "value": 8 },
+          { "label": "1/8", "value": 9 },
+          { "label": "1/8 triplet", "value": 10 },
+          { "label": "1/16", "value": 11 },
+          { "label": "1/16 triplet", "value": 12 }
+        ]
+      },
+      {
+        "symbol": "feedback",
+        "name": "Feedback",
+        "min": 0,
+        "max": 110,
+        "default": 35,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "tone",
+        "name": "Tone",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "mod",
+        "name": "Mod",
+        "min": 0,
+        "max": 100,
+        "default": 20,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "age",
+        "name": "Age",
+        "min": 0,
+        "max": 100,
+        "default": 30,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "heads",
+        "name": "Heads",
+        "min": 0,
+        "max": 14,
+        "default": 14,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "1" },
+          { "value": 1, "label": "2" },
+          { "value": 2, "label": "3" },
+          { "value": 3, "label": "4" },
+          { "value": 4, "label": "1+2" },
+          { "value": 5, "label": "1+3" },
+          { "value": 6, "label": "1+4" },
+          { "value": 7, "label": "2+3" },
+          { "value": 8, "label": "2+4" },
+          { "value": 9, "label": "3+4" },
+          { "value": 10, "label": "1+2+3" },
+          { "value": 11, "label": "1+2+4" },
+          { "value": 12, "label": "1+3+4" },
+          { "value": 13, "label": "2+3+4" },
+          { "value": 14, "label": "All" }
+        ]
+      },
+      {
+        "symbol": "spacing",
+        "name": "Spacing",
+        "min": 0,
+        "max": 100,
+        "default": 0,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "width",
+        "name": "Width",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "mix",
+        "name": "Mix",
+        "min": 0,
+        "max": 100,
+        "default": 20,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "hold",
+        "name": "Hold",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "integer": true,
+        "kind": "toggle"
+      }
+    ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:moment#stereo",
+    "name": "Oxidal Moment (Stereo)",
+    "category": "Delay",
+    "ports": [
+      {
+        "symbol": "clock",
+        "name": "Clock",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "unit": "%",
+        "group": "Shared",
+        "kind": "range"
+      },
+      {
+        "symbol": "steps",
+        "name": "Steps",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "group": "Shared",
+        "integer": true,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "grit",
+        "name": "Grit",
+        "min": 0,
+        "max": 100,
+        "default": 0,
+        "unit": "%",
+        "group": "Shared",
+        "kind": "range"
+      },
+      {
+        "symbol": "route",
+        "name": "Route",
+        "min": 0,
+        "max": 2,
+        "default": 1,
+        "group": "Shared",
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "Input" },
+          { "value": 1, "label": "Input and loop" },
+          { "value": 2, "label": "Loop" }
+        ]
+      },
+      {
+        "symbol": "balance",
+        "name": "Balance",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "group": "Shared",
+        "kind": "range"
+      },
+      {
+        "symbol": "catch",
+        "name": "Catch",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "group": "Loop",
+        "integer": true,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "loopmode",
+        "name": "Loop mode",
+        "min": 0,
+        "max": 2,
+        "default": 0,
+        "group": "Loop",
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "Tape" },
+          { "value": 1, "label": "Stretch" },
+          { "value": 2, "label": "Touch" }
+        ]
+      },
+      {
+        "symbol": "length",
+        "name": "Length",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "unit": "%",
+        "group": "Loop",
+        "kind": "range"
+      },
+      {
+        "symbol": "move",
+        "name": "Move",
+        "min": 0,
+        "max": 100,
+        "default": 71,
+        "unit": "%",
+        "group": "Loop",
+        "kind": "range"
+      },
+      {
+        "symbol": "overdub",
+        "name": "Overdub",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "group": "Loop",
+        "integer": true,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "fade",
+        "name": "Fade",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "unit": "%",
+        "group": "Loop",
+        "kind": "range"
+      },
+      {
+        "symbol": "direct",
+        "name": "Direct",
+        "min": 0,
+        "max": 100,
+        "default": 0,
+        "unit": "%",
+        "group": "Loop",
+        "kind": "range"
+      },
+      {
+        "symbol": "wet",
+        "name": "Wet on",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "group": "Wet",
+        "integer": true,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "wetmode",
+        "name": "Wet mode",
+        "min": 0,
+        "max": 2,
+        "default": 0,
+        "group": "Wet",
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "Smear" },
+          { "value": 1, "label": "Delay" },
+          { "value": 2, "label": "Slip" }
+        ]
+      },
+      {
+        "symbol": "time",
+        "name": "Time",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "group": "Wet",
+        "kind": "range"
+      },
+      {
+        "symbol": "shape",
+        "name": "Shape",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "group": "Wet",
+        "kind": "range"
+      },
+      {
+        "symbol": "tone",
+        "name": "Tone",
+        "min": 0,
+        "max": 100,
+        "default": 70,
+        "unit": "%",
+        "group": "Wet",
+        "kind": "range"
+      },
+      {
+        "symbol": "chance",
+        "name": "Chance",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "unit": "%",
+        "group": "Wet",
+        "kind": "range"
+      },
+      {
+        "symbol": "freeze",
+        "name": "Freeze",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "group": "Wet",
+        "integer": true,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "link",
+        "name": "Link",
+        "min": 0,
+        "max": 3,
+        "default": 0,
+        "group": "Shared",
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "Off" },
+          { "value": 1, "label": "Loop follows Time" },
+          { "value": 2, "label": "Time follows loop" },
+          { "value": 3, "label": "Tempo" }
+        ]
+      },
+      {
+        "symbol": "bpm",
+        "name": "BPM",
+        "min": 40,
+        "max": 240,
+        "default": 120,
+        "unit": "BPM",
+        "group": "Shared",
+        "kind": "range"
+      },
+      {
+        "symbol": "division",
+        "name": "Division",
+        "min": 0,
+        "max": 12,
+        "default": 2,
+        "group": "Shared",
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "4 bars" },
+          { "value": 1, "label": "2 bars" },
+          { "value": 2, "label": "1 bar" },
+          { "value": 3, "label": "1/2 dotted" },
+          { "value": 4, "label": "1/2" },
+          { "value": 5, "label": "1/4 dotted" },
+          { "value": 6, "label": "1/4" },
+          { "value": 7, "label": "1/8 dotted" },
+          { "value": 8, "label": "1/4 triplet" },
+          { "value": 9, "label": "1/8" },
+          { "value": 10, "label": "1/8 triplet" },
+          { "value": 11, "label": "1/16" },
+          { "value": 12, "label": "1/16 triplet" }
+        ]
+      },
+      {
+        "symbol": "width",
+        "name": "Width",
+        "min": 0,
+        "max": 100,
+        "default": 0,
+        "unit": "%",
+        "group": "Shared",
+        "kind": "range"
+      },
+      {
+        "symbol": "mix",
+        "name": "Mix",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "group": "Shared",
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:motion#stereo",
+    "name": "Oxidal Motion (Stereo)",
+    "category": "Modulator",
+    "ports": [
+      {
+        "symbol": "mode",
+        "name": "Mode",
+        "min": 0,
+        "max": 8,
+        "default": 0,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "Chorus" },
+          { "value": 1, "label": "Flanger" },
+          { "value": 2, "label": "Phaser" },
+          { "value": 3, "label": "Vibe" },
+          { "value": 4, "label": "Rotary" },
+          { "value": 5, "label": "Tremolo" },
+          { "value": 6, "label": "Harmonic" },
+          { "value": 7, "label": "Vibrato" },
+          { "value": 8, "label": "Ring" }
+        ]
+      },
+      {
+        "symbol": "rate",
+        "name": "Rate",
+        "min": 0.05,
+        "max": 12,
+        "default": 0.8,
+        "unit": "Hz",
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "sync",
+        "name": "Sync to tempo",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "integer": true,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "bpm",
+        "name": "Tempo",
+        "min": 40,
+        "max": 240,
+        "default": 120,
+        "unit": "BPM",
+        "kind": "range"
+      },
+      {
+        "symbol": "division",
+        "name": "Division",
+        "min": 0,
+        "max": 12,
+        "default": 6,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "label": "4 bars", "value": 0 },
+          { "label": "2 bars", "value": 1 },
+          { "label": "1 bar", "value": 2 },
+          { "label": "1/2 dotted", "value": 3 },
+          { "label": "1/2", "value": 4 },
+          { "label": "1/4 dotted", "value": 5 },
+          { "label": "1/4", "value": 6 },
+          { "label": "1/8 dotted", "value": 7 },
+          { "label": "1/4 triplet", "value": 8 },
+          { "label": "1/8", "value": 9 },
+          { "label": "1/8 triplet", "value": 10 },
+          { "label": "1/16", "value": 11 },
+          { "label": "1/16 triplet", "value": 12 }
+        ]
+      },
+      {
+        "symbol": "depth",
+        "name": "Depth",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "feedback",
+        "name": "Feedback",
+        "min": -100,
+        "max": 100,
+        "default": 0,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "tone",
+        "name": "Tone",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "shape",
+        "name": "Shape",
+        "min": 0,
+        "max": 2,
+        "default": 0,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "A" },
+          { "value": 1, "label": "B" },
+          { "value": 2, "label": "C" }
+        ]
+      },
+      {
+        "symbol": "stereo",
+        "name": "Stereo",
+        "min": 0,
+        "max": 180,
+        "default": 90,
+        "unit": "°",
+        "kind": "range"
+      },
+      {
+        "symbol": "fast",
+        "name": "Fast",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "integer": true,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "mix",
+        "name": "Mix",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:sustain#stereo",
+    "name": "Oxidal Sustain (Stereo)",
+    "category": "Dynamics",
+    "ports": [
+      {
+        "symbol": "on",
+        "name": "On",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "integer": true,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "mode",
+        "name": "Mode",
+        "min": 0,
+        "max": 2,
+        "default": 0,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "Normal" },
+          { "value": 1, "label": "Harmonic" },
+          { "value": 2, "label": "Mix" }
+        ]
+      },
+      {
+        "symbol": "harmonic",
+        "name": "Harmonic",
+        "min": 0,
+        "max": 2,
+        "default": 0,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "Octave" },
+          { "value": 1, "label": "Octave and fifth" },
+          { "value": 2, "label": "Two octaves" }
+        ]
+      },
+      {
+        "symbol": "drive",
+        "name": "Drive",
+        "min": 0,
+        "max": 100,
+        "default": 65,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "bloom",
+        "name": "Bloom",
+        "min": 100,
+        "max": 10000,
+        "default": 2000,
+        "unit": "ms",
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "sensitivity",
+        "name": "Sensitivity",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "tone",
+        "name": "Tone",
+        "min": 0,
+        "max": 100,
+        "default": 60,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "level",
+        "name": "Level",
+        "min": -24,
+        "max": 6,
+        "default": 0,
+        "unit": "dB",
+        "kind": "range"
+      },
+      {
+        "symbol": "dry",
+        "name": "Dry",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "integer": true,
+        "kind": "toggle"
+      }
+    ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:fuzz#stereo",
+    "name": "Oxidal Fuzz (Stereo)",
+    "category": "Distortion",
+    "ports": [
+      {
+        "symbol": "drive",
+        "name": "Drive",
+        "min": 0,
+        "max": 100,
+        "default": 55,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "tone",
+        "name": "Tone",
+        "min": 0,
+        "max": 100,
+        "default": 55,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "mix",
+        "name": "Mix",
+        "min": 0,
+        "max": 100,
+        "default": 75,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "level",
+        "name": "Level",
+        "min": -24,
+        "max": 6,
+        "default": 0,
+        "unit": "dB",
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:wah#stereo",
+    "name": "Oxidal Wah (Stereo)",
+    "category": "Filter",
+    "ports": [
+      {
+        "symbol": "position",
+        "name": "Position",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "resonance",
+        "name": "Resonance",
+        "min": 0,
+        "max": 100,
+        "default": 45,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "range",
+        "name": "Range",
+        "min": 0,
+        "max": 100,
+        "default": 75,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "mix",
+        "name": "Mix",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "unit": "%",
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "https://github.com/brummer10/LittleFly.lv2#_LittleFly_",
+    "name": "LittleFly",
+    "category": "Distortion",
+    "author": "brummer10",
+    "ports": [
+      {
+        "symbol": "BYPASS",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "VOLUME",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      }
+    ]
+  },
+  {
+    "uri": "http://plugin.org.uk/swh-plugins/amp",
+    "name": "Simple amplifier",
+    "category": "Amplifier",
+    "author": "Steve Harris",
+    "ports": [
+      { "symbol": "gain", "min": -70, "max": 70, "default": 0, "kind": "range" }
+    ]
+  },
+  {
+    "uri": "http://guitarix.sourceforge.net/plugins/gx_mxrdist_#_mxrdist_",
+    "name": "GxMXR Distortion",
+    "category": "Distortion",
+    "author": "Guitarix team",
+    "ports": [
+      {
+        "symbol": "VOLUME",
+        "min": 0,
+        "max": 1,
+        "default": 0.5,
+        "kind": "range"
+      },
+      { "symbol": "DRIVE", "min": 0, "max": 1, "default": 0.5, "kind": "range" }
+    ]
+  }
+]
