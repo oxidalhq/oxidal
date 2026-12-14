@@ -1,0 +1,83 @@
+/* Keep targets fixed. Only the paper and secondary ink change with attention. */
+.focus-gesture,
+.focus-scale {
+  display: none;
+  color: var(--muted-foreground);
+}
+.focus-scale {
+  font: 12px var(--font-mono);
+  width: 4ch;
+  text-align: end;
+}
+@media (min-width: 1440px) {
+  .focus-scale {
+    display: inline;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .focus-rig :is(.focus-bottom, .focus-top) > .focus-strip,
+  .rf
+    .rf-overlay
+    .rf-paper:is(
+      .rf-toolbar,
+      .rf-playback,
+      .rf-scene-tools,
+      [aria-label='Graph view']
+    ) {
+    transition:
+      background-color 180ms,
+      border-color 180ms,
+      box-shadow 180ms,
+      color 180ms;
+    &:not(
+      :hover,
+      :focus-within,
+      :has([aria-expanded='true'], [data-state='open'])
+    ) {
+      background-color: color-mix(in srgb, var(--background) 86%, transparent);
+      color: var(--muted-foreground);
+      border-color: transparent;
+      box-shadow: none;
+    }
+  }
+  .focus-rig .focus-strip [data-slot='preset-actions'] button:enabled,
+  .focus-rig .focus-strip [aria-label='Pause backing'],
+  .rf .rf-history button:enabled {
+    color: var(--foreground);
+  }
+  [data-slot='focus-navigation']
+    > div:not(:hover, :focus-within)
+    :is(
+      [data-preset-step],
+      [aria-label='Menu'],
+      [aria-label='Perform view']
+    ):not([aria-pressed='true']) {
+    color: var(--muted-foreground);
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .focus-gesture {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 12px;
+    font-size: 12px;
+    pointer-events: none;
+  }
+  @media (min-width: 960px) and (min-height: 640px) {
+    .focus-rig[data-open='false']
+      .focus-bottom:not(:hover, :focus-within)
+      .focus-gesture,
+    .rf
+      footer:has([aria-label='Graph view']):not(:hover, :focus-within)
+      .focus-gesture {
+      display: block;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .focus-rig :is(.focus-bottom, .focus-top) > .focus-strip,
+  .rf .rf-overlay .rf-paper {
+    transition: none;
+  }
+}

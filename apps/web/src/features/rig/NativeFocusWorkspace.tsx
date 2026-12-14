@@ -4,6 +4,7 @@ import { type ComponentProps, type ReactNode, useState } from 'react';
 import { Button } from '@oxidal/design-system/components/button';
 import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
 import { PresetActions } from '@oxidal/design-system/patterns/rig-edit-history';
+import { FocusHint } from '@oxidal/design-system/widgets/focus-zoom';
 
 import './focus.css';
 import { FocusCanvasTools, PhoneMeters } from './FocusCanvasTools';
@@ -148,6 +149,7 @@ export function NativeFocusWorkspace({
         )}
       </FocusPanel>
       <div className="focus-bottom">
+        <FocusHint />
         <div className="focus-strip">
           {add && (
             <Button

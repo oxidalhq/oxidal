@@ -3,13 +3,11 @@ import {
   CaretDown,
   CaretLeft,
   CaretRight,
-  CornersOut,
   Crosshair,
   FadersHorizontal,
   Graph,
   List,
   LockSimple,
-  Minus,
   Play,
   Plus,
   SpeakerHigh,
@@ -40,6 +38,7 @@ import { MODELS } from '../patterns/swap.fixtures';
 import type { BlockModel } from '../widgets/block-editor';
 import { BlockFullEditor } from '../widgets/block-editor';
 import { SourceCard } from '../widgets/block-source';
+import { FocusHint, FocusZoom } from '../widgets/focus-zoom';
 import { PanZoom } from '../widgets/pan-zoom';
 import { RouteView } from '../widgets/route-view';
 import { TunerFace } from '../widgets/tuner-face';
@@ -697,6 +696,7 @@ function Workspace({
           />
         </div>
         <footer className="rf-overlay">
+          {!inEditor && !perform && <FocusHint />}
           <div className="rf-row rf-paper rf-playback">
             {show || perform ? (
               <Transport
@@ -763,38 +763,7 @@ function Workspace({
                 {tree ? <Graph /> : <TreeStructure />}
                 <span className="rf-wide">{tree ? 'Map' : 'Tree'}</span>
               </Button>
-              {!compact && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Zoom out"
-                  onClick={canvas.zoomOut}
-                >
-                  <Minus />
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                title="Fit graph"
-                aria-label={Math.round(canvas.zoom * 100) + '% — Fit graph'}
-                className="px-2"
-                onClick={canvas.fit}
-              >
-                <CornersOut />
-                <span className="rf-extra font-mono">
-                  {Math.round(canvas.zoom * 100)}%
-                </span>
-              </Button>
-              {!compact && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Zoom in"
-                  onClick={canvas.zoomIn}
-                >
-                  <Plus />
-                </Button>
-              )}
+              <FocusZoom canvas={canvas} compact={compact} />
               <Button
                 variant="ghost"
                 size="icon"

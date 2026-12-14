@@ -243,7 +243,7 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
     await expect(button('Input levels')).toBeVisible();
     await expect(button('Output levels')).toBeVisible();
     await button('Map').click();
-    await button('Fit graph').click();
+    await button('Fit rig').click();
     for (const side of ['Input', 'Output']) {
       const port = button(side + ' levels');
       await expect(port).toHaveText(side === 'Input' ? 'IN' : 'OUT');

@@ -17,6 +17,7 @@ import {
 import type { ChainWorkspace } from '@oxidal/design-system/patterns/chain-workspace';
 import { FocusLoading } from '@oxidal/design-system/patterns/focus-loading';
 import { PresetActions } from '@oxidal/design-system/patterns/rig-edit-history';
+import { FocusHint } from '@oxidal/design-system/widgets/focus-zoom';
 import { CompareToggle } from '@oxidal/design-system/widgets/versions';
 
 import './focus.css';
@@ -348,6 +349,7 @@ export function FocusWorkspace({
           <div className="focus-restore">{tabs}</div>
         )}
       <div className="focus-bottom">
+        <FocusHint />
         <div className="focus-strip">
           <Button
             variant="ghost"

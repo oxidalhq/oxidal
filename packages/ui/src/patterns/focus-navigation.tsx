@@ -56,10 +56,10 @@ export function FocusNavigation({
       data-slot="focus-navigation"
       className="pointer-events-none sticky top-0 z-strip flex h-16 min-w-0 items-center justify-between gap-1 px-2 pt-[var(--safe-top)] md:px-page"
     >
-      <div className="pointer-events-auto flex min-w-0 items-center gap-0.5">
+      <div className="pointer-events-auto flex min-w-0 items-center gap-0.5 md:pointer-fine:relative md:pointer-fine:translate-y-2 md:pointer-fine:pt-6">
         <Button
           size="sm"
-          className="h-11 shrink-0 px-1 md:mr-2 md:px-2"
+          className="h-11 shrink-0 px-1 md:pointer-fine:absolute md:pointer-fine:top-0 md:pointer-fine:left-0 md:pointer-fine:h-6 md:pointer-fine:gap-2"
           variant="ghost"
           title="Oxidal · Library"
           aria-label="Library"
@@ -69,16 +69,19 @@ export function FocusNavigation({
             src={wordmark || '/brand/wordmark.svg'}
             alt="Oxidal"
             className={cn(
-              'h-auto w-[clamp(64px,18vw,84px)] md:w-24',
+              'h-auto w-[clamp(64px,18vw,84px)] md:w-[72px]',
               !wordmark && '[[data-display=stage]_&]:invert',
             )}
           />
+          <span className="hidden font-mono text-[10px] tracking-widest text-muted-foreground uppercase md:pointer-fine:inline">
+            / Rig
+          </span>
         </Button>
         <span
           ref={identity}
           className={cn(
             'peer flex min-w-0 items-center [&_[aria-haspopup]]:font-sans [&_[data-preset-prefix]]:sr-only',
-            'md:[&_[aria-haspopup]]:text-2xl md:[&_[aria-haspopup]]:tracking-tight',
+            'md:[&_[aria-haspopup]]:max-w-[min(48vw,42rem)] md:[&_[aria-haspopup]]:text-2xl md:[&_[aria-haspopup]]:tracking-tight md:[&_[data-no-neighbour]]:hidden',
             'max-md:[&_[aria-haspopup]]:min-h-11 max-md:[&_[data-no-neighbour]]:hidden max-[480px]:[&_[data-preset-step]]:hidden',
             'max-[380px]:[&_[aria-haspopup]]:gap-0.5 max-[380px]:[&_[aria-haspopup]]:px-0 max-[380px]:[&_[aria-haspopup]_svg]:size-3',
             'max-[380px]:[&_.truncate]:line-clamp-2 max-[380px]:[&_.truncate]:text-sm max-[380px]:[&_.truncate]:leading-tight max-[380px]:[&_.truncate]:wrap-anywhere max-[380px]:[&_.truncate]:text-clip max-[380px]:[&_.truncate]:whitespace-normal',

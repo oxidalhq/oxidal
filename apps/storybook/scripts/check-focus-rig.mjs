@@ -68,7 +68,7 @@ export async function checkFocusRig(browser, origin) {
   await fly.waitFor();
   await page.evaluate(() => document.fonts.ready);
   await settle();
-  const fit = page.getByRole('button', { name: /Fit graph/ });
+  const fit = page.getByRole('button', { name: /Fit rig/ });
   // Use the overview for the drags between distant branches.
   await fit.click();
   await settle();

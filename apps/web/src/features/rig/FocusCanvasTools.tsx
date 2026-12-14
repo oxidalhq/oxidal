@@ -1,7 +1,6 @@
-import { ArrowsOut, Minus, Plus } from '@phosphor-icons/react';
-
 import { Button } from '@oxidal/design-system/components/button';
 import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
+import { FocusZoom } from '@oxidal/design-system/widgets/focus-zoom';
 
 import { useResource } from '../../resourceContext';
 
@@ -77,30 +76,7 @@ export function FocusCanvasTools({
       >
         {map ? 'Tree' : 'Map'}
       </Button>
-      {!phone && (
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Zoom out"
-          onClick={canvas.zoomOut}
-        >
-          <Minus />
-        </Button>
-      )}
-      <Button variant="ghost" aria-label="Fit graph" onClick={canvas.fit}>
-        <ArrowsOut />
-        {!phone && Math.round(canvas.zoom * 100) + '%'}
-      </Button>
-      {!phone && (
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Zoom in"
-          onClick={canvas.zoomIn}
-        >
-          <Plus />
-        </Button>
-      )}
+      <FocusZoom canvas={canvas} compact={phone} />
     </div>
   );
 }
