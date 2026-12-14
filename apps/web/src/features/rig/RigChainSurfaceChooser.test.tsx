@@ -126,3 +126,51 @@ it('refuses to insert into a different rig after the download', async () => {
   );
   expect(insertBlock).not.toHaveBeenCalled();
 });
+
+it.each(['Inside the TONE3000 chain', 'As a separate block'])(
+  'keeps the requested position when adding %s',
+  (name) => {
+    const at = { split: 's', path: 3, index: 1 };
+    const setCanvasChoice = vi.fn(),
+      setPicker = vi.fn();
+    const state = {
+      session: 'original',
+      configured: { revision: 'r1', stream: { input: { sample_rate: 48000 } } },
+    };
+    const inside = {
+      after: 'Combo',
+      node: 'amp',
+      target: 'slot3',
+      opening: state,
+    };
+    render(
+      <RigChainSurfaceChooser
+        {...({
+          rig: {
+            canvasChoice: { kind: 'gap', at, inside },
+            setPicker,
+            setCanvasChoice,
+          },
+          vm: { state },
+        } as unknown as RigViewProps)}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add NAM' }));
+    fireEvent.click(screen.getByRole('button', { name }));
+    if (name.startsWith('Inside')) {
+      expect(setPicker).toHaveBeenCalledWith(
+        expect.objectContaining({
+          node: 'amp',
+          target: 'slot3',
+          format: 'nam',
+          insert: true,
+          opening: state,
+        }),
+      );
+      expect(setCanvasChoice).toHaveBeenCalledWith(null);
+    } else {
+      expect(setPicker).not.toHaveBeenCalled();
+      expect(setCanvasChoice).toHaveBeenCalledWith({ kind: 'add', at });
+    }
+  },
+);

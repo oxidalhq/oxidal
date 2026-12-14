@@ -48,6 +48,7 @@ export function RouteMap(
     scenes: props.scenes,
     plain: props.plain,
     slots: !!props.onSlot,
+    sharedEnds: props.sharedEnds,
   });
   const {
     graph,

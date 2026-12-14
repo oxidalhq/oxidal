@@ -1,5 +1,8 @@
 import { useState } from 'react';
 
+import { Button } from '@oxidal/design-system/components/button';
+
+import { AdjustmentDialog } from '../../AdjustmentDialog';
 import { downloadVoice } from '../../api';
 import { ModelPicker } from '../../ModelPicker';
 import { type DraftEffect, lv2Effect, terminalEffect } from '../../rigDraft';
@@ -31,6 +34,50 @@ export function RigChainSurfaceChooser({ rig, vm }: RigViewProps) {
     choice.kind === 'replace'
       ? editChain((route) => routeReplace(route, choice.id, effect))
       : insertBlock(choice.at, effect, choice.kind === 'split');
+  const inside = choice.kind === 'gap' ? choice.inside : undefined;
+  if (format && inside && choice.kind === 'gap') {
+    const stale =
+      inside.opening.session !== state.session ||
+      inside.opening.configured?.revision !== state.configured.revision ||
+      inside.opening.control?.session !== state.control?.session ||
+      inside.opening.control?.revision !== state.control?.revision;
+    return (
+      <AdjustmentDialog
+        title={`Add ${format.toUpperCase()} after ${inside.after}`}
+        onCancel={close}
+      >
+        {stale ? (
+          <p role="alert">
+            The rig changed. Close and choose the position again.
+          </p>
+        ) : (
+          <div className="grid gap-2">
+            <Button
+              onClick={() => setCanvasChoice({ kind: 'add', at: choice.at })}
+            >
+              As a separate block
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                rig.setPicker({
+                  opening: inside.opening,
+                  node: inside.node,
+                  target: inside.target,
+                  name: 'Empty slot',
+                  insert: true,
+                  format,
+                });
+                close();
+              }}
+            >
+              Inside the TONE3000 chain
+            </Button>
+          </div>
+        )}
+      </AdjustmentDialog>
+    );
+  }
   if (format)
     return (
       <ModelPicker
@@ -78,7 +125,7 @@ export function RigChainSurfaceChooser({ rig, vm }: RigViewProps) {
       onCancel={close}
       onBranch={
         choice.kind === 'gap'
-          ? () => setCanvasChoice({ ...choice, kind: 'split' })
+          ? () => setCanvasChoice({ at: choice.at, kind: 'split' })
           : undefined
       }
       onModel={setFormat}

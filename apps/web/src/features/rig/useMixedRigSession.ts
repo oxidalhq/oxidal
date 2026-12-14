@@ -172,7 +172,16 @@ export function useMixedRigSession({
   /** The rig canvas's open chooser: a gap's Add or split menu, an effect to
    * add or split in at a gap, or the effect replacing a block. */
   const [canvasChoice, setCanvasChoice] = useState<
-    | { kind: 'gap' | 'add' | 'split'; at: RouteAt }
+    | {
+        kind: 'gap' | 'add' | 'split';
+        at: RouteAt;
+        inside?: {
+          node: string;
+          target: string;
+          after: string;
+          opening: RigAudioState;
+        };
+      }
     | { kind: 'replace'; id: string }
     | null
   >(null);

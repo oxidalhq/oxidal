@@ -18,6 +18,7 @@ import { useEpaper } from '../../components/RouteTree.display';
 import { type IdStep, routeSpot } from '../../rigChain';
 import { pathMix, type RouteAt } from '../../rigRoute';
 import { useChainView } from './chainView';
+import { focusSlotAtEnd } from './focusSlotAtEnd';
 import { laneBlockId, rigLocked } from './mixedRigViewModel';
 import { RigChainSurfaceChooser } from './RigChainSurfaceChooser';
 import type { FocusMap, FocusView } from './useFocusView';
@@ -156,6 +157,44 @@ export function RigChainSurface({
           : step
         : { ...step, branches: step.branches.map(expand) },
     );
+  // One + at a shared boundary. A NAM or IR can still go inside the
+  // preceding chain or start a new block. Effects always use the route.
+  const ends = new Map<
+    string,
+    NonNullable<ReturnType<typeof focusSlotAtEnd>>
+  >();
+  if (focus && canInsert) {
+    for (const n of nodes) {
+      if (n.kind !== 'tone3000' || stereo.has(n.id)) continue;
+      const end = focusSlotAtEnd(canvasRoute, n.id, nativeTiles(n));
+      if (end && gaps(end.at)) ends.set(n.id, end);
+    }
+  }
+  const openGap = (at: RouteAt) => {
+    for (const { at: pos, tile, after } of ends.values()) {
+      if (
+        pos.split !== at.split ||
+        pos.path !== at.path ||
+        pos.index !== at.index
+      )
+        continue;
+      const target = laneTarget(tile);
+      if (target?.block) {
+        setCanvasChoice({
+          kind: 'gap',
+          at,
+          inside: {
+            node: target.node,
+            target: target.block,
+            after,
+            opening: vm.state,
+          },
+        });
+        return;
+      }
+    }
+    setCanvasChoice({ kind: 'gap', at });
+  };
   const drawnRoute = stereo.size ? expand(canvasRoute) : canvasRoute;
   const inStereo = (at: RouteAt) => !!at.split?.endsWith(STEREO);
   // In the work area the tree pans and zooms like the map (not on a phone,
@@ -213,6 +252,7 @@ export function RigChainSurface({
             )
           }
           route={drawnRoute}
+          sharedEnds={ends}
           // E-paper edits a chain as a list with buttons; a drawing that
           // cannot be rearranged has nothing to press but its blocks.
           list={epaper && editing}
@@ -230,13 +270,15 @@ export function RigChainSurface({
             if (!n) return [];
             // A TONE3000 block draws its own blocks once they are known.
             const inner = n.kind === 'tone3000' ? nativeTiles(n) : [];
-            const tiles = (
-              inner.length
-                ? inner
-                : [{ ...describeNode(n).block, id: laneBlockId(n.id, '') }]
-            ).filter(
-              (t) => !lane || ('stereoLane' in t && t.stereoLane === lane),
-            );
+            const end = ends.get(id);
+            const tiles = end
+              ? inner.slice(0, end.count)
+              : (inner.length
+                  ? inner
+                  : [{ ...describeNode(n).block, id: laneBlockId(n.id, '') }]
+                ).filter(
+                  (t) => !lane || ('stereoLane' in t && t.stereoLane === lane),
+                );
             // Map and tree show each block as the same card, its type and
             // main values; they differ only in how the lines are drawn.
             const card = !epaper;
@@ -300,12 +342,8 @@ export function RigChainSurface({
             if (at?.block) setLaneSlot({ node: at.node, target: at.block });
           }}
           gaps={canInsert ? (at) => !inStereo(at) && gaps(at) : undefined}
-          onGap={
-            open ? (at) => setCanvasChoice({ kind: 'gap', at }) : undefined
-          }
-          onAdd={
-            open ? (at) => setCanvasChoice({ kind: 'gap', at }) : undefined
-          }
+          onGap={open ? openGap : undefined}
+          onAdd={open ? openGap : undefined}
           movable={
             editing && running
               ? (id) => !id.endsWith(LEFT) && !id.endsWith(RIGHT) && movable(id)

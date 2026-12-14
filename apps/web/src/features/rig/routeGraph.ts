@@ -98,6 +98,7 @@ export function routeGraph(
     plain?: boolean;
     /** Whether an empty slot in a TONE3000 block can be filled; without it none is drawn. */
     slots?: boolean;
+    sharedEnds?: ReadonlyMap<string, unknown>;
     /** The block now selected; a path holding it is never folded away. */
     selected?: string;
     /** Whether silent scene paths are drawn. Folded away when false. */
@@ -176,7 +177,11 @@ export function routeGraph(
           if (!sounding) silent.add(id);
           link(prev, id, k === 0 ? gap(index) : undefined);
           // A line inside the chain, before a block, while a position is free.
-          if (k > 0 && !t.empty && drawn.some((d) => d.empty))
+          if (
+            k > 0 &&
+            !t.empty &&
+            (options.sharedEnds?.has(step) || drawn.some((d) => d.empty))
+          )
             for (const from of prev) inner.set(edgeKey([from, id]), id);
           prev = [id];
         });

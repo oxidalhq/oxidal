@@ -98,6 +98,7 @@ type Props = {
   onSelect: (tile: string) => void;
   /** An empty slot inside a TONE3000 block was tapped. */
   onSlot?: (tile: string) => void;
+  sharedEnds?: ReadonlyMap<string, unknown>;
   scenes?: SceneLanes | null;
   /** Whether a block can go at a gap; no gaps without it. */
   gaps?: (at: RouteAt) => boolean;
