@@ -211,24 +211,19 @@ export async function checkFocusRig(browser, origin) {
   await expect(unsaved).toHaveCount(0);
   await gap('Compressor', 'LittleFly').waitFor();
   await settle();
-  await drag(
-    grip(card('echo-B')),
-    await point(card('echo-A'), 0.25),
-    false,
-    async () => {
-      const preview = graph.locator('[data-block="echo-B"][data-drop-preview]');
-      assert.ok(
-        await preview.isVisible(),
-        'show the inserted effect before release',
-      );
-      const [x, y] = await point(card('echo-B'));
-      const [tx, ty] = await point(card('echo-A'));
-      assert.ok(
-        x < tx && Math.abs(y - ty) < 1,
-        'preview must be on the destination path before Echo A',
-      );
-      assert.equal(await graph.locator('path[data-drop-preview]').count(), 2);
-    },
+  const echoPosition = await point(card('echo-B'));
+  const echoWires = await readWires();
+  const destination = await point(card('echo-A'), 0.25);
+  await drag(grip(card('echo-B')), destination, false, async () => {
+    const ghost = graph.locator('[data-slot="chain-drag-preview"]');
+    await expect(ghost).toContainText('Echo B');
+    await expect(ghost).toContainText('Release to move here');
+    assert.deepEqual(await point(card('echo-B')), echoPosition);
+    assert.deepEqual(await readWires(), echoWires);
+    assert.equal(await graph.locator('path[data-drop-preview]').count(), 1);
+  });
+  await expect(graph.locator('[data-slot="chain-drag-preview"]')).toHaveCount(
+    0,
   );
   await gap('Open 2×12 A', 'Echo B').waitFor();
   await gap('Echo B', 'Echo A').waitFor();

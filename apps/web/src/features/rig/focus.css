@@ -68,14 +68,6 @@
   pointer-events: auto;
   touch-action: none;
 }
-.focus-rig [data-drop-preview] > button {
-  outline: 4px solid var(--brand);
-  outline-offset: 5px;
-}
-.focus-rig [data-drop-preview][stroke-dasharray] {
-  stroke: var(--brand);
-  stroke-width: 4;
-}
 .focus-rig [data-slot='chain-plus'] button {
   width: 32px;
   height: 32px;

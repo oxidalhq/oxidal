@@ -10,11 +10,11 @@ type Offset = { x: number; y: number };
 export type Placement = PanelPosition | 'bottom' | 'right';
 export function useFocusView({ rig, vm }: RigViewProps, phone: boolean) {
   const { state, selected, selectedLaneTile } = vm;
-  const scope = JSON.stringify([
-    state.control?.session,
-    state.control?.source_revision,
-    state.configured?.revision,
-  ]);
+  // Revisions of the same working preset share the viewport and inspector placements.
+  const scope =
+    rig.copyOnEdit && rig.copyOnEdit.copy === rig.revision
+      ? rig.copyOnEdit.source
+      : (rig.revision ?? state.configured?.revision ?? '');
   const target =
     selectedLaneTile ?? (selected ? laneBlockId(selected.id, '') : undefined);
   const [saved, setSaved] = useState<

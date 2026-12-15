@@ -185,7 +185,7 @@ export function BlockChooser({
     </Button>
   );
   const search = (placeholder: string) => (
-    <label className="flex h-10 items-center gap-2 rounded-md border border-input bg-background px-3 focus-within:outline-2 focus-within:outline-ring">
+    <label className="flex h-10 items-center gap-2 rounded-md border border-input bg-background px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand">
       <MagnifyingGlass
         aria-hidden="true"
         className="size-4 text-muted-foreground"

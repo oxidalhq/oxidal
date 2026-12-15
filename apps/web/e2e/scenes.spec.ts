@@ -2517,6 +2517,17 @@ test('Focus moves a scene-mix block by its grip and reports the unsaved routing 
     const target = focus.getByRole('button', {
       name: 'Add or split on path 2 at position 3',
     });
+    const sameCanvas = await focus
+      .locator('[data-slot="chain-canvas"]')
+      .elementHandle();
+    const fit = focus.getByRole('button', { name: 'Fit rig', exact: true });
+    const zoom = await fit.getAttribute('title');
+    const wires = () =>
+      focus
+        .locator('path[data-edge-from]')
+        .evaluateAll((paths) => paths.map((path) => path.getAttribute('d')));
+    const beforeWires = await wires();
+    const beforeCard = await card.boundingBox();
     const from = (await grip.boundingBox())!;
     const to = (await target.boundingBox())!;
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -2524,9 +2535,19 @@ test('Focus moves a scene-mix block by its grip and reports the unsaved routing 
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, {
       steps: 12,
     });
+    const ghost = focus.locator('[data-slot="chain-drag-preview"]');
+    await expect(ghost).toContainText('Branch Bloom');
+    await expect(ghost).toContainText('Release to move here');
+    expect(await card.boundingBox()).toEqual(beforeCard);
+    expect(await wires()).toEqual(beforeWires);
     await page.mouse.up();
 
     await expect.poll(playing).not.toBe(revision);
+    await expect(ghost).toHaveCount(0);
+    expect(await sameCanvas?.evaluate((canvas) => canvas.isConnected)).toBe(
+      true,
+    );
+    await expect(fit).toHaveAttribute('title', zoom!);
     working.add(playing());
     await expect(unsaved).toBeVisible();
     const edited = (await (
@@ -2546,6 +2567,10 @@ test('Focus moves a scene-mix block by its grip and reports the unsaved routing 
     await page.reload();
     await expect(card).toBeVisible();
     await expect(unsaved).toHaveCount(0);
+    const beforeAdd = await focus
+      .locator('[data-slot="chain-canvas"]')
+      .elementHandle();
+    const addZoom = await fit.getAttribute('title');
     await target.click();
     const add = page.getByRole('dialog', { name: 'Add a block', exact: true });
     await add.getByRole('button', { name: /^Effect / }).click();
@@ -2553,6 +2578,10 @@ test('Focus moves a scene-mix block by its grip and reports the unsaved routing 
       name: 'Add an effect',
       exact: true,
     });
+    const search = effects.getByRole('searchbox', { name: 'Find an effect' });
+    await search.focus();
+    await expect(search).toHaveCSS('outline-style', 'none');
+    await expect(search.locator('..')).toHaveCSS('outline-style', 'solid');
     await effects
       .getByRole('button', { name: 'Add ' + bloom.plugin.name, exact: true })
       .click();
@@ -2563,6 +2592,10 @@ test('Focus moves a scene-mix block by its grip and reports the unsaved routing 
       await request.get('/api/v1/presets/rigs/' + playing())
     ).json()) as RigDocument;
     expect(added.manifest.oxidal!.lv2).toHaveLength(4);
+    expect(await beforeAdd?.evaluate((canvas) => canvas.isConnected)).toBe(
+      true,
+    );
+    await expect(fit).toHaveAttribute('title', addZoom!);
   } finally {
     await remove(request, [...new Set([playing(), ...working, revision])]);
   }

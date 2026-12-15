@@ -274,12 +274,11 @@ export function ChainCanvas({
   /** Optional contents for a node. The canvas still owns movement and selection. */
   nodeContent?: (node: GraphNode) => ReactNode;
   onEndpoint?: (side: 'in' | 'out') => void;
-  /** Drag in open space to arrange a node. A connection drop still edits the route. */
+  /** A position-only drag arranges a node. The grip uses onMove for signal order. */
   onPosition?: (
     id: string,
     offset: { x: number; y: number },
     phase: 'move' | 'end' | 'cancel',
-    target?: GraphEdge,
   ) => void;
   className?: string;
 }) {
@@ -722,11 +721,12 @@ export function ChainCanvas({
       }
       if (!active) return;
       const target = over(ev.clientX, ev.clientY);
-      onPosition?.(n.id, offset(ev), 'move', target ?? undefined);
+      if (!reorder) onPosition?.(n.id, offset(ev), 'move');
+      const frame = onPosition && box.current?.getBoundingClientRect();
       setMoving({
         id: n.id,
-        x: ev.clientX,
-        y: ev.clientY,
+        x: ev.clientX - (frame ? frame.left : 0),
+        y: ev.clientY - (frame ? frame.top : 0),
         over: target,
         reorder,
       });
@@ -741,7 +741,7 @@ export function ChainCanvas({
     function cancel() {
       clear();
       if (!active) return;
-      onPosition?.(n.id, n.offset ?? { x: 0, y: 0 }, 'cancel');
+      if (!reorder) onPosition?.(n.id, n.offset ?? { x: 0, y: 0 }, 'cancel');
       setMoving(null);
     }
     function escape(ev: KeyboardEvent) {
@@ -756,7 +756,7 @@ export function ChainCanvas({
       clear();
       if (!active) return;
       const target = over(ev.clientX, ev.clientY);
-      onPosition?.(n.id, offset(ev), reorder ? 'cancel' : 'end');
+      if (!reorder) onPosition?.(n.id, offset(ev), 'end');
       setMoving(null);
       if (target) {
         dropped.current = n.id;
@@ -783,6 +783,7 @@ export function ChainCanvas({
   const followMoved = useEffectEvent((before: string) => {
     if (
       follow &&
+      !onPosition &&
       !moving &&
       selected &&
       before &&
@@ -1103,6 +1104,8 @@ export function ChainCanvas({
             const ink = hi
               ? 'var(--color-foreground)'
               : 'var(--color-muted-foreground)';
+            const dropTarget =
+              !!onPosition && moving?.over?.[0] === a && moving.over[1] === b;
             return (
               <path
                 key={`${a}-${b}`}
@@ -1111,23 +1114,19 @@ export function ChainCanvas({
                 data-edge-to={b}
                 data-flow={(flowing && !faded) || undefined}
                 data-in-scene={scene ? true : undefined}
-                data-drop-preview={
-                  onPosition &&
-                  moving?.over &&
-                  (moving.id === a || moving.id === b)
-                    ? true
-                    : undefined
-                }
+                data-drop-preview={dropTarget || undefined}
                 data-line-new={arrived.lines.has(`${a}>${b}`) || undefined}
                 fill="none"
-                strokeWidth={hi ? 1.75 : 1.25}
+                strokeWidth={dropTarget ? 3 : hi ? 1.75 : 1.25}
                 strokeDasharray="5 5"
                 markerEnd={`url(#chain-${hi ? 'arrowHi' : 'arrow'})`}
                 style={{
-                  stroke: scene
-                    ? `color-mix(in oklab, ${scene} ${hi ? 32 : 56}%, ${ink})`
-                    : ink,
-                  opacity: faded ? 0.2 : hi ? 0.85 : 0.5,
+                  stroke: dropTarget
+                    ? 'var(--color-brand)'
+                    : scene
+                      ? `color-mix(in oklab, ${scene} ${hi ? 32 : 56}%, ${ink})`
+                      : ink,
+                  opacity: dropTarget ? 1 : faded ? 0.2 : hi ? 0.85 : 0.5,
                 }}
               />
             );
@@ -1337,11 +1336,6 @@ export function ChainCanvas({
                   ? moving.reorder
                     ? 'order'
                     : 'position'
-                  : undefined
-              }
-              data-drop-preview={
-                onPosition && moving?.over && moving.id === n.id
-                  ? true
                   : undefined
               }
               data-settle={arrived.blocks.has(n.id) || undefined}
@@ -1601,6 +1595,24 @@ export function ChainCanvas({
         })}
       </div>
 
+      {moving?.reorder && onPosition && (
+        <div
+          aria-hidden="true"
+          data-slot="chain-drag-preview"
+          className={cn(
+            'pointer-events-none absolute z-20 grid w-44 -translate-x-1/2 gap-1 rounded-pad border bg-card px-3 py-2 text-foreground shadow-raised',
+            moving.over ? 'border-brand' : 'border-wire',
+          )}
+          style={{ left: moving.x, top: moving.y + 12 }}
+        >
+          <strong className="line-clamp-2 text-sm">
+            {byId(moving.id).name}
+          </strong>
+          <span className="text-xs text-muted-foreground">
+            {moving.over ? 'Release to move here' : 'Drop on a connection'}
+          </span>
+        </div>
+      )}
       {moving?.over && onPosition && (
         <span className="sr-only" role="status">
           Move {byId(moving.id).name} between{' '}

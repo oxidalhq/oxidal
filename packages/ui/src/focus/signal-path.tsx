@@ -5,7 +5,6 @@ import { glyphForBlock } from '../lib/block-glyphs';
 import type { ChainCanvasControl } from '../lib/chain-canvas-control';
 import type { GraphEdge } from '../lib/chain-graph';
 import { focusGraph, type Offsets } from '../lib/focus-graph';
-import { moveStep } from '../lib/route';
 import { edgeKey, type RouteAt, routeGraph } from '../lib/route-graph';
 import { sceneColour } from '../lib/scene-colours';
 import { ToneBlock } from '../widgets/capture-cover';
@@ -69,13 +68,7 @@ export function SignalPath({
   inspect: string | null;
 }) {
   const [drag, setDrag] = useState<Offsets>();
-  const [preview, previewMove] = useState<Route | null>(null);
-  // Pointer hit testing stays on the original layout until release. Preview
-  // the actual edited route, including dry branches, without writing history.
-  const mapped = useMemo(
-    () => routeGraph(preview ?? route, glyphForBlock, true),
-    [preview, route],
-  );
+  const mapped = useMemo(() => routeGraph(route, glyphForBlock, true), [route]);
   const { graph, relative } = focusGraph(
     {
       ...mapped.graph,
@@ -128,15 +121,9 @@ export function SignalPath({
         laneLabel={(i) => mapped.lanes[i] ?? 'Path ' + (i + 1)}
         onEndpoint={levels}
         onMove={(id, edge) => move(id, at(edge))}
-        onPosition={(id, offset, phase, edge) => {
+        onPosition={(id, offset, phase) => {
           const local = relative(id, offset);
-          const dest = edge && at(edge);
-          previewMove(dest ? moveStep(route, id, dest.path, dest.index) : null);
-          setDrag(
-            phase === 'move'
-              ? { [id]: dest ? { x: 0, y: 0 } : local }
-              : undefined,
-          );
+          setDrag(phase === 'move' ? { [id]: local } : undefined);
           if (phase === 'end') position(id, local);
         }}
         onKeyMove={(id, dir) => {

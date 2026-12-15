@@ -329,7 +329,7 @@ export function SlotChooser({
           )}
           {step === 'effect' && (
             <div className="grid min-w-0 items-start gap-3 [&>button]:max-w-full [&>button]:justify-self-start">
-              <label className="flex h-10 items-center gap-2 rounded-md border border-input bg-background px-3 focus-within:outline-2 focus-within:outline-ring">
+              <label className="flex h-10 items-center gap-2 rounded-md border border-input bg-background px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand">
                 <MagnifyingGlass
                   aria-hidden="true"
                   className="size-4 text-muted-foreground"
@@ -339,6 +339,7 @@ export function SlotChooser({
                   type="search"
                   className="min-w-0 flex-1 bg-transparent text-sm outline-none"
                   placeholder="Find an effect"
+                  style={{ outline: 'none' }}
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                 />

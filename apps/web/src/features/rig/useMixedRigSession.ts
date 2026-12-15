@@ -644,14 +644,25 @@ export function useMixedRigSession({
     });
     return () => abort.abort();
   }, [matching]);
+  const [editing, setEditing] = useState(false);
+  /** An edit's new version is still starting after the edit itself is sent:
+   * the Rig keeps the chain it had until the new version plays. */
+  const [applying, setApplying] = useState(false);
+  useEffect(() => {
+    if (applying && !editing && state?.phase !== 'starting') setApplying(false);
+  }, [applying, editing, state?.phase]);
+  const holdName = !!focus && applying;
   // Keeping a working copy can rename its catalogue entry without rewriting the bundle.
   const displayName =
     catalogName && catalogName.revision === revision
       ? catalogName.name
-      : matching?.manifest.name;
+      : (matching?.manifest.name ??
+        (holdName ? document?.manifest.name : undefined));
   useEffect(() => {
-    onPlaying(state?.phase === 'running' ? (displayName ?? 'Rig') : null);
-  }, [state?.phase, displayName, onPlaying]);
+    onPlaying(
+      state?.phase === 'running' || holdName ? (displayName ?? 'Rig') : null,
+    );
+  }, [state?.phase, holdName, displayName, onPlaying]);
   const checked = !!state || !!readError;
   useEffect(() => {
     if (!checked) return;
@@ -1175,13 +1186,6 @@ export function useMixedRigSession({
       }
     }
   }
-  const [editing, setEditing] = useState(false);
-  /** An edit's new version is still starting after the edit itself is sent:
-   * the Rig keeps the chain it had until the new version plays. */
-  const [applying, setApplying] = useState(false);
-  useEffect(() => {
-    if (applying && !editing && state?.phase !== 'starting') setApplying(false);
-  }, [applying, editing, state?.phase]);
   /** The stage view: scene pads and effect switches, nothing to edit. */
   const { on: performing } = usePerform();
   const setPerforming = (on: boolean) => setPerform({ on });
