@@ -64,7 +64,7 @@
   z-index: 3;
 }
 .focus-rig [data-endpoint] {
-  cursor: pointer;
+  cursor: ew-resize;
   pointer-events: auto;
   touch-action: none;
 }
