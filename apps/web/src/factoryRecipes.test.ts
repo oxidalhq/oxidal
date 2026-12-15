@@ -26,9 +26,10 @@ import catalog from './fixtures/factory-lv2.json';
 import type { RigNativeSource } from './generated/contract';
 import { effectsOnly } from './recipes/ampAndCab';
 import factoryLevels from './recipes/factoryLevels.json';
-import { chainRoute } from './rigChain';
+import { chainRoute, routeSpot } from './rigChain';
 import {
   canRemoveSceneMixBlock,
+  moveInSceneMixRoute,
   removeInSceneMixRoute,
   sceneMixRoute,
 } from './rigRoute';
@@ -62,7 +63,7 @@ const defaults = {
 /** The effects-only chains: these tests build them with no tones. */
 const factoryRecipes = factoryRecipeList.map(effectsOnly);
 const validate = new Ajv({ strict: false }).compile(schema);
-it('removes mono effects and NAM captures from Blue Hour while preserving the scene mix', () => {
+it('moves and removes mono effects and removes NAM captures without rewriting the Blue Hour scene mix', () => {
   const recipe = allFactoryRecipes.find(({ name }) => name === 'Blue Hour')!;
   const request = buildFactoryRecipe(
     recipe,
@@ -109,6 +110,40 @@ it('removes mono effects and NAM captures from Blue Hour while preserving the sc
       original.nodes.filter((node: { id: string }) => !removed.has(node.id)),
     );
     expect(original.nodes).toContain(target);
+  }
+  const route = sceneMixRoute(document.manifest)!;
+  const effect = original.nodes.find(
+    (node: { id: string; kind: string; audioInputs: number }) =>
+      node.kind === 'lv2' &&
+      node.audioInputs === 1 &&
+      !!routeSpot(route, node.id)?.owners.length,
+  );
+  expect(effect).toBeDefined();
+  const owner = routeSpot(route, effect.id)!.owners.at(-1)!;
+  const destinations = [
+    { split: owner.split, path: owner.path === 0 ? 1 : 0, index: 0 },
+    { split: null, path: 0, index: route.length },
+  ];
+  for (const at of destinations) {
+    const publish = moveInSceneMixRoute(
+      document,
+      effect.id,
+      at,
+      {},
+      recipe.name,
+    );
+    const manifest = JSON.parse(publish.manifest_json);
+    expect(validate(manifest), JSON.stringify(validate.errors)).toBe(true);
+    expect(readScenes(manifest)).toEqual(readScenes(document.manifest));
+    expect(manifest.oxidal.graph.nodes).toEqual(original.nodes);
+    expect(manifest.oxidal.lv2).toEqual(document.manifest.oxidal.lv2);
+    expect(Object.keys(publish.resources)).toEqual(
+      document.manifest.resources.map(({ id }: { id: string }) => id),
+    );
+    const moved = routeSpot(sceneMixRoute(manifest), effect.id)!;
+    expect(moved.owners.at(-1)?.split ?? null).toBe(at.split);
+    expect(moved.owners.at(-1)?.path ?? 0).toBe(at.path);
+    expect(moved.index).toBe(at.index);
   }
 });
 

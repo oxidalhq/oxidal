@@ -16,7 +16,7 @@ import {
 } from '../../components/RouteTree';
 import { useEpaper } from '../../components/RouteTree.display';
 import { type IdStep, routeSpot } from '../../rigChain';
-import { pathMix, type RouteAt } from '../../rigRoute';
+import { canRemoveSceneMixBlock, pathMix, type RouteAt } from '../../rigRoute';
 import { useChainView } from './chainView';
 import { focusFrame } from './focusFrame';
 import { focusSlotAtEnd } from './focusSlotAtEnd';
@@ -105,8 +105,12 @@ export function RigChainSurface({
   /** Blocks go anywhere but ahead of a scene's tone. */
   const gaps = (at: RouteAt) =>
     !sceneCanvas || at.split !== sceneCanvas.split || at.index > 0;
+  const canReorderSceneMix = !!focus && sceneMixRouting;
+  const canReorder = editing || canReorderSceneMix;
   const movable = (id: string) =>
-    nodes.find((n) => n.id === id)?.kind === 'lv2';
+    nodes.find((n) => n.id === id)?.kind === 'lv2' &&
+    (!canReorderSceneMix ||
+      (!!rig.matching && canRemoveSceneMixBlock(rig.matching.manifest, id)));
   /** Alt+arrow keys: the keyboard path for every drag. Left and right step
    * through splits (next to a scene's tone, out ahead of the scenes); up and
    * down change path. */
@@ -114,6 +118,22 @@ export function RigChainSurface({
     const spot = routeSpot(fullRoute, id);
     if (!spot) return;
     const owner = spot.owners.at(-1);
+    if (canReorderSceneMix) {
+      if (
+        !movable(id) ||
+        (key === 'left' && spot.index === 0) ||
+        (key === 'right' && spot.index === spot.length - 1)
+      )
+        return;
+      if (key === 'left' || key === 'right') {
+        dropBlock(id, {
+          split: owner?.split ?? null,
+          path: owner?.path ?? 0,
+          index: spot.index + (key === 'left' ? -1 : 2),
+        });
+      }
+      return;
+    }
     if (key === 'left' || key === 'right') {
       const step = key === 'left' ? -1 : 1;
       const top = !owner;
@@ -345,12 +365,12 @@ export function RigChainSurface({
           onGap={open ? openGap : undefined}
           onAdd={open ? openGap : undefined}
           movable={
-            editing && running
+            canReorder && running
               ? (id) => !id.endsWith(LEFT) && !id.endsWith(RIGHT) && movable(id)
               : undefined
           }
           onMove={
-            editing && running
+            canReorder && running
               ? (id, at) => {
                   if (!inStereo(at)) dropBlock(id, at);
                 }
@@ -359,7 +379,7 @@ export function RigChainSurface({
           onAddBefore={
             running && !locked ? (tile) => void rig.addBefore(tile) : undefined
           }
-          onKey={editing && running ? onKey : undefined}
+          onKey={canReorder && running ? onKey : undefined}
           disabled={locked}
         />
         {!drawn && running && (

@@ -1,6 +1,6 @@
 import type { Lv2Plugin, RigDocument } from './api';
 import type { RigPublish } from './generated/contract';
-import { chainRoute, type IdStep, routePaths } from './rigChain';
+import { chainRoute, type IdStep, routePaths, routeSpot } from './rigChain';
 import {
   type DraftEffect,
   type NativeDraft,
@@ -957,6 +957,8 @@ function sceneMixRemoval(manifest: Manifest, id: string) {
   return {
     removed,
     instance: block.instance,
+    input,
+    output,
     links: outgoing.map(({ from, to }) => ({
       from: from.port === 0 ? left.from : right.from,
       to,
@@ -966,6 +968,63 @@ function sceneMixRemoval(manifest: Manifest, id: string) {
 
 export const canRemoveSceneMixBlock = (manifest: Manifest, id: string) =>
   !!sceneMixRemoval(manifest, id);
+
+/** Detach and reconnect just the processor's audio ports and its mono adapters.
+ * Keep the scene sends, returns, controls and resource identities intact.
+ */
+export function moveInSceneMixRoute(
+  document: RigDocument,
+  id: string,
+  at: RouteAt,
+  live: Record<string, Record<string, number>>,
+  name: string,
+): RigPublish {
+  const manifest = structuredClone(document.manifest);
+  const host = manifest.oxidal;
+  const plan = sceneMixRemoval(manifest, id);
+  const route = sceneMixRoute(manifest);
+  if (!host || !plan || !route)
+    throw new Error('This block cannot be moved here.');
+  const { removed, input, output, links } = plan;
+  const graph = host.graph;
+  const inside = graph.edges.filter(
+    ({ from, to }) => removed.has(from.node) && removed.has(to.node),
+  );
+  graph.edges = graph.edges
+    .filter(({ from, to }) => !removed.has(from.node) && !removed.has(to.node))
+    .concat(links);
+  const destination = insertionEdges(graph, route, at);
+  if (
+    !destination ||
+    destination.some(
+      ({ from, to }) => removed.has(from.node) || removed.has(to.node),
+    )
+  )
+    throw new Error('This connection cannot take the block.');
+  graph.edges = graph.edges
+    .filter((edge) => !destination.some((target) => target === edge))
+    .concat(inside);
+  for (const [port, edge] of destination.entries()) {
+    graph.edges.push(
+      { from: edge.from, to: { node: input, port } },
+      { from: { node: output, port }, to: edge.to },
+    );
+  }
+  if (!routeSpot(sceneMixRoute(manifest), id))
+    throw new Error('This move would break the rig’s routing.');
+  manifest.name = name;
+  for (const instance of host.lv2)
+    if (live[instance.id]) Object.assign(instance.controls, live[instance.id]);
+  return {
+    manifest_json: JSON.stringify(manifest),
+    resources: Object.fromEntries(
+      manifest.resources.map(({ id }) => [
+        id,
+        { kind: 'bundle' as const, revision: document.revision, resource: id },
+      ]),
+    ),
+  };
+}
 
 /** Remove a processor in place. Scene sends, returns, paths and level nodes
  * keep their original identities, including when a path becomes dry.

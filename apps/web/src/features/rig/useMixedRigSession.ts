@@ -32,11 +32,13 @@ import {
   type PresetChoice,
   readyRevisions,
 } from '../../presetChoices';
+import { routeAfter } from '../../rigChain';
 import type { DraftEffect } from '../../rigDraft';
 import {
   buildRoute,
   buildSceneRoute,
   insertInSceneMixRoute,
+  moveInSceneMixRoute,
   readRoute,
   removeInSceneMixRoute,
   type Route,
@@ -1920,6 +1922,22 @@ export function useMixedRigSession({
   }
   /** A dragged block dropped on a gap, in its own path or another. */
   function dropBlock(id: string, at: RouteAt) {
+    if (view?.sceneMixRouting) {
+      const from = routeAfter(view.fullRoute, id);
+      if (
+        !from ||
+        (from.split === at.split &&
+          from.path === at.path &&
+          (at.index === from.index || at.index === from.index - 1))
+      )
+        return;
+      void rebuild(
+        ({ opened, live, name }) =>
+          moveInSceneMixRoute(opened, id, at, live, name),
+        { discoverPlugins: false, keepLiveSound: true },
+      );
+      return;
+    }
     void editChain((route) => routeMoveTo(route, id, at));
   }
   function selectLaneTile(laneBlock: string) {
