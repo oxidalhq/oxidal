@@ -421,8 +421,8 @@ async function mockRig(
     ).json();
     const scenes = readScenes<
       Parameters<typeof branchStates>[0] & { initial_scene?: string }
-    >(document.manifest)!;
-    const scene = scenes.initial_scene ?? scenes.scenes[0]!.id;
+    >(document.manifest);
+    const scene = scenes?.initial_scene ?? scenes?.scenes[0]?.id;
     return {
       ...baseline,
       phase: 'running',
@@ -447,7 +447,7 @@ async function mockRig(
         controls,
         scenes,
         scene,
-        branches: branchStates(scenes, scene),
+        branches: scenes && scene ? branchStates(scenes, scene) : undefined,
         stomp_scene: null as string | null,
         stomp_groups: undefined as
           { id: string; enabled: boolean; partial: boolean }[] | undefined,
@@ -503,7 +503,7 @@ async function mockRig(
             ),
           },
         };
-      } else if (action.kind === 'scene') {
+      } else if (action.kind === 'scene' && state.control.scenes) {
         testingWet = false;
         state = {
           ...state,
@@ -2620,5 +2620,63 @@ test('Focus moves a scene-mix block by its grip and reports the unsaved routing 
     await expect(fit).toHaveAttribute('title', addZoom!);
   } finally {
     await remove(request, [...new Set([playing(), ...working, revision])]);
+  }
+});
+
+test('mixed rig authoring: Focus keeps the next insertion clear of the first editor', async ({
+  page,
+  request,
+}) => {
+  if ((page.viewportSize()?.width ?? 0) >= 768)
+    await page.setViewportSize({ width: 1280, height: 720 });
+  const created = buildRoute(randomUUID(), 'First effect', [], 'profile');
+  const revision = await publish(request, JSON.parse(created.manifest_json));
+  const playing = await mockRig(page, request, revision);
+  const plugins = JSON.parse(
+    readFileSync(
+      new URL('../src/fixtures/factory-lv2.json', import.meta.url),
+      'utf8',
+    ),
+  ) as Lv2Plugin[];
+  await page.route('**/api/v1/plugins/lv2?*', (route) =>
+    route.fulfill({
+      json: {
+        sample_rate: 48000,
+        plugins: plugins.filter(
+          (p) => p.uri === 'urn:oxidal:plugin:bloom#stereo',
+        ),
+      },
+    }),
+  );
+  try {
+    await page.addInitScript(() => {
+      localStorage.setItem('oxidal.rig.layout', JSON.stringify('focus'));
+      localStorage.setItem('oxidal.rig.chain-view.2', JSON.stringify('map'));
+    });
+    await page.goto('/#rig');
+    const button = (name: string | RegExp) =>
+      page.getByRole('button', { name, exact: typeof name === 'string' });
+    await button('Add or split at position 1').click();
+    await button(/^Effect Pitch/).click();
+    await button(/^Add Oxidal Bloom/).click();
+    const editor = page.getByRole('region', { name: /Bloom.* editor/ });
+    await expect(editor).toBeVisible();
+    const next = button('Add or split at position 2');
+    await expect(next).toBeVisible();
+    await expect
+      .poll(
+        async () => {
+          const r = (await next.boundingBox())!;
+          return (await editor.boundingBox())!.y - r.y - r.height;
+        },
+        { timeout: 3000 },
+      )
+      .toBeGreaterThanOrEqual(8);
+    await next.click();
+    await expect(
+      page.getByRole('dialog', { name: 'Add a block' }),
+    ).toBeVisible();
+  } finally {
+    await remove(request, [...new Set([playing(), revision])]);
   }
 });

@@ -547,7 +547,38 @@ export function ChainCanvas({
       };
     });
   };
+  // Inserting a block selects it from outside the canvas. Give its editor
+  // room without changing magnification or following position-only drags.
+  const lastSelection = useRef(selected);
+  const revealSelection = useEffectEvent((id: string) => {
+    if (!freePan || !frame || !follow || !size.w || moving) return;
+    const node = nodes.find((n) => n.id === id);
+    if (!node) return;
+    setSmooth(true);
+    setView((v) =>
+      frameSelection(
+        v,
+        { x: nodeX(node, lay), y: nodeY(node) },
+        {
+          width: lay.cardWidth + (graph.gap ?? 0),
+          height: graph.cardSize?.height ?? 114,
+        },
+        {
+          w: size.w - right,
+          h: size.h - editorBottom,
+          top: insetTop,
+          side: insetSide,
+        },
+      ),
+    );
+  });
+  useEffect(() => {
+    if (selected && selected !== lastSelection.current)
+      revealSelection(selected);
+    lastSelection.current = selected;
+  }, [selected]);
   const pick = (id: string) => {
+    lastSelection.current = id;
     setMenu(null);
     onSelect(id);
     if (follow) focus(id, true);
