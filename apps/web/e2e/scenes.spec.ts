@@ -2181,18 +2181,33 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
     }
     const zoom = (await button('Fit rig').getAttribute('title'))!;
     const pinned = button('Unpin Show Echo');
+    const search = page.getByRole('searchbox', { name: 'Search presets' });
+    const toggleTool = async (name: string) => {
+      await nav('Menu').click();
+      await page.getByRole('menuitemcheckbox', { name, exact: true }).click();
+    };
+    const placeTool = async (name: string, placement: RegExp) => {
+      await page
+        .getByRole('button', { name: name + ': where to keep it' })
+        .click();
+      await page.getByRole('menuitem', { name: placement }).click();
+    };
     await nav('Library').click();
-    await expect(
-      page.getByRole('button', { name: 'Close Library' }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('searchbox', { name: 'Search presets' }),
-    ).toBeVisible();
+    await expect(search).toBeVisible();
     await page.screenshot({
       scale: 'css',
       path: info.outputPath('focus-library.png'),
     });
-    await page.keyboard.press('Escape');
+    if (desktop) {
+      await page.getByRole('button', { name: /^Playing preset:/ }).click();
+      await expect(
+        page.getByRole('dialog', { name: 'Choose a preset' }),
+      ).toBeVisible();
+      await expect(search).toBeHidden();
+      await page.keyboard.press('Escape');
+      await expect(search).toBeVisible();
+      await toggleTool('Library');
+    } else await page.keyboard.press('Escape');
     await expect(pinned).toBeVisible();
     await expect(button('Fit rig')).toHaveAttribute('title', zoom);
     await nav('Menu').click();
@@ -2206,8 +2221,6 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
     await expect(button('Fit rig')).toHaveAttribute('title', zoom);
     if (desktop) {
       await nav('Library').click();
-      await page.getByRole('button', { name: 'Dock Library left' }).click();
-      const search = page.getByRole('searchbox', { name: 'Search presets' });
       await search.fill(name);
       await page
         .getByRole('button', { name: 'Minimise the left dock' })
@@ -2228,6 +2241,36 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
         .click();
       await page.getByRole('menuitem', { name: 'Close', exact: true }).click();
       await expect(search).toBeHidden();
+      await toggleTool('Library');
+      await placeTool('Library', /^Float/);
+      const floating = page.getByRole('region', { name: 'Library, floating' });
+      const resize = floating.getByRole('button', { name: 'Resize Library' });
+      const original = (await floating.boundingBox())!.width;
+      await resize.focus();
+      await resize.press('ArrowRight');
+      await expect
+        .poll(async () => (await floating.boundingBox())!.width)
+        .toBeGreaterThan(original);
+      await placeTool('Library', /^Dock bottom/);
+      const bottom = page.getByRole('region', { name: 'Bottom dock' });
+      await expect(bottom.getByRole('tab', { name: 'Library' })).toBeVisible();
+      await toggleTool('Library');
+      await toggleTool('Set list');
+      await placeTool('Set list', /^Float/);
+      const floatingSet = page.getByRole('region', {
+        name: 'Set list, floating',
+      });
+      await toggleTool('Player');
+      await expect(floatingSet).toBeVisible();
+      await placeTool('Player', /^Dock bottom/);
+      await expect(bottom.getByRole('tab', { name: 'Player' })).toBeVisible();
+      await toggleTool('Player');
+      await expect(bottom).toBeHidden();
+      await toggleTool('Player');
+      await expect(bottom.getByRole('tab', { name: 'Player' })).toBeVisible();
+      await expect(floatingSet).toBeVisible();
+      await toggleTool('Player');
+      await toggleTool('Set list');
       await expect(button('Fit rig')).toHaveAttribute('title', zoom);
     }
     await page.screenshot({

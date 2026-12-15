@@ -702,6 +702,10 @@ function InstrumentApp() {
   ];
 
   const navigate = (target: Destination) => {
+    if (focus && route === 'rig' && target === 'library') {
+      requestTool('library');
+      return;
+    }
     const destination = target === 'levels' ? 'monitor' : target;
     const go = () =>
       destination === 'settings' ? showSettings() : setView(destination);

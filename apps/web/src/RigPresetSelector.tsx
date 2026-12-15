@@ -635,7 +635,7 @@ export function RigPresetSelector({
         <AdjustmentDialog
           title="Choose a preset"
           // Room for each preset's picture, name and contents on a laptop.
-          className="sm:max-w-2xl"
+          className="focus-preset-picker sm:max-w-2xl"
           onCancel={() => setOpen(false)}
           initialFocus={() => searchInput.current}
         >

@@ -26,11 +26,18 @@ export type Zone = {
   glass: boolean;
 };
 
-export type FloatingTool = { id: string; x: number; y: number };
+export type FloatingTool = {
+  id: string;
+  x: number;
+  y: number;
+  width?: number;
+  height?: number;
+};
 
 export type DockLayout = {
   zones: Record<ZoneId, Zone>;
   floating: FloatingTool[];
+  lastPlace?: Record<string, ZoneId | FloatingTool>;
 };
 
 export const ZONES: readonly ZoneId[] = ['left', 'right', 'bottom'];
@@ -82,7 +89,7 @@ export function moveTool(
   layout: DockLayout,
   id: string,
   to: DockTarget,
-  at?: { x: number; y: number },
+  at?: Omit<FloatingTool, 'id'>,
 ): DockLayout {
   const zones = { ...layout.zones };
   for (const z of ZONES) {
@@ -96,8 +103,7 @@ export function moveTool(
     };
   }
   let floating = layout.floating.filter((f) => f.id !== id);
-  if (to === 'float')
-    floating = [...floating, { id, x: at?.x ?? 120, y: at?.y ?? 120 }];
+  if (to === 'float') floating = [...floating, { id, x: 120, y: 120, ...at }];
   else if (to !== 'closed') {
     const into = zones[to];
     zones[to] = {
@@ -107,7 +113,7 @@ export function moveTool(
       collapsed: false,
     };
   }
-  return { zones, floating };
+  return { ...layout, zones, floating };
 }
 
 export function setZone(
@@ -154,6 +160,18 @@ export function openTools(layout: DockLayout, order: string[]): string[] {
   return order.filter((t) => placeOf(layout, t) !== 'closed');
 }
 
+export function closeTool(layout: DockLayout, id: string, remember = false) {
+  const next = moveTool(layout, id, 'closed');
+  const current = placeOf(layout, id);
+  const place =
+    current === 'float'
+      ? layout.floating.find((tool) => tool.id === id)
+      : current;
+  return remember && place && place !== 'closed'
+    ? { ...next, lastPlace: { ...layout.lastPlace, [id]: place } }
+    : next;
+}
+
 /** Only a new tool uses the initial side. Reopening unfolds its saved place. */
 export function showTool(
   layout: DockLayout,
@@ -161,7 +179,12 @@ export function showTool(
   initial: 'left' | 'right' = 'right',
 ): DockLayout {
   const place = placeOf(layout, id);
-  if (place === 'closed') return moveTool(layout, id, initial);
+  if (place === 'closed') {
+    const previous = layout.lastPlace?.[id];
+    if (previous && typeof previous !== 'string')
+      return moveTool(layout, id, 'float', previous);
+    return moveTool(layout, id, previous ?? initial);
+  }
   if (place === 'float') return layout;
   return setZone(layout, place, { collapsed: false, active: id });
 }

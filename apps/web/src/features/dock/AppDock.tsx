@@ -12,10 +12,13 @@ import {
   useContext,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
+  useRef,
   useState,
 } from 'react';
 
 import {
+  closeTool,
   type DockLayout,
   layoutOf,
   moveTool,
@@ -210,7 +213,7 @@ export function AppDock({
       if (sheetOpen && tab === id) setSheetOpen(false);
       else open(id);
     } else if (placeOf(layout, id) === 'closed') open(id);
-    else onLayout(moveTool(layout, id, 'closed'));
+    else onLayout(closeTool(layout, id, focus));
   };
 
   // A phone shows one sheet at a time: the full player or a track's
@@ -221,6 +224,13 @@ export function AppDock({
     if (media.sheet && phone && sheetOpen) setSheetOpen(false);
   }
 
+  // The menu's checked entries can stay the same when a tool moves.
+  // Call the current handler so another shortcut cannot restore an old layout.
+  const currentToggle = useRef(toggle);
+  useLayoutEffect(() => {
+    currentToggle.current = toggle;
+  });
+
   // The capsule's ☰ menu lists every tool, ticked while it is open.
   const setEntries = useContext(ToolLauncherContext);
   const shownOn = (id: DockToolId) =>
@@ -230,10 +240,16 @@ export function AppDock({
     title: t.title,
     icon: t.icon,
     open: shownOn(t.id),
-    toggle: () => toggle(t.id),
   }));
   const signature = JSON.stringify(entries.map((e) => [e.id, e.open]));
-  const publish = useEffectEvent(() => setEntries?.(entries));
+  const publish = useEffectEvent(() =>
+    setEntries?.(
+      entries.map((entry) => ({
+        ...entry,
+        toggle: () => currentToggle.current(entry.id),
+      })),
+    ),
+  );
   useEffect(() => {
     publish();
   }, [signature]);

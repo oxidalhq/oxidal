@@ -2,6 +2,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  closeTool,
   fitLayout,
   layoutOf,
   moveTool,
@@ -74,6 +75,22 @@ describe('dock layout', () => {
     expect(first.zones.left.tools).toEqual(['sheet']);
     const moved = moveTool(first, 'sheet', 'right');
     expect(showTool(moved, 'sheet', 'left').zones.right.active).toBe('sheet');
+  });
+
+  it('remembers a closed Focus tool without moving unrelated tools', () => {
+    const withFloat = moveTool(MULTI, 'notes', 'float', {
+      x: 160,
+      y: 100,
+      width: 480,
+      height: 440,
+    });
+    const closed = closeTool(withFloat, 'player', true);
+    expect(placeOf(closed, 'player')).toBe('closed');
+    const reopened = showTool(closed, 'player', 'right');
+    expect(placeOf(reopened, 'player')).toBe('bottom');
+    expect(reopened.floating).toEqual(withFloat.floating);
+    const floated = showTool(closeTool(reopened, 'notes', true), 'notes');
+    expect(floated.floating).toEqual(withFloat.floating);
   });
 
   it('with room for one side, joins the left tools to the right, floating', () => {

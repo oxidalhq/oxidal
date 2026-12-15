@@ -4,6 +4,7 @@ import {
   CaretLineRight,
   CaretLineUp,
   Check,
+  CornersOut,
   DotsThree,
   PictureInPicture,
   PushPin,
@@ -40,9 +41,11 @@ import {
 } from '../components/ui/tabs';
 import { cn } from '../lib/cn';
 import {
+  closeTool,
   type DockLayout,
   type DockTarget,
   fitLayout,
+  type FloatingTool,
   moveTool,
   setZone,
   type Zone,
@@ -538,33 +541,60 @@ function ZonePanel({
 /** A tool on its own, floating as glass; drag it by its header. */
 function FloatingWindow({
   tool,
-  x,
-  y,
+  spot,
   act,
   onPlace,
   menuOpen,
 }: {
   tool: DockTool;
-  x: number;
-  y: number;
+  spot: FloatingTool;
   act: Act;
-  onPlace: (x: number, y: number) => void;
+  onPlace: (change: Partial<FloatingTool>) => void;
   menuOpen: boolean;
 }) {
   const grab = useRef<{ dx: number; dy: number } | null>(null);
+  const resize = useRef<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const width = spot.width ?? 380;
+  const height = spot.height ?? 420;
+  const resizeTo = (w: number, h: number) =>
+    onPlace({
+      width: Math.min(840, Math.max(280, w)),
+      height: Math.min(760, Math.max(220, h)),
+    });
   return (
     <section
       aria-label={`${tool.title}, floating`}
       data-slot="dock-float"
-      style={{ left: `clamp(0px, ${x}px, 100% - 20rem)`, top: y }}
+      style={
+        act.focus
+          ? {
+              left: `clamp(0px, ${spot.x}px, 100% - ${width}px)`,
+              top: `clamp(0px, ${spot.y}px, 100% - min(100%, ${height}px))`,
+              width,
+              height,
+            }
+          : { left: `clamp(0px, ${spot.x}px, 100% - 20rem)`, top: spot.y }
+      }
       className={cn(
         GLASS,
-        'absolute z-30 flex max-h-[min(30rem,calc(100%-6rem))] w-80 max-w-full flex-col',
+        'absolute z-30 flex w-80 max-w-full flex-col',
+        act.focus ? 'max-h-full' : 'max-h-[min(30rem,calc(100%-6rem))]',
       )}
     >
       <header
         onPointerDown={(e) => {
-          if ((e.target as HTMLElement).closest('button')) return;
+          // Menu items are portalled and still bubble through this header.
+          // Only grab a pointer that actually lands on the draggable header.
+          if (
+            !e.currentTarget.contains(e.target as Node) ||
+            (e.target as HTMLElement).closest('button')
+          )
+            return;
           const floating = e.currentTarget.parentElement;
           if (!floating) return;
           e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -575,10 +605,10 @@ function FloatingWindow({
         }}
         onPointerMove={(e) => {
           if (grab.current)
-            onPlace(
-              Math.max(8, e.clientX - grab.current.dx),
-              Math.max(8, e.clientY - grab.current.dy),
-            );
+            onPlace({
+              x: Math.max(8, e.clientX - grab.current.dx),
+              y: Math.max(8, e.clientY - grab.current.dy),
+            });
         }}
         onPointerUp={() => (grab.current = null)}
         className="flex min-h-control cursor-grab touch-none items-center gap-1.5 border-b border-border pr-1.5 pl-3 select-none active:cursor-grabbing [&_svg]:size-4"
@@ -602,6 +632,44 @@ function FloatingWindow({
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {contentOf(tool, false)}
       </div>
+      {act.focus && (
+        <button
+          type="button"
+          aria-label={`Resize ${tool.title}`}
+          title="Drag or use arrow keys to resize"
+          className="rounded absolute right-0 bottom-0 grid size-6 cursor-nwse-resize touch-none place-items-center text-muted-foreground hover:bg-accent focus-visible:outline-2"
+          onPointerDown={(e) => {
+            const box = e.currentTarget.parentElement!.getBoundingClientRect();
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+            resize.current = {
+              x: e.clientX,
+              y: e.clientY,
+              width: box.width,
+              height: box.height,
+            };
+          }}
+          onPointerMove={(e) => {
+            const start = resize.current;
+            if (start)
+              resizeTo(
+                start.width + e.clientX - start.x,
+                start.height + e.clientY - start.y,
+              );
+          }}
+          onLostPointerCapture={() => (resize.current = null)}
+          onKeyDown={(e) => {
+            const dx =
+              e.key === 'ArrowLeft' ? -24 : e.key === 'ArrowRight' ? 24 : 0;
+            const dy =
+              e.key === 'ArrowUp' ? -24 : e.key === 'ArrowDown' ? 24 : 0;
+            if (!dx && !dy) return;
+            e.preventDefault();
+            resizeTo(width + dx, height + dy);
+          }}
+        >
+          <CornersOut size={14} aria-hidden="true" />
+        </button>
+      )}
     </section>
   );
 }
@@ -729,7 +797,11 @@ export function DockZones({
     focus,
     move: (id, to, at) => {
       setDragging(null);
-      onLayout(moveTool(layout, id, to, at));
+      onLayout(
+        to === 'closed'
+          ? closeTool(layout, id, focus)
+          : moveTool(layout, id, to, at),
+      );
     },
     zone: (id, change) => {
       // With room for one side zone, the right zone shows the left zone's
@@ -863,15 +935,14 @@ export function DockZones({
             <FloatingWindow
               key={f.id}
               tool={tool}
-              x={f.x}
-              y={f.y}
+              spot={f}
               act={act}
               menuOpen={menuOpenFor === f.id}
-              onPlace={(x, y) =>
+              onPlace={(change) =>
                 onLayout({
                   ...layout,
                   floating: layout.floating.map((g) =>
-                    g.id === f.id ? { ...g, x, y } : g,
+                    g.id === f.id ? { ...g, ...change } : g,
                   ),
                 })
               }

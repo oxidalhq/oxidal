@@ -473,3 +473,14 @@
     max-width: min(410px, 33%);
   }
 }
+
+/* Keep the context behind recall, with only one catalogue visible at a time. */
+body:has([data-slot='focus-navigation'] .focus-nav-group):has(
+    .focus-preset-picker
+  )
+  [data-slot='dock-zones']
+  :is([data-slot='dock-zone'], [data-slot='dock-float']):has(
+    [aria-label='Library']
+  ) {
+  visibility: hidden;
+}
