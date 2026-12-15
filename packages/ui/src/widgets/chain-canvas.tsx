@@ -269,6 +269,7 @@ export function ChainCanvas({
     editorBottom?: number;
     zoom?: number;
     fitRows?: boolean;
+    fitOnOpen?: boolean;
   };
   /** Optional contents for a node. The canvas still owns movement and selection. */
   nodeContent?: (node: GraphNode) => ReactNode;
@@ -394,6 +395,7 @@ export function ChainCanvas({
     openingTarget.current = n ? { x: nodeX(n, lay), y: nodeY(n) } : null;
   }, [nodes, selected, lay]);
   const fitRows = frame?.fitRows;
+  const fitOnOpen = frame?.fitOnOpen ?? false;
   const initialZoom = frame?.zoom;
   const right = frame?.right ?? 0;
   const bottom = frame?.bottom ?? 0;
@@ -494,11 +496,13 @@ export function ChainCanvas({
         return;
       }
       setSize(next);
-      fit(r.width, r.height, false);
+      // A restored desktop selection must not zoom an endpoint off screen on
+      // first paint. Keep the readable selection framing on narrow screens.
+      fit(r.width, r.height, fitOnOpen);
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [fit, freePan]);
+  }, [fit, fitOnOpen, freePan]);
 
   const focus = (id: string, following = false) => {
     const n = nodes.find((x) => x.id === id);
@@ -1433,7 +1437,7 @@ export function ChainCanvas({
                 className={cn(
                   'group/block relative size-full outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   endpoint(n) &&
-                    'cursor-pointer touch-none text-[13px]! after:absolute after:-inset-1 hover:border-brand hover:text-brand active:cursor-grabbing',
+                    'cursor-ew-resize touch-none text-[13px]! after:absolute after:-inset-1 hover:border-brand hover:text-brand',
                   (canMove(n) || (onPosition && !disabled && !round)) &&
                     'cursor-grab active:cursor-grabbing',
                   slot

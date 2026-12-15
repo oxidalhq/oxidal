@@ -322,12 +322,15 @@ export function BlockBox({
     !!captureEditor ||
     (focus && effect && lv2.main.every((c) => c.kind === 'range'));
   const power = (bypass || selectedView.branch) && (
-    <Switch
-      aria-label={label + ' on'}
-      checked={on}
-      disabled={busy}
-      onCheckedChange={toggle}
-    />
+    <span className="flex shrink-0 items-center gap-2 px-1.5 py-1 text-xs">
+      <span aria-hidden="true">{on ? 'On' : 'Bypassed'}</span>
+      <Switch
+        aria-label={label + ' on'}
+        checked={on}
+        disabled={busy}
+        onCheckedChange={toggle}
+      />
+    </span>
   );
   const everything = (
     <>

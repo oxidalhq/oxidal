@@ -69,13 +69,10 @@ export function FocusNavigation({
             src={wordmark || '/brand/wordmark.svg'}
             alt="Oxidal"
             className={cn(
-              'h-auto w-[clamp(64px,18vw,84px)] md:w-[72px]',
+              'h-auto w-[clamp(64px,20vw,90px)] md:w-[108px]',
               !wordmark && '[[data-display=stage]_&]:invert',
             )}
           />
-          <span className="hidden font-mono text-[10px] tracking-widest text-muted-foreground uppercase md:pointer-fine:inline">
-            / Rig
-          </span>
         </Button>
         <div className="focus-nav-group pointer-events-auto flex min-w-0 items-center gap-0.5">
           <span

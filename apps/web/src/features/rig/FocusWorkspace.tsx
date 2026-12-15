@@ -227,51 +227,14 @@ export function FocusWorkspace({
       }}
     >
       <div className="focus-stage">{chain}</div>
-      <div className="focus-top" data-folded={!open}>
-        <div className="focus-strip">
-          {!open && sceneButton}
-          {!open && actions}
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label="Rig options"
-                title="Rig options"
-              >
-                <SlidersHorizontal />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent
-              className="grid max-h-[70dvh] w-[min(22rem,92vw)] grid-cols-1 gap-3 overflow-auto [&_[aria-label=Splits]>button]:h-auto [&_[aria-label=Splits]>button]:w-full [&_[aria-label=Splits]>button]:whitespace-normal"
-              align="end"
-            >
-              <Button
-                variant="outline"
-                onClick={onClassic}
-                disabled={waiting || !!rig.edit || !!rig.picker}
-              >
-                Use Classic layout
-              </Button>
-              {!narrow && f.pins.length > 0 && (
-                <Button
-                  variant="outline"
-                  aria-pressed={f.grouped}
-                  onClick={() => f.group(!f.grouped)}
-                >
-                  {f.grouped
-                    ? 'Separate pinned controls'
-                    : 'Group pinned controls'}
-                </Button>
-              )}
-              {changes}
-              <SplitControls rig={rig} vm={vm} />
-              {barTrail}
-              {barCentre}
-            </PopoverContent>
-          </Popover>
+      {!open && (
+        <div className="focus-top" data-folded>
+          <div className="focus-strip">
+            {sceneButton}
+            {actions}
+          </div>
         </div>
-      </div>
+      )}
       {f.phone && <PhoneMeters show={f.show} />}
       {f.pending && !vm.performSwitching && (
         <FocusLoading
@@ -378,6 +341,47 @@ export function FocusWorkspace({
           map={map}
           tidy={f.tidy}
           canvas={canvas}
+          options={
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label="Rig options"
+                  title="Rig options"
+                >
+                  <SlidersHorizontal />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                className="grid max-h-[70dvh] w-[min(22rem,92vw)] grid-cols-1 gap-3 overflow-auto [&_[aria-label=Splits]>button]:h-auto [&_[aria-label=Splits]>button]:w-full [&_[aria-label=Splits]>button]:whitespace-normal"
+                align="end"
+              >
+                <Button
+                  variant="outline"
+                  onClick={onClassic}
+                  disabled={waiting || !!rig.edit || !!rig.picker}
+                >
+                  Use Classic layout
+                </Button>
+                {!narrow && f.pins.length > 0 && (
+                  <Button
+                    variant="outline"
+                    aria-pressed={f.grouped}
+                    onClick={() => f.group(!f.grouped)}
+                  >
+                    {f.grouped
+                      ? 'Separate pinned controls'
+                      : 'Group pinned controls'}
+                  </Button>
+                )}
+                {changes}
+                <SplitControls rig={rig} vm={vm} />
+                {barTrail}
+                {barCentre}
+              </PopoverContent>
+            </Popover>
+          }
           onChainView={onChainView}
         />
       </div>

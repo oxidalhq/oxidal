@@ -1,4 +1,5 @@
 import { Segment, SegmentedControl } from '../components/ui/segmented';
+import { cn } from '../lib/cn';
 
 export function NamSize({
   name,
@@ -6,33 +7,51 @@ export function NamSize({
   display,
   locked,
   change,
+  note,
 }: {
   name: string;
   size: number;
   display?: string;
   locked: boolean;
   change: (value: number) => void;
+  note?: string;
 }) {
   return (
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs">
-      <span>
-        NAM size
-        {size !== 0 && size !== 1
-          ? ' · ' + (display || Number((100 * size).toFixed(1)) + '%')
-          : ''}
-      </span>
-      <SegmentedControl
-        size="sm"
-        aria-label={'NAM size · ' + name}
-        disabled={locked}
-        value={String(size)}
-        onValueChange={(next) => {
-          if (!locked && next && Number(next) !== size) change(Number(next));
-        }}
+    <div
+      className={
+        note
+          ? 'rounded-lg border border-border bg-background/60 px-3 py-2'
+          : undefined
+      }
+    >
+      <div
+        className={cn(
+          'flex min-w-0 flex-wrap items-center text-xs',
+          note ? 'gap-3' : 'justify-between gap-2',
+        )}
       >
-        <Segment value="0">Lite</Segment>
-        <Segment value="1">Full</Segment>
-      </SegmentedControl>
+        <span>
+          NAM size
+          {size !== 0 && size !== 1
+            ? ' · ' + (display || Number((100 * size).toFixed(1)) + '%')
+            : ''}
+        </span>
+        <SegmentedControl
+          size="sm"
+          aria-label={'NAM size · ' + name}
+          disabled={locked}
+          value={String(size)}
+          onValueChange={(next) => {
+            if (!locked && next && Number(next) !== size) change(Number(next));
+          }}
+        >
+          <Segment value="0">Lite</Segment>
+          <Segment value="1">Full</Segment>
+        </SegmentedControl>
+      </div>
+      {note && (
+        <p className="mt-1 mb-0 text-xs text-muted-foreground">{note}</p>
+      )}
     </div>
   );
 }

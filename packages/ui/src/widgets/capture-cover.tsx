@@ -159,9 +159,12 @@ export function ToneBlock({
       {src && <CaptureCover src={src} />}
       <span
         data-slot="tone-block"
-        className="flex w-full min-w-0 items-center gap-2.5 text-left"
+        className="flex w-full min-w-0 items-center gap-2.5 self-center text-left"
       >
-        <span data-slot="tone-gear-icon" className="flex shrink-0 items-center">
+        <span
+          data-slot="tone-gear-icon"
+          className="grid size-7 shrink-0 place-items-center [&_svg]:size-7"
+        >
           {fallback}
         </span>
         <span className="grid min-w-0 flex-1 content-center gap-1">

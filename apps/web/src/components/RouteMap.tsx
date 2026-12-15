@@ -116,6 +116,7 @@ export function RouteMap(
               ? {
                   ...frame,
                   fitRows: f.phone,
+                  fitOnOpen: !f.phone && graph.nodes.length > 4,
                   zoom: !f.phone && graph.nodes.length <= 4 ? 1 : undefined,
                 }
               : undefined

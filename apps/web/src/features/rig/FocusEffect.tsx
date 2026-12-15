@@ -33,6 +33,7 @@ export function FocusEffect({
   const [graph, showGraph] = useState(false);
   return (
     <div className="focus-effect">
+      {credit && <div className="mb-2 flex px-1.5">{credit}</div>}
       <div className="focus-effect-body" data-graph={graph}>
         <div className="focus-effect-graph">{visual}</div>
         <div className="focus-effect-values">
@@ -90,10 +91,7 @@ export function FocusEffect({
         <Button variant="ghost" onClick={onRouting}>
           Routing
         </Button>
-        <div className="ml-auto flex items-center gap-2">
-          {credit}
-          {power}
-        </div>
+        <div className="ml-auto">{power}</div>
       </div>
     </div>
   );

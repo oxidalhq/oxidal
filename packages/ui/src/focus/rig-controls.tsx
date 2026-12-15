@@ -158,11 +158,9 @@ export function Inspector({
                   size={block.namSize}
                   name={nameOf(block)}
                   locked={locked}
+                  note="This block · Audio restarts briefly"
                   change={(namSize) => update({ namSize })}
                 />
-                <span className="text-xs text-muted-foreground">
-                  This block · Audio restarts briefly
-                </span>
               </div>
             )}
           </div>

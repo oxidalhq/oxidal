@@ -47,7 +47,7 @@ function CaptureCredit({ tone, model }: { tone: Tone; model?: string }) {
       <ExpandablePicture
         key={tone.image ?? tone.title}
         source={tone}
-        className="size-20 @min-[570px]:size-28"
+        className="size-20 rounded-xl @min-[570px]:size-28"
       />
       <div className="grid min-w-0 gap-1 text-xs wrap-anywhere">
         <ProviderMark source={tone} />
@@ -117,6 +117,7 @@ function ModelSize({
         size={size.value}
         display={size.display}
         locked={busy}
+        note="This block · Audio restarts briefly"
         change={(next) => {
           const current = rig.current.current;
           if (
@@ -148,9 +149,6 @@ function ModelSize({
           );
         }}
       />
-      <span className="text-muted-foreground">
-        This block · Audio restarts briefly
-      </span>
     </div>
   );
 }
@@ -273,7 +271,7 @@ export function FocusCapture({
               return (
                 <label
                   key={c.id}
-                  className="flex min-h-11 items-center justify-between text-sm font-medium"
+                  className="flex min-h-11 items-center justify-between gap-3 rounded-md bg-muted/40 px-2.5 text-sm font-medium"
                 >
                   {c.label}
                   <Switch

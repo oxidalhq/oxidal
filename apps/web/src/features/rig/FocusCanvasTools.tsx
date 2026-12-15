@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { Button } from '@oxidal/design-system/components/button';
 import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
 import { FocusZoom } from '@oxidal/design-system/widgets/focus-zoom';
@@ -50,12 +52,14 @@ export function FocusCanvasTools({
   tidy,
   canvas,
   onChainView,
+  options,
 }: {
   phone: boolean;
   map: boolean;
   tidy: () => void;
   canvas: ChainCanvasControl;
   onChainView?: (view: 'map' | 'tree') => void;
+  options?: ReactNode;
 }) {
   return (
     <div className="focus-strip">
@@ -77,6 +81,7 @@ export function FocusCanvasTools({
         {map ? 'Tree' : 'Map'}
       </Button>
       <FocusZoom canvas={canvas} compact={phone} />
+      {options}
     </div>
   );
 }

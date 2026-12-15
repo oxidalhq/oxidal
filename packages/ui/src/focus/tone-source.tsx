@@ -30,7 +30,7 @@ export function CaptureInfo({
       <ExpandablePicture
         key={tone.title}
         source={tone}
-        className={compact ? 'size-28' : 'size-32'}
+        className={compact ? 'size-28 rounded-xl' : 'size-32 rounded-xl'}
       />
       <div className="min-w-0">
         {!compact && <strong className="block">{tone.title}</strong>}
