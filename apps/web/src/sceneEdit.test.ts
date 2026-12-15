@@ -1001,3 +1001,51 @@ it('starts independent scenes on the current sound and preserves the source', ()
     startScenes({ ...doc, manifest: next }, ['Other'], {}, 'Stage'),
   ).toThrow('already');
 });
+
+it('keeps Solo active after saving a block toggle on a new two-scene rig', () => {
+  const base = buildRoute(
+    crypto.randomUUID(),
+    'Stage',
+    [{ ...lv2Effect(stereo), id: 'bloom' }],
+    'default',
+  );
+  const started = startScenes(
+    { revision, manifest: JSON.parse(base.manifest_json) },
+    ['Clean', 'Solo'],
+    {},
+    'Stage',
+  );
+  const document: RigDocument = {
+    revision,
+    manifest: JSON.parse(started.manifest_json),
+  };
+  type Definition = {
+    initial_scene: string;
+    scenes: { id: string; bypass: { node: string; value: boolean }[] }[];
+  };
+  const definition = readScenes<Definition>(document.manifest)!;
+  const solo = definition.scenes[1]!.id;
+  const saved = updateScenes(
+    document,
+    {},
+    solo,
+    {},
+    undefined,
+    [],
+    {},
+    {
+      [solo]: [{ node: 'bloom', value: true }],
+    },
+  );
+  const manifest = JSON.parse(saved.manifest_json) as RigDocument['manifest'];
+  const next = readScenes<Definition>(manifest)!;
+  expect(next.initial_scene).toBe(solo);
+  expect(
+    next.scenes.map((s) => s.bypass.find((b) => b.node === 'bloom')?.value),
+  ).toEqual([false, true]);
+  expect(
+    manifest.oxidal!.graph.nodes.find((n) => n.id === 'bloom')!.bypassed,
+  ).toBe(true);
+  expect(definition.initial_scene).toBe(definition.scenes[0]!.id);
+  expect(validator(manifest)).toBe(true);
+});

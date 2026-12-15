@@ -1032,6 +1032,11 @@ export function updateScenes(
       nativeBypassDefaults,
       start,
     );
+  // A bypass-only edit still needs the selected cue and its complete mix
+  // when the worker starts the newly published revision.
+  const active = extension?.scenes.find((scene) => scene.id === start);
+  if (active && extension?.initial_scene !== undefined)
+    startOn(manifest, active);
   return publish(manifest, document.revision);
 }
 
