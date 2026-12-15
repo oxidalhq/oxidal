@@ -230,12 +230,6 @@
   pointer-events: auto;
   cursor: pointer;
 }
-.focus-dock {
-  position: absolute;
-  bottom: 63px;
-  inset-inline: 0;
-  z-index: 14;
-}
 @container (max-width:767px) {
   .focus-inspector {
     width: calc(100% - 20px);

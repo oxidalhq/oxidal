@@ -23,6 +23,7 @@ import {
   useState,
 } from 'react';
 
+import './focus-dock.css';
 import { Button } from '../components/ui/button';
 import {
   DropdownMenu,

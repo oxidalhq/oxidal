@@ -1,0 +1,24 @@
+/* Only anchored controls share the dock's space. The absolute canvas and
+   freely positioned panels still use the full rig. */
+.focus-rig:has(> .focus-dock) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto 63px;
+}
+.focus-rig > .focus-dock {
+  grid-row: 2;
+  z-index: 14;
+  min-width: 0;
+}
+.focus-rig > .focus-dock > [data-zone='bottom'] {
+  max-height: 48cqh;
+}
+.focus-rig:has(> .focus-dock)
+  > .focus-inspector:is([data-place='bottom'], [data-place='right']) {
+  grid-row: 1 / 2;
+  bottom: 9px;
+  max-height: min(48cqh, 100% - 20px);
+}
+.focus-rig:has(> .focus-dock) > .focus-inspector[data-place='right'] {
+  max-height: calc(100% - 72px);
+}

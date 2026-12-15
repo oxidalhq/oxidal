@@ -69,10 +69,21 @@ function FocusDockExample() {
               ))}
             </div>
             <main
-              className="flex-1 bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-[size:20px_20px]"
+              className="focus-rig [container-type:size] relative flex-1 bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-[size:20px_20px]"
               aria-label="Rig canvas"
-            />
-            {bottom}
+            >
+              <section
+                aria-label="Echo editor"
+                data-place="bottom"
+                className="focus-inspector absolute bottom-16 left-1/2 w-72 -translate-x-1/2 rounded-xl border bg-card p-4"
+              >
+                <label className="grid gap-2">
+                  Echo mix
+                  <input type="range" defaultValue="32" />
+                </label>
+              </section>
+              {bottom && <div className="focus-dock">{bottom}</div>}
+            </main>
           </>
         )}
       </DockZones>
@@ -133,6 +144,10 @@ export const FocusPlacements: StoryObj = {
     await expect(
       within(bottom).getByRole('tab', { name: 'Player' }),
     ).toHaveAttribute('aria-selected', 'true');
+    const editor = canvas.getByRole('region', { name: 'Echo editor' });
+    await expect(editor.getBoundingClientRect().bottom).toBeLessThan(
+      bottom.getBoundingClientRect().top,
+    );
     await expect(setList).toBeVisible();
   },
 };

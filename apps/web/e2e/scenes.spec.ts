@@ -2340,6 +2340,10 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
       await expect(floatingSet).toBeVisible();
       await placeTool('Player', /^Dock bottom/);
       await expect(bottom.getByRole('tab', { name: 'Player' })).toBeVisible();
+      const editor = focus.getByRole('region', { name: 'Pinned Show Echo' });
+      await expect(editor).toBeVisible();
+      const box = (await editor.boundingBox())!;
+      expect(box.y + box.height).toBeLessThan((await bottom.boundingBox())!.y);
       await toggleTool('Player');
       await expect(bottom).toBeHidden();
       await toggleTool('Player');
