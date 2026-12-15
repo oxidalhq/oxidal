@@ -14,6 +14,7 @@ afterEach(() => {
 function setup(role?: 'amp' | 'cab', enabled = true) {
   const rig = {
     setPicker: vi.fn(),
+    insertBlock: vi.fn(),
     choose: vi.fn(),
     matching: {
       manifest: {
@@ -44,6 +45,11 @@ function setup(role?: 'amp' | 'cab', enabled = true) {
       <div data-block="node::second">
         <span>Block</span>
       </div>
+      <button
+        data-preset-gap={JSON.stringify({ split: null, path: 0, index: 1 })}
+      >
+        Gap
+      </button>
       <div>Canvas</div>
     </RigFileDrop>,
   );
@@ -122,4 +128,54 @@ it('ignores the Classic canvas and internal drag gestures', () => {
   const { rig, drop } = setup('amp', false);
   expect(drop([new File(['x'], 'amp.nam')])).toBe(true);
   expect(rig.setPicker).not.toHaveBeenCalled();
+});
+
+const files = ['One.t3kpreset', 'Two.T3KPRESET'].map(
+  (name) => new File(['test'], name),
+);
+it.each(['Canvas', 'Gap'])(
+  'imports sequentially then applies one confirmed group on %s',
+  async (target) => {
+    const { rig, drop } = setup(target === 'Gap' ? 'amp' : undefined);
+    vi.mocked(importPreset).mockImplementation(
+      async (f) => ({ name: f.name, sha256: f.name }) as never,
+    );
+    drop(files, target);
+    fireEvent.click(screen.getByText('Import presets'));
+    const add = await screen.findByText('Add parallel paths');
+    expect(vi.mocked(importPreset).mock.calls.map((args) => args[0])).toEqual(
+      files,
+    );
+    expect(rig.insertBlock).not.toHaveBeenCalled();
+    fireEvent.click(add);
+    expect(rig.insertBlock).toHaveBeenCalledTimes(1);
+    expect(rig.insertBlock).toHaveBeenCalledWith(
+      { split: null, path: 0, index: target === 'Gap' ? 1 : 0 },
+      files.map((f) =>
+        expect.objectContaining({
+          kind: 'native',
+          source: { kind: 'original', preset: f.name },
+        }),
+      ),
+    );
+  },
+);
+it('rejects mixed drops and missing connections before uploading', () => {
+  const { drop } = setup('amp');
+  drop([...files, new File(['bad'], 'cab.wav')], 'Gap');
+  expect(screen.getByRole('alert')).toHaveTextContent('cab.wav');
+  fireEvent.click(screen.getByText('Close'));
+  drop(files, 'Canvas');
+  expect(screen.getByRole('alert')).toHaveTextContent('connection');
+  expect(importPreset).not.toHaveBeenCalled();
+});
+it('keeps the chain intact after a corrupt second file', async () => {
+  const { drop, rig } = setup();
+  vi.mocked(importPreset)
+    .mockResolvedValueOnce({ name: 'First' } as never)
+    .mockRejectedValueOnce(new Error('invalid'));
+  drop(files, 'Canvas');
+  fireEvent.click(screen.getByText('Import presets'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Two.T3KPRESET');
+  expect(rig.insertBlock).not.toHaveBeenCalled();
 });

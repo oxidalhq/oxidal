@@ -179,6 +179,7 @@ export function ChainCanvas({
   onToggleSolo,
   onPlus,
   plusLabel,
+  plusDropKey,
   laneLabel,
   tint,
   tintWires = false,
@@ -224,6 +225,7 @@ export function ChainCanvas({
   /** Used instead of the built-in menu: the owner opens its own chooser for a connection. */
   onPlus?: (edge: GraphEdge) => void;
   /** Words for the + on a connection, for screen readers. */
+  plusDropKey?: (edge: GraphEdge) => string | undefined;
   plusLabel?: (edge: GraphEdge) => string;
   /** Words above a parallel path, such as its level. */
   laneLabel?: (lane: number) => string;
@@ -1158,6 +1160,7 @@ export function ChainCanvas({
                 {(onInsert || onBranch || onPlus) &&
                   (plusAllowed?.([a, b]) ?? true) && (
                     <button
+                      data-preset-gap={plusDropKey?.([a, b])}
                       aria-label={
                         plusLabel?.([a, b]) ??
                         `Add a block between ${p.name} and ${q.name}`

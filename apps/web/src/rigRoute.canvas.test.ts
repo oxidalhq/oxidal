@@ -13,6 +13,7 @@ import {
   routeAddPath,
   routeDuplicate,
   routeInsertAt,
+  routeInsertPresets,
   routeMoveTo,
   routePath,
   routePathStep,
@@ -568,4 +569,26 @@ it('adds and removes a TONE3000 capture around scene lanes without losing their 
   expect(chainRoute(removed.oxidal.graph)).toEqual(
     chainRoute(document.manifest.oxidal!.graph),
   );
+});
+
+it('inserts a single level-balanced split between existing blocks and preserves their order', () => {
+  const before = [tone('start'), tone('end')];
+  const result = routeInsertPresets(
+    before,
+    { split: null, path: 0, index: 1 },
+    [tone('one'), tone('two')],
+  );
+  expect(result).toMatchObject([
+    { id: 'start' },
+    {
+      kind: 'split',
+      gains: [0.5, 0.5],
+      branches: [[{ id: 'one' }], [{ id: 'two' }]],
+    },
+    { id: 'end' },
+  ]);
+  expect(before).toHaveLength(2);
+  const request = buildRoute(crypto.randomUUID(), 'Test', result, 'profile');
+  expect(Object.keys(request.resources)).toHaveLength(1);
+  expect(JSON.parse(request.manifest_json).tone3000.instances).toHaveLength(4);
 });

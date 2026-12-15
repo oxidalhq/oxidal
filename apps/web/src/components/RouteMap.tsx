@@ -236,6 +236,16 @@ export function RouteMap(
               ? !!props.onAdd
               : !!props.onGap;
           }}
+          plusDropKey={
+            f
+              ? (edge) => {
+                  const key = edgeKey(edge);
+                  return inner.has(key)
+                    ? undefined
+                    : JSON.stringify(at.get(key));
+                }
+              : undefined
+          }
           plusLabel={(edge) => {
             const before = inner.get(edgeKey(edge));
             if (before)

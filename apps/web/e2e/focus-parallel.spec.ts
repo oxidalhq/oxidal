@@ -537,7 +537,7 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
       return transfer;
     });
     await dropCanvas.dispatchEvent('dragover', { dataTransfer: files });
-    await expect(focus.getByText('Drop a .t3kpreset to import')).toBeVisible();
+    await expect(focus.getByText('Drop one preset or several in parallel')).toBeVisible();
     await dropCanvas.dispatchEvent('drop', { dataTransfer: files });
     const importer = page.getByRole('dialog', {
       name: 'Import TONE3000 preset',

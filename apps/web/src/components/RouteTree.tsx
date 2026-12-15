@@ -314,6 +314,7 @@ function RowSteps(
             // The chain map's + on a line: small, dashed, half strength until
             // pointed at; its target is larger than it looks.
             className="relative size-7 min-h-0 min-w-0 rounded-full border-dashed border-border bg-background p-0 text-muted-foreground opacity-50 group-data-drop/gap:border-2 group-data-drop/gap:border-solid group-data-drop/gap:border-foreground group-data-drop/gap:opacity-100 after:absolute after:-inset-2 hover:border-foreground hover:text-foreground hover:opacity-100 focus-visible:opacity-100 sm:size-6 [&_svg]:size-3 [@media(pointer:coarse)]:min-w-0"
+            data-preset-gap={JSON.stringify(here)}
             aria-label={describe(here, owner?.name ?? null)}
             disabled={props.disabled}
             onClick={() => props.onGap!(here)}
@@ -399,6 +400,7 @@ function RowSteps(
                         variant="outline"
                         type="button"
                         className="inline-grid min-h-touch shrink-0 place-items-center rounded-md border border-dashed border-wire px-3 font-medium group-data-[orientation=vertical]/route:self-start data-drop:border-2 data-drop:border-foreground"
+                        data-preset-gap={JSON.stringify(empty)}
                         data-gap={gapKey(empty)}
                         data-drop={drag.over === gapKey(empty) || undefined}
                         aria-label={`Add effect to ${name}`}

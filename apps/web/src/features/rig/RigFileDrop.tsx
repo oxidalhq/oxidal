@@ -12,9 +12,16 @@ import { Button } from '@oxidal/design-system/components/button';
 import { AdjustmentDialog } from '../../AdjustmentDialog';
 import { importPreset, type Preset } from '../../api';
 import { friendlyError } from '../../lib/friendlyError';
+import { MAX_PATHS, type RouteAt } from '../../rigRoute';
 import { modelFileFormat } from '../library/importFile';
 import { rigBusy } from './mixedRigViewModel';
 import type { RigViewProps } from './useMixedRigSession';
+
+function gapAt(event: DragEvent) {
+  return event.target instanceof Element
+    ? event.target.closest<HTMLElement>('[data-preset-gap]')?.dataset.presetGap
+    : undefined;
+}
 
 function blockAt(event: DragEvent) {
   return event.target instanceof Element
@@ -62,6 +69,13 @@ export function RigFileDrop({
   const [hover, setHover] = useState<string>();
   const [error, setError] = useState('');
   const [file, setFile] = useState<File>();
+  const [group, setGroup] = useState<{
+    files: File[];
+    at: RouteAt;
+    opening: typeof vm.state;
+    presets?: Preset[];
+  }>();
+  const [progress, setProgress] = useState(0);
   const [receipt, setReceipt] = useState<Preset>();
   const [busy, setBusy] = useState(false);
   const upload = useRef<AbortController | null>(null);
@@ -70,20 +84,39 @@ export function RigFileDrop({
     upload.current?.abort();
     upload.current = null;
     setFile(undefined);
+    setGroup(undefined);
+    setProgress(0);
     setReceipt(undefined);
     setError('');
     setBusy(false);
   }
-  function select(files: FileList, tile?: string) {
-    if (busy || file) return;
+  function select(files: FileList, tile?: string, gap?: string) {
+    if (busy || file || group) return;
     setError('');
     try {
       if (!ready) throw new Error('Wait until the rig is ready.');
       const selected = files[0];
-      if (!selected || files.length !== 1)
-        throw new Error(
-          'Drop one file at a time. Use Library for multiple files.',
-        );
+      if (!selected) return;
+      if (files.length > 1) {
+        const batch = Array.from(files);
+        const invalid = batch.filter((f) => !/\.t3kpreset$/i.test(f.name));
+        if (invalid.length)
+          throw new Error(
+            'Only .t3kpreset files can share a drop. Remove: ' +
+              invalid.map((f) => f.name).join(', '),
+          );
+        if (batch.length > MAX_PATHS)
+          throw new Error(`Choose at most ${MAX_PATHS} paths.`);
+        if (!empty && !gap)
+          throw new Error(
+            'Drop the presets on a connection’s + to insert parallel paths.',
+          );
+        const at: RouteAt = empty
+          ? { split: null, path: 0, index: 0 }
+          : JSON.parse(gap!);
+        setGroup({ files: batch, at, opening: vm.state });
+        return;
+      }
       if (/\.t3kpreset$/i.test(selected.name)) {
         if (!empty)
           throw new Error(
@@ -120,6 +153,40 @@ export function RigFileDrop({
       );
     }
   }
+  const unchanged =
+    group &&
+    group.opening.session === vm.state.session &&
+    group.opening.configured?.revision === vm.state.configured?.revision;
+  async function importGroup() {
+    if (!group || upload.current || !ready || !unchanged) return;
+    const controller = new AbortController();
+    upload.current = controller;
+    setBusy(true);
+    setError('');
+    const presets: Preset[] = [];
+    try {
+      for (const input of group.files) {
+        setProgress(presets.length + 1);
+        const preset = await importPreset(input, controller.signal);
+        if (controller.signal.aborted) return;
+        presets.push(preset);
+      }
+      setGroup({ ...group, presets });
+    } catch (cause) {
+      if (!controller.signal.aborted)
+        setError(
+          group.files[presets.length]?.name +
+            ' — ' +
+            friendlyError(cause, 'import the preset') +
+            ' The rig has not changed. Earlier imports remain in Library.',
+        );
+    } finally {
+      if (upload.current === controller) {
+        upload.current = null;
+        setBusy(false);
+      }
+    }
+  }
   async function add() {
     if (!file || !ready || !empty || upload.current) return;
     const controller = new AbortController();
@@ -148,11 +215,13 @@ export function RigFileDrop({
           event.dataTransfer.dropEffect = 'copy';
           const target = modelTarget(props, blockAt(event));
           setHover(
-            empty
-              ? 'Drop a .t3kpreset to import'
-              : target
-                ? 'Change ' + target.name
-                : 'Drop a NAM or IR file on its block',
+            gapAt(event)
+              ? 'Drop presets here to add parallel paths'
+              : empty
+                ? 'Drop one preset or several in parallel'
+                : target
+                  ? 'Change ' + target.name
+                  : 'Drop presets on a + or a NAM or IR on its block',
           );
         },
         onDragLeave(event: DragEvent) {
@@ -167,18 +236,19 @@ export function RigFileDrop({
           event.preventDefault();
           event.stopPropagation();
           setHover(undefined);
-          select(event.dataTransfer.files, blockAt(event));
+          select(event.dataTransfer.files, blockAt(event), gapAt(event));
         },
       }
     : {};
   return (
     <div ref={measure} className="relative h-full" {...handlers}>
       {children}
-      {enabled && empty && !hover && (
+      {enabled && empty && (
         <label className="absolute top-[36%] left-1/2 z-10 flex min-h-touch -translate-x-1/2 cursor-pointer items-center rounded-lg border border-dashed border-border bg-background px-3 text-sm whitespace-nowrap focus-within:ring-2">
-          Import .t3kpreset
+          {hover ?? 'Import .t3kpreset'}
           <input
             type="file"
+            multiple
             accept=".t3kpreset"
             disabled={!ready || busy}
             className="sr-only"
@@ -189,7 +259,7 @@ export function RigFileDrop({
           />
         </label>
       )}
-      {hover && (
+      {hover && !empty && (
         <div
           role="status"
           className="pointer-events-none absolute top-1/3 left-1/2 z-20 -translate-x-1/2 rounded-lg bg-foreground p-3 text-sm text-background"
@@ -197,7 +267,74 @@ export function RigFileDrop({
           {hover}
         </div>
       )}
-      {(file || error) && (
+      {group && (
+        <AdjustmentDialog title="Parallel TONE3000 paths" onCancel={close}>
+          <ol className="grid max-h-[35dvh] gap-2 overflow-y-auto">
+            {group.files.map((input, i) => {
+              const preset = group.presets?.[i];
+              const duplicate =
+                preset &&
+                group.presets?.findIndex((p) => p.sha256 === preset.sha256);
+              return (
+                <li key={i} className="break-words">
+                  Path {i + 1} · {input.name}
+                  {duplicate != null && duplicate < i && (
+                    <span> · Same tone as path {duplicate + 1}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+          <p>
+            {group.presets
+              ? 'All paths play together. Each starts at ' +
+                (100 / group.files.length).toFixed(1) +
+                '% level. This can increase DSP load and interrupt audio.'
+              : 'Import to Library in order. Your rig stays unchanged until you add the paths.'}
+          </p>
+          {!unchanged && (
+            <p role="alert">The rig changed. Drop the files again.</p>
+          )}
+          {error && <p role="alert">{error}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={close}>
+              {busy ? 'Stop import' : 'Cancel'}
+            </Button>
+            {group.presets ? (
+              <Button
+                disabled={!unchanged || !ready}
+                onClick={() => {
+                  if (!group.presets || !unchanged || !ready) return;
+                  const effects = group.presets.map((preset) => ({
+                    id: 'native-' + crypto.randomUUID(),
+                    kind: 'native' as const,
+                    name: preset.name,
+                    preset,
+                    source: {
+                      kind: 'original' as const,
+                      preset: preset.sha256,
+                    },
+                  }));
+                  close();
+                  void rig.insertBlock(group.at, effects);
+                }}
+              >
+                Add parallel paths
+              </Button>
+            ) : (
+              <Button
+                disabled={busy || !ready || !unchanged}
+                onClick={() => void importGroup()}
+              >
+                {busy
+                  ? `Importing ${progress} of ${group.files.length}…`
+                  : 'Import presets'}
+              </Button>
+            )}
+          </div>
+        </AdjustmentDialog>
+      )}
+      {!group && (file || error) && (
         <AdjustmentDialog
           title={file ? 'Import TONE3000 preset' : 'File not imported'}
           onCancel={close}

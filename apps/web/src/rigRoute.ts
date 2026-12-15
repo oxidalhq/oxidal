@@ -637,6 +637,28 @@ export function routeInsertAt(
   return next;
 }
 
+/** One complete preset per path, with a unity sum for identical signals. */
+function parallelPresets(effects: DraftEffect[]) {
+  if (effects.length < 2 || effects.length > MAX_PATHS)
+    throw new Error(`Choose 2 to ${MAX_PATHS} presets.`);
+  const split = newSplit(effects.map((effect) => [effect]));
+  split.gains = effects.map(() => 1 / effects.length);
+  return split;
+}
+
+export function routeInsertPresets(
+  route: Route,
+  at: RouteAt,
+  effects: DraftEffect[],
+): Route {
+  const next = clone(route);
+  const { list, lead } = listAt(next, at);
+  if (at.index < lead || at.index > list.length)
+    throw new Error('Choose another connection.');
+  list.splice(at.index, 0, parallelPresets(effects));
+  return next;
+}
+
 /** Split here at a gap: Path 1 holds `effect`, Path 2 is dry ("Add effect"). */
 export function routeSplitAt(
   route: Route,
@@ -840,7 +862,7 @@ function insertionEdges(graph: Graph, route: IdStep[], at: RouteAt) {
 export function insertInSceneMixRoute(
   document: RigDocument,
   at: RouteAt,
-  effect: DraftEffect,
+  effect: DraftEffect | DraftEffect[],
   parallel: boolean,
   live: Record<string, Record<string, number>>,
   name: string,
@@ -855,8 +877,8 @@ export function insertInSceneMixRoute(
   const [left, right] = edges;
   const used = new Set(host.graph.nodes.map((node) => node.id));
   if (
-    [effect.id, `${effect.id}-mono`, `${effect.id}-stereo`].some((id) =>
-      used.has(id),
+    (Array.isArray(effect) ? effect : [effect]).some(({ id }) =>
+      [id, `${id}-mono`, `${id}-stereo`].some((key) => used.has(key)),
     )
   )
     throw new Error('A block already uses this ID.');
@@ -876,7 +898,11 @@ export function insertInSceneMixRoute(
   );
   const rig = rigBuilder(manifest.id, name, profile, false, manifest);
   const end = placer(rig, used)(
-    parallel ? [newSplit([[effect], []])] : [effect],
+    Array.isArray(effect)
+      ? [parallelPresets(effect)]
+      : parallel
+        ? [newSplit([[effect], []])]
+        : [effect],
     [left.from, right.from],
   );
   host.graph.edges.push(

@@ -44,6 +44,7 @@ import {
   type Route,
   type RouteAt,
   routeInsertAt,
+  routeInsertPresets,
   routeMoveTo,
   routePathStep,
   routeRemove,
@@ -648,9 +649,7 @@ export function useMixedRigSession({
   /** An edit's new version is still starting after the edit itself is sent:
    * the Rig keeps the chain it had until the new version plays. */
   const [applying, setApplying] = useState(false);
-  useEffect(() => {
-    if (applying && !editing && state?.phase !== 'starting') setApplying(false);
-  }, [applying, editing, state?.phase]);
+  if (applying && !editing && state?.phase !== 'starting') setApplying(false);
   const holdName = !!focus && applying;
   // Keeping a working copy can rename its catalogue entry without rewriting the bundle.
   const displayName =
@@ -1508,7 +1507,11 @@ export function useMixedRigSession({
     return editChain((route) => routeRemove(route, id));
   }
   /** Insert from any Rig surface using the same connection and apply path. */
-  function insertBlock(at: RouteAt, effect: DraftEffect, parallel = false) {
+  function insertBlock(
+    at: RouteAt,
+    effect: DraftEffect | DraftEffect[],
+    parallel = false,
+  ) {
     if (view?.sceneMixRouting)
       return rebuild(
         ({ opened, live, name, profile }) =>
@@ -1525,9 +1528,11 @@ export function useMixedRigSession({
         { discoverPlugins: false, keepLiveSound: true },
       );
     return editChain((route) =>
-      parallel
-        ? routeSplitAt(route, at, effect)
-        : routeInsertAt(route, at, effect),
+      Array.isArray(effect)
+        ? routeInsertPresets(route, at, effect)
+        : parallel
+          ? routeSplitAt(route, at, effect)
+          : routeInsertAt(route, at, effect),
     );
   }
   /** Move ◀ / Move ▶: one place, stepping into or out of splits. */
