@@ -233,8 +233,8 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
       for (const name of [
         'Split junction',
         'Merge junction',
-        'Input levels',
-        'Output levels',
+        'IN · Input levels',
+        'OUT · Output levels',
       ]) {
         await expect(button(name)).toHaveCSS('border-top-width', '1px');
       }
@@ -354,7 +354,7 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
     await page.keyboard.press('Escape');
     await button('Tree').click();
     await button('Fit rig').click();
-    for (const name of ['Input levels', 'Output levels']) {
+    for (const name of ['IN · Input levels', 'OUT · Output levels']) {
       const port = button(name);
       await expect(port).toBeVisible();
       // A fully rendered endpoint can still sit behind a floating toolbar.
@@ -363,7 +363,9 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
     await button('Map').click();
     await button('Fit rig').click();
     for (const side of ['Input', 'Output']) {
-      const port = button(side + ' levels');
+      const port = button(
+        side === 'Input' ? 'IN · Input levels' : 'OUT · Output levels',
+      );
       await expect(port).toHaveText(side === 'Input' ? 'IN' : 'OUT');
       await expect
         .poll(async () => (await port.boundingBox())?.width ?? 0)
@@ -537,7 +539,9 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
       return transfer;
     });
     await dropCanvas.dispatchEvent('dragover', { dataTransfer: files });
-    await expect(focus.getByText('Drop one preset or several in parallel')).toBeVisible();
+    await expect(
+      focus.getByText('Drop one preset or several in parallel'),
+    ).toBeVisible();
     await dropCanvas.dispatchEvent('drop', { dataTransfer: files });
     const importer = page.getByRole('dialog', {
       name: 'Import TONE3000 preset',

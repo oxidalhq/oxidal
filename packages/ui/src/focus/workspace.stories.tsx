@@ -76,8 +76,7 @@ export const RestoredTone: Story = {
       canvas.getByRole('navigation', { name: 'Signal path' }),
     );
     const logo = path.getByRole('img', { name: 'TONE3000' });
-    await expect(logo).toHaveAttribute(
-      'src',
+    await expect(logo.getAttribute('src')).toMatch(
       /^\/brand\/credits\/(tone3000|t3k)\.svg$/,
     );
     await expect(logo).toBeVisible();
@@ -188,7 +187,7 @@ export const EditAndRecall: Story = {
     ).toHaveAttribute('aria-checked', 'true');
     await userEvent.click(canvas.getByRole('button', { name: 'Apply scenes' }));
     await expect(
-      canvas.getByRole('button', { name: 'Bypass Gate' }),
+      canvas.getByRole('button', { name: 'Unsaved Bypass Gate' }),
     ).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Undo' }));
     await expect(

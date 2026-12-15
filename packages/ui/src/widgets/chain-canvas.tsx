@@ -1391,7 +1391,7 @@ export function ChainCanvas({
                 'absolute -translate-x-1/2 -translate-y-1/2',
                 round ? 'size-10' : 'h-14',
                 (dim(n) ||
-                  off?.(n.id) ||
+                  (!freePan && off?.(n.id)) ||
                   (!onPosition && moving?.id === n.id)) &&
                   'opacity-30',
               )}
@@ -1500,8 +1500,8 @@ export function ChainCanvas({
                 aria-label={
                   endpoint(n)
                     ? n.id === 'in'
-                      ? 'Input levels'
-                      : 'Output levels'
+                      ? 'IN · Input levels'
+                      : 'OUT · Output levels'
                     : canPositionJunction(n)
                       ? n.junction === 'split'
                         ? 'Split junction'
@@ -1554,7 +1554,7 @@ export function ChainCanvas({
                           sel
                             ? 'border-foreground bg-foreground text-background shadow-raised'
                             : 'border-input bg-card hover:bg-accent',
-                          !on && 'border-dashed',
+                          (!on || (freePan && off?.(n.id))) && 'border-dashed',
                           // Selected keeps its light ink on the dark card.
                           !on && !sel && 'text-muted-foreground',
                         ),

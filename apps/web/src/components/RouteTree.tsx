@@ -226,7 +226,9 @@ function TreeEndpoint({
   return (
     <button
       type="button"
-      aria-label={side === 'input' ? 'Input levels' : 'Output levels'}
+      aria-label={
+        side === 'input' ? 'IN · Input levels' : 'OUT · Output levels'
+      }
       className={
         align + ' rounded-full p-0.5 hover:text-brand focus-visible:ring-2'
       }

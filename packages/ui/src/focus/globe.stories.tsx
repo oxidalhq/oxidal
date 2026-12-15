@@ -326,7 +326,7 @@ function Globe() {
               data-back={n.depth < 0}
               style={style}
               aria-pressed={id === n.id}
-              aria-label={'Inspect ' + name}
+              aria-description="Inspect block"
               onClick={() => focus(n.id)}
             >
               {compact ? (
@@ -521,9 +521,7 @@ export default {
 export const ParallelShow: StoryObj<typeof Globe> = {};
 export const ZoomToEcho: StoryObj<typeof Globe> = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Inspect Echo B' }),
-    );
+    await userEvent.click(canvas.getByRole('button', { name: /Echo B/ }));
     await expect(
       await canvas.findByRole('region', { name: 'Echo B controls' }),
     ).toBeVisible();

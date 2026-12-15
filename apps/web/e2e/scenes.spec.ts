@@ -2207,7 +2207,7 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
       .poll(() => wordmark.evaluate((el: HTMLImageElement) => el.naturalWidth))
       .toBeGreaterThan(0);
     await button('Fit rig').click();
-    for (const label of ['Input levels', 'Output levels']) {
+    for (const label of ['IN · Input levels', 'OUT · Output levels']) {
       await expect(button(label)).toBeInViewport({ ratio: 0.98 });
       await expect
         .poll(async () => (await button(label).boundingBox())?.width ?? 0)
@@ -2703,9 +2703,12 @@ test('mixed rig authoring: Focus keeps the next insertion clear of the first edi
       await expect
         .poll(async () => {
           const [a, b, input, output] = await Promise.all(
-            [left, right, button('Input levels'), button('Output levels')].map(
-              (item) => item.boundingBox(),
-            ),
+            [
+              left,
+              right,
+              button('IN · Input levels'),
+              button('OUT · Output levels'),
+            ].map((item) => item.boundingBox()),
           );
           return Math.min(
             input!.x - a!.x - a!.width,
@@ -2713,7 +2716,7 @@ test('mixed rig authoring: Focus keeps the next insertion clear of the first edi
           );
         })
         .toBeGreaterThanOrEqual(8);
-      await button('Output levels').click();
+      await button('OUT · Output levels').click();
       const panel = page.locator('.focus-inspector:visible');
       await expect(panel.locator('.boost-button')).toBeVisible();
       const bounds = await panel.boundingBox();

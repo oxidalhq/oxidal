@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 
 import { RigFocus } from './rig-workspace';
 
@@ -48,7 +48,9 @@ export const PluginCredits: Story = {
     await userEvent.click(canvas.getByRole('button', { name: /Fuzz/ }));
     for (const name of ['Drive', 'Tone', 'Level'])
       await expect(canvas.getByRole('slider', { name })).toBeVisible();
-    await expect(canvas.getByRole('img', { name: 'Oxidal' })).toBeVisible();
+    await expect(
+      within(editor).getByRole('img', { name: 'Oxidal' }),
+    ).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Undo' }));
     await expect(editor).toHaveTextContent('brummer10');
     await expect(
