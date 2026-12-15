@@ -83,7 +83,7 @@ export function SceneMenu({
   const save = (make: Parameters<typeof rig.rebuild>[0], message: string) => {
     onClose();
     const before = rig.current.current?.configured?.revision;
-    void Promise.resolve(rig.rebuild(make)).then(() => {
+    void Promise.resolve(rig.rebuild(make, { keepScene: true })).then(() => {
       // Only a saved change is reported; a failure shows its own error.
       if (rig.current.current?.configured?.revision !== before) onDone(message);
     });

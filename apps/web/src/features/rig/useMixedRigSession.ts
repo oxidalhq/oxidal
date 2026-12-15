@@ -52,7 +52,7 @@ import {
   routeStep,
   sceneTones,
 } from '../../rigRoute';
-import { keepScenes, updateScenes } from '../../sceneEdit';
+import { keepScenes, retainActiveScene, updateScenes } from '../../sceneEdit';
 import { readScenes, writeScenes } from '../../sceneFormat';
 import { canPreviewNativeBypass } from '../../sceneNativeBypass';
 import {
@@ -883,32 +883,34 @@ export function useMixedRigSession({
         : {}),
       ...withControls,
     };
-    return rebuild(({ opened, live, name }) =>
-      updateScenes(
-        opened,
-        gains,
-        current.current?.control?.scene ?? undefined,
-        live,
-        name,
-        addedScenes,
-        controls,
-        sceneUpdates &&
-          sceneUpdates.session === current.current?.control?.session
-          ? (sceneUpdates.bypass ?? {})
-          : {},
-        {
-          ...(sceneUpdates?.session === current.current?.control?.session
-            ? (sceneUpdates?.native_controls ?? {})
-            : {}),
-          ...withNativeControls,
-        },
-        current.current?.control?.capture_defaults ?? [],
-        sceneUpdates &&
-          sceneUpdates.session === current.current?.control?.session
-          ? (sceneUpdates.native_bypass ?? {})
-          : {},
-        current.current?.control?.native_bypass_defaults ?? [],
-      ),
+    return rebuild(
+      ({ opened, live, name }) =>
+        updateScenes(
+          opened,
+          gains,
+          current.current?.control?.scene ?? undefined,
+          live,
+          name,
+          addedScenes,
+          controls,
+          sceneUpdates &&
+            sceneUpdates.session === current.current?.control?.session
+            ? (sceneUpdates.bypass ?? {})
+            : {},
+          {
+            ...(sceneUpdates?.session === current.current?.control?.session
+              ? (sceneUpdates?.native_controls ?? {})
+              : {}),
+            ...withNativeControls,
+          },
+          current.current?.control?.capture_defaults ?? [],
+          sceneUpdates &&
+            sceneUpdates.session === current.current?.control?.session
+            ? (sceneUpdates.native_bypass ?? {})
+            : {},
+          current.current?.control?.native_bypass_defaults ?? [],
+        ),
+      { keepScene: true },
     );
   }
   /** One confirmed control command against the latest confirmed state. */
@@ -1216,7 +1218,12 @@ export function useMixedRigSession({
     {
       discoverPlugins = true,
       keepLiveSound = false,
-    }: { discoverPlugins?: boolean; keepLiveSound?: boolean } = {},
+      keepScene = false,
+    }: {
+      discoverPlugins?: boolean;
+      keepLiveSound?: boolean;
+      keepScene?: boolean;
+    } = {},
   ) {
     const run = async () => {
       const opened = matching;
@@ -1273,6 +1280,7 @@ export function useMixedRigSession({
         const manifest = JSON.parse(
           request.manifest_json,
         ) as RigDocument['manifest'];
+        if (keepScene) retainActiveScene(manifest, opening.control?.scene);
         if (keepLiveSound) {
           const scenes = readScenes(manifest);
           if (scenes && opening.control?.scene)

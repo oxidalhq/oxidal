@@ -282,6 +282,17 @@ export function startScenes(
 }
 
 /** The graph starts where `scene` is: its mix and its effect settings. */
+/** Live scene edits must reopen the same cue even when two mixes match.
+ * Leave the chosen neighbour alone when deleting the current cue. */
+export function retainActiveScene(manifest: Manifest, id?: string | null) {
+  const definition = readScenes<ScenesExtension>(manifest);
+  const active = definition?.scenes.find((scene) => scene.id === id);
+  if (!definition || !active) return;
+  definition.initial_scene = active.id;
+  startOn(manifest, active);
+  sealScenes(manifest);
+}
+
 function startOn(manifest: Manifest, scene: SceneDef) {
   const definition = readScenes<ScenesExtension>(manifest);
   if (

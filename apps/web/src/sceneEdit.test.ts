@@ -17,6 +17,7 @@ import {
   moveScene,
   removeSceneEffect,
   renameScene,
+  retainActiveScene,
   sceneCopyPlan,
   scenePaths,
   setStompGroups,
@@ -175,6 +176,29 @@ it('refuses a node that is not a scene', () => {
   expect(() => addSceneEffect(scenes(), 'missing', lv2Effect(stereo))).toThrow(
     'cannot take an effect',
   );
+});
+
+it('retains the live cue after moving or editing a legacy scene with the same mix', () => {
+  const document = scenes();
+  const id = readScenes<{ scenes: { id: string }[] }>(document.manifest)!
+    .scenes[1]!.id;
+  for (const request of [
+    moveScene(document, id, -1),
+    updateScene(document, id, []),
+  ]) {
+    const manifest = JSON.parse(
+      request.manifest_json,
+    ) as RigDocument['manifest'];
+    retainActiveScene(manifest, id);
+    expect(validator(manifest), JSON.stringify(validator.errors)).toBe(true);
+    expect(
+      readScenes<{ initial_scene?: string }>(manifest)?.initial_scene,
+    ).toBe(id);
+    retainActiveScene(manifest, 'deleted');
+    expect(
+      readScenes<{ initial_scene?: string }>(manifest)?.initial_scene,
+    ).toBe(id);
+  }
 });
 
 it('updates one scene from the live mix and reopens on that routing', () => {
