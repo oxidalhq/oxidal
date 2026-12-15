@@ -4,7 +4,7 @@ import {
   FloppyDisk,
   Play,
 } from '@phosphor-icons/react';
-import { useContext, useEffect, useRef } from 'react';
+import { type Ref, useContext, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@oxidal/design-system/components/button';
@@ -42,8 +42,10 @@ export function RigHeader({
   vm,
   focus,
   onLayoutChange,
+  requestEmptyPreset,
 }: RigViewProps & {
   focus?: boolean;
+  requestEmptyPreset?: Ref<() => void>;
   onLayoutChange?: (layout: 'classic' | 'focus') => void;
 }) {
   const waiting = rigBusy(vm, rig);
@@ -147,6 +149,8 @@ export function RigHeader({
         identity={
           <RigPresetSelector
             heading
+            allowEmptyPreset={focus}
+            requestEmptyPreset={requestEmptyPreset}
             phase={rig.awaitingControl ? 'starting' : state.phase}
             current={{
               key: revision
@@ -160,7 +164,9 @@ export function RigHeader({
               refresh: copyOnEdit ? `working-${revision}` : revision,
             }}
             disabled={waiting && !canChooseWithoutEditor}
-            onSelect={(choice) => void choose(choice)}
+            onSelect={(choice, discardEdits) =>
+              void choose(choice, discardEdits)
+            }
           />
         }
         primary={inCapsule ? performButton : undefined}

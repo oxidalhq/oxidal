@@ -1,7 +1,17 @@
-import { CaretDown, CaretLeft, CaretRight } from '@phosphor-icons/react';
+import { CaretDown, CaretLeft, CaretRight, Plus } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 
-import { Button } from '../components/ui/button';
+import { Button, type ButtonProps } from '../components/ui/button';
+
+export function NewEmptyPresetButton(
+  props: Pick<ButtonProps, 'onClick' | 'disabled' | 'loading'>,
+) {
+  return (
+    <Button type="button" variant="outline" {...props}>
+      <Plus aria-hidden="true" /> New empty preset
+    </Button>
+  );
+}
 
 export function MidiProgramToggle({
   shown,

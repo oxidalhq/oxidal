@@ -3,6 +3,7 @@ import { type ComponentProps, type ReactNode, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
+import { FocusCanvasMenu } from '@oxidal/design-system/patterns/focus-canvas-menu';
 import { PresetActions } from '@oxidal/design-system/patterns/rig-edit-history';
 import { FocusHint } from '@oxidal/design-system/widgets/focus-zoom';
 
@@ -16,6 +17,7 @@ export type NativeFocus = {
   scope?: string | null;
   tools?: ToolRig;
   clear: () => void;
+  onEmptyPreset?: () => void;
   endpoint?: (side: 'input' | 'output') => void;
 };
 
@@ -61,6 +63,7 @@ export function NativeFocusWorkspace({
   const [tab, setTab] = useState<FocusTab | null>(selected ? 'block' : null);
   const [position, place] = useState<Placement>('bottom');
   const [offsets, arrange] = useState<FocusMap['offsets']>({});
+  const tidy = () => arrange({});
   const open = () => setTab('block');
   const fold = () => setTab(null);
   const close = () => {
@@ -112,7 +115,22 @@ export function NativeFocusWorkspace({
         }
       }}
     >
-      <div className="focus-stage">{chain(view === 'map', frame, open)}</div>
+      <div className="focus-stage">
+        {view === 'map' ? (
+          <FocusCanvasMenu
+            onEmptyPreset={disabled ? undefined : focus.onEmptyPreset}
+            onFit={canvas.fit}
+            onTidy={() => {
+              tidy();
+              requestAnimationFrame(canvas.fit);
+            }}
+          >
+            {chain(true, frame, open)}
+          </FocusCanvasMenu>
+        ) : (
+          chain(false, frame, open)
+        )}
+      </div>
       {!tab && (
         <div className="focus-top" data-folded>
           <div className="focus-strip">{actions}</div>
@@ -181,7 +199,7 @@ export function NativeFocusWorkspace({
         <FocusCanvasTools
           phone={phone}
           map={view === 'map'}
-          tidy={() => arrange({})}
+          tidy={tidy}
           canvas={canvas}
           onChainView={setView}
         />

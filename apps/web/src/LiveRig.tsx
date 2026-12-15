@@ -141,6 +141,7 @@ export function LiveRig({
   // With the floating capsule, Perform sits beside the preset in the capsule.
   const inCapsule = !!useContext(BarSlotContext)?.capsule;
   const [state, setState] = useState<AudioState | null>(null);
+  const requestEmptyPreset = useRef<() => void>(null);
   const [chainView, setChainView] = useState<'compact' | 'artwork'>(() => {
     try {
       return localStorage.getItem('oxidal-chain-view') === 'artwork'
@@ -1742,6 +1743,8 @@ export function LiveRig({
         identity={
           <RigPresetSelector
             heading
+            allowEmptyPreset={focus}
+            requestEmptyPreset={requestEmptyPreset}
             phase={state.phase}
             current={{
               key: tone3000Key(state),
@@ -1750,7 +1753,9 @@ export function LiveRig({
               refresh: state.saved_copy,
             }}
             disabled={disabled || !!draft || !!picker || !!state.copy_on_edit}
-            onSelect={(choice) => void recall(choice)}
+            onSelect={(choice, discardEdits) =>
+              void recall(choice, discardEdits)
+            }
           />
         }
         primary={inCapsule ? performButton : undefined}
@@ -1832,6 +1837,9 @@ export function LiveRig({
               ? {
                   scope: state.session,
                   tools: { connected, choose: recall },
+                  onEmptyPreset: state.copy_on_edit
+                    ? undefined
+                    : () => requestEmptyPreset.current?.(),
                   clear: () => {
                     if (!draft) setTarget('outputLevel');
                   },

@@ -1,4 +1,4 @@
-import { Activity } from 'react';
+import { Activity, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@oxidal/design-system/components/button';
@@ -62,6 +62,7 @@ export function MixedRig(props: {
   const focusStage = !!props.focus && !epaper;
   // The dock's Set list tool, while it is open.
   const presetSlot = usePresetSlot();
+  const requestEmptyPreset = useRef<() => void>(null);
   const vm = rig.view;
   if (!vm) return null;
   const waiting = rigBusy(vm, rig);
@@ -301,6 +302,7 @@ export function MixedRig(props: {
               vm={vm}
               focus={props.focus}
               onLayoutChange={props.onLayoutChange}
+              requestEmptyPreset={requestEmptyPreset}
             />
           )}
           <RecoveryNotice message={state.recovery_error} />
@@ -337,6 +339,9 @@ export function MixedRig(props: {
             vm={vm}
             focus={props.focus}
             onClassic={() => props.onLayoutChange?.('classic')}
+            onEmptyPreset={
+              !stage ? () => requestEmptyPreset.current?.() : undefined
+            }
           >
             {({ focusTab }) => (
               <div className="rig-dock grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3">

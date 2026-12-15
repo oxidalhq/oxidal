@@ -955,6 +955,7 @@ export function ChainCanvas({
         }
       }}
       onPointerDown={(e) => {
+        if (e.button !== 0) return;
         if (freePan && (e.target as HTMLElement).closest('button')) return;
         if (freePan) e.currentTarget.setPointerCapture?.(e.pointerId);
         pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });

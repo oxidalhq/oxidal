@@ -7,7 +7,15 @@ import {
   Info,
   Stack,
 } from '@phosphor-icons/react';
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type Ref,
+  useContext,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@oxidal/design-system/components/button';
@@ -34,16 +42,18 @@ import { ArtworkMosaic } from '@oxidal/design-system/widgets/artwork-mosaic';
 import {
   MidiPrograms,
   MidiProgramToggle,
+  NewEmptyPresetButton,
   PresetNameButton,
   PresetSteps,
 } from '@oxidal/design-system/widgets/preset-steps';
 
 import { AdjustmentDialog } from './AdjustmentDialog';
-import { type AssetArtwork, setOrder } from './api';
+import { type AssetArtwork, publishRig, rigLibrary, setOrder } from './api';
 import { CueLinkedMix } from './components/media/SongLinkControls';
 import { allFactoryRecipes } from './factoryCatalog';
 import type { FactoryRecipe } from './factoryRecipes';
 import { LibrarySearch } from './features/library/LibrarySearch';
+import { emptyPreset } from './features/library/newPreset';
 import {
   builtName,
   complexityLabel,
@@ -63,7 +73,7 @@ import {
   presetGearOptions,
   usePresetArtwork,
 } from './features/library/usePresetArtwork';
-import type { AudioPhase } from './generated/contract';
+import type { AudioPhase, RigPublish } from './generated/contract';
 import { friendlyError } from './lib/friendlyError';
 import { useSessionState } from './lib/sessionState';
 import {
@@ -99,6 +109,8 @@ export function RigPresetSelector({
   heading = false,
   pads = false,
   all = false,
+  allowEmptyPreset = false,
+  requestEmptyPreset,
 }: {
   phase?: AudioPhase;
   heading?: boolean;
@@ -114,7 +126,9 @@ export function RigPresetSelector({
     refresh?: unknown;
   };
   disabled: boolean;
-  onSelect: (choice: Choice) => void;
+  allowEmptyPreset?: boolean;
+  requestEmptyPreset?: Ref<() => void>;
+  onSelect: (choice: Choice, discardEdits?: boolean) => void;
 }) {
   // In the floating capsule the heading is compact: name and ‹ › at the
   // capsule's height; the rest of the picker goes in the opened capsule.
@@ -127,6 +141,10 @@ export function RigPresetSelector({
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
+  const [creatingEmpty, setCreatingEmpty] = useState(false);
+  const [emptyError, setEmptyError] = useState('');
+  const emptyRequest = useRef<RigPublish | null>(null);
   // The Library's own search text for each Oxidal sound, by its saved name,
   // so the same words find the same sounds here and in the Library.
   const soundText = useMemo(
@@ -269,6 +287,47 @@ export function RigPresetSelector({
   function choose(item: Choice | undefined) {
     if (item && !disabled && !loading) onSelect(item);
   }
+  async function createEmpty(discardEdits = false) {
+    if (disabled || creatingEmpty || saving) return;
+    if (playing.modified && !discardEdits) {
+      setOpen(true);
+      setConfirmEmpty(true);
+      return;
+    }
+    setCreatingEmpty(true);
+    setEmptyError('');
+    try {
+      if (!emptyRequest.current) {
+        const { native_profile: profile } = await rigLibrary();
+        if (!profile) throw new Error('Set up audio before creating a preset.');
+        emptyRequest.current = emptyPreset('Empty preset', profile);
+      }
+      const created = await publishRig(emptyRequest.current);
+      emptyRequest.current = null;
+      setConfirmEmpty(false);
+      setOpen(false);
+      onSelect(
+        {
+          kind: 'scenes',
+          revision: created.revision,
+          name: created.manifest.name,
+          scenes: [],
+          topology: 'serial',
+          nativeInstances: 0,
+          lv2Instances: 0,
+          origin: 'mine',
+        },
+        discardEdits,
+      );
+      setRefresh((value) => value + 1);
+    } catch (cause) {
+      setOpen(true);
+      setEmptyError(friendlyError(cause, 'create an empty preset'));
+    } finally {
+      setCreatingEmpty(false);
+    }
+  }
+  useImperativeHandle(requestEmptyPreset, () => () => void createEmpty());
   /** Save a ready Oxidal sound, then play it like any saved preset. */
   async function saveAndChoose(recipe: FactoryRecipe) {
     if (disabled || saving) return;
@@ -631,22 +690,67 @@ export function RigPresetSelector({
           onPlay={() => void saveAndChoose(recipePreview)}
         />
       )}
-      {open && !preview && !recipePreview && (
+      {confirmEmpty && (
+        <AdjustmentDialog
+          title="Discard edits and play an empty preset?"
+          description="Starting an empty preset discards your unsaved edits and switches the playing rig."
+          onCancel={() => {
+            if (creatingEmpty) return;
+            setConfirmEmpty(false);
+            setEmptyError('');
+          }}
+        >
+          {emptyError && <p role="alert">{emptyError}</p>}
+          <div className="flex flex-wrap gap-3">
+            <Button
+              variant="outline"
+              disabled={creatingEmpty}
+              onClick={() => {
+                setConfirmEmpty(false);
+                setEmptyError('');
+              }}
+            >
+              Back
+            </Button>
+            <Button
+              loading={creatingEmpty}
+              disabled={disabled}
+              onClick={() => void createEmpty(true)}
+            >
+              Discard and play
+            </Button>
+          </div>
+        </AdjustmentDialog>
+      )}
+      {open && !confirmEmpty && !preview && !recipePreview && (
         <AdjustmentDialog
           title="Choose a preset"
-          // Room for each preset's picture, name and contents on a laptop.
           className="focus-preset-picker sm:max-w-2xl"
-          onCancel={() => setOpen(false)}
+          onCancel={() => {
+            if (creatingEmpty) return;
+            setEmptyError('');
+            setOpen(false);
+          }}
           initialFocus={() => searchInput.current}
         >
-          <LibrarySearch
-            label="Find a preset"
-            clearLabel="Clear preset search"
-            placeholder="Find a preset or sound…"
-            value={query}
-            onChange={setQuery}
-            inputRef={searchInput}
-          />
+          <div className="flex flex-wrap items-center gap-3 [&>div]:min-w-[min(12rem,100%)] [&>div]:flex-1">
+            <LibrarySearch
+              label="Find a preset"
+              clearLabel="Clear preset search"
+              placeholder="Find a preset or sound…"
+              value={query}
+              onChange={setQuery}
+              inputRef={searchInput}
+            />
+            {allowEmptyPreset && (
+              <NewEmptyPresetButton
+                disabled={disabled || !!saving}
+                loading={creatingEmpty}
+                onClick={() => void createEmpty()}
+              />
+            )}
+          </div>
+          {emptyError && <p role="alert">{emptyError}</p>}
 
           <div className="flex flex-wrap gap-2">
             <Select value={presetType} onValueChange={setPresetType}>

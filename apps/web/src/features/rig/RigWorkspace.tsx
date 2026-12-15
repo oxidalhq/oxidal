@@ -8,6 +8,7 @@ import {
   ChainWorkspace,
   type ChainWorkspaceLayout,
 } from '@oxidal/design-system/patterns/chain-workspace';
+import { FocusCanvasMenu } from '@oxidal/design-system/patterns/focus-canvas-menu';
 import { ReadyPresets } from '@oxidal/design-system/widgets/ready-presets';
 import { StreamStatus } from '@oxidal/design-system/widgets/stream-status';
 import { CompareToggle } from '@oxidal/design-system/widgets/versions';
@@ -62,9 +63,11 @@ export function RigWorkspace({
   children,
   focus = false,
   onClassic = () => {},
+  onEmptyPreset,
 }: RigViewProps & {
   focus?: boolean;
   onClassic?: () => void;
+  onEmptyPreset?: () => void;
   /** The panel under the bar: scenes, the selected block and the rest. */
   children: (
     layout: ChainWorkspaceLayout & { focusTab?: FocusTab },
@@ -128,6 +131,34 @@ export function RigWorkspace({
     draftCount > 0;
   const stream = state.configured?.stream?.input;
 
+  const chain = (
+    <RigFileDrop
+      enabled={!!active && !f.pending}
+      measure={measure}
+      rig={rig}
+      vm={vm}
+    >
+      <RigChainSurface
+        changedBlocks={active ? changes.changedBlocks : undefined}
+        focus={active ? f : undefined}
+        rig={rig}
+        vm={vm}
+        view={view}
+        onView={setView}
+        control={canvas}
+        insetSide={insetSide}
+      />
+      {!phone && (
+        <RigEdgeLanes
+          className={active ? 'focus-edges' : undefined}
+          rig={rig}
+          vm={vm}
+          figuresFrom={FIGURES_FROM}
+        />
+      )}
+    </RigFileDrop>
+  );
+
   return (
     <BlockControls rig={rig} vm={vm}>
       <Layout
@@ -145,31 +176,20 @@ export function RigWorkspace({
         collapsed={collapsed}
         onCollapsedChange={setCollapsed}
         chain={
-          <RigFileDrop
-            enabled={!!active && !f.pending}
-            measure={measure}
-            rig={rig}
-            vm={vm}
-          >
-            <RigChainSurface
-              changedBlocks={active ? changes.changedBlocks : undefined}
-              focus={active ? f : undefined}
-              rig={rig}
-              vm={vm}
-              view={view}
-              onView={setView}
-              control={canvas}
-              insetSide={insetSide}
-            />
-            {!phone && (
-              <RigEdgeLanes
-                className={active ? 'focus-edges' : undefined}
-                rig={rig}
-                vm={vm}
-                figuresFrom={FIGURES_FROM}
-              />
-            )}
-          </RigFileDrop>
+          active && view === 'map' ? (
+            <FocusCanvasMenu
+              onEmptyPreset={waiting || f.pending ? undefined : onEmptyPreset}
+              onFit={canvas.fit}
+              onTidy={() => {
+                f.tidy();
+                requestAnimationFrame(canvas.fit);
+              }}
+            >
+              {chain}
+            </FocusCanvasMenu>
+          ) : (
+            chain
+          )
         }
         // E-paper keeps the list; the choice of drawing has nothing to switch.
         aboveBar={dock?.bottom || undefined}

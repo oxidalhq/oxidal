@@ -96,6 +96,7 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
   expect(published.ok(), await published.text()).toBe(true);
   const { revision } = (await published.json()) as { revision: string };
 
+  let emptyRevision: string | undefined;
   try {
     const baseline: RigAudioState = await (
       await request.get('/api/v1/rig-audio')
@@ -169,6 +170,24 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
           action: RigAudioAction;
         };
         writes.push(action);
+        if (action.kind === 'stop') {
+          state.device_owned = false;
+          state.phase = 'stopped';
+        }
+        if (action.kind === 'start') {
+          emptyRevision = action.settings.revision;
+          state.configured!.revision = emptyRevision;
+          state.device_owned = true;
+          state.phase = 'running';
+          state.control = {
+            ...state.control!,
+            session: randomUUID(),
+            source_revision: emptyRevision,
+            revision: 1,
+            modified: false,
+            controls: [],
+          };
+        }
         if (action.kind === 'control') {
           const snapshot = state.control!;
           const { target, value, session, expected_revision } = action.command;
@@ -238,6 +257,57 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
         before.map((wire) => wire.slice(0, 2)),
       );
       expect(writes).toEqual([]);
+      const canvas = focus.locator('[data-slot="chain-canvas"]');
+      const bounds = (await canvas.boundingBox())!;
+      const blank = await canvas.evaluate((surface) => {
+        const rect = surface.getBoundingClientRect();
+        for (const [x, y] of [
+          [0.5, 0.32],
+          [0.25, 0.47],
+          [0.75, 0.5],
+          [0.25, 0.65],
+        ] as const) {
+          const hit = document.elementFromPoint(
+            rect.x + x * rect.width,
+            rect.y + y * rect.height,
+          );
+          if (hit && surface.contains(hit) && !hit.closest('button')) {
+            return {
+              x: Math.round(x * rect.width),
+              y: Math.round(y * rect.height),
+            };
+          }
+        }
+        throw new Error('No blank canvas is reachable');
+      });
+      await canvas.click({ button: 'right', position: blank });
+      const shortcuts = page.getByRole('dialog', { name: 'Canvas shortcuts' });
+      await expect(
+        shortcuts.getByRole('button', { name: 'New empty preset' }),
+      ).toBeVisible();
+      await expect(
+        shortcuts.getByRole('button', { name: 'Tidy layout' }),
+      ).toBeVisible();
+      const files = await page.evaluateHandle(() => {
+        const transfer = new DataTransfer();
+        transfer.items.add(new File(['fixture'], 'Drop check.t3kpreset'));
+        return transfer;
+      });
+      await shortcuts.dispatchEvent('dragenter', { dataTransfer: files });
+      await expect(shortcuts).toHaveCount(0);
+      const beforePan = (await junction.boundingBox())!;
+      await page.mouse.move(bounds.x + blank.x, bounds.y + blank.y);
+      await page.mouse.down();
+      await page.mouse.move(bounds.x + blank.x + 25, bounds.y + blank.y + 25, {
+        steps: 8,
+      });
+      await page.mouse.up();
+      await expect(shortcuts).toHaveCount(0);
+      await expect
+        .poll(async () =>
+          Math.round((await junction.boundingBox())!.y - beforePan.y),
+        )
+        .toBe(25);
       if (wasTree) await button('Tree').click();
     }
 
@@ -393,19 +463,70 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
     await button('Unpin Echo A').click();
     await expect(button('Unpin Echo A')).toHaveCount(0);
     expect(writes).toHaveLength(2);
+
+    const presetMenu = page.getByRole('button', {
+      name: /Playing preset:.*Parallel Echoes/,
+    });
+    await presetMenu.click();
+    const newEmpty = page.getByRole('button', {
+      name: 'New empty preset',
+      exact: true,
+    });
+    await newEmpty.click();
+    const confirm = page.getByRole('dialog', {
+      name: 'Discard edits and play an empty preset?',
+    });
+    await expect(confirm).toBeVisible();
+    expect(writes).toHaveLength(2);
+    await confirm.getByRole('button', { name: 'Back' }).click();
+    await expect(newEmpty).toBeVisible();
+    await newEmpty.click();
+    await confirm.getByRole('button', { name: 'Discard and play' }).click();
+    const dropCanvas = focus.locator('[data-slot="chain-canvas"]');
+    await expect(page.getByTestId('active-preset')).toHaveText('Empty preset', {
+      timeout: 20000,
+    });
+    await expect(
+      focus.getByText('Import .t3kpreset', { exact: true }),
+    ).toBeVisible();
+    const files = await page.evaluateHandle(() => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File(['fixture'], 'Drop check.t3kpreset'));
+      return transfer;
+    });
+    await dropCanvas.dispatchEvent('dragover', { dataTransfer: files });
+    await expect(focus.getByText('Drop a .t3kpreset to import')).toBeVisible();
+    await dropCanvas.dispatchEvent('drop', { dataTransfer: files });
+    const importer = page.getByRole('dialog', {
+      name: 'Import TONE3000 preset',
+    });
+    await expect(importer.getByText(/Drop check.t3kpreset/)).toBeVisible();
+    await expect(
+      page.getByRole('dialog', { name: 'Canvas shortcuts' }),
+    ).toHaveCount(0);
+    await importer.getByRole('button', { name: 'Cancel' }).click();
+    expect(writes.map(({ kind }) => kind)).toEqual([
+      'control',
+      'control',
+      'stop',
+      'start',
+    ]);
   } finally {
     const path = '/api/v1/presets/removal';
-    const preview = await request.get(`${path}?kind=rig&id=${revision}`);
-    expect(preview.ok(), await preview.text()).toBe(true);
-    const { token } = await preview.json();
-    const deleted = await request.post(path, {
-      data: {
-        entry_kind: 'rig',
-        id: revision,
-        expected_preview: token,
-        delete_models: false,
-      },
-    });
-    expect(deleted.ok(), await deleted.text()).toBe(true);
+    for (const id of [revision, emptyRevision]) {
+      if (!id) continue;
+      const preview = await request.get(`${path}?kind=rig&id=${id}`);
+      expect(preview.ok(), await preview.text()).toBe(true);
+      const { token } = await preview.json();
+      const deleted = await request.post(path, {
+        data: {
+          entry_kind: 'rig',
+          id,
+          expected_preview: token,
+          delete_models: false,
+        },
+      });
+      expect(deleted.ok(), await deleted.text()).toBe(true);
+    }
   }
 });
