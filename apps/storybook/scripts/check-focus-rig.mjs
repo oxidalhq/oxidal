@@ -328,21 +328,20 @@ export async function checkFocusRig(browser, origin) {
   }
   const amp = card('nam-A');
   const cab = card('cab-A');
+  const spacing = async () => (await point(cab))[0] - (await point(amp))[0];
   await amp.press('Alt+ArrowRight');
   await gap('Open 2×12', 'Tweed 57').waitFor();
-  await settle();
-  assert.ok(
-    (await point(amp))[0] > (await point(cab))[0],
-    'Alt+Right must swap the two blocks',
-  );
+  await expect
+    .poll(spacing, { message: 'Alt+Right must swap the two blocks' })
+    .toBeLessThan(0);
   await undo();
-  await settle();
-  assert.ok((await point(amp))[0] < (await point(cab))[0]);
+  await expect
+    .poll(spacing, { message: 'Undo must restore the original block order' })
+    .toBeGreaterThan(0);
   await cab.click();
   await page.locator('.rf-floating').nth(1).waitFor();
   const input = graph.locator('[data-endpoint=in]');
   const output = graph.locator('[data-endpoint=out]');
-  const spacing = async () => (await point(cab))[0] - (await point(amp))[0];
   const initial = await spacing();
   const [ix, iy] = await point(input);
   const [ox, oy] = await point(output);
