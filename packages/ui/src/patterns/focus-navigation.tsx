@@ -56,7 +56,7 @@ export function FocusNavigation({
       data-slot="focus-navigation"
       className="pointer-events-none sticky top-0 z-strip flex h-16 min-w-0 items-center justify-between gap-1 px-2 pt-[var(--safe-top)] md:px-page"
     >
-      <div className="flex min-w-0 items-center gap-0.5 md:pointer-fine:relative md:pointer-fine:translate-y-2 md:pointer-fine:pt-7">
+      <div className="flex min-w-0 items-center gap-0.5 md:pointer-fine:relative md:pointer-fine:translate-y-6 md:pointer-fine:pt-8">
         <Button
           size="sm"
           className="pointer-events-auto h-11 shrink-0 px-1 md:pointer-fine:absolute md:pointer-fine:top-0 md:pointer-fine:left-0 md:pointer-fine:h-6 md:pointer-fine:gap-2"

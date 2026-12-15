@@ -517,7 +517,7 @@ function ZonePanel({
                   draggable
                   onDragStart={startDrag(tool.id)}
                   onDragEnd={() => act.drag(null)}
-                  className="min-h-control [@media(pointer:coarse)]:min-h-touch"
+                  className="min-h-control cursor-grab active:cursor-grabbing [@media(pointer:coarse)]:min-h-touch"
                 >
                   <span aria-hidden="true">{tool.icon}</span>
                   {tool.title}
@@ -591,6 +591,7 @@ function FloatingWindow({
           // Menu items are portalled and still bubble through this header.
           // Only grab a pointer that actually lands on the draggable header.
           if (
+            e.button !== 0 ||
             !e.currentTarget.contains(e.target as Node) ||
             (e.target as HTMLElement).closest('button')
           )
@@ -610,7 +611,7 @@ function FloatingWindow({
               y: Math.max(8, e.clientY - grab.current.dy),
             });
         }}
-        onPointerUp={() => (grab.current = null)}
+        onLostPointerCapture={() => (grab.current = null)}
         className="flex min-h-control cursor-grab touch-none items-center gap-1.5 border-b border-border pr-1.5 pl-3 select-none active:cursor-grabbing [&_svg]:size-4"
       >
         <span aria-hidden="true" className="text-muted-foreground">

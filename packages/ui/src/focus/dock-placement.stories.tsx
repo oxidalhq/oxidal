@@ -7,6 +7,7 @@ import { Button } from '../components/ui/button';
 import { Caption } from '../components/ui/text';
 import { closeTool, layoutOf, placeOf, showTool } from '../lib/dock-layout';
 import { type DockTool, DockZones } from '../patterns/dock-zones';
+import { FocusNavigation } from '../patterns/focus-navigation';
 
 const meta: Meta = {
   id: 'focus-experience-dock',
@@ -94,14 +95,24 @@ export const FocusPlacements: StoryObj = {
       );
     };
     await open('Library');
+    const libraryTab = await canvas.findByRole('tab', { name: 'Library' });
+    await expect(getComputedStyle(libraryTab).cursor).toBe('grab');
     await move('Library', /^Float/);
     const floating = await canvas.findByRole('region', {
       name: 'Library, floating',
     });
+    const header = floating.querySelector('header')!;
+    await expect(getComputedStyle(header).cursor).toBe('grab');
+    const menu = within(floating).getByRole('button', {
+      name: 'Library: where to keep it',
+    });
+    await expect(getComputedStyle(menu).cursor).toBe('pointer');
+    const resize = within(floating).getByRole('button', {
+      name: 'Resize Library',
+    });
+    await expect(getComputedStyle(resize).cursor).toBe('nwse-resize');
     const width = floating.getBoundingClientRect().width;
-    await userEvent.click(
-      within(floating).getByRole('button', { name: 'Resize Library' }),
-    );
+    await userEvent.click(resize);
     await userEvent.keyboard('{ArrowRight}');
     await expect(floating.getBoundingClientRect().width).toBeGreaterThan(width);
     await move('Library', /^Dock bottom/);
@@ -121,5 +132,31 @@ export const FocusPlacements: StoryObj = {
       within(bottom).getByRole('tab', { name: 'Player' }),
     ).toHaveAttribute('aria-selected', 'true');
     await expect(setList).toBeVisible();
+  },
+};
+
+export const WordmarkSpacing: StoryObj = {
+  name: 'Focus wordmark spacing',
+  render: () => (
+    <div className="h-dvh bg-background">
+      <FocusNavigation
+        identity={null}
+        actions={null}
+        extras={null}
+        health={null}
+        onNavigate={() => {}}
+        onSearch={() => {}}
+        muted={false}
+        onMute={() => {}}
+        menu={[]}
+        presetName="Fifty Watt Fury"
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const wordmark = within(canvasElement).getByRole('img', { name: 'Oxidal' });
+    await expect(wordmark.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      8,
+    );
   },
 };

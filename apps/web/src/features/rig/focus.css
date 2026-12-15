@@ -143,6 +143,11 @@
 .focus-top {
   top: 18px;
 }
+@media (min-width: 48rem) and (pointer: fine) {
+  .focus-top {
+    top: 38px;
+  }
+}
 .focus-bottom {
   bottom: 8px;
 }

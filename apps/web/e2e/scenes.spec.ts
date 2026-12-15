@@ -2146,6 +2146,27 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
     await expect(title).toHaveText(name);
     await expect(cards).toHaveCount(12);
     const originalSize = page.viewportSize()!;
+    if (originalSize.width >= 768) {
+      await page.setViewportSize({ width: 1001, height: 909 });
+      const logo = page.locator(
+        '[data-slot="focus-navigation"] img[alt="Oxidal"]',
+      );
+      const presetRow = page
+        .locator('[data-slot="focus-navigation"] .focus-nav-group')
+        .first();
+      const sceneRow = button('Scenes · Opening');
+      await expect
+        .poll(async () => (await logo.boundingBox())?.y ?? 0)
+        .toBeGreaterThanOrEqual(8);
+      await expect
+        .poll(async () => {
+          const preset = await presetRow.boundingBox();
+          const scene = await sceneRow.boundingBox();
+          return preset && scene ? scene.y - (preset.y + preset.height) : -1;
+        })
+        .toBeGreaterThanOrEqual(2);
+    }
+
     await page.setViewportSize({ width: 844, height: 390 });
     await expect(button('Fit rig')).toBeInViewport({ ratio: 0.98 });
     await expect(focus.locator('[data-focus-toggle]')).toBeInViewport({

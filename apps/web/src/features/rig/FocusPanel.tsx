@@ -81,7 +81,7 @@ export function FocusPanel({
           <span
             aria-hidden="true"
             title="Drag controls"
-            className="grid size-11 shrink-0 cursor-grab touch-none place-items-center"
+            className="grid size-11 shrink-0 cursor-grab touch-none place-items-center active:cursor-grabbing"
             {...handle}
           >
             <DotsSix size={21} />
