@@ -380,13 +380,7 @@ test('backing tracks rename and delete, and say why a playing track stays', asyn
   await page.unroute('**/api/v1/media/assets/*');
   await confirm.getByRole('button', { name: 'Delete' }).click();
   await expect(confirm).toHaveCount(0);
-  if (
-    await page
-      .getByRole('dialog')
-      .filter({ hasNot: page.getByRole('button', { name: 'Close Library' }) })
-      .count()
-  )
-    await page.keyboard.press('Escape');
+  // Deleting the track dismisses its details. Escape here closes Library.
   await expect(list.getByRole('button', { name: /^Play / })).toHaveCount(0);
   await expect(page.getByText('No backing tracks yet')).toBeVisible();
 });
