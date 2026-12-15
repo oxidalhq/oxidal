@@ -17,7 +17,8 @@ vi.mock('./api', () => ({
   guitarProfiles: vi.fn(),
   monitoring: vi.fn(),
 }));
-const { GuitarPicker, GuitarSettings } = await import('./GuitarSettings');
+const { GuitarLane, GuitarPicker, GuitarSettings } =
+  await import('./GuitarSettings');
 
 // jsdom has no modal dialog.
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
@@ -115,7 +116,12 @@ it('sets a trim by hand in 0.5 dB steps and resets it', async () => {
     reference: null,
     active: 'st',
   };
-  render(<GuitarSettings />);
+  render(
+    <>
+      <GuitarLane />
+      <GuitarSettings />
+    </>,
+  );
   await act(async () => {});
   fireEvent.click(screen.getByRole('button', { name: 'Trim' }));
   const dialog = within(screen.getByRole('dialog'));
@@ -124,6 +130,12 @@ it('sets a trim by hand in 0.5 dB steps and resets it', async () => {
     await act(async () => {});
   }
   expect(saved.guitars[0]!.trim_db).toBe(4);
+  expect(
+    screen.getByRole('button', {
+      name: /Steinberger.*\+4.*Choose the guitar/,
+      hidden: true,
+    }),
+  ).toBeInTheDocument();
   expect(dialog.getByText('+4.0 dB')).toBeInTheDocument();
   fireEvent.click(dialog.getByRole('button', { name: 'Reset to 0 dB' }));
   await act(async () => {});

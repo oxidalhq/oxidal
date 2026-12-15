@@ -13,28 +13,42 @@ export function useGuitars() {
   >(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [reads, setReads] = useState(0);
   useEffect(() => {
-    const abort = new AbortController();
-    guitarProfiles(undefined, abort.signal)
-      .then((current) => setProfiles(current ?? 'unsupported'))
-      .catch((cause) => {
-        if (!abort.signal.aborted)
-          setError(friendlyError(cause, 'read your guitars'));
-      });
-    return () => abort.abort();
-  }, [reads]);
-  useEffect(() => {
-    const read = () => setReads((n) => n + 1);
-    window.addEventListener(GUITARS_CHANGED_EVENT, read);
-    return () => window.removeEventListener(GUITARS_CHANGED_EVENT, read);
+    let pending: AbortController | undefined;
+    function refresh(event?: Event) {
+      pending?.abort();
+      // A profile edited in a sheet is also shown on the rig underneath.
+      if (event instanceof CustomEvent && event.detail) {
+        setProfiles(event.detail as GuitarProfiles);
+        return;
+      }
+      const abort = new AbortController();
+      pending = abort;
+      guitarProfiles(undefined, abort.signal)
+        .then((current) => {
+          if (!abort.signal.aborted) setProfiles(current ?? 'unsupported');
+        })
+        .catch((cause) => {
+          if (!abort.signal.aborted)
+            setError(friendlyError(cause, 'read your guitars'));
+        });
+    }
+    refresh();
+    window.addEventListener(GUITARS_CHANGED_EVENT, refresh);
+    return () => {
+      pending?.abort();
+      window.removeEventListener(GUITARS_CHANGED_EVENT, refresh);
+    };
   }, []);
   async function save(next: GuitarProfiles) {
     setBusy(true);
     setError('');
     try {
       const saved = await guitarProfiles(next);
-      if (saved) setProfiles(saved);
+      if (saved)
+        window.dispatchEvent(
+          new CustomEvent(GUITARS_CHANGED_EVENT, { detail: saved }),
+        );
     } catch (cause) {
       setError(friendlyError(cause, 'read your guitars'));
     } finally {
