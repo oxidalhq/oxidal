@@ -17,6 +17,7 @@ export type GraphNode = {
    * position), drawn like a joint and never as a card.
    */
   kind: 'cap' | 'block' | 'slot';
+  junction?: 'split' | 'merge';
   glyph?: GlyphKey;
   name: string;
   /** Where it starts; connections push it further right when needed. */

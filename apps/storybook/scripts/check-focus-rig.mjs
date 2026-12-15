@@ -72,6 +72,34 @@ export async function checkFocusRig(browser, origin) {
   // Use the overview for the drags between distant branches.
   await fit.click();
   await settle();
+  const readWires = () =>
+    graph
+      .locator('path[data-edge-from]')
+      .evaluateAll((paths) =>
+        paths.map((path) => [
+          path.getAttribute('data-edge-from'),
+          path.getAttribute('data-edge-to'),
+          path.getAttribute('d'),
+        ]),
+      );
+  for (const name of ['Split junction', 'Merge junction']) {
+    const junction = graph.getByRole('button', { name, exact: true }).first();
+    const start = await point(junction);
+    const before = await readWires();
+    await drag(junction, [start[0] + 28, start[1] + 31]);
+    assert.ok(
+      Math.abs((await point(junction))[1] - start[1] - 31) < 2,
+      name + ' should follow the pointer',
+    );
+    const after = await readWires();
+    assert.notDeepEqual(after, before, 'Wires should follow ' + name);
+    assert.deepEqual(
+      after.map((wire) => wire.slice(0, 2)),
+      before.map((wire) => wire.slice(0, 2)),
+      'Dragging ' + name + ' must preserve signal order',
+    );
+    await drag(junction, start);
+  }
   const start = await point(fly);
   const [x, y] = start;
   // Leave space for the edge meters and the floating block editor.
@@ -505,7 +533,7 @@ export async function checkFocusRig(browser, origin) {
   await page.getByRole('region', { name: 'Tone details' }).waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    'Passed separate grip and body gestures, free placement, extended arrows, Escape, cable insertion, cross-lane card drop, two-axis edit, keyboard and button moves through a split, tone graphs, Fit, Undo, pinned editors, meters, Delete, stretch, Tidy, Tree, LV2 mode, capture gallery and side shortcuts',
+    'Passed split and merge positioning, separate grip and body gestures, free placement, extended arrows, Escape, cable insertion, cross-lane card drop, two-axis edit, keyboard and button moves through a split, tone graphs, Fit, Undo, pinned editors, meters, Delete, stretch, Tidy, Tree, LV2 mode, capture gallery and side shortcuts',
   );
   await page.close();
 }

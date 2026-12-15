@@ -213,6 +213,7 @@ export function routeGraph(
       nodes.push({
         id: splitNode,
         kind: 'cap',
+        junction: 'split',
         name: '◆',
         col: 0,
         row: here,
@@ -274,6 +275,7 @@ export function routeGraph(
       nodes.push({
         id: mergeNode,
         kind: 'cap',
+        junction: 'merge',
         name: 'Σ',
         col: 0,
         row: here,

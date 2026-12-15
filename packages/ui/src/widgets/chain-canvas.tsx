@@ -676,13 +676,19 @@ export function ChainCanvas({
   /** A block that can be dragged now: it shows the grab cursor and grip. */
   const endpoint = (n: GraphNode) =>
     !!onEndpoint && n.kind === 'cap' && (n.id === 'in' || n.id === 'out');
+  const canPositionJunction = (n: GraphNode) =>
+    freePan && !!onPosition && !disabled && !!n.junction;
   const canMove = (n: GraphNode) =>
     !!onMove && !disabled && n.kind === 'block' && (!movable || movable(n.id));
   const startMove = (e: ReactPointerEvent, n: GraphNode) => {
     if (
       disabled ||
       e.button !== 0 ||
-      (!canMove(n) && !(onPosition && (endpoint(n) || n.kind === 'block')))
+      (!canMove(n) &&
+        !(
+          onPosition &&
+          (endpoint(n) || n.kind === 'block' || canPositionJunction(n))
+        ))
     )
       return;
     e.stopPropagation();
@@ -1100,6 +1106,8 @@ export function ChainCanvas({
               <path
                 key={`${a}-${b}`}
                 d={d}
+                data-edge-from={a}
+                data-edge-to={b}
                 data-flow={(flowing && !faded) || undefined}
                 data-in-scene={scene ? true : undefined}
                 data-drop-preview={
@@ -1344,29 +1352,49 @@ export function ChainCanvas({
             >
               <button
                 data-endpoint={endpoint(n) ? n.id : undefined}
-                disabled={freePan && cap && !endpoint(n)}
+                data-junction={canPositionJunction(n) ? n.junction : undefined}
+                disabled={
+                  freePan && cap && !endpoint(n) && !canPositionJunction(n)
+                }
                 aria-description={
                   endpoint(n)
                     ? 'Drag horizontally or use Alt and an arrow key to stretch the rig. Select to open levels.'
-                    : onPosition && canMove(n)
-                      ? 'Drag the card to position it. Drag the six dots or use Alt and an arrow key to change signal order.'
-                      : undefined
+                    : canPositionJunction(n)
+                      ? 'Drag or use Alt and an arrow key to position this junction.'
+                      : onPosition && canMove(n)
+                        ? 'Drag the card to position it. Drag the six dots or use Alt and an arrow key to change signal order.'
+                        : undefined
                 }
                 onPointerDown={(e) => startMove(e, n)}
                 onKeyDown={(e) => {
-                  if (!onKeyMove || disabled || !e.altKey) return;
-                  const key = (
-                    {
-                      ArrowLeft: 'left',
-                      ArrowRight: 'right',
-                      ArrowUp: 'up',
-                      ArrowDown: 'down',
-                    } as const
-                  )[e.key as 'ArrowLeft'];
+                  if (
+                    (!onKeyMove && !canPositionJunction(n)) ||
+                    disabled ||
+                    !e.altKey
+                  )
+                    return;
+                  const directions = {
+                    ArrowLeft: 'left',
+                    ArrowRight: 'right',
+                    ArrowUp: 'up',
+                    ArrowDown: 'down',
+                  } as const;
+                  const key = directions[e.key as keyof typeof directions];
                   if (!key) return;
                   e.preventDefault();
                   e.stopPropagation();
-                  if (endpoint(n)) {
+                  if (canPositionJunction(n)) {
+                    const dx = key === 'left' ? -40 : key === 'right' ? 40 : 0;
+                    const dy = key === 'up' ? -40 : key === 'down' ? 40 : 0;
+                    onPosition?.(
+                      n.id,
+                      {
+                        x: (n.offset?.x ?? 0) + dx,
+                        y: (n.offset?.y ?? 0) + dy,
+                      },
+                      'end',
+                    );
+                  } else if (endpoint(n)) {
                     if (key === 'left' || key === 'right')
                       onPosition?.(
                         n.id,
@@ -1376,7 +1404,7 @@ export function ChainCanvas({
                         },
                         'end',
                       );
-                  } else onKeyMove(n.id, key);
+                  } else onKeyMove?.(n.id, key);
                 }}
                 style={
                   // Keep the outer ends legible on a long fitted rig. Anchor the
@@ -1410,34 +1438,42 @@ export function ChainCanvas({
                     ? n.id === 'in'
                       ? 'Input levels'
                       : 'Output levels'
-                    : custom
-                      ? undefined
-                      : round
-                        ? n.name
-                        : [
-                            n.name,
-                            info?.caption,
-                            info?.preview,
-                            !on && 'Off',
-                            on && info?.unsaved && 'Unsaved',
-                            info?.sceneMark && 'changed by this scene',
-                          ]
-                            .filter(Boolean)
-                            .join(' ')
+                    : canPositionJunction(n)
+                      ? n.junction === 'split'
+                        ? 'Split junction'
+                        : 'Merge junction'
+                      : custom
+                        ? undefined
+                        : round
+                          ? n.name
+                          : [
+                              n.name,
+                              info?.caption,
+                              info?.preview,
+                              !on && 'Off',
+                              on && info?.unsaved && 'Unsaved',
+                              info?.sceneMark && 'changed by this scene',
+                            ]
+                              .filter(Boolean)
+                              .join(' ')
                 }
                 title={
                   endpoint(n)
                     ? 'Drag to stretch the chain · Click for levels'
-                    : canMove(n)
-                      ? onPosition
-                        ? 'Drag to position. Use the six dots to change signal order.'
-                        : 'Drag onto a line to move it'
-                      : undefined
+                    : canPositionJunction(n)
+                      ? 'Drag to position this junction'
+                      : canMove(n)
+                        ? onPosition
+                          ? 'Drag to position. Use the six dots to change signal order.'
+                          : 'Drag onto a line to move it'
+                        : undefined
                 }
                 className={cn(
                   'group/block relative size-full outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   endpoint(n) &&
                     'cursor-ew-resize touch-none text-[13px]! after:absolute after:-inset-1 hover:border-brand hover:text-brand',
+                  canPositionJunction(n) &&
+                    'cursor-grab touch-none active:cursor-grabbing',
                   (canMove(n) || (onPosition && !disabled && !round)) &&
                     'cursor-grab active:cursor-grabbing',
                   slot

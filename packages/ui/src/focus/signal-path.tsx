@@ -143,7 +143,7 @@ export function SignalPath({
           if (!b) {
             if (n.name === 'Dry')
               return <small className="font-mono">Dry</small>;
-            const Icon = n.name === 'Split' ? GitFork : GitMerge;
+            const Icon = n.junction === 'split' ? GitFork : GitMerge;
             return <Icon size={29} aria-label={n.name} />;
           }
           return <BlockFace block={b} pins={pins} inspect={inspect} />;

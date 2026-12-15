@@ -12,6 +12,7 @@
     "dev": "node scripts/tooling.mjs dev",
     "check": "node scripts/tooling.mjs check",
     "test:e2e": "pnpm --dir apps/web test:e2e",
+    "test:focus": "node apps/storybook/scripts/check-focus-rig.mjs && pnpm --dir apps/web exec playwright test e2e/focus-parallel.spec.ts e2e/scenes.spec.ts --grep 'Focus pins an Echo|Focus plays a 12-effect' --project=chromium --project=mobile",
     "contract:generate": "node scripts/contract.mjs",
     "contract:check": "node scripts/contract.mjs --check",
     "hooks:install": "node scripts/commits.mjs install",

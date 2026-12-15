@@ -206,6 +206,41 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
     await expect(echoA).toBeVisible();
     await expect(echoB).toBeVisible();
 
+    if ((page.viewportSize()?.width ?? 0) >= 768) {
+      const wasTree = await button('Map').isVisible();
+      if (wasTree) await button('Map').click();
+      await button('Fit rig').click();
+      const junction = button('Split junction');
+      const wires = () =>
+        focus
+          .locator('path[data-edge-from]')
+          .evaluateAll((paths) =>
+            paths.map((path) => [
+              path.getAttribute('data-edge-from'),
+              path.getAttribute('data-edge-to'),
+              path.getAttribute('d'),
+            ]),
+          );
+      const before = await wires();
+      const box = (await junction.boundingBox())!;
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 28, y + 31, { steps: 8 });
+      await page.mouse.up();
+      await expect
+        .poll(async () => Math.round((await junction.boundingBox())!.y - box.y))
+        .toBe(31);
+      const after = await wires();
+      expect(after).not.toEqual(before);
+      expect(after.map((wire) => wire.slice(0, 2))).toEqual(
+        before.map((wire) => wire.slice(0, 2)),
+      );
+      expect(writes).toEqual([]);
+      if (wasTree) await button('Tree').click();
+    }
+
     await button('Rig options').click();
     await page
       .getByRole('button', { name: 'Split 1 · 2 paths: path levels' })

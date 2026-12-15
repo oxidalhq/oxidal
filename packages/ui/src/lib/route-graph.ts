@@ -86,7 +86,14 @@ export function routeGraph<B extends { id: string; label: string }>(
       }
       if (separateJunctions) {
         const fork = step.id + ':split';
-        nodes.push({ id: fork, kind: 'cap', name: 'Split', col, row });
+        nodes.push({
+          id: fork,
+          kind: 'cap',
+          junction: 'split',
+          name: 'Split',
+          col,
+          row,
+        });
         link(prev, fork, { path, index: i });
         prev = fork;
         col++;
@@ -133,7 +140,14 @@ export function routeGraph<B extends { id: string; label: string }>(
         }
         branchTop += branchRows;
       });
-      nodes.push({ id: mix, kind: 'cap', name: 'Mix', col: end, row });
+      nodes.push({
+        id: mix,
+        kind: 'cap',
+        junction: 'merge',
+        name: 'Mix',
+        col: end,
+        row,
+      });
       for (const [source, where] of into) link(source, mix, where);
       prev = mix;
       col = end + 1;

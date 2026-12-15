@@ -682,6 +682,9 @@
 .rf-path [data-slot='chain-node']:not([data-block]) {
   pointer-events: none;
 }
+.rf-path [data-junction] {
+  pointer-events: auto;
+}
 .rf-graph :is([data-block] > button, [data-slot='chain-block']):focus-visible {
   outline: 3px solid var(--brand);
 }

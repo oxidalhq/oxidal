@@ -143,7 +143,7 @@ export function RouteMap(
               ? (n) => {
                   if (n.kind === 'slot') return undefined;
                   if (n.kind === 'cap') {
-                    const Icon = n.name === 'Split' ? GitFork : GitMerge;
+                    const Icon = n.junction === 'split' ? GitFork : GitMerge;
                     return <Icon aria-label={n.name} size={28} />;
                   }
                   const t = tile.get(n.id);
