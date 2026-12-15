@@ -6,7 +6,7 @@ import {
   test,
 } from '@playwright/test';
 
-import { goTo, setDisplayMode } from './display';
+import { goTo, setDisplayMode, useClassicNavigation } from './display';
 
 /**
  * Sprint 09 venue EQ against the real daemon: profiles, an owned preview,
@@ -188,6 +188,7 @@ test('venue EQ asks before leaving an unsaved edit', async ({
   page,
   request,
 }) => {
+  await useClassicNavigation(page);
   const panel = await openVenue(page);
   await panel.getByRole('button', { name: 'Raise Gain' }).click();
   await expect(edited(panel)).toBeVisible();
@@ -212,6 +213,7 @@ test('venue EQ guards browser Back and manual section hashes without losing the 
   page,
   request,
 }) => {
+  await useClassicNavigation(page);
   await page.goto('/#library/mine');
   await goTo(page, 'Settings');
   await page
@@ -342,6 +344,7 @@ test('venue EQ on e-paper edits with step buttons', async ({
   page,
   request,
 }) => {
+  await useClassicNavigation(page);
   await openVenue(page);
   await setDisplayMode(page, 'epaper');
   const panel = page.getByRole('region', { name: 'Venue EQ' });
@@ -356,4 +359,23 @@ test('venue EQ on e-paper edits with step buttons', async ({
   await panel.getByRole('button', { name: 'Revert' }).click();
   await expect(edited(panel)).toHaveCount(0);
   await setDisplayMode(page, 'default');
+});
+
+test('Focus guards the live venue preview when closing Settings', async ({
+  page,
+  request,
+}) => {
+  const panel = await openVenue(page);
+  await panel.getByRole('button', { name: 'Raise Gain' }).click();
+  await expect(edited(panel)).toBeVisible();
+  const close = page.getByRole('button', { name: 'Close Settings' });
+  await close.click();
+  const decision = page.getByRole('dialog', { name: 'Unsaved venue edit' });
+  await decision.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(edited(panel)).toBeVisible();
+  await expect.poll(async () => (await venue(request)).preview).not.toBeNull();
+  await close.click();
+  await decision.getByRole('button', { name: 'Revert and leave' }).click();
+  await expect(close).toBeHidden();
+  await expect.poll(async () => (await venue(request)).preview).toBeNull();
 });

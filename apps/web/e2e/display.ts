@@ -12,7 +12,14 @@ export async function useTreeChain(page: Page) {
 
 export type Destination = 'Rig' | 'Guitars' | 'Library' | 'Levels' | 'Settings';
 
-/** The floating capsule at the top of every screen. */
+/** Only tests that exercise the Classic capsule or bottom navigation opt in. */
+export async function useClassicNavigation(page: Page) {
+  await page.addInitScript(() =>
+    localStorage.setItem('oxidal.rig.layout', JSON.stringify('classic')),
+  );
+}
+
+/** The floating capsule at the top of every Classic screen. */
 function capsule(page: Page) {
   return page.getByRole('navigation', { name: 'Main menu', exact: true });
 }

@@ -10,6 +10,7 @@ import {
   goTo,
   openTool,
   setDisplayMode,
+  useClassicNavigation,
 } from './display';
 
 /**
@@ -204,9 +205,7 @@ test.afterEach(async ({ request }) => {
 test('backing tracks import an MP3 through the device and play needs running audio', async ({
   page,
 }) => {
-  await page.addInitScript(() =>
-    localStorage.setItem('oxidal.rig.layout', JSON.stringify('classic')),
-  );
+  await useClassicNavigation(page);
   const list = await importFixture(page);
   const row = list
     .locator('[data-slot=library-row]')
@@ -229,6 +228,7 @@ test('backing tracks import an MP3 through the device and play needs running aud
 test('backing mini-player stays on every page and opens the full player', async ({
   page,
 }, testInfo) => {
+  await useClassicNavigation(page);
   // Every page, every display mode and a rotation: slow on the e-paper tablet.
   test.setTimeout(180000);
   const duplicateKeys: string[] = [];
@@ -350,7 +350,12 @@ test('backing tracks rename and delete, and say why a playing track stays', asyn
   await rename.getByRole('button', { name: 'Save' }).click();
   await expect(rename).toHaveCount(0);
   // A phone shows the details over the list: close them to see the row.
-  if (await page.getByRole('dialog').count())
+  if (
+    await page
+      .getByRole('dialog')
+      .filter({ hasNot: page.getByRole('button', { name: 'Close Library' }) })
+      .count()
+  )
     await page.keyboard.press('Escape');
   await expect(
     list.getByRole('button', { name: 'Play Rehearsal 01', exact: true }),
@@ -375,7 +380,12 @@ test('backing tracks rename and delete, and say why a playing track stays', asyn
   await page.unroute('**/api/v1/media/assets/*');
   await confirm.getByRole('button', { name: 'Delete' }).click();
   await expect(confirm).toHaveCount(0);
-  if (await page.getByRole('dialog').count())
+  if (
+    await page
+      .getByRole('dialog')
+      .filter({ hasNot: page.getByRole('button', { name: 'Close Library' }) })
+      .count()
+  )
     await page.keyboard.press('Escape');
   await expect(list.getByRole('button', { name: /^Play / })).toHaveCount(0);
   await expect(page.getByText('No backing tracks yet')).toBeVisible();
@@ -384,9 +394,7 @@ test('backing tracks rename and delete, and say why a playing track stays', asyn
 test('backing player shows Playing with Pause and Stop track from the device stream', async ({
   page,
 }) => {
-  await page.addInitScript(() =>
-    localStorage.setItem('oxidal.rig.layout', JSON.stringify('classic')),
-  );
+  await useClassicNavigation(page);
   const track = {
     id: '01M00000000000000000000000',
     title: 'Rehearsal 01',
@@ -511,6 +519,7 @@ test('backing player switches learn and clear in Controller setup', async ({
 test('backing player on e-paper uses the bottom bar, words and step buttons', async ({
   page,
 }) => {
+  await useClassicNavigation(page);
   const list = await importFixture(page);
   await list.getByRole('button', { name: `Cue: ${title}` }).click();
   await setDisplayMode(page, 'epaper');
@@ -538,6 +547,7 @@ test('backing click level follows two viewers without replacing the timing or lo
   context,
   request,
 }) => {
+  await useClassicNavigation(page);
   await importFixture(page);
   const catalog = await (await request.get('/api/v1/media')).json();
   const asset = catalog.assets.find(
@@ -596,4 +606,19 @@ test('backing click level follows two viewers without replacing the timing or lo
   } finally {
     await second.close();
   }
+});
+
+test('Focus can cue an imported backing track and bring it back from the rig', async ({
+  page,
+}) => {
+  const list = await importFixture(page);
+  await list.getByRole('button', { name: 'Cue: ' + title }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page
+    .getByRole('menuitemcheckbox', { name: 'Player', exact: true })
+    .click();
+  await expect(
+    page.getByRole('region', { name: 'Backing track', exact: true }),
+  ).toContainText(title);
 });
