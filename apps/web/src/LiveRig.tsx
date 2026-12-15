@@ -1834,8 +1834,8 @@ export function LiveRig({
           </Button>
         </div>
       )}
-      {/* The C2 workspace, as on a mixed preset: the chain and the panel
-          share the screen's height and the panel scrolls on its own. */}
+      {/* Focus floats controls over the canvas. Classic divides the available
+          height between the chain and the scrolling panel. */}
       <div
         className={`flex h-[calc(100dvh-4rem-var(--safe-top)-var(--app-bottom-height,0px)-var(--spacing-page))] ${focus ? 'min-h-0' : 'min-h-[30rem]'}`}
       >

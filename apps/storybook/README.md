@@ -40,14 +40,14 @@ even over a cable, a + or another card. In Tree, the body pans the drawing.
 Drag the six-dot handle to change the signal path. Release it in empty
 space to cancel. Drop on a + or the left or right side of a card to insert
 before or after it. Dropping onto the shared side of a neighbour swaps
-the two. The card and its two highlighted cables show the pending route.
+the two. In Map a separate preview follows the pointer and the target wire highlights.
 Escape cancels. Routing also offers buttons for moving between paths.
 Select a block for Swap or Delete in its own panel. Confirm Delete to
 remove it from all scenes. Undo restores the block and scene settings.
 
 Pull the guitar or speaker sideways to spread the chain while the other
 end stays in place. Fit includes displaced blocks. Tidy restores automatic
-spacing and fits the map without editing the signal path. Tree shows the
+spacing at the current zoom. Tree shows the
 same route. Both views share the block design and keep the current zoom
 when switching. Long rigs open at reading size around the selected block.
 Use Fit for the full routing overview in either view.
@@ -106,6 +106,10 @@ These examples exercise UI behavior without real audio, network or device writes
 pnpm --dir apps/storybook dev     # Storybook at http://127.0.0.1:6006
 pnpm --dir apps/storybook exec node scripts/check-focus-rig.mjs http://127.0.0.1:6006
 pnpm --dir apps/storybook exec node scripts/check-focus-workflows.mjs http://127.0.0.1:6006 --all-scenes
+# For the paired app and Storybook checks, serve Storybook on port 6121.
+pnpm --dir apps/storybook dev --port 6121
+# In a second terminal at the repository root
+pnpm test:focus
 pnpm --dir apps/storybook build
 pnpm --dir apps/storybook layout --focus  # check workflow links and sweep the built Focus stories
 pnpm --dir apps/storybook layout --focus --story=rig-layouts-rig-focus--plugin-credits
