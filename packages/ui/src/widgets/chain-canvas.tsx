@@ -62,6 +62,28 @@ import { DragGrip } from './chain';
 export type CanvasChoice = { glyph: GlyphKey; name: string };
 
 type View = { x: number; y: number; s: number };
+
+// Focus docks float over the drawing. Measure only when fitting so moving
+// or folding a tool never changes the player's zoom or limits panning.
+function visibleSides(canvas: HTMLElement, side: number, right: number) {
+  const zones = canvas.closest('[data-slot="dock-zones"]');
+  const bounds = canvas.getBoundingClientRect();
+  let leftEdge = side;
+  let rightEdge = side + right;
+  for (const zone of zones?.querySelectorAll(
+    '[data-slot="dock-zone"][data-glass]:not([hidden])',
+  ) ?? []) {
+    const r = zone.getBoundingClientRect();
+    if (!r.width || r.bottom <= bounds.top || r.top >= bounds.bottom) continue;
+    if (zone.getAttribute('data-zone') === 'left')
+      leftEdge = Math.max(leftEdge, r.right - bounds.left);
+    if (zone.getAttribute('data-zone') === 'right')
+      rightEdge = Math.max(rightEdge, bounds.right - r.left);
+  }
+  if (leftEdge + rightEdge + 120 > bounds.width) return { left: 0, right: 0 };
+  return { left: leftEdge - side, right: rightEdge - side - right };
+}
+
 /** Height of the toolbar along the top of the drawing, with its margin. */
 const TOOLBAR_H = 56;
 const clamp = (v: number, lo: number, hi: number) =>
@@ -422,6 +444,11 @@ export function ChainCanvas({
       // The toolbar sits along the top; the chain is centred in the space below it.
       const top = floating ? TOOLBAR_H : insetTop;
       const side = floating ? 0 : insetSide;
+      const docks =
+        whole && freePan && box.current
+          ? visibleSides(box.current, side, right)
+          : { left: 0, right: 0 };
+      w -= docks.left + docks.right;
       const all = clamp(
         Math.min((w - padding - 2 * side) / d.w, (h - top - 32) / d.h),
         minZoom,
@@ -443,7 +470,7 @@ export function ChainCanvas({
         : freePan
           ? (initialZoom ?? (target ? Math.max(all, reading) : all))
           : Math.max(all, 0.6);
-      let x = (w - d.w * s) / 2 - d.x * s;
+      let x = docks.left + (w - d.w * s) / 2 - d.x * s;
       const y = top + (h - top - d.h * s) / 2 - d.y * s;
       if (!freePan && s > all) x = 24 + side;
       setSmooth(!freePan || whole);

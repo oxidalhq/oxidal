@@ -2676,6 +2676,44 @@ test('mixed rig authoring: Focus keeps the next insertion clear of the first edi
     await expect(
       page.getByRole('dialog', { name: 'Add a block' }),
     ).toBeVisible();
+    if ((page.viewportSize()?.width ?? 0) >= 768) {
+      await page.keyboard.press('Escape');
+      await page.setViewportSize({ width: 1191, height: 909 });
+      for (const name of ['Set list', 'Venue EQ']) {
+        await button('Menu').click();
+        await page.getByRole('menuitemcheckbox', { name, exact: true }).click();
+      }
+      const left = page.getByRole('region', { name: 'Left dock', exact: true });
+      const right = page.getByRole('region', {
+        name: 'Right dock',
+        exact: true,
+      });
+      await expect(left).toBeVisible();
+      await expect(right).toBeVisible();
+      await button('Fit rig').click();
+      await page.getByRole('application').evaluate(async (el) => {
+        await new Promise(requestAnimationFrame);
+        await Promise.allSettled(
+          el
+            .getAnimations({ subtree: true })
+            .filter((a) => a instanceof CSSTransition)
+            .map((a) => a.finished),
+        );
+      });
+      await expect
+        .poll(async () => {
+          const [a, b, input, output] = await Promise.all(
+            [left, right, button('Input levels'), button('Output levels')].map(
+              (item) => item.boundingBox(),
+            ),
+          );
+          return Math.min(
+            input!.x - a!.x - a!.width,
+            b!.x - output!.x - output!.width,
+          );
+        })
+        .toBeGreaterThanOrEqual(8);
+    }
   } finally {
     await remove(request, [...new Set([playing(), revision])]);
   }
