@@ -1353,7 +1353,7 @@ export function ChainCanvas({
             >
               <button
                 data-endpoint={endpoint(n) ? n.id : undefined}
-                data-junction={canPositionJunction(n) ? n.junction : undefined}
+                data-junction={freePan ? n.junction : undefined}
                 disabled={
                   freePan && cap && !endpoint(n) && !canPositionJunction(n)
                 }
@@ -1364,7 +1364,9 @@ export function ChainCanvas({
                       ? 'Drag or use Alt and an arrow key to position this junction.'
                       : onPosition && canMove(n)
                         ? 'Drag the card to position it. Drag the six dots or use Alt and an arrow key to change signal order.'
-                        : undefined
+                        : onPosition && !disabled && n.kind === 'block'
+                          ? 'Drag the card to position it.'
+                          : undefined
                 }
                 onPointerDown={(e) => startMove(e, n)}
                 onKeyDown={(e) => {
@@ -1480,7 +1482,12 @@ export function ChainCanvas({
                   slot
                     ? 'grid place-items-center rounded-full border-2 border-dashed border-input bg-background text-muted-foreground hover:border-foreground hover:text-foreground'
                     : cap
-                      ? 'grid place-items-center rounded-full border-2 border-foreground bg-background font-mono text-[11px] font-bold'
+                      ? cn(
+                          'grid place-items-center rounded-full bg-background font-mono text-[11px] font-bold',
+                          freePan && (endpoint(n) || n.junction)
+                            ? 'border border-wire text-muted-foreground hover:border-brand hover:text-brand'
+                            : 'border-2 border-foreground',
+                        )
                       : cn(
                           'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 rounded-pad border px-2.5 text-left transition-[background-color,box-shadow] duration-[var(--duration-fast)]',
                           sel

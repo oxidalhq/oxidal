@@ -16,6 +16,7 @@ import { NamSize } from '@oxidal/design-system/widgets/nam-size';
 
 import { toneImage } from '../../api';
 import { toneLink } from '../../toneLink';
+import { blockNamSize } from './blockNamSize';
 import { key } from './mixedRigViewModel';
 import type { RigViewProps } from './useMixedRigSession';
 
@@ -104,11 +105,11 @@ function ModelSize({
 }: Pick<Props, 'rig' | 'vm' | 'busy' | 'label'>) {
   const { state, selected, eqBlock } = vm;
   const control = state.control;
-  const size = control?.authoring
-    ?.find((row) => row.node === selected?.id)
-    ?.status.settings?.find(
-      (setting) => setting.target === `block:${eqBlock?.block_id}:slimSize`,
-    );
+  const size = blockNamSize(
+    control?.authoring?.find((row) => row.node === selected?.id)?.status
+      .settings,
+    eqBlock?.block_id,
+  );
   if (!size || !control || !selected || !eqBlock) return null;
   return (
     <div className="grid min-w-0 gap-1 text-xs">

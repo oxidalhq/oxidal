@@ -239,6 +239,7 @@ export function NativeChainWorkspace({
             {!phone && (
               <DeviceEdgeLanes
                 className="focus-edges"
+                figureBackdrop
                 figuresFrom={FIGURES_FROM}
                 midi={midi}
                 midiPort={midiPort}

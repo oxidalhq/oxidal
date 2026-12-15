@@ -230,6 +230,14 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
       if (wasTree) await button('Map').click();
       await button('Fit rig').click();
       const junction = button('Split junction');
+      for (const name of [
+        'Split junction',
+        'Merge junction',
+        'Input levels',
+        'Output levels',
+      ]) {
+        await expect(button(name)).toHaveCSS('border-top-width', '1px');
+      }
       const wires = () =>
         focus
           .locator('path[data-edge-from]')
@@ -369,6 +377,9 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
     expect(writes).toEqual([]);
     await button('Tidy').click();
     await echoA.click();
+    if ((page.viewportSize()?.width ?? 0) >= 768) {
+      await expect(echoA.locator('[data-reorder]')).toBeVisible();
+    }
     await button('Pin Echo A').click();
     await button('Tools').click();
     const tools = page.getByRole('dialog', { name: 'Tools', exact: true });
@@ -430,6 +441,10 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
       scale: 'css',
     });
 
+    const unsavedPreset = page.getByRole('status', {
+      name: 'Unsaved preset changes',
+    });
+    await expect(unsavedPreset).toHaveCount(0);
     await expect(a).toBeEnabled();
     await a.press('ArrowRight');
     await expect
@@ -441,6 +456,7 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
         },
       ]);
     await expect(a).toHaveAttribute('aria-valuenow', '376');
+    await expect(unsavedPreset).toBeVisible();
     if (grouped) await button('Show pinned Echo B').click();
     await expect(b).toHaveAttribute('aria-valuenow', '625');
     await expect(b).toBeEnabled();

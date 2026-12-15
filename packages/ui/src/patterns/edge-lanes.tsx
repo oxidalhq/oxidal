@@ -69,10 +69,12 @@ function Figure({
   faint,
   order,
   align,
+  figureBackdrop = false,
 }: Omit<EdgeFigure, 'onOpen' | 'title'> & {
   faint: Faint;
   order: number;
   align: 'left' | 'right';
+  figureBackdrop?: boolean;
 }) {
   const glow = useGlowOnce<SVGSVGElement>(!!attention);
   const x = align === 'left' ? 0 : 96;
@@ -87,22 +89,29 @@ function Figure({
       width="96"
       height="40"
       aria-hidden="true"
+      data-figure-backdrop={figureBackdrop || undefined}
       data-attention={attention || undefined}
       data-active={active || undefined}
       style={{
         // Fading out to faint is slow and drifts a little; waking up is quick.
         transitionDuration: duration(dim ? 700 : 200),
         transitionDelay: `calc(${order * 35}ms * var(--c2-speed, 1))`,
+        fillOpacity:
+          figureBackdrop && dim ? (faint === 'busy' ? 0.28 : 0.52) : undefined,
       }}
       className={cn(
-        'overflow-visible transition-[opacity,translate] ease-out',
+        'overflow-visible transition-[opacity,fill-opacity,translate] ease-out',
+        figureBackdrop &&
+          '[&>text]:[stroke:var(--background)] [&>text]:[stroke-width:7px] [&>text]:[paint-order:stroke_fill] [&>text]:[stroke-linejoin:round]',
         attention
           ? 'text-brand opacity-100'
           : active
             ? 'text-foreground opacity-100'
             : 'text-foreground',
-        dim && faint === 'idle' && 'translate-y-px opacity-35',
-        dim && faint === 'busy' && 'translate-y-0.5 opacity-15',
+        dim && faint === 'idle' && 'translate-y-px',
+        dim && !figureBackdrop && faint === 'idle' && 'opacity-35',
+        dim && faint === 'busy' && 'translate-y-0.5',
+        dim && !figureBackdrop && faint === 'busy' && 'opacity-15',
         STILL,
       )}
     >
@@ -168,6 +177,7 @@ export function EdgeLane({
   stopped = false,
   faint = 'idle',
   showFigures = true,
+  figureBackdrop = false,
   className,
 }: EdgeSide & {
   side: 'left' | 'right';
@@ -176,6 +186,7 @@ export function EdgeLane({
   /** How the figures sit: faint while playing, fainter while something moves, or full. */
   faint?: Faint;
   showFigures?: boolean;
+  figureBackdrop?: boolean;
   className?: string;
 }) {
   const live = useSignal(level);
@@ -254,6 +265,7 @@ export function EdgeLane({
                   faint={faint}
                   order={i}
                   align={side}
+                  figureBackdrop={figureBackdrop}
                 />
               );
               const words = `${f.label} ${f.value}${f.attention ? ', needs attention' : ''}`;
@@ -312,6 +324,7 @@ export function EdgeLanes({
   playing = false,
   moving = false,
   figuresFrom = 1200,
+  figureBackdrop = false,
   className,
 }: {
   /** The IN lane: what comes in. */
@@ -325,6 +338,8 @@ export function EdgeLanes({
   moving?: boolean;
   /** The lanes' width from which the figures show beside the meters, in CSS pixels. */
   figuresFrom?: number;
+  /** Keeps readings legible when a Focus card passes behind them. */
+  figureBackdrop?: boolean;
   className?: string;
 }) {
   const [ref, width] = useWidth();
@@ -343,6 +358,7 @@ export function EdgeLanes({
         stopped={stopped}
         faint={faint}
         showFigures={showFigures}
+        figureBackdrop={figureBackdrop}
       />
       <EdgeLane
         side="right"
@@ -350,6 +366,7 @@ export function EdgeLanes({
         stopped={stopped}
         faint={faint}
         showFigures={showFigures}
+        figureBackdrop={figureBackdrop}
       />
     </div>
   );

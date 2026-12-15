@@ -149,7 +149,7 @@ export function RigHeader({
         identity={
           <RigPresetSelector
             heading
-            allowEmptyPreset={focus}
+            focus={focus}
             requestEmptyPreset={requestEmptyPreset}
             phase={rig.awaitingControl ? 'starting' : state.phase}
             current={{

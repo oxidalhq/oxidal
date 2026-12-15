@@ -13,7 +13,13 @@ import { ChainCanvas } from '../widgets/chain-canvas';
 import { UnsavedBlock } from '../widgets/unsaved-block';
 import { GearIdentity } from './gear-identity';
 import { moveTarget } from './path-edit';
-import { type Block, blockSummary, nameOf, type Rig } from './rig-model';
+import {
+  type Block,
+  blockSummary,
+  nameOf,
+  type Rig,
+  sizeLabel,
+} from './rig-model';
 import type { Route } from './session-model';
 
 export type { Offsets } from '../lib/focus-graph';
@@ -179,6 +185,7 @@ export function BlockFace({
           src={tone.image}
           fallback={<b.slot.icon />}
           enabled={b.enabled}
+          namSize={b.namSize === undefined ? undefined : sizeLabel(b.namSize)}
           format={[tone.gear, tone.format ?? b.slot.type]
             .filter(Boolean)
             .join(' · ')}

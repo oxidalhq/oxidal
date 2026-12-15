@@ -56,6 +56,7 @@ export function RigMonitors({
     <div className="rf-monitor-lanes">
       <EdgeLanes
         playing
+        figureBackdrop
         figuresFrom={0}
         input={{
           level: input,

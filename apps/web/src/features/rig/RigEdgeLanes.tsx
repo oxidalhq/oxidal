@@ -101,6 +101,7 @@ export function DeviceEdgeLanes({
   midiPort,
   boost,
   figuresFrom,
+  figureBackdrop,
   className,
 }: {
   /** The sounding engine's MIDI status, when it listens to a controller. */
@@ -110,6 +111,7 @@ export function DeviceEdgeLanes({
   /** The boost beside the OUT level, for the sounding preset. */
   boost?: ReactNode;
   figuresFrom?: number;
+  figureBackdrop?: boolean;
   className?: string;
 }) {
   const resource = useResource();
@@ -203,6 +205,7 @@ export function DeviceEdgeLanes({
     <EdgeLanes
       className={className}
       figuresFrom={figuresFrom}
+      figureBackdrop={figureBackdrop}
       stopped={!running}
       playing={running}
       moving={moving}
@@ -238,14 +241,20 @@ export function RigEdgeLanes({
   rig,
   vm,
   figuresFrom,
+  figureBackdrop,
   className,
-}: RigViewProps & { figuresFrom?: number; className?: string }) {
+}: RigViewProps & {
+  figuresFrom?: number;
+  figureBackdrop?: boolean;
+  className?: string;
+}) {
   const { matching } = rig;
   const scene = vm.soundingScene;
   return (
     <DeviceEdgeLanes
       className={className}
       figuresFrom={figuresFrom}
+      figureBackdrop={figureBackdrop}
       midi={vm.state.control?.midi}
       midiPort={vm.state.configured?.midi?.input || undefined}
       boost={

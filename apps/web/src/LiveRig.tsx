@@ -19,6 +19,7 @@ import { Slider } from '@oxidal/design-system/components/slider';
 import { Switch } from '@oxidal/design-system/components/switch';
 import { Caption, Title } from '@oxidal/design-system/components/text';
 import { glyphFor } from '@oxidal/design-system/lib/block-glyphs';
+import { namSizeLabel } from '@oxidal/design-system/lib/nam-size';
 import { shortValue } from '@oxidal/design-system/lib/preview';
 import { useAllControls } from '@oxidal/design-system/lib/use-all-controls';
 import { useMedia, useVerticalRig } from '@oxidal/design-system/lib/use-media';
@@ -66,6 +67,7 @@ import { ArtworkDeck } from './AssetArtwork';
 import { BoostControl } from './BoostControl';
 import { EditQueue } from './editQueue';
 import { SaveSoundVersion } from './features/library/SaveSoundVersion';
+import { blockNamSize } from './features/rig/blockNamSize';
 import { NativeChainWorkspace } from './features/rig/NativeChainWorkspace';
 import { StageControls } from './features/stage/StageControls';
 import { GearIcon } from './GearIcon';
@@ -1074,6 +1076,10 @@ export function LiveRig({
                   ].find((b) => !b.insert && b.id === id)?.tone_id
                 : null;
             const kind = blockKind(gear);
+            const size = focus
+              ? blockNamSize(state.authoring?.settings, id)
+              : undefined;
+            const namSize = size && namSizeLabel(size.value, size.display);
             const showArtwork =
               !focus &&
               chainView === 'artwork' &&
@@ -1092,27 +1098,29 @@ export function LiveRig({
                     }
                     label={blockName(c.label)}
                     format={gear ? gearLabel(gear) : 'Model'}
+                    namSize={namSize}
                     enabled={c.value === 1}
                     fallback={<GearIcon gear={gear} />}
                   />
                 ) : undefined,
               kind,
               caption: `${model ? 'NAM / IR' : 'TONE3000'} · ${gear ? gearLabel(gear) : 'Model'}`,
-              preview:
-                ['inputGain', 'outputGain']
-                  .map(
-                    (gain) =>
-                      state.controls.find(
-                        (item) => item.target === `block:${id}:${gain}`,
-                      )?.display,
-                  )
-                  .map((value) =>
-                    value?.endsWith(' dB')
-                      ? shortValue({ value: parseFloat(value), unit: 'dB' })
-                      : value,
-                  )
-                  .filter(Boolean)
-                  .join(' · ') || undefined,
+              preview: namSize
+                ? 'NAM · ' + namSize
+                : ['inputGain', 'outputGain']
+                    .map(
+                      (gain) =>
+                        state.controls.find(
+                          (item) => item.target === `block:${id}:${gain}`,
+                        )?.display,
+                    )
+                    .map((value) =>
+                      value?.endsWith(' dB')
+                        ? shortValue({ value: parseFloat(value), unit: 'dB' })
+                        : value,
+                    )
+                    .filter(Boolean)
+                    .join(' · ') || undefined,
               on: c.value === 1,
               face: !showArtwork ? (
                 <GearIcon gear={gear} />
@@ -1743,7 +1751,7 @@ export function LiveRig({
         identity={
           <RigPresetSelector
             heading
-            allowEmptyPreset={focus}
+            focus={focus}
             requestEmptyPreset={requestEmptyPreset}
             phase={state.phase}
             current={{

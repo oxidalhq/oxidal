@@ -7,9 +7,19 @@ import {
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import type { MidiMap, Preset, RigAudioAction, RigControl } from '../src/api';
+import type {
+  Lv2Plugin,
+  MidiMap,
+  Preset,
+  RigAudioAction,
+  RigControl,
+  RigDocument,
+} from '../src/api';
 import type { RigPublish } from '../src/generated/contract';
-import { sceneRig } from '../src/rigDraft';
+import { routeSpot } from '../src/rigChain';
+import { lv2Effect, sceneRig } from '../src/rigDraft';
+import { buildRoute, sceneMixRoute } from '../src/rigRoute';
+import { readScenes, writeScenes } from '../src/sceneFormat';
 import {
   chooseBoard,
   minePresetAction,
@@ -409,10 +419,10 @@ async function mockRig(
     const document = await (
       await request.get(`/api/v1/presets/rigs/${rev}`)
     ).json();
-    const scenes =
-      document.manifest.extensions['urn:oxidal:scenes:3'] ??
-      document.manifest.extensions['urn:oxidal:scenes:2'] ??
-      document.manifest.extensions['urn:oxidal:scenes:1'];
+    const scenes = readScenes<
+      Parameters<typeof branchStates>[0] & { initial_scene?: string }
+    >(document.manifest)!;
+    const scene = scenes.initial_scene ?? scenes.scenes[0]!.id;
     return {
       ...baseline,
       phase: 'running',
@@ -436,8 +446,8 @@ async function mockRig(
         latency_frames: 0,
         controls,
         scenes,
-        scene: scenes.scenes[0].id,
-        branches: branchStates(scenes, scenes.scenes[0].id),
+        scene,
+        branches: branchStates(scenes, scene),
         stomp_scene: null as string | null,
         stomp_groups: undefined as
           { id: string; enabled: boolean; partial: boolean }[] | undefined,
@@ -2392,5 +2402,168 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
       revision,
       ...(await current(request, [spacingPreset])),
     ]);
+  }
+});
+
+test('Focus moves a scene-mix block by its grip and reports the unsaved routing edit', async ({
+  page,
+  request,
+}) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 768, 'Desktop pointer');
+  test.setTimeout(90000);
+  const name = 'Scene-mix drag check';
+  const factoryPlugins = JSON.parse(
+    readFileSync(
+      new URL('../src/fixtures/factory-lv2.json', import.meta.url),
+      'utf8',
+    ),
+  ) as Lv2Plugin[];
+  const effect = (kind: 'echo' | 'bloom', name: string) => {
+    const plugin = factoryPlugins.find(
+      (p) => p.uri === `urn:oxidal:plugin:${kind}#stereo`,
+    )!;
+    return { ...lv2Effect(plugin), name };
+  };
+  const bloom = effect('bloom', 'Branch Bloom');
+  const delay = effect('echo', 'Branch Delay');
+  const created = buildRoute(
+    randomUUID(),
+    name,
+    [
+      {
+        kind: 'split',
+        split: 'split',
+        merge: 'merge',
+        gains: [1, 1],
+        branches: [[effect('echo', 'Other Delay')], [bloom, delay]],
+      },
+    ],
+    'profile',
+  );
+  const preset = JSON.parse(created.manifest_json) as RigDocument['manifest'];
+  const graph = preset.oxidal!.graph;
+  const output = graph.nodes.find(({ kind }) => kind === 'output')!;
+  const returns = graph.edges.filter(({ to }) => to.node === output.id);
+  graph.edges = graph.edges.filter(({ to }) => to.node !== output.id);
+  for (const edge of returns) {
+    const id = 'scene-level-' + edge.to.port;
+    graph.nodes.push({
+      id,
+      kind: 'gain',
+      audioInputs: 1,
+      audioOutputs: 1,
+      inputGains: [1],
+    });
+    graph.edges.push(
+      { from: edge.from, to: { node: id, port: 0 } },
+      { from: { node: id, port: 0 }, to: edge.to },
+    );
+  }
+  preset.requiredExtensions.push('urn:oxidal:gain:1');
+  preset.extensions['urn:oxidal:gain:1'] = {};
+  const scenes = [
+    {
+      id: 'verse',
+      name: 'Verse',
+      gains: [
+        { node: 'scene-level-0', port: 0, value: 1 },
+        { node: 'scene-level-1', port: 0, value: 1 },
+      ],
+    },
+  ];
+  writeScenes(preset, { fade_ms: 15, scenes });
+  const revision = await publish(request, preset);
+  const playing = await mockRig(page, request, revision);
+  const working = new Set<string>();
+  await page.route('**/api/v1/plugins/lv2?*', (route) =>
+    route.fulfill({ json: { sample_rate: 48000, plugins: [bloom.plugin] } }),
+  );
+  try {
+    await page.addInitScript(() =>
+      localStorage.setItem('oxidal.rig.layout', JSON.stringify('focus')),
+    );
+    await page.goto('/#rig');
+    const focus = page.getByRole('region', { name: 'Focus rig', exact: true });
+    const unsaved = page.getByRole('status', {
+      name: 'Unsaved preset changes',
+    });
+    const card = focus
+      .locator('[data-block] > button')
+      .filter({ hasText: 'Branch Bloom' });
+    await expect(card).toBeVisible();
+    await expect(unsaved).toHaveCount(0);
+    await focus.getByRole('button', { name: 'Fit rig', exact: true }).click();
+    const bounds = (await card.boundingBox())!;
+    await page.mouse.move(
+      bounds.x + bounds.width / 2,
+      bounds.y + bounds.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      bounds.x + bounds.width / 2,
+      bounds.y + bounds.height / 2 + 32,
+      { steps: 12 },
+    );
+    await page.mouse.up();
+    await expect
+      .poll(async () => Math.round((await card.boundingBox())!.y - bounds.y))
+      .toBe(32);
+    expect(playing()).toBe(revision);
+    await expect(unsaved).toHaveCount(0);
+
+    await card.click();
+    const grip = card.locator('[data-reorder]');
+    await expect(grip).toHaveCSS('opacity', '1');
+    const target = focus.getByRole('button', {
+      name: 'Add or split on path 2 at position 3',
+    });
+    const from = (await grip.boundingBox())!;
+    const to = (await target.boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, {
+      steps: 12,
+    });
+    await page.mouse.up();
+
+    await expect.poll(playing).not.toBe(revision);
+    working.add(playing());
+    await expect(unsaved).toBeVisible();
+    const edited = (await (
+      await request.get('/api/v1/presets/rigs/' + playing())
+    ).json()) as RigDocument;
+    expect(routeSpot(sceneMixRoute(edited.manifest), bloom.id)?.index).toBe(1);
+    expect(readScenes(edited.manifest)).toMatchObject({
+      scenes,
+      initial_scene: 'verse',
+    });
+    await focus
+      .getByRole('button', { name: 'Fold controls', exact: true })
+      .click();
+    await expect(unsaved).toBeVisible();
+
+    await playing.recall(revision);
+    await page.reload();
+    await expect(card).toBeVisible();
+    await expect(unsaved).toHaveCount(0);
+    await target.click();
+    const add = page.getByRole('dialog', { name: 'Add a block', exact: true });
+    await add.getByRole('button', { name: /^Effect / }).click();
+    const effects = page.getByRole('dialog', {
+      name: 'Add an effect',
+      exact: true,
+    });
+    await effects
+      .getByRole('button', { name: 'Add ' + bloom.plugin.name, exact: true })
+      .click();
+    await expect.poll(playing).not.toBe(revision);
+    working.add(playing());
+    await expect(unsaved).toBeVisible();
+    const added = (await (
+      await request.get('/api/v1/presets/rigs/' + playing())
+    ).json()) as RigDocument;
+    expect(added.manifest.oxidal!.lv2).toHaveLength(4);
+  } finally {
+    await remove(request, [...new Set([playing(), ...working, revision])]);
   }
 });

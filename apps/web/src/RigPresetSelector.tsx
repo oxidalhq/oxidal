@@ -45,6 +45,7 @@ import {
   NewEmptyPresetButton,
   PresetNameButton,
   PresetSteps,
+  PresetUnsaved,
 } from '@oxidal/design-system/widgets/preset-steps';
 
 import { AdjustmentDialog } from './AdjustmentDialog';
@@ -109,7 +110,7 @@ export function RigPresetSelector({
   heading = false,
   pads = false,
   all = false,
-  allowEmptyPreset = false,
+  focus = false,
   requestEmptyPreset,
 }: {
   phase?: AudioPhase;
@@ -126,7 +127,7 @@ export function RigPresetSelector({
     refresh?: unknown;
   };
   disabled: boolean;
-  allowEmptyPreset?: boolean;
+  focus?: boolean;
   requestEmptyPreset?: Ref<() => void>;
   onSelect: (choice: Choice, discardEdits?: boolean) => void;
 }) {
@@ -742,7 +743,7 @@ export function RigPresetSelector({
               onChange={setQuery}
               inputRef={searchInput}
             />
-            {allowEmptyPreset && (
+            {focus && (
               <NewEmptyPresetButton
                 disabled={disabled || !!saving}
                 loading={creatingEmpty}
@@ -1002,7 +1003,8 @@ export function RigPresetSelector({
           onStep={(direction) => choose(direction < 0 ? previous : next)}
         />
         {nameButton}
-        {playing.modified && <span className="sr-only">Edited</span>}
+        {playing.modified &&
+          (focus ? <PresetUnsaved /> : <span className="sr-only">Edited</span>)}
         <PresetSteps
           size="xs"
           only="next"

@@ -1,5 +1,6 @@
 import { Segment, SegmentedControl } from '../components/ui/segmented';
 import { cn } from '../lib/cn';
+import { namSizeLabel } from '../lib/nam-size';
 
 export function NamSize({
   name,
@@ -32,9 +33,7 @@ export function NamSize({
       >
         <span>
           NAM size
-          {size !== 0 && size !== 1
-            ? ' · ' + (display || Number((100 * size).toFixed(1)) + '%')
-            : ''}
+          {size !== 0 && size !== 1 ? ' · ' + namSizeLabel(size, display) : ''}
         </span>
         <SegmentedControl
           size="sm"

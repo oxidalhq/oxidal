@@ -68,6 +68,15 @@ export async function checkFocusRig(browser, origin) {
   await fly.waitFor();
   await page.evaluate(() => document.fonts.ready);
   await settle();
+  await expect(
+    card('nam-A').locator('[data-slot="capture-nam-size"]'),
+  ).toHaveText('NAM · Full');
+  await expect(
+    card('nam-B').locator('[data-slot="capture-nam-size"]'),
+  ).toHaveCount(0);
+  const midi = page.getByRole('button', { name: 'MIDI STD 10', exact: true });
+  const midiText = midi.locator('[data-figure-backdrop] text').last();
+  await expect(midiText).toHaveCSS('paint-order', 'stroke');
   const fit = page.getByRole('button', { name: /Fit rig/ });
   // Use the overview for the drags between distant branches.
   await fit.click();
@@ -82,6 +91,16 @@ export async function checkFocusRig(browser, origin) {
           path.getAttribute('d'),
         ]),
       );
+  for (const name of [
+    'Input levels',
+    'Output levels',
+    'Split junction',
+    'Merge junction',
+  ]) {
+    await expect(
+      graph.getByRole('button', { name, exact: true }).first(),
+    ).toHaveCSS('border-top-width', '1px');
+  }
   for (const name of ['Split junction', 'Merge junction']) {
     const junction = graph.getByRole('button', { name, exact: true }).first();
     const start = await point(junction);
@@ -152,6 +171,8 @@ export async function checkFocusRig(browser, origin) {
     'blank drop must move the block',
   );
   await gap('Compressor', 'LittleFly').waitFor();
+  const unsaved = page.getByRole('status', { name: 'Unsaved preset changes' });
+  await expect(unsaved).toHaveCount(0);
   const insertion = await point(gap('Open 2×12 A', 'Echo A'));
   const noRoute = async () => {
     assert.equal(await graph.locator('[data-drop-preview]').count(), 0);
@@ -185,7 +206,9 @@ export async function checkFocusRig(browser, origin) {
   await drag(grip(fly), await point(gap('Open 2×12 A', 'Echo A')));
   await gap('Open 2×12 A', 'LittleFly').waitFor();
   await gap('LittleFly', 'Echo A').waitFor();
+  await expect(unsaved).toBeVisible();
   await undo();
+  await expect(unsaved).toHaveCount(0);
   await gap('Compressor', 'LittleFly').waitFor();
   await settle();
   await drag(

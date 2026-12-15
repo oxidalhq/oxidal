@@ -2,6 +2,7 @@ import { Button } from '@oxidal/design-system/components/button';
 import { ActionRow } from '@oxidal/design-system/components/form-layout';
 import { Caption } from '@oxidal/design-system/components/text';
 import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
+import { namSizeLabel } from '@oxidal/design-system/lib/nam-size';
 import { sceneColour } from '@oxidal/design-system/lib/scene-colours';
 import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
 import { ToneBlock } from '@oxidal/design-system/widgets/capture-cover';
@@ -17,6 +18,7 @@ import {
 import { useEpaper } from '../../components/RouteTree.display';
 import { type IdStep, routeSpot } from '../../rigChain';
 import { canRemoveSceneMixBlock, pathMix, type RouteAt } from '../../rigRoute';
+import { blockNamSize } from './blockNamSize';
 import { useChainView } from './chainView';
 import { focusFrame } from './focusFrame';
 import { focusSlotAtEnd } from './focusSlotAtEnd';
@@ -321,7 +323,15 @@ export function RigChainSurface({
                 focus && !c.unit && c.display ? c.display : shortValue(c),
               )
               .join(' · ');
+            const settings =
+              focus && n.kind === 'tone3000'
+                ? vm.state.control?.authoring?.find((row) => row.node === n.id)
+                    ?.status.settings
+                : undefined;
             return tiles.map((b) => {
+              const size =
+                settings && blockNamSize(settings, laneTarget(b.id)?.block);
+              const namSize = size && namSizeLabel(size.value, size.display);
               const tone = card ? focus?.toneFor(b.id) : undefined;
               return {
                 ...b,
@@ -335,6 +345,7 @@ export function RigChainSurface({
                       src={toneImage(tone)}
                       label={b.label}
                       format={b.caption ?? KIND_LABEL[b.kind]}
+                      namSize={namSize}
                       enabled={b.on}
                       fallback={b.face}
                     />
@@ -342,7 +353,8 @@ export function RigChainSurface({
                 ...(card
                   ? {
                       caption: b.caption ?? fx?.category ?? KIND_LABEL[b.kind],
-                      preview: values || undefined,
+                      preview:
+                        values || (namSize ? 'NAM · ' + namSize : undefined),
                     }
                   : {}),
                 tint:

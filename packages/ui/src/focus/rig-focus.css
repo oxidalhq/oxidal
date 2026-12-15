@@ -108,7 +108,9 @@
   background: var(--foreground);
   color: var(--background);
 }
-.rf-path [data-slot='chain-node']:not([data-block]) button {
+.rf-path
+  [data-slot='chain-node']:not([data-block])
+  button:not([data-endpoint], [data-junction]) {
   border: none;
   background: transparent;
 }
@@ -682,7 +684,7 @@
 .rf-path [data-slot='chain-node']:not([data-block]) {
   pointer-events: none;
 }
-.rf-path [data-junction] {
+.rf-path [data-junction]:not(:disabled) {
   pointer-events: auto;
 }
 .rf-graph :is([data-block] > button, [data-slot='chain-block']):focus-visible {

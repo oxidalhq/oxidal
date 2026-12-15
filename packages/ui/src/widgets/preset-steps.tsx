@@ -13,6 +13,22 @@ export function NewEmptyPresetButton(
   );
 }
 
+export function PresetUnsaved() {
+  return (
+    <span
+      role="status"
+      aria-label="Unsaved preset changes"
+      title="Unsaved preset changes"
+      className="inline-flex shrink-0 items-center gap-1 px-1 text-xs font-medium text-brand"
+    >
+      <span aria-hidden="true" className="size-2 rounded-full bg-brand" />
+      <span aria-hidden="true" className="hidden min-[900px]:inline">
+        Unsaved
+      </span>
+    </span>
+  );
+}
+
 export function MidiProgramToggle({
   shown,
   onChange,

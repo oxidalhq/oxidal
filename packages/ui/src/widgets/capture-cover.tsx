@@ -144,6 +144,7 @@ export function ToneBlock({
   label,
   format,
   by,
+  namSize,
   enabled,
   fallback,
 }: {
@@ -151,6 +152,7 @@ export function ToneBlock({
   label: string;
   format: string;
   by?: string;
+  namSize?: string;
   enabled: boolean;
   fallback: ReactNode;
 }) {
@@ -178,6 +180,14 @@ export function ToneBlock({
           <span className="truncate text-xs">
             {[!enabled && 'Bypass', format, by].filter(Boolean).join(' · ')}
           </span>
+          {namSize && (
+            <span
+              data-slot="capture-nam-size"
+              className="truncate font-mono text-xs"
+            >
+              NAM · {namSize}
+            </span>
+          )}
         </span>
       </span>
     </>

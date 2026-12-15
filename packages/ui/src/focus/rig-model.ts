@@ -9,6 +9,7 @@ import {
   Waves,
 } from '@phosphor-icons/react';
 
+import { namSizeLabel as sizeLabel } from '../lib/nam-size';
 import { BUNDLED_EFFECTS, OXIDAL_EFFECTS } from '../lib/oxidal-effects';
 import { CORES, PROCESSING } from '../patterns/device-dashboard.data';
 import type { BlockControl } from '../widgets/block-editor';
@@ -233,13 +234,7 @@ export const previewLevels = {
   dsp: PROCESSING.at(-1)!.v,
 };
 
-export function sizeLabel(size: number) {
-  return size === 0
-    ? 'Lite'
-    : size === 1
-      ? 'Full'
-      : Number((100 * size).toFixed(1)) + '%';
-}
+export { sizeLabel };
 
 export function blockSummary(block: Block) {
   const tone = block.gear.tone;

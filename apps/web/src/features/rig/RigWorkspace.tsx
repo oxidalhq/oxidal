@@ -151,6 +151,7 @@ export function RigWorkspace({
       {!phone && (
         <RigEdgeLanes
           className={active ? 'focus-edges' : undefined}
+          figureBackdrop={active}
           rig={rig}
           vm={vm}
           figuresFrom={FIGURES_FROM}

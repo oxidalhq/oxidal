@@ -40,6 +40,7 @@ import { BlockFullEditor } from '../widgets/block-editor';
 import { SourceCard } from '../widgets/block-source';
 import { FocusHint, FocusZoom } from '../widgets/focus-zoom';
 import { PanZoom } from '../widgets/pan-zoom';
+import { PresetUnsaved } from '../widgets/preset-steps';
 import { RouteView } from '../widgets/route-view';
 import { TunerFace } from '../widgets/tuner-face';
 import { CaptureChoice } from './capture-choice';
@@ -539,10 +540,10 @@ function Workspace({
                   onClick={() => launch('Presets')}
                 >
                   {preset.name}
-                  {s.edited && <span aria-label="Edited"> ●</span>}
                   <CaretDown size={16} />
                 </button>
               </h1>
+              {s.edited && <PresetUnsaved />}
               <Button
                 variant="ghost"
                 size="icon"
