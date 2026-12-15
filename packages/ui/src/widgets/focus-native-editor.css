@@ -1,0 +1,39 @@
+/* A desktop rig can have a phone-width inspector. Keep the graph usable
+   even when the panel changes sides without a viewport resize. */
+.focus-native-editor {
+  min-width: 0;
+  container: native-editor / inline-size;
+}
+
+.focus-native-editor [data-slot='block-editor-panel'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.focus-native-editor [data-slot='block-panel-identity'],
+.focus-native-editor [data-slot='block-panel-identity'] > div {
+  min-width: 0;
+}
+
+.focus-native-editor [data-slot='block-panel-controls'] {
+  grid-area: 2 / 1;
+}
+
+.focus-native-editor [data-slot='block-panel-all'] {
+  grid-column: 1 / -1;
+}
+
+@container native-editor (min-width: 44rem) {
+  [data-slot='block-editor-panel']:has(> [data-slot='block-panel-visual']) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  [data-slot='block-panel-visual'] {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+}
+
+@container native-editor (max-width: 32rem) {
+  [aria-label='Performance knobs'] strong {
+    font-size: clamp(0.75rem, 3.5cqi, 1rem);
+  }
+}

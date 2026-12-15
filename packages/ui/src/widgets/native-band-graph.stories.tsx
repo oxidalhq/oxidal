@@ -4,6 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 
 import { BlockOutputLevels, IrStereo } from './ir-facts';
 import { NativeBandGraph } from './native-band-graph';
+import { SelectedBlockPanel } from './selected-block-panel';
 
 const meta: Meta = {
   id: 'widgets-native-block-eq-and-ir',
@@ -46,5 +47,64 @@ export const Cabinet: StoryObj = {
     await userEvent.click(stereo);
     await expect(stereo).not.toBeChecked();
     await expect(canvas.getByText('R -15.0 dBFS')).toBeVisible();
+  },
+};
+
+export const FocusDock: StoryObj = {
+  render: () => (
+    <div className="grid min-w-0 gap-4">
+      {[440, 900].map((width) => (
+        <div
+          key={width}
+          className="focus-native-editor max-w-full"
+          style={{ width }}
+        >
+          <SelectedBlockPanel
+            title={width === 440 ? 'Studio 2×12' : 'Studio 4×12'}
+            caption="Full rig (amp + cab)"
+            position="Main line · 2 of 2"
+            on
+            onMinimise={() => {}}
+            onAllControls={() => {}}
+            controlCount={4}
+            renderSwitch={(id) => (
+              <input id={id} type="checkbox" defaultChecked />
+            )}
+            visualEditor={<Editor />}
+            controls={['Input gain', 'Output gain', 'Mix'].map((label) => (
+              <span key={label}>{label}</span>
+            ))}
+          />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    for (const panel of canvasElement.querySelectorAll<HTMLElement>(
+      '.focus-native-editor',
+    )) {
+      await expect(panel.scrollWidth).toBeLessThanOrEqual(
+        panel.clientWidth + 1,
+      );
+      const graph = panel.querySelector<HTMLElement>(
+        '[data-slot="native-eq-graph"]',
+      )!;
+      await expect(graph.clientWidth).toBeGreaterThanOrEqual(
+        Math.min(320, panel.clientWidth - 50),
+      );
+      const labels = [...graph.querySelectorAll('button > span')].map((el) =>
+        el.getBoundingClientRect(),
+      );
+      await expect(labels).toHaveLength(6);
+      for (let i = 1; i < labels.length; i++) {
+        await expect(labels[i]!.left).toBeGreaterThanOrEqual(
+          labels[i - 1]!.right,
+        );
+      }
+      const band = within(panel).getByRole('button', { name: /^EQ band 2,/ });
+      band.focus();
+      await userEvent.keyboard('{ArrowUp}');
+      await expect(band).toHaveAccessibleName(/0\.5 dB/);
+    }
   },
 };

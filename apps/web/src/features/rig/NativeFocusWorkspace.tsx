@@ -152,7 +152,7 @@ export function NativeFocusWorkspace({
         onFold={fold}
         onLocate={selected ? canvas.centre : undefined}
       >
-        {children}
+        <div className="focus-native-editor">{children}</div>
         {discard && (
           <Button variant="outline" disabled={disabled} onClick={discard}>
             Discard all changes…

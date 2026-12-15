@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './theme.css';
+@import '../widgets/focus-native-editor.css';
 
 /* Scan this package wherever it is used from. */
 @source '../';
