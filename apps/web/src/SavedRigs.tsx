@@ -146,6 +146,7 @@ function readFavourites(): string[] {
 }
 
 export function SavedRigs({
+  docked = false,
   connected,
   onOpenRig,
   refresh = 0,
@@ -164,6 +165,7 @@ export function SavedRigs({
   empty,
   onManage,
 }: {
+  docked?: boolean;
   refresh?: number;
   query?: string;
   onQuery?: (value: string) => void;
@@ -682,6 +684,7 @@ export function SavedRigs({
       />
       {notice && <Caption role="status">{notice}</Caption>}
       <LibraryList
+        className={docked ? 'gap-4' : undefined}
         items={rows.map((item) => {
           const id = `${item.kind}:${item.id}`;
           return {
@@ -787,7 +790,12 @@ export function SavedRigs({
         }}
       />
       {next && (
-        <Button variant="outline" disabled={busy} onClick={() => void more()}>
+        <Button
+          className={docked ? 'mt-4' : undefined}
+          variant="outline"
+          disabled={busy}
+          onClick={() => void more()}
+        >
           Load more
         </Button>
       )}

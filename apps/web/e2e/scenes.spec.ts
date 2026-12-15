@@ -2046,6 +2046,7 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
   test.setTimeout(150000);
   page.setDefaultTimeout(15000);
   const name = 'Evening show';
+  const spacingPreset = 'Dock spacing ' + randomUUID();
   const scenes = [
     'Opening',
     'Verse',
@@ -2265,6 +2266,35 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
       await toggleTool('Library');
       await placeTool('Library', /^Float/);
       const floating = page.getByRole('region', { name: 'Library, floating' });
+      const create = floating.getByRole('button', {
+        name: 'New preset',
+        exact: true,
+      });
+      await create.click();
+      const newPreset = page.getByRole('dialog', {
+        name: 'New preset',
+        exact: true,
+      });
+      await newPreset.getByLabel('Name').fill(spacingPreset);
+      await newPreset
+        .getByRole('button', { name: 'Create preset', exact: true })
+        .click();
+      const notice = floating
+        .getByRole('status')
+        .filter({ hasText: 'Created ' + spacingPreset });
+      const play = notice.getByRole('button', { name: 'Play to edit…' });
+      await expect(play).toBeVisible();
+      const searchBox = floating.getByRole('searchbox', {
+        name: 'Search presets',
+      });
+      const bounds = (await notice.boundingBox())!;
+      expect(
+        (await searchBox.boundingBox())!.y - bounds.y - bounds.height,
+      ).toBeGreaterThanOrEqual(12);
+      const beforeHover = await play.boundingBox();
+      await play.hover();
+      expect(await play.boundingBox()).toEqual(beforeHover);
+      await notice.getByRole('button', { name: 'Keep in Library' }).click();
       const resize = floating.getByRole('button', { name: 'Resize Library' });
       const original = (await floating.boundingBox())!.width;
       await resize.focus();
@@ -2358,6 +2388,9 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
       { kind: 'scene', command: { scene: 'cue-2', expected_revision: 2 } },
     ]);
   } finally {
-    await remove(request, [revision]);
+    await remove(request, [
+      revision,
+      ...(await current(request, [spacingPreset])),
+    ]);
   }
 });

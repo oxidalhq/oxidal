@@ -4,10 +4,12 @@ import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { Button } from '../components/ui/button';
+import { ActionRow } from '../components/ui/form-layout';
 import { Caption } from '../components/ui/text';
 import { closeTool, layoutOf, placeOf, showTool } from '../lib/dock-layout';
 import { type DockTool, DockZones } from '../patterns/dock-zones';
 import { FocusNavigation } from '../patterns/focus-navigation';
+import { LibraryList } from '../patterns/library-list';
 
 const meta: Meta = {
   id: 'focus-experience-dock',
@@ -158,5 +160,65 @@ export const WordmarkSpacing: StoryObj = {
     await expect(wordmark.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       8,
     );
+  },
+};
+
+function DockedMineExample() {
+  const [query, setQuery] = useState('');
+  return (
+    <section
+      aria-label="Library"
+      className="grid w-full max-w-[27rem] gap-4 rounded-xl border bg-card p-4"
+    >
+      <ActionRow>
+        <Button>Play to edit…</Button>
+        <Button variant="outline">Edit without playing</Button>
+        <Button variant="ghost">Keep in Library</Button>
+      </ActionRow>
+      <section aria-label="Saved rigs">
+        <LibraryList
+          className="gap-4"
+          items={[]}
+          layout="list"
+          noun={['preset', 'presets']}
+          empty={{ title: 'No presets yet' }}
+          query={query}
+          onQuery={setQuery}
+          onOpen={() => {}}
+          sortable
+          primary={<Button>New preset</Button>}
+        />
+        <Button className="mt-4" variant="outline">
+          Load more
+        </Button>
+      </section>
+    </section>
+  );
+}
+
+export const DockedMineSpacing: StoryObj = {
+  name: 'Docked Mine button spacing',
+  render: () => <DockedMineExample />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const list = canvas.getByRole('region', { name: 'Saved rigs' });
+    const create = canvas.getByRole('button', { name: 'New preset' });
+    const next = canvas.getByRole('button', { name: 'Load more' });
+    const gapBeforeList = () =>
+      list.getBoundingClientRect().top -
+      canvas
+        .getByRole('button', { name: 'Keep in Library' })
+        .getBoundingClientRect().bottom;
+    const gapAfterList = () =>
+      next.getBoundingClientRect().top -
+      canvas
+        .getByText('No presets yet')
+        .closest('[data-slot="empty-state"]')!
+        .getBoundingClientRect().bottom;
+    await expect(gapBeforeList()).toBeGreaterThanOrEqual(12);
+    await expect(gapAfterList()).toBeGreaterThanOrEqual(12);
+    const before = create.getBoundingClientRect().toJSON();
+    await userEvent.hover(create);
+    await expect(create.getBoundingClientRect().toJSON()).toEqual(before);
   },
 };

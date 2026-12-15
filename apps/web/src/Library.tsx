@@ -634,7 +634,7 @@ export function Library({
           onChanged={() => setRefresh((v) => v + 1)}
         />
         {section === 'mine' && (
-          <div>
+          <div className={docked ? 'grid min-w-0 gap-4' : undefined}>
             {created && (
               <CreatedPreset
                 key={created.revision}
@@ -690,6 +690,7 @@ export function Library({
               />
             )}
             <SavedRigs
+              docked={docked}
               connected={connected}
               onOpenRig={onOpenRig}
               refresh={refresh}
