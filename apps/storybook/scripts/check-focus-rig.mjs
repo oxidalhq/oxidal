@@ -230,7 +230,15 @@ export async function checkFocusRig(browser, origin) {
   await undo();
   await gap('Brit 4×12 B', 'Echo B').waitFor();
   await settle();
+  await fit.click();
+  const fitScale = await fit.getAttribute('title');
+  await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+  await expect(fit).not.toHaveAttribute('title', fitScale);
+  const chosenScale = await fit.getAttribute('title');
+  await card('echo-A').click();
+  await expect(fit).toHaveAttribute('title', chosenScale);
   await card('echo-B').click();
+  await expect(fit).toHaveAttribute('title', chosenScale);
   const handle = page.getByRole('slider', {
     name: 'Time and feedback',
     exact: true,
@@ -377,8 +385,10 @@ export async function checkFocusRig(browser, origin) {
     (await spacing()) > initial + 56,
     'dragging speaker should distribute space',
   );
+  const stretchedScale = await fit.getAttribute('title');
   await button('Tidy graph').click();
   await settle();
+  await expect(fit).toHaveAttribute('title', stretchedScale);
   assert.ok(
     Math.abs((await spacing()) - initial) < 1,
     'Tidy must restore spacing',
@@ -387,6 +397,7 @@ export async function checkFocusRig(browser, origin) {
   const treeRoute = page.locator('[data-slot=route]').first();
   await treeRoute.waitFor();
   await settle();
+  await expect(fit).toHaveAttribute('title', stretchedScale);
   const treeAmp = treeRoute.locator('[data-block="nam-A"]');
   const treeCab = treeRoute.locator('[data-block="cab-A"]');
   const [ax, ay] = await point(treeAmp);
@@ -408,6 +419,7 @@ export async function checkFocusRig(browser, origin) {
   await settle();
   await button('Show map').click();
   await gap('Tweed 57', 'Open 2×12').waitFor();
+  await expect(fit).toHaveAttribute('title', stretchedScale);
   assert.equal(await page.locator('.rf-floating').count(), 2);
   // A visible label is insufficient if a floating panel captures its touches.
   for (const [width, height] of [

@@ -480,6 +480,32 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
     await expect(button('Unpin Echo A')).toHaveCount(0);
     expect(writes).toHaveLength(2);
 
+    const fit = button('Fit rig');
+    await fit.click();
+    const fittedScale = (await fit.getAttribute('title'))!;
+    const zoomIn = button('Zoom in');
+    if (await zoomIn.isVisible()) await zoomIn.click();
+    else await focus.locator('[data-slot="chain-canvas"]').press('+');
+    await expect(fit).not.toHaveAttribute('title', fittedScale);
+    const chosenScale = (await fit.getAttribute('title'))!;
+    await echoA.click();
+    await expect(echoA).toHaveAttribute('aria-pressed', 'true');
+    await expect(fit).toHaveAttribute('title', chosenScale);
+    await echoB.click();
+    await expect(echoB).toHaveAttribute('aria-pressed', 'true');
+    await expect(fit).toHaveAttribute('title', chosenScale);
+    await button('Tidy').click();
+    await expect(fit).toHaveAttribute('title', chosenScale);
+    await button('Tree').click();
+    await expect(button('Map')).toBeVisible();
+    await expect(focus.locator('[data-slot="chain-canvas"]')).toHaveCount(0);
+    await expect(fit).toHaveAttribute('title', chosenScale);
+    await button('Map').click();
+    await expect(focus.locator('[data-slot="chain-canvas"]')).toBeVisible();
+    await expect(fit).toHaveAttribute('title', chosenScale);
+    await fit.click();
+    await expect(fit).not.toHaveAttribute('title', chosenScale);
+
     const presetMenu = page.getByRole('button', {
       name: /Playing preset:.*Parallel Echoes/,
     });

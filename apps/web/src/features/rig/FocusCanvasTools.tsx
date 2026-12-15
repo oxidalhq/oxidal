@@ -64,13 +64,7 @@ export function FocusCanvasTools({
   return (
     <div className="focus-strip">
       {map && (
-        <Button
-          variant="ghost"
-          onClick={() => {
-            tidy();
-            requestAnimationFrame(canvas.fit);
-          }}
-        >
+        <Button variant="ghost" onClick={tidy}>
           Tidy
         </Button>
       )}

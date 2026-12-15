@@ -268,6 +268,7 @@ export function ChainCanvas({
     bottom: number;
     editorBottom?: number;
     zoom?: number;
+    preserveZoom?: boolean;
     fitRows?: boolean;
     fitOnOpen?: boolean;
   };
@@ -344,6 +345,7 @@ export function ChainCanvas({
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [view, setView] = useState<View>({ x: 0, y: 0, s: 1 });
   const [smooth, setSmooth] = useState(true);
+  const manualZoom = useRef(false);
   const [ownFollow, setOwnFollow] = useState(true);
   // The minimap is off until asked for; this browser remembers the choice.
   const [ownMinimap, setOwnMinimap] = useRemembered(
@@ -506,7 +508,8 @@ export function ChainCanvas({
   const focus = (id: string, following = false) => {
     const n = nodes.find((x) => x.id === id);
     if (!n) return;
-    if (fitRows && following && size.w) {
+    const keepScale = freePan && (manualZoom.current || frame?.preserveZoom);
+    if (fitRows && following && size.w && !keepScale) {
       fit(
         size.w,
         size.h,
@@ -524,9 +527,11 @@ export function ChainCanvas({
       const current = freePan && size.w >= 680 ? v.s : Math.max(v.s, 0.9);
       const showPaths =
         following && freePan && frame?.editorBottom !== undefined;
-      const s = showPaths
-        ? Math.min(current, Math.max(0.5, available / height))
-        : current;
+      const s = keepScale
+        ? v.s
+        : showPaths
+          ? Math.min(current, Math.max(0.5, available / height))
+          : current;
       const fits =
         following &&
         freePan &&
@@ -552,6 +557,7 @@ export function ChainCanvas({
   );
   const zoomAt = useCallback(
     (cx: number, cy: number, f: number, animate = false) => {
+      if (freePan) manualZoom.current = true;
       setSmooth(animate);
       setView((v) => {
         const s = clamp(v.s * f, minZoom, 1.6);
@@ -562,7 +568,7 @@ export function ChainCanvas({
         };
       });
     },
-    [minZoom],
+    [freePan, minZoom],
   );
   useEffect(() => {
     const el = box.current;

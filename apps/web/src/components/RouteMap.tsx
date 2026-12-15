@@ -30,6 +30,7 @@ export function RouteMap(
   props: RouteTreeProps & {
     /** The chain bar's control: the bar holds the map tools. */
     focus?: FocusMap;
+    carriedZoom?: number;
     control?: ChainCanvasControl;
     /** Room kept clear at each side, for the edge lanes over the map. */
     insetSide?: number;
@@ -116,8 +117,14 @@ export function RouteMap(
               ? {
                   ...frame,
                   fitRows: f.phone,
-                  fitOnOpen: !f.phone && graph.nodes.length > 4,
-                  zoom: !f.phone && graph.nodes.length <= 4 ? 1 : undefined,
+                  fitOnOpen:
+                    props.carriedZoom === undefined &&
+                    !f.phone &&
+                    graph.nodes.length > 4,
+                  zoom:
+                    props.carriedZoom ??
+                    (!f.phone && graph.nodes.length <= 4 ? 1 : undefined),
+                  preserveZoom: props.carriedZoom !== undefined,
                 }
               : undefined
           }

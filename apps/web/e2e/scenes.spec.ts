@@ -2508,6 +2508,7 @@ test('Focus moves a scene-mix block by its grip and reports the unsaved routing 
     await expect(card).toBeVisible();
     await expect(unsaved).toHaveCount(0);
     await focus.getByRole('button', { name: 'Fit rig', exact: true }).click();
+    await card.click({ trial: true });
     const bounds = (await card.boundingBox())!;
     await page.mouse.move(
       bounds.x + bounds.width / 2,
@@ -2529,6 +2530,8 @@ test('Focus moves a scene-mix block by its grip and reports the unsaved routing 
     await card.click();
     const grip = card.locator('[data-reorder]');
     await expect(grip).toHaveCSS('opacity', '1');
+    // Following the selected block can still be animating the canvas.
+    await grip.click({ trial: true });
     const target = focus.getByRole('button', {
       name: 'Add or split on path 2 at position 3',
     });

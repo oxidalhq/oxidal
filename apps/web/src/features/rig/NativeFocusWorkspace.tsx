@@ -116,20 +116,13 @@ export function NativeFocusWorkspace({
       }}
     >
       <div className="focus-stage">
-        {view === 'map' ? (
-          <FocusCanvasMenu
-            onEmptyPreset={disabled ? undefined : focus.onEmptyPreset}
-            onFit={canvas.fit}
-            onTidy={() => {
-              tidy();
-              requestAnimationFrame(canvas.fit);
-            }}
-          >
-            {chain(true, frame, open)}
-          </FocusCanvasMenu>
-        ) : (
-          chain(false, frame, open)
-        )}
+        <FocusCanvasMenu
+          onEmptyPreset={disabled ? undefined : focus.onEmptyPreset}
+          onFit={canvas.fit}
+          onTidy={tidy}
+        >
+          {chain(view === 'map', frame, open)}
+        </FocusCanvasMenu>
       </div>
       {!tab && (
         <div className="focus-top" data-folded>

@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { Button } from '@oxidal/design-system/components/button';
 import { ActionRow } from '@oxidal/design-system/components/form-layout';
 import { Caption } from '@oxidal/design-system/components/text';
@@ -435,10 +437,18 @@ export function ChainDrawing({
   flowing?: boolean;
 }) {
   const vertical = useVerticalRig() && !focus;
+  const [framing, setFraming] = useState<{ map: boolean; zoom?: number }>({
+    map,
+  });
+  if (framing.map !== map) {
+    setFraming({ map, zoom: focus ? control?.zoom : undefined });
+  }
+  const { frame, insetTop } = focusFrame(focus);
   if (map)
     return (
       <RouteMap
         focus={focus}
+        carriedZoom={framing.zoom}
         {...props}
         control={control}
         insetSide={insetSide}
@@ -452,7 +462,8 @@ export function ChainDrawing({
       control={control}
       selected={props.selected}
       insetSide={insetSide}
-      {...focusFrame(focus)}
+      frame={frame && { ...frame, zoom: framing.zoom }}
+      insetTop={insetTop}
       freePan={!!focus}
       still={vertical}
       className={vertical ? 'px-page pt-2 pb-3' : undefined}

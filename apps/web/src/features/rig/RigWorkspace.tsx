@@ -177,14 +177,11 @@ export function RigWorkspace({
         collapsed={collapsed}
         onCollapsedChange={setCollapsed}
         chain={
-          active && view === 'map' ? (
+          active ? (
             <FocusCanvasMenu
               onEmptyPreset={waiting || f.pending ? undefined : onEmptyPreset}
               onFit={canvas.fit}
-              onTidy={() => {
-                f.tidy();
-                requestAnimationFrame(canvas.fit);
-              }}
+              onTidy={f.tidy}
             >
               {chain}
             </FocusCanvasMenu>

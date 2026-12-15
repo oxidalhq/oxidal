@@ -335,7 +335,6 @@ function Workspace({
   };
   function tidyGraph() {
     position({});
-    requestAnimationFrame(() => canvas.fit());
   }
   function swap(id: string) {
     // A pinned panel can target a different model than the current selection.
@@ -747,7 +746,7 @@ function Workspace({
               {!tree && (
                 <Button
                   variant="ghost"
-                  title="Tidy graph and fit all blocks"
+                  title="Reset block positions"
                   aria-label="Tidy graph"
                   onClick={tidyGraph}
                 >

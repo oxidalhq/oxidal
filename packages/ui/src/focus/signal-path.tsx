@@ -102,7 +102,7 @@ export function SignalPath({
         control={canvas}
         toolbar="none"
         freePan
-        frame={frame}
+        frame={{ ...frame, preserveZoom: frame.zoom !== undefined }}
         insetSide={frame.side}
         insetTop={insetTop}
         disabled={locked}
