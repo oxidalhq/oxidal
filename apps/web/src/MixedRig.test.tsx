@@ -136,6 +136,7 @@ function setup(
   withRoutingNodes = false,
   stateOverride: Record<string, unknown> = {},
   onAudioSetup = () => {},
+  focus = false,
 ) {
   const controls = [
     ['outputLevel', 'Output', '0 dB', false],
@@ -225,6 +226,7 @@ function setup(
   );
   render(
     <MixedRig
+      focus={focus}
       connected
       onPlaying={() => {}}
       onPresent={() => {}}
@@ -234,6 +236,34 @@ function setup(
   );
   return state;
 }
+it('keeps a Focus loader error readable without suggesting an unrelated buffer change', async () => {
+  const error =
+    'Native instance native-example: native load failed or runtime exceeded bounds';
+  const state = setup(
+    'mine',
+    [],
+    false,
+    false,
+    { phase: 'failed', error },
+    vi.fn(),
+    true,
+  );
+  const recovery = await screen.findByRole('region', {
+    name: 'Audio recovery',
+  });
+  expect(recovery).toHaveTextContent('NAM captures and cab IRs');
+  expect(recovery).not.toHaveTextContent('Increase the audio buffer');
+  expect(within(recovery).getByText(error)).not.toBeVisible();
+  fireEvent.click(within(recovery).getByText('Technical details'));
+  expect(within(recovery).getByText(error)).toBeVisible();
+  expect(rigAudioCommand).not.toHaveBeenCalled();
+  fireEvent.click(
+    within(recovery).getByRole('button', { name: 'Retry audio' }),
+  );
+  await waitFor(() =>
+    expect(rigAudioCommand).toHaveBeenCalledWith(state, { kind: 'restart' }),
+  );
+});
 it('keeps a failed extreme rig open and offers buffer recovery without retrying automatically', async () => {
   const audioSettings = vi.fn();
   const state = setup(

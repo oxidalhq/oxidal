@@ -179,3 +179,42 @@ it('keeps the chain intact after a corrupt second file', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Two.T3KPRESET');
   expect(rig.insertBlock).not.toHaveBeenCalled();
 });
+
+it.each(['Canvas', 'Gap'])(
+  'keeps the rig playing if a path has no embedded models on %s',
+  async (target) => {
+    const { rig, drop } = setup(target === 'Gap' ? 'amp' : undefined);
+    vi.mocked(importPreset).mockImplementation(
+      async (f) =>
+        ({
+          name: f.name,
+          sha256: f.name,
+          block_count: 3,
+          embedded_bytes: f === files[0] ? 512 : 0,
+        }) as never,
+    );
+    drop(files, target);
+    fireEvent.click(screen.getByText('Import presets'));
+    const warning = await screen.findByText('Missing model files');
+    expect(warning.parentElement).toHaveTextContent('Two.T3KPRESET');
+    const add = screen.getByText('Add parallel paths');
+    expect(add).toBeDisabled();
+    fireEvent.click(add);
+    expect(rig.insertBlock).not.toHaveBeenCalled();
+    expect(importPreset).toHaveBeenCalledTimes(2);
+  },
+);
+it('keeps a single reference-only import in Library without offering playback', async () => {
+  const { rig, drop } = setup();
+  vi.mocked(importPreset).mockResolvedValue({
+    name: 'One',
+    sha256: 'one',
+    block_count: 1,
+    embedded_bytes: 0,
+  } as never);
+  drop([files[0]!], 'Canvas');
+  fireEvent.click(screen.getByText('Import preset'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('No model files');
+  expect(screen.getByText('Play preset')).toBeDisabled();
+  expect(rig.choose).not.toHaveBeenCalled();
+});

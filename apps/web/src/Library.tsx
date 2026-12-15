@@ -42,6 +42,10 @@ import { DiReamps } from './components/media/DiReamps';
 import { StemSongs } from './components/media/StemSongs';
 import type { RowAction } from './components/RowMenu';
 import { CreatedPreset } from './features/library/CreatedPreset';
+import {
+  missingModelAdvice,
+  needsModelFiles,
+} from './features/library/importFile';
 import { LibrarySearch } from './features/library/LibrarySearch';
 import { MineDialogs, type MineTarget } from './features/library/MineDialogs';
 import { NewPresetDialog } from './features/library/NewPresetDialog';
@@ -254,6 +258,11 @@ export function Library({
   }, [refresh]);
   async function play(id: string, isOwned = false, openMidi = false) {
     if (loading.current) return;
+    const original = !isOwned && presets.find((p) => p.sha256 === id);
+    if (original && needsModelFiles(original)) {
+      setError(original.name + ' — ' + missingModelAdvice);
+      return;
+    }
     loading.current = true;
     setLoadingId(id);
     setError('');
@@ -381,6 +390,8 @@ export function Library({
       playing?.phase === 'running' &&
       playing.configured?.preset_id === id &&
       playing.configured.owned === isOwned;
+    const incomplete =
+      !isOwned && presets.some((p) => p.sha256 === id && needsModelFiles(p));
     const inSetList = setList?.badge(id);
     // An imported original's own blocks: their gear and model names.
     const preset = { id, owned: isOwned };
@@ -396,11 +407,11 @@ export function Library({
         testId={isOwned ? undefined : `preset-${id}`}
         name={name}
         favourite={favourite}
-        meta={meta}
+        meta={incomplete ? missingModelAdvice : meta}
         badges={inSetList ? [inSetList] : []}
         playing={active}
         loading={loadingId === id}
-        disabled={!connected || loadingId !== null}
+        disabled={incomplete || !connected || loadingId !== null}
         onPlay={() => void play(id, isOwned)}
         selected={panel?.selected}
         hideMenu={!!panel}
@@ -902,7 +913,9 @@ export function Library({
                       return {
                         id: preset.sha256,
                         name: preset.name,
-                        caption: `${preset.block_count} blocks${art.length ? ` · ${art.length} with artwork` : ''}`,
+                        caption: needsModelFiles(preset)
+                          ? 'Missing model files'
+                          : `${preset.block_count} blocks${art.length ? ` · ${art.length} with artwork` : ''}`,
                         pictures: art,
                         playing:
                           playing?.phase === 'running' &&

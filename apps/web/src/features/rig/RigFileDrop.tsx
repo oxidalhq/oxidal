@@ -13,7 +13,11 @@ import { AdjustmentDialog } from '../../AdjustmentDialog';
 import { importPreset, type Preset } from '../../api';
 import { friendlyError } from '../../lib/friendlyError';
 import { MAX_PATHS, type RouteAt } from '../../rigRoute';
-import { modelFileFormat } from '../library/importFile';
+import {
+  missingModelAdvice,
+  modelFileFormat,
+  needsModelFiles,
+} from '../library/importFile';
 import { rigBusy } from './mixedRigViewModel';
 import type { RigViewProps } from './useMixedRigSession';
 
@@ -157,6 +161,8 @@ export function RigFileDrop({
     group &&
     group.opening.session === vm.state.session &&
     group.opening.configured?.revision === vm.state.configured?.revision;
+  const missing = group?.presets?.some(needsModelFiles);
+  const missingSingle = receipt && needsModelFiles(receipt);
   async function importGroup() {
     if (!group || upload.current || !ready || !unchanged) return;
     const controller = new AbortController();
@@ -278,6 +284,11 @@ export function RigFileDrop({
               return (
                 <li key={i} className="break-words">
                   Path {i + 1} · {input.name}
+                  {preset && needsModelFiles(preset) && (
+                    <strong className="block text-sm text-destructive">
+                      Missing model files
+                    </strong>
+                  )}
                   {duplicate != null && duplicate < i && (
                     <span> · Same tone as path {duplicate + 1}</span>
                   )}
@@ -286,11 +297,14 @@ export function RigFileDrop({
             })}
           </ol>
           <p>
-            {group.presets
-              ? 'All paths play together. Each starts at ' +
-                (100 / group.files.length).toFixed(1) +
-                '% level. This can increase DSP load and interrupt audio.'
-              : 'Import to Library in order. Your rig stays unchanged until you add the paths.'}
+            {missing
+              ? missingModelAdvice +
+                ' The files are in Library. Your rig is unchanged.'
+              : group.presets
+                ? 'All paths play together. Each starts at ' +
+                  (100 / group.files.length).toFixed(1) +
+                  '% level. This can increase DSP load and interrupt audio.'
+                : 'Import to Library in order. Your rig stays unchanged until you add the paths.'}
           </p>
           {!unchanged && (
             <p role="alert">The rig changed. Drop the files again.</p>
@@ -302,9 +316,9 @@ export function RigFileDrop({
             </Button>
             {group.presets ? (
               <Button
-                disabled={!unchanged || !ready}
+                disabled={missing || !unchanged || !ready}
                 onClick={() => {
-                  if (!group.presets || !unchanged || !ready) return;
+                  if (missing || !group.presets || !unchanged || !ready) return;
                   const effects = group.presets.map((preset) => ({
                     id: 'native-' + crypto.randomUUID(),
                     kind: 'native' as const,
@@ -346,6 +360,7 @@ export function RigFileDrop({
               playing sound.
             </p>
           )}
+          {missingSingle && <p role="alert">{missingModelAdvice}</p>}
           {error && <p role="alert">{error}</p>}
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={close}>
@@ -353,7 +368,7 @@ export function RigFileDrop({
             </Button>
             {receipt ? (
               <Button
-                disabled={!ready || !empty}
+                disabled={missingSingle || !ready || !empty}
                 onClick={() => {
                   close();
                   void rig.choose({

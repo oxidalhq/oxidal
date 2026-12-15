@@ -16,6 +16,7 @@ import {
   setKeepReady,
   voiceCaptures,
 } from './api';
+import { needsModelFiles } from './features/library/importFile';
 
 /**
  * One list of presets for every view. A preset is anything you load: a single
@@ -174,15 +175,15 @@ export async function loadPresetChoices(): Promise<{
         owned: true,
         origin: 'mine',
       })),
-    ...(originals.status === 'fulfilled' ? originals.value : []).map(
-      (p): PresetChoice => ({
+    ...(originals.status === 'fulfilled' ? originals.value : [])
+      .filter((p) => !needsModelFiles(p))
+      .map((p): PresetChoice => ({
         kind: 'tone3000',
         id: p.sha256,
         name: p.name,
         owned: false,
         origin: 'tone3000',
-      }),
-    ),
+      })),
   ];
   if (catalog.status === 'fulfilled') {
     const listed = new Map(

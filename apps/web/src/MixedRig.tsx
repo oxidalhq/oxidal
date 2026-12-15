@@ -10,6 +10,7 @@ import {
 } from '@oxidal/design-system/components/form-layout';
 import { Caption } from '@oxidal/design-system/components/text';
 import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
+import { FocusAudioRecovery } from '@oxidal/design-system/patterns/focus-audio-recovery';
 
 import { AdjustmentDialog } from './AdjustmentDialog';
 import { rigAudioCommand, rigAudioState } from './api';
@@ -306,16 +307,24 @@ export function MixedRig(props: {
             />
           )}
           <RecoveryNotice message={state.recovery_error} />
-          {state.phase === 'failed' && (
-            <AudioFailureRecovery
-              error={state.error}
-              frames={state.configured?.stream.output.period_frames}
-              full={nativeLoad.full}
-              busy={busy}
-              onAudioSetup={props.onAudioSetup}
-              onRetry={() => void command({ kind: 'restart' })}
-            />
-          )}
+          {state.phase === 'failed' &&
+            (focusStage ? (
+              <FocusAudioRecovery
+                error={state.error}
+                busy={busy}
+                onAudioSetup={props.onAudioSetup}
+                onRetry={() => void command({ kind: 'restart' })}
+              />
+            ) : (
+              <AudioFailureRecovery
+                error={state.error}
+                frames={state.configured?.stream.output.period_frames}
+                full={nativeLoad.full}
+                busy={busy}
+                onAudioSetup={props.onAudioSetup}
+                onRetry={() => void command({ kind: 'restart' })}
+              />
+            ))}
           {(error ||
             readError ||
             (state.phase === 'failed' ? null : state.error)) && (
