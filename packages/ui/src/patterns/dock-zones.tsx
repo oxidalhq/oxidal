@@ -14,7 +14,6 @@ import {
   X,
 } from '@phosphor-icons/react';
 import {
-  type CSSProperties,
   type DragEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -104,6 +103,7 @@ const OPEN_ICON: Record<ZoneId, ReactNode> = {
 };
 
 type Act = {
+  sideLimit?: number;
   focus: boolean;
   move: (id: string, to: DockTarget, at?: { x: number; y: number }) => void;
   zone: (id: ZoneId, change: Partial<Zone>) => void;
@@ -210,14 +210,16 @@ function ToolMenu({
 function Grip({
   zoneId,
   size,
+  max = ZONE_SIZE[zoneId].max,
   onSize,
 }: {
   zoneId: ZoneId;
   size: number;
+  max?: number;
   onSize: (size: number) => void;
 }) {
   const drag = useRef<{ at: number; size: number } | null>(null);
-  const { min, max } = ZONE_SIZE[zoneId];
+  const { min } = ZONE_SIZE[zoneId];
   const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n)));
   const across = zoneId !== 'bottom';
   // Moving towards the middle makes a zone bigger.
@@ -394,6 +396,10 @@ function ZonePanel({
   onOver: (on: boolean) => void;
 }) {
   const bottom = zoneId === 'bottom';
+  const limit = bottom ? undefined : act.sideLimit;
+  const size = limit
+    ? Math.min(zone.focusWidth ?? zone.size, limit)
+    : zone.size;
   const tools = zone.tools.flatMap((id) => act.tool(id) ?? []);
   const split = zone.split && roomToSplit && tools.length > 1;
   const active =
@@ -430,10 +436,11 @@ function ZonePanel({
     <section
       aria-label={ZONE_NAMES[zoneId]}
       data-slot="dock-zone"
+      tabIndex={limit ? -1 : undefined}
       hidden={zone.collapsed}
       data-zone={zoneId}
       data-glass={(!bottom && act.focus) || zone.glass || undefined}
-      style={bottom ? { height: zone.size } : { width: zone.size }}
+      style={bottom ? { height: zone.size } : { width: size }}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
         e.preventDefault();
@@ -457,7 +464,7 @@ function ZonePanel({
             ? cn(
                 GLASS,
                 act.focus
-                  ? 'absolute top-24 z-20 max-h-[calc(100%-12rem)] max-w-[calc(50%-2rem)] bg-card'
+                  ? 'absolute top-24 z-20 max-h-[calc(100%-12rem)] bg-card focus-within:z-[22]'
                   : 'absolute top-14 z-20 max-h-[calc(100%-4.5rem)]',
                 zoneId === 'left' ? 'left-2' : 'right-2',
               )
@@ -473,8 +480,11 @@ function ZonePanel({
     >
       <Grip
         zoneId={zoneId}
-        size={zone.size}
-        onSize={(size) => act.zone(zoneId, { size })}
+        size={size}
+        max={limit}
+        onSize={(next) =>
+          act.zone(zoneId, limit ? { focusWidth: next } : { size: next })
+        }
       />
       {split ? (
         <div
@@ -796,7 +806,20 @@ export function DockZones({
     [],
   );
   const [over, setOver] = useState<ZoneId | null>(null);
+  // Leave the opposite edge available to bring the other tool forward.
+  const [sideLimit, setSideLimit] = useState(ZONE_SIZE.left.max);
+  useLayoutEffect(() => {
+    const host = root.current;
+    if (!focus || !host || typeof ResizeObserver === 'undefined') return;
+    const update = () =>
+      setSideLimit(Math.max(ZONE_SIZE.left.min, host.clientWidth - 96));
+    const observer = new ResizeObserver(update);
+    observer.observe(host);
+    update();
+    return () => observer.disconnect();
+  }, [focus]);
   const act: Act = {
+    sideLimit: focus ? sideLimit : undefined,
     focus,
     move: (id, to, at) => {
       setDragging(null);
@@ -887,14 +910,6 @@ export function DockZones({
       )
     );
   };
-  const sideSize = (id: 'left' | 'right') => {
-    const z = shown.zones[id];
-    return focus && !z.collapsed && z.tools.some((t) => act.tool(t))
-      ? z.size
-      : 0;
-  };
-  const leftSize = sideSize('left');
-  const rightSize = sideSize('right');
   const parts: DockParts = {
     bottom: zone('bottom'),
     glass: inside && floating,
@@ -904,21 +919,6 @@ export function DockZones({
     <div
       ref={root}
       data-slot="dock-zones"
-      data-focus-sides={
-        leftSize && rightSize
-          ? 'both'
-          : leftSize || rightSize
-            ? 'one'
-            : undefined
-      }
-      style={
-        focus
-          ? ({
-              '--focus-left': leftSize + 'px',
-              '--focus-right': rightSize + 'px',
-            } as CSSProperties)
-          : undefined
-      }
       className={cn('relative flex h-full min-h-0', className)}
     >
       {!glass('left') && !shown.zones.left.collapsed && zone('left')}

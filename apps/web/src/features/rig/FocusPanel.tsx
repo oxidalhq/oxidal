@@ -63,6 +63,7 @@ export function FocusPanel({
     <div
       className="focus-inspector"
       ref={panel}
+      tabIndex={-1}
       hidden={!open}
       role="region"
       aria-label={pinned ? 'Pinned ' + label : label + ' editor'}

@@ -2690,13 +2690,6 @@ test('mixed rig authoring: Focus keeps the next insertion clear of the first edi
       });
       await expect(left).toBeVisible();
       await expect(right).toBeVisible();
-      for (const [name, key] of [
-        ['Left dock size', 'ArrowRight'],
-        ['Right dock size', 'ArrowLeft'],
-      ] as const) {
-        const grip = page.getByRole('separator', { name });
-        for (let n = 0; n < 8; n++) await grip.press(key);
-      }
       await button('Fit rig').click();
       await page.getByRole('application').evaluate(async (el) => {
         await new Promise(requestAnimationFrame);
@@ -2724,10 +2717,32 @@ test('mixed rig authoring: Focus keeps the next insertion clear of the first edi
       const panel = page.locator('.focus-inspector:visible');
       await expect(panel.locator('.boost-button')).toBeVisible();
       const bounds = await panel.boundingBox();
-      const l = await left.boundingBox();
-      const r = await right.boundingBox();
-      expect(bounds!.x).toBeGreaterThan(l!.x + l!.width);
-      expect(bounds!.x + bounds!.width).toBeLessThan(r!.x);
+      for (const [name, key] of [
+        ['Left dock size', 'ArrowRight'],
+        ['Right dock size', 'ArrowLeft'],
+      ] as const) {
+        const grip = page.getByRole('separator', { name });
+        for (let n = 0; n < 12; n++) await grip.press(key);
+        const dock = name === 'Left dock size' ? left : right;
+        expect((await dock.boundingBox())!.width).toBeGreaterThan(1191 / 2);
+        expect(await panel.boundingBox()).toEqual(bounds);
+        const back = key === 'ArrowRight' ? 'ArrowLeft' : 'ArrowRight';
+        for (let n = 0; n < 12; n++) await grip.press(back);
+      }
+      expect(await panel.boundingBox()).toEqual(bounds);
+      const exposed = () =>
+        panel.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return el.contains(
+            document.elementFromPoint(r.right - 26, r.top + 22),
+          );
+        });
+      expect(await exposed()).toBe(false);
+      await panel.click({ position: { x: bounds!.width / 2, y: 5 } });
+      await expect.poll(exposed).toBe(true);
+      await right.getByRole('tab', { name: 'Venue EQ' }).click();
+      expect(await exposed()).toBe(false);
+      expect(await panel.boundingBox()).toEqual(bounds);
       expect(
         await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
       ).toBeLessThanOrEqual(1);

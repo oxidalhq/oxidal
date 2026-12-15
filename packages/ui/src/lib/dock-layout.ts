@@ -22,6 +22,8 @@ export type Zone = {
   collapsed: boolean;
   /** Width of a side zone or height of the bottom zone, in CSS pixels. */
   size: number;
+  /** Focus side tools can extend over the canvas independently of Classic. */
+  focusWidth?: number;
   /** Floats over the chain as glass instead of pushing it aside. */
   glass: boolean;
 };

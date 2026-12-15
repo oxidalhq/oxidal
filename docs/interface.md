@@ -63,6 +63,12 @@ output meters, the guitar (under IN), the output level with Mono and boost
 (under OUT), the input and output peaks, the MIDI controller, DSP, CPU,
 temperature, xruns and clips. Signal and active processing come forward while
 normal idle readings stay quiet; clipping, xruns, DSP pressure and heat light up.
+In Focus, drag the inner edge of either side dock past the middle of the
+canvas. A strip at the far edge stays accessible. You can also focus the
+resize grip and use the arrow keys. Side docks overlay the block controls
+without moving them. Click the visible part of the editor to bring it forward,
+or minimise a dock to uncover it. Use **Fit rig** to frame the chain again.
+
 A folded dock's icons sit in the lanes' bottom rows, never over a meter. The
 scene row's **⋯** holds Edit scenes, Scene settings and Scene change.
 

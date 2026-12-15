@@ -73,9 +73,10 @@ function FocusDockExample() {
               aria-label="Rig canvas"
             >
               <section
+                tabIndex={-1}
                 aria-label="Echo editor"
                 data-place="bottom"
-                className="focus-inspector absolute bottom-16 left-1/2 w-72 -translate-x-1/2 rounded-xl border bg-card p-4"
+                className="focus-inspector absolute bottom-16 left-1/2 w-[min(780px,90%)] -translate-x-1/2 rounded-xl border bg-card p-4"
               >
                 <label className="grid gap-2">
                   Echo mix
@@ -107,7 +108,13 @@ export const FocusPlacements: StoryObj = {
         await body.findByRole('menuitem', { name: destination }),
       );
     };
+    const editor = canvas.getByRole('region', { name: 'Echo editor' });
+    const origin = editor.getBoundingClientRect().toJSON();
     await open('Library');
+    const grip = canvas.getByRole('separator', { name: 'Left dock size' });
+    await userEvent.click(grip);
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(editor.getBoundingClientRect().toJSON()).toEqual(origin);
     const libraryTab = await canvas.findByRole('tab', { name: 'Library' });
     await expect(getComputedStyle(libraryTab).cursor).toBe('grab');
     await move('Library', /^Float/);
