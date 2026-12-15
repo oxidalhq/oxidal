@@ -151,7 +151,7 @@ export const WordmarkSpacing: StoryObj = {
         muted={false}
         onMute={() => {}}
         menu={[]}
-        presetName="Fifty Watt Fury"
+        presetName="Warm Hour — Focus acceptance"
       />
     </div>
   ),
@@ -160,6 +160,18 @@ export const WordmarkSpacing: StoryObj = {
     await expect(wordmark.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       8,
     );
+    if (window.innerWidth >= 1024) {
+      const header = wordmark.closest('header')!.getBoundingClientRect();
+      const preset = canvasElement
+        .querySelector('[data-slot="focus-preset-nav"]')!
+        .getBoundingClientRect();
+      await expect(
+        Math.abs((preset.left + preset.right - header.left - header.right) / 2),
+      ).toBeLessThan(2);
+      await expect(wordmark.getBoundingClientRect().right).toBeLessThan(
+        preset.left,
+      );
+    }
   },
 };
 

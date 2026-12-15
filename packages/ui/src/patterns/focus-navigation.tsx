@@ -54,12 +54,12 @@ export function FocusNavigation({
   return (
     <header
       data-slot="focus-navigation"
-      className="pointer-events-none sticky top-0 z-strip flex h-16 min-w-0 items-center justify-between gap-1 px-2 pt-[var(--safe-top)] md:px-page"
+      className="pointer-events-none sticky top-0 z-strip flex h-16 min-w-0 items-center justify-between gap-1 px-2 pt-[var(--safe-top)] md:px-page lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
     >
-      <div className="flex min-w-0 items-center gap-0.5 md:pointer-fine:relative md:pointer-fine:translate-y-6 md:pointer-fine:pt-8">
+      <div className="flex min-w-0 items-center gap-0.5 lg:contents md:pointer-fine:relative md:pointer-fine:translate-y-6 md:pointer-fine:pt-8">
         <Button
           size="sm"
-          className="pointer-events-auto h-11 shrink-0 px-1 md:pointer-fine:absolute md:pointer-fine:top-0 md:pointer-fine:left-0 md:pointer-fine:h-6 md:pointer-fine:gap-2"
+          className="pointer-events-auto h-11 shrink-0 px-1 lg:justify-self-start md:pointer-fine:absolute md:pointer-fine:top-0 md:pointer-fine:left-0 md:pointer-fine:h-6 md:pointer-fine:gap-2 lg:pointer-fine:static lg:pointer-fine:h-11"
           variant="ghost"
           title="Oxidal · Library"
           aria-label="Library"
@@ -74,12 +74,16 @@ export function FocusNavigation({
             )}
           />
         </Button>
-        <div className="focus-nav-group pointer-events-auto flex min-w-0 items-center gap-0.5">
+        <div
+          data-slot="focus-preset-nav"
+          className="focus-nav-group pointer-events-auto flex min-w-0 items-center gap-0.5 lg:max-w-[48vw] lg:justify-self-center"
+        >
           <span
             ref={identity}
             className={cn(
               'peer flex min-w-0 items-center [&_[aria-haspopup]]:font-sans [&_[data-preset-prefix]]:sr-only',
               'md:[&_[aria-haspopup]]:max-w-[min(48vw,42rem)] md:[&_[aria-haspopup]]:text-2xl md:[&_[aria-haspopup]]:tracking-tight md:[&_[data-no-neighbour]]:hidden',
+              'lg:[&_[aria-haspopup]]:max-w-[min(36vw,35rem)]',
               'max-md:[&_[aria-haspopup]]:min-h-11 max-md:[&_[data-no-neighbour]]:hidden max-[480px]:[&_[data-preset-step]]:hidden',
               'max-[380px]:[&_[aria-haspopup]]:gap-0.5 max-[380px]:[&_[aria-haspopup]]:px-0 max-[380px]:[&_[aria-haspopup]_svg]:size-3',
               'max-[380px]:[&_.truncate]:line-clamp-2 max-[380px]:[&_.truncate]:text-sm max-[380px]:[&_.truncate]:leading-tight max-[380px]:[&_.truncate]:wrap-anywhere max-[380px]:[&_.truncate]:text-clip max-[380px]:[&_.truncate]:whitespace-normal',
@@ -109,10 +113,10 @@ export function FocusNavigation({
           </div>
         </div>
       </div>
-      <div className="focus-nav-group pointer-events-auto flex shrink-0 items-center gap-0.5 md:gap-1 md:pointer-fine:px-1 max-md:[&_button]:min-h-11 max-md:[&_button]:min-w-11">
+      <div className="focus-nav-group pointer-events-auto flex shrink-0 items-center gap-0.5 md:gap-1 lg:justify-self-end md:pointer-fine:px-1 max-md:[&_button]:min-h-11 max-md:[&_button]:min-w-11">
         <span ref={actions} className="flex items-center" />
         {!compact && (
-          <div className="[&_[data-slot=health-status]]:h-11 [&_[data-slot=health-status]]:min-w-11 [&_[data-slot=health-status]]:justify-center max-lg:[&_[data-slot=health-word]]:sr-only [&_[data-tone=good]_[data-slot=health-word]]:sr-only">
+          <div className="[&_[data-slot=health-status]]:h-11 [&_[data-slot=health-status]]:min-w-11 [&_[data-slot=health-status]]:justify-center max-xl:[&_[data-slot=health-word]]:sr-only [&_[data-tone=good]_[data-slot=health-word]]:sr-only">
             {health}
           </div>
         )}
