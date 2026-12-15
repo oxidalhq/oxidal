@@ -2722,8 +2722,15 @@ test('mixed rig authoring: Focus keeps the next insertion clear of the first edi
         ['Right dock size', 'ArrowLeft'],
       ] as const) {
         const grip = page.getByRole('separator', { name });
-        for (let n = 0; n < 12; n++) await grip.press(key);
         const dock = name === 'Left dock size' ? left : right;
+        const handle = (await grip.boundingBox())!;
+        const x = handle.x + handle.width / 2;
+        const y = handle.y + handle.height / 2;
+        const direction = key === 'ArrowRight' ? 1 : -1;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + direction * 288, y, { steps: 8 });
+        await page.mouse.up();
         expect((await dock.boundingBox())!.width).toBeGreaterThan(1191 / 2);
         expect(await panel.boundingBox()).toEqual(bounds);
         const back = key === 'ArrowRight' ? 'ArrowLeft' : 'ArrowRight';

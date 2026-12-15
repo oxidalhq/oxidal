@@ -151,7 +151,6 @@ export const FocusPlacements: StoryObj = {
     await expect(
       within(bottom).getByRole('tab', { name: 'Player' }),
     ).toHaveAttribute('aria-selected', 'true');
-    const editor = canvas.getByRole('region', { name: 'Echo editor' });
     await expect(editor.getBoundingClientRect().bottom).toBeLessThan(
       bottom.getBoundingClientRect().top,
     );
