@@ -14,6 +14,7 @@ import {
   X,
 } from '@phosphor-icons/react';
 import {
+  type CSSProperties,
   type DragEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -886,6 +887,14 @@ export function DockZones({
       )
     );
   };
+  const sideSize = (id: 'left' | 'right') => {
+    const z = shown.zones[id];
+    return focus && !z.collapsed && z.tools.some((t) => act.tool(t))
+      ? z.size
+      : 0;
+  };
+  const leftSize = sideSize('left');
+  const rightSize = sideSize('right');
   const parts: DockParts = {
     bottom: zone('bottom'),
     glass: inside && floating,
@@ -895,6 +904,21 @@ export function DockZones({
     <div
       ref={root}
       data-slot="dock-zones"
+      data-focus-sides={
+        leftSize && rightSize
+          ? 'both'
+          : leftSize || rightSize
+            ? 'one'
+            : undefined
+      }
+      style={
+        focus
+          ? ({
+              '--focus-left': leftSize + 'px',
+              '--focus-right': rightSize + 'px',
+            } as CSSProperties)
+          : undefined
+      }
       className={cn('relative flex h-full min-h-0', className)}
     >
       {!glass('left') && !shown.zones.left.collapsed && zone('left')}

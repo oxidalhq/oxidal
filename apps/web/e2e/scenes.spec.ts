@@ -2690,6 +2690,13 @@ test('mixed rig authoring: Focus keeps the next insertion clear of the first edi
       });
       await expect(left).toBeVisible();
       await expect(right).toBeVisible();
+      for (const [name, key] of [
+        ['Left dock size', 'ArrowRight'],
+        ['Right dock size', 'ArrowLeft'],
+      ] as const) {
+        const grip = page.getByRole('separator', { name });
+        for (let n = 0; n < 8; n++) await grip.press(key);
+      }
       await button('Fit rig').click();
       await page.getByRole('application').evaluate(async (el) => {
         await new Promise(requestAnimationFrame);
@@ -2713,6 +2720,17 @@ test('mixed rig authoring: Focus keeps the next insertion clear of the first edi
           );
         })
         .toBeGreaterThanOrEqual(8);
+      await button('Output levels').click();
+      const panel = page.locator('.focus-inspector:visible');
+      await expect(panel.locator('.boost-button')).toBeVisible();
+      const bounds = await panel.boundingBox();
+      const l = await left.boundingBox();
+      const r = await right.boundingBox();
+      expect(bounds!.x).toBeGreaterThan(l!.x + l!.width);
+      expect(bounds!.x + bounds!.width).toBeLessThan(r!.x);
+      expect(
+        await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
     }
   } finally {
     await remove(request, [...new Set([playing(), revision])]);

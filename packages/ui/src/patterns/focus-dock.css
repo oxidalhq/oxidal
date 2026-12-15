@@ -22,3 +22,30 @@
 .focus-rig:has(> .focus-dock) > .focus-inspector[data-place='right'] {
   max-height: calc(100% - 72px);
 }
+
+/* Reserve space for the editor between two open tools. Folding one
+   restores the other's requested width without rewriting its preference. */
+[data-focus-sides='both'] {
+  --side-limit: max(280px, 50% - 192px);
+}
+[data-focus-sides='both']
+  [data-slot='dock-zone'][data-glass]:not([data-zone='bottom']) {
+  max-width: var(--side-limit);
+}
+[data-focus-sides] .focus-rig > .focus-inspector:not([data-place='free']) {
+  --start: min(var(--focus-left), var(--side-limit, 50% - 2rem));
+  --end: min(var(--focus-right), var(--side-limit, 50% - 2rem));
+  --room: max(min(340px, 100% - 32px), 100% - var(--start) - var(--end) - 32px);
+  z-index: 21;
+}
+[data-focus-sides]
+  .focus-rig
+  > .focus-inspector[data-place='bottom']:not([data-multiple='true']) {
+  width: min(780px, var(--room));
+  left: calc((100% + var(--start) - var(--end)) / 2);
+  translate: -50% 0;
+}
+[data-focus-sides] .focus-rig > .focus-inspector[data-place='right'] {
+  width: min(392px, var(--room));
+  right: min(var(--end) + 16px, 100% - min(392px, var(--room)) - 16px);
+}

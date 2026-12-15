@@ -262,8 +262,8 @@ function LevelFields({
       </div>
     );
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-      {slider}
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="min-w-0 flex-[1_1_200px]">{slider}</div>
       <Button
         type="button"
         size="sm"
@@ -276,9 +276,7 @@ function LevelFields({
         Mono
       </Button>
       {extra && (
-        <div className="col-span-full flex min-w-0 flex-wrap items-center gap-2 sm:col-span-1">
-          {extra}
-        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">{extra}</div>
       )}
       {error && (
         <p className="col-span-full text-sm" role="alert">
