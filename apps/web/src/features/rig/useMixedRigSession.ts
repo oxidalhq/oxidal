@@ -456,6 +456,14 @@ export function useMixedRigSession({
     documentFailure.revision === revision
       ? documentFailure.message
       : '';
+  // An error belongs to the preset it happened on; opening another clears it.
+  const presetId = matching?.manifest.id;
+  const errorPreset = useRef(presetId);
+  useEffect(() => {
+    if (presetId && errorPreset.current && presetId !== errorPreset.current)
+      setError('');
+    if (presetId) errorPreset.current = presetId;
+  }, [presetId]);
   const sourceOrigin = (() => {
     const value = matching?.manifest.extensions['urn:oxidal:authoring']?.origin;
     return value === 'tone3000' || value === 'oxidal_example' ? value : 'mine';
