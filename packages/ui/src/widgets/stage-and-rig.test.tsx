@@ -433,7 +433,7 @@ it('keeps graph point labels inside the plot near its edges', () => {
 it('rounds a graph value to the digits a reader can use', () => {
   render(
     <VisualControl
-      kind="reverb"
+      kind="time"
       role="reverb"
       controls={[
         {
