@@ -89,6 +89,13 @@ import { PresetManagement } from './PresetManagement';
 import { detailsMatch } from './presetMetadata';
 
 type Source = Choice['origin'] | 'setlist';
+/** Why a source is empty, and where its presets come from. */
+const EMPTY: Record<Source, string> = {
+  setlist: 'The set list is empty. Add presets to it from Library.',
+  mine: 'Presets you save appear here.',
+  oxidal_example: 'No Oxidal sounds are installed on this device.',
+  tone3000: 'No TONE3000 presets yet. Find tones in Library → TONE3000.',
+};
 const SOURCES: [Source, string][] = [
   ['setlist', 'Set list'],
   ['mine', 'Mine'],
@@ -831,10 +838,13 @@ export function RigPresetSelector({
               }
             }}
           >
-            {!found && (
+            {/* A search covers every source, so the tabs step aside; they
+                keep their place so the chooser does not jump. */}
+            {
               <TabsList
                 aria-label="Preset source"
-                className="max-sm:grid max-sm:grid-cols-2 max-sm:[mask-image:none] max-sm:px-0 max-sm:[&>button]:px-1"
+                aria-hidden={found ? true : undefined}
+                className={`max-sm:grid max-sm:grid-cols-2 max-sm:[mask-image:none] max-sm:px-0 max-sm:[&>button]:px-1 ${found ? 'invisible' : ''}`}
               >
                 {SOURCES.map(([origin, label]) => (
                   <TabsTrigger key={origin} value={origin}>
@@ -846,7 +856,7 @@ export function RigPresetSelector({
                   </TabsTrigger>
                 ))}
               </TabsList>
-            )}
+            }
             <TabsContent
               value={shownSource}
               {...(found
@@ -865,7 +875,7 @@ export function RigPresetSelector({
                     <p role="status">
                       {found || category || activeGear || presetType !== 'all'
                         ? 'No presets match.'
-                        : 'Nothing here yet.'}
+                        : EMPTY[shownSource]}
                     </p>
                     {(found ||
                       category ||

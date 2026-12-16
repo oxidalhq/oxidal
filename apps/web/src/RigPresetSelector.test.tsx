@@ -155,6 +155,11 @@ it('selects original and owned identities without optimistically changing the so
   expect(
     screen.getByText(/Editing starts an unsaved Oxidal preset/),
   ).toBeInTheDocument();
+  // An empty source says why, not just that it is empty.
+  await userEvent.click(screen.getByRole('tab', { name: /Oxidal sounds/ }));
+  expect(
+    screen.getByText('No Oxidal sounds are installed on this device.'),
+  ).toBeVisible();
   await userEvent.click(screen.getByRole('tab', { name: /Mine/ }));
   fireEvent.click(screen.getByRole('button', { name: /^My A\s*NAM chain$/ }));
   expect(select).toHaveBeenCalledWith(tone('a', true));
