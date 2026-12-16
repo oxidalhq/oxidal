@@ -2426,7 +2426,7 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
               return (
                 rect.bottom <= innerHeight &&
                 button.contains(
-                  document.elementFromPoint(
+                  button.ownerDocument.elementFromPoint(
                     rect.x + rect.width / 2,
                     rect.y + rect.height / 2,
                   ),
