@@ -615,4 +615,64 @@ test('Focus can cue an imported backing track and bring it back from the rig', a
   await expect(
     page.getByRole('region', { name: 'Backing track', exact: true }),
   ).toContainText(title);
+  await page.getByRole('button', { name: 'Open full player' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Backing player' });
+  if (page.viewportSize()!.width < 600) {
+    await expect(dialog).toContainText(title);
+    return;
+  }
+  await expect(dialog).toHaveCount(0);
+  for (const [option, name] of [
+    ['Dock left', 'Left dock'],
+    ['Float', 'Player, floating'],
+    ['Dock bottom', 'Bottom dock'],
+    ['Dock right', 'Right dock'],
+  ] as const) {
+    await page
+      .getByRole('button', { name: 'Player: where to keep it' })
+      .click();
+    await page
+      .getByRole('menuitem', { name: new RegExp('^' + option) })
+      .click();
+    const zone = page.getByRole('region', { name, exact: true });
+    await expect(zone).toContainText(title);
+    await expect(
+      zone.getByRole('button', { name: 'Stop track' }),
+    ).toBeVisible();
+    await expect(
+      zone.getByRole('button', { name: 'Stop track' }),
+    ).toBeDisabled();
+    await expect(
+      zone.getByRole('button', { name: 'Compact player' }),
+    ).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Minimise the right dock' }).click();
+  await page.getByRole('button', { name: 'Open the right dock' }).click();
+  await page.getByRole('button', { name: 'Compact player' }).click();
+  await expect(
+    page.getByRole('region', { name: 'Backing track', exact: true }),
+  ).toContainText(title);
+});
+
+test('Focus track selection returns to the expanded dock', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Phones use a sheet');
+  await importFixture(page);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page
+    .getByRole('menuitemcheckbox', { name: 'Player', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Open full player' }).click();
+  await page.getByRole('button', { name: 'Choose track' }).click();
+  await page.getByRole('button', { name: 'Cue ' + title }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Right dock' })).toContainText(
+    title,
+  );
+  await expect(
+    page.getByRole('button', { name: 'Compact player' }),
+  ).toBeVisible();
 });

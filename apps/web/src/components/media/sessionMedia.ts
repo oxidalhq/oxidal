@@ -22,7 +22,7 @@ export type PlayerCommand = PlayerRequest['command'];
 /** The overlay the player owns: the full player, its list or a track's details. */
 export type MediaSheet =
   | { kind: 'player' }
-  | { kind: 'list' }
+  | { kind: 'list'; docked?: boolean }
   | { kind: 'details'; asset: string }
   /** Stems and mixes for a song, optionally opened on one mix. */
   | { kind: 'stems'; source: string; mix?: string }

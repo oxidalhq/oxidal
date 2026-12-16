@@ -7,6 +7,7 @@ import { Button } from '../components/ui/button';
 import { ActionRow } from '../components/ui/form-layout';
 import { Caption } from '../components/ui/text';
 import { closeTool, layoutOf, placeOf, showTool } from '../lib/dock-layout';
+import { DockPlayer } from '../patterns/dock-player';
 import { type DockTool, DockZones } from '../patterns/dock-zones';
 import { FocusNavigation } from '../patterns/focus-navigation';
 import { LibraryList } from '../patterns/library-list';
@@ -18,28 +19,44 @@ const meta: Meta = {
 };
 export default meta;
 
-const focusTools: DockTool[] = [
-  {
-    id: 'player',
-    title: 'Player',
-    icon: <MusicNotes />,
-    content: <Caption>Backing track and playback controls.</Caption>,
-  },
-  {
-    id: 'setlist',
-    title: 'Set list',
-    icon: <ListNumbers />,
-    content: <Caption>Tonight’s set list.</Caption>,
-  },
-  {
-    id: 'library',
-    title: 'Library',
-    icon: <Stack />,
-    content: <Caption>Search and browse installed sounds.</Caption>,
-  },
-];
-
 function FocusDockExample() {
+  const [expanded, setExpanded] = useState(false);
+  const focusTools: DockTool[] = [
+    {
+      id: 'player',
+      title: 'Player',
+      icon: <MusicNotes />,
+      content: (
+        <DockPlayer
+          expanded={expanded}
+          onExpandedChange={setExpanded}
+          compact={<Caption>Evening show · 3:42</Caption>}
+          full={
+            <>
+              <strong>Evening show · 3:42</strong>
+              <label className="grid gap-2">
+                Track level
+                <input type="range" defaultValue="75" />
+              </label>
+            </>
+          }
+        />
+      ),
+    },
+    {
+      id: 'setlist',
+      title: 'Set list',
+      icon: <ListNumbers />,
+      content: <Caption>Tonight’s set list.</Caption>,
+    },
+    {
+      id: 'library',
+      title: 'Library',
+      icon: <Stack />,
+      content: <Caption>Search and browse installed sounds.</Caption>,
+    },
+  ];
+
   const [layout, setLayout] = useState(() => layoutOf({}));
   return (
     <div className="h-dvh bg-background text-foreground">
@@ -145,7 +162,17 @@ export const FocusPlacements: StoryObj = {
     await open('Player');
     const setList = canvas.getByRole('region', { name: 'Set list, floating' });
     await expect(setList).toBeVisible();
-    await move('Player', /^Dock bottom/);
+    await open('Open full player');
+    for (const destination of [/^Dock left/, /^Float/, /^Dock bottom/]) {
+      await move('Player', destination);
+      await expect(
+        canvas.getByRole('slider', { name: 'Track level' }),
+      ).toBeVisible();
+    }
+    await open('Compact player');
+    await expect(
+      canvas.queryByRole('slider', { name: 'Track level' }),
+    ).toBeNull();
     await open('Player');
     await open('Player');
     await expect(

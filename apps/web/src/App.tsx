@@ -807,6 +807,7 @@ function InstrumentApp() {
             ) : undefined
           }
           rig={view === 'rig'}
+          rigHasCanvas={audioRunning}
           stage={displayMode === 'stage'}
           tunerOpen={tunerOpen}
           connected={connected}

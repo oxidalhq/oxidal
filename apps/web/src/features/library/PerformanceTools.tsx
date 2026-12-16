@@ -3,8 +3,8 @@ import { type ReactNode, useState } from 'react';
 import {
   type DockLayout,
   layoutOf,
-  setZone,
   placeOf,
+  setZone,
   useDockLayout,
 } from '@oxidal/design-system/lib/dock-layout';
 
@@ -26,6 +26,7 @@ export function PerformanceTools({
   stage = false,
   tunerOpen = false,
   rig = false,
+  rigHasCanvas = true,
   focus = false,
   library,
   children,
@@ -34,8 +35,10 @@ export function PerformanceTools({
   slow?: boolean;
   stage?: boolean;
   tunerOpen?: boolean;
-  /** The Rig is showing: it offers its set list and places the bottom zone itself. */
+  /** The Rig is showing: it offers its set list. */
   rig?: boolean;
+  /** Without a canvas the app must host the bottom dock itself. */
+  rigHasCanvas?: boolean;
   focus?: boolean;
   library?: ReactNode;
   children: ReactNode;
@@ -73,7 +76,7 @@ export function PerformanceTools({
             connected={connected}
             stage={stage}
             setList={rig}
-            placeBottom={!rig}
+            placeBottom={!rig || (focus && !rigHasCanvas)}
           >
             {children}
           </AppDock>

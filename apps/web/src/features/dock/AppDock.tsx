@@ -28,6 +28,7 @@ import {
 } from '@oxidal/design-system/lib/dock-layout';
 import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
 import { ToolLauncherContext } from '@oxidal/design-system/patterns/dock-context';
+import { DockPlayer } from '@oxidal/design-system/patterns/dock-player';
 import {
   DockSheet,
   type DockTool,
@@ -35,7 +36,10 @@ import {
 } from '@oxidal/design-system/patterns/dock-zones';
 import { MiniPlayer } from '@oxidal/design-system/widgets/mini-player';
 
-import { BackingPanelBody } from '../../components/media/PlayerSheet';
+import {
+  BackingPanelBody,
+  FullPlayerBody,
+} from '../../components/media/PlayerSheet';
 import {
   stateWord,
   usePlayerPosition,
@@ -137,6 +141,7 @@ export function AppDock({
   const { player, shown, split } = media;
   const track = player?.track;
   const playing = shown === 'playing' || shown === 'stalled';
+  const [expanded, setExpanded] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [tab, setTab] = useState<DockToolId>('player');
 
@@ -145,7 +150,17 @@ export function AppDock({
       id: 'player',
       title: 'Player',
       icon: <MusicNote />,
-      content: <BackingPanelBody stems={false} />,
+      content:
+        focus && !phone ? (
+          <DockPlayer
+            expanded={expanded}
+            onExpandedChange={setExpanded}
+            compact={<BackingPanelBody docked stems={false} />}
+            full={<FullPlayerBody docked />}
+          />
+        ) : (
+          <BackingPanelBody stems={false} />
+        ),
       running: track && playing ? `${track.title} is playing` : undefined,
     },
     {

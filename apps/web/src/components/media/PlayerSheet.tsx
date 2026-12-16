@@ -149,7 +149,7 @@ function PlayerLevel() {
 }
 
 /** The player's controls, in the full player and in the Rig's side panel. */
-function FullPlayerBody() {
+export function FullPlayerBody({ docked }: { docked?: boolean }) {
   const media = useSessionMedia();
   const { player, shown, muted, slow, tracks, send, pending } = media;
   const { at, length } = usePlayerPosition();
@@ -162,7 +162,7 @@ function FullPlayerBody() {
       {!track || shown === 'empty' ? (
         <div className="grid min-w-0 content-start gap-3">
           <p>No track cued.</p>
-          <Button onClick={() => media.setSheet({ kind: 'list' })}>
+          <Button onClick={() => media.setSheet({ kind: 'list', docked })}>
             Choose track
           </Button>
         </div>
@@ -256,7 +256,7 @@ function FullPlayerBody() {
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Button
               variant="outline"
-              onClick={() => media.setSheet({ kind: 'list' })}
+              onClick={() => media.setSheet({ kind: 'list', docked })}
             >
               Backing list
             </Button>
@@ -288,7 +288,13 @@ function FullPlayer({ onClose }: { onClose: () => void }) {
   );
 }
 
-function BackingList({ onClose }: { onClose: () => void }) {
+function BackingList({
+  onClose,
+  docked,
+}: {
+  onClose: () => void;
+  docked?: boolean;
+}) {
   const media = useSessionMedia();
   const { player, tracks, send } = media;
   return (
@@ -327,7 +333,12 @@ function BackingList({ onClose }: { onClose: () => void }) {
                         aria-label={`Cue ${track.title}`}
                         onClick={() =>
                           void send({ kind: 'cue', asset: track.id }).then(
-                            (ok) => ok && media.setSheet({ kind: 'player' }),
+                            (ok) => {
+                              if (ok) {
+                                if (docked) onClose();
+                                else media.setSheet({ kind: 'player' });
+                              }
+                            },
                           )
                         }
                       >
@@ -539,7 +550,8 @@ export function MediaSheets() {
   };
   if (!media.ready || !sheet) return null;
   if (sheet.kind === 'player') return <FullPlayer onClose={close} />;
-  if (sheet.kind === 'list') return <BackingList onClose={close} />;
+  if (sheet.kind === 'list')
+    return <BackingList onClose={close} docked={sheet.docked} />;
   if (sheet.kind === 'stems')
     return <StemsSheet sheet={sheet} onClose={close} />;
   const asset = tracks.find((track) => track.id === sheet.asset);
@@ -561,9 +573,11 @@ export function MediaSheets() {
  */
 export function BackingPanelBody({
   stems = true,
+  docked,
 }: {
   /** The stem faders; the dock's Stems tool shows them on its own. */
   stems?: boolean;
+  docked?: boolean;
 } = {}) {
   const media = useSessionMedia();
   const { player, shown, tracks, notice } = media;
@@ -581,7 +595,7 @@ export function BackingPanelBody({
               size="sm"
               variant="outline"
               className="justify-self-start"
-              onClick={() => media.setSheet({ kind: 'list' })}
+              onClick={() => media.setSheet({ kind: 'list', docked })}
             >
               Choose track
             </Button>
@@ -611,14 +625,16 @@ export function BackingPanelBody({
         )}
       </section>
       {stems && <LiveStemsPanel />}
-      <Button
-        size="sm"
-        variant="outline"
-        className="justify-self-start"
-        onClick={() => media.setSheet({ kind: 'player' })}
-      >
-        Open full player
-      </Button>
+      {!docked && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="justify-self-start"
+          onClick={() => media.setSheet({ kind: 'player' })}
+        >
+          Open full player
+        </Button>
+      )}
     </div>
   );
 }
