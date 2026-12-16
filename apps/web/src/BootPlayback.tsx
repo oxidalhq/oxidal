@@ -247,7 +247,7 @@ export function BootPlayback({
           >
             <SegmentedControl
               size="sm"
-              className="w-full max-w-xl"
+              className="w-full"
               aria-label="When Oxidal starts"
               value={policy}
               disabled={disabled || busy || !startup}

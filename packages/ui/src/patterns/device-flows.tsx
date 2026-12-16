@@ -350,7 +350,7 @@ export function BootPlayback({
       >
         <SegmentedControl
           size="sm"
-          className="w-full max-w-xl"
+          className="w-full"
           value={mode}
           onValueChange={(v) => v && onMode(v as BootMode)}
           aria-label="When Oxidal starts"
