@@ -536,6 +536,19 @@ export function ChainCanvas({
     ro.observe(el);
     return () => ro.disconnect();
   }, [fit, fitOnOpen, freePan]);
+  // Crossing between the phone and wider layouts (a rotation or a narrowed
+  // window) changes the reserved header and editor space: fit again so the
+  // chain is not left under the readings or off screen.
+  const wasRows = useRef(fitRows);
+  const refitLayout = useEffectEvent(() => {
+    const at = lastFrame.current;
+    if (at) fit(at.w, at.h, true);
+  });
+  useEffect(() => {
+    if (wasRows.current === fitRows) return;
+    wasRows.current = fitRows;
+    refitLayout();
+  }, [fitRows]);
 
   const focus = (id: string, following = false) => {
     const n = nodes.find((x) => x.id === id);
