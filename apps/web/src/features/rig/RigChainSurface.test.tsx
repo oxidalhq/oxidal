@@ -129,6 +129,7 @@ function graph() {
 function show(
   matching: RigDocument,
   phase: RigAudioState['phase'] = 'running',
+  protect = false,
 ) {
   const state = {
     phase,
@@ -152,6 +153,7 @@ function show(
     gears: {},
     narrow: false,
     switching: false,
+    protect,
   });
   const rig = {
     canvasChoice: null,
@@ -266,6 +268,15 @@ it('draws a straight chain with a + in every gap', () => {
   expect(
     screen.queryByRole('region', { name: 'Mixed signal chain' }),
   ).toBeNull();
+});
+
+it('offers no + and no moves while Protect is on, but keeps the blocks', () => {
+  const { chain, vm } = show(serial(), 'running', true);
+  expect(blocks(chain)).toEqual(['comp', 'drive']);
+  expect(
+    within(chain).queryAllByRole('button', { name: /^Add or split/ }),
+  ).toHaveLength(0);
+  expect(vm.controlsHeld).toBe(true);
 });
 
 it('keeps stopped-audio guidance out of the canvas header', () => {

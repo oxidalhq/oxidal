@@ -69,7 +69,9 @@ export function useProtect(connected: boolean) {
   useEffect(() => {
     let alive = true;
     const read = () => {
-      void protectState()
+      // Any failure, even one thrown before a request, reads as unknown.
+      void Promise.resolve()
+        .then(() => protectState())
         .then((s) => alive && setProtectOn(s.on))
         .catch(() => alive && setProtectOn(null));
     };

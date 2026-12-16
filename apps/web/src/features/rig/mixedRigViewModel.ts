@@ -135,6 +135,8 @@ export type MixedRigViewInput = {
   switching: boolean;
   /** An edit's new version is starting: the chain stays drawn meanwhile. */
   applying?: boolean;
+  /** Protect is on: the rig plays and scenes switch, but nothing is edited. */
+  protect?: boolean;
 };
 
 export function mixedRigViewModel({
@@ -154,6 +156,7 @@ export function mixedRigViewModel({
   gears,
   switching,
   applying = false,
+  protect = false,
 }: MixedRigViewInput) {
   const running = state.phase === 'running';
   const nodes =
@@ -269,6 +272,7 @@ export function mixedRigViewModel({
   // What holds the block's controls: everything above except a command in
   // flight, which only delays the next value (no flicker while dragging).
   const controlsHeld =
+    protect ||
     !connected ||
     eqBusy ||
     !running ||
@@ -853,6 +857,7 @@ export function mixedRigViewModel({
     unavailable,
     measuring,
     disabled,
+    protected: protect,
     controlsHeld,
     nativeModels,
     slots,

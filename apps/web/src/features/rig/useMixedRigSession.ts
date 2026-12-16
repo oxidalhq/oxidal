@@ -55,6 +55,7 @@ import {
 import { keepScenes, retainActiveScene, updateScenes } from '../../sceneEdit';
 import { readScenes, writeScenes } from '../../sceneFormat';
 import { canPreviewNativeBypass } from '../../sceneNativeBypass';
+import { useProtect } from '../stage/stageState';
 import {
   key,
   laneBlockId,
@@ -242,6 +243,8 @@ export function useMixedRigSession({
   const [namingScene, setNamingScene] = useState<string | null>(null);
   /** Save while the heard mix differs from its scene asks what to keep (V37). */
   const [saveReview, setSaveReview] = useState(false);
+  // Protect keeps the rig playable and scenes switching, but locks editing.
+  const protectedMode = useProtect(connected).protect === true;
   const [copyOnEdit, setCopyOnEdit] = useState<{
     copy: string;
     source: string;
@@ -1771,6 +1774,7 @@ export function useMixedRigSession({
           narrow,
           switching,
           applying: editing || applying,
+          protect: protectedMode,
         };
   function withSelection(model: ReturnType<typeof mixedRigViewModel>) {
     return {

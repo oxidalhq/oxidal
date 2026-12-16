@@ -129,8 +129,13 @@ export function FocusWorkspace({
       save={
         edits && {
           label: 'Save preset',
-          title: edits.saveTitle,
-          onClick: edits.canSave && !edits.saving ? edits.onSave : undefined,
+          title: vm.protected
+            ? 'Protect is on: turn it off to save'
+            : edits.saveTitle,
+          onClick:
+            edits.canSave && !edits.saving && !vm.protected
+              ? edits.onSave
+              : undefined,
         }
       }
     >

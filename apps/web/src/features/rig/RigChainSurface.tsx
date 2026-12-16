@@ -106,11 +106,13 @@ export function RigChainSurface({
   const setView = onView ?? setOwnView;
   const locked = rigLocked(rig) || !!focus?.pending;
   if (!canvasRoute) return <RigChainSurfaceChooser rig={rig} vm={vm} />;
-  const editing = editable && !!fullRoute;
+  // Protect locks editing: no + points, moves or removals, as in the design
+  // system's Focus rig. Selecting a block to see it still works.
+  const editing = editable && !!fullRoute && !vm.protected;
   /** Blocks go anywhere but ahead of a scene's tone. */
   const gaps = (at: RouteAt) =>
     !sceneCanvas || at.split !== sceneCanvas.split || at.index > 0;
-  const canReorderSceneMix = !!focus && sceneMixRouting;
+  const canReorderSceneMix = !!focus && sceneMixRouting && !vm.protected;
   const canReorder = editing || canReorderSceneMix;
   const movable = (id: string) =>
     nodes.find((n) => n.id === id)?.kind === 'lv2' &&
@@ -152,7 +154,7 @@ export function RigChainSurface({
       return;
     void shiftPath(id, step);
   };
-  const canInsert = editing || sceneMixRouting;
+  const canInsert = editing || (sceneMixRouting && !vm.protected);
   const open = canInsert && running && !locked;
   const sceneIndex =
     vm.state.control?.scenes?.scenes.findIndex(
@@ -394,7 +396,9 @@ export function RigChainSurface({
               : undefined
           }
           onAddBefore={
-            running && !locked ? (tile) => void rig.addBefore(tile) : undefined
+            running && !locked && !vm.protected
+              ? (tile) => void rig.addBefore(tile)
+              : undefined
           }
           onKey={canReorder && running ? onKey : undefined}
           disabled={locked}
