@@ -456,16 +456,20 @@ export function BlockBox({
             // A disabled switch shows no tooltip, so its wrapper says why.
             <span
               title={
-                !(bypass || selectedView.branch)
-                  ? 'The device reports no on and off control for this block.'
-                  : undefined
+                vm.protected
+                  ? 'Protect is on: turn it off to switch blocks'
+                  : !(bypass || selectedView.branch)
+                    ? 'The device reports no on and off control for this block.'
+                    : undefined
               }
             >
               <Switch
                 id={id}
                 aria-label={`${label} on`}
                 checked={on}
-                disabled={busy || !(bypass || selectedView.branch)}
+                disabled={
+                  busy || vm.protected || !(bypass || selectedView.branch)
+                }
                 onCheckedChange={toggle}
               />
             </span>

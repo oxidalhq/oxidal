@@ -178,7 +178,8 @@ export function LiveLv2Panel({
             />
           );
         }}
-        disabled={disabled}
+        // Protect shows the block's state but locks every change to it.
+        disabled={disabled || vm.protected}
       />
       {plugin && state.control && supportsNamedSettings(plugin.uri) && (
         <NamedSettings
