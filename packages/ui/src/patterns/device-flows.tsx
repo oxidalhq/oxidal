@@ -282,7 +282,7 @@ export function StorageLock({
         <div
           role="group"
           aria-label="Mode at next boot"
-          className="grid w-full max-w-xl gap-2 sm:grid-cols-2"
+          className="grid w-full gap-2 sm:grid-cols-2"
         >
           <Button
             variant="outline"
