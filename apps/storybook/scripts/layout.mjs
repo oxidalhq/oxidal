@@ -33,7 +33,7 @@ const CONTRAST = [
 ];
 // These viewports allow horizontal scrolling or panning.
 const SCROLLERS =
-  '[data-slot=route],[data-slot=chain],[data-slot=chain-canvas],[data-slot=pan-zoom],[data-slot=tabs-list],[data-slot=stem-mixer],[data-slot=scroll-area],[data-slot=sheet-viewer]';
+  '[data-slot=route],[data-slot=chain],[data-slot=chain-canvas],[data-slot=pan-zoom],[data-slot=tabs-list],[data-slot=stem-mixer],[data-slot=scroll-area],[data-slot=sheet-viewer],.orb-stage';
 
 const focusOnly = process.argv.includes('--focus');
 const requestedStory = process.argv
@@ -201,10 +201,16 @@ for (const [device, width, height] of WIDTHS)
               ].includes(mark.getAttribute('src')) &&
               mark.naturalWidth > 0 &&
               getComputedStyle(mark).filter === 'none' &&
-              Math.abs(
-                mark.width / mark.height -
-                  mark.naturalWidth / mark.naturalHeight,
-              ) < 0.1
+              (() => {
+                // Whole-pixel width and height round a small mark too far.
+                const box = mark.getBoundingClientRect();
+                return (
+                  Math.abs(
+                    box.width / box.height -
+                      mark.naturalWidth / mark.naturalHeight,
+                  ) < 0.1
+                );
+              })()
             );
           }))
         )

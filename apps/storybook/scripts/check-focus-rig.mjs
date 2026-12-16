@@ -92,8 +92,8 @@ export async function checkFocusRig(browser, origin) {
         ]),
       );
   for (const name of [
-    'Input levels',
-    'Output levels',
+    'IN · Input levels',
+    'OUT · Output levels',
     'Split junction',
     'Merge junction',
   ]) {
@@ -481,11 +481,20 @@ export async function checkFocusRig(browser, origin) {
       );
       await chosen.waitFor();
       await settle();
-      const tree = await chosen.boundingBox();
+      // The Tree fits to the canvas on its first size report; wait for it.
+      let tree = await chosen.boundingBox();
+      for (
+        let tries = 0;
+        tries < 20 && Math.abs(tree.width - map.width) >= 1;
+        tries++
+      ) {
+        await page.waitForTimeout(50);
+        tree = await chosen.boundingBox();
+      }
       assert.ok(
         Math.abs(tree.width - map.width) < 1 &&
           Math.abs(tree.height - map.height) < 1,
-        width + ' Map and Tree card sizes must match',
+        `${width} Map and Tree card sizes must match: map ${map.width}×${map.height}, tree ${tree.width}×${tree.height}`,
       );
       assert.ok(
         await chosen.evaluate((el) => {
