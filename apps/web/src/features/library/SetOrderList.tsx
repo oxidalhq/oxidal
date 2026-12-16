@@ -525,6 +525,7 @@ export function SetOrderList({
     <div className="space-y-3">
       <SetListEditor
         name="Set list"
+        quietName
         entries={order.entries.map(({ entry, name, content }) => {
           const { version, scene, track, sheet } = entry.settings;
           const preset = presetKey(entry.preset);

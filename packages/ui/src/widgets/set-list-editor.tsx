@@ -110,6 +110,7 @@ export function SetListEditor({
   disabled = false,
   error,
   className,
+  quietName = false,
   waiting,
   onFix,
   onDropWaiting,
@@ -129,6 +130,9 @@ export function SetListEditor({
   disabled?: boolean;
   error?: React.ReactNode;
   className?: string;
+  /** The page already shows this name as its heading: keep it for screen
+   * readers only, so the title is not repeated. */
+  quietName?: boolean;
   /** Sounds waiting for tones or an effect pack, shown in their place. */
   waiting?: WaitingRow[];
   /** Get tones or install the pack for a waiting sound. */
@@ -292,7 +296,7 @@ export function SetListEditor({
     >
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div className="grid gap-0.5">
-          <Title as="h2" size="md">
+          <Title as="h2" size="md" className={cn(quietName && 'sr-only')}>
             {name}
           </Title>
           <Caption>
