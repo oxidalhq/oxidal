@@ -250,8 +250,10 @@ export function TunerTool({
   const owner = useContext(TunerContext);
   if (!owner) return null;
   const { state, pitch, error, a4, look, monitor, listening } = owner;
+  // The dock gives no spacing of its own: keep the face, any error and the
+  // button apart.
   return (
-    <>
+    <div className="grid min-w-0 gap-3">
       <TunerFace
         size={stage ? 'lg' : 'md'}
         note={listening ? (pitch?.note ?? null) : null}
@@ -267,10 +269,14 @@ export function TunerTool({
         }
       />
       {error && <p role="alert">{error}</p>}
-      <Button variant="outline" onClick={onStart}>
+      <Button
+        variant="outline"
+        className="justify-self-start"
+        onClick={onStart}
+      >
         {listening ? 'Tuner controls' : 'Start tuning'}
       </Button>
-    </>
+    </div>
   );
 }
 
