@@ -223,7 +223,10 @@ it('plots normalized capture controls at their actual positions and follows read
     toJSON: () => ({}),
   });
   const input = screen.getByRole('slider', { name: 'Input gain' });
-  fireEvent(input, new MouseEvent('pointerdown', { bubbles: true }));
+  fireEvent(
+    input,
+    new MouseEvent('pointerdown', { bubbles: true, clientX: 50, clientY: 50 }),
+  );
   fireEvent(
     input,
     new MouseEvent('pointermove', { bubbles: true, clientX: 50, clientY: 30 }),

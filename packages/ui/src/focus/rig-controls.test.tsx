@@ -57,8 +57,17 @@ it.each([
     vi.spyOn(knob.parentElement!, 'getBoundingClientRect').mockReturnValue(
       new DOMRect(0, 0, 100, 100),
     );
+    // Start away from the centre. A horizontal gesture must keep the other axis.
+    fireEvent.pointerDown(knob, { pointerId: 1, clientX: 15, clientY: 58 });
+    fireEvent.pointerMove(knob, { pointerId: 1, clientX: 35, clientY: 58 });
+    fireEvent.pointerUp(knob, { pointerId: 1 });
+    expect(values()[0]).not.toBe(before[0]);
+    expect(values()[1]).toBe(before[1]);
+    fireEvent.click(undo);
+    expect(values()).toEqual(before);
+    const yMax = Number(slider(y).getAttribute('aria-valuemax'));
     function drag() {
-      fireEvent.pointerDown(knob, { pointerId: 1 });
+      fireEvent.pointerDown(knob, { pointerId: 1, clientX: 15, clientY: 58 });
       fireEvent.pointerMove(knob, { pointerId: 1, clientX: 35, clientY: 25 });
     }
     drag();
@@ -69,7 +78,7 @@ it.each([
     fireEvent.pointerUp(knob, { pointerId: 1 });
     const after = values();
     expect(after[0]).not.toBe(before[0]);
-    expect(after[1]).toBe(role === 'delay' ? '83' : '75');
+    expect(Number(after[1])).toBe(Math.round(Number(before[1]) + 0.33 * yMax));
     fireEvent.click(undo);
     expect(values()).toEqual(before);
     expect(undo).toBeDisabled();

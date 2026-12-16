@@ -137,7 +137,17 @@ export function VisualControl({
   className?: string;
 }) {
   const box = React.useRef<HTMLDivElement>(null);
-  const [active, setActive] = React.useState<string | null>(null);
+  const [drag, setDrag] = React.useState<{
+    id: string;
+    pointer: number;
+    x: number;
+    y: number;
+    clientX: number;
+    clientY: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const active = drag?.id;
   const draftRef = React.useRef<[string, number][]>([]);
   const [draft, setDraft] = React.useState<Record<string, number>>({});
   const byId = Object.fromEntries(
@@ -172,7 +182,7 @@ export function VisualControl({
     const values = draftRef.current;
     draftRef.current = [];
     setDraft({});
-    setActive(null);
+    setDrag(null);
     if (commit && values.length > 0) onCommit?.(values);
   };
   const mapped = (HANDLES[role ?? kind] ?? HANDLES[kind] ?? []).filter(
@@ -194,11 +204,10 @@ export function VisualControl({
     : mapped;
 
   const move = (handle: Handle, clientX: number, clientY: number) => {
-    const rect = box.current?.getBoundingClientRect();
-    if (!rect) return;
-    const ux = (clientX - rect.left) / rect.width;
-    const screenY = 1 - (clientY - rect.top) / rect.height;
-    const uy = parameterPlot ? (screenY - 0.1) / 0.8 : screenY;
+    if (!drag) return;
+    // Keep the initial grab offset, even when the hit area is larger than the dot.
+    const ux = drag.x + (clientX - drag.clientX) / drag.width;
+    const uy = drag.y - (clientY - drag.clientY) / drag.height;
     const next: [string, number][] = [];
     if (handle.x)
       next.push([
@@ -329,21 +338,37 @@ export function VisualControl({
               title={text}
               data-active={active === handle.id || undefined}
               onPointerDown={(event) => {
-                if (disabled) return;
+                const bounds = box.current?.getBoundingClientRect();
+                if (disabled || drag || !bounds?.width || !bounds.height)
+                  return;
                 event.preventDefault();
                 (event.currentTarget as HTMLElement).setPointerCapture(
                   event.pointerId,
                 );
-                setActive(handle.id);
+                setDrag({
+                  id: handle.id,
+                  pointer: event.pointerId,
+                  x,
+                  y,
+                  clientX: event.clientX,
+                  clientY: event.clientY,
+                  width: bounds.width,
+                  height: bounds.height * (parameterPlot ? 0.8 : 1),
+                });
               }}
               onPointerMove={(event) =>
                 active === handle.id &&
+                drag?.pointer === event.pointerId &&
                 move(handle, event.clientX, event.clientY)
               }
-              onPointerUp={() => finish(true)}
-              onPointerCancel={() => finish(false)}
-              onLostPointerCapture={() => {
-                if (draftRef.current.length) finish(false);
+              onPointerUp={(event) => {
+                if (drag?.pointer === event.pointerId) finish(true);
+              }}
+              onPointerCancel={(event) => {
+                if (drag?.pointer === event.pointerId) finish(false);
+              }}
+              onLostPointerCapture={(event) => {
+                if (drag?.pointer === event.pointerId) finish(false);
               }}
               onKeyDown={(event) => {
                 if (disabled) return;
@@ -360,8 +385,14 @@ export function VisualControl({
                 event.preventDefault();
               }}
               className={cn(
-                'absolute grid size-8 -translate-x-1/2 translate-y-1/2 cursor-grab place-items-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-ring',
-                active === handle.id && 'cursor-grabbing',
+                'absolute grid size-8 -translate-x-1/2 translate-y-1/2 place-items-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-ring',
+                disabled
+                  ? 'cursor-default'
+                  : handle.x && handle.y
+                    ? 'cursor-move'
+                    : handle.x
+                      ? 'cursor-ew-resize'
+                      : 'cursor-ns-resize',
               )}
               style={{
                 left: `${x * 100}%`,
