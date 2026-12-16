@@ -516,6 +516,16 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
       name: 'New empty preset',
       exact: true,
     });
+    const desktop = page.viewportSize()!;
+    const body = page.locator('.focus-preset-picker [data-slot="dialog-body"]');
+    for (const width of [355, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(newEmpty).toBeInViewport({ ratio: 1 });
+      await expect
+        .poll(() => body.evaluate((el) => el.scrollWidth - el.clientWidth))
+        .toBeLessThanOrEqual(1);
+    }
+    await page.setViewportSize(desktop);
     await newEmpty.click();
     const confirm = page.getByRole('dialog', {
       name: 'Discard edits and play an empty preset?',

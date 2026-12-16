@@ -736,7 +736,7 @@ export function RigPresetSelector({
       {open && !confirmEmpty && !preview && !recipePreview && (
         <AdjustmentDialog
           title="Choose a preset"
-          className="focus-preset-picker sm:max-w-2xl"
+          className="focus-preset-picker sm:max-w-2xl [&_[data-slot=dialog-body]]:grid-cols-1"
           onCancel={() => {
             if (creatingEmpty) return;
             setEmptyError('');
@@ -826,7 +826,10 @@ export function RigPresetSelector({
             }}
           >
             {!found && (
-              <TabsList aria-label="Preset source">
+              <TabsList
+                aria-label="Preset source"
+                className="max-sm:grid max-sm:grid-cols-2 max-sm:[mask-image:none] max-sm:px-0 max-sm:[&>button]:px-1"
+              >
                 {SOURCES.map(([origin, label]) => (
                   <TabsTrigger key={origin} value={origin}>
                     {label}{' '}
