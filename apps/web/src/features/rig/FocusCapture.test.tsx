@@ -219,3 +219,10 @@ it.each([false, true])(
       });
   },
 );
+
+it('leaves the creator blank until the catalogue names them', () => {
+  const p = props();
+  render(<FocusCapture {...p} source={undefined} />);
+  expect(screen.getByRole('link', { name: /View capture/ })).toBeVisible();
+  expect(screen.queryByText(/Unknown creator/)).toBeNull();
+});

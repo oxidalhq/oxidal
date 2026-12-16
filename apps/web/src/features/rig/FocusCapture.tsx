@@ -55,7 +55,9 @@ function CaptureCredit({ tone, model }: { tone: Tone; model?: string }) {
         <strong className="text-sm">{tone.title}</strong>
         {model && model !== tone.title && <span>{model}</span>}
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm [&_a]:underline [&_a]:decoration-wire [&_a]:underline-offset-4 [&_a]:hover:text-brand">
-          <CreatorBadge src={tone.creator.avatar} name={tone.creator.name} />
+          {by && (
+            <CreatorBadge src={tone.creator.avatar} name={tone.creator.name} />
+          )}
           {profile && by ? (
             <a
               href={profile}
@@ -192,7 +194,8 @@ export function FocusCapture({
         ? {
             kind: 'tone3000',
             title: model ?? label,
-            creator: { name: 'Unknown creator' },
+            // Leave the creator blank until the catalogue says who made it.
+            creator: { name: '' },
             licence: '',
             page: toneLink({ id: selectedToneId, url: '' }),
             image: toneImage(selectedToneId),
