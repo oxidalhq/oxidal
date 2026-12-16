@@ -24,6 +24,11 @@ html {
 }
 
 @layer base {
+  /* Native range inputs (path levels and pans) follow the ink of the
+     design-system sliders instead of the browser's blue. */
+  :where(input[type='range']) {
+    accent-color: var(--foreground);
+  }
   :where(
     button:not(:disabled),
     a[href],
