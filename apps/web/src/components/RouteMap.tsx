@@ -1,5 +1,5 @@
 import { GitFork, GitMerge, Plus, PushPin } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
 import { layoutGraph } from '@oxidal/design-system/lib/chain-graph';
@@ -15,6 +15,7 @@ import { UnsavedBlock } from '@oxidal/design-system/widgets/unsaved-block';
 import { focusFrame } from '../features/rig/focusFrame';
 import { edgeKey, routeGraph } from '../features/rig/routeGraph';
 import type { FocusMap } from '../features/rig/useFocusView';
+import { routeSpot } from '../rigChain';
 import type { RouteTreeProps } from './RouteTree';
 
 /**
@@ -41,6 +42,32 @@ export function RouteMap(
   const vertical = useVerticalRig();
   const f = props.focus;
   const [drag, setDrag] = useState<Offsets>();
+
+  // Keep the source still during publication. A confirmed move starts at
+  // its new slot, without carrying a manual offset into the next branch.
+  const moved = useRef<{ id: string; blockId: string; from: string } | null>(
+    null,
+  );
+  function slotOf(blockId: string) {
+    const spot = routeSpot(props.route, blockId);
+    return JSON.stringify([
+      spot?.owners.map(({ split, path }) => [split, path]),
+      spot?.index,
+    ]);
+  }
+  useLayoutEffect(() => {
+    const pending = moved.current;
+    if (!pending || !f || props.disabled) return;
+    moved.current = null;
+    if (pending.from !== slotOf(pending.blockId)) {
+      f.arrange((current) => {
+        if (!current[pending.id]) return current;
+        const next = { ...current };
+        delete next[pending.id];
+        return next;
+      });
+    }
+  });
 
   const [expanded, setExpanded] = useState<boolean | null>(null);
   const open = expanded ?? !vertical;
@@ -267,8 +294,11 @@ export function RouteMap(
               ? (id, edge) => {
                   const blockId = block.get(id);
                   const where = at.get(edgeKey(edge));
-                  if (blockId && where && (props.gaps?.(where) ?? true))
+                  if (blockId && where && (props.gaps?.(where) ?? true)) {
+                    if (f?.offsets[id])
+                      moved.current = { id, blockId, from: slotOf(blockId) };
                     props.onMove!(blockId, where);
+                  }
                 }
               : undefined
           }

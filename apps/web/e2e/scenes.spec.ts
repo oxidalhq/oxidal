@@ -2635,6 +2635,16 @@ test('Focus moves a scene-mix block by its grip and reports the unsaved routing 
       await request.get('/api/v1/presets/rigs/' + playing())
     ).json()) as RigDocument;
     expect(routeSpot(sceneMixRoute(edited.manifest), bloom.id)?.index).toBe(1);
+    const neighbour = focus
+      .locator('[data-block] > button')
+      .filter({ hasText: 'Branch Delay' });
+    await expect
+      .poll(async () =>
+        Math.abs(
+          (await card.boundingBox())!.y - (await neighbour.boundingBox())!.y,
+        ),
+      )
+      .toBeLessThan(1);
     expect(readScenes(edited.manifest)).toMatchObject({
       scenes,
       initial_scene: 'verse',
