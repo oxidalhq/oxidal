@@ -216,7 +216,13 @@ export function EdgeLane({
         showValue={false}
       />
       {!control && (
-        <svg width="32" height="14" aria-hidden="true">
+        <svg
+          width="32"
+          height="14"
+          className="max-w-full"
+          viewBox="0 0 32 14"
+          aria-hidden="true"
+        >
           <text
             x="16"
             y="11"

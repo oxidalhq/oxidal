@@ -905,8 +905,8 @@ export function DockZones({
           focus
             ? cn(
                 GLASS,
-                'focus-side-strip absolute top-1/2 z-20 max-h-[calc(100%-12rem)] -translate-y-1/2 overflow-y-auto bg-card p-1 [&_svg]:opacity-100',
-                id === 'left' ? 'left-2' : 'right-2',
+                'focus-side-strip absolute top-1/2 z-20 max-h-[calc(100%-12rem)] -translate-y-1/2 overflow-y-auto bg-card px-0 py-1 [&_svg]:opacity-100',
+                id === 'left' ? 'left-0.5' : 'right-0.5',
               )
             : className
         }

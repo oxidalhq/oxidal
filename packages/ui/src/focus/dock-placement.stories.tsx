@@ -187,7 +187,7 @@ export const FocusPlacements: StoryObj = {
       name: 'Library, floating',
     });
     const header = floating.querySelector('header')!;
-    await expect(getComputedStyle(header).cursor).toBe('grab');
+    await expect(getComputedStyle(header).cursor).toBe('move');
     const menu = within(floating).getByRole('button', {
       name: 'Library: where to keep it',
     });
@@ -355,5 +355,28 @@ export const FoldedEdges: StoryObj = {
         .getBoundingClientRect();
     await expect(strip('Left').right).toBeLessThan(lane('left').left);
     await expect(strip('Right').left).toBeGreaterThan(lane('right').right);
+    const bounds = canvas.getByRole('main').getBoundingClientRect();
+    const balanced = async () => {
+      const input = canvas
+        .getByRole('meter', { name: 'In' })
+        .getBoundingClientRect();
+      const output = canvas
+        .getByRole('meter', { name: 'Out' })
+        .getBoundingClientRect();
+      await expect(input.left - bounds.left).toBeCloseTo(
+        bounds.right - output.right,
+        0,
+      );
+    };
+    await balanced();
+    for (const side of ['left', 'right']) {
+      await userEvent.click(
+        canvas.getByRole('button', { name: 'Open the ' + side + ' dock' }),
+      );
+      await balanced();
+      await userEvent.click(
+        canvas.getByRole('button', { name: 'Minimise the ' + side + ' dock' }),
+      );
+    }
   },
 };

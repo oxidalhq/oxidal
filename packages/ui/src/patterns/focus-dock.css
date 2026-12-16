@@ -73,24 +73,18 @@
   }
 }
 
-/* Reserve only the occupied edge. Leave canvas and inspector coordinates alone. */
-[data-slot='dock-zones'] {
-  --folded-edge: calc(var(--spacing-control-xs) + 1.25rem + 2px);
-}
-@media (pointer: coarse) {
-  [data-slot='dock-zones'] {
-    --folded-edge: calc(var(--spacing-touch) + 1.25rem + 2px);
+/* Keep both meters centred about the rig even with a single folded tool.
+   Allow for the icon target, two borders and a narrow outer margin. */
+[data-slot='dock-zones']:has(.focus-side-strip)
+  .focus-rig
+  [data-slot='edge-lanes'] {
+  inset-inline: calc(var(--spacing-control-xs) + 6px);
+  & [data-slot='edge-lane'] {
+    padding-inline: 0;
   }
-}
-[data-slot='dock-zones']:has(.focus-side-strip[data-zone='left'])
-  .focus-rig
-  [data-slot='edge-lane'][data-side='left'] {
-  left: var(--folded-edge);
-}
-[data-slot='dock-zones']:has(.focus-side-strip[data-zone='right'])
-  .focus-rig
-  [data-slot='edge-lane'][data-side='right'] {
-  right: var(--folded-edge);
+  @media (pointer: coarse) {
+    inset-inline: calc(var(--spacing-touch) + 6px);
+  }
 }
 @media (hover: hover) and (pointer: fine) {
   .focus-side-strip:not([data-display='epaper'] *) {
