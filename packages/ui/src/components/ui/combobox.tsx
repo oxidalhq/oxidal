@@ -3,6 +3,7 @@ import * as PopoverPrimitive from '@radix-ui/react-popover';
 import * as React from 'react';
 
 import { cn } from '../../lib/cn';
+import { useFloatingLayer } from '../../lib/overlay-layer';
 import { Caption } from './text';
 
 export type ComboboxOption = {
@@ -41,6 +42,7 @@ export function Combobox({
   id?: string;
   disabled?: boolean;
 }) {
+  const layer = useFloatingLayer();
   const reactId = React.useId();
   const listId = `${id ?? reactId}-list`;
   const [open, setOpen] = React.useState(false);
@@ -140,7 +142,10 @@ export function Combobox({
             const target = event.target as HTMLElement;
             if (target.closest('[data-slot=combobox]')) event.preventDefault();
           }}
-          className="z-popover w-[var(--radix-popover-trigger-width)] overflow-hidden rounded-lg border border-border bg-raised shadow-raised outline-none"
+          className={cn(
+            'w-[var(--radix-popover-trigger-width)] overflow-hidden rounded-lg border border-border bg-raised shadow-raised outline-none',
+            layer,
+          )}
         >
           <ul
             id={listId}

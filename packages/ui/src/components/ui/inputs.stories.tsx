@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useRef, useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { Combobox, type ComboboxOption } from './combobox';
+import { Dialog, DialogBody, DialogContent, DialogHeader } from './dialog';
 import { NumberField, RelativeAdjustment } from './number-field';
 import { InlineFader, Slider } from './slider';
 import { Caption, Label } from './text';
@@ -244,6 +245,39 @@ Comboboxes_.play = async ({ canvasElement }) => {
   await userEvent.type(field, 'twin');
   await userEvent.keyboard('{Enter}');
   await expect(await canvas.findByText('Chosen: twin')).toBeVisible();
+};
+
+export const ComboboxInDialog: StoryObj = {
+  render: () => (
+    <Dialog defaultOpen>
+      <DialogContent>
+        <DialogHeader title="Choose a model" />
+        <DialogBody>
+          <Comboboxes />
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
+  ),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const field = await page.findByRole('combobox', { name: 'Model' });
+    await userEvent.click(field);
+    await userEvent.type(field, 'twin');
+    const option = await page.findByRole('option', { name: /Twin clean/ });
+    await waitFor(async () => {
+      const rect = option.getBoundingClientRect();
+      await expect(
+        option.contains(
+          option.ownerDocument.elementFromPoint(
+            rect.x + rect.width / 2,
+            rect.y + rect.height / 2,
+          ),
+        ),
+      ).toBe(true);
+    });
+    await userEvent.click(option);
+    await expect(await page.findByText('Chosen: twin')).toBeVisible();
+  },
 };
 
 NumberFields_.play = async ({ canvasElement }) => {
