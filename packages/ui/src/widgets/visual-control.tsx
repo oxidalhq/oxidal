@@ -409,9 +409,10 @@ export function VisualControl({
                       ? 'cursor-ew-resize'
                       : 'cursor-ns-resize',
               )}
+              // The dot stays whole inside the plot at either end of a range.
               style={{
-                left: `${x * 100}%`,
-                bottom: `${(parameterPlot ? 0.1 + 0.8 * y : y) * 100}%`,
+                left: `clamp(0.5rem, ${x * 100}%, calc(100% - 0.5rem))`,
+                bottom: `clamp(0.5rem, ${(parameterPlot ? 0.1 + 0.8 * y : y) * 100}%, calc(100% - 0.5rem))`,
               }}
             >
               <span
