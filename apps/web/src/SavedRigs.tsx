@@ -149,6 +149,7 @@ export function SavedRigs({
   docked = false,
   connected,
   onOpenRig,
+  playingRevision,
   refresh = 0,
   query: controlledQuery,
   onQuery: setControlledQuery,
@@ -166,6 +167,7 @@ export function SavedRigs({
   onManage,
 }: {
   docked?: boolean;
+  playingRevision?: string | null;
   refresh?: number;
   query?: string;
   onQuery?: (value: string) => void;
@@ -298,10 +300,12 @@ export function SavedRigs({
       if (alive.current) setBusy(false);
     }
   }
+  const readId = useRef(0);
   function readRig() {
+    const id = ++readId.current;
     return rigAudioState()
       .then((rig) => {
-        if (!alive.current) return;
+        if (!alive.current || id !== readId.current) return;
         setRunning(rig.phase === 'running');
         setModified(!!rig.control?.modified);
         setReady(readyRevisions(rig));
@@ -374,13 +378,17 @@ export function SavedRigs({
     void readKeepReady()
       .then((saved) => alive.current && setPreparedState(saved))
       .catch(() => {});
-    void readRig();
     void readMembers();
     return () => {
       current = false;
       alive.current = false;
     };
   }, [refresh, reload, fail, origin, searching]);
+  // The dock stays mounted while the picker changes the playing rig.
+  // Refresh all playback badges together without resetting list pagination.
+  useEffect(() => {
+    void readRig();
+  }, [playingRevision, refresh, reload, origin, searching]);
   async function play(revision: string, openMidi = false) {
     setBusy(true);
     setLoadingId(revision);

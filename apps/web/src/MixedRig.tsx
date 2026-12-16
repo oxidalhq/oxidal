@@ -51,6 +51,7 @@ import { ScenePads } from './ScenePads';
 export function MixedRig(props: {
   connected: boolean;
   onPlaying: (name: string | null) => void;
+  onPlayingRevision?: (revision: string | null) => void;
   onPresent: (present: boolean) => void;
   otherPlaying: boolean;
   focus?: boolean;

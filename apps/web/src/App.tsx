@@ -177,6 +177,7 @@ function InstrumentApp() {
   const [graphPresent, setGraphPresent] = useState(false);
   // The standalone player can report stopped while the mixed worker plays.
   const [mixedPresent, setMixedPresent] = useState<boolean | null>(null);
+  const [playingRevision, setPlayingRevision] = useState<string | null>();
   const [mixedName, setMixedName] = useState<string | null>(null);
   const audioRunning =
     playingName !== null || graphName !== null || mixedName !== null;
@@ -799,6 +800,7 @@ function InstrumentApp() {
                     <Library
                       connected={connected}
                       docked
+                      playingRevision={playingRevision}
                       onOpenRig={() => navigate('rig')}
                     />
                   </CompactWorkspace.Provider>
@@ -1020,6 +1022,7 @@ function InstrumentApp() {
                       }
                       connected={connected}
                       onPlaying={setMixedName}
+                      onPlayingRevision={focus ? setPlayingRevision : undefined}
                       onPresent={setMixedPresent}
                       onAudioSetup={() => {
                         showSettings();

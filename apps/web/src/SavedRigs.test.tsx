@@ -115,6 +115,34 @@ it('skips factory-only pages before declaring Mine empty', async () => {
   expect(screen.queryByText('Factory only')).toBeNull();
 });
 
+it('updates docked playback badges after a picker recall without reloading the list', async () => {
+  const props = {
+    connected: true,
+    docked: true,
+    onOpenRig: () => {},
+    origin: 'oxidal_example' as const,
+  };
+  const audio = (index: number) =>
+    ({
+      phase: 'running',
+      configured: { revision: revisions[index] },
+      control: { modified: index === 0 },
+    }) as never;
+  vi.mocked(rigAudioState)
+    .mockResolvedValueOnce(audio(0))
+    .mockResolvedValueOnce(audio(1));
+  const { rerender } = render(
+    <SavedRigs {...props} playingRevision={revisions[0]} />,
+  );
+  await screen.findByRole('button', { name: 'Playing Factory 1' });
+  expect(screen.getByText('Unsaved')).toBeVisible();
+  rerender(<SavedRigs {...props} playingRevision={revisions[1]} />);
+  await screen.findByRole('button', { name: 'Playing Factory 2' });
+  expect(screen.getByRole('button', { name: 'Play Factory 1' })).toBeVisible();
+  expect(screen.queryByText('Unsaved')).toBeNull();
+  expect(rigLibrary).toHaveBeenCalledTimes(1);
+});
+
 it('searches later Library pages for a saved rig', async () => {
   const row = (revision: string, name: string) => ({
     revision,

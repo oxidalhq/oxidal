@@ -118,8 +118,10 @@ export function Library({
   connected,
   onOpenRig,
   docked = false,
+  playingRevision,
 }: {
   docked?: boolean;
+  playingRevision?: string | null;
   connected: boolean;
   onOpenRig: () => void;
 }) {
@@ -705,6 +707,7 @@ export function Library({
             )}
             <SavedRigs
               docked={docked}
+              playingRevision={playingRevision}
               connected={connected}
               onOpenRig={onOpenRig}
               refresh={refresh}

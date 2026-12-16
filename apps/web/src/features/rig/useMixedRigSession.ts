@@ -128,12 +128,14 @@ export function useMixedRigSession({
   focus = false,
   connected,
   onPlaying,
+  onPlayingRevision,
   onPresent,
   otherPlaying,
 }: {
   focus?: boolean;
   connected: boolean;
   onPlaying: (name: string | null) => void;
+  onPlayingRevision?: (revision: string | null) => void;
   onPresent: (present: boolean) => void;
   otherPlaying: boolean;
 }) {
@@ -662,6 +664,10 @@ export function useMixedRigSession({
       state?.phase === 'running' || holdName ? (displayName ?? 'Rig') : null,
     );
   }, [state?.phase, holdName, displayName, onPlaying]);
+  useEffect(() => {
+    if (holdName || !state?.phase || state.phase === 'starting') return;
+    onPlayingRevision?.(state.phase === 'running' ? (revision ?? null) : null);
+  }, [holdName, state?.phase, revision, onPlayingRevision]);
   const checked = !!state || !!readError;
   useEffect(() => {
     if (!checked) return;
