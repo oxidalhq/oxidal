@@ -1804,10 +1804,14 @@ export function useMixedRigSession({
       : view;
   function openSave(opening: RigAudioState) {
     if (!matching) return;
+    const shown = displayName ?? matching.manifest.name;
+    // A preset already in Mine is saved as a second preset: name it apart.
     setName(
       copyOnEdit
         ? `${copyOnEdit.sourceName} copy`
-        : (displayName ?? matching.manifest.name),
+        : sourceOrigin === 'mine'
+          ? `${shown} copy`
+          : shown,
     );
     setSaveOpening(opening);
     setError('');

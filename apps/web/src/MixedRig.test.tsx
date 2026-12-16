@@ -734,8 +734,9 @@ it('keeps hybrid save beside the chain and saves only a confirmed opening', asyn
     screen.queryByRole('textbox', { name: 'Preset name' }),
   ).not.toBeInTheDocument();
   await openSaveCopy();
+  // Test rig is already in Mine, so the copy is named apart from it.
   expect(screen.getByRole('textbox', { name: 'Preset name' })).toHaveValue(
-    'Test rig',
+    'Test rig copy',
   );
   fireEvent.change(screen.getByRole('textbox'), {
     target: { value: 'My stage sound' },
