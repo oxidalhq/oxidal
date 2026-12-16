@@ -100,13 +100,12 @@ export const OnlyTone3000: StoryObj = {
     await expect(
       canvas.queryByRole('region', { name: 'On this device' }),
     ).not.toBeInTheDocument();
+    // The TONE3000 lists are tabs: Trending, Latest, Favourites and so on.
     await userEvent.click(
-      canvas.getByRole('combobox', { name: 'TONE3000 list' }),
-    );
-    await userEvent.click(
-      within(canvasElement.ownerDocument.body).getByRole('option', {
-        name: 'My favourites',
-      }),
+      within(canvas.getByRole('tablist', { name: 'TONE3000 list' })).getByRole(
+        'tab',
+        { name: 'Favourites' },
+      ),
     );
     await waitFor(() =>
       expect(
