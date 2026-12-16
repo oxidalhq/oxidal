@@ -665,17 +665,13 @@ test('Focus track selection returns to the expanded dock', async ({
   await page
     .getByRole('menuitemcheckbox', { name: 'Player', exact: true })
     .click();
-  // Nothing cued: the dock offers Choose track, not the full player.
-  await expect(
-    page.getByRole('button', { name: 'Open full player' }),
-  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Open full player' }).click();
   await page.getByRole('button', { name: 'Choose track' }).click();
   await page.getByRole('button', { name: 'Cue ' + title }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Right dock' })).toContainText(
     title,
   );
-  await page.getByRole('button', { name: 'Open full player' }).click();
   await expect(
     page.getByRole('button', { name: 'Compact player' }),
   ).toBeVisible();
