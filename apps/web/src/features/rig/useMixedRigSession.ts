@@ -457,11 +457,14 @@ export function useMixedRigSession({
       ? documentFailure.message
       : '';
   // An error belongs to the preset it happened on; opening another clears it.
+  // So does a + choice: its position is in the preset where + was pressed.
   const presetId = matching?.manifest.id;
   const errorPreset = useRef(presetId);
   useEffect(() => {
-    if (presetId && errorPreset.current && presetId !== errorPreset.current)
+    if (presetId && errorPreset.current && presetId !== errorPreset.current) {
       setError('');
+      setCanvasChoice(null);
+    }
     if (presetId) errorPreset.current = presetId;
   }, [presetId]);
   const sourceOrigin = (() => {

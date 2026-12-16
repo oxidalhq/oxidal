@@ -2510,3 +2510,45 @@ it('keeps Focus live control edits on the same TONE3000 worker until explicit sa
   expect(playScenes).not.toHaveBeenCalled();
   expect(result.current.view?.changed).toBe(true);
 });
+
+it('closes the + chooser when another preset starts playing', async () => {
+  const { state, manifest } = twoPaths();
+  vi.mocked(rigDocument).mockImplementation(
+    async (revision) =>
+      ({
+        revision,
+        manifest:
+          revision === 'other'
+            ? { ...manifest, id: 'another-preset' }
+            : manifest,
+      }) as never,
+  );
+  narrow = true;
+  const chain = await screen.findByRole('group', { name: 'Signal chain' });
+  fireEvent.click(
+    await within(chain).findByRole('button', {
+      name: 'Add or split on path 2 at position 1',
+    }),
+  );
+  expect(
+    await screen.findByRole('dialog', { name: 'Add a block' }),
+  ).toBeVisible();
+  // Another tab or a footswitch opens a different preset meanwhile: the +
+  // belonged to the old one, so its choice closes instead of adding there.
+  const other = {
+    ...state,
+    revision: 4,
+    configured: { ...state.configured!, revision: 'other' },
+    control: { ...state.control!, source_revision: 'other', revision: 5 },
+  } as typeof state;
+  vi.mocked(rigAudioState).mockResolvedValue(other);
+  vi.mocked(rigAudioCommand).mockResolvedValue(other);
+  await waitFor(
+    () =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Add a block' }),
+      ).not.toBeInTheDocument(),
+    { timeout: 5000 },
+  );
+  narrow = false;
+});
