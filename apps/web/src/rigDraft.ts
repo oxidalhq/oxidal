@@ -24,25 +24,35 @@ export type DraftEffect =
       controls: Record<string, number>;
     };
 
-export function lv2Effect(
-  plugin: Lv2Plugin,
-): Extract<DraftEffect, { kind: 'lv2' }> {
-  if (plugin.ports.some((port) => port.atom)) {
-    throw new Error('Message and file controls are not available yet.');
-  }
-  if (plugin.unsupported) throw new Error(plugin.unsupported);
+/** Why an effect cannot be added to a chain, or undefined when it can. */
+export function lv2EffectProblem(plugin: Lv2Plugin): string | undefined {
+  if (plugin.ports.some((port) => port.atom))
+    return 'Message and file controls are not available yet.';
+  if (plugin.unsupported) return plugin.unsupported;
   const inputs = plugin.ports.filter((p) => p.audio && p.input).length;
   const outputs = plugin.ports.filter((p) => p.audio && p.output).length;
   if (![1, 2].includes(inputs) || inputs !== outputs)
-    throw new Error(
-      'This effect needs routing that is not available in the serial editor.',
-    );
+    return 'This effect needs routing that is not available in the serial editor.';
+  if (
+    plugin.ports.some(
+      (p) =>
+        p.control &&
+        p.input &&
+        (p.default == null || !Number.isFinite(p.default)),
+    )
+  )
+    return 'Effect has no valid initial value.';
+  return undefined;
+}
+
+export function lv2Effect(
+  plugin: Lv2Plugin,
+): Extract<DraftEffect, { kind: 'lv2' }> {
+  const problem = lv2EffectProblem(plugin);
+  if (problem) throw new Error(problem);
   const controls: Record<string, number> = {};
-  for (const p of plugin.ports.filter((p) => p.control && p.input)) {
-    if (p.default == null || !Number.isFinite(p.default))
-      throw new Error('Effect has no valid initial value.');
-    controls[p.symbol] = p.default;
-  }
+  for (const p of plugin.ports.filter((p) => p.control && p.input))
+    controls[p.symbol] = p.default!;
   return {
     id: `fx-${crypto.randomUUID()}`,
     kind: 'lv2',

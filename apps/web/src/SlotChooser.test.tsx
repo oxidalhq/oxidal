@@ -77,3 +77,42 @@ it('offers to add and play an effect with the edited native sound', async () => 
   fireEvent.click(action);
   expect(onEffect).toHaveBeenCalledWith(plugin, 'split');
 });
+
+it('says why an effect with message ports cannot be added and keeps it out of reach', async () => {
+  const echo = (catalog as Lv2Plugin[]).find(
+    (item) => item.uri === 'urn:oxidal:plugin:echo#stereo',
+  )!;
+  const messages: Lv2Plugin = {
+    ...echo,
+    uri: 'urn:test:messages',
+    name: 'Message Compressor',
+    ports: [...echo.ports, { ...echo.ports[0]!, index: 99, atom: true }],
+  };
+  vi.mocked(installedLv2).mockResolvedValue([messages, echo]);
+  const onEffect = vi.fn();
+  render(
+    <SlotChooser
+      sampleRate={48000}
+      presetName="My tone"
+      modified={false}
+      allowEffects
+      modelsAllowed={false}
+      newPreset
+      onModel={vi.fn()}
+      onEffect={onEffect}
+      onCancel={vi.fn()}
+    />,
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: /Branch a parallel path/ }),
+  );
+  const add = await screen.findByRole('button', {
+    name: 'Add Message Compressor',
+  });
+  expect(add).toBeDisabled();
+  expect(
+    screen.getByText('Message and file controls are not available yet.'),
+  ).toBeVisible();
+  fireEvent.click(add);
+  expect(onEffect).not.toHaveBeenCalled();
+});

@@ -34,6 +34,7 @@ import {
 import { GearIcon } from './GearIcon';
 import { friendlyError } from './lib/friendlyError';
 import { lv2Source } from './lv2Source';
+import { lv2EffectProblem } from './rigDraft';
 import type { Placement } from './slotEffects';
 
 /**
@@ -134,7 +135,9 @@ export function SlotChooser({
     return () => abort.abort();
   }, [step]);
   const found = query.trim().toLowerCase();
-  const usable = (p: Lv2Plugin) => !p.unsupported;
+  // The reason an effect cannot be added here, shown beside it.
+  const unavailable = (p: Lv2Plugin) => lv2EffectProblem(p);
+  const usable = (p: Lv2Plugin) => !unavailable(p);
   // Only the types and sources that have effects here are offered.
   const types = EFFECT_TYPES.filter((t) =>
     plugins?.some((p) => usable(p) && effectType(p) === t),
@@ -163,7 +166,7 @@ export function SlotChooser({
     kind: effectType(effect),
     glyph: effectGlyph(effect),
     origin: lv2Source(effect, packs),
-    disabledReason: effect.unsupported ?? undefined,
+    disabledReason: unavailable(effect),
   }));
   if (!type && !source) {
     for (const pack of packs) {
