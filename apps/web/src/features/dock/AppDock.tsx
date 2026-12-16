@@ -155,6 +155,7 @@ export function AppDock({
           <DockPlayer
             expanded={expanded}
             onExpandedChange={setExpanded}
+            cued={!!track}
             compact={<BackingPanelBody docked stems={false} />}
             full={<FullPlayerBody docked />}
           />

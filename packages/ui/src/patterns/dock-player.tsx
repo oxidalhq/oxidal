@@ -8,7 +8,11 @@ export function DockPlayer({
   onExpandedChange,
   compact,
   full,
+  cued = true,
 }: {
+  /** Nothing cued: the compact view's own Choose track is the next step, so
+   * the full player is not offered. */
+  cued?: boolean;
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
   compact: ReactNode;
@@ -28,7 +32,7 @@ export function DockPlayer({
     <div data-slot="dock-player" className="grid min-w-0 content-start gap-4">
       {!expanded && compact}
       {/* Keep the focused button mounted so an overlapping side tool stays behind. */}
-      {toggle}
+      {(cued || expanded) && toggle}
       {expanded && full}
     </div>
   );
