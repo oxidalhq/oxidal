@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   branchBlock,
   type ChainGraph,
+  edgeMid,
   insertBlock,
   layoutGraph,
   moveBlock,
@@ -170,4 +171,34 @@ describe('nearestEdge', () => {
     const skip = nearestEdge(g, col, { x: lay.xs[3]! + 100, y: 160 }, 'm');
     expect(skip === null || (skip[0] !== 'm' && skip[1] !== 'm')).toBe(true);
   });
+});
+
+it('keeps both insertions on the moved path with symbolic app junctions', () => {
+  const graph: ChainGraph = {
+    nodes: [
+      { id: 's', kind: 'cap', junction: 'split', name: '◆', col: 0, row: 0.5 },
+      {
+        id: 'b',
+        kind: 'block',
+        name: 'Bloom',
+        col: 1,
+        row: 0,
+        offset: { x: 24, y: 270 },
+      },
+      { id: 'm', kind: 'cap', junction: 'merge', name: 'Σ', col: 2, row: 0.5 },
+    ],
+    edges: [
+      ['s', 'b'],
+      ['b', 'm'],
+    ],
+    gap: 160,
+  };
+  const layout = layoutGraph(graph);
+  const [split, bloom, merge] = graph.nodes;
+  const before = edgeMid(split!, bloom!, layout);
+  const after = edgeMid(bloom!, merge!, layout);
+  expect(before.y).toBe(370);
+  expect(after.y).toBe(370);
+  expect(nearestEdge(graph, layout, before, 'other', 1)).toEqual(['s', 'b']);
+  expect(nearestEdge(graph, layout, after, 'other', 1)).toEqual(['b', 'm']);
 });

@@ -281,7 +281,7 @@ export function edgeShape(p: GraphNode, q: GraphNode, lay: ColumnLayout) {
       return { d: `M ${x1} ${y1} H ${x2}`, x: (x1 + x2) / 2, y: y1, x1, x2 };
     // Fan out by the fork and converge by the mixer. Keep each + in its lane.
     if (y1 !== y2 && x2 - x1 >= 88) {
-      if (p.kind === 'cap' && p.name === 'Split')
+      if (p.kind === 'cap' && (p.junction === 'split' || p.name === 'Split'))
         return {
           d: `M ${x1} ${y1} C ${x1 + 24} ${y1}, ${x1 + 20} ${y2}, ${x1 + 44} ${y2} H ${x2}`,
           x: x2 - 32,
@@ -289,7 +289,7 @@ export function edgeShape(p: GraphNode, q: GraphNode, lay: ColumnLayout) {
           x1,
           x2,
         };
-      if (q.kind === 'cap' && q.name === 'Mix')
+      if (q.kind === 'cap' && (q.junction === 'merge' || q.name === 'Mix'))
         return {
           d: `M ${x1} ${y1} H ${x2 - 44} C ${x2 - 20} ${y1}, ${x2 - 24} ${y2}, ${x2} ${y2}`,
           x: x1 + 32,
