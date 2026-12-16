@@ -107,12 +107,17 @@ it('skips factory-only pages before declaring Mine empty', async () => {
         },
       ],
       next: 'more',
-    } as never);
+    } as never)
+    .mockResolvedValueOnce({ presets: [], next: null } as never);
   render(<SavedRigs connected onOpenRig={() => {}} />);
   await screen.findByText('First personal rig');
-  expect(rigLibrary).toHaveBeenCalledTimes(2);
-  expect(rigLibrary).toHaveBeenLastCalledWith('personal');
+  // It reads on until a useful number of personal presets or the end.
+  await waitFor(() => expect(rigLibrary).toHaveBeenCalledTimes(3));
+  expect(rigLibrary).toHaveBeenLastCalledWith('more');
   expect(screen.queryByText('Factory only')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Load more' }),
+  ).not.toBeInTheDocument();
 });
 
 it('updates docked playback badges after a picker recall without reloading the list', async () => {
@@ -163,7 +168,8 @@ it('searches later Library pages for a saved rig', async () => {
   );
   render(<SavedRigs connected onOpenRig={() => {}} />);
   await screen.findByText('Earlier tone');
-  expect(rigLibrary).toHaveBeenCalledTimes(1);
+  // Fewer than a full load of personal presets: the next page is read too.
+  await waitFor(() => expect(rigLibrary).toHaveBeenCalledTimes(2));
   fireEvent.change(screen.getByRole('searchbox', { name: 'Search presets' }), {
     target: { value: 'Recently saved' },
   });

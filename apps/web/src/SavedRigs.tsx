@@ -145,6 +145,9 @@ function readFavourites(): string[] {
   }
 }
 
+/** Presets of the shown list to read before stopping for Load more. */
+const PER_LOAD = 24;
+
 export function SavedRigs({
   docked = false,
   connected,
@@ -351,18 +354,22 @@ export function SavedRigs({
     async function firstPage() {
       if (searching) return allRigs();
       let page = await rigLibrary();
+      const presets = [...page.presets];
       const visited = new Set<string>();
+      // Keep reading until a useful number of this list's own presets is
+      // shown, so Mine does not open with three rows and a Load more.
       while (
         current &&
         page.next &&
-        !page.presets.some((p) => p.origin === origin)
+        presets.filter((p) => p.origin === origin).length < PER_LOAD
       ) {
         if (visited.has(page.next))
           throw new Error('The device repeated a Library page');
         visited.add(page.next);
         page = await rigLibrary(page.next);
+        presets.push(...page.presets);
       }
-      return page;
+      return { ...page, presets };
     }
     void firstPage()
       .then((page) => {
@@ -425,12 +432,14 @@ export function SavedRigs({
     try {
       let cursor: string | null = next;
       const visited = new Set<string>();
+      let added = 0;
       do {
         if (visited.has(cursor))
           throw new Error('The device repeated a Library page');
         visited.add(cursor);
         const page: RigPage = await rigLibrary(cursor);
         if (!alive.current) return;
+        added += page.presets.filter((p) => p.origin === origin).length;
         setItems((old) => [
           ...old,
           ...page.presets.filter(
@@ -439,7 +448,7 @@ export function SavedRigs({
         ]);
         cursor = page.next ?? null;
         setNext(cursor);
-      } while (all && cursor !== null);
+      } while ((all || added < PER_LOAD) && cursor !== null);
     } catch (cause) {
       if (alive.current) fail(cause, 'load more presets', () => void more(all));
     } finally {
