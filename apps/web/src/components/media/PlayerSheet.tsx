@@ -2,7 +2,10 @@ import { DownloadSimple, Stop, Warning } from '@phosphor-icons/react';
 import { useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
-import { FormField } from '@oxidal/design-system/components/form-layout';
+import {
+  ActionRow,
+  FormField,
+} from '@oxidal/design-system/components/form-layout';
 import { Slider } from '@oxidal/design-system/components/slider';
 import { Caption, Eyebrow } from '@oxidal/design-system/components/text';
 
@@ -593,14 +596,25 @@ export function BackingPanelBody({
         {!track || shown === 'empty' ? (
           <>
             <p className="m-0 text-sm text-muted-foreground">No track cued.</p>
-            <Button
-              size="sm"
-              variant="outline"
-              className="justify-self-start"
-              onClick={() => media.setSheet({ kind: 'list', docked })}
-            >
-              Choose track
-            </Button>
+            {/* Both next steps share one row, like the chord sheet's. */}
+            <ActionRow>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => media.setSheet({ kind: 'list', docked })}
+              >
+                Choose track
+              </Button>
+              {!docked && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => media.setSheet({ kind: 'player' })}
+                >
+                  Open full player
+                </Button>
+              )}
+            </ActionRow>
           </>
         ) : (
           <>
@@ -627,7 +641,7 @@ export function BackingPanelBody({
         )}
       </section>
       {stems && <LiveStemsPanel />}
-      {!docked && (
+      {!docked && track && shown !== 'empty' && (
         <Button
           size="sm"
           variant="outline"
