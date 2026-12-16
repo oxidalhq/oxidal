@@ -110,7 +110,7 @@ test('Mine sorts saved presets with owned native rows, stars an entry and rememb
   ).toBeVisible();
   // Its other actions: the row's ⋯, or the details panel on wide screens.
   await expect(
-    mineHasPanel(page)
+    (await mineHasPanel(page))
       ? page.getByRole('complementary', { name: 'Preset details' })
       : rows.getByRole('button', { name: `More for ${rigName}` }),
   ).toBeVisible();

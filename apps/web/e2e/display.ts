@@ -313,9 +313,14 @@ export async function chooseBoard(page: Page, name: string) {
   await page.mouse.move(5, 500);
 }
 
-/** Library › Mine shows the chosen preset in a panel beside the list from 1280 px (C2). */
-export function mineHasPanel(page: Page) {
-  return (page.viewportSize()?.width ?? 0) >= 1280;
+/** The Focus Library sheet stays compact even on a wide screen. */
+export async function mineHasPanel(page: Page) {
+  return (
+    (page.viewportSize()?.width ?? 0) >= 1280 &&
+    !(await page
+      .getByRole('dialog', { name: 'Library', exact: true })
+      .isVisible())
+  );
 }
 
 /**
@@ -327,7 +332,7 @@ export async function minePresetAction(
   name: string,
   action: string,
 ) {
-  if (!mineHasPanel(page)) {
+  if (!(await mineHasPanel(page))) {
     await page
       .getByRole('button', { name: `More for ${name}`, exact: true })
       .click();
