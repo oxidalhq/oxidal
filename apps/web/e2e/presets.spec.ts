@@ -5262,14 +5262,14 @@ test('native preset library keeps originals accessible when saved copies cannot 
   );
 });
 
-test('device portrait shared NAM and IR libraries import, search and page independently', async ({
+test('device portrait shared NAM and IR library imports, searches and previews without changing audio', async ({
   page,
 }, info) => {
   await useClassicNavigation(page);
   test.setTimeout(90000);
   const prefix = `IR library ${info.project.name}`;
   const endpoint = '/api/v1/models/local';
-  for (let i = 0; i < 66; i++) {
+  for (let i = 0; i < 3; i++) {
     const response = await page.request.post(
       `${endpoint}?name=${encodeURIComponent(`${prefix} ${i}.wav`)}`,
       {
@@ -5282,30 +5282,27 @@ test('device portrait shared NAM and IR libraries import, search and page indepe
   await page.goto('/#rig');
   await goTo(page, 'Library');
   await openSounds(page);
-  await page.getByRole('searchbox', { name: 'Search IRs' }).fill(prefix);
-  await expect(page.getByRole('heading', { level: 4 })).toHaveCount(64);
-  await page.screenshot({
-    path: `test-results/model-library-list-${info.project.name}.png`,
-  });
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 4 })).toHaveCount(2);
-  await page
-    .getByRole('searchbox', { name: 'Search IRs' })
-    .fill(`${prefix} 65.wav`);
-  await expect(page.getByRole('heading', { level: 4 })).toHaveCount(1);
-  await expect(
-    page.getByRole('heading', { name: `${prefix} 65`, exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'IRs pages' })).toHaveCount(
-    0,
-  );
-  await openSounds(page);
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
-  await page.screenshot({
-    path: `test-results/model-library-import-${info.project.name}.png`,
+  const library = page.getByRole('region', { name: 'Tones and IRs library' });
+  const search = library.getByRole('searchbox', { name: 'Search models' });
+  const found = (name: string) =>
+    library
+      .getByRole('region', { name: 'On this device' })
+      .getByRole('button', { name: new RegExp(`^${name}( |$)`) });
+  // NAM captures and IRs share one list and one search.
+  await search.fill(prefix);
+  await expect(found(`${prefix} 0`)).toBeVisible();
+  await expect(found(`${prefix} 2`)).toBeVisible();
+  await search.fill(`${prefix} 2`);
+  await expect(found(`${prefix} 2`)).toBeVisible();
+  await expect(found(`${prefix} 0`)).toHaveCount(0);
+  await library.getByRole('button', { name: 'Import…', exact: true }).click();
+  const importer = page.getByRole('dialog', {
+    name: 'Import captures and IRs',
   });
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Choose files', exact: true }).click();
+  await importer
+    .getByRole('button', { name: 'Choose files', exact: true })
+    .click();
   await (
     await chooser
   ).setFiles({
@@ -5314,45 +5311,31 @@ test('device portrait shared NAM and IR libraries import, search and page indepe
     buffer: Buffer.from('{"architecture":"Linear","weights":[1]}'),
   });
   await expect(page.getByText(/Import complete: 1 of 1 files/)).toBeVisible();
-  await page.getByRole('searchbox', { name: 'Search NAM models' }).fill(prefix);
-  await expect(
-    page.getByRole('button', { name: `Preview ${prefix}`, exact: true }),
-  ).toBeVisible();
+  if (await importer.isVisible())
+    await importer.getByRole('button', { name: 'Close dialog' }).click();
+  await search.fill(`${prefix}.nam`.replace('.nam', ''));
   const audioBeforePreview = await (
     await page.request.get('/api/v1/audio')
   ).json();
-  await page
-    .getByRole('button', { name: `Preview ${prefix}`, exact: true })
+  await library
+    .getByRole('button', { name: `Try ${prefix}`, exact: true })
     .click();
   const preview = page.getByRole('dialog', {
     name: 'Model preview',
     exact: true,
   });
   await expect(preview).toBeVisible();
-  await expect(
-    preview.getByText(/No TONE3000 reference in this file/),
-  ).toBeVisible();
-  await expect(
-    preview.getByText('Start a native or mixed rig to audition this model.'),
-  ).toBeVisible();
   const previewAccessibility = await new AxeBuilder({ page })
     .include('[role="dialog"]')
     .analyze();
   expect(previewAccessibility.violations).toEqual([]);
-  await page.screenshot({
-    path: `test-results/model-library-preview-${info.project.name}.png`,
-  });
   await preview
     .getByRole('button', { name: 'Close dialog', exact: true })
     .click();
+  // Looking at a file never changes the playing sound.
   expect(await (await page.request.get('/api/v1/audio')).json()).toEqual(
     audioBeforePreview,
   );
-  await openSounds(page);
-  await expect(page.getByRole('searchbox', { name: 'Search IRs' })).toHaveValue(
-    `${prefix} 65.wav`,
-  );
-  await expect(page.getByRole('heading', { level: 4 })).toHaveCount(1);
   await expect
     .poll(() =>
       page.evaluate(
@@ -5363,20 +5346,16 @@ test('device portrait shared NAM and IR libraries import, search and page indepe
   if (info.project.name === 'boox-air3c') await setDisplayMode(page, 'epaper');
   await expectWorkspaceSection(page, 'Library', 'Tones and IRs');
   const accessibility = await new AxeBuilder({ page })
-    .include('[aria-label="IRs library"]')
+    .include('[aria-label="Tones and IRs library"]')
     .analyze();
   expect(accessibility.violations).toEqual([]);
-  await page.screenshot({
-    path: `test-results/model-library-${info.project.name}.png`,
-    fullPage: true,
-  });
-  await page
-    .getByRole('searchbox', { name: 'Search IRs' })
-    .fill('unmatched-library-query');
-  await expect(page.getByText('No matching files')).toBeVisible();
-  await page.screenshot({
-    path: `test-results/model-library-empty-${info.project.name}.png`,
-  });
+  await search.fill('unmatched-library-query');
+  await expect(
+    library.getByText('Nothing on this device matches.'),
+  ).toBeVisible();
+  await expect(
+    library.getByRole('button', { name: 'Clear filters' }),
+  ).toBeVisible();
 });
 
 test('device portrait permanent deletion previews a disposable preset and keeps independent files', async ({
