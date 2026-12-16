@@ -611,6 +611,7 @@ export function BackingPanelBody({
               </Button>
               {(onFull || !docked) && (
                 <Button
+                  data-full-player
                   size="sm"
                   variant="outline"
                   onClick={onFull ?? (() => media.setSheet({ kind: 'player' }))}

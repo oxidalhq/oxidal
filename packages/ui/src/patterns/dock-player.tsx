@@ -21,12 +21,18 @@ export function DockPlayer({
   // Opening from the compact view's own button unmounts it; keep focus in
   // the dock so it stays in front of an overlapping side tool.
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const wasExpanded = useRef(expanded);
   useEffect(() => {
-    const opened = expanded && !wasExpanded.current;
+    const changed = expanded !== wasExpanded.current;
     wasExpanded.current = expanded;
-    if (opened && document.activeElement === document.body)
-      toggleRef.current?.focus();
+    if (!changed || document.activeElement !== document.body) return;
+    // Closing leaves the compact view's own full-player button when nothing
+    // is cued; otherwise this toggle stays.
+    const target =
+      toggleRef.current ??
+      root.current?.querySelector<HTMLElement>('[data-full-player]');
+    target?.focus();
   }, [expanded]);
   const toggle = (
     <Button
@@ -40,7 +46,11 @@ export function DockPlayer({
     </Button>
   );
   return (
-    <div data-slot="dock-player" className="grid min-w-0 content-start gap-4">
+    <div
+      ref={root}
+      data-slot="dock-player"
+      className="grid min-w-0 content-start gap-4"
+    >
       {!expanded && compact}
       {/* Keep the focused button mounted so an overlapping side tool stays behind. */}
       {(cued || expanded) && toggle}
