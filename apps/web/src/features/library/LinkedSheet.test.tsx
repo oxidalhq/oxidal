@@ -161,6 +161,9 @@ it('respects an explicitly empty sheet on a repeated set entry in Stage and the 
     screen.getAllByRole('region', { name: 'Linked chord sheet' }),
   ).toHaveLength(1);
   expect(chordSheet).toHaveBeenCalledTimes(1);
+  expect(
+    await screen.findByRole('link', { name: 'Open set list' }),
+  ).toHaveAttribute('href', '#library/setlist');
   live.occurrence.entry.settings.sheet = 'two';
   rendered.rerender(view());
   await waitFor(() =>

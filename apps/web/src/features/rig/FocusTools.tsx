@@ -22,7 +22,14 @@ import {
   Waveform,
   WifiHigh,
 } from '@phosphor-icons/react';
-import { lazy, type ReactNode, Suspense, useRef, useState } from 'react';
+import {
+  lazy,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import {
@@ -35,6 +42,7 @@ import {
 import { Eyebrow } from '@oxidal/design-system/components/text';
 import { CaptureArtworkSetting } from '@oxidal/design-system/widgets/capture-cover';
 
+import { setCommands } from '../../commandStore';
 import { PerformanceTempo } from '../../components/media/PerformanceTempo';
 import { useSessionMedia } from '../../components/media/sessionMedia';
 import { useResource } from '../../resourceContext';
@@ -183,6 +191,33 @@ export function FocusTools({ rig }: { rig: ToolRig }) {
       window.location.hash = id;
     } else setPanel(id);
   };
+  useEffect(() => {
+    const mediaTools = groups
+      .flatMap(([, items]) => [...items])
+      .filter(([id]) =>
+        ['backing', 'sheet', 'songbook', 'player', 'stems', 'setlist'].includes(
+          id,
+        ),
+      );
+    setCommands(
+      'focus-media',
+      mediaTools.map(([id, label, , hint]) => ({
+        id: 'focus:' + id,
+        group: 'Practice and media',
+        label,
+        hint,
+        keywords: hint,
+        run: () => {
+          if (dock(id)) requestTool(id);
+          else if (id === 'backing' || id === 'songbook') {
+            setPanel(id);
+            setOpen(true);
+          }
+        },
+      })),
+    );
+    return () => setCommands('focus-media', null);
+  }, []);
   const title = groups
     .flatMap(([, items]) => [...items])
     .find(([id]) => id === panel)?.[1];

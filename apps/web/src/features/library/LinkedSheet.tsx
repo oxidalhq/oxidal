@@ -18,6 +18,7 @@ import {
   type SheetDocument,
   type SheetLinks,
 } from '../../api';
+import { useCommands } from '../../commandStore';
 import { useSessionMedia } from '../../components/media/sessionMedia';
 import { friendlyError } from '../../lib/friendlyError';
 import { useMonitorFeed } from '../../monitorFeed';
@@ -235,6 +236,9 @@ export function LinkedSheetProvider({
 /** Stage and the dock share selected source and viewer preferences. */
 export function LinkedSheet({ stage = false }: { stage?: boolean }) {
   const shared = useContext(LinkedSheetContext);
+  const songbook = useCommands().find(
+    (command) => command.id === 'focus:songbook',
+  );
   const document =
     shared?.missing && !shared.error ? undefined : shared?.reading?.document;
   const song = useMemo(
@@ -262,6 +266,22 @@ export function LinkedSheet({ stage = false }: { stage?: boolean }) {
                     : 'No chord sheet is linked to this preset or cued track. Add a link in Library → Songbook.'
                   : 'Reading the current song…')}
           </p>
+          {shared.missing &&
+            !shared.error &&
+            !shared.loading &&
+            (shared.entryOwnsMedia ? (
+              <Button asChild size="sm">
+                <a href="#library/setlist">Open set list</a>
+              </Button>
+            ) : songbook ? (
+              <Button size="sm" onClick={songbook.run}>
+                Open Songbook
+              </Button>
+            ) : (
+              <Button asChild size="sm">
+                <a href="#library/songbook">Open Songbook</a>
+              </Button>
+            ))}
           {song && <p>Previous sheet: {song.title}</p>}
           <Button variant="outline" size="sm" onClick={shared.refresh}>
             Refresh song links
