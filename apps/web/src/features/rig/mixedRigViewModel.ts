@@ -791,13 +791,21 @@ export function mixedRigViewModel({
   // Perform: the sounding scene's blocks and effects as switches, scene pads
   // above, the preset pads below. A Hold effect's tile engages and releases the
   // hold; any other effect's tile switches it in and out.
+  // Only Oxidal Hold's tile engages its hold. Echo also has a Hold control,
+  // but its tile switches Echo in and out; its hold has a separate switch.
   const holdOf = (node: string) =>
-    state.control?.controls.find(
-      (c) =>
-        c.target.kind === 'lv2' &&
-        c.target.node === node &&
-        c.target.symbol === 'hold',
-    );
+    /^urn:oxidal:plugin:hold#/.test(
+      matching?.manifest.oxidal?.lv2.find(
+        (p) => p.id === nodes.find((n) => n.id === node)?.instance,
+      )?.pluginUri ?? '',
+    )
+      ? state.control?.controls.find(
+          (c) =>
+            c.target.kind === 'lv2' &&
+            c.target.node === node &&
+            c.target.symbol === 'hold',
+        )
+      : undefined;
   const nativeSwitch = (node: string, block: string) =>
     state.control?.controls.find(
       (c) =>

@@ -1119,6 +1119,111 @@ it('performs a preset with effects: a Hold tile engages the hold, other tiles sw
   ).toBeVisible();
 });
 
+it('performs Echo with a Hold control as an on and off tile', async () => {
+  const toggle = (node: string, kind: string, symbol?: string) => ({
+    target: symbol ? { kind, node, symbol } : { kind, node },
+    label: symbol ?? 'Bypass',
+    display: '',
+    toggle: true,
+    value: 0,
+    minimum: 0,
+    maximum: 1,
+    integer: false,
+    logarithmic: false,
+  });
+  const state = {
+    phase: 'running',
+    session: 'daemon',
+    revision: 2,
+    configured: { revision: 'rig' },
+    control: {
+      session: 'audio',
+      source_revision: 'rig',
+      revision: 3,
+      controls: [toggle('hold', 'lv2', 'hold'), toggle('hold', 'bypass')],
+      eq: [],
+      slots: [],
+    },
+  } as unknown as Awaited<ReturnType<typeof rigAudioState>>;
+  vi.mocked(rigAudioState).mockResolvedValue(state);
+  vi.mocked(rigAudioCommand).mockResolvedValue(state);
+  const edge = (
+    from: string,
+    fromPort: number,
+    to: string,
+    toPort: number,
+  ) => ({
+    from: { node: from, port: fromPort },
+    to: { node: to, port: toPort },
+  });
+  vi.mocked(rigDocument).mockResolvedValue({
+    revision: 'rig',
+    manifest: {
+      name: 'Echo rig',
+      extensions: {
+        'urn:oxidal:authoring': { labels: { hold: 'Oxidal Echo (Stereo)' } },
+      },
+      tone3000: { instances: [{ id: 'native' }] },
+      oxidal: {
+        lv2: [{ id: 'hold', pluginUri: 'urn:oxidal:plugin:echo#stereo' }],
+        graph: {
+          nodes: [
+            { id: 'in', kind: 'input' },
+            { id: 'amp', kind: 'tone3000', instance: 'native' },
+            { id: 'hold', kind: 'lv2', instance: 'hold' },
+            { id: 'out', kind: 'output' },
+          ],
+          edges: [
+            edge('in', 0, 'amp', 0),
+            edge('in', 1, 'amp', 1),
+            edge('amp', 0, 'hold', 0),
+            edge('amp', 1, 'hold', 1),
+            edge('hold', 0, 'out', 0),
+            edge('hold', 1, 'out', 1),
+          ],
+        },
+      },
+    },
+  } as unknown as Awaited<ReturnType<typeof rigDocument>>);
+  render(
+    <MixedRig
+      connected
+      onPlaying={() => {}}
+      onPresent={() => {}}
+      otherPlaying={false}
+    />,
+  );
+  const perform = await screen.findByRole('button', { name: 'Perform view' });
+  await waitFor(() => expect(perform).toBeEnabled());
+  act(() => setPerform({ on: true }));
+  const tile = await screen.findByRole(
+    'button',
+    {
+      name: /Oxidal Echo \(Stereo\) on$/,
+    },
+    { timeout: 3000 },
+  );
+  // Echo is in (bypass 0) and its hold is off: the tile shows Echo on.
+  expect(tile).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(tile);
+  await waitFor(() =>
+    expect(rigAudioCommand).toHaveBeenCalledWith(state, {
+      kind: 'control',
+      command: {
+        session: 'audio',
+        expected_revision: 3,
+        target: { kind: 'bypass', node: 'hold' },
+        value: 1,
+      },
+    }),
+  );
+  // Back to the rig view.
+  fireEvent.click(screen.getByRole('button', { name: /back to Rig/i }));
+  expect(
+    await screen.findByRole('button', { name: 'Perform view' }),
+  ).toBeVisible();
+});
+
 it('keeps an edit of a TONE3000 rig as an unsaved Oxidal working copy until Save a copy', async () => {
   const state = setup('tone3000');
   const edited = {
