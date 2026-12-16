@@ -476,6 +476,24 @@ it('hides a graph label that would run into a neighbour until its point is reach
   rect.mockRestore();
 });
 
+it('jumps a graph point to either end of its range with Home and End', () => {
+  const onControl = vi.fn();
+  render(
+    <VisualControl
+      kind="amp"
+      controls={[
+        { id: 'gain', label: 'Gain', value: 0.4, min: 0, max: 1, step: 0.01 },
+      ]}
+      onControl={onControl}
+    />,
+  );
+  const point = screen.getByRole('slider', { name: 'Gain' });
+  fireEvent.keyDown(point, { key: 'End' });
+  expect(onControl).toHaveBeenLastCalledWith('gain', 1);
+  fireEvent.keyDown(point, { key: 'Home' });
+  expect(onControl).toHaveBeenLastCalledWith('gain', 0);
+});
+
 it('rounds a graph value to the digits a reader can use', () => {
   render(
     <VisualControl

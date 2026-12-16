@@ -438,7 +438,19 @@ export function VisualControl({
                   nudge(handle, handle.y ? 'y' : 'x', 1, fine);
                 else if (event.key === 'ArrowDown')
                   nudge(handle, handle.y ? 'y' : 'x', -1, fine);
-                else return;
+                else if (event.key === 'Home' || event.key === 'End') {
+                  // As on any slider: jump to the end of the range.
+                  const a = handle.y ?? handle.x;
+                  if (!a) return;
+                  onControl(
+                    a.control,
+                    fromUnit(
+                      byId[a.control]!,
+                      event.key === 'End' ? 1 : 0,
+                      a.log,
+                    ),
+                  );
+                } else return;
                 event.preventDefault();
               }}
               className={cn(
