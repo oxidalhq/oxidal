@@ -1,5 +1,9 @@
 import type { FocusMap } from './useFocusView';
 
+export function focusCardWidth(focus: FocusMap) {
+  return focus.phone ? 180 : 224;
+}
+
 // Fit around the floating controls. Panning still uses the full canvas.
 export function focusFrame(focus?: FocusMap) {
   if (!focus) return {};

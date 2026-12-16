@@ -352,7 +352,16 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
       );
     expect(new Set(columns).size).toBe(1);
     await page.keyboard.press('Escape');
+    const cardWidth = (selector: string) =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate((card) => getComputedStyle(card).width);
+    const mapWidth = await cardWidth('.focus-rig [data-block] > button');
     await button('Tree').click();
+    await expect
+      .poll(() => cardWidth('.focus-rig [data-slot="chain-block"]'))
+      .toBe(mapWidth);
     await button('Fit rig').click();
     for (const name of ['IN · Input levels', 'OUT · Output levels']) {
       const port = button(name);

@@ -22,7 +22,7 @@ import { type IdStep, routeSpot } from '../../rigChain';
 import { canRemoveSceneMixBlock, pathMix, type RouteAt } from '../../rigRoute';
 import { blockNamSize } from './blockNamSize';
 import { useChainView } from './chainView';
-import { focusFrame } from './focusFrame';
+import { focusCardWidth, focusFrame } from './focusFrame';
 import { focusSlotAtEnd } from './focusSlotAtEnd';
 import { laneBlockId, rigLocked } from './mixedRigViewModel';
 import { RigChainSurfaceChooser } from './RigChainSurfaceChooser';
@@ -467,7 +467,14 @@ export function ChainDrawing({
       still={vertical}
       className={vertical ? 'px-page pt-2 pb-3' : undefined}
     >
-      <div className="p-4">
+      <div
+        className="p-4"
+        style={
+          focus
+            ? { ['--focus-card-width' as string]: focusCardWidth(focus) + 'px' }
+            : undefined
+        }
+      >
         <RouteTree {...props} onEndpoint={focus?.show} flowing={flowing} />
       </div>
     </PanZoom>

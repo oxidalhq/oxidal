@@ -12,7 +12,7 @@ import { ChainCanvas } from '@oxidal/design-system/widgets/chain-canvas';
 import { SilentBranchesToggle } from '@oxidal/design-system/widgets/silent-branches-toggle';
 import { UnsavedBlock } from '@oxidal/design-system/widgets/unsaved-block';
 
-import { focusFrame } from '../features/rig/focusFrame';
+import { focusCardWidth, focusFrame } from '../features/rig/focusFrame';
 import { edgeKey, routeGraph } from '../features/rig/routeGraph';
 import type { FocusMap } from '../features/rig/useFocusView';
 import { routeSpot } from '../rigChain';
@@ -98,7 +98,7 @@ export function RouteMap(
           {
             ...graph,
             gap: lanes.length ? 100 : 80,
-            cardSize: { width: f.phone ? 180 : 224, height: 114 },
+            cardSize: { width: focusCardWidth(f), height: 114 },
             nodes: graph.nodes.map((n) => ({ ...n, col: col[n.id]! })),
           },
           f.offsets,

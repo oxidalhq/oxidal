@@ -36,6 +36,9 @@
 .focus-stage .focus-edges {
   inset-block: calc(4rem + 64px) calc(68px + var(--spacing-page));
 }
+.focus-rig [data-slot='chain-block'] {
+  width: var(--focus-card-width, 224px);
+}
 .focus-rig [data-block] {
   height: 114px;
 }
