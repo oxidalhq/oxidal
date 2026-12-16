@@ -72,3 +72,44 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Reserve only the occupied edge. Leave canvas and inspector coordinates alone. */
+[data-slot='dock-zones'] {
+  --folded-edge: calc(var(--spacing-control-xs) + 1.25rem + 2px);
+}
+@media (pointer: coarse) {
+  [data-slot='dock-zones'] {
+    --folded-edge: calc(var(--spacing-touch) + 1.25rem + 2px);
+  }
+}
+[data-slot='dock-zones']:has(.focus-side-strip[data-zone='left'])
+  .focus-rig
+  [data-slot='edge-lane'][data-side='left'] {
+  left: var(--folded-edge);
+}
+[data-slot='dock-zones']:has(.focus-side-strip[data-zone='right'])
+  .focus-rig
+  [data-slot='edge-lane'][data-side='right'] {
+  right: var(--folded-edge);
+}
+@media (hover: hover) and (pointer: fine) {
+  .focus-side-strip:not([data-display='epaper'] *) {
+    transition:
+      background-color 180ms,
+      border-color 180ms,
+      box-shadow 180ms;
+    &:not(:hover, :focus-within) {
+      background: transparent;
+      border-color: transparent;
+      box-shadow: none;
+      backdrop-filter: none;
+      color: var(--muted-foreground);
+      & button {
+        color: inherit;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+}

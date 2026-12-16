@@ -905,7 +905,7 @@ export function DockZones({
           focus
             ? cn(
                 GLASS,
-                'absolute top-1/2 z-20 max-h-[calc(100%-12rem)] -translate-y-1/2 overflow-y-auto bg-card p-1 [&_svg]:opacity-100',
+                'focus-side-strip absolute top-1/2 z-20 max-h-[calc(100%-12rem)] -translate-y-1/2 overflow-y-auto bg-card p-1 [&_svg]:opacity-100',
                 id === 'left' ? 'left-2' : 'right-2',
               )
             : className
@@ -957,9 +957,7 @@ export function DockZones({
         {!inside && floating}
         {(!inside || focus) && (
           <>
-            {/* Folded panels wait at the top of the edge, under the capsule,
-                where they are seen, unless the screen placed them (the
-                Rig's lanes, so they never sit on a meter). */}
+            {/* Focus keeps folded tools beside the meters. Classic may place them in its own lanes. */}
             {!placed.left &&
               strip('left', false, 'absolute top-20 left-1 z-20')}
             {!placed.right &&

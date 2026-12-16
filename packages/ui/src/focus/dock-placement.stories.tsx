@@ -9,6 +9,7 @@ import { Caption } from '../components/ui/text';
 import { closeTool, layoutOf, placeOf, showTool } from '../lib/dock-layout';
 import { DockPlayer } from '../patterns/dock-player';
 import { type DockTool, DockZones } from '../patterns/dock-zones';
+import { EdgeLanes } from '../patterns/edge-lanes';
 import { FocusNavigation } from '../patterns/focus-navigation';
 import { LibraryList } from '../patterns/library-list';
 import {
@@ -44,7 +45,7 @@ const meta: Meta = {
 };
 export default meta;
 
-function FocusDockExample() {
+function FocusDockExample({ folded = false }: { folded?: boolean } = {}) {
   const mixer = useRehearsalStems();
   const [expanded, setExpanded] = useState(false);
   const focusTools: DockTool[] = [
@@ -84,7 +85,14 @@ function FocusDockExample() {
     },
   ];
 
-  const [layout, setLayout] = useState(() => layoutOf({}));
+  const [layout, setLayout] = useState(() =>
+    folded
+      ? layoutOf(
+          { left: ['library', 'setlist'], right: ['player'] },
+          { left: { collapsed: true }, right: { collapsed: true } },
+        )
+      : layoutOf({}),
+  );
   return (
     <div className="h-dvh bg-background text-foreground">
       <DockZones focus tools={focusTools} layout={layout} onLayout={setLayout}>
@@ -116,6 +124,19 @@ function FocusDockExample() {
               className="focus-rig [container-type:size] relative flex-1 bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-[size:20px_20px]"
               aria-label="Rig canvas"
             >
+              <EdgeLanes
+                playing
+                figureBackdrop
+                figuresFrom={800}
+                input={{
+                  level: -18,
+                  figures: [{ label: 'MIDI', value: 'STD 10' }],
+                }}
+                output={{
+                  level: -6,
+                  figures: [{ label: 'Output', value: '−6 dBFS' }],
+                }}
+              />
               <section
                 tabIndex={-1}
                 aria-label="Echo editor"
@@ -316,5 +337,23 @@ export const DockedMineSpacing: StoryObj = {
     const before = create.getBoundingClientRect().toJSON();
     await userEvent.hover(create);
     await expect(create.getBoundingClientRect().toJSON()).toEqual(before);
+  },
+};
+
+export const FoldedEdges: StoryObj = {
+  name: 'Folded tools beside the meters',
+  render: () => <FocusDockExample folded />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const strip = (side: string) =>
+      canvas
+        .getByRole('toolbar', { name: side + ' dock, folded' })
+        .getBoundingClientRect();
+    const lane = (side: string) =>
+      canvasElement
+        .querySelector(`[data-slot="edge-lane"][data-side="${side}"]`)!
+        .getBoundingClientRect();
+    await expect(strip('Left').right).toBeLessThan(lane('left').left);
+    await expect(strip('Right').left).toBeGreaterThan(lane('right').right);
   },
 };
