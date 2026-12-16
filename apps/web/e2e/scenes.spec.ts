@@ -2415,6 +2415,28 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
         .getByRole('button')
         .first();
       await firstPad.click({ trial: true });
+      await page.setViewportSize({ width: 844, height: 390 });
+      const pads = perform.locator('[data-slot="footswitch"]');
+      await expect(pads).toHaveCount(10);
+      await expect
+        .poll(() =>
+          pads.evaluateAll((buttons) =>
+            buttons.every((button) => {
+              const rect = button.getBoundingClientRect();
+              return (
+                rect.bottom <= innerHeight &&
+                button.contains(
+                  document.elementFromPoint(
+                    rect.x + rect.width / 2,
+                    rect.y + rect.height / 2,
+                  ),
+                )
+              );
+            }),
+          ),
+        )
+        .toBe(true);
+      await page.setViewportSize(originalSize);
     }
     const layout = perform.getByRole('combobox', {
       name: 'On-screen controller layout',
