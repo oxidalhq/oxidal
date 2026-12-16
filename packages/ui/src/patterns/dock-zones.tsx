@@ -436,7 +436,7 @@ function ZonePanel({
     <section
       aria-label={ZONE_NAMES[zoneId]}
       data-slot="dock-zone"
-      tabIndex={limit ? -1 : undefined}
+      tabIndex={limit || (act.focus && bottom) ? -1 : undefined}
       hidden={zone.collapsed}
       data-zone={zoneId}
       data-glass={(!bottom && act.focus) || zone.glass || undefined}

@@ -2774,6 +2774,31 @@ test('mixed rig authoring: Focus keeps the next insertion clear of the first edi
       expect(
         await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
       ).toBeLessThanOrEqual(1);
+
+      await button('Menu').click();
+      await page
+        .getByRole('menuitemcheckbox', { name: 'Player', exact: true })
+        .click();
+      await button('Open full player').click();
+      await button('Player: where to keep it').click();
+      await page
+        .getByRole('menuitem', { name: 'Dock bottom', exact: true })
+        .click();
+      await right.getByRole('tab', { name: 'Venue EQ' }).click();
+      const bottom = page.getByRole('region', { name: 'Bottom dock' });
+      // Both side tools can cover the ends of the bottom bar.
+      await bottom.click({
+        position: { x: (await bottom.boundingBox())!.width / 2, y: 16 },
+      });
+      await button('Compact player').click({ timeout: 3000 });
+      await button('Open full player').click({ timeout: 3000 });
+      await button('Player: where to keep it').click({ timeout: 3000 });
+      await page.getByRole('menuitem', { name: 'Float', exact: true }).click();
+      await expect(
+        page
+          .getByRole('region', { name: 'Player, floating' })
+          .getByRole('button', { name: 'Compact player' }),
+      ).toBeVisible();
     }
   } finally {
     await remove(request, [...new Set([playing(), revision])]);

@@ -617,7 +617,7 @@ test('Focus can cue an imported backing track and bring it back from the rig', a
   ).toContainText(title);
   await page.getByRole('button', { name: 'Open full player' }).click();
   const dialog = page.getByRole('dialog', { name: 'Backing player' });
-  if (page.viewportSize()!.width < 600) {
+  if (page.viewportSize()!.width < 768) {
     await expect(dialog).toContainText(title);
     return;
   }

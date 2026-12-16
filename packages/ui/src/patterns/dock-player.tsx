@@ -26,17 +26,10 @@ export function DockPlayer({
   );
   return (
     <div className="grid min-w-0 content-start gap-4">
-      {expanded ? (
-        <>
-          {toggle}
-          {full}
-        </>
-      ) : (
-        <>
-          {compact}
-          {toggle}
-        </>
-      )}
+      {!expanded && compact}
+      {/* Keep the focused button mounted so an overlapping side tool stays behind. */}
+      {toggle}
+      {expanded && full}
     </div>
   );
 }

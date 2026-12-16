@@ -28,6 +28,8 @@
 [data-slot='dock-zones']:has([data-glass]:not([hidden])) .focus-rig {
   isolation: auto;
 }
-[data-slot='dock-zones'] .focus-rig > .focus-inspector:focus-within {
+[data-slot='dock-zones']
+  .focus-rig
+  > :is(.focus-inspector, .focus-dock):focus-within {
   z-index: 21;
 }
