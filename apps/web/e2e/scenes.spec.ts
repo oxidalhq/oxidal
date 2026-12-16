@@ -2373,6 +2373,15 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
       focus.getByRole('slider', { name: 'Show Echo Time', exact: true }),
     ).toHaveAttribute('aria-valuenow', '375');
 
+    const leftDock = page.getByRole('region', {
+      name: 'Left dock',
+      exact: true,
+    });
+    if (desktop) {
+      await toggleTool('Set list');
+      await placeTool('Set list', /^Dock left/);
+      await expect(leftDock).toBeVisible();
+    }
     await page
       .getByRole('button', { name: 'Perform view', exact: true })
       .click();
@@ -2380,6 +2389,14 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
     await expect(
       perform.getByText('Scene · Final chord', { exact: true }),
     ).toBeVisible();
+    if (desktop) {
+      await expect(leftDock).toBeHidden();
+      const firstPad = perform
+        .getByRole('group', { name: /Footswitches/ })
+        .getByRole('button')
+        .first();
+      await firstPad.click({ trial: true });
+    }
     const layout = perform.getByRole('combobox', {
       name: 'On-screen controller layout',
     });
@@ -2408,6 +2425,7 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
     await page
       .getByRole('button', { name: 'Edit, back to Rig', exact: true })
       .click();
+    if (desktop) await expect(leftDock).toBeVisible();
     await expect(button('Scenes · Verse')).toBeVisible();
     await expect(button('Fit rig')).toHaveAttribute('title', zoom);
     await expect(title).toHaveText(name);

@@ -1,13 +1,16 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import {
+  type DockLayout,
   layoutOf,
+  setZone,
   placeOf,
   useDockLayout,
 } from '@oxidal/design-system/lib/dock-layout';
 
 import { VenueProvider } from '../../components/media/VenueEq';
 import { TunerProvider } from '../../GlobalTuner';
+import { usePerform } from '../../performState';
 import { AppDock } from '../dock/AppDock';
 import { LinkedSheetProvider } from './LinkedSheet';
 
@@ -40,7 +43,20 @@ export function PerformanceTools({
   // Keep the page mounted and the two layouts independent when switching views.
   const classicDock = useDockLayout('oxidal.dock.v1', layoutOf({}));
   const focusDock = useDockLayout('oxidal.dock.focus.v1', layoutOf({}));
-  const [layout, setLayout] = focus ? focusDock : classicDock;
+  const [editLayout, saveLayout] = focus ? focusDock : classicDock;
+  const { on } = usePerform();
+  const performing = focus && rig && on;
+  // A wide side tool can hide a whole bank of switches. Fold it for the
+  // performance, keeping the mounted tools and the player's editing layout.
+  const [showLayout, setShowLayout] = useState<DockLayout | null>(null);
+  if (!performing && showLayout) setShowLayout(null);
+  const layout = performing
+    ? (showLayout ??
+      setZone(setZone(editLayout, 'left', { collapsed: true }), 'right', {
+        collapsed: true,
+      }))
+    : editLayout;
+  const setLayout = performing ? setShowLayout : saveLayout;
   return (
     <LinkedSheetProvider connected={connected} slow={slow}>
       <TunerProvider

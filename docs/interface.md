@@ -68,6 +68,8 @@ canvas. A strip at the far edge stays accessible. You can also focus the
 resize grip and use the arrow keys. Side docks overlay the block controls
 without moving them. Click the visible part of the editor to bring it forward,
 or minimise a dock to uncover it. Use **Fit rig** to frame the chain again.
+**Perform** starts with the side docks folded so the switches are in reach.
+You can reopen a tool while playing. **Edit** restores the rig’s tool layout.
 
 A folded dock's icons sit in the lanes' bottom rows, never over a meter. The
 scene row's **⋯** holds Edit scenes, Scene settings and Scene change.
