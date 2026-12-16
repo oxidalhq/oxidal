@@ -1,4 +1,4 @@
-import { Activity, useRef } from 'react';
+import { Activity, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@oxidal/design-system/components/button';
@@ -13,7 +13,7 @@ import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
 import { FocusAudioRecovery } from '@oxidal/design-system/patterns/focus-audio-recovery';
 
 import { AdjustmentDialog } from './AdjustmentDialog';
-import { rigAudioCommand, rigAudioState } from './api';
+import { protectState, rigAudioCommand, rigAudioState } from './api';
 import { BoostControl } from './BoostControl';
 import { BUFFER_SIZES } from './bufferTiming';
 import { useEpaper } from './components/RouteTree.display';
@@ -67,6 +67,24 @@ export function MixedRig(props: {
   const requestEmptyPreset = useRef<() => void>(null);
   const vm = rig.view;
   const copyName = useRef<HTMLInputElement>(null);
+  // A refusal because Protect was on goes once Protect is turned off.
+  const protectRefusal = /Protect is on/.test(rig.error);
+  const clearError = rig.setError;
+  useEffect(() => {
+    if (!protectRefusal) return;
+    let alive = true;
+    const timer = window.setInterval(() => {
+      void protectState()
+        .then((state) => {
+          if (alive && !state.on) clearError('');
+        })
+        .catch(() => undefined);
+    }, 2000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [protectRefusal, clearError]);
   if (!vm) return null;
   const waiting = rigBusy(vm, rig);
   const {
