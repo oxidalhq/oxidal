@@ -11,6 +11,31 @@ import { DockPlayer } from '../patterns/dock-player';
 import { type DockTool, DockZones } from '../patterns/dock-zones';
 import { FocusNavigation } from '../patterns/focus-navigation';
 import { LibraryList } from '../patterns/library-list';
+import {
+  type StemControls,
+  StemMixer,
+  type StemRole,
+} from '../widgets/stem-strip';
+
+function useRehearsalStems() {
+  const initial = { level: 0, muted: false, solo: false };
+  const [stems, setStems] = useState<Record<StemRole, StemControls>>({
+    vocals: initial,
+    drums: initial,
+    bass: initial,
+    guitar: initial,
+    piano: initial,
+    other: initial,
+  });
+  return (
+    <StemMixer
+      stems={stems}
+      onChange={(role, next) =>
+        setStems((current) => ({ ...current, [role]: next }))
+      }
+    />
+  );
+}
 
 const meta: Meta = {
   id: 'focus-experience-dock',
@@ -20,6 +45,7 @@ const meta: Meta = {
 export default meta;
 
 function FocusDockExample() {
+  const mixer = useRehearsalStems();
   const [expanded, setExpanded] = useState(false);
   const focusTools: DockTool[] = [
     {
@@ -38,6 +64,7 @@ function FocusDockExample() {
                 Track level
                 <input type="range" defaultValue="75" />
               </label>
+              {mixer}
             </>
           }
         />
@@ -163,8 +190,17 @@ export const FocusPlacements: StoryObj = {
     const setList = canvas.getByRole('region', { name: 'Set list, floating' });
     await expect(setList).toBeVisible();
     await open('Open full player');
+    await open('Solo Other');
     for (const destination of [/^Dock left/, /^Float/, /^Dock bottom/]) {
       await move('Player', destination);
+      await expect(
+        canvas.getByRole('button', { name: 'Solo Other' }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      const mixer = canvas.getByRole('group', { name: 'Stems' });
+      await expect(mixer.scrollWidth).toBeLessThanOrEqual(
+        mixer.clientWidth + 1,
+      );
+      await expect(within(mixer).getAllByRole('slider')).toHaveLength(6);
       await expect(
         canvas.getByRole('slider', { name: 'Track level' }),
       ).toBeVisible();

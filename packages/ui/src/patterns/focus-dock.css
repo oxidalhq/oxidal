@@ -33,3 +33,42 @@
   > :is(.focus-inspector, .focus-dock):focus-within {
   z-index: 21;
 }
+
+/* Keep all faders visible without shrinking the mute and solo targets. */
+[data-slot='dock-player'] {
+  container: player / inline-size;
+}
+[data-slot='dock-player'] [data-slot='stem-mixer'] {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: 30rem;
+  height: auto;
+  gap: 0.5rem 0.25rem;
+}
+[data-slot='dock-player'] [data-slot='stem-mixer']:has(> :nth-child(6)) {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+[data-slot='dock-player'] [data-slot='stem-strip'] {
+  width: 100%;
+  height: 16rem;
+}
+[data-slot='dock-player'] [data-slot='stem-mixer'] > li {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-slot='dock-player'] [data-slot='stem-mixer'] > li > button {
+  padding-inline: 0;
+  font-size: 0.75rem;
+  white-space: normal;
+}
+@container player (width < 21rem) {
+  [data-slot='dock-player'] [data-slot='stem-mixer']:has(> :nth-child(6)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container player (width < 14rem) {
+  [data-slot='dock-player']
+    [data-slot='stem-mixer']:not(:has(> :nth-child(6))) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

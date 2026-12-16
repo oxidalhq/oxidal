@@ -484,11 +484,11 @@ export function PracticeControls() {
           </div>
         )}
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="min-w-[4.5rem] text-sm font-semibold">
-            Click level
-          </span>
           {slow ? (
             <>
+              <span className="min-w-[4.5rem] text-sm font-semibold">
+                Click level
+              </span>
               <Button
                 variant="outline"
                 size="icon"

@@ -25,7 +25,7 @@ export function DockPlayer({
     </Button>
   );
   return (
-    <div className="grid min-w-0 content-start gap-4">
+    <div data-slot="dock-player" className="grid min-w-0 content-start gap-4">
       {!expanded && compact}
       {/* Keep the focused button mounted so an overlapping side tool stays behind. */}
       {toggle}

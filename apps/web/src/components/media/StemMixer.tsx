@@ -6,7 +6,7 @@
  * @see docs/media.md#stem-mix-recipes
  */
 import { DownloadSimple, Faders } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import { Caption } from '@oxidal/design-system/components/text';
@@ -244,6 +244,7 @@ function LiveStemsBody({
 }) {
   const { tracks, slow, refreshLibrary } = useSessionMedia();
   const protect = useProtect();
+  const titleId = useId();
   const sendMix = useStemMixSender();
   const [recipe, setRecipe] = useState(live.recipe);
   const [baseline, setBaseline] = useState(live.recipe);
@@ -296,10 +297,10 @@ function LiveStemsBody({
   return (
     <section
       className="grid min-w-0 content-start gap-3"
-      aria-labelledby="live-stems-title"
+      aria-labelledby={titleId}
     >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 [&>h2]:m-0 [&>h3]:m-0 [&>h3]:text-base [&>h3]:font-semibold">
-        <h3 id="live-stems-title">
+        <h3 id={titleId}>
           <Faders aria-hidden="true" /> Stems
         </h3>
         <Caption as="span">Changes are heard as you make them</Caption>
