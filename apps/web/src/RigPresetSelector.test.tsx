@@ -913,3 +913,42 @@ it('searches Oxidal sounds with the same words the Library uses', async () => {
     await screen.findByRole('button', { name: /saved when chosen/ }),
   ).toHaveTextContent(recipe.name);
 });
+
+it('does not flash the source title while Focus resolves a saved copy', async () => {
+  library();
+  const revision = 'f'.repeat(64);
+  vi.mocked(rigLibrary).mockResolvedValue({
+    presets: [
+      {
+        revision,
+        id: 'parallel',
+        name: 'Bridge Parallel',
+        origin: 'mine',
+        native_instances: 0,
+        lv2_instances: 3,
+        topology: 'scenes',
+        scenes: [],
+      },
+    ],
+    native_profile: 'tone3000-plugin:test',
+  });
+  render(
+    <RigPresetSelector
+      heading
+      focus
+      current={{
+        key: 'scenes:' + revision,
+        name: 'Bridge Check',
+        modified: false,
+      }}
+      disabled={false}
+      onSelect={vi.fn()}
+    />,
+  );
+  expect(screen.queryByText('Bridge Check')).not.toBeInTheDocument();
+  expect(
+    await screen.findByRole('button', {
+      name: /Playing preset: .*Bridge Parallel/,
+    }),
+  ).toBeEnabled();
+});

@@ -494,10 +494,20 @@ export function RigPresetSelector({
     );
   }
   const current = pickerItems[index];
-  const name =
-    current?.name ??
-    displayed.name ??
-    (loading ? 'Loading presets…' : 'Unsaved preset');
+  // A saved copy can still have its source name inside the bundle.
+  // Wait for the first catalogue lookup before labelling it in Focus.
+  const resolvingName =
+    focus &&
+    loading &&
+    !items.length &&
+    !playing.modified &&
+    !unconfirmed &&
+    displayed.key.startsWith('scenes:');
+  const name = resolvingName
+    ? 'Loading presets…'
+    : (current?.name ??
+      displayed.name ??
+      (loading ? 'Loading presets…' : 'Unsaved preset'));
   /** Set-list number (1-based) of a preset, or 0 when it is not in the set list. */
   const number = (item: Choice | undefined) =>
     item ? setList.findIndex((p) => key(p) === key(item)) + 1 : 0;
