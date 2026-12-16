@@ -9,6 +9,7 @@ import {
 } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
+import { ActionRow } from '@oxidal/design-system/components/form-layout';
 import { parseSong } from '@oxidal/design-system/lib/song';
 import { SheetViewer } from '@oxidal/design-system/widgets/sheet-viewer';
 
@@ -266,26 +267,29 @@ export function LinkedSheet({ stage = false }: { stage?: boolean }) {
                     : 'No chord sheet is linked to this preset or cued track. Add a link in Library → Songbook.'
                   : 'Reading the current song…')}
           </p>
-          {shared.missing &&
-            !shared.error &&
-            !shared.loading &&
-            (shared.entryOwnsMedia ? (
-              <Button asChild size="sm">
-                <a href="#library/setlist">Open set list</a>
-              </Button>
-            ) : songbook ? (
-              <Button size="sm" onClick={songbook.run}>
-                Open Songbook
-              </Button>
-            ) : (
-              <Button asChild size="sm">
-                <a href="#library/songbook">Open Songbook</a>
-              </Button>
-            ))}
           {song && <p>Previous sheet: {song.title}</p>}
-          <Button variant="outline" size="sm" onClick={shared.refresh}>
-            Refresh song links
-          </Button>
+          {/* The two actions share one row with the standard gap. */}
+          <ActionRow>
+            {shared.missing &&
+              !shared.error &&
+              !shared.loading &&
+              (shared.entryOwnsMedia ? (
+                <Button asChild size="sm">
+                  <a href="#library/setlist">Open set list</a>
+                </Button>
+              ) : songbook ? (
+                <Button size="sm" onClick={songbook.run}>
+                  Open Songbook
+                </Button>
+              ) : (
+                <Button asChild size="sm">
+                  <a href="#library/songbook">Open Songbook</a>
+                </Button>
+              ))}
+            <Button variant="outline" size="sm" onClick={shared.refresh}>
+              Refresh song links
+            </Button>
+          </ActionRow>
         </div>
       )}
       {song && (
