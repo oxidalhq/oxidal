@@ -390,7 +390,11 @@ export function RigHeader({
       {copyOnEdit && (
         <span className="sr-only" role="status">
           Unsaved changes to {copyOnEdit.sourceName}. Use Save to keep a copy in
-          Mine, or Changes on the chain bar to discard it.
+          Mine, or{' '}
+          {focus
+            ? 'Preset changes in the controls'
+            : 'Changes on the chain bar'}{' '}
+          to discard it.
         </span>
       )}
       {unsaved && (
