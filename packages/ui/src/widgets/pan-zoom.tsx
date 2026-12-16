@@ -109,7 +109,9 @@ export function PanZoom({
       h = Math.max(1, h - bottom);
       const all = clamp(
         Math.min((w - 64 - 2 * insetSide) / c.w, (h - insetTop - 32) / c.h),
-        freePan ? 0.1 : 0.3,
+        // Fit must include the last row even when a tall tree needs less
+        // than the normal wheel zoom minimum.
+        whole || freePan ? 0.1 : 0.3,
         1.5,
       );
       // Open a long Focus tree at reading size. Fit still shows the whole route.
@@ -169,7 +171,7 @@ export function PanZoom({
       touched.current = true;
       setSmooth(animate);
       setView((v) => {
-        const s = clamp(v.s * f, freePan ? 0.1 : 0.3, 1.6);
+        const s = clamp(v.s * f, freePan ? 0.1 : Math.min(v.s, 0.3), 1.6);
         return {
           s,
           x: cx - (cx - v.x) * (s / v.s),
