@@ -146,6 +146,8 @@ export function VisualControl({
     clientY: number;
     width: number;
     height: number;
+    /** Each axis's value at the grab, kept while the pointer stays on it. */
+    start: Record<string, number>;
   } | null>(null);
   const active = drag?.id;
   const draftRef = React.useRef<[string, number][]>([]);
@@ -209,15 +211,21 @@ export function VisualControl({
     const ux = drag.x + (clientX - drag.clientX) / drag.width;
     const uy = drag.y - (clientY - drag.clientY) / drag.height;
     const next: [string, number][] = [];
+    // An axis the pointer has not moved along keeps its exact value: the
+    // dot's drawn position is rounded, so recomputing it would drift.
     if (handle.x)
       next.push([
         handle.x.control,
-        fromUnit(byId[handle.x.control]!, ux, handle.x.log),
+        clientX === drag.clientX && handle.x.control in drag.start
+          ? drag.start[handle.x.control]!
+          : fromUnit(byId[handle.x.control]!, ux, handle.x.log),
       ]);
     if (handle.y)
       next.push([
         handle.y.control,
-        fromUnit(byId[handle.y.control]!, uy, handle.y.log),
+        clientY === drag.clientY && handle.y.control in drag.start
+          ? drag.start[handle.y.control]!
+          : fromUnit(byId[handle.y.control]!, uy, handle.y.log),
       ]);
     if (onCommit) {
       draftRef.current = next;
@@ -354,6 +362,13 @@ export function VisualControl({
                   clientY: event.clientY,
                   width: bounds.width,
                   height: bounds.height * (parameterPlot ? 0.8 : 1),
+                  start: Object.fromEntries(
+                    [handle.x, handle.y].flatMap((axis) =>
+                      axis && byId[axis.control]
+                        ? [[axis.control, byId[axis.control]!.value]]
+                        : [],
+                    ),
+                  ),
                 });
               }}
               onPointerMove={(event) =>
@@ -408,7 +423,24 @@ export function VisualControl({
               />
               <span
                 aria-hidden="true"
-                className="rounded pointer-events-none absolute top-full bg-background/90 px-1 text-2xs whitespace-nowrap"
+                data-label-side={
+                  x < 0.25 ? 'start' : x > 0.75 ? 'end' : undefined
+                }
+                data-label-above={
+                  (parameterPlot ? 0.1 + 0.8 * y : y) < 0.25 || undefined
+                }
+                className={cn(
+                  // Keep the label inside the plot: beside an edge it reads
+                  // inward, and a low point carries it above.
+                  'rounded pointer-events-none absolute top-full bg-background/90 px-1 text-2xs whitespace-nowrap',
+                  x < 0.25
+                    ? 'left-1/2 -ml-2'
+                    : x > 0.75
+                      ? 'right-1/2 -mr-2'
+                      : '',
+                  (parameterPlot ? 0.1 + 0.8 * y : y) < 0.25 &&
+                    'top-auto bottom-full',
+                )}
               >
                 {handle.label}
               </span>

@@ -371,3 +371,61 @@ it('cancels a lifted route block without committing a move', () => {
     expect(change).not.toHaveBeenCalled();
   }
 });
+
+it('keeps the unmoved axis exact while dragging a graph point', () => {
+  const onControl = vi.fn();
+  const echo = SERIAL_ROUTE.find(
+    (s) => (s as BlockModel).id === 'echo',
+  ) as BlockModel;
+  // Echo's Feedback runs 0–110 with a 0.11 step: recomputing 35 from the
+  // dot's position snaps it to 34.98.
+  const controls = echo.controls.map((c) =>
+    c.id === 'feedback' ? { ...c, min: 0, max: 110, step: 0.11, value: 35 } : c,
+  );
+  const feedback = 35;
+  const rect = vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockReturnValue({ width: 240, height: 120 } as DOMRect);
+  HTMLElement.prototype.setPointerCapture ??= () => {};
+  render(
+    <VisualControl
+      kind={echo.kind}
+      role={echo.role}
+      controls={controls}
+      onControl={onControl}
+    />,
+  );
+  const handle = screen.getByRole('slider', { name: 'Time and feedback' });
+  fireEvent.pointerDown(handle, { pointerId: 1, clientX: 100, clientY: 60 });
+  fireEvent.pointerMove(handle, { pointerId: 1, clientX: 140, clientY: 60 });
+  // A purely horizontal drag changes Time and leaves Feedback as it was.
+  expect(onControl).toHaveBeenCalledWith('feedback', feedback);
+  const time = controls.find((c) => c.id === 'time')!.value;
+  const moved = onControl.mock.calls.find(([id]) => id === 'time')![1];
+  expect(moved).toBeGreaterThan(time);
+  rect.mockRestore();
+});
+
+it('keeps graph point labels inside the plot near its edges', () => {
+  const controls = ['Input gain', 'Output gain', 'Mix'].map((label, index) => ({
+    id: String(index),
+    label,
+    value: [0.05, 0.5, 0.95][index]!,
+    min: 0,
+    max: 1,
+    step: 0.001,
+  }));
+  const { container } = render(
+    <VisualControl kind="amp" controls={controls} onControl={() => {}} />,
+  );
+  const labels = [
+    ...container.querySelectorAll(
+      '[data-label-side], span[aria-hidden="true"].whitespace-nowrap',
+    ),
+  ];
+  const byText = (text: string) =>
+    labels.find((label) => label.textContent === text)!;
+  // A low point carries its label above, so it cannot drop below the plot.
+  expect(byText('Input gain')).toHaveAttribute('data-label-above', 'true');
+  expect(byText('Mix')).not.toHaveAttribute('data-label-above');
+});
