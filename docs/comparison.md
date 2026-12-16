@@ -42,7 +42,7 @@ to what four other makers publish. It does not rank the units.
 
 [^latency]: [audio setup](audio.md#physical-round-trip-latency) and [capacity](capacity.md#what-is-not-yet-measured), which lists round-trip latency as not yet measured.
 
-[^routing]: [mixed rigs and scenes](mixed-engine.md) and [capacity](capacity.md#how-many-effects). The experimental graph worker admits up to 64 nodes and 128 edges ([LV2 host](lv2.md#prepared-graph-and-control-bridge)).
+[^routing]: [mixed rigs and scenes](mixed-engine.md) and [capacity](capacity.md#how-many-effects). The graph admits up to 1024 nodes and 4096 edges (`MAX_RIG_NODES`) ([LV2 host](lv2.md#prepared-graph-and-control-bridge)).
 
 [^library]: [library](library.md#cabinet-groups-and-capture-details) and [audio setup](audio.md#live-nam-audition-and-offline-copies).
 

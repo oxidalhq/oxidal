@@ -34,8 +34,10 @@ choose goes on Path 1 and Path 2 starts dry, with **+ Add effect** to fill it.
 
 - **Paths.** A split stacks its paths, each captioned with its level and pan.
   Each path has a level, a pan and **Invert polarity**. Use **Add path** to
-  add another and the path levels dialog to copy or remove one. A rig holds up to 64
-  paths.
+  add another and the path levels dialog to copy or remove one. There is no
+  separate path or nesting limit: a rig holds up to 1024 nodes in all
+  (`MAX_RIG_NODES` in `crates/oxidal-graph`), and the device's DSP and CPU
+  load set the practical limit well before that.
 - **Moving blocks.** Drag a block to any gap, within a path or across paths.
   Without a pointer, focus the block and press Alt with an arrow key.
 - **E-paper.** With the E-paper display setting the chain is a numbered list

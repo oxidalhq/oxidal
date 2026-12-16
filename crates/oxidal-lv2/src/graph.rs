@@ -98,7 +98,7 @@ impl PreparedGraph {
                 }
                 _ => return Err("Prepared graphs require explicit LV2 nodes".into()),
             };
-            if parameters.len() > 256 {
+            if parameters.len() > oxidal_graph::MAX_RIG_CONTROLS {
                 return Err("Prepared graph control limit exceeded".into());
             }
             nodes.push(Processor {

@@ -293,7 +293,9 @@ impl Manifest {
             || Error::Invalid("This rig has no closed scene branches with separate returns");
         let host = self.oxidal.as_ref().ok_or_else(ineligible)?;
         let scenes = self.scenes()?.ok_or_else(ineligible)?;
-        if host.graph.nodes.len() > 256 || host.graph.edges.len() > 512 {
+        if host.graph.nodes.len() > oxidal_graph::MAX_RIG_NODES
+            || host.graph.edges.len() > oxidal_graph::MAX_RIG_EDGES
+        {
             return Err(Error::Invalid(
                 "The rig exceeds the sleeping branch authoring limit",
             ));

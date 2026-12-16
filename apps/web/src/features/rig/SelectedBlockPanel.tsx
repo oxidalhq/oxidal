@@ -26,7 +26,7 @@ const SCENE_PATH =
   'Each scene is one path. Add or remove scenes with the scene pads.';
 const SCENE_TONE =
   'A scene’s tone starts its path. Split here on an effect after it.';
-const PATH_LIMIT = `${MAX_PATHS} paths is the engine limit.`;
+const PATH_LIMIT = `A split holds up to ${MAX_PATHS} paths.`;
 const NOT_EDITABLE = 'This preset’s routing cannot be edited here.';
 const SERIAL = 'Split here to make this block one of two paths.';
 

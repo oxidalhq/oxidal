@@ -131,9 +131,9 @@ fn clean_metadata(mut m: RecipeMetadata) -> Result<RecipeMetadata> {
         || !text_ok(&m.performance, 800)
         || m.required_packs.len() > 16
         || !m.required_packs.iter().all(|p| short_ok(p))
-        || m.required_tones.len() > 64
-        || m.block_count > 256
-        || m.nam_instances > 64
+        || m.required_tones.len() > oxidal_graph::MAX_RIG_NODES
+        || m.block_count as usize > oxidal_graph::MAX_RIG_NODES
+        || m.nam_instances as usize > oxidal_graph::MAX_RIG_NODES
         || (m.engine == "lv2") != (m.nam_instances == 0)
     {
         return Err(Error::Invalid(

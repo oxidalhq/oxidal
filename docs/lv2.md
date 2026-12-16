@@ -177,7 +177,7 @@ These tests do not qualify physical audio, real-time deadlines, reverb, TONE3000
 
 ## Prepared graph and control bridge
 
-`PreparedGraph` validates a bounded DAG (up to 64 nodes and 128 edges), then instantiates explicitly bound LV2 nodes and prepares stereo buffers. Input/output nodes and LV2 nodes are supported; conceptual NAM/delay/reverb nodes are not silently replaced with plugins. Every node's legacy `level` field must be unity; gain comes from explicit plugin controls. Fan-in sums paths at unity without automatic normalization or clipping. Choose gains accordingly. Nonfinite sums or plugin output silence the block and require graph recreation.
+`PreparedGraph` validates a bounded DAG (up to `MAX_RIG_NODES`, 1024 nodes, and 4096 edges), then instantiates explicitly bound LV2 nodes and prepares stereo buffers. Input/output nodes and LV2 nodes are supported; conceptual NAM/delay/reverb nodes are not silently replaced with plugins. Every node's legacy `level` field must be unity; gain comes from explicit plugin controls. Fan-in sums paths at unity without automatic normalization or clipping. Choose gains accordingly. Nonfinite sums or plugin output silence the block and require graph recreation.
 
 The graph uses `oxidal-control` for normalized parameters, revisions, owned preview/commit/cancel, expiry, MIDI pickup/relative values and feedback. Native input port values are read back after integer/toggle quantization; confirmed normalized values and MIDI feedback follow that readback. MIDI here means injected, validated control messages; it does not imply physical USB/DIN transport or LV2 Atom MIDI support.
 

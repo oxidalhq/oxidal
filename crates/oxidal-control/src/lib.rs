@@ -232,7 +232,7 @@ impl Control {
     /// Construct controls for a prepared processor. Topology may change between the same
     /// nodes, but simulator presets cannot replace native resources. Values are normalized.
     pub fn prepared(rig: Rig, parameters: Vec<Parameter>) -> Result<Self, String> {
-        if !rig.validate().valid || parameters.len() > 256 {
+        if !rig.validate().valid || parameters.len() > oxidal_graph::MAX_RIG_CONTROLS {
             return Err("invalid_prepared_controls".into());
         }
         let mut ids = BTreeSet::new();

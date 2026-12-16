@@ -3,6 +3,7 @@ import type { RigPublish } from './generated/contract';
 import { chainRoute, type IdStep, routePaths, routeSpot } from './rigChain';
 import {
   type DraftEffect,
+  MAX_PATHS,
   type NativeDraft,
   rigBuilder,
   type Stereo,
@@ -607,8 +608,7 @@ export function routePathGain(
 
 /* ---------- The rig canvas: gaps, moves across paths, replace. ---------- */
 
-/** The most outputs one split node may have in the engine, so the most paths. */
-export const MAX_PATHS = 64;
+export { MAX_PATHS };
 
 /** A gap in the chain: before step `index` of the top level (`split` null) or
  * of path `path` of split `split`; a split counts as one step. */

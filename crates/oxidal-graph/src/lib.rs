@@ -5,6 +5,16 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+/// Most nodes one rig may hold: blocks, splits, merges, gains and the two
+/// endpoints. This is a safety bound on stored and sent data, not a sound
+/// design limit; real rigs reach the device's DSP and CPU limits first.
+/// Every rig-size check in Oxidal derives from it, so it can be raised here.
+pub const MAX_RIG_NODES: usize = 1024;
+/// Most connections one rig may hold; stereo wiring needs two per link.
+pub const MAX_RIG_EDGES: usize = 4 * MAX_RIG_NODES;
+/// Most live controls one prepared rig may expose.
+pub const MAX_RIG_CONTROLS: usize = 16 * MAX_RIG_NODES;
+
 /// Persisted routing data, independent of UI layout and audio resources.
 /// @see docs/architecture.md
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq)]
@@ -116,10 +126,15 @@ impl Rig {
     /// @see docs/architecture.md
     pub fn validate(&self) -> Validation {
         let mut errors = Vec::new();
-        if self.nodes.is_empty() || self.nodes.len() > 64 || self.edges.len() > 128 {
+        if self.nodes.is_empty()
+            || self.nodes.len() > MAX_RIG_NODES
+            || self.edges.len() > MAX_RIG_EDGES
+        {
             return Validation {
                 valid: false,
-                errors: vec!["A rig needs 1–64 nodes and at most 128 edges".into()],
+                errors: vec![format!(
+                    "A rig needs 1–{MAX_RIG_NODES} nodes and at most {MAX_RIG_EDGES} edges"
+                )],
             };
         }
         let mut nodes = BTreeMap::new();
@@ -265,5 +280,46 @@ mod tests {
                 .iter()
                 .any(|e| e.contains("Disconnected"))
         );
+    }
+    /// Input fanned out to `paths` parallel blocks that all reach the output.
+    fn wide(paths: usize) -> Rig {
+        let mut nodes = vec![
+            Node {
+                id: "input".into(),
+                kind: BlockKind::Input,
+                level: 1.0,
+            },
+            Node {
+                id: "output".into(),
+                kind: BlockKind::Output,
+                level: 1.0,
+            },
+        ];
+        let mut edges = Vec::new();
+        for path in 0..paths {
+            let id = format!("path-{path}");
+            nodes.push(Node {
+                id: id.clone(),
+                kind: BlockKind::Delay,
+                level: 1.0,
+            });
+            edges.push(Edge {
+                from: "input".into(),
+                to: id.clone(),
+            });
+            edges.push(Edge {
+                from: id,
+                to: "output".into(),
+            });
+        }
+        Rig { nodes, edges }
+    }
+    #[test]
+    fn admits_rigs_far_past_the_old_64_node_limit_up_to_the_constant() {
+        assert!(wide(200).validate().valid);
+        assert!(wide(MAX_RIG_NODES - 2).validate().valid);
+        let refused = wide(MAX_RIG_NODES - 1).validate();
+        assert!(!refused.valid);
+        assert!(refused.errors[0].contains(&MAX_RIG_NODES.to_string()));
     }
 }

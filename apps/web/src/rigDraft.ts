@@ -5,6 +5,13 @@ import type {
   RigPublish,
 } from './generated/contract';
 
+/**
+ * The most paths one split may have. The engine bounds only the whole rig, at
+ * `MAX_RIG_NODES` (1024) nodes in `crates/oxidal-graph`, so this matches it;
+ * in practice the device's DSP and CPU set the limit first.
+ */
+export const MAX_PATHS = 1024;
+
 export type MonoInput = 'sum' | 'left' | 'right';
 export type DraftEffect =
   | {
@@ -396,8 +403,8 @@ export function sceneRig(
   const tones = effects.filter((e): e is NativeDraft => e.kind === 'native');
   if (tones.some((e) => e.stage))
     throw new Error('Use whole saved tones for scene paths.');
-  if (tones.length < 2 || tones.length > 64)
-    throw new Error('Choose 2–64 saved tones for this scene layout.');
+  if (tones.length < 2 || tones.length > MAX_PATHS)
+    throw new Error(`Choose 2–${MAX_PATHS} saved tones for this scene layout.`);
   const post = effects.filter((e) => e.kind === 'lv2');
   const result = serialRig(id, name, [...tones, ...post], profile);
   const manifest: RigDocument['manifest'] = JSON.parse(result.manifest_json);

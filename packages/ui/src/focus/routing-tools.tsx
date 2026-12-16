@@ -16,6 +16,9 @@ import { PathMix } from './path-mix';
 import { type Block, nameOf } from './rig-model';
 import type { Sound } from './session-model';
 
+/** Matches the engine's whole-rig bound (`MAX_RIG_NODES` in oxidal-graph). */
+const MAX_PATHS = 1024;
+
 export function RoutingTools({
   sound,
   detail,
@@ -141,7 +144,7 @@ export function RoutingTools({
           <div className="grid grid-cols-2 gap-2">
             <Button
               variant="outline"
-              disabled={count >= 64}
+              disabled={count >= MAX_PATHS}
               onClick={() =>
                 commit({ route: addBranch(sound.route, owner.id) })
               }
@@ -150,13 +153,13 @@ export function RoutingTools({
             </Button>
             <Button
               variant="outline"
-              disabled={count >= 64}
+              disabled={count >= MAX_PATHS}
               onClick={() => commit(editPath(sound, owner, branch, 'copy'))}
             >
               Copy path
             </Button>
           </div>
-          {count >= 64 && <p>The engine supports up to 64 paths.</p>}
+          {count >= MAX_PATHS && <p>A split holds up to {MAX_PATHS} paths.</p>}
           <Button
             variant="outline"
             onClick={() => commit({ route: joinSplit(sound.route, owner.id) })}
