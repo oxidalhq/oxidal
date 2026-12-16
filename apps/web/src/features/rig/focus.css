@@ -477,3 +477,17 @@ body:has([data-slot='focus-navigation'] .focus-nav-group):has(
   ) {
   visibility: hidden;
 }
+
+/* Floating dialogs, menus, popovers and lists share the Focus panels' 12px
+   corners (Storybook's .rf-paper and .rf dialog). Sheets fixed to a screen
+   edge keep square corners. */
+:root:has(.focus-rig)
+  :is(
+    [data-slot='dialog-content'],
+    [data-slot='alert-dialog-content'],
+    [data-slot='dropdown-menu-content'],
+    [data-slot='popover-content'],
+    [data-slot='select-content']
+  ):not([class*='rounded-none']) {
+  border-radius: 12px;
+}
