@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { Button } from '@oxidal/design-system/components/button';
@@ -70,7 +70,21 @@ export function OxidalSounds({
   );
   const [details, setDetails] = useState<string | null>(null);
   const [tones, setTones] = useState<string | null>(null);
-  const wide = useMedia('(min-width: 64rem)');
+  // Cards and details side by side only when this section has room: the
+  // Library sheet on a wide screen is still narrow.
+  const root = useRef<HTMLElement>(null);
+  const screenWide = useMedia('(min-width: 64rem)');
+  const [width, setWidth] = useState<number | null>(null);
+  useEffect(() => {
+    const el = root.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) =>
+      setWidth(entry!.contentRect.width),
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const wide = width === null ? screenWide : width >= 760;
   const offline = Boolean(unit.loadError || (!connected && unit.facts.ready));
   useScrollMemory('oxidal-sounds', unit.items.length > 0);
 
@@ -161,7 +175,11 @@ export function OxidalSounds({
   );
 
   return (
-    <section className="grid min-w-0 gap-3" aria-label="Oxidal sounds">
+    <section
+      ref={root}
+      className="grid min-w-0 gap-3"
+      aria-label="Oxidal sounds"
+    >
       <SoundBrowserStatus
         status={
           offline

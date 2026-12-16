@@ -430,10 +430,11 @@ test('library sections: Make my copy puts a copy in Mine and leaves the original
   const card = page.getByRole('article', { name: BROWN, exact: true });
   await expect(card).toHaveAttribute('data-state', 'ready');
   await card.getByRole('button', { name: `Details: ${BROWN}` }).click();
-  const sheet =
-    (page.viewportSize()?.width ?? 0) >= 1024
-      ? page.getByRole('region', { name: `About ${BROWN}` })
-      : page.getByRole('dialog', { name: BROWN });
+  // Details sit beside the cards when the Library has room, and open as a
+  // sheet when it is narrow, such as the Focus Library on a wide screen.
+  const sheet = page
+    .getByRole('region', { name: `About ${BROWN}` })
+    .or(page.getByRole('dialog', { name: BROWN }));
   await expect(sheet.getByText('How to play it')).toBeVisible();
   // a built Oxidal sound can join the set list by reference.
   await expect(
