@@ -59,6 +59,9 @@ export function useOutputMute(connected: boolean) {
   };
 }
 
+/** Sent on this page when one Protect control changes it. */
+const PROTECT_CHANGED = 'oxidal-protect-changed';
+
 export function useProtect(connected: boolean) {
   const [protect, setProtectOn] = useState<boolean | null>(null);
   const [confirmOff, setConfirmOff] = useState(false);
@@ -72,9 +75,12 @@ export function useProtect(connected: boolean) {
     };
     read();
     const timer = window.setInterval(read, 5000);
+    // Another control on this page changed Protect: show it at once.
+    window.addEventListener(PROTECT_CHANGED, read);
     return () => {
       alive = false;
       window.clearInterval(timer);
+      window.removeEventListener(PROTECT_CHANGED, read);
     };
   }, []);
   return {
@@ -89,6 +95,7 @@ export function useProtect(connected: boolean) {
         ? setConfirmOff(true)
         : void run(async () => {
             setProtectOn((await setProtect(true)).on);
+            window.dispatchEvent(new Event(PROTECT_CHANGED));
           }, 'turn on Protect'),
     confirmOff,
     keepOn: () => setConfirmOff(false),
@@ -96,6 +103,7 @@ export function useProtect(connected: boolean) {
       setConfirmOff(false);
       void run(async () => {
         setProtectOn((await setProtect(false)).on);
+        window.dispatchEvent(new Event(PROTECT_CHANGED));
       }, 'turn off Protect');
     },
   };

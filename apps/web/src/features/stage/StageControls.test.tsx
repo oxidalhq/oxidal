@@ -2,19 +2,19 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import {
-  type Monitoring,
-  monitoring,
-  protectState,
-  setProtect,
-} from '../../api';
+import { type Monitoring, monitoring, setProtect } from '../../api';
 import { useMonitorFeed } from '../../monitorFeed';
 import { setOutputMute } from './outputMute';
 import { ProtectedIndicator, StageControls } from './StageControls';
 
+// The device remembers what was set, so a fresh read agrees with it.
+const device = vi.hoisted(() => ({ protect: false }));
 vi.mock('../../api', () => ({
-  protectState: vi.fn(async () => ({ on: false })),
-  setProtect: vi.fn(async (on: boolean) => ({ on })),
+  protectState: vi.fn(async () => ({ on: device.protect })),
+  setProtect: vi.fn(async (on: boolean) => {
+    device.protect = on;
+    return { on };
+  }),
   monitoring: vi.fn(async () => ({
     sequence: 1,
     audio: { monitoring: { output_muted: false } },
@@ -22,7 +22,10 @@ vi.mock('../../api', () => ({
 }));
 vi.mock('./outputMute', () => ({ setOutputMute: vi.fn(async () => {}) }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  device.protect = false;
+});
 
 it('turns Protect on in one tap and asks before turning it off', async () => {
   const user = userEvent.setup();
@@ -78,7 +81,7 @@ it('shares monitoring with another surface and keeps unknown mute unavailable', 
 
 it('shows a lock in Focus only while Protect is on, and asks before turning it off', async () => {
   const user = userEvent.setup();
-  vi.mocked(protectState).mockResolvedValue({ on: true } as never);
+  device.protect = true;
   render(<ProtectedIndicator connected />);
   const lock = await screen.findByRole('button', {
     name: 'Protected · editing locked',
@@ -92,5 +95,4 @@ it('shows a lock in Focus only while Protect is on, and asks before turning it o
       screen.queryByRole('button', { name: 'Protected · editing locked' }),
     ).not.toBeInTheDocument(),
   );
-  vi.mocked(protectState).mockResolvedValue({ on: false } as never);
 });
