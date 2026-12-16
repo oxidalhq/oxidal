@@ -577,7 +577,9 @@ export function ChainCanvas({
   // Inserting a block selects it from outside the canvas. Give its editor
   // room without changing magnification or following position-only drags.
   const lastSelection = useRef(selected);
-  const revealSelection = useEffectEvent((id: string) => {
+  // Frame a selected block. A click calls it directly; the effect below
+  // reaches it through an Effect Event for selections made elsewhere.
+  const reveal = (id: string) => {
     if (!freePan || !frame || !follow || !size.w || moving) return;
     const node = nodes.find((n) => n.id === id);
     if (!node) return;
@@ -598,7 +600,8 @@ export function ChainCanvas({
         },
       ),
     );
-  });
+  };
+  const revealSelection = useEffectEvent(reveal);
   useEffect(() => {
     if (selected && selected !== lastSelection.current)
       revealSelection(selected);
@@ -610,7 +613,7 @@ export function ChainCanvas({
     onSelect(id);
     if (!follow) return;
     // On a desktop Focus map move only when the editor would hide the block.
-    if (freePan && frame && !fitRows) revealSelection(id);
+    if (freePan && frame && !fitRows) reveal(id);
     else focus(id, true);
   };
   const pan = useCallback(
