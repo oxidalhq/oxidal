@@ -5281,7 +5281,7 @@ test('device portrait shared NAM and IR libraries import, search and page indepe
   }
   await page.goto('/#rig');
   await goTo(page, 'Library');
-  await openSounds(page, 'ir');
+  await openSounds(page);
   await page.getByRole('searchbox', { name: 'Search IRs' }).fill(prefix);
   await expect(page.getByRole('heading', { level: 4 })).toHaveCount(64);
   await page.screenshot({
@@ -5299,7 +5299,7 @@ test('device portrait shared NAM and IR libraries import, search and page indepe
   await expect(page.getByRole('navigation', { name: 'IRs pages' })).toHaveCount(
     0,
   );
-  await openSounds(page, 'nam');
+  await openSounds(page);
   await page.getByRole('button', { name: 'Import', exact: true }).click();
   await page.screenshot({
     path: `test-results/model-library-import-${info.project.name}.png`,
@@ -5348,7 +5348,7 @@ test('device portrait shared NAM and IR libraries import, search and page indepe
   expect(await (await page.request.get('/api/v1/audio')).json()).toEqual(
     audioBeforePreview,
   );
-  await openSounds(page, 'ir');
+  await openSounds(page);
   await expect(page.getByRole('searchbox', { name: 'Search IRs' })).toHaveValue(
     `${prefix} 65.wav`,
   );

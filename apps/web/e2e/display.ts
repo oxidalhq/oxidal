@@ -201,16 +201,12 @@ export async function setDisplayMode(
   else await goTo(page, previous);
 }
 
-/** Library → Tones and IRs, then NAM captures or cabinet IRs (Sprint 07). */
-export async function openSounds(page: Page, format: 'nam' | 'ir') {
+/** Library → Tones and IRs. NAM captures and cabinet IRs share one list. */
+export async function openSounds(page: Page) {
   await selectWorkspaceSection(page, 'Library', 'Tones and IRs');
-  await page
-    .getByRole('radiogroup', { name: 'Sound type' })
-    .getByRole('radio', {
-      name: format === 'nam' ? 'NAM captures' : 'Cabinet IRs',
-      exact: true,
-    })
-    .click();
+  await expect(
+    page.getByRole('region', { name: 'Tones and IRs library' }),
+  ).toBeVisible();
 }
 
 /** Library → New preset → one of the advanced composers kept for parity. */

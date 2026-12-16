@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import type { NetworkCommand, StorageState } from '../src/api';
+import { useClassicNavigation } from './display';
 
 // Controlled HTTP transport only. These checks never change a real filesystem or power state.
 for (const target of ['locked', 'unlocked'] as const)

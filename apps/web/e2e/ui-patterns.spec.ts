@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { openSounds, useClassicNavigation } from './display';
 
-test('IR discovery keeps its empty state full width and returns keyboard focus', async ({
+test('TONE3000 discovery keeps its empty state full width and returns keyboard focus', async ({
   page,
 }, testInfo) => {
   await useClassicNavigation(page);
@@ -13,29 +13,34 @@ test('IR discovery keeps its empty state full width and returns keyboard focus',
   await expect(
     page.getByRole('complementary', { name: 'DSP and system resources' }),
   ).toHaveAttribute('data-connected', 'true');
-  await openSounds(page, 'ir');
+  await openSounds(page);
   const launch = page
-    .getByRole('region', { name: 'IRs library' })
-    .getByRole('button', { name: 'TONE3000', exact: true });
+    .getByRole('region', { name: 'Tones and IRs library' })
+    .getByRole('button', { name: 'Get from TONE3000', exact: true });
   await launch.click();
-  const dialog = page.getByRole('dialog', { name: 'Get IRs' });
+  const dialog = page.getByRole('dialog', { name: 'Get NAM models' });
   // The shared TONE3000 browser: its count, and a plain empty message that
   // runs the full width of the list.
   await expect(dialog.getByRole('status').first()).toContainText(
     '0 from TONE3000',
   );
-  const empty = dialog.getByText('Nothing on TONE3000 matches.');
+  const empty = dialog.getByText('Nothing in this TONE3000 list matches.');
   await expect(empty).toBeVisible();
   const widths = await empty.evaluate((element) => ({
     content: element.parentElement!.getBoundingClientRect().width,
     empty: element.getBoundingClientRect().width,
   }));
   expect(widths.empty).toBeGreaterThanOrEqual(widths.content - 2);
-  // The collection and gear filters sit side by side, clear of each other.
-  const [collection, gear] = await dialog.getByRole('combobox').all();
-  const a = (await collection!.boundingBox())!;
-  const b = (await gear!.boundingBox())!;
-  expect(b.x >= a.x + a.width || b.y >= a.y + a.height).toBe(true);
+  // The search and gear filter sit clear of each other.
+  const a = (await dialog
+    .getByRole('searchbox', { name: 'Search models' })
+    .boundingBox())!;
+  const b = (await dialog
+    .getByRole('combobox', { name: 'Gear' })
+    .boundingBox())!;
+  expect(
+    b.x >= a.x + a.width || b.y >= a.y + a.height || a.y >= b.y + b.height,
+  ).toBe(true);
   await page.screenshot({
     path: testInfo.outputPath('ir-empty-state.png'),
     fullPage: true,

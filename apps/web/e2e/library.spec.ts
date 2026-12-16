@@ -387,15 +387,22 @@ test('sounds deletes an unused NAM file after reviewing its uses', async ({
   );
   expect(upload.status()).toBe(201);
   await page.goto('/#library/tones');
-  await openSounds(page, 'nam');
-  await page.getByRole('searchbox', { name: 'Search NAM models' }).fill(name);
-  await page.getByRole('button', { name: `Delete ${name}` }).click();
+  await openSounds(page);
+  await page.getByRole('searchbox', { name: 'Search models' }).fill(name);
+  const library = page.getByRole('region', { name: 'Tones and IRs library' });
+  await library
+    .getByRole('region', { name: 'On this device' })
+    .getByRole('button', { name: new RegExp(`^${name} `) })
+    .click();
+  await library.getByRole('button', { name: 'Delete…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Delete sound' });
   await expect(dialog.getByText(/Nothing uses it/)).toBeVisible();
   await dialog.getByRole('button', { name: 'Delete permanently' }).click();
   await expect(dialog.getByText('File deleted.')).toBeVisible();
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page.getByText('No matching files')).toBeVisible();
+  await expect(
+    library.getByRole('button', { name: new RegExp(`^${name} `) }),
+  ).toHaveCount(0);
 });
 
 test('protect refuses edits from any client until turned off', async ({
