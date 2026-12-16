@@ -366,7 +366,7 @@ function BackingList({
             window.location.hash = 'library/backing';
           }}
         >
-          Edit order in Library
+          {tracks.length ? 'Edit order in Library' : 'Import tracks in Library'}
         </Button>
       </div>
     </AdjustmentDialog>
