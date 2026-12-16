@@ -15,6 +15,7 @@ import {
 import { Badge } from '@oxidal/design-system/components/badge';
 import { Button } from '@oxidal/design-system/components/button';
 import { Card } from '@oxidal/design-system/components/card';
+import { NumberField } from '@oxidal/design-system/components/number-field';
 import {
   Select,
   SelectContent,
@@ -672,7 +673,24 @@ function VenueView({ owner, bare = false }: { owner: Owner; bare?: boolean }) {
         <div className="min-w-0 flex-[1_1_11rem]">
           <StepField
             label="Output trim"
-            value={formatDb(work.trimDb)}
+            value={
+              slow ? (
+                formatDb(work.trimDb)
+              ) : (
+                <NumberField
+                  size="sm"
+                  label="Output trim"
+                  value={work.trimDb}
+                  min={TRIM_MIN}
+                  max={TRIM_MAX}
+                  step={0.5}
+                  unit="dB"
+                  digits={1}
+                  disabled={disabled}
+                  onChange={(trimDb) => edit({ ...work, trimDb }, true)}
+                />
+              )
+            }
             disabled={disabled}
             onStep={(direction) =>
               edit(
