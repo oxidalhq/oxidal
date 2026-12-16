@@ -177,6 +177,9 @@ export function RouteMap(
               ? (n) => {
                   if (n.kind === 'slot') return undefined;
                   if (n.kind === 'cap') {
+                    // An empty path is labelled, as in the Focus stories.
+                    if (n.name === 'Dry')
+                      return <small className="font-mono">Dry</small>;
                     const Icon = n.junction === 'split' ? GitFork : GitMerge;
                     return <Icon aria-label={n.name} size={28} />;
                   }
