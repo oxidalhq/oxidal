@@ -225,6 +225,7 @@ export function ChainCanvas({
   nodeContent,
   onPosition,
   onEndpoint,
+  onJunction,
   className,
 }: {
   graph: ChainGraph;
@@ -299,6 +300,8 @@ export function ChainCanvas({
   /** Optional contents for a node. The canvas still owns movement and selection. */
   nodeContent?: (node: GraphNode) => ReactNode;
   onEndpoint?: (side: 'in' | 'out') => void;
+  /** A click on a split or merge junction, with its node id. */
+  onJunction?: (id: string) => void;
   /** A position-only drag arranges a node. The grip uses onMove for signal order. */
   onPosition?: (
     id: string,
@@ -1500,6 +1503,7 @@ export function ChainCanvas({
                     return;
                   }
                   if (endpoint(n)) onEndpoint?.(n.id === 'in' ? 'in' : 'out');
+                  else if (n.junction && onJunction) onJunction(n.id);
                   else if (!cap) pick(n.id);
                 }}
                 aria-pressed={sel}
@@ -1531,7 +1535,9 @@ export function ChainCanvas({
                   endpoint(n)
                     ? 'Drag to stretch the chain · Click for levels'
                     : canPositionJunction(n)
-                      ? 'Drag to position this junction'
+                      ? onJunction
+                        ? 'Drag to position · Click for paths'
+                        : 'Drag to position this junction'
                       : canMove(n)
                         ? onPosition
                           ? [

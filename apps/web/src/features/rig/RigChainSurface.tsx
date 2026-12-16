@@ -79,6 +79,7 @@ export function RigChainSurface({
     selectLaneTile,
     setCanvasChoice,
     setLaneSlot,
+    setRoutingSplit,
     shift,
     shiftPath,
   } = rig;
@@ -370,6 +371,9 @@ export function RigChainSurface({
             (selected ? laneBlockId(selected.id, '') : undefined)
           }
           onSelect={focus?.select ?? selectLaneTile}
+          // A split or merge opens its paths: levels, Add path, Copy path
+          // and Remove path, where a player looks for them.
+          onJunction={running ? setRoutingSplit : undefined}
           onSlot={(tile) => {
             const at = laneTarget(tile);
             if (at?.block) setLaneSlot({ node: at.node, target: at.block });

@@ -158,6 +158,11 @@ export function RouteMap(
           onEndpoint={
             f ? (side) => f.show(side === 'in' ? 'input' : 'output') : undefined
           }
+          onJunction={
+            props.onJunction
+              ? (id) => props.onJunction!(id.replace(/:(split|merge)$/, ''))
+              : undefined
+          }
           onPosition={
             f && focus
               ? (id, offset, phase) => {

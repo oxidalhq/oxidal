@@ -89,6 +89,8 @@ export type RouteTreeProps = Props;
 
 type Props = {
   onEndpoint?: (side: 'input' | 'output') => void;
+  /** A split or merge was clicked: its split step's id. */
+  onJunction?: (split: string) => void;
   route: IdStep[];
   /** Audio is running: the lines between blocks show the sound flowing. */
   flowing?: boolean;

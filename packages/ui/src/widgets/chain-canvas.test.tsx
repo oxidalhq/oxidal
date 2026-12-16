@@ -277,3 +277,56 @@ it('distinguishes free placement from stretching and signal order', () => {
     'cursor-grab',
   );
 });
+
+it('opens a split’s paths from its junction instead of selecting it', () => {
+  const onSelect = vi.fn();
+  const onJunction = vi.fn();
+  render(
+    <ChainCanvas
+      graph={{
+        nodes: [
+          { id: 'in', kind: 'cap', name: 'IN', col: 0, row: 0 },
+          {
+            id: 's1:split',
+            kind: 'cap',
+            junction: 'split',
+            name: '◆',
+            col: 1,
+            row: 0,
+          },
+          { id: 'a', kind: 'block', glyph: 'amp', name: 'A', col: 2, row: 0 },
+          { id: 'b', kind: 'block', glyph: 'amp', name: 'B', col: 2, row: 1 },
+          {
+            id: 's1:merge',
+            kind: 'cap',
+            junction: 'merge',
+            name: 'Σ',
+            col: 3,
+            row: 0,
+          },
+          { id: 'out', kind: 'cap', name: 'OUT', col: 4, row: 0 },
+        ],
+        edges: [
+          ['in', 's1:split'],
+          ['s1:split', 'a'],
+          ['s1:split', 'b'],
+          ['a', 's1:merge'],
+          ['b', 's1:merge'],
+          ['s1:merge', 'out'],
+        ],
+      }}
+      selected={null}
+      onSelect={onSelect}
+      freePan
+      onPosition={vi.fn()}
+      onJunction={onJunction}
+    />,
+  );
+  const split = screen.getByRole('button', { name: 'Split junction' });
+  expect(split).toHaveAttribute('title', 'Drag to position · Click for paths');
+  fireEvent.click(split);
+  expect(onJunction).toHaveBeenCalledWith('s1:split');
+  fireEvent.click(screen.getByRole('button', { name: 'Merge junction' }));
+  expect(onJunction).toHaveBeenCalledWith('s1:merge');
+  expect(onSelect).not.toHaveBeenCalled();
+});
