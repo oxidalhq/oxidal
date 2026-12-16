@@ -66,6 +66,7 @@ export function MixedRig(props: {
   const presetSlot = usePresetSlot();
   const requestEmptyPreset = useRef<() => void>(null);
   const vm = rig.view;
+  const copyName = useRef<HTMLInputElement>(null);
   if (!vm) return null;
   const waiting = rigBusy(vm, rig);
   const {
@@ -526,6 +527,8 @@ export function MixedRig(props: {
                     onCancel={() => {
                       if (!busy) setSaveOpening(null);
                     }}
+                    // Start in the name, ready to type or press Enter.
+                    initialFocus={() => copyName.current}
                   >
                     <Caption>
                       {copyOnEdit
@@ -536,6 +539,7 @@ export function MixedRig(props: {
                       <FormField>
                         Preset name
                         <input
+                          ref={copyName}
                           disabled={busy}
                           value={name}
                           maxLength={copyOnEdit ? 120 : 128}

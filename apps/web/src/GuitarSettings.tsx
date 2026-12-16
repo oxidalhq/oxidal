@@ -100,6 +100,8 @@ const INPUT_LEVEL_PEAK_DB = -18;
  */
 export function GuitarSettings() {
   const { profiles, error, busy, save } = useGuitars();
+  // Naming is the dialog's only job, so it starts in the name field.
+  const nameField = useRef<HTMLInputElement>(null);
   const [naming, setNaming] = useState<{
     id: string | null;
     value: string;
@@ -478,6 +480,7 @@ export function GuitarSettings() {
           <AdjustmentDialog
             title={naming.id ? 'Rename guitar' : 'Add guitar'}
             onCancel={() => setNaming(null)}
+            initialFocus={() => nameField.current}
           >
             <FormGrid
               as="form"
@@ -509,7 +512,7 @@ export function GuitarSettings() {
               <FormField>
                 Name
                 <input
-                  autoFocus
+                  ref={nameField}
                   maxLength={40}
                   placeholder="For example: Ibanez Jiva or Jericho · neck"
                   value={naming.value}
