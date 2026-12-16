@@ -342,7 +342,25 @@ export function SavedRigs({
   useEffect(() => {
     alive.current = true;
     let current = true;
-    void (searching ? allRigs() : rigLibrary())
+    // Factory sounds and personal rigs share the device cursor. A page
+    // containing only factory sounds cannot tell us that Mine is empty.
+    async function firstPage() {
+      if (searching) return allRigs();
+      let page = await rigLibrary();
+      const visited = new Set<string>();
+      while (
+        current &&
+        page.next &&
+        !page.presets.some((p) => p.origin === origin)
+      ) {
+        if (visited.has(page.next))
+          throw new Error('The device repeated a Library page');
+        visited.add(page.next);
+        page = await rigLibrary(page.next);
+      }
+      return page;
+    }
+    void firstPage()
       .then((page) => {
         if (current) {
           setItems(page.presets);

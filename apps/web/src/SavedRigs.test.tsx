@@ -83,6 +83,38 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+it('skips factory-only pages before declaring Mine empty', async () => {
+  vi.mocked(rigLibrary)
+    .mockResolvedValueOnce({
+      presets: [
+        {
+          origin: 'oxidal_example',
+          revision: revisions[0],
+          name: 'Factory only',
+        },
+      ],
+      next: 'personal',
+    } as never)
+    .mockResolvedValueOnce({
+      presets: [
+        {
+          origin: 'mine',
+          revision: revisions[1],
+          name: 'First personal rig',
+          topology: 'serial',
+          native_instances: 0,
+          lv2_instances: 0,
+        },
+      ],
+      next: 'more',
+    } as never);
+  render(<SavedRigs connected onOpenRig={() => {}} />);
+  await screen.findByText('First personal rig');
+  expect(rigLibrary).toHaveBeenCalledTimes(2);
+  expect(rigLibrary).toHaveBeenLastCalledWith('personal');
+  expect(screen.queryByText('Factory only')).toBeNull();
+});
+
 it('searches later Library pages for a saved rig', async () => {
   const row = (revision: string, name: string) => ({
     revision,
