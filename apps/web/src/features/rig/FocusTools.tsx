@@ -195,9 +195,16 @@ export function FocusTools({ rig }: { rig: ToolRig }) {
     const mediaTools = groups
       .flatMap(([, items]) => [...items])
       .filter(([id]) =>
-        ['backing', 'sheet', 'songbook', 'player', 'stems', 'setlist'].includes(
-          id,
-        ),
+        // Venue EQ docks like the media tools, so Search can open it too.
+        [
+          'backing',
+          'sheet',
+          'songbook',
+          'player',
+          'stems',
+          'setlist',
+          'venue',
+        ].includes(id),
       );
     setCommands(
       'focus-media',
