@@ -23,7 +23,7 @@ import { requestMidiAssignments } from '../../midiNavigation';
 import { choiceKey } from '../../presetChoices';
 import { RigPresetSelector } from '../../RigPresetSelector';
 import { TunerButton } from '../../TunerButton';
-import { StageControls } from '../stage/StageControls';
+import { ProtectedIndicator, StageControls } from '../stage/StageControls';
 import { rigBusy, rigLocked } from './mixedRigViewModel';
 import { usePresetSlot } from './PresetSlot';
 import { RigHeaderDuplicate } from './RigHeaderDuplicate';
@@ -173,7 +173,14 @@ export function RigHeader({
             }
           />
         }
-        primary={inCapsule ? performButton : undefined}
+        primary={
+          inCapsule ? (
+            <>
+              {performButton}
+              {focus && <ProtectedIndicator connected={connected} />}
+            </>
+          ) : undefined
+        }
       >
         {/* With the floating capsule, Mute is in the capsule and Protect in its ☰ menu. */}
         {!inCapsule && <StageControls connected={connected} compact grouped />}

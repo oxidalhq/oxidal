@@ -2,10 +2,15 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { type Monitoring, monitoring, setProtect } from '../../api';
+import {
+  type Monitoring,
+  monitoring,
+  protectState,
+  setProtect,
+} from '../../api';
 import { useMonitorFeed } from '../../monitorFeed';
 import { setOutputMute } from './outputMute';
-import { StageControls } from './StageControls';
+import { ProtectedIndicator, StageControls } from './StageControls';
 
 vi.mock('../../api', () => ({
   protectState: vi.fn(async () => ({ on: false })),
@@ -69,4 +74,23 @@ it('shares monitoring with another surface and keeps unknown mute unavailable', 
   const mute = await screen.findByRole('button', { name: 'Mute' });
   await waitFor(() => expect(monitoring).toHaveBeenCalledTimes(1));
   expect(mute).toBeDisabled();
+});
+
+it('shows a lock in Focus only while Protect is on, and asks before turning it off', async () => {
+  const user = userEvent.setup();
+  vi.mocked(protectState).mockResolvedValue({ on: true } as never);
+  render(<ProtectedIndicator connected />);
+  const lock = await screen.findByRole('button', {
+    name: 'Protected · editing locked',
+  });
+  await waitFor(() => expect(lock).toBeEnabled());
+  await user.click(lock);
+  await user.click(screen.getByRole('button', { name: 'Turn off' }));
+  expect(setProtect).toHaveBeenLastCalledWith(false);
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('button', { name: 'Protected · editing locked' }),
+    ).not.toBeInTheDocument(),
+  );
+  vi.mocked(protectState).mockResolvedValue({ on: false } as never);
 });

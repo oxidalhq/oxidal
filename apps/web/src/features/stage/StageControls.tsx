@@ -90,6 +90,32 @@ export function StageControls({
   );
 }
 
+/**
+ * While Protect is on, a lock beside Perform says so, as in the design
+ * system's Focus header. Choosing it asks before turning Protect off.
+ */
+export function ProtectedIndicator({ connected }: { connected: boolean }) {
+  const lock = useProtect(connected);
+  if (!lock.protect) return null;
+  return (
+    <>
+      <Button
+        size="icon"
+        variant="ghost"
+        aria-label="Protected · editing locked"
+        title="Protect is on: edits and audio changes are blocked"
+        disabled={lock.disabled}
+        onClick={lock.request}
+      >
+        <LockSimple aria-hidden="true" weight="fill" />
+      </Button>
+      {lock.confirmOff && (
+        <ProtectOffDialog onKeep={lock.keepOn} onTurnOff={lock.turnOff} />
+      )}
+    </>
+  );
+}
+
 /** Turning Protect off always asks first. */
 export function ProtectOffDialog({
   onKeep,
