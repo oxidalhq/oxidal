@@ -130,6 +130,9 @@ export function RigPresetSelector({
     key: string;
     name: string | null | undefined;
     modified: boolean;
+    /** For an unsaved working copy, the list key of the preset it was made
+     * from, so ‹ › keep stepping from that preset's place. */
+    listedKey?: string;
     /** Changes when the list may have changed, such as after a save. */
     refresh?: unknown;
   };
@@ -279,7 +282,12 @@ export function RigPresetSelector({
       ? setList
       : items.filter((item) => item.origin === 'mine')
     : items;
-  const index = pickerItems.findIndex((p) => key(p) === selected);
+  const playingIndex = pickerItems.findIndex((p) => key(p) === selected);
+  // An edit's working copy is not in the list; step from its source.
+  const index =
+    playingIndex >= 0 || !playing.listedKey
+      ? playingIndex
+      : pickerItems.findIndex((p) => key(p) === playing.listedKey);
   const active = items.find((item) => key(item) === selected);
   const backingPreset =
     active?.kind === 'scenes'
@@ -589,7 +597,9 @@ export function RigPresetSelector({
     current?.inSetList || (!current && setList.length)
       ? setList
       : items.filter((item) => item.origin === (current?.origin ?? 'mine'));
-  const cursor = neighbours.findIndex((item) => key(item) === selected);
+  const cursor = neighbours.findIndex(
+    (item) => key(item) === (current ? key(current) : selected),
+  );
   const previous = cursor > 0 ? neighbours[cursor - 1] : undefined;
   const next = neighbours[cursor + 1];
   const entryOf = (item: Choice) => ({

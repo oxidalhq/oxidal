@@ -161,6 +161,10 @@ export function RigHeader({
                 : '',
               name: rig.displayName ?? matching?.manifest.name,
               modified: !!changed || !!copyOnEdit,
+              listedKey:
+                copyOnEdit && copyOnEdit.copy === revision
+                  ? choiceKey({ kind: 'scenes', revision: copyOnEdit.source })
+                  : undefined,
               refresh: copyOnEdit ? `working-${revision}` : revision,
             }}
             disabled={waiting && !canChooseWithoutEditor}

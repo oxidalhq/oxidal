@@ -351,6 +351,32 @@ it('uses the same authoritative recall from performance pads and preserves owned
   expect(select).toHaveBeenLastCalledWith(tone('b', true));
 });
 
+it('steps from the source preset while an unsaved working copy plays', async () => {
+  library();
+  const select = vi.fn();
+  render(
+    <RigPresetSelector
+      current={{
+        key: 'scenes:working-copy',
+        listedKey: 'original:a',
+        name: 'Amp A',
+        modified: true,
+      }}
+      disabled={false}
+      onSelect={select}
+    />,
+  );
+  // Not the first entry again: the copy keeps Amp A's place.
+  const next = await screen.findByRole('button', {
+    name: 'Next preset: Amp B',
+  });
+  expect(
+    screen.getByRole('button', { name: 'Previous preset' }),
+  ).toBeDisabled();
+  fireEvent.click(next);
+  expect(select).toHaveBeenCalledWith(tone('b', false));
+});
+
 it('starts the performance list with Next when the playing sound is outside it', async () => {
   library();
   const select = vi.fn();
