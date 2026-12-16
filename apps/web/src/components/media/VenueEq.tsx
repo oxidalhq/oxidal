@@ -38,11 +38,18 @@ import {
 } from '../../api';
 import { DeviceError, deviceSentence } from '../../lib/friendlyError';
 import { setLeaveGuard } from '../../lib/leaveGuard';
-import { formatDb, headroom, withBand } from '../../lib/venueEq';
+import {
+  clamp,
+  formatDb,
+  headroom,
+  TRIM_MAX,
+  TRIM_MIN,
+  withBand,
+} from '../../lib/venueEq';
 import { onVenue } from '../../lib/venueFeed';
 import { PreviewThrottle } from '../../lib/venuePreview';
 import { RowMenu } from '../RowMenu';
-import { BandEditor } from './BandEditor';
+import { BandEditor, StepField } from './BandEditor';
 import { EqGraph, type GraphChange } from './EqGraph';
 import { useProtect } from './sessionMedia';
 import {
@@ -658,10 +665,32 @@ function VenueView({ owner, bare = false }: { owner: Owner; bare?: boolean }) {
         locked={disabled}
         onSelect={setSelected}
         onChange={(index, change) => editBand(index, change, true)}
-        onTrim={(trimDb) => edit({ ...work, trimDb }, true)}
       />
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+      {/* Trim, the listening switches and the headroom reading share one
+          wrapping row, as in the design system's Venue EQ. */}
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-[1_1_11rem]">
+          <StepField
+            label="Output trim"
+            value={formatDb(work.trimDb)}
+            disabled={disabled}
+            onStep={(direction) =>
+              edit(
+                {
+                  ...work,
+                  trimDb: clamp(
+                    work.trimDb + direction * 0.5,
+                    TRIM_MIN,
+                    TRIM_MAX,
+                  ),
+                },
+                true,
+              )
+            }
+          />
+        </div>
+        {/* On a narrow dock the two switches share their line evenly. */}
+        <div className="flex flex-[1_1_14rem] flex-wrap items-center gap-1.5 [&>button]:flex-1">
           <Button
             size="sm"
             variant={venue.bypass ? 'default' : 'outline'}
@@ -701,7 +730,7 @@ function VenueView({ owner, bare = false }: { owner: Owner; bare?: boolean }) {
           </div>
         ) : (
           <p
-            className="m-0 inline-flex items-center gap-1.5 font-mono text-xs tabular-nums data-[warn]:font-semibold"
+            className="m-0 ml-auto inline-flex items-center gap-1.5 font-mono text-xs tabular-nums data-[warn]:font-semibold"
             role="status"
           >
             Peak boost {formatDb(check.peak)}

@@ -16,15 +16,13 @@ import {
   isPass,
   stepHz,
   stepQ,
-  TRIM_MAX,
-  TRIM_MIN,
 } from '../../lib/venueEq';
 
 /**
  * One value with step buttons either side, the compact TouchAdjust-style field
  * the venue editor uses at every width (and the only way to edit on e-paper).
  */
-function StepField({
+export function StepField({
   label,
   value,
   disabled,
@@ -84,7 +82,6 @@ export function BandEditor({
   onSelect,
   slow,
   onChange,
-  onTrim,
 }: {
   eq: VenueSettings;
   selected: number;
@@ -92,7 +89,6 @@ export function BandEditor({
   locked: boolean;
   onSelect: (index: number) => void;
   onChange: (index: number, change: Partial<VenueBand>) => void;
-  onTrim: (trimDb: number) => void;
 }) {
   const band = eq.bands[selected]!;
   const info = BANDS[selected]!;
@@ -100,7 +96,7 @@ export function BandEditor({
   return (
     <>
       <div
-        className="grid min-w-0 grid-cols-7 gap-1 [&_small]:text-[0.625rem] [&_small]:whitespace-nowrap [&>button]:flex-col [&>button]:gap-0 [&>button]:px-0 [&>button]:py-1 [&>button[aria-pressed=true]]:bg-foreground [&>button[aria-pressed=true]]:text-background [&>button[data-off]]:border-dashed"
+        className="@container grid min-w-0 grid-cols-7 gap-1 [&_small]:text-[0.625rem] [&_small]:whitespace-nowrap [&>button]:flex-col [&>button]:gap-0 [&>button]:px-0 [&>button]:py-1 [&>button[aria-pressed=true]]:bg-foreground [&>button[aria-pressed=true]]:text-background [&>button[data-off]]:border-dashed"
         role="group"
         aria-label="Bands"
       >
@@ -115,10 +111,12 @@ export function BandEditor({
             {BANDS[index]!.short}
             {item.enabled ? (
               <small>
-                <span className="max-[599px]:hidden">
+                {/* Follow the row's own width: a narrow dock on a wide
+                    screen needs the short form too. */}
+                <span className="@max-[28rem]:hidden">
                   {formatHz(item.freqHz)}
                 </span>
-                <span className="min-[600px]:hidden">
+                <span className="@min-[28rem]:hidden">
                   {formatHzShort(item.freqHz)}
                 </span>
               </small>
@@ -226,16 +224,6 @@ export function BandEditor({
             }
           />
         )}
-      </div>
-      <div className="grid max-w-56 min-w-0 items-end gap-3">
-        <StepField
-          label="Output trim"
-          value={formatDb(eq.trimDb)}
-          disabled={locked}
-          onStep={(direction) =>
-            onTrim(clamp(eq.trimDb + direction * 0.5, TRIM_MIN, TRIM_MAX))
-          }
-        />
       </div>
     </>
   );
