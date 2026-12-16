@@ -1511,6 +1511,12 @@ export function useMixedRigSession({
             : h,
         );
         setDocument(published);
+        // Keep the same block selected, as an edit does, when it still exists.
+        if (view?.selected?.id)
+          setSelection({
+            revision: published.revision,
+            node: view.selected.id,
+          });
         accept(next);
       } catch (cause) {
         if (alive.current)
