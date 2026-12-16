@@ -572,6 +572,25 @@ export function useMixedRigSession({
       );
     else sessionStorage.removeItem('oxidal.mixed.copy-on-edit');
   }, [copyOnEdit]);
+  // Structural edits have no live parameter delta. Compare with the saved
+  // graph, including after reloading an unsaved working copy.
+  const sourceRevision =
+    focus && copyOnEdit?.copy === revision && !copyOnEdit?.sourceKind
+      ? copyOnEdit?.source
+      : undefined;
+  const [savedGraph, setSavedGraph] = useState<RigDocument | null>(null);
+  useEffect(() => {
+    if (!sourceRevision) return;
+    let active = true;
+    void loadDocument(sourceRevision)
+      .then((source) => {
+        if (active) setSavedGraph(source);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [sourceRevision, loadDocument]);
   const [catalogName, setCatalogName] = useState<{
     revision: string;
     name: string;
@@ -655,10 +674,12 @@ export function useMixedRigSession({
   const holdName = !!focus && applying;
   // Keeping a working copy can rename its catalogue entry without rewriting the bundle.
   const displayName =
-    catalogName && catalogName.revision === revision
-      ? catalogName.name
-      : (matching?.manifest.name ??
-        (holdName ? document?.manifest.name : undefined));
+    focus && copyOnEdit && copyOnEdit.copy === revision
+      ? copyOnEdit.sourceName
+      : catalogName && catalogName.revision === revision
+        ? catalogName.name
+        : (matching?.manifest.name ??
+          (holdName ? document?.manifest.name : undefined));
   useEffect(() => {
     onPlaying(
       state?.phase === 'running' || holdName ? (displayName ?? 'Rig') : null,
@@ -2098,6 +2119,10 @@ export function useMixedRigSession({
     setPerforming,
     unsaved,
     setUnsaved,
+    savedNodes:
+      savedGraph && savedGraph.revision === sourceRevision
+        ? savedGraph.manifest.oxidal?.graph.nodes
+        : undefined,
     changedNative: focus ? changedNativeBlocks(native) : undefined,
     canUndo: !!undoTarget || !!historyCommand(-1),
     canRedo: !!redoTarget || !!historyCommand(1),

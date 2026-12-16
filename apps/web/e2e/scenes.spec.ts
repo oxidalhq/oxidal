@@ -2683,6 +2683,8 @@ test('Focus moves a scene-mix block by its grip and reports the unsaved routing 
       await request.get('/api/v1/presets/rigs/' + playing())
     ).json()) as RigDocument;
     expect(added.manifest.oxidal!.lv2).toHaveLength(4);
+    await expect(focus.locator('[data-slot="unsaved-block"]')).toHaveCount(1);
+    await expect(card.locator('[data-slot="unsaved-block"]')).toHaveCount(0);
     expect(await beforeAdd?.evaluate((canvas) => canvas.isConnected)).toBe(
       true,
     );

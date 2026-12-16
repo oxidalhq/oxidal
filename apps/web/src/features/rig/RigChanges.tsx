@@ -87,6 +87,12 @@ export function useRigChangeTools({ rig, vm }: RigViewProps): RigChangeTools {
   };
 
   const changedBlocks = new Set(vm.changed ? rig.changedNative : undefined);
+  if (rig.savedNodes) {
+    const saved = new Set(rig.savedNodes.map((n) => n.id));
+    for (const node of vm.nodes) {
+      if (!saved.has(node.id)) changedBlocks.add(laneBlockId(node.id, ''));
+    }
+  }
   for (const change of shown) {
     for (const { target } of change.values) {
       if (!('node' in target) || target.kind === 'merge') continue;

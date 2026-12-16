@@ -339,8 +339,7 @@ export function RigChainSurface({
                 ...b,
                 unsaved:
                   changedBlocks?.has(b.id) ||
-                  (inner.length === 1 &&
-                    changedBlocks?.has(laneBlockId(id, ''))),
+                  changedBlocks?.has(laneBlockId(id, '')),
                 cover:
                   tone != null ? (
                     <ToneBlock
