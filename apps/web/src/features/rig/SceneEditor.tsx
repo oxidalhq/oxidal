@@ -44,7 +44,11 @@ export function SceneEditor({
 }: RigViewProps & { focus?: boolean }) {
   const waiting = rigBusy(vm, rig) || rig.sceneSharing.conflict;
   const [menu, setMenu] = useState<string | null>(null);
-  const [notice, setNotice] = useState('');
+  // A notice belongs to the preset it was about; another preset hides it.
+  const preset = rig.displayName ?? rig.matching?.manifest.name ?? '';
+  const [said, say] = useState({ text: '', preset: '' });
+  const notice = said.preset === preset ? said.text : '';
+  const setNotice = (text: string) => say({ text, preset });
   const [gridOpen, setGridOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
