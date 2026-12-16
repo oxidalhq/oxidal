@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ChainGraph } from './chain-graph';
+import { type ChainGraph,nodeY } from './chain-graph';
 import { focusGraph } from './focus-graph';
 
 const source: ChainGraph = {
@@ -19,6 +19,18 @@ const source: ChainGraph = {
 };
 
 describe('Focus map placement', () => {
+  it.each([114, 136])(
+    'leaves room for the next label below a %i px card',
+    (height) => {
+      const { graph } = focusGraph(
+        { ...source, cardSize: { width: 224, height } },
+        {},
+      );
+      const gap = nodeY(graph.nodes[2]!) - nodeY(graph.nodes[1]!) - height;
+      expect(gap).toBeGreaterThanOrEqual(60);
+    },
+  );
+
   it('stretches both paths while keeping a manual move on just one instance', () => {
     const before = structuredClone(source);
     const view = focusGraph(source, { out: { x: 160, y: 0 } });

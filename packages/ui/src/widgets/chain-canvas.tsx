@@ -1528,7 +1528,14 @@ export function ChainCanvas({
                       ? 'Drag to position this junction'
                       : canMove(n)
                         ? onPosition
-                          ? 'Drag to position. Use the six dots to change signal order.'
+                          ? [
+                              n.name,
+                              info?.caption,
+                              info?.preview,
+                              'Drag to position. Use the six dots to change signal order.',
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')
                           : 'Drag onto a line to move it'
                         : undefined
                 }

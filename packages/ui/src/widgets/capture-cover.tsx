@@ -156,11 +156,17 @@ export function ToneBlock({
   enabled: boolean;
   fallback: ReactNode;
 }) {
+  const details = [!enabled && 'Bypass', format, by]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <>
       {src && <CaptureCover src={src} />}
       <span
         data-slot="tone-block"
+        title={[label, details, namSize && `NAM · ${namSize}`]
+          .filter(Boolean)
+          .join(' · ')}
         className="flex w-full min-w-0 items-center gap-2.5 self-center text-left"
       >
         <span
@@ -169,17 +175,13 @@ export function ToneBlock({
         >
           {fallback}
         </span>
-        <span className="grid min-w-0 flex-1 content-center gap-1">
+        <span className="grid min-w-0 flex-1 grid-cols-1 content-center gap-1">
           <ToneLogo
             compact
             className="h-3 w-auto max-w-full justify-self-start"
           />
-          <strong className="line-clamp-2 text-sm leading-tight wrap-anywhere">
-            {label}
-          </strong>
-          <span className="truncate text-xs">
-            {[!enabled && 'Bypass', format, by].filter(Boolean).join(' · ')}
-          </span>
+          <strong className="truncate text-sm leading-tight">{label}</strong>
+          <span className="truncate text-xs">{details}</span>
           {namSize && (
             <span
               data-slot="capture-nam-size"

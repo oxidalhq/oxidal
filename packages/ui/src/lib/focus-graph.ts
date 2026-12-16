@@ -1,4 +1,4 @@
-import type { ChainGraph } from './chain-graph';
+import { type ChainGraph,ROW } from './chain-graph';
 
 type Point = { x: number; y: number };
 export type Offsets = Record<string, Point>;
@@ -32,13 +32,15 @@ export function focusGraph(
     )
       anchors.set(from, to);
   }
+  // Leave space above each path for its label and the reorder grip.
+  const pitch = Math.max(ROW * 1.43, (source.cardSize?.height ?? 0) + 60);
   const nodes = source.nodes.map((n) => {
     const anchor = anchors.get(n.id) ?? n.id;
     const offset = drag?.[anchor] ?? offsets[anchor];
     const end = n.id === 'in' || n.id === 'out';
     return {
       ...n,
-      row: n.row * 1.43,
+      row: (n.row * pitch) / ROW,
       offset: {
         x: shift(n.col) + (end ? 0 : (offset?.x ?? 0)),
         y: offset?.y ?? 0,
