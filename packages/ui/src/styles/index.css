@@ -29,6 +29,15 @@ html {
   :where(input[type='range']) {
     accent-color: var(--foreground);
   }
+  /* Plain selects drop the browser's own arrow for the same chevron the
+     design-system Select shows, so every dropdown in a form looks alike. */
+  :where(select:not([multiple], [size])) {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='none' stroke='%23888' stroke-width='20' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='208 96 128 176 48 96'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.625rem center;
+    background-size: 0.875rem;
+  }
   :where(
     button:not(:disabled),
     a[href],
@@ -53,6 +62,11 @@ html {
       font-size: max(16px, 1rem);
     }
   }
+}
+
+/* Room for the chevron, even where a form sets its own padding. */
+select:not([multiple], [size]) {
+  padding-right: 2rem;
 }
 
 /* Focus is always visible and always the ring colour. */
