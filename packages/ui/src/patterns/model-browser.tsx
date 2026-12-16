@@ -232,7 +232,21 @@ export function ModelBrowser({
   onDelete?: (choice: ModelChoice) => void;
 }) {
   const [where, setWhere] = React.useState<Where>(only ?? 'all');
-  const wide = useMedia('(min-width: 72rem)') && beside;
+  // List and details side by side only when the browser itself has room: a
+  // Library sheet on a wide screen is still narrow.
+  const root = React.useRef<HTMLDivElement>(null);
+  const screenWide = useMedia('(min-width: 72rem)');
+  const [width, setWidth] = React.useState<number | null>(null);
+  React.useEffect(() => {
+    const el = root.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) =>
+      setWidth(entry!.contentRect.width),
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const wide = beside && (width === null ? screenWide : width >= 760);
   const [query, setQuery] = React.useState('');
   const [collection, setCollection] =
     React.useState<ToneCollection>('trending');
@@ -566,7 +580,7 @@ export function ModelBrowser({
   };
 
   return (
-    <div data-slot="model-browser" className="grid gap-3">
+    <div ref={root} data-slot="model-browser" className="@container grid gap-3">
       {!only && (
         <SegmentedControl
           size="sm"
@@ -610,7 +624,7 @@ export function ModelBrowser({
             ).map((g) => [g, GEAR[g]])}
             className={cn(
               'min-w-0 flex-1 basis-32',
-              beside && 'lg:w-48 lg:flex-none',
+              beside && '@min-[60rem]:w-48 @min-[60rem]:flex-none',
             )}
           />
         )}
@@ -626,7 +640,7 @@ export function ModelBrowser({
             ])}
             className={cn(
               'min-w-0 flex-1 basis-40',
-              beside && 'lg:w-64 lg:flex-none',
+              beside && '@min-[60rem]:w-64 @min-[60rem]:flex-none',
             )}
           />
         )}
@@ -639,7 +653,7 @@ export function ModelBrowser({
             options={sizes.map((s) => [s, s])}
             className={cn(
               'min-w-0 flex-1 basis-32',
-              beside && 'lg:w-48 lg:flex-none',
+              beside && '@min-[60rem]:w-48 @min-[60rem]:flex-none',
             )}
           />
         )}
@@ -648,7 +662,9 @@ export function ModelBrowser({
             variant="outline"
             onClick={() => setArranging(true)}
             title="Make, rename or delete folders"
-            className="ml-auto"
+            // Beside the filters it sits at the end; on a line of its own it
+            // fills the line rather than leaving it half empty.
+            className="ml-auto @max-[40rem]:ml-0 @max-[40rem]:flex-1"
           >
             <FolderSimple /> Folders
           </Button>
