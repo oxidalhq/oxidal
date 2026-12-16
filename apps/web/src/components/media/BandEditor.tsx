@@ -129,7 +129,7 @@ export function BandEditor({
         ))}
       </div>
       <div
-        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10.5rem),1fr))] items-end gap-3"
+        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] items-end gap-3"
         aria-label={`${info.name} settings`}
         role="group"
       >
