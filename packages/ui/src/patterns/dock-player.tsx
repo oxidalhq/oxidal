@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 
 import { Button } from '../components/ui/button';
 
@@ -10,16 +10,27 @@ export function DockPlayer({
   full,
   cued = true,
 }: {
-  /** Nothing cued: the compact view's own Choose track is the next step, so
-   * the full player is not offered. */
+  /** Nothing cued: the compact view offers the full player beside its
+   * Choose track, so this toggle waits until something is cued. */
   cued?: boolean;
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
   compact: ReactNode;
   full: ReactNode;
 }) {
+  // Opening from the compact view's own button unmounts it; keep focus in
+  // the dock so it stays in front of an overlapping side tool.
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const wasExpanded = useRef(expanded);
+  useEffect(() => {
+    const opened = expanded && !wasExpanded.current;
+    wasExpanded.current = expanded;
+    if (opened && document.activeElement === document.body)
+      toggleRef.current?.focus();
+  }, [expanded]);
   const toggle = (
     <Button
+      ref={toggleRef}
       size="sm"
       variant="outline"
       className="justify-self-start"

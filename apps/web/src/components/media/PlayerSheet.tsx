@@ -579,10 +579,14 @@ export function MediaSheets() {
 export function BackingPanelBody({
   stems = true,
   docked,
+  onFull,
 }: {
   /** The stem faders; the dock's Stems tool shows them on its own. */
   stems?: boolean;
   docked?: boolean;
+  /** The dock's own full player: with nothing cued its button sits beside
+   * Choose track rather than on a line of its own. */
+  onFull?: () => void;
 } = {}) {
   const media = useSessionMedia();
   const { player, shown, tracks, notice } = media;
@@ -605,11 +609,11 @@ export function BackingPanelBody({
               >
                 Choose track
               </Button>
-              {!docked && (
+              {(onFull || !docked) && (
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => media.setSheet({ kind: 'player' })}
+                  onClick={onFull ?? (() => media.setSheet({ kind: 'player' }))}
                 >
                   Open full player
                 </Button>
