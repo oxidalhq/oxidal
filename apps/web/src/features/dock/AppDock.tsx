@@ -227,8 +227,18 @@ export function AppDock({
     if (phone) {
       if (sheetOpen && tab === id) setSheetOpen(false);
       else open(id);
-    } else if (placeOf(layout, id) === 'closed') open(id);
-    else onLayout(closeTool(layout, id, focus));
+    } else {
+      // A tool hidden in a folded dock or behind another tab is shown,
+      // not closed: the menu reaches it the same way as a closed one.
+      const place = placeOf(layout, id);
+      const zone = place === 'closed' || place === 'float' ? null : place;
+      const hidden =
+        place === 'closed' ||
+        (zone !== null &&
+          (layout.zones[zone].collapsed || layout.zones[zone].active !== id));
+      if (hidden) open(id);
+      else onLayout(closeTool(layout, id, focus));
+    }
   };
 
   // A phone shows one sheet at a time: the full player or a track's
