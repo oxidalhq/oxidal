@@ -468,12 +468,17 @@ export function ChainCanvas({
         : graph.cardSize?.width
           ? 0.72
           : 0.85;
+      // A phone opening with nothing selected starts readable at the IN end
+      // and pans along the chain; Fit rig still shows all of it.
+      const phoneStart = freePan && !whole && !target && fitRows;
       const s = whole
         ? all
         : freePan
-          ? (initialZoom ?? (target ? Math.max(all, reading) : all))
+          ? (initialZoom ??
+            (target || phoneStart ? Math.max(all, reading) : all))
           : Math.max(all, 0.6);
       let x = docks.left + (w - d.w * s) / 2 - d.x * s;
+      if (phoneStart && s > all) x = docks.left + side + 16 - d.x * s;
       const y = top + (h - top - d.h * s) / 2 - d.y * s;
       if (!freePan && s > all) x = 24 + side;
       setSmooth(!freePan || whole);
