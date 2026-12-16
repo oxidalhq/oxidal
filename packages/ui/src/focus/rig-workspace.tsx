@@ -183,6 +183,8 @@ function Workspace({
   const phone = useMedia('(max-width:679px)');
   const short = useMedia('(max-height:560px)');
   const compact = phone || short;
+  const desktop = useMedia('(min-width: 64rem) and (min-height: 561px)');
+  const wide = useMedia('(min-width: 1240px) and (min-height: 561px)');
   const s = useRigHistory(preset, protect, versions, save);
   const { sound, scene } = s;
   const transition = useSwitchReview(preset, setPreset, study);
@@ -231,6 +233,7 @@ function Workspace({
   const idx = presets.indexOf(preset);
   const sceneIndex = scene ? sound.scenes.indexOf(scene) : -1;
   const showChart = chart && (!phone || !tool);
+  const bottomScenes = wide && !perform && !showChart;
   function close() {
     setPreview(null);
     setTool(null);
@@ -352,6 +355,64 @@ function Workspace({
         onClick: () => launch('Save & versions'),
       }}
     />
+  );
+  const wordmark = (
+    <Button
+      className="rf-wordmark"
+      variant="ghost"
+      title="Oxidal · Library"
+      aria-label="Library"
+      onClick={() => launch('Library')}
+    >
+      <img
+        src="/brand/wordmark.svg"
+        alt="Oxidal"
+        className="w-24 [[data-display=stage]_&]:invert"
+      />
+    </Button>
+  );
+  const sceneTools = (
+    <div className="rf-scene-tools rf-row rf-paper">
+      <Button
+        variant="ghost"
+        aria-expanded={tool === 'Scenes'}
+        onClick={() => launch('Scenes')}
+      >
+        {scene ? (
+          <>
+            <span className="font-mono">
+              {String(sceneIndex + 1).padStart(2, '0')}
+            </span>
+            Scene · {scene.name}
+          </>
+        ) : (
+          'Scenes'
+        )}
+        <CaretDown />
+      </Button>
+      {!perform && !locked && (
+        <Button
+          variant="ghost"
+          className="rf-edit-scenes"
+          onClick={() => launch('Edit scenes')}
+        >
+          Edit scenes
+        </Button>
+      )}
+      {!perform && (
+        <Button
+          variant="ghost"
+          size="icon"
+          title="Preset settings"
+          aria-label="Preset settings"
+          aria-expanded={tool === 'Preset settings'}
+          onClick={() => launch('Preset settings')}
+        >
+          <FadersHorizontal />
+        </Button>
+      )}
+      {bottomScenes && !inEditor && actions}
+    </div>
   );
   const toolButtons = (
     <>
@@ -499,6 +560,7 @@ function Workspace({
           )}
         </div>
         <header className="rf-overlay">
+          {desktop && wordmark}
           <div className="rf-name" role="group" aria-label="Preset and scenes">
             <small>
               {perform
@@ -509,20 +571,14 @@ function Workspace({
                     : '08 / Live show'
                   : 'Rig'}
             </small>
-            <div className="rf-preset rf-row">
-              <Button
-                className="rf-wordmark"
-                variant="ghost"
-                title="Oxidal · Library"
-                aria-label="Library"
-                onClick={() => launch('Library')}
-              >
-                <img
-                  src="/brand/wordmark.svg"
-                  alt="Oxidal"
-                  className="w-24 [[data-display=stage]_&]:invert"
-                />
-              </Button>
+            <div
+              className={
+                desktop
+                  ? 'rf-preset rf-row focus-nav-group'
+                  : 'rf-preset rf-row'
+              }
+            >
+              {!desktop && wordmark}
               <Button
                 variant="ghost"
                 size="icon"
@@ -554,53 +610,14 @@ function Workspace({
                 <CaretRight />
               </Button>
             </div>
-            <div className="rf-scene-tools rf-row rf-paper">
-              <Button
-                variant="ghost"
-                aria-expanded={tool === 'Scenes'}
-                onClick={() => launch('Scenes')}
-              >
-                {scene ? (
-                  <>
-                    <span className="font-mono">
-                      {String(sceneIndex + 1).padStart(2, '0')}
-                    </span>
-                    Scene · {scene.name}
-                  </>
-                ) : (
-                  'Scenes'
-                )}
-                <CaretDown />
-              </Button>
-              {!perform && !locked && (
-                <Button
-                  variant="ghost"
-                  className="rf-edit-scenes"
-                  onClick={() => launch('Edit scenes')}
-                >
-                  Edit scenes
-                </Button>
-              )}
-              {!perform && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  title="Preset settings"
-                  aria-label="Preset settings"
-                  aria-expanded={tool === 'Preset settings'}
-                  onClick={() => launch('Preset settings')}
-                >
-                  <FadersHorizontal />
-                </Button>
-              )}
-            </div>
+            {!bottomScenes && sceneTools}
           </div>
           <div
             className="rf-row rf-paper rf-toolbar"
             role="group"
             aria-label="Session controls"
           >
-            {!short && !inEditor && actions && (
+            {!short && !bottomScenes && !inEditor && actions && (
               <div className="rf-row rf-history">{actions}</div>
             )}
             <Button
@@ -723,6 +740,7 @@ function Workspace({
               />
             )}
           </div>
+          {bottomScenes && sceneTools}
           {!perform && (
             <div
               className="rf-row rf-paper"

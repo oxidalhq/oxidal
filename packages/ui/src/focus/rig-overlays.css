@@ -840,3 +840,72 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* The rehearsal preview uses the same desktop anchors as Focus. A visible
+   chord chart needs the centre of the footer, so scenes stay by the title. */
+@media (min-width: 64rem) and (min-height: 561px) {
+  .rf header.rf-overlay {
+    inset: 0 var(--spacing-page) auto;
+    height: 4rem;
+    align-items: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  .rf header > .rf-wordmark {
+    justify-self: start;
+    padding-inline: 0.25rem;
+    height: 44px;
+  }
+  .rf header > .rf-wordmark img {
+    width: 108px;
+  }
+  .rf header > .rf-toolbar {
+    justify-self: end;
+  }
+  .rf header .rf-name {
+    display: block;
+  }
+  .rf header .rf-name > small {
+    display: none;
+  }
+  .rf header .rf-preset {
+    pointer-events: auto;
+    margin: 0;
+    max-width: 45vw;
+  }
+  .rf header .rf-preset:not(:hover, :focus-within) {
+    background: transparent;
+    box-shadow: none;
+  }
+  .rf header .rf-preset h1 {
+    font-size: 1.5rem;
+    min-width: 0;
+  }
+  .rf header .rf-preset h1 button {
+    max-width: 100%;
+  }
+  .rf header .rf-scene-tools {
+    grid-area: auto;
+    position: absolute;
+    top: 100%;
+    left: 0;
+  }
+  .rf footer.rf-overlay {
+    inset-inline: clamp(10px, 2vw, 30px);
+    bottom: calc(var(--spacing-page) + 8px);
+  }
+  /* Below this width the history buttons need the extra room on the left. */
+  @media (min-width: 1440px) {
+    .rf footer > .rf-scene-tools {
+      position: absolute;
+      left: 50%;
+      translate: -50% 0;
+    }
+  }
+  .rf footer > .rf-scene-tools [data-slot='preset-actions'] {
+    border-left: 1px solid var(--border);
+  }
+  .rf footer:has(> .rf-scene-tools) [aria-label='Graph view'] .rf-wide {
+    display: none;
+  }
+}
