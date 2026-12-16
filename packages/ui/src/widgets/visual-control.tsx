@@ -103,8 +103,11 @@ function fromUnit(control: BlockControl, unit: number, log?: boolean) {
 }
 
 function format(control: BlockControl) {
+  // Follow the step, but never show more digits than a reader can use:
+  // 943 ms, 65.3 %, 8.55 s rather than 8.5459 s.
+  const size = Math.abs(control.value);
   const precision = Math.min(
-    4,
+    size >= 100 ? 0 : size >= 10 ? 1 : 2,
     String(control.step ?? 0.1).split('.')[1]?.length ?? 0,
   );
   return `${control.label} ${Number(control.value.toFixed(precision))}${control.unit ? ` ${control.unit}` : ''}`;

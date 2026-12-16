@@ -429,3 +429,34 @@ it('keeps graph point labels inside the plot near its edges', () => {
   expect(byText('Input gain')).toHaveAttribute('data-label-above', 'true');
   expect(byText('Mix')).not.toHaveAttribute('data-label-above');
 });
+
+it('rounds a graph value to the digits a reader can use', () => {
+  render(
+    <VisualControl
+      kind="reverb"
+      role="reverb"
+      controls={[
+        {
+          id: 'decay',
+          label: 'Decay',
+          unit: 's',
+          value: 8.5459,
+          min: 0.1,
+          max: 20,
+          step: 0.0001,
+        },
+        {
+          id: 'mix',
+          label: 'Mix',
+          unit: '%',
+          value: 65.3,
+          min: 0,
+          max: 100,
+          step: 0.0001,
+        },
+      ]}
+      onControl={() => {}}
+    />,
+  );
+  expect(screen.getByText('Decay 8.55 s · Mix 65.3 %')).toBeVisible();
+});
