@@ -608,7 +608,10 @@ export function ChainCanvas({
     lastSelection.current = id;
     setMenu(null);
     onSelect(id);
-    if (follow) focus(id, true);
+    if (!follow) return;
+    // On a desktop Focus map move only when the editor would hide the block.
+    if (freePan && frame && !fitRows) revealSelection(id);
+    else focus(id, true);
   };
   const pan = useCallback(
     (v: View, w: number, h: number, cw: number, ch: number) =>
