@@ -511,6 +511,8 @@ export function ChainCanvas({
   // React Activity reconnects observers when returning from Perform. Preserve
   // the player's view when the canvas has the same available space.
   const lastFrame = useRef<{ w: number; h: number } | null>(null);
+  // Set when the layout switches; the next size report fits the chain.
+  const refitPending = useRef(false);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -525,6 +527,11 @@ export function ChainCanvas({
         const dy = next.h - previous.h;
         if (!dx && !dy) return;
         setSize(next);
+        if (refitPending.current) {
+          refitPending.current = false;
+          fit(next.w, next.h, true);
+          return;
+        }
         setView((v) => ({ ...v, x: v.x + dx / 2, y: v.y + dy / 2 }));
         return;
       }
@@ -537,17 +544,24 @@ export function ChainCanvas({
     return () => ro.disconnect();
   }, [fit, fitOnOpen, freePan]);
   // Crossing between the phone and wider layouts (a rotation or a narrowed
-  // window) changes the reserved header and editor space: fit again so the
-  // chain is not left under the readings or off screen.
+  // window) changes the reserved header and editor space: fit again once the
+  // canvas has its new size, so the chain is not left under the readings,
+  // off screen or tiny.
   const wasRows = useRef(fitRows);
   const refitLayout = useEffectEvent(() => {
+    refitPending.current = false;
     const at = lastFrame.current;
     if (at) fit(at.w, at.h, true);
   });
   useEffect(() => {
     if (wasRows.current === fitRows) return;
     wasRows.current = fitRows;
-    refitLayout();
+    refitPending.current = true;
+    // When the size does not change, the observer never reports; fit anyway.
+    const fallback = window.setTimeout(() => {
+      if (refitPending.current) refitLayout();
+    }, 250);
+    return () => window.clearTimeout(fallback);
   }, [fitRows]);
 
   const focus = (id: string, following = false) => {
