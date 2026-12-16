@@ -58,6 +58,13 @@
 .focus-rig [data-block][data-dragging] {
   z-index: 3;
 }
+/* A dry path's label stands on its line without a ring, as in Storybook. */
+.focus-rig
+  [data-slot='chain-node']
+  button:disabled:not([data-endpoint], [data-junction]) {
+  border: none;
+  background: transparent;
+}
 .focus-rig [data-endpoint] {
   cursor: ew-resize;
   pointer-events: auto;
