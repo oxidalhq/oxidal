@@ -326,8 +326,13 @@ export function BlockBox({
       <span aria-hidden="true">{on ? 'On' : 'Bypassed'}</span>
       <Switch
         aria-label={label + ' on'}
+        title={
+          vm.protected
+            ? 'Protect is on: turn it off to switch blocks'
+            : undefined
+        }
         checked={on}
-        disabled={busy}
+        disabled={busy || vm.protected}
         onCheckedChange={toggle}
       />
     </span>
