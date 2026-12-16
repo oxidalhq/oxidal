@@ -70,7 +70,7 @@ export function PresetActions({
       role="group"
       aria-label="Preset actions"
       data-slot="preset-actions"
-      className="flex shrink-0 items-center [&_button]:h-11 [&_button]:min-w-11"
+      className="flex shrink-0 items-center [&_button]:h-touch [&_button]:min-w-touch"
     >
       {showHistory && <RigEditHistory preset undo={undo} redo={redo} />}
       {children}

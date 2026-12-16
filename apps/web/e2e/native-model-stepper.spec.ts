@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import type { AudioState, LocalModel } from '../src/api';
-import { openCapsule } from './display';
+import { openCapsule, useClassicNavigation } from './display';
 
 const origin = 'a'.repeat(64);
 const second = 'b'.repeat(64);
@@ -102,7 +102,7 @@ for (const format of ['nam', 'ir'] as const) {
     }
     await page.goto('/#rig');
     await page
-      .getByRole('button', { name: /^Starting capture NAM \/ IR · Model/ })
+      .getByRole('button', { name: /^NAM \/ IR · Model Starting capture/ })
       .click();
     const stepper = page.getByRole('group', {
       name: `Try another ${gear} model`,
@@ -193,7 +193,7 @@ test('native model stepper identifies the embedded starting capture it cannot re
   });
   await page.goto('/#rig');
   await page
-    .getByRole('button', { name: /^Embedded amp TONE3000 · Model/ })
+    .getByRole('button', { name: /^TONE3000 · Model Embedded amp/ })
     .click();
   const stepper = page.getByRole('group', {
     name: 'Try another capture model',
@@ -207,112 +207,127 @@ test('native model stepper identifies the embedded starting capture it cannot re
   await expect(back).toBeDisabled();
 });
 
-test('native global controls stay compact on desktop and phone', async ({
-  page,
-  request,
-}, testInfo) => {
-  const baseline: AudioState = await (
-    await request.get('/api/v1/audio')
-  ).json();
-  const audio: AudioState = {
-    ...baseline,
-    phase: 'running',
-    preset_name: 'Control layout',
-    models: [],
-    controls: [
-      {
-        target: 'inputLevel',
-        label: 'Input level',
-        display: '0.0 dB',
-        value: 0.5,
-        toggle: false,
-      },
-      {
-        target: 'toneBass',
-        label: 'Bass',
-        display: '5.0',
-        value: 0.5,
-        toggle: false,
-      },
-      {
-        target: 'toneMid',
-        label: 'Middle',
-        display: '5.0',
-        value: 0.5,
-        toggle: false,
-      },
-      {
-        target: 'toneTreble',
-        label: 'Treble',
-        display: '5.0',
-        value: 0.5,
-        toggle: false,
-      },
-      {
-        target: 'outputLevel',
-        label: 'Output level',
-        display: '-1.9 dB',
-        value: 0.46,
-        toggle: false,
-      },
-      {
-        target: 'toneEqEnabled',
-        label: 'Tone stack',
-        display: 'On',
-        value: 1,
-        toggle: true,
-      },
-    ],
-  };
-  await page.route('**/api/v1/audio', (route) =>
-    route.fulfill({ json: audio }),
+for (const layout of ['Classic', 'Focus'])
+  test(
+    layout + ' native global controls stay compact on desktop and phone',
+    async ({ page, request }, testInfo) => {
+      if (layout === 'Classic') await useClassicNavigation(page);
+      const baseline: AudioState = await (
+        await request.get('/api/v1/audio')
+      ).json();
+      const audio: AudioState = {
+        ...baseline,
+        phase: 'running',
+        preset_name: 'Control layout',
+        models: [],
+        controls: [
+          {
+            target: 'inputLevel',
+            label: 'Input level',
+            display: '0.0 dB',
+            value: 0.5,
+            toggle: false,
+          },
+          {
+            target: 'toneBass',
+            label: 'Bass',
+            display: '5.0',
+            value: 0.5,
+            toggle: false,
+          },
+          {
+            target: 'toneMid',
+            label: 'Middle',
+            display: '5.0',
+            value: 0.5,
+            toggle: false,
+          },
+          {
+            target: 'toneTreble',
+            label: 'Treble',
+            display: '5.0',
+            value: 0.5,
+            toggle: false,
+          },
+          {
+            target: 'outputLevel',
+            label: 'Output level',
+            display: '-1.9 dB',
+            value: 0.46,
+            toggle: false,
+          },
+          {
+            target: 'toneEqEnabled',
+            label: 'Tone stack',
+            display: 'On',
+            value: 1,
+            toggle: true,
+          },
+        ],
+      };
+      await page.route('**/api/v1/audio', (route) =>
+        route.fulfill({ json: audio }),
+      );
+      for (const viewport of [
+        { width: 1280, height: 800 },
+        { width: 393, height: 852 },
+      ]) {
+        await page.setViewportSize(viewport);
+        await page.goto('/#rig');
+        const controls = page.locator('[aria-label="Sounding controls"]');
+        if (layout === 'Focus') {
+          const open = page.getByRole('button', {
+            name: 'Controls',
+            exact: true,
+          });
+          await expect(
+            controls.or(open).filter({ visible: true }).first(),
+          ).toBeVisible();
+          if (!(await controls.isVisible())) await open.click();
+        }
+        await expect(controls).toBeVisible();
+        const input = controls.getByRole('button', {
+          name: /Adjust sounding Input level/,
+        });
+        const box = await input.boundingBox();
+        expect(box!.width).toBeLessThan(viewport.width / 2);
+        await expect(controls.getByRole('button')).toHaveCount(6);
+        await expect(controls.locator('input[type="range"]')).toHaveCount(0);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+        // The Rig's actions sit in the opened capsule (on a phone, its tray).
+        if (layout === 'Classic') await openCapsule(page);
+        const actions = page
+          .getByRole('group', {
+            name: layout === 'Classic' ? 'Rig actions' : 'Preset actions',
+            exact: true,
+          })
+          .getByRole('button');
+        await expect(actions.first()).toBeVisible();
+        const actionSizes = await actions.evaluateAll((buttons) =>
+          buttons.map((button) => {
+            const { width, height } = button.getBoundingClientRect();
+            return { width, height };
+          }),
+        );
+        expect(new Set(actionSizes.map(({ height }) => height)).size).toBe(1);
+        // In the capsule a mouse gets its compact height (C2); a touch screen
+        // keeps the 44 px target.
+        const touch = await page.evaluate(
+          () => matchMedia('(pointer: coarse)').matches,
+        );
+        const least = touch ? 44 : 28;
+        for (const { width, height } of actionSizes) {
+          expect(width).toBeGreaterThanOrEqual(least);
+          expect(height).toBeGreaterThanOrEqual(least);
+        }
+        await page.screenshot({
+          path: testInfo.outputPath(`native-controls-${viewport.width}.png`),
+          fullPage: true,
+        });
+      }
+    },
   );
-  for (const viewport of [
-    { width: 1280, height: 800 },
-    { width: 393, height: 852 },
-  ]) {
-    await page.setViewportSize(viewport);
-    await page.goto('/#rig');
-    const controls = page.locator('[aria-label="Sounding controls"]');
-    await expect(controls).toBeVisible();
-    const input = controls.getByRole('button', {
-      name: /Adjust sounding Input level/,
-    });
-    const box = await input.boundingBox();
-    expect(box!.width).toBeLessThan(viewport.width / 2);
-    await expect(controls.getByRole('button')).toHaveCount(6);
-    await expect(controls.locator('input[type="range"]')).toHaveCount(0);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
-    // The Rig's actions sit in the opened capsule (on a phone, its tray).
-    await openCapsule(page);
-    const actions = page
-      .getByRole('group', { name: 'Rig actions', exact: true })
-      .getByRole('button');
-    await expect(actions.first()).toBeVisible();
-    const actionSizes = await actions.evaluateAll((buttons) =>
-      buttons.map((button) => {
-        const { width, height } = button.getBoundingClientRect();
-        return { width, height };
-      }),
-    );
-    expect(new Set(actionSizes.map(({ height }) => height)).size).toBe(1);
-    // In the capsule a mouse gets its compact height (C2); a touch screen
-    // keeps the 44 px target.
-    const touch = await page.evaluate(
-      () => matchMedia('(pointer: coarse)').matches,
-    );
-    const least = touch ? 44 : 28;
-    for (const { width, height } of actionSizes) {
-      expect(width).toBeGreaterThanOrEqual(least);
-      expect(height).toBeGreaterThanOrEqual(least);
-    }
-    await page.screenshot({
-      path: testInfo.outputPath(`native-controls-${viewport.width}.png`),
-      fullPage: true,
-    });
-  }
-});
