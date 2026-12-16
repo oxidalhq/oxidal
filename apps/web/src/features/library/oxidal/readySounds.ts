@@ -65,7 +65,9 @@ function sourceIn(
 export async function unsavedReadySounds(): Promise<FactoryRecipe[]> {
   const [saved, plugins, captures, packs, audio] = await Promise.all([
     savedNames(),
-    installedLv2(48000),
+    // Without LV2 discovery, sounds that need it wait instead of stopping
+    // every other sound from being saved.
+    installedLv2(48000).catch(() => []),
     captureSources(),
     effectPacks().catch(() => null),
     rigAudioState().catch(() => null),
