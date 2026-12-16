@@ -833,7 +833,7 @@ export function Library({
                 {search(
                   toneQuery,
                   setToneQuery,
-                  'Find a TONE3000 preset…',
+                  'Find a preset…',
                   <>
                     {categorySelect}
                     <PresetGearFilter
