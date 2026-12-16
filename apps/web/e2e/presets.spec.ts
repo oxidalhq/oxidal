@@ -5427,9 +5427,11 @@ test('device portrait permanent deletion previews a disposable preset and keeps 
   const asset = await independent.json();
   await page.goto('/#library');
   await selectWorkspaceSection(page, 'Library', 'Set list');
+  // Manage presets lives in the set list's More menu.
   await page
-    .getByRole('button', { name: 'Manage presets', exact: true })
+    .getByRole('button', { name: 'More set list actions', exact: true })
     .click();
+  await page.getByRole('menuitem', { name: 'Manage presets' }).click();
   const row = page.locator(
     `[data-library-kind="rig"][data-library-entry="${preset.revision}"]`,
   );
@@ -5632,9 +5634,11 @@ test('device portrait set-list drag and keyboard order agree with picker and Per
   const audioBefore = await (await request.get('/api/v1/audio')).json();
   await page.goto('/#library');
   await selectWorkspaceSection(page, 'Library', 'Set list');
+  // Manage presets lives in the set list's More menu.
   await page
-    .getByRole('button', { name: 'Manage presets', exact: true })
+    .getByRole('button', { name: 'More set list actions', exact: true })
     .click();
+  await page.getByRole('menuitem', { name: 'Manage presets' }).click();
   const management = page.getByRole('region', {
     name: 'Set list',
     exact: true,
@@ -5690,7 +5694,7 @@ test('device portrait set-list drag and keyboard order agree with picker and Per
   expect(
     (
       await new AxeBuilder({ page })
-        .include('[aria-label="Set list"]')
+        .include('section[aria-label="Library"]')
         .analyze()
     ).violations,
   ).toEqual([]);

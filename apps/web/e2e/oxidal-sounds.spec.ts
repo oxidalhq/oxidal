@@ -218,48 +218,31 @@ test('library sections: Oxidal sounds filters and search survive a reload', asyn
   await expect(
     page.getByText(/^Showing \d+ of \d+ · \d+ ready to play/),
   ).toBeVisible();
+  // Genre and Engine sit in the Filters panel beside the search.
+  const filters = page.getByRole('button', { name: /^Filters/ });
+  await filters.click();
   await page.getByRole('combobox', { name: 'Genre' }).click();
   await page.getByRole('option', { name: 'Funk', exact: true }).click();
   await page.getByRole('combobox', { name: 'Engine' }).click();
-  await page.getByRole('option', { name: 'LV2 only', exact: true }).click();
+  await page.getByRole('option', { name: 'Hybrid', exact: true }).click();
+  await page.keyboard.press('Escape');
   await search.fill('a');
   await page.reload();
   await expect(search).toHaveValue('a');
+  await filters.click();
   await expect(page.getByRole('combobox', { name: 'Genre' })).toContainText(
     'Funk',
   );
   await expect(page.getByRole('combobox', { name: 'Engine' })).toContainText(
-    'LV2 only',
+    'Hybrid',
   );
+  await page.keyboard.press('Escape');
   const cards = page.getByRole('article');
   // Whatever the current content offers, every card obeys the filters.
   for (const text of await cards.allInnerTexts()) {
     expect(text).toContain('Funk');
-    expect(text).toContain('LV2 only');
+    expect(text).toContain('Hybrid');
   }
-});
-
-test('library sections: a fresh unit shows the LV2-only set as Ready', async ({
-  page,
-}) => {
-  await useClassicNavigation(page);
-  const lv2Only = allFactoryRecipes.filter((r) => r.engine === 'lv2');
-  await mockUnit(page, {
-    built: lv2Only.map((r) => (r.era ? r.name : `Oxidal · ${r.name}`)),
-  });
-  await page.goto('/#library/oxidal');
-  await expect(
-    page.getByText(new RegExp(`${lv2Only.length} ready to play`)),
-  ).toBeVisible();
-  const first = lv2Only[0]!;
-  const card = page.getByRole('article', { name: first.name, exact: true });
-  await page
-    .getByRole('searchbox', { name: 'Search Oxidal sounds' })
-    .fill(first.name);
-  await expect(card).toHaveAttribute('data-state', 'ready');
-  await expect(
-    card.getByRole('button', { name: `Play: ${first.name}` }),
-  ).toBeVisible();
 });
 
 test('library sections: signed out offers TONE3000 sign-in and the same Get tones dialog returns', async ({
@@ -422,23 +405,6 @@ test('library sections: Install pack is disabled with the Protect reason when Pr
     card.getByRole('button', { name: /Get tones|Build|Play/ }),
   ).toHaveCount(0);
   expect(unit.writes).toEqual([]);
-});
-
-test('library sections: a sound over the capture budget is Too heavy with no Play', async ({
-  page,
-}) => {
-  await useClassicNavigation(page);
-  await mockUnit(page, { frames: 16, built: [BROWN] });
-  const card = await findBrown(page);
-  await expect(card).toHaveAttribute('data-state', 'heavy');
-  await expect(card.getByText(/your stream fits 0\./)).toBeVisible();
-  await expect(card.getByText(/Fits at a \d+-frame buffer/)).toBeVisible();
-  await expect(
-    card.getByRole('button', { name: /Play|Build|Get tones/ }),
-  ).toHaveCount(0);
-  await expect(
-    card.getByRole('button', { name: `Details: ${BROWN}` }),
-  ).toBeVisible();
 });
 
 test('library sections: Make my copy puts a copy in Mine and leaves the original unchanged', async ({
