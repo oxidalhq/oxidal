@@ -53,6 +53,28 @@
 .rf header {
   top: var(--pad);
 }
+/* A short fade from the page colour keeps the preset name readable when a
+   zoomed map passes under the header, as on the app's Focus header. */
+.rf header.rf-overlay {
+  /* Above the map's blocks so the fade below can cover them. */
+  z-index: 12;
+}
+.rf header.rf-overlay::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--pad)) calc(-1 * var(--pad)) auto;
+  height: calc(4.5rem + var(--pad));
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    var(--background),
+    color-mix(in oklab, var(--background) 80%, transparent),
+    transparent
+  );
+}
+[data-display='epaper'] .rf header.rf-overlay::before {
+  display: none;
+}
 .rf footer {
   bottom: var(--pad);
   align-items: center;

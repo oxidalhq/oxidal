@@ -56,6 +56,12 @@ export function FocusNavigation({
       data-slot="focus-navigation"
       className="pointer-events-none sticky top-0 z-strip flex h-16 min-w-0 items-center justify-between gap-1 px-2 pt-[var(--safe-top)] md:px-page lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
     >
+      {/* A short fade from the page colour keeps the preset name readable
+          when a zoomed map passes under the header, as on the Open header. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[calc(var(--safe-top,0px)+4.5rem)] bg-linear-to-b from-background via-background/80 to-transparent [[data-display=epaper]_&]:hidden"
+      />
       <div className="flex min-w-0 items-center gap-0.5 lg:contents md:pointer-fine:relative md:pointer-fine:translate-y-6 md:pointer-fine:pt-8">
         <Button
           size="sm"
