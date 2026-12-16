@@ -142,7 +142,13 @@ it('shows the active profile, its notes and a headroom check', async () => {
   expect(
     within(panel).getByRole('slider', { name: 'Low mid gain' }),
   ).toHaveAttribute('aria-valuenow', '-3');
-  expect(within(panel).getByLabelText('Q value')).toHaveTextContent('1.40');
+  // Frequency, gain and Q are all typed or stepped the same way.
+  expect(
+    within(panel).getByRole('slider', { name: 'Low mid Q' }),
+  ).toHaveAttribute('aria-valuenow', '1.4');
+  expect(
+    within(panel).getByRole('slider', { name: 'Low mid frequency' }),
+  ).toBeVisible();
 });
 
 it('labels built-ins as starting points', async () => {

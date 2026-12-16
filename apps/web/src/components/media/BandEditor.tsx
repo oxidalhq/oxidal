@@ -14,6 +14,7 @@ import {
   formatHzShort,
   GAIN_LIMIT,
   isPass,
+  roundHz,
   stepHz,
   stepQ,
 } from '../../lib/venueEq';
@@ -143,7 +144,26 @@ export function BandEditor({
         </label>
         <StepField
           label="Frequency"
-          value={formatHz(band.freqHz)}
+          value={
+            slow ? (
+              formatHz(band.freqHz)
+            ) : (
+              <NumberField
+                size="sm"
+                label={info.name + ' frequency'}
+                value={band.freqHz}
+                min={info.minHz}
+                max={info.maxHz}
+                step={band.freqHz >= 1000 ? 10 : 1}
+                unit="Hz"
+                digits={0}
+                disabled={locked}
+                onChange={(freqHz) =>
+                  onChange(selected, { freqHz: roundHz(freqHz), enabled: true })
+                }
+              />
+            )
+          }
           disabled={locked}
           onStep={(direction) =>
             onChange(selected, {
@@ -214,7 +234,23 @@ export function BandEditor({
         {info.kind === 'bell' && (
           <StepField
             label="Q"
-            value={(band.q ?? 1).toFixed(2)}
+            value={
+              slow ? (
+                (band.q ?? 1).toFixed(2)
+              ) : (
+                <NumberField
+                  size="sm"
+                  label={info.name + ' Q'}
+                  value={band.q ?? 1}
+                  min={0.3}
+                  max={8}
+                  step={0.1}
+                  digits={2}
+                  disabled={locked}
+                  onChange={(q) => onChange(selected, { q, enabled: true })}
+                />
+              )
+            }
             disabled={locked}
             onStep={(direction) =>
               onChange(selected, {
