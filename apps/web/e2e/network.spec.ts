@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import type { NetworkCommand, NetworkState } from '../src/api';
-import { goTo, selectSettingsSection } from './display';
+import { goTo, selectSettingsSection, useClassicNavigation } from './display';
 
 test('network setup exposes current addresses and the public certificate', async ({
   page,
@@ -238,6 +238,7 @@ test('network setup uses explicit open, saved and radio operations with interfac
 test('network setup reviews link loss, clears credentials and confirms recovery', async ({
   page,
 }) => {
+  await useClassicNavigation(page);
   const state: NetworkState = {
     available: true,
     wireless_enabled: true,

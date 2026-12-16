@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 
 import { allFactoryRecipes } from '../src/factoryCatalog';
 import { emptyPreset } from '../src/features/library/newPreset';
+import { useClassicNavigation } from './display';
 
 /**
  * Oxidal sounds journeys: filters that survive a reload, the
@@ -210,6 +211,7 @@ async function findBrown(page: Page) {
 test('library sections: Oxidal sounds filters and search survive a reload', async ({
   page,
 }) => {
+  await useClassicNavigation(page);
   await mockUnit(page);
   await page.goto('/#library/oxidal');
   const search = page.getByRole('searchbox', { name: 'Search Oxidal sounds' });
@@ -240,6 +242,7 @@ test('library sections: Oxidal sounds filters and search survive a reload', asyn
 test('library sections: a fresh unit shows the LV2-only set as Ready', async ({
   page,
 }) => {
+  await useClassicNavigation(page);
   const lv2Only = allFactoryRecipes.filter((r) => r.engine === 'lv2');
   await mockUnit(page, {
     built: lv2Only.map((r) => (r.era ? r.name : `Oxidal · ${r.name}`)),
@@ -424,6 +427,7 @@ test('library sections: Install pack is disabled with the Protect reason when Pr
 test('library sections: a sound over the capture budget is Too heavy with no Play', async ({
   page,
 }) => {
+  await useClassicNavigation(page);
   await mockUnit(page, { frames: 16, built: [BROWN] });
   const card = await findBrown(page);
   await expect(card).toHaveAttribute('data-state', 'heavy');

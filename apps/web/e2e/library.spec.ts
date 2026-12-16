@@ -13,6 +13,7 @@ import {
   openSounds,
   selectSettingsSection,
   selectWorkspaceSection,
+  useClassicNavigation,
   workspaceSectionPicker,
 } from './display';
 
@@ -24,6 +25,7 @@ import {
 test('library sections have their own links and old links redirect', async ({
   page,
 }) => {
+  await useClassicNavigation(page);
   // an old Discover link lands on Oxidal sounds.
   await page.goto('/#library/discover');
   await expectWorkspaceSection(page, 'Library', 'Oxidal sounds');
@@ -374,6 +376,7 @@ test('the same TONE3000 tone added twice saves as two NAM blocks (7.16)', async 
 test('sounds deletes an unused NAM file after reviewing its uses', async ({
   page,
 }, info) => {
+  await useClassicNavigation(page);
   const name = `Delete me ${info.project.name} ${Date.now()}`;
   const upload = await page.request.post(
     `/api/v1/models/local?name=${encodeURIComponent(`${name}.nam`)}`,

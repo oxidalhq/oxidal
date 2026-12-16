@@ -9,6 +9,7 @@ import {
   mainNavigation,
   selectSettingsSection,
   setDisplayMode,
+  useClassicNavigation,
 } from './display';
 
 test.beforeEach(async ({ request }) => {
@@ -90,6 +91,7 @@ test('parallel rig validation and MIDI/web state converge across browsers', asyn
   page,
   context,
 }) => {
+  await useClassicNavigation(page);
   await page.goto('/?development=simulator');
   await expect(
     page.getByRole('complementary', { name: 'DSP and system resources' }),
@@ -261,6 +263,7 @@ test('disconnect disables edits and reconnect restores the authoritative snapsho
 test('a failed editor download keeps navigation and device readback available', async ({
   page,
 }) => {
+  await useClassicNavigation(page);
   const editor = '**/src/GraphAuthor.tsx*';
   await page.route(editor, (route) => route.abort());
   await page.goto('/?development=simulator');
@@ -291,6 +294,7 @@ test('a failed editor download keeps navigation and device readback available', 
 test('quiet interface has no detected WCAG AA violations', async ({
   page,
 }, testInfo) => {
+  await useClassicNavigation(page);
   await page.goto('/?development=simulator');
   await expect(
     page.getByRole('complementary', { name: 'DSP and system resources' }),
@@ -425,6 +429,7 @@ test('guitar profiles explain automatic Levels use and guard removal', async ({
 test('about opens from settings and returns to the sections', async ({
   page,
 }) => {
+  await useClassicNavigation(page);
   await page.goto('/?development=simulator');
   await goTo(page, 'Settings');
   // About is a normal Settings destination, not a header toggle (7.18).
@@ -443,6 +448,7 @@ test('about opens from settings and returns to the sections', async ({
 test('settings navigation stays coherent across narrow and rotated layouts', async ({
   page,
 }, testInfo) => {
+  await useClassicNavigation(page);
   await page.goto('/?development=simulator');
   await goTo(page, 'Settings');
   const sections = [
@@ -528,6 +534,7 @@ test('settings navigation stays coherent across narrow and rotated layouts', asy
 test('shared surfaces retain their theme and width contracts', async ({
   page,
 }, testInfo) => {
+  await useClassicNavigation(page);
   test.setTimeout(120000);
   await page.goto('/?development=simulator');
   const modes = ['default', 'stage', 'sunlight', 'epaper'] as const;
@@ -680,6 +687,7 @@ test('owned previews cancel, commit exactly, and preserve independent client cha
   context,
   request,
 }) => {
+  await useClassicNavigation(page);
   await page.goto('/?development=simulator');
   const second = await context.newPage();
   await second.goto('/?development=simulator');
@@ -814,6 +822,7 @@ test('audio inspection keeps the authoring service connected', async ({
   page,
   request,
 }) => {
+  await useClassicNavigation(page);
   await page.goto('/?development=simulator');
   await expect(
     page.getByRole('complementary', { name: 'DSP and system resources' }),
@@ -840,6 +849,7 @@ test('effect focus keeps quick controls reachable without changing the rig', asy
   page,
   request,
 }, testInfo) => {
+  await useClassicNavigation(page);
   await page.goto('/?development=simulator');
   await expect(
     page.getByRole('complementary', { name: 'DSP and system resources' }),
@@ -897,6 +907,7 @@ async function enterValue(page: Page, label: string, value: string) {
 test('audio setup recovers a late USB interface without losing its draft', async ({
   page,
 }) => {
+  await useClassicNavigation(page);
   let connected = false;
   await page.route('**/api/v1/audio/devices', (route) =>
     route.fulfill({
@@ -961,6 +972,7 @@ test('audio setup recovers a late USB interface without losing its draft', async
 test('audio configuration exposes buffers and discards changed or failed checks', async ({
   page,
 }) => {
+  await useClassicNavigation(page);
   const probe = {
     endpoint: 'hw:USB,0',
     direction: 'capture',
@@ -1083,6 +1095,7 @@ test('native device defaults save independently of the playing tone', async ({
   page,
   request,
 }) => {
+  await useClassicNavigation(page);
   const endpoint = '/api/v1/native/defaults';
   const initial = await (await request.get(endpoint)).json();
   try {
@@ -1144,6 +1157,7 @@ test('native device defaults save independently of the playing tone', async ({
 test('rig tuner is accessible outside preset authoring and survives rotation', async ({
   page,
 }) => {
+  await useClassicNavigation(page);
   await page.goto('/?development=simulator');
   for (const view of ['Rig'] as const) {
     await goTo(page, view);

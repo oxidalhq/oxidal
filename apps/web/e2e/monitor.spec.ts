@@ -9,10 +9,12 @@ import {
   selectSettingsSection,
   selectWorkspaceSection,
   setDisplayMode,
+  useClassicNavigation,
 } from './display';
 test('monitor shows measured stereo data, freezes, resets and marks stale readings', async ({
   page,
 }, info) => {
+  await useClassicNavigation(page);
   test.setTimeout(90000);
   let sequence = 1;
   let stale = false;
@@ -337,6 +339,7 @@ test('monitor shows device history after browser reload and exports retained sam
   page,
   request,
 }) => {
+  await useClassicNavigation(page);
   await expect
     .poll(
       async () => {
@@ -424,6 +427,7 @@ test('monitor shows redacted control audit with filters and reload persistence',
   page,
   request,
 }, info) => {
+  await useClassicNavigation(page);
   await request.post('/api/v1/device/network?password=PRIVATE_QUERY', {
     data: { password: 'PRIVATE_BODY' },
   });

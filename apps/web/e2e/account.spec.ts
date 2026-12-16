@@ -2,11 +2,17 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 import type { AccountState } from '../src/api';
-import { goTo, selectSettingsSection, setDisplayMode } from './display';
+import {
+  goTo,
+  selectSettingsSection,
+  setDisplayMode,
+  useClassicNavigation,
+} from './display';
 
 test('TONE3000 account rejects secret keys before any sign-in request', async ({
   page,
 }) => {
+  await useClassicNavigation(page);
   await page.goto('/#rig');
   await goTo(page, 'Settings');
   await selectSettingsSection(page, 'Accounts');
@@ -28,6 +34,7 @@ test('TONE3000 account rejects secret keys before any sign-in request', async ({
 test('TONE3000 account offers code sign-in and preserves it through rotation', async ({
   page,
 }, info) => {
+  await useClassicNavigation(page);
   let state: AccountState = {
     session: 'ui-fixture',
     revision: 0,

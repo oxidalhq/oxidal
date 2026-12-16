@@ -1,7 +1,12 @@
 import { expect, type Locator, test } from '@playwright/test';
 
 import type { DebugCommand, DebugState } from '../src/api';
-import { goTo, selectSettingsSection, setDisplayMode } from './display';
+import {
+  goTo,
+  selectSettingsSection,
+  setDisplayMode,
+  useClassicNavigation,
+} from './display';
 
 async function expand(panel: Locator, summary: string) {
   const row = panel.getByRole('button', { name: new RegExp(`^${summary}`) });
@@ -11,6 +16,7 @@ async function expand(panel: Locator, summary: string) {
 test('debug requires enablement, executes once, cancels and keeps commands out of storage', async ({
   page,
 }) => {
+  await useClassicNavigation(page);
   const state: DebugState = {
     available: true,
     enabled: false,
@@ -87,6 +93,7 @@ test('debug requires enablement, executes once, cancels and keeps commands out o
 test('interactive terminal reconnects without replaying input and stays usable after rotation', async ({
   page,
 }, testInfo) => {
+  await useClassicNavigation(page);
   const pageErrors: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
   const commands: import('../src/api').TerminalCommand[] = [];
@@ -227,6 +234,7 @@ test('interactive terminal reconnects without replaying input and stays usable a
 test('administrator terminal is explicit and mode changes never start a shell', async ({
   page,
 }) => {
+  await useClassicNavigation(page);
   const pageErrors: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
   const starts: string[] = [];

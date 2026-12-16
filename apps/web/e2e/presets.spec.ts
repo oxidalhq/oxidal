@@ -35,6 +35,7 @@ import {
   selectWorkspaceSection,
   setDisplayMode,
   stopAudio,
+  useClassicNavigation,
   useTreeChain,
 } from './display';
 
@@ -204,6 +205,7 @@ test('rig controls follow the actual session without example effects', async ({
   page,
   request,
 }, info) => {
+  await useClassicNavigation(page);
   // Rotations and full-page pictures take most of 30 s on the e-paper project.
   test.setTimeout(60000);
   // Presentation contract fixture; the real worker lifecycle below verifies the same boundary.
@@ -509,6 +511,7 @@ test('native preset upload, durable library, exact download and rejected replace
   context,
   request,
 }) => {
+  await useClassicNavigation(page);
   const before: unknown = await (await request.get('/api/v1/state')).json();
   await page.goto('/#rig');
   await expect(
@@ -1229,6 +1232,7 @@ test('playback lifecycle clears a corrupt boot preference without a worker', asy
   page,
   request,
 }, info) => {
+  await useClassicNavigation(page);
   // UI failure fixture; the actual HTTP suite corrupts and clears the on-disk record.
   const baseline = await (await request.get('/api/v1/audio')).json();
   let audio = {
@@ -2086,6 +2090,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
 test('asset artwork stays identifiable offline in portrait and landscape', async ({
   page,
 }, testInfo) => {
+  await useClassicNavigation(page);
   test.setTimeout(60000);
   // Presentation fixture; Rust HTTP tests cover real cache publication/restart/integrity.
   const id = 'a'.repeat(64);
@@ -4583,6 +4588,7 @@ test('live model comparison stays open, waits for application and rejects a chan
   page,
   request,
 }) => {
+  await useClassicNavigation(page);
   const baseline = await (await request.get('/api/v1/audio')).json();
   let audio = {
     ...baseline,
@@ -5106,6 +5112,7 @@ test('playback lifecycle distinguishes loading and offers readable buffer choice
   page,
   request,
 }, info) => {
+  await useClassicNavigation(page);
   await page.route('**/api/v1/audio/change', (route) => {
     expect(route.request().method()).toBe('GET');
     return route.fulfill({ json: { phase: 'idle' } });
@@ -5206,6 +5213,7 @@ test('playback lifecycle distinguishes loading and offers readable buffer choice
 test('native preset library keeps originals accessible when saved copies cannot be read', async ({
   page,
 }) => {
+  await useClassicNavigation(page);
   let fail = true;
   await page.route('**/api/v1/presets', (route) =>
     route.fulfill({
@@ -5257,6 +5265,7 @@ test('native preset library keeps originals accessible when saved copies cannot 
 test('device portrait shared NAM and IR libraries import, search and page independently', async ({
   page,
 }, info) => {
+  await useClassicNavigation(page);
   test.setTimeout(90000);
   const prefix = `IR library ${info.project.name}`;
   const endpoint = '/api/v1/models/local';
@@ -5374,6 +5383,7 @@ test('device portrait permanent deletion previews a disposable preset and keeps 
   page,
   request,
 }, info) => {
+  await useClassicNavigation(page);
   // TONE3000 originals no longer live in the Set list; a preset of your own
   // shares the same permanent-deletion review.
   const manifest = {
@@ -5535,6 +5545,7 @@ test('device portrait set-list drag and keyboard order agree with picker and Per
   page,
   request,
 }, info) => {
+  await useClassicNavigation(page);
   test.setTimeout(60000);
   const rigName = `Set-list ${info.project.name}`;
   const secondName = `Set-list peer ${info.project.name}`;
@@ -6085,6 +6096,7 @@ test('tree keeps sparse parallel wires and path labels clear', async ({
   page,
   request,
 }, info) => {
+  await useClassicNavigation(page);
   test.skip(
     info.project.name !== 'chromium',
     'The horizontal laptop tree exposes the long parallel connector lanes.',
@@ -6231,6 +6243,7 @@ test('rig controls add a searched effect after the native chain', async ({
   page,
   request,
 }) => {
+  await useClassicNavigation(page);
   const imported = await request.post('/api/v1/presets', {
     data: readFileSync(new URL('authored-current.t3kpreset', fixtures)),
     headers: { 'Content-Type': 'application/octet-stream' },
@@ -6497,6 +6510,7 @@ test('removes an effect from Blue Hour without removing its scene routing', asyn
   page,
   request,
 }) => {
+  await useClassicNavigation(page);
   await useTreeChain(page);
   const recipe = allFactoryRecipes.find(({ name }) => name === 'Blue Hour')!;
   const plugins = JSON.parse(
@@ -6589,6 +6603,7 @@ for (const finish of ['Save a copy', 'Discard changes'] as const)
     page,
     request,
   }) => {
+    await useClassicNavigation(page);
     await useTreeChain(page);
     const manifest = JSON.parse(
       buildRoute(
@@ -6995,6 +7010,7 @@ test('wide screen: the block box opens routing and every control from its own bu
   page,
   request,
 }, info) => {
+  await useClassicNavigation(page);
   test.skip(
     info.project.name !== 'chromium',
     'Wide screens only; the phone project uses the block sheet.',
@@ -7058,6 +7074,7 @@ test('every main screen keeps buttons on a line the same height and on screen', 
   page,
   request,
 }, info) => {
+  await useClassicNavigation(page);
   test.skip(info.project.name === 'boox-air3c', 'E-paper has its own sizes.');
   const preset = {
     sha256: 'a'.repeat(64),

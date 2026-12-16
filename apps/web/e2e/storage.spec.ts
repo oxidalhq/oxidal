@@ -7,6 +7,7 @@ for (const target of ['locked', 'unlocked'] as const)
   test(`storage protection queues ${target} and rechecks network safety before confirmed restart`, async ({
     page,
   }) => {
+    await useClassicNavigation(page);
     const targetLabel = target === 'locked' ? 'Locked' : 'Unlocked';
     const before = target === 'locked' ? 'unlocked' : 'locked';
     const beforeLabel = before === 'locked' ? 'Locked' : 'Unlocked';

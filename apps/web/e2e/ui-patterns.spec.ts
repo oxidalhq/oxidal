@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
 
-import { openSounds } from './display';
+import { openSounds, useClassicNavigation } from './display';
 
 test('IR discovery keeps its empty state full width and returns keyboard focus', async ({
   page,
 }, testInfo) => {
+  await useClassicNavigation(page);
   await page.route('**/api/v1/tone3000/tones?*', (route) =>
     route.fulfill({ json: { data: [], total_pages: 1 } }),
   );

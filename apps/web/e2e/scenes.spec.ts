@@ -312,6 +312,7 @@ test('library sections: Add the starter set list adds every sound, waiting ones 
   page,
   request,
 }, info) => {
+  await useClassicNavigation(page);
   test.slow();
   const starter = await installStarter(request);
   // Start from a set list that holds entries but none of the starter.

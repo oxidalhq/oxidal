@@ -7,6 +7,7 @@ import {
   goTo,
   mainNavigation,
   openCapsule,
+  useClassicNavigation,
 } from './display';
 
 /**
@@ -16,6 +17,7 @@ import {
  */
 
 test('the capsule goes to every main screen', async ({ page }) => {
+  await useClassicNavigation(page);
   await page.goto('/#rig');
   await expect(mainNavigation(page)).toBeVisible();
   for (const name of [
@@ -33,6 +35,7 @@ test('the capsule goes to every main screen', async ({ page }) => {
 test('the ☰ menu opens the existing settings and power confirmations', async ({
   page,
 }) => {
+  await useClassicNavigation(page);
   await page.goto('/#library');
   await capsuleMenu(page, /Display mode/);
   await expectSettingsSection(page, 'Display');
@@ -58,6 +61,7 @@ test('the ☰ menu opens the existing settings and power confirmations', async (
 });
 
 test('the device health stays in reach in the capsule', async ({ page }) => {
+  await useClassicNavigation(page);
   await page.goto('/#library');
   const health = page.getByRole('complementary', {
     name: 'DSP and system resources',
