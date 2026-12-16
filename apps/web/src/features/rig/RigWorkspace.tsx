@@ -96,7 +96,9 @@ export function RigWorkspace({
   const setView = active ? setFocusView : setClassicView;
   const Layout = active ? FocusWorkspace : ChainWorkspace;
   const [measure, width] = useWidth();
-  const insetSide = phone ? 0 : width >= FIGURES_FROM ? 148 : 56;
+  // Clear the side readings (“○ Not connected”, “TEMP 61 °C”) so Fit never
+  // puts IN or OUT under them.
+  const insetSide = phone ? 0 : width >= FIGURES_FROM ? 196 : 56;
   const { matching, copyOnEdit, edit, picker, openSave } = rig;
   const { selected, state, fullRoute, editable, sceneMixRouting, running } = vm;
   const waiting = rigBusy(vm, rig);

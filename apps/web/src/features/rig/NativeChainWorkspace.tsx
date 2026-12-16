@@ -154,7 +154,9 @@ export function NativeChainWorkspace({
   // A phone has no edge lanes: its guitar and level stay in the panel.
   const phone = useVerticalRig();
   const [measure, width] = useWidth();
-  const insetSide = phone ? 0 : width >= FIGURES_FROM ? 148 : 56;
+  // Clear the side readings (“○ Not connected”, “TEMP 61 °C”) so Fit never
+  // puts IN or OUT under them.
+  const insetSide = phone ? 0 : width >= FIGURES_FROM ? 196 : 56;
   // Selecting a block brings the hidden panel back with its settings.
   useEffect(() => {
     if (!focus && selected) setCollapsed(false);
