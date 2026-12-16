@@ -787,23 +787,24 @@ pub async fn publish(
             // the map moves so the earlier revision keeps no copy.
             oxidal_presets::MidiMapStore::new(root.clone()).follow_rig(&manifest, source, &oxidal_presets::LibraryReference { kind: oxidal_presets::LibraryKind::Rig, id: revision.clone() }, false)?;
         }
-        let working = request.working;
-        let working_source = request.source.as_ref().map(|source| source.id.clone());
         if let Some(source) = request.source {
-            oxidal_presets::DetailsStore::new(root.clone()).inherit(
-                oxidal_presets::LibraryReference {
-                    kind: oxidal_presets::LibraryKind::Rig,
-                    id: revision.clone(),
-                },
-                source,
-            )?;
-        }
-        if working && !native_working && !replaces && let Some(source) = working_source {
-            oxidal_presets::CatalogStore::open(root.clone())?.mark_working(
-                oxidal_presets::LibraryKind::Rig,
-                &revision,
-                &source,
-            )?;
+            let target = oxidal_presets::LibraryReference {
+                kind: oxidal_presets::LibraryKind::Rig,
+                id: revision.clone(),
+            };
+            if request.working && !native_working && !replaces {
+                // Keep the source assignments for Discard and copy them before
+                // a new rig can receive the default MIDI template.
+                oxidal_presets::CatalogStore::open(root.clone())?.mark_working(
+                    target.kind,
+                    &revision,
+                    &source.id,
+                )?;
+                oxidal_presets::MidiMapStore::new(root.clone()).follow_rig(
+                    &manifest, &source, &target, true,
+                )?;
+            }
+            oxidal_presets::DetailsStore::new(root.clone()).inherit(target, source)?;
         }
         if !replaces && oxidal_presets::LibraryOrigin::from_manifest(&manifest)?
             == oxidal_presets::LibraryOrigin::Mine

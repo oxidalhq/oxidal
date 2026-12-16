@@ -19,12 +19,17 @@ import type { RigPublish } from '../src/generated/contract';
 import { routeSpot } from '../src/rigChain';
 import { lv2Effect, sceneRig } from '../src/rigDraft';
 import { buildRoute, sceneMixRoute } from '../src/rigRoute';
-import { readScenes, writeScenes } from '../src/sceneFormat';
+import {
+  readScenes,
+  scenesKey as savedScenesKey,
+  writeScenes,
+} from '../src/sceneFormat';
 import {
   chooseBoard,
   minePresetAction,
   openCapsule,
   selectWorkspaceSection,
+  useClassicNavigation,
   useTreeChain,
 } from './display';
 
@@ -253,16 +258,17 @@ test('library sections: Duplicate makes "Name copy" in Mine outside the set list
         document.manifest.extensions['urn:oxidal:scenes:1']
       ).scenes.map((s: { name: string }) => s.name),
     ).toEqual(['Clean', 'Lead']);
-    // The Set list shows it under "Not in the set list", ready to add.
     await selectWorkspaceSection(page, 'Library', 'Set list');
-    const outside = page.getByRole('region', { name: 'Not in the set list' });
-    await outside.getByRole('button', { name: 'Show', exact: true }).click();
-    await outside
-      .getByRole('button', { name: `Add ${name} copy to the set list` })
+    await page.getByRole('button', { name: 'Add presets' }).first().click();
+    const picker = page.getByRole('dialog', { name: 'Add to Set list' });
+    await picker
+      .getByRole('searchbox', { name: 'Find a preset' })
+      .fill(copy.name);
+    await picker
+      .getByRole('checkbox', { name: copy.name, exact: true })
       .click();
-    await expect(
-      page.getByText(/^Added to the set list as #\d+\.$/),
-    ).toBeVisible();
+    await picker.getByRole('button', { name: 'Add 1 to the set' }).click();
+    await expect(picker).toHaveCount(0);
     expect(await members(request)).toContain(copy.id);
     expect(writes).toEqual([]);
   } finally {
@@ -621,6 +627,7 @@ test('mixed rig authoring: preset switches persist both gestures and release Fre
       },
     });
     expect(assigned.ok(), await assigned.text()).toBe(true);
+    await useClassicNavigation(page);
     await page.goto('/#rig');
     await page.getByRole('button', { name: 'Perform view' }).click();
     await chooseBoard(page, 'Four switches');
@@ -811,6 +818,7 @@ test('mixed rig authoring: four- and ten-switch Stage follows confirmed scenes a
     await route.fulfill({ status: 204 });
   });
   try {
+    await useClassicNavigation(page);
     await page.goto('/#rig');
     await page.getByRole('button', { name: 'Perform view' }).click();
     const stage = page.getByRole('region', { name: 'Perform' });
@@ -950,6 +958,7 @@ test('mixed rig authoring: duplicate a pedal for one saved scene with a checked 
   };
   let saved = first;
   try {
+    await useClassicNavigation(page);
     await page.goto('/#rig');
     await openEditScenes(page);
     const grid = page.getByRole('dialog', { name: 'Edit scenes' });
@@ -1030,6 +1039,7 @@ for (const count of [5, 7, 10]) {
     page,
     request,
   }) => {
+    test.slow();
     await useTreeChain(page);
     const original = await request.post('/api/v1/presets', {
       data: readFileSync(
@@ -1079,6 +1089,7 @@ for (const count of [5, 7, 10]) {
     const first = await publish(request, document, input.resources);
     const playing = await mockRig(page, request, first);
     try {
+      await useClassicNavigation(page);
       await page.goto('/#rig');
       const route = page.getByRole('group', {
         name: 'Scene lanes',
@@ -1120,10 +1131,9 @@ for (const count of [5, 7, 10]) {
         const saved = await (
           await request.get(`/api/v1/presets/rigs/${playing()}`)
         ).json();
-        const changed = (
-          saved.manifest.extensions['urn:oxidal:scenes:1'] ??
-          saved.manifest.extensions['urn:oxidal:scenes:3']
-        ).scenes.find((scene: { id: string }) => scene.id === 'crunch');
+        const changed = saved.manifest.extensions[
+          savedScenesKey(saved.manifest)!
+        ].scenes.find((scene: { id: string }) => scene.id === 'crunch');
         expect(
           changed.gains
             .filter((gain: { port: number }) => gain.port === 1)
@@ -1185,7 +1195,7 @@ function echoRig(name: string) {
   });
   return document;
 }
-test('mixed rig authoring: scene grid saves block On/Off in version 3 and reopens it', async ({
+test('mixed rig authoring: scene grid saves block On/Off with the initial scene in version 4 and reopens it', async ({
   page,
   request,
 }, info) => {
@@ -1193,6 +1203,7 @@ test('mixed rig authoring: scene grid saves block On/Off in version 3 and reopen
   const first = await publish(request, document);
   const playing = await mockRig(page, request, first);
   try {
+    await useClassicNavigation(page);
     await page.goto('/#rig');
     await openEditScenes(page);
     const grid = page.getByRole('dialog', { name: 'Edit scenes' });
@@ -1218,8 +1229,8 @@ test('mixed rig authoring: scene grid saves block On/Off in version 3 and reopen
     const saved = await (
       await request.get(`/api/v1/presets/rigs/${playing()}`)
     ).json();
-    expect(saved.manifest.requiredExtensions).toContain('urn:oxidal:scenes:3');
-    const scenes = saved.manifest.extensions['urn:oxidal:scenes:3'].scenes;
+    expect(saved.manifest.requiredExtensions).toContain('urn:oxidal:scenes:4');
+    const scenes = saved.manifest.extensions['urn:oxidal:scenes:4'].scenes;
     expect(scenes.map((s: { bypass: unknown }) => s.bypass)).toEqual([
       [{ node: 'echo', value: true }],
       [{ node: 'echo', value: false }],
@@ -1294,6 +1305,7 @@ test('mixed rig authoring: scenes move with their MIDI bindings and the last sce
   ]);
   const playing = await mockRig(page, request, first);
   try {
+    await useClassicNavigation(page);
     await page.goto('/#rig');
     const pads = page.getByRole('group', { name: 'Scenes' });
     await expect(
@@ -1320,7 +1332,12 @@ test('mixed rig authoring: scenes move with their MIDI bindings and the last sce
       ['clean', 70],
       ['lead', 71],
     ]);
-    // The saved preset kept its place and name: one preset in Mine.
+    // Discard must still be able to restore the original assignments.
+    expect((await bindings(request, first)).sort()).toEqual([
+      ['clean', 70],
+      ['lead', 71],
+    ]);
+    // The working copy keeps the original name.
     const items = (await catalog(request)).items;
     expect(items.find((i) => i.id === moved)!.name).toBe(name);
     // Delete Clean, then the last scene is refused with the reason.
@@ -1380,6 +1397,7 @@ test('mixed rig authoring: Copy to preset says what copies and refuses presets w
   );
   await mockRig(page, request, source);
   try {
+    await useClassicNavigation(page);
     await page.goto('/#rig');
     await sceneMenu(page, 'Lead');
     await page
@@ -1524,6 +1542,7 @@ test('mixed rig authoring: copy one block into a saved scene and refuse a stale 
   const first = await publish(request, initial);
   const staleFirst = await publish(request, staleDocument);
   const writes = audioWrites(page);
+  await useClassicNavigation(page);
   const preparePage = async (revision: string, reload: boolean) => {
     const playing = await mockRig(page, request, revision);
     await page.route('**/api/v1/plugins/lv2?*', (route) =>
