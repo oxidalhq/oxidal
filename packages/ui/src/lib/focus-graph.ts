@@ -1,4 +1,4 @@
-import { type ChainGraph,ROW } from './chain-graph';
+import { type ChainGraph, ROW } from './chain-graph';
 
 type Point = { x: number; y: number };
 export type Offsets = Record<string, Point>;

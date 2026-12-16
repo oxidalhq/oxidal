@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type ChainGraph,nodeY } from './chain-graph';
+import { type ChainGraph, nodeY } from './chain-graph';
 import { focusGraph } from './focus-graph';
 
 const source: ChainGraph = {
