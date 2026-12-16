@@ -453,13 +453,22 @@ export function BlockBox({
             )
             .join(' · ')}
           renderSwitch={(id) => (
-            <Switch
-              id={id}
-              aria-label={`${label} on`}
-              checked={on}
-              disabled={busy || !(bypass || selectedView.branch)}
-              onCheckedChange={toggle}
-            />
+            // A disabled switch shows no tooltip, so its wrapper says why.
+            <span
+              title={
+                !(bypass || selectedView.branch)
+                  ? 'The device reports no on and off control for this block.'
+                  : undefined
+              }
+            >
+              <Switch
+                id={id}
+                aria-label={`${label} on`}
+                checked={on}
+                disabled={busy || !(bypass || selectedView.branch)}
+                onCheckedChange={toggle}
+              />
+            </span>
           )}
           onChange={change}
           changeDisabled={busy}
