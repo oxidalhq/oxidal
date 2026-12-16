@@ -337,6 +337,8 @@ export function SlotChooser({
                 <span className="sr-only">Find an effect</span>
                 <input
                   type="search"
+                  // Ready to type as soon as the player picks Effect.
+                  autoFocus
                   className="min-w-0 flex-1 bg-transparent text-sm outline-none"
                   placeholder="Find an effect"
                   style={{ outline: 'none' }}

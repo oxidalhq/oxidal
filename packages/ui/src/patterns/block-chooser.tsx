@@ -193,6 +193,8 @@ export function BlockChooser({
       <span className="sr-only">{placeholder}</span>
       <input
         type="search"
+        // Ready to type as soon as the player picks what to add.
+        autoFocus
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder={placeholder}
