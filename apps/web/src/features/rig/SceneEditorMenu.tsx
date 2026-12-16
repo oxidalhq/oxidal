@@ -107,6 +107,8 @@ export function SceneMenu({
           <FormField>
             <span>Scene name</span>
             <input
+              // Typing replaces the old name.
+              onFocus={(event) => event.currentTarget.select()}
               className="h-11 w-full rounded-md border border-input bg-card px-3"
               value={step.value}
               maxLength={128}

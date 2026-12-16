@@ -48,6 +48,8 @@ export function RenameDialog({
         <FormField>
           Name
           <input
+            // Typing replaces the old name.
+            onFocus={(event) => event.currentTarget.select()}
             value={title}
             maxLength={200}
             disabled={saving}

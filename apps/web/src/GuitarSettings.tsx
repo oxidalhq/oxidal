@@ -512,6 +512,8 @@ export function GuitarSettings() {
               <FormField>
                 Name
                 <input
+                  // Typing replaces the old name.
+                  onFocus={(event) => event.currentTarget.select()}
                   ref={nameField}
                   maxLength={40}
                   placeholder="For example: Ibanez Jiva or Jericho · neck"

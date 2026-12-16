@@ -557,6 +557,8 @@ export function MixedRig(props: {
                       <FormField>
                         Preset name
                         <input
+                          // Typing replaces the old name.
+                          onFocus={(event) => event.currentTarget.select()}
                           ref={copyName}
                           disabled={busy}
                           value={name}

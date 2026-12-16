@@ -118,6 +118,8 @@ function RenameDialog({
         <FormField>
           Name on this device
           <input
+            // Typing replaces the old name.
+            onFocus={(event) => event.currentTarget.select()}
             value={name}
             maxLength={120}
             disabled={busy}

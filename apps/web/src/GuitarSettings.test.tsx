@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -279,7 +280,14 @@ it('adds, switches and renames guitars', async () => {
   expect(screen.queryByRole('button', { name: 'Playing' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Manage Steinberger' }));
   fireEvent.click(screen.getByRole('button', { name: 'Rename guitar' }));
-  fireEvent.change(screen.getByLabelText('Name'), {
+  // The rename field starts with the old name selected, so typing replaces it.
+  const field = screen.getByLabelText<HTMLInputElement>('Name');
+  await waitFor(() => expect(field).toHaveFocus());
+  expect([field.selectionStart, field.selectionEnd]).toEqual([
+    0,
+    'Steinberger'.length,
+  ]);
+  fireEvent.change(field, {
     target: { value: 'Steinberger Spirit' },
   });
   fireEvent.click(
