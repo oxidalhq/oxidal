@@ -952,3 +952,38 @@ it('does not flash the source title while Focus resolves a saved copy', async ()
     }),
   ).toBeEnabled();
 });
+
+it('lists presets named with the search words before those that only describe them', async () => {
+  library();
+  vi.mocked(presetDetails).mockResolvedValue({
+    revision: 'details-one',
+    entries: [
+      {
+        entry: { kind: 'original', id: 'a' },
+        details: {
+          description: 'Brighter than Amp B',
+          categories: [],
+          copied_from: null,
+        },
+      },
+    ],
+  });
+  render(
+    <RigPresetSelector current={state} disabled={false} onSelect={vi.fn()} />,
+  );
+  const trigger = screen.getByRole('button', {
+    name: /^Playing preset: (?:\d+ )?Amp A(?: |$)/,
+  });
+  await waitFor(() => expect(trigger).toBeEnabled());
+  fireEvent.click(trigger);
+  fireEvent.change(
+    await screen.findByRole('searchbox', { name: 'Find a preset' }),
+    { target: { value: 'amp b' } },
+  );
+  await screen.findByRole('button', { name: 'Details: Amp A' });
+  expect(
+    screen
+      .getAllByRole('button', { name: /^Details: / })
+      .map((b) => b.getAttribute('aria-label')),
+  ).toEqual(['Details: Amp B', 'Details: Amp A']);
+});

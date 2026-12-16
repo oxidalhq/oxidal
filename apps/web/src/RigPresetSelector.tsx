@@ -564,8 +564,14 @@ export function RigPresetSelector({
             (!category || r.genres.some((genre) => genre === category)),
         )
       : [];
+  // A search lists presets named with the words before those that only
+  // mention them in their details, keeping the catalogue order otherwise.
   const shown = found
-    ? filteredItems
+    ? [...filteredItems].sort(
+        (a, b) =>
+          Number(!a.name.toLowerCase().includes(found)) -
+          Number(!b.name.toLowerCase().includes(found)),
+      )
     : shownSource === 'setlist'
       ? filteredItems.filter((item) => item.inSetList)
       : filteredItems.filter((item) => inSource(item, shownSource));
