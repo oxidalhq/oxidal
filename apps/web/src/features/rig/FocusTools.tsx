@@ -273,6 +273,14 @@ export function FocusTools({ rig }: { rig: ToolRig }) {
           onOpenChange={change}
           className={panel && panel !== 'tempo' ? 'md:w-[min(50rem,88vw)]' : ''}
           aria-describedby={undefined}
+          onOpenAutoFocus={(event) => {
+            // With a mouse, start in search so typing finds a tool at once.
+            // A touch screen keeps the list visible instead of a keyboard.
+            if (panel || !window.matchMedia?.('(pointer: fine)').matches)
+              return;
+            event.preventDefault();
+            list.current?.focus();
+          }}
         >
           <SheetHeader
             title={title ?? 'Tools'}
