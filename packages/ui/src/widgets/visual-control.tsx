@@ -153,6 +153,45 @@ export function VisualControl({
     start: Record<string, number>;
   } | null>(null);
   const active = drag?.id;
+  // Close control values would put their names on top of each other. Keep
+  // the first label of any overlapping pair, and always the one being
+  // adjusted; the others show when their point is hovered or focused.
+  const spaceLabels = React.useEffectEvent(() => {
+    const plot = box.current;
+    if (!plot) return;
+    const labels = [
+      ...plot.querySelectorAll<HTMLElement>('[data-graph-label]'),
+    ];
+    for (const label of labels) delete label.dataset.crowded;
+    const placed: DOMRect[] = [];
+    const ordered = [
+      ...labels.filter((label) => label.dataset.graphLabel === active),
+      ...labels.filter((label) => label.dataset.graphLabel !== active),
+    ];
+    for (const label of ordered) {
+      const r = label.getBoundingClientRect();
+      if (!r.width) continue;
+      const clash = placed.some(
+        (p) =>
+          r.left < p.right + 2 &&
+          r.right > p.left - 2 &&
+          r.top < p.bottom &&
+          r.bottom > p.top,
+      );
+      if (clash) label.dataset.crowded = 'true';
+      else placed.push(r);
+    }
+  });
+  React.useLayoutEffect(() => {
+    spaceLabels();
+  });
+  React.useEffect(() => {
+    const plot = box.current;
+    if (!plot || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => spaceLabels());
+    observer.observe(plot);
+    return () => observer.disconnect();
+  }, []);
   const draftRef = React.useRef<[string, number][]>([]);
   const [draft, setDraft] = React.useState<Record<string, number>>({});
   const byId = Object.fromEntries(
@@ -403,7 +442,7 @@ export function VisualControl({
                 event.preventDefault();
               }}
               className={cn(
-                'absolute grid size-8 -translate-x-1/2 translate-y-1/2 place-items-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-ring',
+                'group absolute grid size-8 -translate-x-1/2 translate-y-1/2 place-items-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-ring',
                 disabled
                   ? 'cursor-default'
                   : handle.x && handle.y
@@ -427,6 +466,7 @@ export function VisualControl({
               />
               <span
                 aria-hidden="true"
+                data-graph-label={handle.id}
                 data-label-side={
                   x < 0.25 ? 'start' : x > 0.75 ? 'end' : undefined
                 }
@@ -437,6 +477,8 @@ export function VisualControl({
                   // Keep the label inside the plot: beside an edge it reads
                   // inward, and a low point carries it above.
                   'rounded pointer-events-none absolute top-full bg-background/90 px-1 text-2xs whitespace-nowrap',
+                  // A label that would run into a neighbour waits for its point.
+                  'data-crowded:opacity-0 data-crowded:group-hover:opacity-100 data-crowded:group-focus-visible:opacity-100',
                   x < 0.25
                     ? 'left-1/2 -ml-2'
                     : x > 0.75

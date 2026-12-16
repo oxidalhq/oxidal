@@ -430,6 +430,52 @@ it('keeps graph point labels inside the plot near its edges', () => {
   expect(byText('Mix')).not.toHaveAttribute('data-label-above');
 });
 
+it('hides a graph label that would run into a neighbour until its point is reached', () => {
+  const names = [
+    'Delay',
+    'Mod Frequency 1',
+    'Mod Amplitude 1',
+    'Mod Frequency 2',
+  ];
+  const controls = names.map((label, index) => ({
+    id: String(index),
+    label,
+    value: 0.1,
+    min: 0,
+    max: 1,
+    step: 0.001,
+  }));
+  // Labels 1 and 2 overlap; label 3 overlaps 2 but not 1, which stays.
+  const at: Record<string, [number, number]> = {
+    '0': [0, 40],
+    '1': [50, 140],
+    '2': [120, 200],
+    '3': [190, 270],
+  };
+  const rect = vi
+    .spyOn(Element.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: Element) {
+      const id = (this as HTMLElement).dataset?.graphLabel;
+      const [left, right] = id ? at[id]! : [0, 0];
+      return DOMRect.fromRect({
+        x: left,
+        y: 10,
+        width: right - left,
+        height: 12,
+      });
+    });
+  const { container } = render(
+    <VisualControl kind="amp" controls={controls} onControl={() => {}} />,
+  );
+  const crowded = names.map((name) =>
+    [...container.querySelectorAll<HTMLElement>('[data-graph-label]')]
+      .find((label) => label.textContent === name)!
+      .hasAttribute('data-crowded'),
+  );
+  expect(crowded).toEqual([false, false, true, false]);
+  rect.mockRestore();
+});
+
 it('rounds a graph value to the digits a reader can use', () => {
   render(
     <VisualControl
