@@ -223,7 +223,7 @@ export function AudioChange({
     <section
       aria-label="Adjust current session"
       data-slot="setting-group"
-      className="grid gap-3 border-b border-border pb-4"
+      className="@container grid gap-3 border-b border-border pb-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h3 className="m-0 flex min-h-control items-center small-caps text-sm font-medium text-muted-foreground">
@@ -238,7 +238,9 @@ export function AudioChange({
         </span>
         {caption && <Caption className="basis-full text-xs">{caption}</Caption>}
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      {/* Three columns only when the section itself has room: a settings
+          sheet on a wide screen is still narrow. */}
+      <div className="grid gap-3 @min-[52rem]:grid-cols-3">
         <div className="grid gap-1">
           <span className="small-caps text-xs text-muted-foreground">
             Sample rate
