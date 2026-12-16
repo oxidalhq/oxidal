@@ -1,5 +1,6 @@
 import { DotsThree } from '@phosphor-icons/react';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Button } from '@oxidal/design-system/components/button';
 import { Card } from '@oxidal/design-system/components/card';
@@ -69,6 +70,8 @@ import { EditQueue } from './editQueue';
 import { SaveSoundVersion } from './features/library/SaveSoundVersion';
 import { blockNamSize } from './features/rig/blockNamSize';
 import { NativeChainWorkspace } from './features/rig/NativeChainWorkspace';
+import { usePresetSlot } from './features/rig/PresetSlot';
+import { RigPresetPanel } from './features/rig/RigPresetPanel';
 import { StageControls } from './features/stage/StageControls';
 import { GearIcon } from './GearIcon';
 import type { VersionTarget } from './generated/contract';
@@ -180,6 +183,8 @@ export function LiveRig({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [eqEditing, setEqEditing] = useState(false);
+  // The dock's Set list tool, while it is open, as on a mixed preset.
+  const presetSlot = usePresetSlot();
   const [copyName, setCopyName] = useState('');
   const [saveOpening, setSaveOpening] = useState<AudioState | null>(null);
   const [adjusting, setAdjusting] = useState(false);
@@ -1788,6 +1793,17 @@ export function LiveRig({
           </Button>
         </div>
       </RigHeading>
+      {focus &&
+        presetSlot &&
+        createPortal(
+          <RigPresetPanel
+            playingKey={tone3000Key(state)}
+            refresh={state.saved_copy}
+            disabled={disabled || !!draft || !!picker || !!state.copy_on_edit}
+            onSelect={(choice) => void recall(choice)}
+          />,
+          presetSlot,
+        )}
       {state.copy_on_edit && (
         <div
           className="rounded-md border border-border bg-card p-3"
