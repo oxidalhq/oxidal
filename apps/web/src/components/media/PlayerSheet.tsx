@@ -283,7 +283,9 @@ export function FullPlayerBody({ docked }: { docked?: boolean }) {
 function FullPlayer({ onClose }: { onClose: () => void }) {
   return (
     <AdjustmentDialog title="Backing player" onCancel={onClose} sideSheet>
-      <FullPlayerBody />
+      <div data-slot="dock-player" className="grid min-w-0 content-start gap-4">
+        <FullPlayerBody />
+      </div>
     </AdjustmentDialog>
   );
 }
