@@ -17,3 +17,7 @@ export const Switching: StoryObj<typeof FocusLoading> = {
 export const LoadingGraph: StoryObj<typeof FocusLoading> = {
   args: { label: 'Loading signal path…', detail: 'Audio running' },
 };
+
+export const Startup: StoryObj<typeof FocusLoading> = {
+  args: { label: 'Loading the rig…', startup: true },
+};

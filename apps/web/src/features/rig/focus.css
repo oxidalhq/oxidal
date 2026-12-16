@@ -11,14 +11,6 @@
 .focus-stage {
   position: absolute;
   inset: -4rem 0 calc(-1 * var(--spacing-page));
-  background:
-    radial-gradient(
-        circle,
-        color-mix(in srgb, var(--foreground) 16%, transparent) 0.85px,
-        transparent 1px
-      )
-      center/20px 20px,
-    var(--background);
 }
 /* Recovery actions above the rig must stay clickable. */
 .rig-editor

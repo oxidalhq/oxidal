@@ -575,6 +575,8 @@ function InstrumentApp() {
     setSettingsSection('audio');
   });
   const checkingRig = mixedPresent === null || resource.running;
+  const loadingFocusRig =
+    focus && !audioRunning && mixedPresent === null && !developmentSimulator;
   const presetId = resource.preset?.id;
   const presetKind = resource.preset?.kind;
   const [headerPreset, setHeaderPreset] = useState<{
@@ -605,7 +607,7 @@ function InstrumentApp() {
       ? (playingName ??
         graphName ??
         mixedName ??
-        (checkingRig ? 'Loading the rig…' : null))
+        (checkingRig && !focus ? 'Loading the rig…' : null))
       : resource.running
         ? headerPreset && headerPreset.id === presetId
           ? headerPreset.name
@@ -824,10 +826,18 @@ function InstrumentApp() {
           <div
             className={
               'workspace-content px-page' +
-              (view === 'rig' && !audioRunning ? ' pt-4' : '')
+              (view === 'rig' && !audioRunning && !loadingFocusRig
+                ? ' pt-4'
+                : '')
             }
           >
+            {loadingFocusRig && (
+              <FocusLoading startup label="Loading the rig…" />
+            )}
             <div
+              hidden={
+                focus && checkingRig && !audioRunning && !developmentSimulator
+              }
               aria-hidden={
                 (view === 'rig' &&
                   (playingName !== null || mixedName !== null)) ||
@@ -962,7 +972,7 @@ function InstrumentApp() {
                 </Button>
               </div>
             )}
-            {!state && focus ? (
+            {!state && loadingFocusRig ? null : !state && focus ? (
               <FocusLoading label="Connecting to Oxidal…" />
             ) : !state ? (
               <LoadingScreen
@@ -1004,7 +1014,7 @@ function InstrumentApp() {
                 />
                 <Suspense
                   fallback={
-                    focus ? (
+                    loadingFocusRig ? null : focus ? (
                       <FocusLoading label="Loading the rig…" />
                     ) : (
                       <LoadingScreen

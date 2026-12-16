@@ -1727,9 +1727,25 @@ test('mixed rig authoring: Focus uses the playing rig and keeps layout gestures 
   try {
     try {
       await page.goto('/#rig');
-      await expect(page.getByTestId('active-preset')).toHaveText(
-        'Loading the rig…',
-      );
+      await expect(page.getByTestId('active-preset')).toBeHidden();
+      const startup = page.locator('[data-focus-startup] [role="status"]');
+      await expect(startup).toHaveText('Loading the rig…');
+      await expect(
+        page
+          .getByText('Loading the rig…', { exact: true })
+          .filter({ visible: true }),
+      ).toHaveCount(1);
+      await expect
+        .poll(() =>
+          startup.evaluate((node) => {
+            const box = node.getBoundingClientRect();
+            return Math.max(
+              Math.abs(box.x + box.width / 2 - innerWidth / 2),
+              Math.abs(box.y + box.height / 2 - innerHeight / 2),
+            );
+          }),
+        )
+        .toBeLessThan(1);
       await expect(
         page.getByRole('heading', { name: 'Audio stopped' }),
       ).toHaveCount(0);
@@ -1741,6 +1757,7 @@ test('mixed rig authoring: Focus uses the playing rig and keeps layout gestures 
     }
     await expect(page.getByTestId('active-preset')).toHaveText(name);
     await expect(focus).toBeVisible();
+    await expect(page.locator('[data-focus-startup]')).toHaveCount(0);
     await button('Rig options').click();
     await button('Use Classic layout').click();
     await expect(focus).toHaveCount(0);

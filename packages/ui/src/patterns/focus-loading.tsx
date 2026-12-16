@@ -1,15 +1,20 @@
 import { ArrowsClockwise } from '@phosphor-icons/react';
 
+import './focus-loading.css';
+
 export function FocusLoading({
   label,
   detail,
+  startup,
 }: {
   label: string;
   detail?: string;
+  startup?: boolean;
 }) {
   return (
     <div
       data-rig-switching=""
+      data-focus-startup={startup || undefined}
       className="pointer-events-none fixed inset-0 z-20 grid place-items-center p-4"
     >
       <div

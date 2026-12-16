@@ -1,0 +1,23 @@
+.focus-stage,
+[data-focus-startup] {
+  background:
+    radial-gradient(
+        circle,
+        color-mix(in srgb, var(--foreground) 16%, transparent) 0.85px,
+        transparent 1px
+      )
+      center/20px 20px,
+    var(--background);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-focus-startup] > [role='status'] {
+    animation: focus-loader-in 140ms ease-out 160ms backwards;
+  }
+}
+
+@keyframes focus-loader-in {
+  from {
+    opacity: 0;
+  }
+}
