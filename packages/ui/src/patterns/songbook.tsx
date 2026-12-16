@@ -7,7 +7,7 @@ import {
   Plus,
   Trash,
 } from '@phosphor-icons/react';
-import { type ReactNode, useMemo, useRef } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '../components/ui/button';
 import { Segment, SegmentedControl } from '../components/ui/segmented';
@@ -19,6 +19,7 @@ import {
   SheetHeader,
 } from '../components/ui/sheet';
 import { Eyebrow } from '../components/ui/text';
+import { cn } from '../lib/cn';
 import { parseSong, type Song, type SongFormat } from '../lib/song';
 import { useMedia } from '../lib/use-media';
 import { SheetViewer, type SubscribeSheetMidi } from '../widgets/sheet-viewer';
@@ -73,11 +74,31 @@ export function Songbook({
   notice?: ReactNode;
   more?: ReactNode;
 }) {
-  const wide = useMedia('(min-width: 64rem)');
   const viewer = useRef<HTMLDivElement>(null);
+  // List and reader side by side only when the songbook itself has room: the
+  // Library sheet on a wide screen is still narrow.
+  const root = useRef<HTMLDivElement>(null);
+  const screenWide = useMedia('(min-width: 64rem)');
+  const [width, setWidth] = useState<number | null>(null);
+  useEffect(() => {
+    const el = root.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) =>
+      setWidth(entry!.contentRect.width),
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const wide = width === null ? screenWide : width >= 768;
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-      {notice && <div className="lg:col-span-2">{notice}</div>}
+    <div
+      ref={root}
+      className={cn(
+        'grid gap-4',
+        wide && 'grid-cols-[minmax(0,22rem)_minmax(0,1fr)]',
+      )}
+    >
+      {notice && <div className={cn(wide && 'col-span-2')}>{notice}</div>}
       <div className="grid min-w-0 content-start gap-3">
         <LibraryList
           items={items}
@@ -114,7 +135,12 @@ export function Songbook({
       </div>
       <div
         ref={viewer}
-        className="grid min-h-[32rem] min-w-0 scroll-mt-4 grid-rows-[auto_minmax(0,1fr)] gap-2 lg:h-[calc(100dvh-14rem)]"
+        className={cn(
+          'grid min-w-0 scroll-mt-4 grid-rows-[auto_minmax(0,1fr)] gap-2',
+          // Room for a sheet only once one is open.
+          song && 'min-h-[32rem]',
+          wide && 'h-[calc(100dvh-14rem)]',
+        )}
       >
         {song ? (
           <>
