@@ -88,7 +88,9 @@ export function shortValue(c: PluginControl) {
     return (
       c.choices?.find((x) => x.value === c.value)?.label ?? String(c.value)
     );
-  const digits = c.integer ? 0 : Math.abs(c.value) >= 100 ? 0 : 1;
+  // Below 1 a second digit keeps the card in step with the graph: 0.05 Hz.
+  const size = Math.abs(c.value);
+  const digits = c.integer || size >= 100 ? 0 : size > 0 && size < 1 ? 2 : 1;
   return `${c.value.toFixed(digits)}${c.unit ? ` ${c.unit}` : ''}`;
 }
 

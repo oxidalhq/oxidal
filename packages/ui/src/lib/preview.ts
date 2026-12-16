@@ -10,7 +10,9 @@ export function shortValue(
     return `${Number.isInteger(k) ? k : k.toFixed(1)} kHz`;
   }
   const whole = Number.isInteger(value) && unit;
-  const digits = whole || (control.step && control.step >= 1) ? 0 : 1;
+  const small = Math.abs(value) > 0 && Math.abs(value) < 1;
+  const digits =
+    whole || (control.step && control.step >= 1) ? 0 : small ? 2 : 1;
   return `${value.toFixed(digits)}${unit ? ` ${unit}` : ''}`;
 }
 

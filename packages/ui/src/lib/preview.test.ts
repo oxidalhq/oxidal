@@ -10,3 +10,9 @@ it('writes values as short as they can be read', () => {
   expect(shortValue({ value: 5 })).toBe('5.0');
   expect(shortValue({ value: 6.5, unit: 'dB' })).toBe('6.5 dB');
 });
+
+it('keeps a second digit below 1 so a card agrees with its graph', () => {
+  expect(shortValue({ value: 0.05, step: 0.01, unit: 'Hz' })).toBe('0.05 Hz');
+  expect(shortValue({ value: 0.8, step: 0.01, unit: 'Hz' })).toBe('0.80 Hz');
+  expect(shortValue({ value: 0, step: 0.1, unit: '%' })).toBe('0 %');
+});
