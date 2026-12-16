@@ -92,7 +92,10 @@ export function cardLine(
 ): string {
   switch (state.kind) {
     case 'ready':
-      return `Scenes: ${sceneLine(item.sceneNames)}`;
+      // A sound without scenes says nothing here rather than "Scenes:".
+      return item.sceneNames.length
+        ? `Scenes: ${sceneLine(item.sceneNames)}`
+        : '';
     case 'build':
       return 'Everything is installed.';
     case 'tone':
