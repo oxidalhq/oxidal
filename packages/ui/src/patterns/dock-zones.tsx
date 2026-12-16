@@ -624,7 +624,10 @@ function FloatingWindow({
             });
         }}
         onLostPointerCapture={() => (grab.current = null)}
-        className="flex min-h-control cursor-grab touch-none items-center gap-1.5 border-b border-border pr-1.5 pl-3 select-none active:cursor-grabbing [&_svg]:size-4"
+        className={cn(
+          'flex min-h-control touch-none items-center gap-1.5 border-b border-border pr-1.5 pl-3 select-none active:cursor-grabbing [&_svg]:size-4',
+          act.focus ? 'cursor-move' : 'cursor-grab',
+        )}
       >
         <span aria-hidden="true" className="text-muted-foreground">
           {tool.icon}
@@ -797,6 +800,17 @@ export function DockZones({
   const tall = useMedia('(min-height: 45rem)');
   const shown = fitLayout(layout, bothSides);
   const root = useRef<HTMLDivElement>(null);
+  // Restoring the bottom strip removes the clicked button. Give focus
+  // to its panel so the side tools cannot intercept the next click.
+  const bottomFolded = shown.zones.bottom.collapsed;
+  const wasFolded = useRef(bottomFolded);
+  useLayoutEffect(() => {
+    if (focus && wasFolded.current && !bottomFolded)
+      root.current
+        ?.querySelector<HTMLElement>('[data-zone="bottom"]')
+        ?.focus({ preventScroll: true });
+    wasFolded.current = bottomFolded;
+  }, [bottomFolded, focus]);
   const [dragging, setDragging] = useState<string | null>(null);
   /** Folded strips the screen placed itself (in the Rig's lanes). */
   const [placed, setPlaced] = useState({ left: false, right: false });

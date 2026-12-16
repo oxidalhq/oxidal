@@ -246,3 +246,34 @@ for (const surface of ['Map', 'Tree']) {
     },
   );
 }
+
+it('distinguishes free placement from stretching and signal order', () => {
+  const { rerender } = render(
+    <ChainCanvas
+      graph={graph}
+      selected={null}
+      onSelect={vi.fn()}
+      freePan
+      onPosition={vi.fn()}
+      onMove={vi.fn()}
+      onEndpoint={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole('button', { name: 'Gate' })).toHaveClass(
+    'cursor-move',
+  );
+  expect(screen.getAllByTitle(/Drag to stretch the chain/)).toHaveLength(2);
+  for (const end of screen.getAllByTitle(/Drag to stretch the chain/))
+    expect(end).toHaveClass('cursor-ew-resize');
+  rerender(
+    <ChainCanvas
+      graph={graph}
+      selected={null}
+      onSelect={vi.fn()}
+      onMove={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole('button', { name: 'Gate' })).toHaveClass(
+    'cursor-grab',
+  );
+});

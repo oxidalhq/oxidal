@@ -270,3 +270,24 @@ describe('DockSheet', () => {
     expect(screen.getByText('Mixer')).toBeVisible();
   });
 });
+
+it('raises the restored Focus bottom panel above overlapping side tools', async () => {
+  const user = userEvent.setup();
+  render(
+    <Dock
+      focus
+      initial={layoutOf({
+        left: ['sheet'],
+        right: ['notes'],
+        bottom: ['player'],
+      })}
+    />,
+  );
+  await user.click(
+    screen.getByRole('button', { name: 'Minimise the bottom dock' }),
+  );
+  await user.click(
+    screen.getByRole('button', { name: 'Open the bottom dock' }),
+  );
+  expect(screen.getByRole('region', { name: 'Bottom dock' })).toHaveFocus();
+});

@@ -738,7 +738,7 @@ export function ChainCanvas({
       ? { x: (cx - rect.left - v.x) / v.s, y: (cy - rect.top - v.y) / v.s }
       : { x: 0, y: 0 };
   };
-  /** A block that can be dragged now: it shows the grab cursor and grip. */
+  // Endpoints stretch the chain. Junctions and card faces move in two dimensions.
   const endpoint = (n: GraphNode) =>
     !!onEndpoint && n.kind === 'cap' && (n.id === 'in' || n.id === 'out');
   const canPositionJunction = (n: GraphNode) =>
@@ -1536,10 +1536,12 @@ export function ChainCanvas({
                   'group/block relative size-full outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   endpoint(n) &&
                     'cursor-ew-resize touch-none text-[13px]! after:absolute after:-inset-1 hover:border-brand hover:text-brand',
-                  canPositionJunction(n) &&
-                    'cursor-grab touch-none active:cursor-grabbing',
-                  (canMove(n) || (onPosition && !disabled && !round)) &&
-                    'cursor-grab active:cursor-grabbing',
+                  canPositionJunction(n) && 'cursor-move touch-none',
+                  onPosition && !disabled && !round
+                    ? moving?.id === n.id && moving.reorder
+                      ? 'cursor-grabbing'
+                      : 'cursor-move'
+                    : canMove(n) && 'cursor-grab active:cursor-grabbing',
                   slot
                     ? 'grid place-items-center rounded-full border-2 border-dashed border-input bg-background text-muted-foreground hover:border-foreground hover:text-foreground'
                     : cap
