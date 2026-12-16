@@ -69,6 +69,9 @@ export function CreatedPreset({
         );
       }
       await playScenes(revision);
+      // A docked Library stays mounted when the rig opens.
+      setReview(null);
+      onDismiss();
       onOpenRig();
     } catch (cause) {
       setError(friendlyError(cause, 'play the new preset'));

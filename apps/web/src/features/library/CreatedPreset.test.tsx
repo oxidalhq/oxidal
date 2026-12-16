@@ -74,7 +74,7 @@ it('keeps creation and dismissal silent even with existing dirty owners', () => 
   expect(playbackState).not.toHaveBeenCalled();
 });
 it('requires a separate playback review and explicit replacement confirmation', async () => {
-  const { open } = show();
+  const { open, dismiss } = show();
   fireEvent.click(screen.getByRole('button', { name: 'Play to edit…' }));
   await screen.findByRole('dialog');
   expect(screen.getByText(/Unsaved edits/)).toBeVisible();
@@ -88,6 +88,8 @@ it('requires a separate playback review and explicit replacement confirmation', 
   );
   await waitFor(() => expect(open).toHaveBeenCalledOnce());
   expect(playScenes).toHaveBeenCalledExactlyOnceWith('new');
+  expect(dismiss).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 it.each(['native', 'mixed', 'effects'])(
   'rejects a stale %s playback review without discarding new work',

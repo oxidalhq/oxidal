@@ -651,7 +651,10 @@ export function Library({
                 key={created.revision}
                 {...created}
                 connected={connected}
-                onOpenRig={onOpenRig}
+                onOpenRig={() => {
+                  setRefresh((v) => v + 1);
+                  onOpenRig();
+                }}
                 onDismiss={() => setCreated(null)}
                 onEdit={() => {
                   setEditing({ revision: created.revision });
