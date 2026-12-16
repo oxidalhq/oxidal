@@ -112,6 +112,13 @@ export function MixedRig(props: {
     chainBlocks,
     state,
   } = vm;
+  const canSaveCopy =
+    !disabled &&
+    !!matching &&
+    !edit &&
+    !state.save?.running &&
+    !!name.trim() &&
+    !saveStale;
   const stage = performing && (running || performSwitching) && (
     <>
       <PerformView
@@ -533,17 +540,21 @@ export function MixedRig(props: {
                           value={name}
                           maxLength={copyOnEdit ? 120 : 128}
                           onChange={(e) => setName(e.target.value)}
+                          // Enter saves, as the button beside it would.
+                          onKeyDown={(e) => {
+                            if (
+                              e.key === 'Enter' &&
+                              !e.nativeEvent.isComposing &&
+                              canSaveCopy
+                            ) {
+                              e.preventDefault();
+                              void saveCopy();
+                            }
+                          }}
                         />
                       </FormField>
                       <Button
-                        disabled={
-                          disabled ||
-                          !matching ||
-                          !!edit ||
-                          !!state.save?.running ||
-                          !name.trim() ||
-                          saveStale
-                        }
+                        disabled={!canSaveCopy}
                         onClick={() => void saveCopy()}
                       >
                         {busy ? 'Saving…' : copyOnEdit ? 'Save a copy' : 'Save'}
