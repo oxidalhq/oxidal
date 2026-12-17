@@ -1487,7 +1487,9 @@ function InstrumentApp() {
                         )}
                       </>
                     )}
-                    {settingsSection === 'about' && <About />}
+                    {settingsSection === 'about' && (
+                      <About audio={resource.label} />
+                    )}
                     {settingsSection === 'midi' && !developmentSimulator && (
                       <MidiSettings connected={connected} />
                     )}

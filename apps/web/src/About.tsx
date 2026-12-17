@@ -69,7 +69,11 @@ const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
  * built, its licence and its author. Unknown device values say so.
  * @see docs/interface.md
  */
-export function About() {
+/**
+ * @param audio The live audio state the header shows, such as "Audio running".
+ *   The device's capability flag only describes the development appliance.
+ */
+export function About({ audio }: { audio?: string } = {}) {
   const [health, setHealth] = useState<Health | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -90,11 +94,12 @@ export function About() {
     ['Version', health?.version ?? unknown],
     [
       'Audio',
-      health
-        ? health.audio_available
-          ? 'Available'
-          : 'Not available'
-        : unknown,
+      audio ??
+        (health
+          ? health.audio_available
+            ? 'Available'
+            : 'Not available'
+          : unknown),
     ],
     ['MIDI', health?.midi_transport ?? unknown],
     [

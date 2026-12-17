@@ -72,3 +72,17 @@ it('keeps failed device readings visibly unavailable while retaining credits', a
   expect(screen.getByRole('link', { name: 'Powered by NAM' })).toBeVisible();
   expect(screen.queryByText('Installed')).not.toBeInTheDocument();
 });
+
+it('shows the live audio state instead of the appliance flag', async () => {
+  vi.mocked(capabilities).mockResolvedValue({
+    protocol: 1,
+    version: 'device-test-version',
+    audio_available: false,
+    native_editor: true,
+    midi_transport: 'USB only',
+  });
+  render(<About audio="Audio running" />);
+  expect(await screen.findByText('device-test-version')).toBeVisible();
+  expect(screen.getByText('Audio running')).toBeVisible();
+  expect(screen.queryByText('Not available')).not.toBeInTheDocument();
+});
