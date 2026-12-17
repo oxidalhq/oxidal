@@ -299,7 +299,9 @@ export function SoundRecipeRow({
           'before:rounded-r border-foreground shadow-raised before:absolute before:inset-y-3 before:left-0 before:w-1 before:bg-brand',
       )}
     >
-      <VoiceTile sound={s} />
+      <span data-library-detail>
+        <VoiceTile sound={s} />
+      </span>
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <button
@@ -320,10 +322,16 @@ export function SoundRecipeRow({
             {s.genres.join(' · ')}
           </span>
         </span>
-        <span className="line-clamp-2 text-sm text-muted-foreground md:line-clamp-1">
+        <span
+          data-library-detail
+          className="line-clamp-2 text-sm text-muted-foreground md:line-clamp-1"
+        >
           {s.description}
         </span>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5">
+        <span
+          data-library-detail
+          className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5"
+        >
           <MiniChain sound={s} />
           <span className="small-caps text-2xs text-muted-foreground">
             {summary}

@@ -104,6 +104,7 @@ export function Workspace({
       >
         <h2
           id={titleId}
+          data-library-detail
           className={
             showTitle
               ? 'm-0 font-display text-2xl font-semibold tracking-tight'
@@ -113,7 +114,9 @@ export function Workspace({
           {title ?? section?.label}
         </h2>
         {section?.description && (
-          <Description>{section.description}</Description>
+          <div data-library-detail>
+            <Description>{section.description}</Description>
+          </div>
         )}
         {children}
       </section>

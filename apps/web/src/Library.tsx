@@ -62,6 +62,7 @@ import {
   presetGearOptions,
   usePresetArtwork,
 } from './features/library/usePresetArtwork';
+import { confirmLeavingEdits } from './features/rig/unsavedGuard';
 import { GraphAuthor } from './GraphAuthor';
 import { friendlyError } from './lib/friendlyError';
 import { setReturnTarget } from './lib/sessionState';
@@ -144,6 +145,13 @@ export function Library({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Over the rig the Library opens compact: one line per preset. The choice
+  // is remembered; the full page keeps every detail.
+  const [density, setDensity] = useRemembered<'compact' | 'full'>(
+    'oxidal.library.density',
+    'compact',
+  );
+  const compact = docked && density === 'compact';
   const [refresh, setRefresh] = useState(0);
   // Search survives a reload (this tab), so Mine opens as you left it.
   const [query, setQuery] = useSessionState('library-mine-query', '');
@@ -261,6 +269,11 @@ export function Library({
   async function play(id: string, isOwned = false, openMidi = false) {
     if (loading.current) return;
     const original = !isOwned && presets.find((p) => p.sha256 === id);
+    const name =
+      (original && original.name) ||
+      owned.find((p) => p.id === id)?.name ||
+      'this preset';
+    if (!(await confirmLeavingEdits(name))) return;
     if (original && needsModelFiles(original)) {
       setError(original.name + ' — ' + missingModelAdvice);
       return;
@@ -599,7 +612,23 @@ export function Library({
     );
   }
   return (
-    <section className="min-w-0" aria-label="Library">
+    <section
+      className="min-w-0"
+      aria-label="Library"
+      data-library-density={compact ? 'compact' : undefined}
+    >
+      {docked && (
+        <div className="mb-2 flex justify-end">
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-pressed={!compact}
+            onClick={() => setDensity(compact ? 'full' : 'compact')}
+          >
+            Show details
+          </Button>
+        </div>
+      )}
       <Workspace
         label="Library"
         className="px-0"

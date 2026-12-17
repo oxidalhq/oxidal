@@ -591,3 +591,23 @@
   --wire: color-mix(in srgb, var(--enclosure-foreground) 45%, var(--enclosure));
   color: var(--enclosure-foreground);
 }
+
+/*
+ * A compact Library, as it opens over the rig: one line per preset or sound,
+ * without page headings, descriptions, chain icons or counts.
+ */
+[data-library-density='compact'] [data-library-detail] {
+  display: none !important;
+}
+[data-library-density='compact']
+  :is([data-slot='sound-row'], [data-slot='library-row']) {
+  padding-block: 0.375rem;
+}
+[data-library-density='compact']
+  :is([data-slot='sound-row'], [data-slot='library-row'])
+  .font-display {
+  font-size: var(--text-base);
+}
+[data-library-density='compact'] [data-slot='sound-row'] {
+  grid-template-columns: minmax(0, 1fr) auto;
+}

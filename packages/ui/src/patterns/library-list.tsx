@@ -235,7 +235,10 @@ export function LibraryRow({
         )}
         {/* A boolean: an empty badge list must not print "0". */}
         {!!(item.chain || item.origin || item.badge || item.badges?.length) && (
-          <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5">
+          <span
+            data-library-detail
+            className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5"
+          >
             {item.chain && <MiniChain chain={item.chain} />}
             {item.origin && <SourceLine source={item.origin} plain />}
             {[item.badge, ...(item.badges ?? [])]

@@ -279,7 +279,10 @@ export function OxidalSounds({
         onQuick={(id, on) => set({ [id]: on } as Partial<Filters>)}
         onClear={() => setFilters({ ...noFilters, groupBy: filters.groupBy })}
       />
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div
+        data-library-detail
+        className="flex flex-wrap items-center justify-between gap-2"
+      >
         <p role="status">
           {offline
             ? shown.length === unit.items.length
