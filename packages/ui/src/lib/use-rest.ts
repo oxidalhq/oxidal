@@ -71,6 +71,7 @@ export function useRest<T extends HTMLElement>(enabled: boolean, after = 8000) {
     'data-resting': (enabled && resting) || undefined,
     onFocusCapture: () => wake(),
     onKeyDownCapture: () => wake(),
+    onPointerEnter: () => wake(),
     onPointerDownCapture: (e: PointerEvent) => {
       // A tap you cannot see clearly must not press anything.
       swallow.current = resting && e.pointerType !== 'mouse';

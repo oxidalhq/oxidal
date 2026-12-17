@@ -47,6 +47,7 @@ import { fitClearOf } from '../lib/fit-docks';
 import { useRemembered } from '../lib/use-remembered';
 import { wheelZoom } from '../lib/wheel-zoom';
 import { BlockGlyph } from './block-glyph';
+import { CanvasNote, type CanvasNoteData } from './canvas-note';
 import { DragGrip } from './chain';
 
 /**
@@ -227,6 +228,9 @@ export function ChainCanvas({
   onPosition,
   onEndpoint,
   onJunction,
+  notes,
+  onNotes,
+  noteRestAfter,
   className,
 }: {
   graph: ChainGraph;
@@ -309,6 +313,12 @@ export function ChainCanvas({
     offset: { x: number; y: number },
     phase: 'move' | 'end' | 'cancel',
   ) => void;
+  /** Notes on the canvas: saved with the preset, silent. */
+  notes?: CanvasNoteData[];
+  /** Edit, move, pin and remove notes; without it they are read-only. */
+  onNotes?: (notes: CanvasNoteData[]) => void;
+  /** Milliseconds before a note left alone rests. */
+  noteRestAfter?: number;
   className?: string;
 }) {
   const { nodes, edges } = graph;
@@ -1150,6 +1160,70 @@ export function ChainCanvas({
         }
       }}
     >
+      {notes && notes.length > 0 && (
+        <div
+          aria-label="Canvas notes"
+          role="group"
+          className={cn(
+            'pointer-events-none absolute top-0 left-0 z-[15] origin-top-left',
+            smooth &&
+              'transition-transform duration-300 ease-out motion-reduce:transition-none',
+          )}
+          style={{
+            transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`,
+          }}
+        >
+          {notes.map((note) => {
+            const at = note.block
+              ? nodes.find((n) => n.id === note.block)
+              : undefined;
+            const x = (at ? nodeX(at, lay) : 0) + note.x;
+            const y = (at ? nodeY(at) : 0) + note.y;
+            const replace = (next: CanvasNoteData) =>
+              onNotes?.(notes.map((n) => (n.id === next.id ? next : n)));
+            // The block whose card is nearest the note, to pin it to.
+            const nearest = nodes
+              .filter((n) => n.kind === 'block')
+              .map((n) => ({
+                n,
+                d: Math.hypot(nodeX(n, lay) - x, nodeY(n) - y),
+              }))
+              .sort((a, b) => a.d - b.d)[0]?.n;
+            return (
+              <div
+                key={note.id}
+                className="pointer-events-auto absolute"
+                style={{ left: x, top: y }}
+              >
+                <CanvasNote
+                  note={note}
+                  scale={view.s}
+                  editable={!!onNotes}
+                  blockName={at?.name}
+                  canPin={!!nearest}
+                  restAfter={noteRestAfter}
+                  onChange={replace}
+                  onRemove={() =>
+                    onNotes?.(notes.filter((n) => n.id !== note.id))
+                  }
+                  onPin={(pin) =>
+                    replace(
+                      pin && nearest
+                        ? {
+                            ...note,
+                            block: nearest.id,
+                            x: x - nodeX(nearest, lay),
+                            y: y - nodeY(nearest),
+                          }
+                        : { ...note, block: undefined, x, y },
+                    )
+                  }
+                />
+              </div>
+            );
+          })}
+        </div>
+      )}
       <div
         className={cn(
           'absolute top-0 left-0 origin-top-left',

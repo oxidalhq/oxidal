@@ -1,13 +1,16 @@
+import { NotePencil } from '@phosphor-icons/react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
+import { Button } from '../components/ui/button';
 import {
   branchBlock,
   type ChainGraph,
   insertBlock,
   moveBlock,
 } from '../lib/chain-graph';
+import { type CanvasNoteData } from './canvas-note';
 import { ChainCanvas } from './chain-canvas';
 import { SERIAL } from './chain-canvas.fixtures';
 
@@ -176,5 +179,97 @@ export const EmptyNativeLane: Story = {
     await expect(canvas.getByRole('status')).toHaveTextContent(
       'Choosing a block',
     );
+  },
+};
+
+const FIRST_NOTES: CanvasNoteData[] = [
+  {
+    id: 'bridge',
+    text: 'Bridge: kick the delay on and back the gain off a notch.',
+    tone: 'paper',
+    x: 40,
+    y: -150,
+  },
+  {
+    id: 'mids',
+    text: 'Mids at 2 o’clock in small rooms.',
+    tone: 'sage',
+    block: 'amp',
+    x: -30,
+    y: 70,
+    perform: true,
+  },
+  {
+    id: 'idea',
+    text: 'Riff idea: drop D, palm-muted 8ths\nTry the chorus pre-delay longer',
+    tone: 'sky',
+    x: 660,
+    y: 170,
+  },
+];
+
+function WithNotes() {
+  const [notes, setNotes] = useState(FIRST_NOTES);
+  const [selected, setSelected] = useState<string | null>(null);
+  return (
+    <div className="h-screen bg-background">
+      <ChainCanvas
+        graph={SERIAL}
+        selected={selected}
+        onSelect={setSelected}
+        freePan
+        notes={notes}
+        onNotes={setNotes}
+        noteRestAfter={8000}
+        toolbarExtra={
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() =>
+              setNotes((all) => [
+                ...all,
+                {
+                  id: `note-${Date.now()}`,
+                  text: '',
+                  tone: 'paper',
+                  x: 120 + all.length * 24,
+                  y: 260,
+                },
+              ])
+            }
+          >
+            <NotePencil aria-hidden="true" />
+            Add note
+          </Button>
+        }
+      />
+    </div>
+  );
+}
+
+/**
+ * Notes on the canvas, for anything: a stage reminder pinned to the amp, a
+ * cue for the bridge, a riff or a lyric. They are saved with the preset and
+ * never change the sound. Drag a note by its grip, press its text to edit,
+ * and use its ⋯ menu for colour, pinning to the nearest block, showing it on
+ * Perform and removing it. A pinned note follows its block. Left alone,
+ * notes rest like docks and come back when the pointer is near.
+ */
+export const CanvasNotes: Story = {
+  render: () => <WithNotes />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const notes = await canvas.findAllByRole('note');
+    await expect(notes).toHaveLength(3);
+    await expect(
+      canvas.getByRole('note', { name: /Mids at 2 o’clock/ }),
+    ).toHaveTextContent('Fender Super Reverb');
+    await userEvent.click(canvas.getByRole('button', { name: 'Add note' }));
+    const field = await canvas.findByRole('textbox', { name: 'Note text' });
+    await userEvent.type(field, 'Ask the sound engineer for more monitor');
+    await userEvent.keyboard('{Escape}');
+    await expect(
+      canvas.getByRole('note', { name: /more monitor/ }),
+    ).toBeVisible();
   },
 };
