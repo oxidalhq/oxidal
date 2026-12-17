@@ -95,7 +95,7 @@ it('credits the sounding capture, preserving the active model and existing actio
     'href',
     tone.page,
   );
-  expect(screen.getByText('Bright')).toBeVisible();
+  expect(screen.getByText('Playing Bright')).toBeVisible();
   expect(p.rig.command).not.toHaveBeenCalled();
   for (const [name, action] of [
     ['Change model', p.onReplace],

@@ -22,6 +22,7 @@ export const previewTones: Record<'NAM' | 'IR', Tone> = {
     ...SOURCES.plexi,
     image: '/examples/plexi-50.svg',
     images: ['/examples/plexi-50.svg', SOURCES.plexi.image],
+    onDevice: 2,
   },
   IR: {
     kind: 'tone3000',

@@ -5,6 +5,7 @@ import { FilterSelect } from '@oxidal/design-system/components/filter-select';
 import { Slider } from '@oxidal/design-system/components/slider';
 import { Switch } from '@oxidal/design-system/components/switch';
 import { safeLink } from '@oxidal/design-system/lib/links';
+import { modelCount } from '@oxidal/design-system/lib/model-count';
 import type { BlockControl } from '@oxidal/design-system/widgets/block-editor';
 import {
   type BlockSource,
@@ -53,7 +54,7 @@ function CaptureCredit({ tone, model }: { tone: Tone; model?: string }) {
       <div className="grid min-w-0 gap-1 text-xs wrap-anywhere">
         <ProviderMark source={tone} />
         <strong className="text-sm">{tone.title}</strong>
-        {model && model !== tone.title && <span>{model}</span>}
+        {model && model !== tone.title && <span>Playing {model}</span>}
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm [&_a]:underline [&_a]:decoration-wire [&_a]:underline-offset-4 [&_a]:hover:text-brand">
           {by && (
             <CreatorBadge src={tone.creator.avatar} name={tone.creator.name} />
@@ -86,9 +87,7 @@ function CaptureCredit({ tone, model }: { tone: Tone; model?: string }) {
           {[
             tone.gear,
             tone.format,
-            tone.models
-              ? tone.models + (tone.models === 1 ? ' model' : ' models')
-              : undefined,
+            modelCount(tone.models, tone.onDevice),
             tone.licence,
           ]
             .filter(Boolean)
@@ -208,7 +207,11 @@ export function FocusCapture({
         <div className="grid min-w-0 gap-2">
           {tone ? (
             <CaptureCredit
-              tone={tone}
+              tone={
+                selectedCapture && !selectedCapture.ir_image && variants.length
+                  ? { ...tone, onDevice: variants.length }
+                  : tone
+              }
               model={variants.length > 1 ? undefined : model}
             />
           ) : (

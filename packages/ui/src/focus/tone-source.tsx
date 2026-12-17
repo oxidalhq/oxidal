@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { Button } from '../components/ui/button';
 import { safeLink } from '../lib/links';
+import { modelCount } from '../lib/model-count';
 import { ExpandablePicture, ProviderMark } from '../widgets/block-source';
 import type { Tone } from './rig-model';
 
@@ -57,7 +58,7 @@ export function CaptureInfo({
           {[
             tone.gear,
             tone.format,
-            tone.models && tone.models + ' models',
+            modelCount(tone.models, tone.onDevice),
             tone.licence,
           ]
             .filter(Boolean)

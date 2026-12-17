@@ -46,7 +46,10 @@ export type BlockSource =
       gear?: string;
       /** Such as "NAM A2". */
       format?: string;
+      /** How many models TONE3000 lists for the tone. */
       models?: number;
+      /** How many of those models are on this device, when known. */
+      onDevice?: number;
       licence: string;
     }
   | {
