@@ -194,8 +194,8 @@ const FIRST_NOTES: CanvasNoteData[] = [
     id: 'mids',
     text: 'Mids at 2 o’clock in small rooms.',
     tone: 'sage',
-    x: 240,
-    y: 120,
+    x: 220,
+    y: 175,
     perform: true,
   },
   {

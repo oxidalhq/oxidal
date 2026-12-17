@@ -221,7 +221,7 @@ export function CanvasNote({
               finish();
             }
           }}
-          className="rounded mx-2 mb-2 resize-none border border-border bg-background/70 p-1.5 text-sm outline-none focus-visible:outline-2 focus-visible:outline-ring"
+          className="rounded mx-2 mb-2 min-h-0 resize-none border border-border bg-background/70 p-1.5 text-sm outline-none focus-visible:outline-2 focus-visible:outline-ring"
         />
       ) : (
         <button
@@ -231,7 +231,7 @@ export function CanvasNote({
             setDraft(note.text);
             setEditing(true);
           }}
-          className="rounded mx-2 mb-2 min-h-8 px-1 py-0.5 text-left text-sm wrap-anywhere whitespace-pre-wrap outline-none focus-visible:outline-2 focus-visible:outline-ring enabled:hover:bg-background/40"
+          className="rounded mx-2 mb-2 grid min-h-8 content-start overflow-auto px-1 py-0.5 text-left text-sm wrap-anywhere whitespace-pre-wrap outline-none focus-visible:outline-2 focus-visible:outline-ring enabled:hover:bg-background/40"
         >
           {note.text || (
             <span className="text-muted-foreground">Empty note</span>
