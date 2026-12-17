@@ -96,3 +96,29 @@ it('shows a lock in Focus only while Protect is on, and asks before turning it o
     ).not.toBeInTheDocument(),
   );
 });
+
+it('keeps a confirmed mute when an older reading still says unmuted', async () => {
+  // Readings keep reporting the state from before the change.
+  function FastFeed() {
+    useMonitorFeed(200);
+    return null;
+  }
+  const user = userEvent.setup();
+  render(
+    <>
+      <StageControls connected />
+      <FastFeed />
+    </>,
+  );
+  const mute = await screen.findByRole('button', { name: 'Mute' });
+  await waitFor(() => expect(mute).toBeEnabled());
+  await user.click(mute);
+  await screen.findByRole('button', { name: 'Muted', pressed: true });
+  const before = vi.mocked(monitoring).mock.calls.length;
+  await waitFor(() =>
+    expect(vi.mocked(monitoring).mock.calls.length).toBeGreaterThan(before + 1),
+  );
+  expect(
+    screen.getByRole('button', { name: 'Muted', pressed: true }),
+  ).toBeVisible();
+});

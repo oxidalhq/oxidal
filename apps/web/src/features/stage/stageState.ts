@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { protectState, setProtect } from '../../api';
 import { friendlyError } from '../../lib/friendlyError';
@@ -36,11 +36,18 @@ function useOneAtATime() {
 export function useOutputMute(connected: boolean) {
   const [muted, setMuted] = useState<boolean | null>(null);
   const { busy, error, run } = useOneAtATime();
+  // A reading taken before a confirmed change must not flip the button back.
+  // Keep the confirmed value until a reading agrees, for a few seconds at most.
+  const confirmed = useRef<{ value: boolean; until: number } | null>(null);
   useMonitorReadings(5000, (reading) => {
     const value = reading.snapshot?.audio?.monitoring?.output_muted;
-    setMuted(
-      !reading.disconnected && typeof value === 'boolean' ? value : null,
-    );
+    const read =
+      !reading.disconnected && typeof value === 'boolean' ? value : null;
+    const held = confirmed.current;
+    if (held && Date.now() < held.until && read !== null && read !== held.value)
+      return;
+    confirmed.current = null;
+    setMuted(read);
   });
   return {
     /** Null until the device says. */
@@ -52,6 +59,7 @@ export function useOutputMute(connected: boolean) {
       void run(
         async () => {
           await setOutputMute(!muted);
+          confirmed.current = { value: !muted, until: Date.now() + 8000 };
           setMuted(!muted);
         },
         muted ? 'unmute' : 'mute',
