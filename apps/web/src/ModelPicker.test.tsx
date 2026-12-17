@@ -396,3 +396,35 @@ it.each(['cab.wav', 'model.nam'])(
     );
   },
 );
+
+it('opened for one model of a tone, gets and plays that model only', async () => {
+  vi.mocked(tone3000Tones).mockResolvedValue(page([]) as never);
+  vi.mocked(tone3000Models).mockResolvedValue(
+    page([
+      { id: 4, name: 'Drive 3' },
+      { id: 5, name: 'Drive 6' },
+    ]) as never,
+  );
+  vi.mocked(stageTone3000).mockResolvedValue({ id: 'drive-6' } as never);
+  const onAudition = vi.fn().mockResolvedValue(undefined);
+  render(
+    <ModelPicker
+      name="Selected model"
+      onClose={vi.fn()}
+      onAudition={onAudition}
+      comparison={{ pending: false }}
+      start={{ tone: 9, model: 5, label: 'Drive 6' }}
+    />,
+  );
+  await waitFor(() => expect(onAudition).toHaveBeenCalledWith('drive-6'));
+  expect(stageTone3000).toHaveBeenCalledWith(9, 5, expect.any(AbortSignal));
+  expect(stageTone3000).toHaveBeenCalledTimes(1);
+  expect(screen.getByText('Drive 6')).toBeInTheDocument();
+  expect(
+    screen.queryByRole('searchbox', { name: /Search/ }),
+  ).not.toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Choose a different model' }),
+  );
+  expect(await screen.findAllByRole('searchbox')).not.toHaveLength(0);
+});

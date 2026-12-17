@@ -226,6 +226,8 @@ export function ModelPicker({
   }
   // The block editor's model list chose one model: get and play it once.
   const started = useRef(false);
+  // Opened for one model: show only its progress until asked for the list.
+  const [browse, setBrowse] = useState(!start);
   useEffect(() => {
     if (!start || started.current) return;
     started.current = true;
@@ -315,6 +317,19 @@ export function ModelPicker({
             </Button>
           )}
         </div>
+      ) : !browse && start ? (
+        <div className="grid gap-2">
+          <strong className="break-words">{start.label}</strong>
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-fit"
+            disabled={!!busy}
+            onClick={() => setBrowse(true)}
+          >
+            Choose a different model
+          </Button>
+        </div>
       ) : (
         <ModelBrowser
           models={deviceToo ? deviceChoices : []}
@@ -345,7 +360,7 @@ export function ModelPicker({
           }
         />
       )}
-      {deviceToo && localNext && (
+      {browse && deviceToo && localNext && (
         <Button
           size="sm"
           variant="outline"
@@ -358,7 +373,7 @@ export function ModelPicker({
       )}
       {localError && <p role="alert">{localError}</p>}
       {select.error && <p role="alert">{select.error}</p>}
-      {deviceToo && (
+      {browse && deviceToo && (
         <details className="border-t border-border pt-2 [&>summary]:flex [&>summary]:min-h-touch [&>summary]:cursor-pointer [&>summary]:items-center [&>summary]:text-sm [&>summary]:font-semibold">
           <summary>Add a file from this device</summary>
           <div className="grid gap-3 pt-2">

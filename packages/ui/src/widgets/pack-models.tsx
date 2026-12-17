@@ -118,7 +118,7 @@ export function PackModels({
       {(note || (onGet && local < models.length)) && (
         <Caption>
           {note ??
-            'Get downloads a model and plays it in this block. Keep it, or go back to the one before.'}
+            'Get downloads a model and plays it in this block. Undo or discard the change to go back.'}
         </Caption>
       )}
     </section>
