@@ -6,7 +6,6 @@ import {
   MagnifyingGlassMinus,
   MagnifyingGlassPlus,
   MapTrifold,
-  NotePencil,
   Plus,
 } from '@phosphor-icons/react';
 import {
@@ -324,6 +323,13 @@ export function ChainCanvas({
 }) {
   const { nodes, edges } = graph;
   const lay = useMemo(() => layoutGraph(graph), [graph]);
+  // Notes are measured from IN, which stays put as the chain grows.
+  const inCap =
+    nodes.find((n) => n.kind === 'cap' && n.id.toLowerCase() === 'in') ??
+    nodes.find((n) => n.kind === 'cap');
+  const noteOrigin = inCap
+    ? { x: nodeX(inCap, lay), y: nodeY(inCap) }
+    : { x: 0, y: 0 };
   // What changed since the drawing before: a block that arrived or moved
   // settles, and a line that is new or redrawn fades in where it now runs,
   // while the other blocks glide to their places. Nothing is drawn afresh.
@@ -381,13 +387,6 @@ export function ChainCanvas({
   const byId = (id: string) => nodes.find((n) => n.id === id)!;
 
   const box = useRef<HTMLDivElement>(null);
-  // Where "Add note here" was asked for: on screen, and on the canvas.
-  const [noteMenu, setNoteMenu] = useState<{
-    left: number;
-    top: number;
-    x: number;
-    y: number;
-  } | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [view, setView] = useState<View>({ x: 0, y: 0, s: 1 });
   const [smooth, setSmooth] = useState(true);
@@ -1051,32 +1050,6 @@ export function ChainCanvas({
       </div>
     );
 
-  const openNoteMenu = (clientX: number, clientY: number) => {
-    const rect = box.current?.getBoundingClientRect();
-    if (!rect) return;
-    const left = clientX - rect.left;
-    const top = clientY - rect.top;
-    setNoteMenu({
-      left,
-      top,
-      x: (left - view.x) / view.s,
-      y: (top - view.y) / view.s,
-    });
-  };
-  const addNote = () => {
-    if (!noteMenu || !notes || !onNotes) return;
-    onNotes([
-      ...notes,
-      {
-        id: `note-${Date.now()}`,
-        text: '',
-        tone: 'paper',
-        x: noteMenu.x,
-        y: noteMenu.y,
-      },
-    ]);
-    setNoteMenu(null);
-  };
   return (
     <div
       ref={box}
@@ -1084,34 +1057,6 @@ export function ChainCanvas({
       role="application"
       aria-label="Signal chain. Drag to pan, pinch or press plus and minus to zoom, arrow keys to move between blocks."
       data-slot="chain-canvas"
-      onContextMenu={(e) => {
-        if (!onNotes || !notes) return;
-        // Empty canvas only: blocks, notes and controls keep their own menus.
-        if ((e.target as Element).closest('button, [role="note"], a, input'))
-          return;
-        e.preventDefault();
-        openNoteMenu(e.clientX, e.clientY);
-      }}
-      onPointerDownCapture={(e) => {
-        if (!onNotes || e.pointerType === 'mouse') return;
-        if ((e.target as Element).closest('button, [role="note"], a, input'))
-          return;
-        // Press and hold on empty canvas offers the same menu on touch.
-        const at = { x: e.clientX, y: e.clientY };
-        const hold = window.setTimeout(() => openNoteMenu(at.x, at.y), 550);
-        const cancel = (m: PointerEvent) => {
-          if (
-            m.type !== 'pointermove' ||
-            Math.hypot(m.clientX - at.x, m.clientY - at.y) > 8
-          ) {
-            window.clearTimeout(hold);
-            window.removeEventListener('pointermove', cancel);
-            window.removeEventListener('pointerup', cancel);
-          }
-        };
-        window.addEventListener('pointermove', cancel);
-        window.addEventListener('pointerup', cancel);
-      }}
       data-positioning={onPosition && moving ? true : undefined}
       data-reordering={onPosition && moving?.over ? true : undefined}
       className={cn(
@@ -1222,46 +1167,22 @@ export function ChainCanvas({
         }
       }}
     >
-      {noteMenu && (
-        <div
-          role="menu"
-          aria-label="Canvas"
-          className="shadow-lg absolute z-30 grid min-w-40 rounded-lg border border-border bg-popover p-1 text-popover-foreground"
-          style={{ left: noteMenu.left, top: noteMenu.top }}
-          onPointerDown={(e) => e.stopPropagation()}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              setNoteMenu(null);
-            }
-          }}
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget)) setNoteMenu(null);
-          }}
-        >
-          <button
-            type="button"
-            role="menuitem"
-            autoFocus
-            onClick={addNote}
-            className="rounded flex min-h-control items-center gap-2 px-2 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent"
-          >
-            <NotePencil aria-hidden="true" className="size-4" />
-            Add note here
-          </button>
-        </div>
-      )}
-      {notes && notes.length > 0 && (
+      {notes && (
         <div
           aria-label="Canvas notes"
           role="group"
+          data-slot="canvas-notes"
+          data-scale={view.s}
           className={cn(
             'pointer-events-none absolute top-0 left-0 z-[15] origin-top-left',
             smooth &&
               'transition-transform duration-300 ease-out motion-reduce:transition-none',
           )}
+          // Notes are measured from IN, which stays put as the chain grows.
           style={{
-            transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`,
+            transform: `translate(${view.x + noteOrigin.x * view.s}px, ${
+              view.y + noteOrigin.y * view.s
+            }px) scale(${view.s})`,
           }}
         >
           {notes.map((note) => (

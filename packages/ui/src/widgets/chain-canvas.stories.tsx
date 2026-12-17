@@ -1,6 +1,6 @@
 import { NotePencil } from '@phosphor-icons/react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { Button } from '../components/ui/button';
@@ -10,6 +10,8 @@ import {
   insertBlock,
   moveBlock,
 } from '../lib/chain-graph';
+import { notePoint } from '../lib/note-space';
+import { FocusCanvasMenu } from '../patterns/focus-canvas-menu';
 import { type CanvasNoteData } from './canvas-note';
 import { ChainCanvas } from './chain-canvas';
 import { SERIAL } from './chain-canvas.fixtures';
@@ -194,8 +196,8 @@ const FIRST_NOTES: CanvasNoteData[] = [
     id: 'mids',
     text: 'Mids at 2 o’clock in small rooms.',
     tone: 'sage',
-    x: 220,
-    y: 175,
+    x: 100,
+    y: 80,
     perform: true,
   },
   {
@@ -218,38 +220,45 @@ const FIRST_NOTES: CanvasNoteData[] = [
 function WithNotes() {
   const [notes, setNotes] = useState(FIRST_NOTES);
   const [selected, setSelected] = useState<string | null>(null);
+  const holder = useRef<HTMLDivElement>(null);
+  const add = (x: number, y: number) =>
+    setNotes((all) => [
+      ...all,
+      { id: `note-${Date.now()}`, text: '', tone: 'paper', x, y },
+    ]);
   return (
-    <div className="h-screen bg-background">
-      <ChainCanvas
-        graph={SERIAL}
-        selected={selected}
-        onSelect={setSelected}
-        freePan
-        notes={notes}
-        onNotes={setNotes}
-        noteRestAfter={8000}
-        toolbarExtra={
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() =>
-              setNotes((all) => [
-                ...all,
-                {
-                  id: `note-${Date.now()}`,
-                  text: '',
-                  tone: 'paper',
-                  x: 120 + all.length * 24,
-                  y: 260,
-                },
-              ])
-            }
-          >
-            <NotePencil aria-hidden="true" />
-            Add note
-          </Button>
-        }
-      />
+    <div ref={holder} className="h-screen bg-background">
+      <FocusCanvasMenu
+        onFit={() => {}}
+        onTidy={() => {}}
+        onAddNote={(point) => {
+          const canvas = holder.current?.querySelector(
+            '[data-slot="chain-canvas"]',
+          );
+          const at = canvas && notePoint(canvas, point.x, point.y);
+          if (at) add(at.x, at.y);
+        }}
+      >
+        <ChainCanvas
+          graph={SERIAL}
+          selected={selected}
+          onSelect={setSelected}
+          freePan
+          notes={notes}
+          onNotes={setNotes}
+          noteRestAfter={8000}
+          toolbarExtra={
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => add(250 + notes.length * 24, -250)}
+            >
+              <NotePencil aria-hidden="true" />
+              Add note
+            </Button>
+          }
+        />
+      </FocusCanvasMenu>
     </div>
   );
 }
@@ -288,7 +297,9 @@ export const CanvasNotes: Story = {
       coords: { clientX: 200, clientY: 120 },
     });
     await userEvent.click(
-      await canvas.findByRole('menuitem', { name: 'Add note here' }),
+      await within(document.body).findByRole('button', {
+        name: 'Add note here',
+      }),
     );
     await expect(await canvas.findAllByRole('note')).toHaveLength(6);
   },

@@ -1,4 +1,4 @@
-import { CornersOut, Plus, Rows } from '@phosphor-icons/react';
+import { CornersOut, NotePencil, Plus, Rows } from '@phosphor-icons/react';
 import { type DragEvent, type ReactNode, useState } from 'react';
 
 import { Button } from '../components/ui/button';
@@ -13,9 +13,12 @@ export function FocusCanvasMenu({
   onEmptyPreset,
   onFit,
   onTidy,
+  onAddNote,
 }: {
   children: ReactNode;
   onEmptyPreset?: () => void;
+  /** Add a note where the menu was opened, given that screen point. */
+  onAddNote?: (point: { x: number; y: number }) => void;
   onFit: () => void;
   onTidy: () => void;
 }) {
@@ -77,6 +80,18 @@ export function FocusCanvasMenu({
               onClick={() => run(onEmptyPreset)}
             >
               <Plus aria-hidden="true" /> New empty preset
+            </Button>
+          )}
+          {onAddNote && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                const at = point;
+                run(() => onAddNote(at));
+              }}
+            >
+              <NotePencil aria-hidden="true" /> Add note here
             </Button>
           )}
           <Button variant="ghost" size="sm" onClick={() => run(onFit)}>
