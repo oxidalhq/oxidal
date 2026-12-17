@@ -27,6 +27,9 @@ export function noteScale(zoom: number, short: boolean): number {
   return short ? 1 : Math.max(1, 0.75 / zoom);
 }
 
+/** A note's width when it has none of its own. */
+export const NOTE_WIDTH = 200;
+
 type Box = { x: number; y: number; w: number; h: number };
 /** A note's drawn height when it has no height of its own. */
 const NOTE_HEIGHT = 96;

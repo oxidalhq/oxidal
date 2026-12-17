@@ -27,12 +27,12 @@ import {
   plainNote,
   toggleMark,
 } from '../lib/note-format';
+import { NOTE_WIDTH } from '../lib/note-space';
 import { useRest } from '../lib/use-rest';
 import {
   NOTE_MAX_CHARS,
   NOTE_TONE_CLASS as TONE_CLASS,
   NOTE_TONES,
-  NOTE_WIDTH,
   type NoteTone,
   takeFreshNote,
 } from './canvas-note.data';

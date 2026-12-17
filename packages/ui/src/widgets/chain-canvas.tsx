@@ -44,13 +44,12 @@ import {
 } from '../lib/chain-graph';
 import { cn } from '../lib/cn';
 import { fitClearOf } from '../lib/fit-docks';
-import { noteScale, withNotes } from '../lib/note-space';
+import { NOTE_WIDTH, noteScale, withNotes } from '../lib/note-space';
 import { useMedia } from '../lib/use-media';
 import { useRemembered } from '../lib/use-remembered';
 import { wheelZoom } from '../lib/wheel-zoom';
 import { BlockGlyph } from './block-glyph';
 import { CanvasNote, type CanvasNoteData } from './canvas-note';
-import { NOTE_WIDTH } from './canvas-note.data';
 import { DragGrip } from './chain';
 
 /**
