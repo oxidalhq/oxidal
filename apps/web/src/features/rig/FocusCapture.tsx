@@ -208,8 +208,10 @@ export function FocusCapture({
           {tone ? (
             <CaptureCredit
               tone={
-                selectedCapture && !selectedCapture.ir_image && variants.length
-                  ? { ...tone, onDevice: variants.length }
+                // The playing file is on this device even when the capture
+                // lists no other files of the tone.
+                selectedCapture && !selectedCapture.ir_image
+                  ? { ...tone, onDevice: Math.max(variants.length, 1) }
                   : tone
               }
               model={variants.length > 1 ? undefined : model}
