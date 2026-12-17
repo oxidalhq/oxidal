@@ -185,7 +185,7 @@ export const EmptyNativeLane: Story = {
 const FIRST_NOTES: CanvasNoteData[] = [
   {
     id: 'bridge',
-    text: 'Bridge: kick the delay on and back the gain off a notch.',
+    text: '**Bridge:** kick the delay on and back the gain off __a notch__.',
     tone: 'paper',
     x: 40,
     y: -150,
@@ -200,10 +200,18 @@ const FIRST_NOTES: CanvasNoteData[] = [
   },
   {
     id: 'idea',
-    text: 'Riff idea: drop D, palm-muted 8ths\nTry the chorus pre-delay longer',
+    text: 'Riff idea: drop D, *palm-muted* 8ths\n~~Try the chorus pre-delay longer~~',
     tone: 'sky',
     x: 660,
     y: 170,
+  },
+  {
+    id: 'chords',
+    text: 'G           D\nWalking down to the water\nEm          C\nWaiting for the light',
+    tone: 'rose',
+    x: 640,
+    y: -190,
+    fixed: true,
   },
 ];
 
@@ -248,10 +256,11 @@ function WithNotes() {
 
 /**
  * Notes on the canvas, for anything: a stage reminder for the amp, a
- * cue for the bridge, a riff or a lyric. They are saved with the preset,
+ * cue for the bridge, a riff, or lyrics with chords in fixed-width text. They are saved with the preset,
  * never change the sound and stay apart from the chain. Add one with Add
  * note, or right-click (press and hold on touch) empty canvas for "Add note
- * here". Drag a note by its grip, resize it from its corner, press its text
+ * here". Edit a note to get bold, italic, underline and strike-through
+ * (⌘B, ⌘I, ⌘U, ⌘⇧X) and a character count. Drag a note by its grip, resize it from its corner, press its text
  * to edit, and use its ⋯ menu for colour, showing it on Perform and removing
  * it. Left alone, notes rest like docks and come back when the pointer is
  * near.
@@ -261,7 +270,7 @@ export const CanvasNotes: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const notes = await canvas.findAllByRole('note');
-    await expect(notes).toHaveLength(3);
+    await expect(notes).toHaveLength(4);
     await expect(
       canvas.getByRole('note', { name: /Mids at 2 o’clock/ }),
     ).toContainElement(canvas.getByRole('img', { name: 'Shown on Perform' }));
@@ -281,6 +290,6 @@ export const CanvasNotes: Story = {
     await userEvent.click(
       await canvas.findByRole('menuitem', { name: 'Add note here' }),
     );
-    await expect(await canvas.findAllByRole('note')).toHaveLength(5);
+    await expect(await canvas.findAllByRole('note')).toHaveLength(6);
   },
 };

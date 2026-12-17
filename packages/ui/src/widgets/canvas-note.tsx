@@ -2,6 +2,11 @@ import {
   DotsSixVertical,
   DotsThree,
   Microphone,
+  TextAa,
+  TextB,
+  TextItalic,
+  TextStrikethrough,
+  TextUnderline,
   Trash,
 } from '@phosphor-icons/react';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
@@ -16,8 +21,26 @@ import {
   DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu';
 import { cn } from '../lib/cn';
+import {
+  formatNote,
+  type NoteMark,
+  plainNote,
+  toggleMark,
+} from '../lib/note-format';
 import { useRest } from '../lib/use-rest';
-import { NOTE_TONES, NOTE_WIDTH, type NoteTone } from './canvas-note.data';
+import {
+  NOTE_MAX_CHARS,
+  NOTE_TONES,
+  NOTE_WIDTH,
+  type NoteTone,
+} from './canvas-note.data';
+
+const MARKS: [NoteMark, string, string, typeof TextB][] = [
+  ['bold', 'Bold', 'Meta+B', TextB],
+  ['italic', 'Italic', 'Meta+I', TextItalic],
+  ['underline', 'Underline', 'Meta+U', TextUnderline],
+  ['strike', 'Strike through', 'Meta+Shift+X', TextStrikethrough],
+];
 
 const TONE_NAMES: Record<NoteTone, string> = {
   paper: 'Paper',
@@ -43,6 +66,8 @@ export type CanvasNoteData = {
   h?: number;
   /** Shown on Perform too. */
   perform?: boolean;
+  /** Fixed-width text, so chords stay above the words they belong to. */
+  fixed?: boolean;
 };
 
 const TONE_CLASS: Record<NoteTone, string> = {
@@ -86,6 +111,14 @@ export function CanvasNote({
     setEditing(false);
     if (draft !== note.text) onChange({ ...note, text: draft.trim() });
   };
+  const mark = (kind: NoteMark) => {
+    const el = field.current;
+    if (!el) return;
+    const next = toggleMark(draft, el.selectionStart, el.selectionEnd, kind);
+    if (next.text.length > NOTE_MAX_CHARS) return;
+    setDraft(next.text);
+    requestAnimationFrame(() => el.setSelectionRange(next.start, next.end));
+  };
   const box = useRef<HTMLDivElement | null>(null);
   // Follow one pointer from a grip; `dx` and `dy` are in canvas units.
   const track =
@@ -118,8 +151,9 @@ export function CanvasNote({
     const h = note.h ?? (drawn ? drawn.height / scale : 96);
     track((dx, dy) => ({
       ...note,
-      w: Math.round(Math.min(480, Math.max(140, w + dx))),
-      h: Math.round(Math.min(480, Math.max(72, h + dy))),
+      // No upper limit: the canvas has room. Never small enough to lose.
+      w: Math.round(Math.max(140, w + dx)),
+      h: Math.round(Math.max(72, h + dy)),
     }))(start);
   };
   return (
@@ -130,7 +164,9 @@ export function CanvasNote({
         rest.ref(el);
       }}
       role="note"
-      aria-label={note.text ? 'Note: ' + note.text.split('\n')[0] : 'New note'}
+      aria-label={
+        note.text ? 'Note: ' + plainNote(note.text).split('\n')[0] : 'New note'
+      }
       data-slot="canvas-note"
       data-tone={note.tone}
       // A press on a note never pans the canvas underneath.
@@ -197,6 +233,12 @@ export function CanvasNote({
                 <Microphone />
                 {note.perform ? 'Hide on Perform' : 'Show on Perform'}
               </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => onChange({ ...note, fixed: !note.fixed })}
+              >
+                <TextAa />
+                {note.fixed ? 'Ordinary text' : 'Fixed-width text, for chords'}
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem destructive onSelect={onRemove}>
                 <Trash />
@@ -207,22 +249,79 @@ export function CanvasNote({
         )}
       </div>
       {editing ? (
-        <textarea
-          ref={field}
-          aria-label="Note text"
-          value={draft}
-          rows={Math.min(8, Math.max(3, draft.split('\n').length + 1))}
-          placeholder="A reminder, a riff, a lyric…"
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={finish}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              finish();
-            }
+        <div
+          className="grid min-h-0"
+          // Editing ends when focus leaves the text and its format buttons.
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) finish();
           }}
-          className="rounded mx-2 mb-2 min-h-0 resize-none border border-border bg-background/70 p-1.5 text-sm outline-none focus-visible:outline-2 focus-visible:outline-ring"
-        />
+        >
+          <textarea
+            ref={field}
+            aria-label="Note text"
+            value={draft}
+            rows={Math.min(8, Math.max(3, draft.split('\n').length + 1))}
+            placeholder="A reminder, a riff, a lyric…"
+            maxLength={NOTE_MAX_CHARS}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.stopPropagation();
+                finish();
+                return;
+              }
+              if (!(e.metaKey || e.ctrlKey)) return;
+              const kind =
+                e.shiftKey && e.key.toLowerCase() === 'x'
+                  ? 'strike'
+                  : !e.shiftKey &&
+                    ({ b: 'bold', i: 'italic', u: 'underline' } as const)[
+                      e.key.toLowerCase() as 'b' | 'i' | 'u'
+                    ];
+              if (kind) {
+                e.preventDefault();
+                mark(kind);
+              }
+            }}
+            className={cn(
+              'rounded mx-2 mb-2 min-h-0 resize-none border border-border bg-background/70 p-1.5 text-sm outline-none focus-visible:outline-2 focus-visible:outline-ring',
+              note.fixed && 'font-mono whitespace-pre',
+            )}
+          />
+          {/* While editing: four faint format buttons and the count. */}
+          <div
+            role="toolbar"
+            aria-label="Format note"
+            className="mx-2 -mt-1 mb-1.5 flex items-center gap-0.5 text-muted-foreground [&_svg]:size-3.5"
+          >
+            {MARKS.map(([kind, label, keys, Icon]) => (
+              <button
+                key={kind}
+                type="button"
+                aria-label={label}
+                title={label}
+                aria-keyshortcuts={keys}
+                // Keep the text field focused, so editing does not end.
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={() => mark(kind)}
+                className="rounded grid size-6 place-items-center opacity-60 outline-none hover:bg-background/50 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <Icon />
+              </button>
+            ))}
+            <span
+              role="status"
+              className={cn(
+                'ml-auto text-2xs tabular-nums',
+                draft.length > NOTE_MAX_CHARS * 0.9 && 'text-foreground',
+              )}
+            >
+              {draft.length >= NOTE_MAX_CHARS
+                ? 'Full. Keep a whole song in the Songbook.'
+                : `${draft.length.toLocaleString()} / ${NOTE_MAX_CHARS.toLocaleString()}`}
+            </span>
+          </div>
+        </div>
       ) : (
         <button
           type="button"
@@ -231,9 +330,14 @@ export function CanvasNote({
             setDraft(note.text);
             setEditing(true);
           }}
-          className="rounded mx-2 mb-2 grid min-h-8 content-start overflow-auto px-1 py-0.5 text-left text-sm wrap-anywhere whitespace-pre-wrap outline-none focus-visible:outline-2 focus-visible:outline-ring enabled:hover:bg-background/40"
+          className={cn(
+            'rounded mx-2 mb-2 grid min-h-8 content-start overflow-auto px-1 py-0.5 text-left text-sm wrap-anywhere whitespace-pre-wrap outline-none focus-visible:outline-2 focus-visible:outline-ring enabled:hover:bg-background/40',
+            note.fixed && 'font-mono wrap-normal whitespace-pre',
+          )}
         >
-          {note.text || (
+          {note.text ? (
+            <span>{formatNote(note.text)}</span>
+          ) : (
             <span className="text-muted-foreground">Empty note</span>
           )}
         </button>
