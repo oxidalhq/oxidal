@@ -10,3 +10,11 @@ export const NOTE_MAX_CHARS = 20000;
 
 /** How many notes one preset keeps. */
 export const NOTES_PER_PRESET = 100;
+
+/** The paper colour of each tone, mixed into the card colour. */
+export const NOTE_TONE_CLASS: Record<NoteTone, string> = {
+  paper: 'bg-[color-mix(in_oklab,var(--color-card)_70%,oklch(0.95_0.06_95))]',
+  sage: 'bg-[color-mix(in_oklab,var(--color-card)_70%,oklch(0.93_0.05_150))]',
+  rose: 'bg-[color-mix(in_oklab,var(--color-card)_70%,oklch(0.93_0.05_20))]',
+  sky: 'bg-[color-mix(in_oklab,var(--color-card)_70%,oklch(0.93_0.05_240))]',
+};

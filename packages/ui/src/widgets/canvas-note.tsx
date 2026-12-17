@@ -30,6 +30,7 @@ import {
 import { useRest } from '../lib/use-rest';
 import {
   NOTE_MAX_CHARS,
+  NOTE_TONE_CLASS as TONE_CLASS,
   NOTE_TONES,
   NOTE_WIDTH,
   type NoteTone,
@@ -68,13 +69,6 @@ export type CanvasNoteData = {
   perform?: boolean;
   /** Fixed-width text, so chords stay above the words they belong to. */
   fixed?: boolean;
-};
-
-const TONE_CLASS: Record<NoteTone, string> = {
-  paper: 'bg-[color-mix(in_oklab,var(--color-card)_70%,oklch(0.95_0.06_95))]',
-  sage: 'bg-[color-mix(in_oklab,var(--color-card)_70%,oklch(0.93_0.05_150))]',
-  rose: 'bg-[color-mix(in_oklab,var(--color-card)_70%,oklch(0.93_0.05_20))]',
-  sky: 'bg-[color-mix(in_oklab,var(--color-card)_70%,oklch(0.93_0.05_240))]',
 };
 
 /**

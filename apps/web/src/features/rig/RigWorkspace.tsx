@@ -11,6 +11,7 @@ import {
   type ChainWorkspaceLayout,
 } from '@oxidal/design-system/patterns/chain-workspace';
 import { FocusCanvasMenu } from '@oxidal/design-system/patterns/focus-canvas-menu';
+import { CanvasNoteList } from '@oxidal/design-system/widgets/canvas-note-list';
 import { ReadyPresets } from '@oxidal/design-system/widgets/ready-presets';
 import { StreamStatus } from '@oxidal/design-system/widgets/stream-status';
 import { CompareToggle } from '@oxidal/design-system/widgets/versions';
@@ -137,9 +138,7 @@ export function RigWorkspace({
   const stream = state.configured?.stream?.input;
   // Notes sit on the Focus map beside the playing preset; Protect keeps
   // them read-only like the rest of the rig.
-  const notes = useCanvasNotes(
-    active && view === 'map' ? state.configured?.revision : null,
-  );
+  const notes = useCanvasNotes(active ? state.configured?.revision : null);
   useNotice(
     'canvas-notes',
     notes.error ? { tone: 'error', text: notes.error } : null,
@@ -177,6 +176,16 @@ export function RigWorkspace({
         notes={active ? (notes.notes ?? undefined) : undefined}
         onNotes={editNotes}
       />
+      {/* The Tree has no room for notes on its canvas: list them to read. */}
+      {active && view === 'tree' && notes.notes && (
+        <div className="pointer-events-none absolute inset-x-0 top-20 z-10 flex justify-center">
+          <CanvasNoteList
+            className="pointer-events-auto"
+            notes={notes.notes}
+            onShowMap={() => setView('map')}
+          />
+        </div>
+      )}
       {!phone && (
         <RigEdgeLanes
           className={active ? 'focus-edges' : undefined}

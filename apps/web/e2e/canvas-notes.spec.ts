@@ -114,6 +114,16 @@ test('canvas notes are added from the canvas menu and kept beside the preset', a
     await expect(note).toBeVisible();
     await expect(note.locator('strong')).toHaveText('Bridge:');
 
+    // The Tree lists notes to read and sends you to the Map to edit.
+    await page.getByRole('button', { name: 'Tree', exact: true }).click();
+    await page.getByRole('button', { name: 'Notes · 1' }).click();
+    const list = page.getByRole('dialog', { name: 'Canvas notes' });
+    await expect(
+      list.getByRole('listitem', { name: 'Note: Bridge: back the gain off' }),
+    ).toBeVisible();
+    await list.getByRole('button', { name: /Show on Map/ }).click();
+    await expect(note).toBeVisible();
+
     // Kept on the device: a reload shows it, and so does a new version.
     await page.reload();
     await expect(note).toBeVisible();
