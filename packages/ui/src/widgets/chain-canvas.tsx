@@ -389,6 +389,8 @@ export function ChainCanvas({
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [view, setView] = useState<View>({ x: 0, y: 0, s: 1 });
+  // Notes never draw smaller than three quarters of their size.
+  const noteReadable = Math.max(1, 0.75 / view.s);
   const [smooth, setSmooth] = useState(true);
   const manualZoom = useRef(false);
   const [ownFollow, setOwnFollow] = useState(true);
@@ -1188,12 +1190,19 @@ export function ChainCanvas({
           {notes.map((note) => (
             <div
               key={note.id}
-              className="pointer-events-auto absolute"
-              style={{ left: note.x, top: note.y }}
+              className="pointer-events-auto absolute origin-top-left"
+              // Zoomed out, a note keeps a readable size at its place.
+              style={{
+                left: note.x,
+                top: note.y,
+                transform:
+                  noteReadable > 1 ? `scale(${noteReadable})` : undefined,
+              }}
             >
               <CanvasNote
                 note={note}
                 scale={view.s}
+                readable={noteReadable}
                 editable={!!onNotes}
                 restAfter={noteRestAfter}
                 onChange={(next) =>

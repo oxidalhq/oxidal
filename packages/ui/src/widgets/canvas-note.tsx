@@ -87,6 +87,7 @@ const TONE_CLASS: Record<NoteTone, string> = {
 export function CanvasNote({
   note,
   scale,
+  readable,
   editable,
   restAfter,
   onChange,
@@ -95,6 +96,8 @@ export function CanvasNote({
   note: CanvasNoteData;
   /** The canvas zoom, so a drag follows the pointer at any zoom. */
   scale: number;
+  /** How much larger than the canvas zoom the note is drawn, to stay legible. */
+  readable?: number;
   editable: boolean;
   restAfter?: number;
   onChange: (note: CanvasNoteData) => void;
@@ -122,7 +125,7 @@ export function CanvasNote({
   const box = useRef<HTMLDivElement | null>(null);
   // Follow one pointer from a grip; `dx` and `dy` are in canvas units.
   const track =
-    (apply: (dx: number, dy: number) => CanvasNoteData) =>
+    (apply: (dx: number, dy: number) => CanvasNoteData, per = scale) =>
     (start: PointerEvent) => {
       if (!editable) return;
       start.stopPropagation();
@@ -131,8 +134,8 @@ export function CanvasNote({
       const move = (e: globalThis.PointerEvent) =>
         onChange(
           apply(
-            (e.clientX - start.clientX) / scale,
-            (e.clientY - start.clientY) / scale,
+            (e.clientX - start.clientX) / per,
+            (e.clientY - start.clientY) / per,
           ),
         );
       const up = () => {
@@ -148,13 +151,18 @@ export function CanvasNote({
     // from where it is.
     const drawn = box.current?.getBoundingClientRect();
     const w = note.w ?? NOTE_WIDTH;
-    const h = note.h ?? (drawn ? drawn.height / scale : 96);
-    track((dx, dy) => ({
-      ...note,
-      // No upper limit: the canvas has room. Never small enough to lose.
-      w: Math.round(Math.max(140, w + dx)),
-      h: Math.round(Math.max(72, h + dy)),
-    }))(start);
+    // A note drawn larger than the canvas zoom resizes at its drawn scale.
+    const drawnScale = scale * (readable ?? 1);
+    const h = note.h ?? (drawn ? drawn.height / drawnScale : 96);
+    track(
+      (dx, dy) => ({
+        ...note,
+        // No upper limit: the canvas has room. Never small enough to lose.
+        w: Math.round(Math.max(140, w + dx)),
+        h: Math.round(Math.max(72, h + dy)),
+      }),
+      drawnScale,
+    )(start);
   };
   return (
     <div
