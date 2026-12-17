@@ -310,7 +310,16 @@ export function EdgeLane({
           </div>
         )}
       </div>
-      {control && <div className="pointer-events-auto">{control}</div>}
+      {control && (
+        <div
+          className={cn(
+            'pointer-events-auto',
+            figureBackdrop && 'rounded-lg ' + PANEL,
+          )}
+        >
+          {control}
+        </div>
+      )}
     </div>
   );
 }

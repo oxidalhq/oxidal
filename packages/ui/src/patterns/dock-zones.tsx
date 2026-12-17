@@ -405,7 +405,8 @@ function Strip({
         'pointer-events-auto flex items-center gap-0.5',
         !across && 'flex-col',
         // A soft panel, so the canvas passing underneath never runs into the icons.
-        'rounded-full bg-background/80 p-0.5 backdrop-blur-[2px] [[data-display=epaper]_&]:bg-background [[data-display=epaper]_&]:backdrop-blur-none',
+        // Only as wide as its icons, never a band across the canvas.
+        'w-fit rounded-full bg-background/80 p-0.5 backdrop-blur-[2px] [[data-display=epaper]_&]:bg-background [[data-display=epaper]_&]:backdrop-blur-none',
         // Faint until reached for; the light on a running tool stays full.
         '[&_button]:text-foreground [&_button]:hover:bg-transparent [&_svg]:size-4 [&_svg]:opacity-40 [&_svg]:transition-opacity [&_svg]:duration-[var(--duration-base)] [&_svg]:ease-out focus-within:[&_svg]:opacity-100 hover:[&_svg]:opacity-100 active:[&_svg]:opacity-100 motion-reduce:[&_svg]:transition-none [[data-display=epaper]_&]:[&_svg]:opacity-100 [[data-display=epaper]_&]:[&_svg]:transition-none',
         className,

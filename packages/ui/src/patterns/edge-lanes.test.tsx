@@ -125,6 +125,10 @@ it('puts a soft panel behind each reading drawn over the canvas', () => {
   const readings = container.querySelectorAll('[role=group] > *');
   expect(readings.length).toBeGreaterThan(0);
   for (const r of readings) expect(r).toHaveClass('bg-background/80');
+  // The IN and OUT controls under the readings get the same panel.
+  expect(
+    screen.getByRole('button', { name: 'IN Telecaster' }).parentElement,
+  ).toHaveClass('bg-background/80');
   rerender(lanes());
   for (const r of container.querySelectorAll('[role=group] > *'))
     expect(r).not.toHaveClass('bg-background/80');
