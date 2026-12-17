@@ -4,7 +4,7 @@ import {
   FloppyDisk,
   Play,
 } from '@phosphor-icons/react';
-import { type Ref, useContext, useEffect, useRef } from 'react';
+import { type Ref, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@oxidal/design-system/components/button';
@@ -29,6 +29,7 @@ import { usePresetSlot } from './PresetSlot';
 import { RigHeaderDuplicate } from './RigHeaderDuplicate';
 import { historyShortcut } from './rigHistory';
 import { RigPresetPanel } from './RigPresetPanel';
+import { setUnsavedGuard } from './unsavedGuard';
 import type { RigViewProps } from './useMixedRigSession';
 
 /**
@@ -110,6 +111,27 @@ export function RigHeader({
     });
     return () => setPresetChooser(null);
   }, []);
+  // The Library plays presets too: it asks here before replacing unsaved edits.
+  const [leaving, setLeaving] = useState<{
+    name: string;
+    answer: (go: boolean) => void;
+  } | null>(null);
+  const hasEdits = useRef(false);
+  useEffect(() => {
+    hasEdits.current = !!changed || !!copyOnEdit;
+  });
+  useEffect(() => {
+    setUnsavedGuard((name) =>
+      hasEdits.current
+        ? new Promise<boolean>((answer) => setLeaving({ name, answer }))
+        : Promise.resolve(true),
+    );
+    return () => setUnsavedGuard(null);
+  }, []);
+  const leave = (go: boolean) => {
+    leaving?.answer(go);
+    setLeaving(null);
+  };
   // A slow document must not trap the player on this preset. The session
   // still checks for unsaved edits before accepting another choice.
   const canChooseWithoutEditor =
@@ -502,6 +524,24 @@ export function RigHeader({
               The rig changed. Reopen Discard to review the current version.
             </p>
           )}
+        </AdjustmentDialog>
+      )}
+      {leaving && (
+        <AdjustmentDialog
+          title="Discard unsaved changes?"
+          onCancel={() => leave(false)}
+        >
+          <p>
+            {rig.displayName ?? matching?.manifest.name ?? 'This preset'} has
+            unsaved changes. Opening {leaving.name} will discard these edits.
+            Choose Keep editing to return to the rig and save them.
+          </p>
+          <ActionRow>
+            <Button variant="outline" onClick={() => leave(false)}>
+              Keep editing
+            </Button>
+            <Button onClick={() => leave(true)}>Discard and open</Button>
+          </ActionRow>
         </AdjustmentDialog>
       )}
       {discarding && (

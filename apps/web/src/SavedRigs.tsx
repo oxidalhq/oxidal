@@ -26,6 +26,7 @@ import { FailureNotice } from './FailureNotice';
 import { presetChain, useLv2Names } from './features/library/presetChain';
 import { PresetRow, PresetTile } from './features/library/PresetRow';
 import { duplicatePreset, setListMember } from './features/library/setList';
+import { confirmLeavingEdits } from './features/rig/unsavedGuard';
 import { useFailure } from './lib/useFailure';
 import { requestMidiAssignments } from './midiNavigation';
 import {
@@ -397,6 +398,9 @@ export function SavedRigs({
     void readRig();
   }, [playingRevision, refresh, reload, origin, searching]);
   async function play(revision: string, openMidi = false) {
+    const name =
+      bankOrder.find((p) => p.revision === revision)?.name ?? 'this preset';
+    if (!(await confirmLeavingEdits(name))) return;
     setBusy(true);
     setLoadingId(revision);
     clear();

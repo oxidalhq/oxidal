@@ -35,6 +35,7 @@ import {
   suggestedSets,
 } from './features/library/setList';
 import { SetOrderList } from './features/library/SetOrderList';
+import { confirmLeavingEdits } from './features/rig/unsavedGuard';
 import { friendlyError } from './lib/friendlyError';
 import { useFailure } from './lib/useFailure';
 import { requestMidiAssignments } from './midiNavigation';
@@ -134,6 +135,7 @@ export function LibraryManagement({
   }
   async function open(item: Item, midi = false) {
     if (writing.current) return;
+    if (!(await confirmLeavingEdits(item.name))) return;
     writing.current = true;
     setBusy(true);
     clear();

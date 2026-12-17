@@ -30,6 +30,7 @@ import type {
 } from '../../../generated/contract';
 import { friendlyError } from '../../../lib/friendlyError';
 import { playScenes } from '../../../presetChoices';
+import { confirmLeavingEdits } from '../../rig/unsavedGuard';
 import { presetCopy } from '../newPreset';
 import { installPack } from './finish';
 import {
@@ -396,6 +397,7 @@ export function useOxidalSounds({
     if (!connected) return 'Reconnect to the device and try Play again.';
     if (busy || building.current || startingPlayback.current)
       return 'Wait for the current operation to finish, then try Play again.';
+    if (!(await confirmLeavingEdits(item.name))) return null;
     startingPlayback.current = true;
     setError('');
     setNotice('');
