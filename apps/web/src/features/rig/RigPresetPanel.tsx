@@ -3,7 +3,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { Eyebrow } from '@oxidal/design-system/components/text';
 import { cn } from '@oxidal/design-system/lib/cn';
 
-import { SET_LIST_CHANGED } from '../../api';
+import {
+  midiPosition,
+  recallOccurrence,
+  SET_LIST_CHANGED,
+  type SetOrder,
+  setOrder,
+} from '../../api';
+import { friendlyError } from '../../lib/friendlyError';
 import {
   choiceKey,
   choiceSource,
@@ -12,6 +19,7 @@ import {
   type PresetChoice,
 } from '../../presetChoices';
 import { LibrarySearch } from '../library/LibrarySearch';
+import { confirmLeavingEdits } from './unsavedGuard';
 
 const keyOf = (c: PresetChoice) =>
   c.kind === 'scenes'
@@ -48,12 +56,15 @@ export function RigPresetPanel({
     window.addEventListener(SET_LIST_CHANGED, changed);
     return () => window.removeEventListener(SET_LIST_CHANGED, changed);
   }, []);
+  // The set list itself, so a preset played twice shows twice, in set order.
+  const [order, setOrderShown] = useState<SetOrder | null>(null);
   useEffect(() => {
     let live = true;
-    void loadPresetChoices()
-      .then((loaded) => {
+    void Promise.all([loadPresetChoices(), setOrder().catch(() => null)])
+      .then(([loaded, set]) => {
         if (!live) return;
         setItems(loaded.items);
+        setOrderShown(set);
         setError(loaded.error);
       })
       .finally(() => {
@@ -64,8 +75,61 @@ export function RigPresetPanel({
     };
   }, [refresh, edits]);
 
+  // Which set entry is playing, when the playing preset came from the set.
+  const [current, setCurrent] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void midiPosition().then(
+      (p) => live && setCurrent(p.occurrence?.entry.id ?? null),
+      () => live && setCurrent(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [playingKey, refresh, edits]);
+  const [recalling, setRecalling] = useState(false);
+  const recall = async (id: string, name: string) => {
+    if (!order || recalling) return;
+    if (!(await confirmLeavingEdits(name))) return;
+    setRecalling(true);
+    setError('');
+    try {
+      await recallOccurrence(id, order.revision);
+      setCurrent(id);
+    } catch (cause) {
+      setError(friendlyError(cause, 'open this set list entry'));
+      setEdits((n) => n + 1);
+    } finally {
+      setRecalling(false);
+    }
+  };
+
   const needle = query.trim().toLowerCase();
-  const setList = useMemo(() => items.filter((c) => c.inSetList), [items]);
+  const setList = useMemo(() => {
+    if (!order)
+      return items
+        .filter((c) => c.inSetList)
+        .map((choice) => ({ choice, entry: null as string | null }));
+    const byReference = new Map(
+      items.map((c) => [
+        c.kind === 'scenes'
+          ? `rig:${c.revision}`
+          : `${c.owned ? 'owned' : 'original'}:${c.id}`,
+        c,
+      ]),
+    );
+    return order.entries.flatMap(({ entry }) => {
+      const choice = byReference.get(`${entry.preset.kind}:${entry.preset.id}`);
+      return choice ? [{ choice, entry: entry.id as string | null }] : [];
+    });
+  }, [items, order]);
+  // The playing entry; without one, the first entry of the playing preset.
+  const playingRow = (() => {
+    const byEntry = setList.findIndex((r) => r.entry && r.entry === current);
+    return byEntry >= 0
+      ? byEntry
+      : setList.findIndex((r) => keyOf(r.choice) === playingKey);
+  })();
   const all = useMemo(
     () =>
       items.filter(
@@ -78,15 +142,21 @@ export function RigPresetPanel({
     [items, needle],
   );
 
-  const row = (c: PresetChoice, number?: number) => {
-    const playing = keyOf(c) === playingKey;
+  const row = (
+    c: PresetChoice,
+    number?: number,
+    entry?: string | null,
+    playingEntry?: boolean,
+  ) => {
+    const playing =
+      number === undefined ? keyOf(c) === playingKey : !!playingEntry;
     return (
-      <li key={`${number ?? 'all'}:${keyOf(c)}`}>
+      <li key={`${entry ?? number ?? 'all'}:${keyOf(c)}`}>
         <button
           type="button"
-          disabled={disabled || loading}
+          disabled={disabled || loading || recalling}
           aria-current={playing ? 'true' : undefined}
-          onClick={() => onSelect(c)}
+          onClick={() => (entry ? void recall(entry, c.name) : onSelect(c))}
           className={cn(
             // Set list rows keep their numbers in one right-aligned column;
             // other rows start flush with their heading, as in Layout A.
@@ -131,12 +201,14 @@ export function RigPresetPanel({
         <section className="grid gap-1" aria-label="Set list">
           <Eyebrow>
             Set list ·{' '}
-            {setList.findIndex((c) => keyOf(c) === playingKey) >= 0
-              ? `${setList.findIndex((c) => keyOf(c) === playingKey) + 1} of ${setList.length}`
+            {playingRow >= 0
+              ? `${playingRow + 1} of ${setList.length}`
               : setList.length}
           </Eyebrow>
           <ul className="m-0 grid list-none gap-0.5 p-0">
-            {setList.map((c, i) => row(c, i + 1))}
+            {setList.map((r, i) =>
+              row(r.choice, i + 1, r.entry, i === playingRow),
+            )}
           </ul>
         </section>
       )}
