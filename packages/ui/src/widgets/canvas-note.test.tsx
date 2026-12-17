@@ -4,6 +4,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { CanvasNote } from './canvas-note';
 import { newNoteId } from './canvas-note.data';
 
+// jsdom has no pointer capture.
+HTMLElement.prototype.setPointerCapture = () => {};
+
 afterEach(() => {
   cleanup();
   delete document.documentElement.dataset.pointerDrag;
@@ -32,7 +35,6 @@ it.each([
     />,
   );
   const grip = screen.getByTitle(title);
-  grip.setPointerCapture = () => {};
   fireEvent.pointerDown(grip, { pointerId: 1, clientX: 0, clientY: 0 });
   expect(document.documentElement.dataset.pointerDrag).toBe(cursor);
   fireEvent.pointerMove(grip, { pointerId: 1, clientX: 30, clientY: 10 });
@@ -52,7 +54,6 @@ it('a cancelled drag also restores the cursor', () => {
     />,
   );
   const grip = screen.getByTitle('Drag to move');
-  grip.setPointerCapture = () => {};
   fireEvent.pointerDown(grip, { pointerId: 1 });
   fireEvent.pointerCancel(grip, { pointerId: 1 });
   expect(document.documentElement.dataset.pointerDrag).toBeUndefined();
@@ -86,4 +87,38 @@ it('a new note opens for typing and is dropped if left empty', () => {
   expect(field).toHaveFocus();
   fireEvent.blur(field, { relatedTarget: document.body });
   expect(onRemove).toHaveBeenCalled();
+});
+
+it('moves from anywhere on its header, but not from the note menu', () => {
+  const onChange = vi.fn();
+  render(
+    <CanvasNote
+      note={note}
+      scale={1}
+      editable
+      onChange={onChange}
+      onRemove={() => {}}
+    />,
+  );
+  const header = screen.getByText('Note').parentElement!;
+  expect(header).toHaveClass('cursor-grab');
+  fireEvent.pointerDown(screen.getByText('Note'), {
+    pointerId: 1,
+    clientX: 0,
+    clientY: 0,
+  });
+  fireEvent.pointerMove(header, { pointerId: 1, clientX: 20, clientY: 5 });
+  fireEvent.pointerUp(header, { pointerId: 1 });
+  expect(onChange).toHaveBeenCalledWith(
+    expect.objectContaining({ x: 30, y: 25 }),
+  );
+  onChange.mockClear();
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'Note options' }), {
+    pointerId: 2,
+  });
+  expect(document.documentElement.dataset.pointerDrag).toBeUndefined();
+  // The note itself shows an arrow, not the canvas's hand.
+  expect(document.querySelector('[data-slot="canvas-note"]')).toHaveClass(
+    'cursor-default',
+  );
 });

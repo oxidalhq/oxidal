@@ -192,18 +192,31 @@ export function CanvasNote({
       // A press on a note never pans the canvas underneath.
       onPointerDown={(e) => e.stopPropagation()}
       className={cn(
-        'relative grid grid-rows-[auto_minmax(0,1fr)] rounded-lg border border-border/70 text-foreground shadow-[0_6px_18px_rgb(0_0_0/0.08)]',
+        // Its own cursors: the canvas's hand never shows through a note.
+        'relative grid cursor-default grid-rows-[auto_minmax(0,1fr)] rounded-lg border border-border/70 text-foreground shadow-[0_6px_18px_rgb(0_0_0/0.08)]',
         TONE_CLASS[note.tone],
       )}
       style={{ width: note.w ?? NOTE_WIDTH, height: note.h }}
     >
-      <div className="flex items-center gap-0.5 px-1 pt-1 text-muted-foreground [&_svg]:size-3.5">
+      <div
+        // The whole header row moves the note, not just its grip; its own
+        // buttons (the menu) keep their clicks.
+        onPointerDown={(e) => {
+          if (!editable) return;
+          const hit = (e.target as HTMLElement).closest('button');
+          if (hit && hit.title !== 'Drag to move') return;
+          drag(e);
+        }}
+        className={cn(
+          'flex items-center gap-0.5 px-1 pt-1 text-muted-foreground [&_svg]:size-3.5',
+          editable && 'cursor-grab touch-none active:cursor-grabbing',
+        )}
+      >
         {editable && (
           <button
             type="button"
             aria-label="Move note"
             title="Drag to move"
-            onPointerDown={drag}
             className="rounded grid size-6 cursor-grab touch-none place-items-center active:cursor-grabbing"
           >
             <DotsSixVertical />
@@ -351,7 +364,7 @@ export function CanvasNote({
             setEditing(true);
           }}
           className={cn(
-            'rounded mx-2 mb-2 grid min-h-8 content-start overflow-auto px-1 py-0.5 text-left text-sm wrap-anywhere whitespace-pre-wrap outline-none focus-visible:outline-2 focus-visible:outline-ring enabled:hover:bg-background/40',
+            'rounded mx-2 mb-2 grid min-h-8 content-start overflow-auto px-1 py-0.5 text-left text-sm wrap-anywhere whitespace-pre-wrap outline-none focus-visible:outline-2 focus-visible:outline-ring enabled:cursor-text enabled:hover:bg-background/40',
             note.fixed && 'font-mono wrap-normal whitespace-pre',
           )}
         >
