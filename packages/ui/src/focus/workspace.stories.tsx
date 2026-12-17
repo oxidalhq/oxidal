@@ -1,6 +1,14 @@
+import { ListNumbers, MusicNotes } from '@phosphor-icons/react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
 import { expect, within } from 'storybook/test';
 
+import { Caption, Eyebrow } from '../components/ui/text';
+import { cn } from '../lib/cn';
+import { layoutOf } from '../lib/dock-layout';
+import { DockPlayer } from '../patterns/dock-player';
+import { type DockTool, DockZones } from '../patterns/dock-zones';
+import type { CanvasNoteData } from '../widgets/canvas-note';
 import { RigFocus } from './rig-workspace';
 
 const meta = {
@@ -374,5 +382,117 @@ export const RepeatedEntry: Story = {
       canvas.getByRole('button', { name: 'Guitar · Playing' }),
     ).toBeVisible();
     await expect(canvas.getByText(/Entry 09 · Reprise/)).toBeVisible();
+  },
+};
+
+const SET = [
+  ['Opening Drive', 'Mine · 3 scenes · 1 NAM + 4 fx'],
+  ['Clean room', 'Mine · 2 scenes · 1 NAM + 1 IR'],
+  ['Glass Harbour', 'Oxidal sounds · 4 scenes · 6 fx'],
+  ['Clean room', 'Mine · 2 scenes · 1 NAM + 1 IR'],
+  ['Last Train', 'Mine · 2 scenes · 1 NAM + 3 fx'],
+] as const;
+
+/** The docked Set list as the app draws it: numbered entries, repeats kept. */
+function SampleSetList() {
+  return (
+    <section className="grid gap-1 p-3" aria-label="Set list">
+      <Eyebrow>Set list · 2 of {SET.length}</Eyebrow>
+      <ul className="m-0 grid list-none gap-0.5 p-0">
+        {SET.map(([name, summary], i) => (
+          <li key={i}>
+            <button
+              type="button"
+              aria-current={i === 1 ? 'true' : undefined}
+              className={cn(
+                'grid w-full grid-cols-[1.25rem_minmax(0,1fr)] items-baseline gap-x-2 rounded-md px-2 py-1.5 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring',
+                i === 1 && 'bg-accent font-semibold',
+              )}
+            >
+              <span className="text-right font-mono text-xs text-muted-foreground tabular-nums">
+                {i + 1}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm">{name}</span>
+                <span className="block truncate text-xs font-normal text-muted-foreground">
+                  {summary}
+                </span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const SHOW_NOTES: CanvasNoteData[] = [
+  {
+    id: 'note-solo',
+    tone: 'paper',
+    x: 40,
+    y: -250,
+    text: '**Verse 2:** roll the guitar volume back, let the *Tweed* clean up.',
+  },
+  {
+    id: 'note-room',
+    tone: 'sage',
+    x: 620,
+    y: 150,
+    text: 'G      D\nSlow down by the river\nEm     C\nand wait for the light',
+    fixed: true,
+  },
+];
+
+function DocksAndNotesExample() {
+  const [expanded, setExpanded] = useState(false);
+  const tools: DockTool[] = [
+    {
+      id: 'setlist',
+      title: 'Set list',
+      icon: <ListNumbers />,
+      content: <SampleSetList />,
+    },
+    {
+      id: 'player',
+      title: 'Player',
+      icon: <MusicNotes />,
+      content: (
+        <DockPlayer
+          expanded={expanded}
+          onExpandedChange={setExpanded}
+          compact={<Caption>Clean room · backing track · 1:14 / 3:42</Caption>}
+          full={<strong>Clean room · 3:42</strong>}
+        />
+      ),
+    },
+  ];
+  const [layout, setLayout] = useState(() =>
+    layoutOf({ left: ['setlist'], right: ['player'] }),
+  );
+  return (
+    <div className="h-dvh bg-background text-foreground">
+      <DockZones focus tools={tools} layout={layout} onLayout={setLayout}>
+        {() => (
+          <div className="relative min-h-0 flex-1 [&_.rf]:h-full">
+            <RigFocus example="quiet" notes={SHOW_NOTES} dockInset={300} />
+          </div>
+        )}
+      </DockZones>
+    </div>
+  );
+}
+
+/** Focus with a docked Set list, the Player and two canvas notes. */
+export const DocksAndNotes: Story = {
+  name: 'Docks and notes',
+  render: () => <DocksAndNotesExample />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const set = canvas.getByRole('region', { name: 'Set list' });
+    await expect(within(set).getAllByText('Clean room')).toHaveLength(2);
+    await expect(
+      await canvas.findByRole('note', { name: /Note: Verse 2/ }),
+    ).toBeVisible();
   },
 };

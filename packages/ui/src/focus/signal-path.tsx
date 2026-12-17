@@ -7,6 +7,7 @@ import type { GraphEdge } from '../lib/chain-graph';
 import { focusGraph, type Offsets } from '../lib/focus-graph';
 import { edgeKey, type RouteAt, routeGraph } from '../lib/route-graph';
 import { sceneColour } from '../lib/scene-colours';
+import type { CanvasNoteData } from '../widgets/canvas-note';
 import { ToneBlock } from '../widgets/capture-cover';
 import { ChainCanvas } from '../widgets/chain-canvas';
 import { UnsavedBlock } from '../widgets/unsaved-block';
@@ -41,6 +42,8 @@ export function SignalPath({
   offsets,
   position,
   inspect,
+  notes,
+  onNotes,
 }: {
   route: Route;
   rig: Rig;
@@ -66,6 +69,8 @@ export function SignalPath({
   offsets: Offsets;
   position: (id: string, offset: Offsets[string]) => void;
   inspect: string | null;
+  notes?: CanvasNoteData[];
+  onNotes?: (notes: CanvasNoteData[]) => void;
 }) {
   const [drag, setDrag] = useState<Offsets>();
   const mapped = useMemo(() => routeGraph(route, glyphForBlock, true), [route]);
@@ -108,6 +113,8 @@ export function SignalPath({
         disabled={locked}
         flowing={!muted}
         off={(id) => blocks.get(id)?.enabled === false}
+        notes={notes}
+        onNotes={onNotes}
         tintWires
         tint={(id) =>
           sceneIndex >= 0 && blocks.get(id)?.enabled

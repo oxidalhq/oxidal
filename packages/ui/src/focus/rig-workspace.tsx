@@ -38,6 +38,7 @@ import { MODELS } from '../patterns/swap.fixtures';
 import type { BlockModel } from '../widgets/block-editor';
 import { BlockFullEditor } from '../widgets/block-editor';
 import { SourceCard } from '../widgets/block-source';
+import type { CanvasNoteData } from '../widgets/canvas-note';
 import { FocusHint, FocusZoom } from '../widgets/focus-zoom';
 import { PanZoom } from '../widgets/pan-zoom';
 import { PresetUnsaved } from '../widgets/preset-steps';
@@ -77,11 +78,18 @@ import { type Tool, ToolSheet } from './workspace-tools';
 export function RigFocus({
   example = 'studio',
   memory = 'review',
+  notes: initialNotes,
+  dockInset = 0,
 }: {
   example?: Example;
   memory?: string;
+  /** Canvas notes for the sample preset; none when left out. */
+  notes?: CanvasNoteData[];
+  /** Room kept clear on each side for open docks, as Fit rig does. */
+  dockInset?: number;
 }) {
   const [preset, setPreset] = useState(() => initialPreset(example));
+  const [notes, setNotes] = useState(initialNotes);
   const [clip, copy] = useState<BlockModel[]>([]);
   const [downloads, download] = useState<string[]>([]);
   const [library, store] = useState<Record<string, Version[]>>({});
@@ -120,6 +128,9 @@ export function RigFocus({
         setChart,
         page,
         turn,
+        notes,
+        setNotes,
+        dockInset,
       }}
       versions={
         library[preset.id] ?? [
@@ -153,6 +164,9 @@ function Workspace({
   setChart,
   page,
   turn,
+  notes,
+  setNotes,
+  dockInset,
   versions,
   save,
 }: {
@@ -177,6 +191,9 @@ function Workspace({
   setChart: (v: boolean) => void;
   page: number;
   turn: (v: number) => void;
+  notes?: CanvasNoteData[];
+  setNotes: (notes: CanvasNoteData[]) => void;
+  dockInset: number;
   versions: Version[];
   save: (v: Version[]) => void;
 }) {
@@ -324,7 +341,7 @@ function Workspace({
     zoom,
     cardSize: compact ? undefined : { width: 224, height: 136 },
     right: short && open ? Math.min(440, window.innerWidth * 0.56) : 0,
-    side: compact ? 0 : 126,
+    side: compact ? 0 : 126 + dockInset,
     bottom: short
       ? 74
       : preset.id === 'nested' && !open
@@ -556,6 +573,8 @@ function Workspace({
               offsets={offsets}
               position={(id, offset) => position({ ...offsets, [id]: offset })}
               inspect={inspect}
+              notes={notes}
+              onNotes={locked ? undefined : setNotes}
             />
           )}
         </div>
