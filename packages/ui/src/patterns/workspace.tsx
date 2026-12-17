@@ -1,5 +1,5 @@
 import { CaretRight } from '@phosphor-icons/react';
-import { type ReactNode, useContext } from 'react';
+import { type ReactNode, useContext, useEffect, useRef } from 'react';
 
 import {
   Select,
@@ -42,8 +42,23 @@ export function Workspace({
   const compact = useContext(CompactWorkspace);
   const titleId = `${label.toLowerCase()}-section-title`;
   const section = sections.find((s) => s.id === current);
+  const root = useRef<HTMLDivElement>(null);
+  const shown = useRef(current);
+  // A newly chosen section starts at its top, whichever way it was opened.
+  useEffect(() => {
+    if (shown.current === current) return;
+    shown.current = current;
+    for (let e = root.current?.parentElement; e; e = e.parentElement) {
+      const { overflowY } = getComputedStyle(e);
+      if (/auto|scroll/.test(overflowY) && e.scrollHeight > e.clientHeight) {
+        e.scrollTop = 0;
+        return;
+      }
+    }
+  }, [current]);
   return (
     <div
+      ref={root}
       data-slot="workspace"
       className={cn(
         'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 px-page',
