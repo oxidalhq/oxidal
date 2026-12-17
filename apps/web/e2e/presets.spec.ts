@@ -293,9 +293,11 @@ test('rig controls follow the actual session without example effects', async ({
   await rig
     .getByRole('button', { name: /^My amp TONE3000 · Model(?: |$)/ })
     .click();
-  const selectedControl = page.getByRole('slider', {
-    name: /(?:My amp )?Input gain/,
-  });
+  // A phone's editor also draws the value as a graph point; the quick
+  // control is the last slider of that name, in the parameter list.
+  const selectedControl = page
+    .getByRole('slider', { name: /(?:My amp )?Input gain/ })
+    .last();
   const phone = page.viewportSize()!.width < 768;
   const closePhoneEditor = async () => {
     if (phone) await page.keyboard.press('Escape');
@@ -338,11 +340,15 @@ test('rig controls follow the actual session without example effects', async ({
       .click();
   const rotatedControl = (
     verticalAfterRotation
-      ? page.getByRole('dialog')
-      : rig.locator('.rig-inspector-column')
+      ? page
+          .getByRole('dialog')
+          .getByRole('group', { name: 'Quick block parameters' })
+      : rig.getByRole('region', {
+          name: 'Sound controls and the selected block',
+        })
   )
-    .getByRole('group', { name: 'Quick block parameters' })
-    .getByRole('slider', { name: /(?:My amp )?Input gain/ });
+    .getByRole('slider', { name: /(?:My amp )?Input gain/ })
+    .last();
   await expect(rotatedControl).toBeVisible();
   await rotatedControl.scrollIntoViewIfNeeded();
   await expect(rotatedControl).toBeInViewport();
@@ -444,34 +450,15 @@ test('rig controls follow the actual session without example effects', async ({
   await expect(saveDialog).toHaveCount(0);
   await expect(rig.getByTestId('live-saved')).toBeVisible();
   expect(saves).toBe(1);
-  audio = {
-    ...audio,
-    slots: [
-      { target: 'slot-left', position: { lane: 0, index: 1 } },
-      { target: 'slot-right', position: { lane: 1, index: 2 } },
-    ],
-  };
-  // Add is on the chain bar (a phone adds from the chain's + tiles).
-  const add = rig.getByRole('button', { name: /^Add a block/ });
-  if (await add.isVisible()) await add.click();
-  else
-    await rig
-      .getByRole('button', { name: /^Empty slot|^Add/ })
-      .first()
-      .click();
-  await page
-    .getByRole('dialog', { name: 'Add a block' })
-    .getByRole('button', { name: 'Add NAM', exact: true })
-    .click();
-  const positions = page.getByRole('dialog', { name: 'Add NAM · position' });
+  // A session that reports controls without its route cannot take new
+  // blocks: the map offers no add or split points, so nothing can be added
+  // at a position the device did not describe.
   await expect(
-    positions.getByRole('button', { name: 'Right chain · position 3' }),
-  ).toBeVisible();
-  audio = { ...audio, revision: audio.revision + 1 };
-  await expect(
-    positions.getByRole('button', { name: 'Right chain · position 3' }),
-  ).toBeDisabled();
-  await positions.getByRole('button', { name: 'Close dialog' }).click();
+    rig.getByRole('button', { name: /^Add or split at position/ }),
+  ).toHaveCount(0);
+  await expect(rig.getByRole('button', { name: /^Add a block/ })).toHaveCount(
+    0,
+  );
   expect(saves).toBe(1);
   // A recalled session may not contain the previously selected block.
   audio = {
