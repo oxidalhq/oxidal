@@ -517,24 +517,20 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
     await fit.click();
     await expect(fit).not.toHaveAttribute('title', chosenScale);
 
-    const presetMenu = page.getByRole('button', {
-      name: /Playing preset:.*Parallel Echoes/,
-    });
-    await presetMenu.click();
-    const newEmpty = page.getByRole('button', {
-      name: 'New empty preset',
-      exact: true,
-    });
-    const desktop = page.viewportSize()!;
-    const body = page.locator('.focus-preset-picker [data-slot="dialog-body"]');
-    for (const width of [355, 390]) {
-      await page.setViewportSize({ width, height: 844 });
-      await expect(newEmpty).toBeInViewport({ ratio: 1 });
-      await expect
-        .poll(() => body.evaluate((el) => el.scrollWidth - el.clientWidth))
-        .toBeLessThanOrEqual(1);
-    }
-    await page.setViewportSize(desktop);
+    // In Focus the title opens the Library; a new empty preset comes from
+    // the canvas's right-click menu, with the same unsaved-edits question.
+    const canvasEl = focus.locator('[data-slot="chain-canvas"]');
+    const openCanvasMenu = async () => {
+      const box = (await canvasEl.boundingBox())!;
+      await page.mouse.click(box.x + 24, box.y + box.height - 24, {
+        button: 'right',
+      });
+      return page.getByRole('button', {
+        name: 'New empty preset',
+        exact: true,
+      });
+    };
+    let newEmpty = await openCanvasMenu();
     await newEmpty.click();
     const confirm = page.getByRole('dialog', {
       name: 'Discard edits and play an empty preset?',
@@ -542,7 +538,8 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
     await expect(confirm).toBeVisible();
     expect(writes).toHaveLength(2);
     await confirm.getByRole('button', { name: 'Back' }).click();
-    await expect(newEmpty).toBeVisible();
+    await page.keyboard.press('Escape');
+    newEmpty = await openCanvasMenu();
     await newEmpty.click();
     await confirm.getByRole('button', { name: 'Discard and play' }).click();
     const dropCanvas = focus.locator('[data-slot="chain-canvas"]');
