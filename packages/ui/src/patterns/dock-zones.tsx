@@ -199,11 +199,15 @@ function ToolMenu({
                 <DropdownMenuLabel>When not in use</DropdownMenuLabel>
                 {(
                   [
-                    ['keep', 'Keep open', { awake: true, autoHide: false }],
+                    [
+                      'keep',
+                      'Keep open',
+                      { awake: true, autoHide: false, collapsed: false },
+                    ],
                     [
                       'rest',
                       'Dim when idle',
-                      { awake: false, autoHide: false },
+                      { awake: false, autoHide: false, collapsed: false },
                     ],
                     [
                       'auto',

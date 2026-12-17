@@ -447,5 +447,22 @@ export const AutoHideDock: StoryObj = {
     await expect(
       canvas.queryByRole('region', { name: 'Left dock' }),
     ).not.toBeInTheDocument();
+    // Choosing Keep open again leaves the dock open.
+    await userEvent.hover(
+      await canvas.findByRole('toolbar', { name: 'Left dock, folded' }),
+    );
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Set list: where to keep it' }),
+    );
+    await userEvent.click(
+      await within(document.body).findByRole('menuitem', { name: 'Keep open' }),
+    );
+    await userEvent.unhover(
+      await canvas.findByRole('region', { name: 'Left dock' }),
+    );
+    await new Promise((done) => setTimeout(done, 1500));
+    await expect(
+      canvas.getByRole('region', { name: 'Left dock' }),
+    ).toBeVisible();
   },
 };
