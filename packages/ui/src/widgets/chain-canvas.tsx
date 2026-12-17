@@ -1080,6 +1080,14 @@ export function ChainCanvas({
         className,
       )}
       onKeyDown={(e) => {
+        // Typing in a note or using its menu keeps every key: "0" is a
+        // digit there, and the arrows move the text cursor.
+        if (
+          (e.target as HTMLElement).closest(
+            'textarea, input, [contenteditable="true"], [role="menu"]',
+          )
+        )
+          return;
         const m: Record<string, () => void> = {
           ArrowRight: () => step('right'),
           ArrowLeft: () => step('left'),

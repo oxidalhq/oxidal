@@ -128,7 +128,7 @@ export function CanvasNote({
     (
       apply: (dx: number, dy: number) => CanvasNoteData,
       per = scale,
-      cursor: 'grabbing' | 'nwse-resize' = 'grabbing',
+      cursor: 'move' | 'nwse-resize' = 'move',
     ) =>
     (start: PointerEvent) => {
       if (!editable) return;
@@ -202,14 +202,16 @@ export function CanvasNote({
         // The whole header row moves the note, not just its grip; its own
         // buttons (the menu) keep their clicks.
         onPointerDown={(e) => {
-          if (!editable) return;
+          // Presses in the note's menu reach here through React's portal
+          // bubbling; only a press on the header itself moves the note.
+          if (!editable || !e.currentTarget.contains(e.target as Node)) return;
           const hit = (e.target as HTMLElement).closest('button');
           if (hit && hit.title !== 'Drag to move') return;
           drag(e);
         }}
         className={cn(
           'flex items-center gap-0.5 px-1 pt-1 text-muted-foreground [&_svg]:size-3.5',
-          editable && 'cursor-grab touch-none active:cursor-grabbing',
+          editable && 'cursor-move touch-none',
         )}
       >
         {editable && (
@@ -217,7 +219,7 @@ export function CanvasNote({
             type="button"
             aria-label="Move note"
             title="Drag to move"
-            className="rounded grid size-6 cursor-grab touch-none place-items-center active:cursor-grabbing"
+            className="rounded grid size-6 cursor-move touch-none place-items-center"
           >
             <DotsSixVertical />
           </button>

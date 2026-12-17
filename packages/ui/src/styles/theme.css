@@ -644,9 +644,9 @@
 }
 
 /* A note being moved or resized keeps its cursor across the whole page. */
-:root[data-pointer-drag='grabbing'],
-:root[data-pointer-drag='grabbing'] * {
-  cursor: grabbing !important;
+:root[data-pointer-drag='move'],
+:root[data-pointer-drag='move'] * {
+  cursor: move !important;
 }
 :root[data-pointer-drag='nwse-resize'],
 :root[data-pointer-drag='nwse-resize'] * {

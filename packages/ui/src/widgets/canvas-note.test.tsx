@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { CanvasNote } from './canvas-note';
@@ -21,7 +22,7 @@ const note = {
 };
 
 it.each([
-  ['Drag to move', 'grabbing'],
+  ['Drag to move', 'move'],
   ['Drag to resize', 'nwse-resize'],
 ])('%s holds the %s cursor until the pointer is released', (title, cursor) => {
   const onChange = vi.fn();
@@ -101,7 +102,7 @@ it('moves from anywhere on its header, but not from the note menu', () => {
     />,
   );
   const header = screen.getByText('Note').parentElement!;
-  expect(header).toHaveClass('cursor-grab');
+  expect(header).toHaveClass('cursor-move');
   fireEvent.pointerDown(screen.getByText('Note'), {
     pointerId: 1,
     clientX: 0,
@@ -121,4 +122,26 @@ it('moves from anywhere on its header, but not from the note menu', () => {
   expect(document.querySelector('[data-slot="canvas-note"]')).toHaveClass(
     'cursor-default',
   );
+});
+
+it('removes the note from its menu', async () => {
+  const onRemove = vi.fn();
+  const onChange = vi.fn();
+  render(
+    <CanvasNote
+      note={note}
+      scale={1}
+      editable
+      onChange={onChange}
+      onRemove={onRemove}
+    />,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Note options' }));
+  await userEvent.click(
+    await screen.findByRole('menuitem', { name: 'Remove note' }),
+  );
+  expect(onRemove).toHaveBeenCalled();
+  // Choosing in the menu never starts moving the note.
+  expect(onChange).not.toHaveBeenCalled();
+  expect(document.documentElement.dataset.pointerDrag).toBeUndefined();
 });

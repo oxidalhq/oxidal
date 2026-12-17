@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 import type { ChainGraph } from '../lib/chain-graph';
+import { newNoteId } from './canvas-note.data';
 import { ChainCanvas } from './chain-canvas';
 import { PanZoom } from './pan-zoom';
 
@@ -346,4 +347,20 @@ it('keeps blocks, wires and notes on their own bottom layer', () => {
   // under the readings, editors, docks and header drawn around the canvas.
   expect(canvas).toHaveClass('isolate', 'z-0');
   expect(canvas.querySelector('[data-slot="canvas-notes"]')).not.toBeNull();
+});
+
+it('types every key into a note, even the canvas shortcuts', async () => {
+  const id = newNoteId();
+  render(
+    <ChainCanvas
+      graph={graph}
+      selected={null}
+      onSelect={() => {}}
+      notes={[{ id, tone: 'paper', x: 0, y: 0, text: '' }]}
+      onNotes={() => {}}
+    />,
+  );
+  const field = screen.getByRole('textbox');
+  await userEvent.type(field, 'Bar 0-4 +2');
+  expect(field).toHaveValue('Bar 0-4 +2');
 });
