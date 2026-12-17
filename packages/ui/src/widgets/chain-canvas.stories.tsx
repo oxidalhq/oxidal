@@ -194,9 +194,8 @@ const FIRST_NOTES: CanvasNoteData[] = [
     id: 'mids',
     text: 'Mids at 2 o’clock in small rooms.',
     tone: 'sage',
-    block: 'amp',
-    x: -30,
-    y: 70,
+    x: 240,
+    y: 120,
     perform: true,
   },
   {
@@ -248,12 +247,14 @@ function WithNotes() {
 }
 
 /**
- * Notes on the canvas, for anything: a stage reminder pinned to the amp, a
- * cue for the bridge, a riff or a lyric. They are saved with the preset and
- * never change the sound. Drag a note by its grip, press its text to edit,
- * and use its ⋯ menu for colour, pinning to the nearest block, showing it on
- * Perform and removing it. A pinned note follows its block. Left alone,
- * notes rest like docks and come back when the pointer is near.
+ * Notes on the canvas, for anything: a stage reminder for the amp, a
+ * cue for the bridge, a riff or a lyric. They are saved with the preset,
+ * never change the sound and stay apart from the chain. Add one with Add
+ * note, or right-click (press and hold on touch) empty canvas for "Add note
+ * here". Drag a note by its grip, resize it from its corner, press its text
+ * to edit, and use its ⋯ menu for colour, showing it on Perform and removing
+ * it. Left alone, notes rest like docks and come back when the pointer is
+ * near.
  */
 export const CanvasNotes: Story = {
   render: () => <WithNotes />,
@@ -263,7 +264,7 @@ export const CanvasNotes: Story = {
     await expect(notes).toHaveLength(3);
     await expect(
       canvas.getByRole('note', { name: /Mids at 2 o’clock/ }),
-    ).toHaveTextContent('Fender Super Reverb');
+    ).toContainElement(canvas.getByRole('img', { name: 'Shown on Perform' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Add note' }));
     const field = await canvas.findByRole('textbox', { name: 'Note text' });
     await userEvent.type(field, 'Ask the sound engineer for more monitor');
@@ -271,5 +272,15 @@ export const CanvasNotes: Story = {
     await expect(
       canvas.getByRole('note', { name: /more monitor/ }),
     ).toBeVisible();
+    // Right-click on empty canvas offers a note there.
+    await userEvent.pointer({
+      keys: '[MouseRight]',
+      target: canvas.getByRole('application'),
+      coords: { clientX: 200, clientY: 120 },
+    });
+    await userEvent.click(
+      await canvas.findByRole('menuitem', { name: 'Add note here' }),
+    );
+    await expect(await canvas.findAllByRole('note')).toHaveLength(5);
   },
 };

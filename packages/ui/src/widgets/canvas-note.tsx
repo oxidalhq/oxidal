@@ -1,8 +1,6 @@
 import {
   DotsSixVertical,
   DotsThree,
-  LinkSimple,
-  LinkSimpleBreak,
   Microphone,
   Trash,
 } from '@phosphor-icons/react';
@@ -31,18 +29,18 @@ const TONE_NAMES: Record<NoteTone, string> = {
 /**
  * A note on the rig canvas: a reminder, a riff, a lyric, a to-do. It is
  * saved with the preset, changes no sound, and stays off Perform unless
- * shown there. Pinned to a block it moves with that block; otherwise it
- * stays where it was put on the canvas.
+ * shown there. It stays where it was put, apart from the chain.
  */
 export type CanvasNoteData = {
   id: string;
   text: string;
   tone: NoteTone;
-  /** Canvas position, or the offset from `block` when pinned to one. */
+  /** Position on the canvas, in canvas units. */
   x: number;
   y: number;
-  /** The block it follows, by id. */
-  block?: string;
+  /** Size set by the player, in canvas units; otherwise it fits its text. */
+  w?: number;
+  h?: number;
   /** Shown on Perform too. */
   perform?: boolean;
 };
@@ -56,8 +54,8 @@ const TONE_CLASS: Record<NoteTone, string> = {
 
 /**
  * One note. Drag its grip to move it; press its text to edit, Escape or a
- * press outside to finish. Its ⋯ menu changes the colour, pins it to the
- * nearest block or frees it, shows it on Perform and removes it. Left alone
+ * press outside to finish. Its ⋯ menu changes the colour, shows it on
+ * Perform and removes it. Left alone
  * it rests like a dock, and the pointer coming near brings it back.
  * @see docs/interface.md
  */
@@ -65,25 +63,17 @@ export function CanvasNote({
   note,
   scale,
   editable,
-  blockName,
-  canPin,
   restAfter,
   onChange,
   onRemove,
-  onPin,
 }: {
   note: CanvasNoteData;
   /** The canvas zoom, so a drag follows the pointer at any zoom. */
   scale: number;
   editable: boolean;
-  /** The name of the block it follows, when pinned. */
-  blockName?: string;
-  /** A block is near enough to pin to. */
-  canPin?: boolean;
   restAfter?: number;
   onChange: (note: CanvasNoteData) => void;
   onRemove: () => void;
-  onPin: (pin: boolean) => void;
 }) {
   const [editing, setEditing] = useState(!note.text);
   const [draft, setDraft] = useState(note.text);
@@ -96,28 +86,49 @@ export function CanvasNote({
     setEditing(false);
     if (draft !== note.text) onChange({ ...note, text: draft.trim() });
   };
-  const drag = (start: PointerEvent) => {
-    if (!editable) return;
-    start.stopPropagation();
-    const target = start.currentTarget as HTMLElement;
-    target.setPointerCapture(start.pointerId);
-    const from = { x: start.clientX, y: start.clientY, nx: note.x, ny: note.y };
-    const move = (e: globalThis.PointerEvent) =>
-      onChange({
-        ...note,
-        x: from.nx + (e.clientX - from.x) / scale,
-        y: from.ny + (e.clientY - from.y) / scale,
-      });
-    const up = () => {
-      target.removeEventListener('pointermove', move);
-      target.removeEventListener('pointerup', up);
+  const box = useRef<HTMLDivElement | null>(null);
+  // Follow one pointer from a grip; `dx` and `dy` are in canvas units.
+  const track =
+    (apply: (dx: number, dy: number) => CanvasNoteData) =>
+    (start: PointerEvent) => {
+      if (!editable) return;
+      start.stopPropagation();
+      const target = start.currentTarget as HTMLElement;
+      target.setPointerCapture(start.pointerId);
+      const move = (e: globalThis.PointerEvent) =>
+        onChange(
+          apply(
+            (e.clientX - start.clientX) / scale,
+            (e.clientY - start.clientY) / scale,
+          ),
+        );
+      const up = () => {
+        target.removeEventListener('pointermove', move);
+        target.removeEventListener('pointerup', up);
+      };
+      target.addEventListener('pointermove', move);
+      target.addEventListener('pointerup', up);
     };
-    target.addEventListener('pointermove', move);
-    target.addEventListener('pointerup', up);
+  const drag = track((dx, dy) => ({ ...note, x: note.x + dx, y: note.y + dy }));
+  const resize = (start: PointerEvent) => {
+    // Start from the drawn size, so a note that grew with its text resizes
+    // from where it is.
+    const drawn = box.current?.getBoundingClientRect();
+    const w = note.w ?? NOTE_WIDTH;
+    const h = note.h ?? (drawn ? drawn.height / scale : 96);
+    track((dx, dy) => ({
+      ...note,
+      w: Math.round(Math.min(480, Math.max(140, w + dx))),
+      h: Math.round(Math.min(480, Math.max(72, h + dy))),
+    }))(start);
   };
   return (
     <div
       {...rest}
+      ref={(el) => {
+        box.current = el;
+        rest.ref(el);
+      }}
       role="note"
       aria-label={note.text ? 'Note: ' + note.text.split('\n')[0] : 'New note'}
       data-slot="canvas-note"
@@ -125,10 +136,10 @@ export function CanvasNote({
       // A press on a note never pans the canvas underneath.
       onPointerDown={(e) => e.stopPropagation()}
       className={cn(
-        'grid rounded-lg border border-border/70 text-foreground shadow-[0_6px_18px_rgb(0_0_0/0.08)]',
+        'relative grid grid-rows-[auto_minmax(0,1fr)] rounded-lg border border-border/70 text-foreground shadow-[0_6px_18px_rgb(0_0_0/0.08)]',
         TONE_CLASS[note.tone],
       )}
-      style={{ width: NOTE_WIDTH }}
+      style={{ width: note.w ?? NOTE_WIDTH, height: note.h }}
     >
       <div className="flex items-center gap-0.5 px-1 pt-1 text-muted-foreground [&_svg]:size-3.5">
         {editable && (
@@ -143,16 +154,17 @@ export function CanvasNote({
           </button>
         )}
         <span className="min-w-0 flex-1 truncate small-caps text-2xs">
-          {blockName ? (
-            <span className="inline-flex items-center gap-1">
-              <LinkSimple aria-hidden="true" />
-              {blockName}
-            </span>
-          ) : (
-            'Note'
-          )}
-          {note.perform && ' · on Perform'}
+          Note
         </span>
+        {note.perform && (
+          <Microphone
+            role="img"
+            aria-label="Shown on Perform"
+            className="shrink-0"
+          >
+            <title>Shown on Perform</title>
+          </Microphone>
+        )}
         {editable && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -179,20 +191,6 @@ export function CanvasNote({
                 </DropdownMenuItem>
               ))}
               <DropdownMenuSeparator />
-              {note.block ? (
-                <DropdownMenuItem onSelect={() => onPin(false)}>
-                  <LinkSimpleBreak />
-                  Unpin from {blockName ?? 'its block'}
-                </DropdownMenuItem>
-              ) : (
-                <DropdownMenuItem
-                  disabled={!canPin}
-                  onSelect={() => onPin(true)}
-                >
-                  <LinkSimple />
-                  Pin to the nearest block
-                </DropdownMenuItem>
-              )}
               <DropdownMenuItem
                 onSelect={() => onChange({ ...note, perform: !note.perform })}
               >
@@ -239,6 +237,15 @@ export function CanvasNote({
             <span className="text-muted-foreground">Empty note</span>
           )}
         </button>
+      )}
+      {editable && (
+        <button
+          type="button"
+          aria-label="Resize note"
+          title="Drag to resize"
+          onPointerDown={resize}
+          className="absolute right-0 bottom-0 size-4 cursor-nwse-resize touch-none rounded-br-lg bg-[linear-gradient(135deg,transparent_55%,var(--color-border)_55%,var(--color-border)_65%,transparent_65%,transparent_75%,var(--color-border)_75%,var(--color-border)_85%,transparent_85%)] opacity-60 hover:opacity-100"
+        />
       )}
     </div>
   );

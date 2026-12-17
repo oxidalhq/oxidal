@@ -6,6 +6,7 @@ import {
   MagnifyingGlassMinus,
   MagnifyingGlassPlus,
   MapTrifold,
+  NotePencil,
   Plus,
 } from '@phosphor-icons/react';
 import {
@@ -380,6 +381,13 @@ export function ChainCanvas({
   const byId = (id: string) => nodes.find((n) => n.id === id)!;
 
   const box = useRef<HTMLDivElement>(null);
+  // Where "Add note here" was asked for: on screen, and on the canvas.
+  const [noteMenu, setNoteMenu] = useState<{
+    left: number;
+    top: number;
+    x: number;
+    y: number;
+  } | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [view, setView] = useState<View>({ x: 0, y: 0, s: 1 });
   const [smooth, setSmooth] = useState(true);
@@ -1043,6 +1051,32 @@ export function ChainCanvas({
       </div>
     );
 
+  const openNoteMenu = (clientX: number, clientY: number) => {
+    const rect = box.current?.getBoundingClientRect();
+    if (!rect) return;
+    const left = clientX - rect.left;
+    const top = clientY - rect.top;
+    setNoteMenu({
+      left,
+      top,
+      x: (left - view.x) / view.s,
+      y: (top - view.y) / view.s,
+    });
+  };
+  const addNote = () => {
+    if (!noteMenu || !notes || !onNotes) return;
+    onNotes([
+      ...notes,
+      {
+        id: `note-${Date.now()}`,
+        text: '',
+        tone: 'paper',
+        x: noteMenu.x,
+        y: noteMenu.y,
+      },
+    ]);
+    setNoteMenu(null);
+  };
   return (
     <div
       ref={box}
@@ -1050,6 +1084,34 @@ export function ChainCanvas({
       role="application"
       aria-label="Signal chain. Drag to pan, pinch or press plus and minus to zoom, arrow keys to move between blocks."
       data-slot="chain-canvas"
+      onContextMenu={(e) => {
+        if (!onNotes || !notes) return;
+        // Empty canvas only: blocks, notes and controls keep their own menus.
+        if ((e.target as Element).closest('button, [role="note"], a, input'))
+          return;
+        e.preventDefault();
+        openNoteMenu(e.clientX, e.clientY);
+      }}
+      onPointerDownCapture={(e) => {
+        if (!onNotes || e.pointerType === 'mouse') return;
+        if ((e.target as Element).closest('button, [role="note"], a, input'))
+          return;
+        // Press and hold on empty canvas offers the same menu on touch.
+        const at = { x: e.clientX, y: e.clientY };
+        const hold = window.setTimeout(() => openNoteMenu(at.x, at.y), 550);
+        const cancel = (m: PointerEvent) => {
+          if (
+            m.type !== 'pointermove' ||
+            Math.hypot(m.clientX - at.x, m.clientY - at.y) > 8
+          ) {
+            window.clearTimeout(hold);
+            window.removeEventListener('pointermove', cancel);
+            window.removeEventListener('pointerup', cancel);
+          }
+        };
+        window.addEventListener('pointermove', cancel);
+        window.addEventListener('pointerup', cancel);
+      }}
       data-positioning={onPosition && moving ? true : undefined}
       data-reordering={onPosition && moving?.over ? true : undefined}
       className={cn(
@@ -1160,6 +1222,35 @@ export function ChainCanvas({
         }
       }}
     >
+      {noteMenu && (
+        <div
+          role="menu"
+          aria-label="Canvas"
+          className="shadow-lg absolute z-30 grid min-w-40 rounded-lg border border-border bg-popover p-1 text-popover-foreground"
+          style={{ left: noteMenu.left, top: noteMenu.top }}
+          onPointerDown={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              setNoteMenu(null);
+            }
+          }}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) setNoteMenu(null);
+          }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            autoFocus
+            onClick={addNote}
+            className="rounded flex min-h-control items-center gap-2 px-2 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent"
+          >
+            <NotePencil aria-hidden="true" className="size-4" />
+            Add note here
+          </button>
+        </div>
+      )}
       {notes && notes.length > 0 && (
         <div
           aria-label="Canvas notes"
@@ -1173,55 +1264,26 @@ export function ChainCanvas({
             transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`,
           }}
         >
-          {notes.map((note) => {
-            const at = note.block
-              ? nodes.find((n) => n.id === note.block)
-              : undefined;
-            const x = (at ? nodeX(at, lay) : 0) + note.x;
-            const y = (at ? nodeY(at) : 0) + note.y;
-            const replace = (next: CanvasNoteData) =>
-              onNotes?.(notes.map((n) => (n.id === next.id ? next : n)));
-            // The block whose card is nearest the note, to pin it to.
-            const nearest = nodes
-              .filter((n) => n.kind === 'block')
-              .map((n) => ({
-                n,
-                d: Math.hypot(nodeX(n, lay) - x, nodeY(n) - y),
-              }))
-              .sort((a, b) => a.d - b.d)[0]?.n;
-            return (
-              <div
-                key={note.id}
-                className="pointer-events-auto absolute"
-                style={{ left: x, top: y }}
-              >
-                <CanvasNote
-                  note={note}
-                  scale={view.s}
-                  editable={!!onNotes}
-                  blockName={at?.name}
-                  canPin={!!nearest}
-                  restAfter={noteRestAfter}
-                  onChange={replace}
-                  onRemove={() =>
-                    onNotes?.(notes.filter((n) => n.id !== note.id))
-                  }
-                  onPin={(pin) =>
-                    replace(
-                      pin && nearest
-                        ? {
-                            ...note,
-                            block: nearest.id,
-                            x: x - nodeX(nearest, lay),
-                            y: y - nodeY(nearest),
-                          }
-                        : { ...note, block: undefined, x, y },
-                    )
-                  }
-                />
-              </div>
-            );
-          })}
+          {notes.map((note) => (
+            <div
+              key={note.id}
+              className="pointer-events-auto absolute"
+              style={{ left: note.x, top: note.y }}
+            >
+              <CanvasNote
+                note={note}
+                scale={view.s}
+                editable={!!onNotes}
+                restAfter={noteRestAfter}
+                onChange={(next) =>
+                  onNotes?.(notes.map((n) => (n.id === next.id ? next : n)))
+                }
+                onRemove={() =>
+                  onNotes?.(notes.filter((n) => n.id !== note.id))
+                }
+              />
+            </div>
+          ))}
         </div>
       )}
       <div
