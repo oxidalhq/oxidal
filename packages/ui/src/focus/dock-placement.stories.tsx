@@ -49,7 +49,13 @@ function FocusDockExample({
   folded = false,
   restAfter,
   open = false,
-}: { folded?: boolean; restAfter?: number; open?: boolean } = {}) {
+  autoHide = false,
+}: {
+  folded?: boolean;
+  restAfter?: number;
+  open?: boolean;
+  autoHide?: boolean;
+} = {}) {
   const mixer = useRehearsalStems();
   const [expanded, setExpanded] = useState(false);
   const focusTools: DockTool[] = [
@@ -95,9 +101,14 @@ function FocusDockExample({
           { left: ['library', 'setlist'], right: ['player'] },
           { left: { collapsed: true }, right: { collapsed: true } },
         )
-      : open
-        ? layoutOf({ left: ['setlist', 'library'], right: ['player'] })
-        : layoutOf({}),
+      : autoHide
+        ? layoutOf(
+            { left: ['setlist', 'library'], right: ['player'] },
+            { left: { autoHide: true, collapsed: true } },
+          )
+        : open
+          ? layoutOf({ left: ['setlist', 'library'], right: ['player'] })
+          : layoutOf({}),
   );
   return (
     <div className="h-dvh bg-background text-foreground">
@@ -411,5 +422,30 @@ export const RestingDocks: StoryObj = {
     await expect(left).toHaveAttribute('data-resting');
     await userEvent.hover(left);
     await expect(left).not.toHaveAttribute('data-resting');
+  },
+};
+
+/**
+ * Auto-hide, for quick jobs such as picking the next preset: the dock stays
+ * folded to its icons, opens over the canvas when the pointer rests on them,
+ * and folds again half a second after the pointer leaves, unless you are
+ * typing in it or one of its menus is open. A tap opens it on touch screens.
+ * Each dock's ⋯ menu chooses Keep open, Dim when idle or Auto-hide.
+ */
+export const AutoHideDock: StoryObj = {
+  render: () => <FocusDockExample autoHide restAfter={8000} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const strip = await canvas.findByRole('toolbar', {
+      name: 'Left dock, folded',
+    });
+    await userEvent.hover(strip);
+    const dock = await canvas.findByRole('region', { name: 'Left dock' });
+    await expect(dock).toBeVisible();
+    await userEvent.unhover(dock);
+    await new Promise((done) => setTimeout(done, 700));
+    await expect(
+      canvas.queryByRole('region', { name: 'Left dock' }),
+    ).not.toBeInTheDocument();
   },
 };

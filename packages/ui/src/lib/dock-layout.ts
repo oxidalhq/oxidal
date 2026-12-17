@@ -30,6 +30,11 @@ export type Zone = {
   glass: boolean;
   /** Stays fully drawn instead of resting when left alone. */
   awake?: boolean;
+  /**
+   * Folded until wanted: pointing at its strip opens it over the canvas and
+   * it folds again when the pointer and focus leave.
+   */
+  autoHide?: boolean;
 };
 
 export type FloatingTool = {

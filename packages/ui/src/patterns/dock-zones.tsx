@@ -16,6 +16,7 @@ import {
 } from '@phosphor-icons/react';
 import {
   type DragEvent,
+  type FocusEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   useCallback,
@@ -109,6 +110,11 @@ type Act = {
   focus: boolean;
   /** Milliseconds before a dock left alone rests; absent, docks never rest. */
   restAfter?: number;
+  /** Open an auto-hiding zone for now, optionally on one tool, or let it fold. */
+  peek: (id: ZoneId | null, tool?: string) => void;
+  /** Fold a peeking zone after a short grace, unless the pointer returns. */
+  leave: (id: ZoneId) => void;
+  peeking: ZoneId | null;
   move: (id: string, to: DockTarget, at?: { x: number; y: number }) => void;
   zone: (id: ZoneId, change: Partial<Zone>) => void;
   drag: (id: string | null) => void;
@@ -189,12 +195,43 @@ function ToolMenu({
               </DropdownMenuItem>
             )}
             {act.restAfter && (
-              <DropdownMenuItem
-                onSelect={() => act.zone(zoneId, { awake: !zone.awake })}
-              >
-                <Eye />
-                {zone.awake ? 'Let it rest when idle' : 'Keep visible'}
-              </DropdownMenuItem>
+              <>
+                <DropdownMenuLabel>When not in use</DropdownMenuLabel>
+                {(
+                  [
+                    ['keep', 'Keep open', { awake: true, autoHide: false }],
+                    [
+                      'rest',
+                      'Dim when idle',
+                      { awake: false, autoHide: false },
+                    ],
+                    [
+                      'auto',
+                      'Auto-hide',
+                      { awake: false, autoHide: true, collapsed: true },
+                    ],
+                  ] as const
+                ).map(([key, label, change]) => {
+                  const now = zone.autoHide
+                    ? 'auto'
+                    : zone.awake
+                      ? 'keep'
+                      : 'rest';
+                  return (
+                    <DropdownMenuItem
+                      key={key}
+                      aria-checked={now === key}
+                      onSelect={() => {
+                        act.zone(zoneId, change);
+                        if (key === 'auto') act.peek(null);
+                      }}
+                    >
+                      <Eye className={now === key ? '' : 'opacity-0'} />
+                      {label}
+                    </DropdownMenuItem>
+                  );
+                })}
+              </>
             )}
             <DropdownMenuItem
               onSelect={() => act.zone(zoneId, { collapsed: true })}
@@ -310,7 +347,11 @@ function Strip({
       variant="ghost"
       size="icon-xs"
       aria-label={`Open the ${ZONE_NAMES[zoneId].toLowerCase()}`}
-      onClick={() => act.zone(zoneId, { collapsed: false })}
+      onClick={() =>
+        zone.autoHide
+          ? act.peek(zoneId)
+          : act.zone(zoneId, { collapsed: false })
+      }
       className="[@media(pointer:coarse)]:size-touch"
     >
       {OPEN_ICON[zoneId]}
@@ -326,7 +367,11 @@ function Strip({
         size="icon-xs"
         title={tool.title}
         aria-label={`Open ${tool.title}${tool.running ? `. ${tool.running}` : ''}`}
-        onClick={() => act.zone(zoneId, { collapsed: false, active: id })}
+        onClick={() =>
+          zone.autoHide
+            ? act.peek(zoneId, id)
+            : act.zone(zoneId, { collapsed: false, active: id })
+        }
         className="relative [@media(pointer:coarse)]:size-touch"
       >
         {tool.icon}
@@ -347,6 +392,11 @@ function Strip({
       aria-orientation={across ? 'horizontal' : 'vertical'}
       data-slot="dock-strip"
       data-zone={zoneId}
+      data-auto-hide={zone.autoHide || undefined}
+      // An auto-hiding dock opens when the pointer rests on its strip.
+      onPointerEnter={(e) => {
+        if (zone.autoHide && e.pointerType === 'mouse') act.peek(zoneId);
+      }}
       className={cn(
         'pointer-events-auto flex items-center gap-0.5',
         !across && 'flex-col',
@@ -451,6 +501,14 @@ function ZonePanel({
   return (
     <section
       {...rest}
+      {...(act.peeking === zoneId && {
+        'data-peeking': true,
+        onPointerEnter: () => act.peek(zoneId),
+        onPointerLeave: () => act.leave(zoneId),
+        onBlur: (e: FocusEvent<HTMLElement>) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) act.leave(zoneId);
+        },
+      })}
       aria-label={ZONE_NAMES[zoneId]}
       data-slot="dock-zone"
       tabIndex={limit || (act.focus && bottom) ? -1 : undefined}
@@ -785,6 +843,18 @@ export type DockParts = {
  * The three zones around a screen's middle. `children` gets the bottom zone
  * to place: above the chain bar on the Rig, above the bottom row on Perform.
  */
+/** One pending action at a time: starting another replaces it. */
+class Timer {
+  private id: number | undefined;
+  start(run: () => void, ms: number) {
+    this.clear();
+    this.id = window.setTimeout(run, ms);
+  }
+  clear() {
+    window.clearTimeout(this.id);
+  }
+}
+
 export function DockZones({
   tools,
   layout,
@@ -821,7 +891,15 @@ export function DockZones({
 }) {
   const bothSides = useMedia('(min-width: 75rem)') || focus;
   const tall = useMedia('(min-height: 45rem)');
-  const shown = fitLayout(layout, bothSides);
+  // An auto-hiding zone opens for now without changing the saved layout.
+  const [peeking, setPeeking] = useState<ZoneId | null>(null);
+  // One timer for opening and folding, kept across renders.
+  const [peekTimer] = useState(() => new Timer());
+  const fitted = fitLayout(layout, bothSides);
+  const shown =
+    peeking && fitted.zones[peeking].autoHide
+      ? setZone(fitted, peeking, { collapsed: false })
+      : fitted;
   const root = useRef<HTMLDivElement>(null);
   // Restoring the bottom strip removes the clicked button. Give focus
   // to its panel so the side tools cannot intercept the next click.
@@ -855,10 +933,42 @@ export function DockZones({
     update();
     return () => observer.disconnect();
   }, [focus]);
+  // Fold a peeking zone after `ms`, unless it is in use by then.
+  const fold = (id: ZoneId, ms: number) =>
+    peekTimer.start(() => {
+      const panel = document.querySelector<HTMLElement>(
+        `[data-slot="dock-zone"][data-zone="${id}"]`,
+      );
+      if (
+        panel?.matches(':hover') ||
+        panel?.contains(document.activeElement) ||
+        panel?.querySelector('[aria-expanded="true"]')
+      )
+        return;
+      setPeeking((now) => (now === id ? null : now));
+    }, ms);
   const act: Act = {
     sideLimit: focus ? sideLimit : undefined,
     focus,
     restAfter: restAfter ?? undefined,
+    peeking,
+    peek: (id, tool) => {
+      peekTimer.clear();
+      if (tool && id) onLayout(setZone(layout, id, { active: tool }));
+      if (id === null || id === peeking) {
+        setPeeking(id);
+        return;
+      }
+      // A short pause first, so passing the edge does not flash it open;
+      // then it folds again unless the pointer or focus moves into it.
+      const open = () => {
+        setPeeking(id);
+        fold(id, 1200);
+      };
+      if (tool) open();
+      else peekTimer.start(open, 150);
+    },
+    leave: (id) => fold(id, 500),
     move: (id, to, at) => {
       setDragging(null);
       onLayout(
