@@ -8,6 +8,7 @@ import {
   type Offsets,
 } from '@oxidal/design-system/lib/focus-graph';
 import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
+import type { CanvasNoteData } from '@oxidal/design-system/widgets/canvas-note';
 import { ChainCanvas } from '@oxidal/design-system/widgets/chain-canvas';
 import { SilentBranchesToggle } from '@oxidal/design-system/widgets/silent-branches-toggle';
 import { UnsavedBlock } from '@oxidal/design-system/widgets/unsaved-block';
@@ -37,6 +38,9 @@ export function RouteMap(
     insetSide?: number;
     /** Audio is running: the lines show the sound flowing. */
     flowing?: boolean;
+    /** Notes drawn on the Focus map. */
+    notes?: CanvasNoteData[];
+    onNotes?: (notes: CanvasNoteData[]) => void;
   },
 ) {
   const vertical = useVerticalRig();
@@ -138,6 +142,9 @@ export function RouteMap(
           flowing={props.flowing}
           graph={focus?.graph ?? graph}
           freePan={!!f}
+          notes={f ? props.notes : undefined}
+          onNotes={f ? props.onNotes : undefined}
+          noteRestAfter={8000}
           insetTop={insetTop}
           frame={
             frame && f

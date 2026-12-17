@@ -2,8 +2,10 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Caption } from '@oxidal/design-system/components/text';
 import { useChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
+import { notePoint } from '@oxidal/design-system/lib/note-space';
 import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
 import { useRemembered } from '@oxidal/design-system/lib/use-remembered';
+import { useNotice } from '@oxidal/design-system/notices';
 import {
   ChainWorkspace,
   type ChainWorkspaceLayout,
@@ -25,6 +27,7 @@ import { RigChainSurface } from './RigChainSurface';
 import { useRigChangeTools } from './RigChanges';
 import { RigEdgeLanes } from './RigEdgeLanes';
 import { RigFileDrop } from './RigFileDrop';
+import { useCanvasNotes } from './useCanvasNotes';
 import { type FocusTab, useFocusView } from './useFocusView';
 import type { RigViewProps } from './useMixedRigSession';
 
@@ -132,6 +135,28 @@ export function RigWorkspace({
     !!state.save?.running ||
     draftCount > 0;
   const stream = state.configured?.stream?.input;
+  // Notes sit on the Focus map beside the playing preset; Protect keeps
+  // them read-only like the rest of the rig.
+  const notes = useCanvasNotes(
+    active && view === 'map' ? state.configured?.revision : null,
+  );
+  useNotice(
+    'canvas-notes',
+    notes.error ? { tone: 'error', text: notes.error } : null,
+  );
+  const editNotes = notes.notes && !vm.protected ? notes.change : undefined;
+  const addNote = (point: { x: number; y: number }) => {
+    const canvas = document
+      .elementsFromPoint(point.x, point.y)
+      .map((el) => el.closest('[data-slot="chain-canvas"]'))
+      .find(Boolean);
+    const at = canvas && notePoint(canvas, point.x, point.y);
+    if (!at || !notes.notes || !editNotes) return;
+    editNotes([
+      ...notes.notes,
+      { id: `note-${Date.now()}`, text: '', tone: 'paper', x: at.x, y: at.y },
+    ]);
+  };
 
   const chain = (
     <RigFileDrop
@@ -149,6 +174,8 @@ export function RigWorkspace({
         onView={setView}
         control={canvas}
         insetSide={insetSide}
+        notes={active ? (notes.notes ?? undefined) : undefined}
+        onNotes={editNotes}
       />
       {!phone && (
         <RigEdgeLanes
@@ -184,6 +211,7 @@ export function RigWorkspace({
               onEmptyPreset={waiting || f.pending ? undefined : onEmptyPreset}
               onFit={canvas.fit}
               onTidy={f.tidy}
+              onAddNote={editNotes && view === 'map' ? addNote : undefined}
             >
               {chain}
             </FocusCanvasMenu>

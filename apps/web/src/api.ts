@@ -2386,3 +2386,42 @@ export async function captureLevels(id: string) {
     throw new Error('Incompatible capture levels');
   return body;
 }
+
+export type CanvasNotes = Contract['canvas_notes'];
+export type CanvasNotesUpdate = Contract['canvas_notes_update'];
+const canvasNotesValidator = ajv.compile<CanvasNotes>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/CanvasNotes',
+});
+
+/**
+ * The notes kept beside the preset at `revision`. The device keeps them per
+ * preset, so every version of a preset shows the same notes.
+ */
+export async function canvasNotes(
+  revision: string,
+  signal?: AbortSignal,
+): Promise<CanvasNotes> {
+  const body = await presetResponse(
+    await fetch(`/api/v1/presets/rigs/${encodeURIComponent(revision)}/notes`, {
+      signal,
+    }),
+  );
+  if (!canvasNotesValidator(body)) throw new Error('Incompatible notes');
+  return body;
+}
+
+/** Replace the preset's notes; `expected` is the revision last read. */
+export async function saveCanvasNotes(
+  revision: string,
+  update: CanvasNotesUpdate,
+): Promise<CanvasNotes> {
+  const body = await presetResponse(
+    await fetch(
+      `/api/v1/presets/rigs/${encodeURIComponent(revision)}/notes`,
+      json('PUT', update),
+    ),
+  );
+  if (!canvasNotesValidator(body)) throw new Error('Incompatible notes');
+  return body;
+}

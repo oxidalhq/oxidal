@@ -7,6 +7,7 @@ import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-
 import { namSizeLabel } from '@oxidal/design-system/lib/nam-size';
 import { sceneColour } from '@oxidal/design-system/lib/scene-colours';
 import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
+import type { CanvasNoteData } from '@oxidal/design-system/widgets/canvas-note';
 import { ToneBlock } from '@oxidal/design-system/widgets/capture-cover';
 import { PanZoom } from '@oxidal/design-system/widgets/pan-zoom';
 
@@ -60,11 +61,16 @@ export function RigChainSurface({
   rig,
   vm,
   focus,
+  notes,
+  onNotes,
   view: viewIn,
   onView,
   control,
   insetSide,
 }: RigViewProps & {
+  /** Notes on the Focus map, and how to change them; absent off the map. */
+  notes?: CanvasNoteData[];
+  onNotes?: (notes: CanvasNoteData[]) => void;
   changedBlocks?: Set<string>;
   focus?: FocusView;
   view?: 'map' | 'tree';
@@ -259,6 +265,8 @@ export function RigChainSurface({
           control={control}
           insetSide={insetSide}
           flowing={running}
+          notes={notes}
+          onNotes={onNotes}
           toolbarExtra={
             epaper || control ? undefined : (
               <div
@@ -436,8 +444,12 @@ export function ChainDrawing({
   control,
   insetSide,
   flowing,
+  notes,
+  onNotes,
   ...props
 }: RouteTreeProps & {
+  notes?: CanvasNoteData[];
+  onNotes?: (notes: CanvasNoteData[]) => void;
   focus?: FocusMap;
   map: boolean;
   control?: ChainCanvasControl;
@@ -457,6 +469,8 @@ export function ChainDrawing({
     return (
       <RouteMap
         focus={focus}
+        notes={notes}
+        onNotes={onNotes}
         carriedZoom={framing.zoom}
         {...props}
         control={control}
