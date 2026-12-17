@@ -5,7 +5,8 @@ import { expect, within } from 'storybook/test';
 import { cn } from '../lib/cn';
 
 /**
- * Oxidal side by side with TONE3000's design requirements for API partners.
+ * Oxidal side by side with TONE3000's design requirements for apps that use
+ * its API. Oxidal is not a TONE3000 partner and never claims to be.
  * Each row pairs what TONE3000 asks for with the Oxidal story that answers
  * it, and says plainly where Oxidal falls short.
  * Source: https://www.tone3000.com/api#design-requirements (read 2026-12-17).
@@ -45,14 +46,14 @@ const REQUIREMENTS: {
   },
   {
     n: 2,
-    title: 'Partnership splash',
+    title: 'Introduction before sign-in',
     asks: [
-      'Before sign-in, show a splash that introduces the partnership and its value, with the partner’s logo and a Continue button.',
-      'TONE3000 suggests copy saying the partner has teamed up with TONE3000 for a large community library of NAM captures and IRs of real gear.',
+      'Before sign-in, show a screen that introduces TONE3000 and what it offers, with a Continue button.',
+      'TONE3000 calls this a partnership splash and suggests copy for formal partners.',
     ],
     verdict: 'Missing',
     oxidal:
-      'Signed out, the browser shows a one-line notice, “Sign in to search TONE3000”, and a Sign in button. There is no partnership screen and no full TONE3000 logo before sign-in.',
+      'Oxidal is not a TONE3000 partner, so it must not use the partnership copy or claim any endorsement. An honest introduction would meet the intent: TONE3000 is a community library of NAM captures and IRs, Oxidal reads it through TONE3000’s public API, and sign-in happens on TONE3000. Today, signed out, the browser shows only “Sign in to search TONE3000” and a Sign in button, with no introduction and no full TONE3000 logo.',
     story: {
       id: 'patterns-model-browser--signed-out',
       name: 'Model browser · not signed in',
@@ -208,8 +209,10 @@ function Compliance() {
       <header className="grid gap-2">
         <h1 className="text-2xl font-semibold">TONE3000 design requirements</h1>
         <p className="max-w-3xl text-sm text-muted-foreground">
-          What TONE3000 asks of API partners, beside the Oxidal design that
-          answers it. Read from{' '}
+          What TONE3000 asks of apps that use its API, beside the Oxidal design
+          that answers it. Oxidal is not a TONE3000 partner: it follows these
+          requirements without claiming any partnership or endorsement. Read
+          from{' '}
           <a
             className="underline"
             href={SOURCE}
