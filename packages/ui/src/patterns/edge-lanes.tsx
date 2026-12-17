@@ -264,7 +264,9 @@ export function EdgeLane({
           <div
             role="group"
             aria-label={side === 'left' ? 'Input' : 'Processing and output'}
-            className="flex flex-col justify-center gap-4"
+            // A very short window has no room for them beside the header and
+            // editors; the meters and the IN and OUT controls stay.
+            className="flex flex-col justify-center gap-4 [@media(max-height:560px)]:hidden"
           >
             {figures.map((f, i) => {
               const figure = (

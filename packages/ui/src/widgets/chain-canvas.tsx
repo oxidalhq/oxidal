@@ -87,6 +87,8 @@ function visibleSides(canvas: HTMLElement, side: number, right: number) {
 }
 
 /** Height of the toolbar along the top of the drawing, with its margin. */
+/** Least height Fit rig fits the chain into, however short the window. */
+const MIN_FIT_HEIGHT = 140;
 const TOOLBAR_H = 56;
 const clamp = (v: number, lo: number, hi: number) =>
   Math.min(hi, Math.max(lo, v));
@@ -469,7 +471,12 @@ export function ChainCanvas({
       const side = floating ? 0 : insetSide;
       const scaleIn = (width: number) =>
         clamp(
-          Math.min((width - padding - 2 * side) / d.w, (h - top - 32) / d.h),
+          Math.min(
+            (width - padding - 2 * side) / d.w,
+            // A very short window leaves almost no room between the bars:
+            // fit to a usable height and let the bars overlap, never to a speck.
+            Math.max(MIN_FIT_HEIGHT, h - top - 32) / d.h,
+          ),
           minZoom,
           1.5,
         );
