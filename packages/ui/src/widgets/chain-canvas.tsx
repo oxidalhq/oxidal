@@ -44,12 +44,13 @@ import {
 } from '../lib/chain-graph';
 import { cn } from '../lib/cn';
 import { fitClearOf } from '../lib/fit-docks';
-import { noteScale } from '../lib/note-space';
+import { noteScale, withNotes } from '../lib/note-space';
 import { useMedia } from '../lib/use-media';
 import { useRemembered } from '../lib/use-remembered';
 import { wheelZoom } from '../lib/wheel-zoom';
 import { BlockGlyph } from './block-glyph';
 import { CanvasNote, type CanvasNoteData } from './canvas-note';
+import { NOTE_WIDTH } from './canvas-note.data';
 import { DragGrip } from './chain';
 
 /**
@@ -427,6 +428,12 @@ export function ChainCanvas({
   const viewRef = useRef(view);
   const bounds = useMemo(() => graphBounds(nodes, lay), [nodes, lay]);
   const dims = useRef(bounds);
+  const notesRef = useRef(notes);
+  const originRef = useRef(noteOrigin);
+  useEffect(() => {
+    notesRef.current = notes;
+    originRef.current = noteOrigin;
+  });
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const drag = useRef<{
     x: number;
@@ -468,7 +475,15 @@ export function ChainCanvas({
       reserve = bottom,
     ) => {
       if (!w) return;
-      const d = dims.current;
+      // Fit rig takes in every note too; opening a block frames the chain.
+      const d = whole
+        ? withNotes(
+            dims.current,
+            notesRef.current,
+            originRef.current,
+            NOTE_WIDTH,
+          )
+        : dims.current;
       w = Math.max(1, w - right);
       h = Math.max(1, h - reserve);
       // The toolbar sits along the top; the chain is centred in the space below it.
