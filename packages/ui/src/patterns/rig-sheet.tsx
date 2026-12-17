@@ -1,5 +1,5 @@
 import { SidebarSimple } from '@phosphor-icons/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 
 import { Button } from '../components/ui/button';
 import {
@@ -26,6 +26,22 @@ export function RigSheet({
   const change = (open: boolean) => {
     if (!open) onClose();
   };
+  // The sheet opens from a link or reading rather than its own trigger, so
+  // closing it returns focus to whatever opened it when that is still there.
+  useEffect(() => {
+    const opener = document.activeElement;
+    return () => {
+      requestAnimationFrame(() => {
+        if (
+          opener instanceof HTMLElement &&
+          opener !== document.body &&
+          opener.isConnected &&
+          (document.activeElement === document.body || !document.activeElement)
+        )
+          opener.focus();
+      });
+    };
+  }, []);
   return (
     <Sheet open onOpenChange={change}>
       <SheetContent
