@@ -141,7 +141,8 @@ export function NativeChainWorkspace({
 }) {
   const canvas = useChainCanvasControl();
   const [view, setView] = useChainView();
-  const epaper = useEpaper();
+  // Focus keeps its canvas on e-paper; Classic draws a list there.
+  const epaper = useEpaper() && !focus;
   const [height, setHeight] = useRemembered<number>(
     'oxidal.rig.chain-height',
     0,
@@ -187,7 +188,7 @@ export function NativeChainWorkspace({
     label: 'Sounding tone blocks',
     list: epaper,
   };
-  if (focus && !epaper)
+  if (focus)
     return (
       <NativeFocusWorkspace
         key={focus.scope}

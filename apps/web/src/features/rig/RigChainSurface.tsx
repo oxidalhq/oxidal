@@ -97,7 +97,9 @@ export function RigChainSurface({
     selected,
     selectedLaneTile,
   } = vm;
-  const epaper = useEpaper();
+  // Classic on e-paper draws the chain as a list; Focus keeps its canvas,
+  // and e-paper's stylesheet already removes its motion.
+  const epaper = useEpaper() && !focus;
   const plugins = useLv2Catalog({ rig, vm });
   // The chain graph (map) is how the chain is drawn; the tree is second.
   const [ownView, setOwnView] = useChainView();

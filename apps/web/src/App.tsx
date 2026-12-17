@@ -257,7 +257,7 @@ function InstrumentApp() {
     }
   });
   // The layout belongs to the player, including between audio engines.
-  const focus = focusRig && displayMode !== 'epaper' && !setupOpen;
+  const focus = focusRig && !setupOpen;
   // Navigation retains its real URL and leave guards. During Focus it changes
   // the sheet, while the same rig stays in the same React position.
   const view = focus ? 'rig' : route;
@@ -1027,9 +1027,7 @@ function InstrumentApp() {
                   <FeatureBoundary name="the mixed rig">
                     <MixedRig
                       focus={focus}
-                      onLayoutChange={
-                        displayMode === 'epaper' ? undefined : setLayout
-                      }
+                      onLayoutChange={setLayout}
                       connected={connected}
                       onPlaying={setMixedName}
                       onPlayingRevision={focus ? setPlayingRevision : undefined}
@@ -1305,7 +1303,7 @@ function InstrumentApp() {
                         <SettingGroup title="Mixed rig layout">
                           <SettingRow
                             label="Rig workspace"
-                            caption="Focus is the default. This browser remembers your choice. E-paper keeps the list."
+                            caption="Focus is the default. This browser remembers your choice. On e-paper, Focus draws without motion."
                           >
                             <div
                               className="flex gap-1"

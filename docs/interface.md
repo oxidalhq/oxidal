@@ -13,7 +13,7 @@ The [README](../README.md) shows the current Rig map.
 
 ## Focus layout
 
-The Rig opens in **Focus** by default. Switch at **Settings → Display → Mixed rig layout**. From Focus, use **Rig options → Use Classic layout**. In Classic, expand the preset bar and choose **More preset actions → Use Focus layout**. The browser remembers your choice, including a previous choice of Classic. E-paper keeps the list. Standalone native presets also use the Focus canvas.
+The Rig opens in **Focus** by default. Switch at **Settings → Display → Mixed rig layout**. From Focus, use **Rig options → Use Classic layout**. In Classic, expand the preset bar and choose **More preset actions → Use Focus layout**. The browser remembers your choice, including a previous choice of Classic. Focus also works on e-paper, where the display mode removes every animation and transition; Classic on e-paper still draws the chain as a list. Standalone native presets also use the Focus canvas.
 
 Use **Tools** to search for the player, Soundcheck, guitar profiles, MIDI or effects while keeping the graph open. Close the sheet to return to the same controls. In **Perform**, use the on-screen controller selector to choose a layout. **Edit, back to Rig** returns to the current scene with pins intact when the same rig session and source are still playing.
 

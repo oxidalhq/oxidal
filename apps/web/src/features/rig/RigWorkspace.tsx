@@ -90,7 +90,7 @@ export function RigWorkspace({
   const dock = useDockParts();
   // A phone has no edge lanes: its guitar and level stay in the panel.
   const phone = useVerticalRig();
-  const active = focus && !epaper;
+  const active = !!focus;
   const f = useFocusView({ rig, vm }, phone);
   const view = active ? focusView : classicView;
   const setView = active ? setFocusView : setClassicView;
@@ -191,10 +191,10 @@ export function RigWorkspace({
             chain
           )
         }
-        // E-paper keeps the list; the choice of drawing has nothing to switch.
+        // Classic on e-paper keeps the list; the drawing has nothing to switch.
         aboveBar={dock?.bottom || undefined}
-        chainView={epaper ? undefined : view}
-        onChainView={epaper ? undefined : setView}
+        chainView={epaper && !active ? undefined : view}
+        onChainView={epaper && !active ? undefined : setView}
         selected={block ? { name: block.label, on: block.on } : null}
         // Add is always on the bar, as C2 draws it; it says why when it waits.
         onAdd={() => {
