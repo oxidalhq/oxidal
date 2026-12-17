@@ -119,3 +119,13 @@ describe('EdgeLanes', () => {
     expect(screen.queryByRole('group', { name: 'Input' })).toBeNull();
   });
 });
+
+it('puts a soft panel behind each reading drawn over the canvas', () => {
+  const { container, rerender } = render(lanes({ figureBackdrop: true }));
+  const readings = container.querySelectorAll('[role=group] > *');
+  expect(readings.length).toBeGreaterThan(0);
+  for (const r of readings) expect(r).toHaveClass('bg-background/80');
+  rerender(lanes());
+  for (const r of container.querySelectorAll('[role=group] > *'))
+    expect(r).not.toHaveClass('bg-background/80');
+});

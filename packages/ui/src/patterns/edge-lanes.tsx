@@ -149,6 +149,13 @@ function Figure({
   );
 }
 
+/**
+ * A soft panel behind a reading drawn over the canvas, so blocks and notes
+ * passing underneath never run into its text. Solid on e-paper.
+ */
+const PANEL =
+  'bg-background/80 px-1.5 py-1 backdrop-blur-[2px] [[data-display=epaper]_&]:bg-background [[data-display=epaper]_&]:backdrop-blur-none';
+
 /** Whether a signal came through in the last few seconds. */
 function useSignal(level: number | null) {
   const [live, setLive] = useState(false);
@@ -281,13 +288,20 @@ export function EdgeLane({
                   type="button"
                   title={f.title}
                   onClick={f.onOpen}
-                  className="pointer-events-auto rounded-lg text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(pointer:coarse)]:min-h-touch"
+                  className={cn(
+                    'pointer-events-auto rounded-lg text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(pointer:coarse)]:min-h-touch',
+                    figureBackdrop && PANEL,
+                  )}
                 >
                   {figure}
                   <span className="sr-only">{words}</span>
                 </button>
               ) : (
-                <span key={f.label} title={f.title} className="block">
+                <span
+                  key={f.label}
+                  title={f.title}
+                  className={cn('block rounded-lg', figureBackdrop && PANEL)}
+                >
                   {figure}
                   <span className="sr-only">{words}</span>
                 </span>
