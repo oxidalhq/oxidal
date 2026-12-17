@@ -1470,6 +1470,8 @@ const setOrderValidator = ajv.compile<SetOrder>({
   $defs: schema.$defs,
   $ref: '#/$defs/SetOrder',
 });
+/** Sent on `window` after an edit to the set list, so every view of it reloads. */
+export const SET_LIST_CHANGED = 'oxidal:set-list-changed';
 export async function setOrder(edit?: OccurrenceEdit): Promise<SetOrder> {
   const body = await presetResponse(
     await fetch(
@@ -1478,6 +1480,7 @@ export async function setOrder(edit?: OccurrenceEdit): Promise<SetOrder> {
     ),
   );
   if (!setOrderValidator(body)) throw new Error('Incompatible set list');
+  if (edit) window.dispatchEvent(new Event(SET_LIST_CHANGED));
   return body;
 }
 export async function recallOccurrence(

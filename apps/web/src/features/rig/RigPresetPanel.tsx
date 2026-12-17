@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Eyebrow } from '@oxidal/design-system/components/text';
 import { cn } from '@oxidal/design-system/lib/cn';
 
+import { SET_LIST_CHANGED } from '../../api';
 import {
   choiceKey,
   choiceSource,
@@ -40,6 +41,13 @@ export function RigPresetPanel({
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
+  // An edit made elsewhere, such as in the Library, reloads the list.
+  const [edits, setEdits] = useState(0);
+  useEffect(() => {
+    const changed = () => setEdits((n) => n + 1);
+    window.addEventListener(SET_LIST_CHANGED, changed);
+    return () => window.removeEventListener(SET_LIST_CHANGED, changed);
+  }, []);
   useEffect(() => {
     let live = true;
     void loadPresetChoices()
@@ -54,7 +62,7 @@ export function RigPresetPanel({
     return () => {
       live = false;
     };
-  }, [refresh]);
+  }, [refresh, edits]);
 
   const needle = query.trim().toLowerCase();
   const setList = useMemo(() => items.filter((c) => c.inSetList), [items]);
