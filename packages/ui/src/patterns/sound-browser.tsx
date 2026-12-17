@@ -341,7 +341,9 @@ export function SoundRecipeRow({
       </div>
       <span className="relative z-10">{action}</span>
       {feedback && (
-        <div className="col-span-full grid gap-1 text-sm">{feedback}</div>
+        <div className="col-span-full grid gap-1 text-sm empty:hidden">
+          {feedback}
+        </div>
       )}
     </Row>
   );

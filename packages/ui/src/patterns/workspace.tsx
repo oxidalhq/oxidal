@@ -27,6 +27,7 @@ export function Workspace({
   title,
   label,
   showTitle = true,
+  pickerAction,
   children,
   className,
 }: {
@@ -36,6 +37,8 @@ export function Workspace({
   title?: ReactNode;
   label: string;
   showTitle?: boolean;
+  /** A small control beside the section picker, where the picker shows. */
+  pickerAction?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
@@ -66,7 +69,12 @@ export function Workspace({
         className,
       )}
     >
-      <div className={cn('min-w-0', !compact && 'md:hidden')}>
+      <div
+        className={cn(
+          'flex min-w-0 items-center gap-2 [&>[data-slot=select-trigger]]:min-w-0 [&>[data-slot=select-trigger]]:flex-1',
+          !compact && 'md:hidden',
+        )}
+      >
         <Select value={current} onValueChange={onSelect}>
           <SelectTrigger aria-label={`${label} section`}>
             <SelectValue />
@@ -79,6 +87,7 @@ export function Workspace({
             ))}
           </SelectContent>
         </Select>
+        {pickerAction}
       </div>
       <nav
         aria-label={`${label} sections`}

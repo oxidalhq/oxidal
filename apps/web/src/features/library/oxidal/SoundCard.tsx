@@ -108,7 +108,7 @@ export function SoundCard({
         (state.kind !== 'loading' || unit.failures[item.key]) && (
           <>
             {state.kind !== 'loading' && cardLine(item, state, unit) && (
-              <span>{cardLine(item, state, unit)}</span>
+              <span data-library-detail>{cardLine(item, state, unit)}</span>
             )}
             {reason && <span>{reason}</span>}
             {advisory && (

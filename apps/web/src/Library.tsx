@@ -617,23 +617,24 @@ export function Library({
       aria-label="Library"
       data-library-density={compact ? 'compact' : undefined}
     >
-      {docked && (
-        <div className="mb-2 flex justify-end">
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-pressed={!compact}
-            onClick={() => setDensity(compact ? 'full' : 'compact')}
-          >
-            Show details
-          </Button>
-        </div>
-      )}
       <Workspace
         label="Library"
         className="px-0"
         sections={LIBRARY_SECTIONS}
         current={section}
+        pickerAction={
+          docked && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="shrink-0"
+              aria-pressed={!compact}
+              onClick={() => setDensity(compact ? 'full' : 'compact')}
+            >
+              Show details
+            </Button>
+          )
+        }
         onSelect={(id) => {
           if (sections.includes(id as Section)) setSection(id as Section);
         }}
