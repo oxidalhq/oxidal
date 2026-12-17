@@ -1061,8 +1061,10 @@ export function ChainCanvas({
       data-slot="chain-canvas"
       data-positioning={onPosition && moving ? true : undefined}
       data-reordering={onPosition && moving?.over ? true : undefined}
+      // Its own bottom layer: blocks, wires and notes keep their order among
+      // themselves but never rise above readings, editors, docks or the header.
       className={cn(
-        'relative h-full min-h-0 cursor-grab touch-none overflow-clip outline-none select-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing',
+        'relative isolate z-0 h-full min-h-0 cursor-grab touch-none overflow-clip outline-none select-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing',
         className,
       )}
       onKeyDown={(e) => {

@@ -330,3 +330,20 @@ it('opens a split’s paths from its junction instead of selecting it', () => {
   expect(onJunction).toHaveBeenCalledWith('s1:merge');
   expect(onSelect).not.toHaveBeenCalled();
 });
+
+it('keeps blocks, wires and notes on their own bottom layer', () => {
+  const { container } = render(
+    <ChainCanvas
+      graph={graph}
+      selected={null}
+      onSelect={() => {}}
+      notes={[{ id: 'n', tone: 'paper', x: 0, y: 0, text: 'Note' }]}
+      onNotes={() => {}}
+    />,
+  );
+  const canvas = container.querySelector('[data-slot="chain-canvas"]')!;
+  // A stacking context at z 0: notes (z 15) and + buttons (z 10) stay
+  // under the readings, editors, docks and header drawn around the canvas.
+  expect(canvas).toHaveClass('isolate', 'z-0');
+  expect(canvas.querySelector('[data-slot="canvas-notes"]')).not.toBeNull();
+});
