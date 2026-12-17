@@ -47,6 +47,13 @@ ARCHIVES = {
 CERTIFICATE_MAX_BYTES = 16384
 DEVICE_SERVICE_MAX_BYTES = 16 * 1024 * 1024
 CERTIFICATE_MARKER = '# Oxidal public certificate'
+HTTPS_LISTEN = '''    listen 443 ssl default_server;
+    listen [::]:443 ssl default_server;
+'''
+HTTP2 = '''    # One connection carries every request, so the browser's six-connection
+    # limit cannot queue the live meters behind slow library requests.
+    http2 on;
+'''
 OLD_NETWORK_GUARDS = '''    if ($host !~ ^(oxidal\\.local|10\\.42\\.0\\.1)$) { return 403; }
     if ($oxidal_origin_ok = 0) { return 403; }
 '''
@@ -272,6 +279,15 @@ def network_address_locations(config):
     return config.replace(OLD_NETWORK_GUARDS, NETWORK_GUARDS, 1)
 
 
+def http2_locations(config):
+    """Serve the HTTPS site over HTTP/2 without changing any other policy."""
+    if config.count(HTTPS_LISTEN + HTTP2) == 1 and config.count('http2') == 1:
+        return config
+    if config.count(HTTPS_LISTEN) != 1 or 'http2' in config:
+        raise ValueError('Unrecognized HTTPS listeners; review them before updating')
+    return config.replace(HTTPS_LISTEN, HTTPS_LISTEN + HTTP2, 1)
+
+
 def deploy_certificate(files, filesystem=Path('/'), run=subprocess.run):
     """Install only the matching public CA and exact routes, with rollback."""
     if set(files) != {'ca.crt'}:
@@ -281,7 +297,7 @@ def deploy_certificate(files, filesystem=Path('/'), run=subprocess.run):
     public = filesystem / 'usr/share/oxidal/public'
     validated = certificate_files(files['ca.crt'], filesystem / 'etc/oxidal/tls/server.crt', portal.exists())
     updates = {public / name: data for name, data in validated.items()}
-    updates[config] = certificate_locations(network_address_locations(config.read_text())).encode()
+    updates[config] = http2_locations(certificate_locations(network_address_locations(config.read_text()))).encode()
     if portal.exists():
         updates[portal] = certificate_locations(portal.read_text(), True).encode()
     previous = {path: path.read_bytes() if path.exists() else None for path in updates}
