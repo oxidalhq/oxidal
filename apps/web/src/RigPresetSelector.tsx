@@ -53,6 +53,7 @@ import { type AssetArtwork, publishRig, rigLibrary, setOrder } from './api';
 import { CueLinkedMix } from './components/media/SongLinkControls';
 import { allFactoryRecipes } from './factoryCatalog';
 import type { FactoryRecipe } from './factoryRecipes';
+import { requestTool } from './features/dock/toolNavigation';
 import { LibrarySearch } from './features/library/LibrarySearch';
 import { emptyPreset } from './features/library/newPreset';
 import {
@@ -635,6 +636,12 @@ export function RigPresetSelector({
       }
       disabled={disabled || preparing || (loading && !items.length)}
       onOpen={() => {
+        // Focus opens the Library beside the rig: every source, search and
+        // filter, compact and as it was left. Classic keeps the quick list.
+        if (focus) {
+          requestTool('library');
+          return;
+        }
         setQuery('');
         setOpen(true);
       }}

@@ -2283,12 +2283,11 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
       path: info.outputPath('focus-library.png'),
     });
     if (desktop) {
+      // In Focus the preset title opens the Library itself, not a list.
       await page.getByRole('button', { name: /^Playing preset:/ }).click();
       await expect(
         page.getByRole('dialog', { name: 'Choose a preset' }),
-      ).toBeVisible();
-      await expect(search).toBeHidden();
-      await page.keyboard.press('Escape');
+      ).toHaveCount(0);
       await expect(search).toBeVisible();
       await toggleTool('Library');
     } else await page.keyboard.press('Escape');
