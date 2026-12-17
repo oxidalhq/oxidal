@@ -533,6 +533,10 @@ export type BlockSettingsCommand =
       revision: number;
     };
 export type CalibrationAction = 'run' | 'run_all' | 'cancel' | 'reset';
+/**
+ * The paper colour of a note.
+ */
+export type NoteTone = 'paper' | 'sage' | 'rose' | 'sky';
 export type CaptureRole = 'amp' | 'full_rig';
 export type CaptureKind = 'di' | 'reamp';
 export type JobPhase =
@@ -1452,6 +1456,8 @@ export interface Contract {
   calibration: CalibrationState;
   calibration_command: CalibrationCommand;
   calibration_coverage: CalibrationCoverage;
+  canvas_notes: CanvasNotes;
+  canvas_notes_update: CanvasNotesUpdate;
   capabilities: Capabilities;
   capture_levels: CaptureLevels;
   capture_rig_request: CaptureRigRequest;
@@ -2295,6 +2301,52 @@ export interface CalibrationCoverage {
    * Visible items that have never been measured.
    */
   unmeasured: number;
+}
+/**
+ * A preset's notes and the revision to send back with a change.
+ */
+export interface CanvasNotes {
+  notes: CanvasNote[];
+  /**
+   * Changes with every save; empty before the first note.
+   */
+  revision: string;
+}
+/**
+ * One note. `x` and `y` are canvas units from the chain's IN connector, so
+ * a note keeps its place while the chain grows or the view moves.
+ */
+export interface CanvasNote {
+  /**
+   * Fixed-width text, so chords stay above their words.
+   */
+  fixed?: boolean;
+  h?: number | null;
+  id: string;
+  /**
+   * Shown on Perform too.
+   */
+  perform?: boolean;
+  /**
+   * Plain text with `**bold**`, `*italic*`, `__underline__` and
+   * `~~strike~~` markers; line breaks are kept.
+   */
+  text: string;
+  tone: NoteTone;
+  /**
+   * Width and height chosen by the player; otherwise it fits its text.
+   */
+  w?: number | null;
+  x: number;
+  y: number;
+}
+/**
+ * Replace a preset's notes. `expected` must be the revision last read, so
+ * an edit from another screen is never overwritten unseen.
+ */
+export interface CanvasNotesUpdate {
+  expected: string;
+  notes: CanvasNote[];
 }
 /**
  * Development appliance capabilities; audio is deliberately unavailable.

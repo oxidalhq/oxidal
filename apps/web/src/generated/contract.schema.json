@@ -58,6 +58,12 @@
     "calibration_coverage": {
       "$ref": "#/$defs/CalibrationCoverage"
     },
+    "canvas_notes": {
+      "$ref": "#/$defs/CanvasNotes"
+    },
+    "canvas_notes_update": {
+      "$ref": "#/$defs/CanvasNotesUpdate"
+    },
     "capabilities": {
       "$ref": "#/$defs/Capabilities"
     },
@@ -492,6 +498,8 @@
     "sheet_failure",
     "song_links",
     "song_link_update",
+    "canvas_notes",
+    "canvas_notes_update",
     "practice_timing",
     "switch_layout_state",
     "switch_layout_update",
@@ -3148,6 +3156,86 @@
       },
       "additionalProperties": false,
       "required": ["entries", "progress"]
+    },
+    "CanvasNote": {
+      "description": "One note. `x` and `y` are canvas units from the chain's IN connector, so\na note keeps its place while the chain grows or the view moves.",
+      "type": "object",
+      "properties": {
+        "fixed": {
+          "description": "Fixed-width text, so chords stay above their words.",
+          "type": "boolean",
+          "default": false
+        },
+        "h": {
+          "type": ["number", "null"],
+          "format": "double"
+        },
+        "id": {
+          "type": "string"
+        },
+        "perform": {
+          "description": "Shown on Perform too.",
+          "type": "boolean",
+          "default": false
+        },
+        "text": {
+          "description": "Plain text with `**bold**`, `*italic*`, `__underline__` and\n`~~strike~~` markers; line breaks are kept.",
+          "type": "string"
+        },
+        "tone": {
+          "$ref": "#/$defs/NoteTone"
+        },
+        "w": {
+          "description": "Width and height chosen by the player; otherwise it fits its text.",
+          "type": ["number", "null"],
+          "format": "double"
+        },
+        "x": {
+          "type": "number",
+          "format": "double"
+        },
+        "y": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["id", "text", "tone", "x", "y"]
+    },
+    "CanvasNotes": {
+      "description": "A preset's notes and the revision to send back with a change.",
+      "type": "object",
+      "properties": {
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CanvasNote"
+          }
+        },
+        "revision": {
+          "description": "Changes with every save; empty before the first note.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["revision", "notes"]
+    },
+    "CanvasNotesUpdate": {
+      "description": "Replace a preset's notes. `expected` must be the revision last read, so\nan edit from another screen is never overwritten unseen.",
+      "type": "object",
+      "properties": {
+        "expected": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CanvasNote"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": ["expected", "notes"]
     },
     "Capabilities": {
       "description": "Development appliance capabilities; audio is deliberately unavailable.\n@see docs/architecture.md",
@@ -9032,6 +9120,11 @@
       },
       "additionalProperties": false,
       "required": ["node", "receipt"]
+    },
+    "NoteTone": {
+      "description": "The paper colour of a note.",
+      "type": "string",
+      "enum": ["paper", "sage", "rose", "sky"]
     },
     "Observed": {
       "description": "One received PC/CC message with its position in the input's event count.",

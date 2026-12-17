@@ -9,6 +9,7 @@ mod blends;
 mod block_settings;
 mod boosts;
 mod calibration;
+pub mod canvas_notes;
 mod capture;
 mod capture_rig;
 mod debug;
@@ -180,6 +181,8 @@ pub struct Contract {
     pub sheet_failure: sheets::SheetFailure,
     pub song_links: song_links::Links,
     pub song_link_update: song_links::Update,
+    pub canvas_notes: canvas_notes::CanvasNotes,
+    pub canvas_notes_update: canvas_notes::CanvasNotesUpdate,
     pub practice_timing: timing::Timing,
     pub switch_layout_state: oxidal_presets::switches::SwitchLayoutState,
     pub switch_layout_update: oxidal_presets::switches::SwitchLayoutUpdate,
@@ -713,6 +716,13 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         .route(
             "/presets/rigs/{revision}/sleep-plan",
             get(rig_library::sleep_plan),
+        )
+        // Notes are small JSON; the limit covers a full set with headroom.
+        .route(
+            "/presets/rigs/{revision}/notes",
+            get(canvas_notes::view)
+                .put(canvas_notes::update)
+                .layer(DefaultBodyLimit::max(512 * 1024)),
         )
         .route(
             "/presets/rigs/{revision}/resources/{resource}/import",
