@@ -16,6 +16,8 @@ export type DockTarget = ZoneId | 'float' | 'closed';
 export type Zone = {
   tools: string[];
   active: string | null;
+  /** The tab that was in front before the active one arrived. */
+  previous?: string | null;
   /** Show every tool at once: stacked in a side zone, side by side at the bottom. */
   split: boolean;
   /** Folded to a few faint icons. */
@@ -98,10 +100,16 @@ export function moveTool(
     const now = zones[z];
     if (!now.tools.includes(id)) continue;
     const tools = now.tools.filter((t) => t !== id);
+    // A tool that leaves the front gives it back to the tab it covered.
+    const back =
+      now.previous && tools.includes(now.previous)
+        ? now.previous
+        : (tools[0] ?? null);
     zones[z] = {
       ...now,
       tools,
-      active: now.active === id ? (tools[0] ?? null) : now.active,
+      active: now.active === id ? back : now.active,
+      previous: now.previous === id ? null : now.previous,
     };
   }
   let floating = layout.floating.filter((f) => f.id !== id);
@@ -112,6 +120,7 @@ export function moveTool(
       ...into,
       tools: [...into.tools, id],
       active: id,
+      previous: into.active,
       collapsed: false,
     };
   }

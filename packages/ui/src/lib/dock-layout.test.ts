@@ -142,3 +142,19 @@ describe('dock layout', () => {
     expect(again.result.current[0]).toBe(MULTI);
   });
 });
+
+it('a tool leaving the front gives it back to the tab it covered', () => {
+  let layout = layoutOf(
+    { right: ['tuner', 'venue'], bottom: ['player'] },
+    { right: { active: 'venue' } },
+  );
+  layout = moveTool(layout, 'player', 'right');
+  expect(layout.zones.right.active).toBe('player');
+  layout = moveTool(layout, 'player', 'bottom');
+  expect(layout.zones.right.active).toBe('venue');
+  // A covered tab that has since gone falls back to the first.
+  layout = moveTool(layout, 'player', 'right');
+  layout = moveTool(layout, 'venue', 'left');
+  layout = moveTool(layout, 'player', 'bottom');
+  expect(layout.zones.right.active).toBe('tuner');
+});
