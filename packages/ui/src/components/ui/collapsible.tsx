@@ -21,7 +21,7 @@ export function CollapsibleTrigger({
     <CollapsiblePrimitive.Trigger
       data-slot="collapsible-trigger"
       className={cn(
-        'group flex min-h-touch w-full items-center gap-2 rounded-lg px-2 text-left text-sm font-semibold text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
+        'group/collapsible flex min-h-touch w-full items-center gap-2 rounded-lg px-2 text-left text-sm font-semibold text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
         className,
       )}
       {...props}
@@ -29,7 +29,7 @@ export function CollapsibleTrigger({
       <CaretRight
         aria-hidden="true"
         weight="bold"
-        className="size-3.5 shrink-0 transition-transform duration-[var(--duration-fast)] group-data-[state=open]:rotate-90"
+        className="size-3.5 shrink-0 transition-transform duration-[var(--duration-fast)] group-data-[state=open]/collapsible:rotate-90"
       />
       {children}
     </CollapsiblePrimitive.Trigger>

@@ -98,7 +98,7 @@ export function SettingDisclosure({
       className={cn('grid border-b border-border', className)}
       data-slot="setting-disclosure"
     >
-      <CollapsiblePrimitive.Trigger className="group grid min-h-touch w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-2 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring">
+      <CollapsiblePrimitive.Trigger className="group/disclosure grid min-h-touch w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-2 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring">
         <span className="grid gap-0.5">
           <span className="text-sm font-medium">{label}</span>
           {caption && (
@@ -109,7 +109,7 @@ export function SettingDisclosure({
         </span>
         <CaretDown
           aria-hidden="true"
-          className="size-4 text-muted-foreground transition-transform duration-[var(--duration-fast)] group-data-[state=open]:rotate-180"
+          className="size-4 text-muted-foreground transition-transform duration-[var(--duration-fast)] group-data-[state=open]/disclosure:rotate-180"
         />
       </CollapsiblePrimitive.Trigger>
       <CollapsibleContent className="grid min-w-0 gap-3 pb-4">
