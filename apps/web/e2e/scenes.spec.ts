@@ -1848,7 +1848,7 @@ test('mixed rig authoring: Focus uses the playing rig and keeps layout gestures 
     const edited = (await echo.boundingBox())!;
     for (const axis of ['x', 'y', 'width'] as const)
       expect(edited[axis]).toBeCloseTo(zoomed[axis], 0);
-    await button('Review & undo').click();
+    await page.getByRole('button', { name: /^Review & undo/ }).click();
     await page.screenshot({
       scale: 'css',
       path: info.outputPath('review-change.png'),

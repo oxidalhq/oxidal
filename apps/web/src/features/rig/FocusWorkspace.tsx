@@ -146,11 +146,20 @@ export function FocusWorkspace({
             <Button
               variant="ghost"
               size="xs"
-              aria-label={individual ? 'Review & undo' : 'Preset changes'}
+              aria-label={
+                (individual ? 'Review & undo' : 'Preset changes') +
+                (edits.count > 0
+                  ? ` · ${edits.count} ${edits.count === 1 ? 'change' : 'changes'}`
+                  : '')
+              }
               title="Compare or undo individual changes"
             >
               {individual ? 'Review & undo' : <ListDashes />}
-              {edits.count > 0 && edits.count}
+              {edits.count > 0 && (
+                <span className="font-mono text-muted-foreground tabular-nums">
+                  {edits.count}
+                </span>
+              )}
             </Button>
           </PopoverTrigger>
           <PopoverContent className="grid max-h-[70dvh] w-[min(22rem,92vw)] gap-3 overflow-auto">
