@@ -113,12 +113,12 @@ const REQUIREMENTS: {
       'Opening a tone shows the pack image, title, gear type, format, creator and, where space allows, the creator’s description.',
       'A model selector lets the user switch between the models in the pack.',
     ],
-    verdict: 'Partly',
+    verdict: 'Meets',
     oxidal:
-      'The source card shows the picture, title, gear, format, creator, licence and “Powered by TONE3000”, with a link to the tone’s page. The editor says how many of the pack’s models are on the device. It cannot yet switch to a model that is not downloaded (Run 015, V01).',
+      'The source card shows the picture, title, gear, format, creator, the creator’s description, licence and “Powered by TONE3000”, with a link to the tone’s page. The block editor lists every model in the tone, marks the one playing and which are on the device, and gets any other model straight into the block.',
     story: {
-      id: 'widgets-block-source--cards',
-      name: 'Block source · cards',
+      id: 'shared-widgets-models-in-a-tone--one-of-three',
+      name: 'Models in a tone · one of three on the device',
     },
   },
   {
@@ -287,5 +287,6 @@ export const SideBySide: StoryObj = {
         canvas.getByRole('region', { name: `${r.n}. ${r.title}` }),
       ).toBeVisible();
     await expect(canvas.getByText('1 missing')).toBeVisible();
+    await expect(canvas.getByText('0 partly')).toBeVisible();
   },
 };
