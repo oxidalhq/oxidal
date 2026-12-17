@@ -38,7 +38,7 @@ export function StepField({
     <div className="grid min-w-0 gap-1 [&>span]:text-xs [&>span]:small-caps [&>span]:text-muted-foreground">
       <span>{label}</span>
       <div
-        className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center rounded-md border border-border bg-card [&>output]:min-w-0 [&>output]:overflow-hidden [&>output]:text-center [&>output]:font-mono [&>output]:tabular-nums"
+        className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center rounded-md border border-border bg-card [&_[data-slot=number-field]]:min-w-0 [&_[data-slot=number-field]]:justify-center [&_[data-slot=number-field]]:border-transparent [&_[data-slot=number-field]]:bg-transparent [&_[data-slot=number-field]]:px-1 [&>output]:min-w-0 [&>output]:overflow-hidden [&>output]:text-center [&>output]:font-mono [&>output]:tabular-nums"
         role="group"
         aria-label={label}
       >
