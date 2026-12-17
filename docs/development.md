@@ -2,7 +2,11 @@
 
 Use the pinned Node 22.21.0, pnpm 10.32.1 and Rust 1.95.0 toolchains. `pnpm bootstrap` installs locked dependencies and local verification tools. `pnpm hooks:install` installs repository hooks without replacing a different existing hooks configuration.
 
-`pnpm check` runs Rust formatting, Clippy, tests, contract drift checks, web formatting/lint/type/unused checks, unit tests, production build, OS fixture checks, tooling tests, dependency checks and browser e2e. Stop any running preview/dev server first; tests own ports 3210 and 5173. Run `pnpm guardrails:prove` separately to verify negative lint/type/format/unused fixtures. When a development server is already running, set `OXIDAL_E2E_API_PORT` and `OXIDAL_E2E_WEB_PORT` to two available local ports for the release check. Media tests exercise the real free-space reserve on the filesystem containing their temporary directory.
+- `pnpm check` runs Rust formatting, Clippy, tests, contract drift checks, web formatting/lint/type/unused checks, unit tests, production build, OS fixture checks, tooling tests, dependency checks and browser e2e.
+- Stop any running preview/dev server first; tests own ports 3210 and 5173.
+- Run `pnpm guardrails:prove` separately to verify negative lint/type/format/unused fixtures.
+- When a development server is already running, set `OXIDAL_E2E_API_PORT` and `OXIDAL_E2E_WEB_PORT` to two available local ports for the release check.
+- Media tests exercise the real free-space reserve on the filesystem containing their temporary directory.
 
 Commits use a single Conventional Commit title, at most 100 characters, with no body. Use a GitHub noreply identity when personal email privacy is required. Stage and review only product files. Repository boundary checks reject private workspace paths and obvious credentials/local paths; they supplement review and are not a comprehensive secret detector.
 
@@ -11,6 +15,18 @@ Release-please prepares separate core (`.`), UI (`apps/web`) and OS (`os`) versi
 `pnpm release:dry-run` checks version consistency locally. `pnpm release:artifacts` packages a native-host preview, web assets and OS recipe with checksums and source revision. This is not a flashable Pi image. Remote workflows, branch protection and bot activation require remote configuration; local checks do not establish them.
 
 Physical audio, gapless switching/trails, real MIDI transport, target-phone performance, image boot and recovery require independent qualification. Use a fresh SD card for Pi tests and preserve any existing working installation.
+
+## Technology stack
+
+| Area                  | Technologies                                      |
+| --------------------- | ------------------------------------------------- |
+| Audio engine and API  | Rust, Axum, Tokio                                 |
+| Audio and plugins     | ALSA, Lilv, LV2, NAM, native TONE3000 integration |
+| Browser interface     | React, TypeScript, Vite, Tailwind CSS             |
+| Design system         | React, Storybook                                  |
+| Raspberry Pi image    | Raspberry Pi OS Lite, systemd, NetworkManager     |
+| Local HTTPS and proxy | nginx, mDNS                                       |
+| Build and checks      | pnpm, Cargo, CMake, Docker                        |
 
 ## Dependency ownership
 
@@ -38,7 +54,10 @@ The committed native fixtures are tiny project-authored JUCE files without model
 
 ## Control-preview regression coverage
 
-The ordinary `pnpm check` suite exercises edit ownership, sequence conflicts, exact terminal values, bounded receipts, cancel/expiry rollback, MIDI/preset takeover and recovery after transport failure. Browser cases use two clients and the real daemon, and deliberately wait for the real 30-second lease on desktop and mobile emulation. They cover navigation cancellation, a disconnected preview, retained local draft without replay, and accessibility/overflow with the editor open. The lease tests add about one minute to the suite; no test-only timeout setting or separate test script is needed.
+- The ordinary `pnpm check` suite exercises edit ownership, sequence conflicts, exact terminal values, bounded receipts, cancel/expiry rollback, MIDI/preset takeover and recovery after transport failure.
+- Browser cases use two clients and the real daemon, and deliberately wait for the real 30-second lease on desktop and mobile emulation.
+- They cover navigation cancellation, a disconnected preview, retained local draft without replay, and accessibility/overflow with the editor open.
+- The lease tests add about one minute to the suite; no test-only timeout setting or separate test script is needed.
 
 ## Optional Linux LV2 qualification
 
@@ -92,14 +111,12 @@ Playwright daemon/web servers and the port overrides above. These are Chromium
 viewport checks; existing functional WebKit coverage and physical phone/e-paper
 acceptance remain separate.
 
-The initial sweep visits the stopped Rig, Guitars, Levels and existing Library
-and Settings sections. It verifies content/theme readiness and reports horizontal
-overflow, visible control geometry and page errors, attaching full-page captures
-for findings and a JSON report for every case. A failure does not stop inspection
-of later surfaces. The command fails when findings exist; it is not a visual
-approval or an audio measurement. Add populated rigs, Stage, overlays and new
-sections as their product integrations land. Reviewers distinguish primary touch
-targets from secondary compact controls when classifying geometry findings.
+- The initial sweep visits the stopped Rig, Guitars, Levels and existing Library and Settings sections.
+- It verifies content/theme readiness and reports horizontal overflow, visible control geometry and page errors, attaching full-page captures for findings and a JSON report for every case.
+- A failure does not stop inspection of later surfaces.
+- The command fails when findings exist; it is not a visual approval or an audio measurement.
+- Add populated rigs, Stage, overlays and new sections as their product integrations land.
+- Reviewers distinguish primary touch targets from secondary compact controls when classifying geometry findings.
 
 Run a focused case while developing:
 

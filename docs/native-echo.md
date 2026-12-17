@@ -89,4 +89,4 @@ cargo run --release -p oxidal-echo --example echo_bench
 oxidal-plugin-check --bundle oxidal-echo.lv2/ --sample-rate 48000 --frames 48
 ```
 
-Tests cover every mode (silence, bit-exact dry at Mix 0, bounded output at maximum feedback, block-size independence), click-free control and mode changes, Time and Division accuracy, per-mode behaviour, Hold and the control table against `lv2/echo.ttl`. The harness ([LV2 host](lv2.md#offline-pack-smoke-checks)) should report both plugins `usable` with `latency_frames` 0.
+Tests cover every mode (silence, bit-exact dry at Mix 0, bounded output at maximum feedback, block-size independence), click-free control and mode changes, Time and Division accuracy, per-mode behaviour, Hold and the control table against `lv2/echo.ttl`. The harness ([LV2 host](lv2.md#checking-a-pack)) should report both plugins `usable` with `latency_frames` 0.

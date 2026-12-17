@@ -113,7 +113,29 @@ Scene edits wait until you save or discard pending **Update scene** changes.
 
 A scene can also keep values for plugin controls (up to 32). Its settings
 list shows each as **glides** for smooth controls or **switches when silent**
-for stepped ones. See [scene changes and stepped controls](lv2.md#scene-changes-and-stepped-controls).
+for stepped ones. See [scene changes and stepped controls](lv2.md#scene-changes).
+
+## TONE3000: browse, try and keep
+
+Connect a [TONE3000 account](tone3000-account.md), then open
+**Library → TONE3000** to search and filter the catalogue. Choose a tone and
+decide how you want to hear it.
+
+| Action                 | What happens                                                                        |
+| ---------------------- | ----------------------------------------------------------------------------------- |
+| **Play**               | Downloads the first compatible NAM model and plays the capture on its own.          |
+| **Try through my rig** | Keeps the model and lets you hear it through a NAM block in the rig you're playing. |
+| **Get**                | Saves the model to **Tones and IRs** for later.                                     |
+
+Open a compatible local `.t3kpreset` file to play the full preset through
+Oxidal's [native preset engine](native-tone3000.md). The original stays in its
+native format. Editing creates your own copy, which you can save and use on its
+own or with LV2 effects around it. A compatible tone can also be split at
+48 kHz to put an effect between its amp and cabinet. See
+[mixed rigs and scenes](mixed-engine.md).
+
+Oxidal distributes no downloads, presets, captures or impulse responses from
+TONE3000.
 
 ## Tones and IRs: browse and download
 
@@ -123,14 +145,12 @@ download adds the file to the library for later use.
 
 ## Delete a folder and its files
 
-In **Folders**, choose a folder, then **Delete** › **Delete folder and files…**.
-The device checks every file in the folder and the folders inside it at once,
-against what is playing, remembered preset sessions and collections. Files
-something still uses are kept and named. The rest are deleted, each under its
-own recovery journal, so an interrupted deletion finishes or restores each file
-on the next start. Saved presets keep their own copy of the files they use and
-still play. **Delete folder** on its own moves the files up one level and
-deletes none.
+- In **Folders**, choose a folder, then **Delete** › **Delete folder and files…**.
+- The device checks every file in the folder and the folders inside it at once, against what is playing, remembered preset sessions and collections.
+- Files something still uses are kept and named.
+- The rest are deleted, each under its own recovery journal, so an interrupted deletion finishes or restores each file on the next start.
+- Saved presets keep their own copy of the files they use and still play.
+- **Delete folder** on its own moves the files up one level and deletes none.
 
 ## Import collections
 

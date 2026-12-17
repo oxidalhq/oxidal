@@ -1,28 +1,95 @@
-# Web debug console
+# Browser terminal and diagnostics
 
-## Implemented restricted console
+Oxidal runs without a screen or keyboard, so maintenance happens in the
+browser. **Settings → Maintenance** offers three tools.
 
-Settings includes an explicitly enabled, 15-minute debug mode. The same authenticated HTTPS and origin restrictions apply as other appliance API calls. It sends commands to a separate `oxidal-debug` service account; the web daemon and root network helper never execute command text.
+| Tool                   | Runs as        | Use it to                                                 |
+| ---------------------- | -------------- | --------------------------------------------------------- |
+| Restricted diagnostics | `oxidal-debug` | Run one short command and read its output.                |
+| Interactive terminal   | `oxidal-debug` | Work in a shell that stays open: logs, files, live tools. |
+| Administrator terminal | `oxidal-admin` | Change the system with `sudo`.                            |
 
-- The UI shows execution identity and working directory. Each command starts a fresh non-interactive `/bin/sh` with a clean environment, null stdin and no persistent shell history. Do not put credentials in commands: their output is intentionally visible to the authenticated owner.
-- One command runs at a time, with a 2 KiB command limit, 8 KiB combined stdout/stderr limit and 30-second deadline. Output streams through bounded buffers and status polling. HTTP status reads return the latest confirmed snapshot without waiting for executor IPC; background polling updates it, including during service recycling. Cancel targets an exact job identifier; accepted commands are never replayed automatically.
-- Closing the browser leaves the accepted command running until completion/deadline. The daemon retains the latest result in memory for reconnect. Disabling debug mode cancels a running job. Mode and output do not persist across daemon restart.
-- The runner kills the shell process group and reaps its direct child. After delivery of the terminal result, or a two-second terminal-result timeout, the executor exits; systemd cleans its entire control group before restarting it. This also contains descendants which create a new session. The final result remains in daemon memory.
-- The service refuses root, requires its dedicated account and checks Unix peer identity. Its unit has no capabilities, no privilege escalation, read-only system/home protection, private temporary/device namespaces, a 32-task ceiling, 128 MiB memory limit and 20% CPU quota. Scratch working files disappear when the service recycles. Commands cannot alter network settings or install packages; those still require authorized administration.
+All three use the same signed-in HTTPS connection and origin checks as the rest
+of the interface.
 
-The existing Rust suite tests output/exit status, output floods, timeout and cancellation. HTTP tests cover disabled/unavailable behavior, strict request parsing and foreign-origin rejection. Playwright covers enable/run/reconnect/cancel and command-storage avoidance. The assembled-image boot suite additionally verifies real service identity and cancellation of a descendant outside the shell process group. A disposable non-systemd container cannot establish the last guarantee on its own.
+```mermaid
+flowchart LR
+    Browser -->|HTTPS, signed in| Proxy[nginx]
+    Proxy --> Daemon[oxidald]
+    Daemon -->|Unix socket, identity checked| Debug[oxidal-debug.service]
+    Daemon -->|Unix socket, identity checked| Term[oxidal-terminal.service]
+    Daemon -->|Unix socket, identity checked| Admin[oxidal-admin-terminal.service]
+    Debug --> S1[One command, no privileges]
+    Term --> S2[Shell, no privileges]
+    Admin --> S3[Shell with sudo]
+```
+
+The daemon never starts a shell itself and never runs command text. Each
+service checks who is connecting on its Unix socket and refuses anyone else.
+
+## Restricted diagnostics
+
+Turn on debug mode in Settings. It stays on for 15 minutes.
+
+| Limit            | Value                                                        |
+| ---------------- | ------------------------------------------------------------ |
+| Commands at once | One                                                          |
+| Command length   | 2 KiB                                                        |
+| Output kept      | 8 KiB of standard output and error combined                  |
+| Run time         | 30 seconds                                                   |
+| Processes        | 32                                                           |
+| Memory and CPU   | 128 MiB and 20% of one processor                             |
+| Privileges       | None. It cannot change network settings or install packages. |
+
+- Each command starts a fresh `/bin/sh` with a clean environment and no saved
+  history.
+- Closing the browser leaves an accepted command running until it finishes or
+  reaches the time limit. Reopen the page to read the result.
+- Turning debug mode off cancels a running command.
+- The result is kept in memory only. It is lost when the daemon restarts.
+- Do not put passwords in commands. The output is shown to anyone signed in.
 
 ## Interactive terminal
 
-Settings → Maintenance → Interactive terminal opens a persistent Bash PTY under the separate `oxidal-debug` identity. Start terminal explicitly creates a shell; closing the panel or browser leaves it running. Reconnect attaches to the existing session without replaying commands. End session terminates it and systemd removes its complete process group and cgroup, including detached descendants. Shell exit also recycles the terminal service. Restarting the terminal service, daemon host, or appliance is not a persisted terminal session.
+Choose **Start terminal** to open a Bash shell as `oxidal-debug`.
 
-- Commands have no application runtime deadline or total-output cutoff. The earlier runner remains a separate, explicitly labelled restricted diagnostics option; its limits do not apply to this PTY.
-- Input, interactive prompts, Ctrl-C, terminal resizing and working directory/environment persist within the session. The terminal starts without profile/startup scripts, with `HISTFILE=/dev/null` and no saved shell history. The initial working directory is `/run/oxidal-terminal`; temporary files disappear when the service recycles. A user command can still explicitly write files to permitted locations.
-- The server retains a 256 KiB output replay window; the browser retains 2,000 scrollback lines. Output continues indefinitely. If a slow/disconnected browser falls behind, the view explicitly marks missing older output. Reconnection replays retained bytes, not a complete screen snapshot for arbitrary full-screen applications; redraw such applications if necessary.
-- Input packets have session/sequence checks and a bounded pending queue. Ambiguous failed requests are never retried; reconnect reads the confirmed input sequence before accepting new typing. Multiple connected viewers share one shell; concurrent writers may receive an input-sequence conflict instead of silently duplicating input. No input/output is stored by the web app in browser storage or server logs.
-- The authenticated appliance proxy and origin checks protect the endpoint. Fixed Unix-socket identity checks reject impersonation. The web daemon never spawns the shell and the privileged network helper never receives command text.
-- This is the **unprivileged** mode: `NoNewPrivileges`, read-only system/home protection and no capabilities remain in force. Commands requiring `sudo`, package installation or system modification remain unavailable here. There is no automatic session expiry, per-command output cutoff or 30-second deadline, and the previous runner's custom CPU/memory quotas do not apply. Normal OS limits and available resources still apply.
+- The shell keeps running when you close the panel or the browser. Reopening
+  attaches to the same session without running anything again.
+- **End session** stops the shell and every process it started.
+- There is no time limit and no output limit.
+- It has no privileges. `sudo`, package installation and system changes are
+  not available.
+- It starts in `/run/oxidal-terminal` with no startup scripts and no saved
+  history. Temporary files there are removed when the session ends.
+- The device keeps the last 256 KiB of output for reconnecting, and the browser
+  keeps 2,000 lines. If the browser falls behind, the view marks the gap.
+- Several signed-in viewers share one shell. If two type at once, one may be
+  told to retry so that input is never duplicated.
+- The interface does not store what you type or what the shell prints.
 
-The Administrator option opens a separate persistent shell as `oxidal-admin` in `/home/oxidal-admin`, explicitly authorized for this development image. It starts only after Start terminal. `sudo` uses the existing recovery administrator password, with normal OS sudo policy; the web service does not store or bypass that password. Unlike the unprivileged mode, this service permits system changes through sudo. It retains the authenticated HTTPS/origin boundary, fixed socket/account mapping, input sequence checks and complete cgroup cleanup. Switching modes leaves the other shell running; explicitly end each session when finished. The root network helper remains separate. This development maintenance access must be reviewed before a public release.
+## Administrator terminal
 
-Repeatable coverage lives in the existing suites: real-PTY Rust tests (input, environment, resize, replay window, sequence conflicts, Ctrl-C, over-8-KiB output and a 31-second command), API origin/availability tests, browser reconnect/lost-reply/rotation cases on target devices, and the assembled-image QEMU test for real service identity, `NoNewPrivileges`, retained state and escaped-descendant cleanup. Physical device/keyboard usability and running heavy debug tools alongside real audio still require hardware acceptance.
+Choose **Administrator**, then **Start terminal**, to open a shell as
+`oxidal-admin` in `/home/oxidal-admin`.
+
+- `sudo` asks for the device's recovery administrator password. Oxidal does not
+  store that password and cannot skip it.
+- Unlike the other two tools, this one can change the system.
+- Switching between the two terminals leaves the other running. End each
+  session when you finish.
+
+> [!WARNING]
+> Anyone who can sign in to the interface and knows the administrator password
+> can change the system from the browser. Keep both passwords private.
+
+## Tests
+
+- Rust tests run a real terminal: input, environment, resizing, reconnecting,
+  Ctrl-C, long output and a command longer than 30 seconds.
+- API tests cover the disabled state, strict request parsing and requests from
+  another origin.
+- Browser tests cover enabling, running, reconnecting and cancelling.
+- The image boot test checks the real service accounts and that a process
+  which escapes the shell is still cleaned up.
+
+Using the terminal on a physical device while audio plays has not been tested.

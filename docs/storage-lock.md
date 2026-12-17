@@ -1,6 +1,10 @@
 # Storage lock
 
-Oxidal separates the player's writable data from system files before Locked mode is enabled. The lock control is therefore unavailable on ordinary Linux installs and on appliance images that do not carry `/usr/share/oxidal/storage-layout-v1`. Appliance images place persistent state on the labelled third partition: it mounts at `/var/lib`, while its `oxidal-system-connections` directory bind-mounts over `/etc/NetworkManager/system-connections`. This keeps presets, mappings, audit history, package state, NetworkManager state and hotspot profiles writable while the system root is read-only. The system journal is volatile and bounded; `/tmp` and `/var/tmp` are bounded tmpfs mounts in both modes.
+- Oxidal separates the player's writable data from system files before Locked mode is enabled.
+- The lock control is therefore unavailable on ordinary Linux installs and on appliance images that do not carry `/usr/share/oxidal/storage-layout-v1`.
+- Appliance images place persistent state on the labelled third partition: it mounts at `/var/lib`, while its `oxidal-system-connections` directory bind-mounts over `/etc/NetworkManager/system-connections`.
+- This keeps presets, mappings, audit history, package state, NetworkManager state and hotspot profiles writable while the system root is read-only.
+- The system journal is volatile and bounded; `/tmp` and `/var/tmp` are bounded tmpfs mounts in both modes.
 
 ## Modes
 

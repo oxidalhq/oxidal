@@ -1,201 +1,184 @@
 # Audio setup and playback
 
+Oxidal uses ALSA on Linux. This page covers choosing an interface, changing
+settings safely, what plays at power-on, guitars, the tuner and level matching.
+
 ## Get sound
 
 1. Connect your audio interface and open **Settings → Audio**.
-2. Refresh the device list, select an input and output, and check the proposed
-   settings. Start with both directions on the same interface and clock.
+2. Refresh the device list, then choose an input and an output. Start with both
+   on the same interface.
 3. Choose a saved preset in **Library** and start playback.
-4. Open **Sound Check** to check input and output levels before turning up.
+4. Open [Soundcheck](monitoring.md) to check input and output levels before you
+   turn up.
 
-## Run and inspect
+| If you see                   | Try this                                                             |
+| ---------------------------- | -------------------------------------------------------------------- |
+| Interface missing            | Connect it, then refresh the device list.                            |
+| Device busy                  | Stop the current sound, or close the other application using it.     |
+| Dropouts or missed deadlines | Choose a larger buffer, then check again with the rig you will play. |
+| Clipping                     | Lower the input, or the level of the path that clips.                |
 
-Oxidal uses ALSA on Linux. The device check opens the endpoint briefly to verify
-the requested rate, format and buffer settings. A successful check on each
-direction is useful, but actual duplex playback is the next test.
+The device check opens the interface briefly to confirm the rate, format and
+buffer. A check that passes in each direction is useful, but playing through
+both at once is the real test.
 
-| If you see                   | Try this                                                               |
-| ---------------------------- | ---------------------------------------------------------------------- |
-| Interface missing            | Connect it, then refresh the device list.                              |
-| Device busy                  | Stop the current session or close the other application using it.      |
-| Dropouts or missed deadlines | Try a larger buffer and check Sound Check again with the intended rig. |
-| Clipping                     | Lower the input or the level of the branch that clips.                 |
+## Change settings while playing
 
-## Apply device settings to the current tone
+**Apply** in the audio settings tries a new input, output, rate, buffer or
+channel map on the sound that is playing.
 
-Use **Apply** in Audio settings to try a new input, output, rate, buffer or
-channel map in a running Native, Mixed or Effects session. Audio restarts with
-the current tone and confirmed controls. Once the worker has processed audio
-with the new settings, you have 15 seconds to choose **Keep** or **Go back now**.
-Oxidal reverts on the device when time runs out, even if the browser closes or
-loses its connection. If the previous interface cannot restart, the error
-explains that audio stopped and the original configuration is available for
-Resume.
+```mermaid
+flowchart LR
+    Apply[Apply] --> Restart[Audio restarts with the same sound]
+    Restart --> Trial[15-second trial]
+    Trial -->|Keep| Kept[New settings saved]
+    Trial -->|Go back now, or time runs out| Back[Previous settings restored]
+```
 
-Only one change can be pending. Finish recording, rendering a reamp, preparing
-a sound, adjusting Venue EQ, or changing network settings or effect packs before
-applying. Protect blocks Apply and Keep. You can still revert or stop audio.
-**Stop** in the confirmation dialog cancels that preview and releases the
-audio device. The previous settings are available for explicit Resume.
+- The countdown starts once audio is running on the new settings.
+- The device reverts by itself when time runs out, even if the browser has
+  closed or lost its connection.
+- **Stop** cancels the trial and releases the interface. The previous settings
+  stay available for **Resume**.
+- If the previous interface cannot restart, the error says that audio stopped.
+- A kept configuration survives a restart of the device. An interrupted trial
+  restores the previous one.
+- A trial never changes what plays at power-on.
 
-The session remembers a kept configuration after the daemon restarts. An
-interrupted preview restores the previous configuration, and does not enable
-startup playback or replace the selected startup preset. Effects **Resume**
-uses its last confirmed configuration independently of startup playback.
+Only one change can be pending. Finish recording, reamping, loading a sound,
+editing Venue EQ, and any network or effect-pack change first. Protect blocks
+Apply and Keep; you can still go back or stop audio.
 
-When startup playback or a confirmed playing session loses its interface,
-Oxidal waits for the configured hardware endpoint. It retries after two
-seconds and spaces repeated failed opens up to 32 seconds apart. A mixed
-rig resumes when its worker confirms processed audio frames. Stop cancels
-the pending restart.
+### If the interface disconnects
 
-The settings dialog distinguishes calculated buffer times from measurements.
-The one-way buffer time is period frames multiplied by periods and divided by
-sample rate. It does not include converter or transport delay. Recovered xruns,
-processing deadline misses and invalid samples describe the current worker
-during the trial when measurements are available.
+Oxidal waits for the same interface to return. It retries after 2 seconds, then
+at longer intervals, up to 32 seconds apart. A rig resumes once audio is
+running again. **Stop** cancels the retry.
 
-## Live NAM audition and offline copies
+### Buffer times
 
-Select a block in a supported running rig to try a NAM capture or WAV impulse
-response. Save a named copy to keep the edit. The offline native editor remains
-available when live audio is stopped.
+The settings dialog separates calculated times from measurements.
 
-## Shared boot selection
+- One-way buffer time is period frames × periods ÷ sample rate.
+- It does not include converter or USB delay.
+- To measure the whole path, connect an output to an input on the interface
+  and measure the round trip.
+- Recovered xruns, missed deadlines and invalid samples are reported for the
+  trial when the worker measures them.
 
-After checking playback, select **Use this session on boot** to restore that
-session when Oxidal starts. **Resume** is available for supported saved
-sessions after a daemon restart. A boot failure is reported in the browser.
+## What plays at power-on
 
-## Presets and scenes
+Choose **Library → Mine → ⋯ → Play when Oxidal starts**, or set it in the
+audio settings. There are three choices.
 
-A scene changes the active routing within a rig. You can prepare multiple
-branches and put shared delay or reverb after them so their histories can
-continue through a scene change. See [mixed rigs and scenes](mixed-engine.md).
+| Choice           | Behaviour                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------- |
+| **Stay silent**  | Audio waits until you start it.                                                             |
+| **Last session** | Plays the last preset you played, as saved. Each preset you start or switch to replaces it. |
+| **A preset**     | Plays one pinned saved version. Later playing does not change it.                           |
 
-## Physical round-trip latency
+- A failed or cancelled start, automatic recovery and Save alone do not change
+  the choice.
+- Last session follows only while play at power-on is on.
+- Start-up uses the preset's saved values. Unsaved edits and temporary live
+  values are not included.
+- Before you pin, save and play the saved version. Decide Keep or Discard on
+  any automatic copy first.
+- **Pin the playing saved version** can replace an existing pin.
+- If the choice cannot be stored, the previous one stays and the error says so.
+- A start-up failure is reported in the browser. The device does not switch to
+  another interface.
 
-The buffer settings and plugin-reported delay describe parts of the signal
-path. To measure the whole path, use a physical loopback on the target
-interface. Use [Sound Check](monitoring.md) to track processing health while
-running the actual rig.
-
-## References
-
-- [Audio device API](../crates/oxidal-api/src/audio.rs) and
-  [playback tests](../crates/oxidal-api/tests/playback.rs)
-- [Architecture](architecture.md) and [appliance setup](../os/README.md)
-
-## What starts with Oxidal
-
-**Last played preset** follows a successful explicit mixed Start or prepared
-Switch. A Start first reports preparation; only its confirmed Running result
-updates startup. Failure, cancellation, automatic recovery and Save alone do not
-retarget it. Startup must already be enabled for Follow to replace its target.
-An empty mixed startup override record loads the saved defaults. A partial
-recovery record still requires the complete matching control catalog, and an
-incorrect source revision is rejected.
-The mixed startup recall uses the saved bundle defaults, excluding temporary
-live values, external model overrides and unsaved working receipts. A storage
-failure leaves the previous choice and reports that the new choice was not saved.
-
-**Pinned saved version** captures the saved version currently playing even when
-startup already names another preset. Save and play the saved version first if
-there are unsaved edits or pending model changes. Resolve any automatic copy's
-Keep/Discard decision before choosing startup. The UI shows the confirmed
-startup name and expandable version identifier. **Pin the playing saved version**
-can replace an existing pin; later playback does not change it.
-
-`POST /api/v1/startup` accepts `follow`, optional `expected` startup readback and
-optional `capture: {owner, session, revision}`. The daemon verifies the reviewed
-running session and stored preset, then persists target and policy together in
-one boot record. Stale reviews return 409, and Protect returns 423. Existing
-`{follow}` clients remain compatible. Schema-1 and schema-2 boot files remain
-readable; schema-2 records without an embedded policy use the legacy
-`boot-follow.json` preference. Owner `set_boot {enabled:false}` still clears
-startup without stopping audio.
+For developers: `POST /api/v1/startup` accepts `follow`, an optional `expected`
+value and an optional `capture` of the running session. It stores the target
+and the mode together. A stale request returns 409, and Protect returns 423.
 
 ## Guitars
 
 Each guitar has a profile: an input trim and an optional gate, applied before
-every preset, so a hotter guitar does not need its own presets. One guitar is
-active at a time, and there are three ways to change it:
+every preset. A louder guitar does not need its own presets. One guitar is
+active at a time.
 
-- **By hand.** The Guitar row on Perform, or the guitar button beside Level.
-- **From a footswitch.** MIDI → Device controls → **Next guitar** selects the
-  next profile and wraps after the last.
-- **With the preset.** In the guitar dialog, **Always use … for this preset**
-  makes the playing preset remember that guitar. Starting the preset then
-  selects it. A guitar chosen by hand afterwards stays until another preset
-  starts. Deleting a guitar forgets the presets that remembered it.
+| Change guitar     | How                                                                                     |
+| ----------------- | --------------------------------------------------------------------------------------- |
+| By hand           | The Guitar row on Perform, or the guitar button beside Level.                           |
+| From a footswitch | **MIDI → Device controls → Next guitar** selects the next profile and wraps round.      |
+| With the preset   | In the guitar dialog, **Always use … for this preset**. Starting the preset selects it. |
 
-**Measure strum** sets a guitar's trim so a hard strum peaks at the Oxidal input
-level, −18 dBFS after the trim. Factory sounds and Even out are measured with a
-phrase at that same level. Changing guitar therefore only changes the trim, at
-once; no preset needs measuring again. Even out does not depend on the active
-guitar and never changes it.
+- A guitar chosen by hand stays until another preset starts.
+- Deleting a guitar clears it from the presets that remembered it.
+- **Measure strum** sets the trim so that a hard strum peaks at −18 dBFS after
+  the trim.
+- Factory sounds and Even out are measured at the same level, so changing
+  guitar changes only the trim. No preset needs measuring again.
 
 ## Tuner
 
-Oxidal has its own tuner. It listens to the raw interface input, before trim,
-gate and effects, so it works under any playing preset, with or without a
-TONE3000 chain. With nothing playing it opens the interface itself, using the
-last audio settings: a pass-through session that is always muted and ends when
-the tuner closes, or 15 seconds after its view stops asking. A unit that has
-never played anything has no audio settings yet and says so.
+The tuner listens to the raw input, before trim, gate and effects, so it works
+under any preset.
 
-The detector runs inside the audio worker with fixed buffers and a bounded
-share of each block. It reads from a five-string bass's low B (about 31 Hz) to
-1.6 kHz and resolves synthetic string tones to within 0.2 cents in tests; it
-has not been compared against a reference tuner on real instruments.
+| Feature         | Detail                                                                        |
+| --------------- | ----------------------------------------------------------------------------- |
+| Range           | A five-string bass's low B (about 31 Hz) to 1.6 kHz.                          |
+| Reference pitch | 430 to 450 Hz.                                                                |
+| Display         | A strobe dial that turns clockwise when sharp and stands still within 1 cent. |
+| Output          | Muted while the tuner is open. The previous state returns when it closes.     |
+| Looks           | Dark for the stage, black on white for daylight. Nothing animates on e-paper. |
+| Protect         | The tuner stays available.                                                    |
 
-The view is a round strobe dial: two rings turn clockwise when the note is
-sharp, the other way when it is flat, and stand still in tune (within 1 cent).
-Under the note a sine trace slides against a fixed reference trace and lies on
-it in tune. It mutes the outputs
-while open and puts the previous monitoring back on close, can fill the screen,
-has a dark look for the stage and a black-on-white look for daylight, and a
-reference pitch from 430 to 450 Hz. On E-paper nothing animates. The
-tuner stays available under Protect.
+- With nothing playing, the tuner opens the interface itself with the last
+  audio settings. That session is always muted and ends when the tuner closes.
+- A device that has never played anything has no audio settings yet, and the
+  tuner says so.
+- In tests the detector resolves synthetic string tones to within 0.2 cents.
+  It has not been compared with a reference tuner on real instruments.
 
-## Even out measurement boundary
+## Even out
 
-Even out sets every measured preset and scene to one fixed loudness,
-−18 LUFS for the reference phrase. The target does not move when sounds are
-added or removed. Oxidal sounds are built to that level and arrive with their
-measured loudness when they are saved, so they play evenly on first play; Even
-out is run by hand for presets you make or change. A sound is turned down by as
-much as it needs and turned up by at most 12 dB: a reading far below the target
-usually means the sound hardly reacted to the phrase, and a larger boost would
-be too loud once it is played for real.
+Even out sets every measured preset and scene to one loudness: −18 LUFS for a
+reference phrase.
 
-The reference phrase is eight seconds of plucked-string synthesis at the Oxidal
-input level (−18 dBFS peak): a full strummed chord left to ring, palm-muted low
-notes, a power chord, firm single notes, a softly picked arpeggio, held lead
-notes and short muted funk strokes. Loudness is gated as in
-[ITU-R BS.1770](https://www.itu.int/rec/R-REC-BS.1770): 400 ms blocks, without
-blocks under −70 LUFS or more than 10 LU under the average of the rest, so the
-gaps of a gated sound and the quiet start of a swell do not lower the reading.
+- The target is fixed. It does not move when you add or remove sounds.
+- Factory sounds are built to that level. Run Even out by hand for presets you
+  make or change.
+- A sound is turned down as far as it needs, and turned up by at most 12 dB.
+  A reading far below the target usually means the sound hardly reacted to the
+  phrase.
+- It measures the saved preset and the selected scene, not unsaved edits.
+- It measures before master volume and Venue EQ, with the same Mono or Stereo
+  setting as playback. Changing that setting means measuring again.
+- A scene's correction replaces an older whole-preset measurement.
+- The chart shows the predicted result of the stored corrections. It is not a
+  second measurement.
 
-Even out measures before master volume and venue EQ, with the same Mono or
-Stereo fold as playback. Measurements from an older algorithm or the other
-channel mode need remeasurement. A scene's correction replaces an older
-whole-preset measurement; it is not added to it. The chart shows the predicted
-result of stored corrections, not a second measurement of the corrected output.
+### How it measures
 
-A scene and its level reach the audio worker as two commands. When a scene
-chosen on screen needs a lower level than the one playing, the level is lowered
-first, so the moment between the two is never louder than either scene. A scene
-changed by a footswitch inside the worker receives its level one step later.
+- The phrase is eight seconds of synthesised plucked strings at −18 dBFS peak:
+  a strummed chord, palm-muted low notes, a power chord, single notes, a soft
+  arpeggio, held lead notes and muted funk strokes.
+- Loudness follows [ITU-R BS.1770](https://www.itu.int/rec/R-REC-BS.1770) with
+  gating: 400 ms blocks, ignoring blocks below −70 LUFS or more than 10 LU
+  under the average. Gaps in a gated sound do not lower the reading.
+- A separate low-priority worker renders the phrase in memory. It never opens
+  an audio or MIDI device and never changes the playing sound.
+- One measurement runs at a time. Cancelling stops that worker; playback
+  continues.
+- When a scene chosen on screen needs a lower level, the level drops first, so
+  the change is never louder than either scene. A scene changed by footswitch
+  gets its level one step later.
 
-The phrase is a repeatable comparison, not a guarantee for every guitar, playing
-style or long effect tail. The mono measurement regression checks one-sided and
-phase-opposed signals, because summing channels can change loudness. See
-[EBU Tech 3343](https://tech.ebu.ch/docs/tech/tech3343v4_1.pdf) for the relationship
-between downmix coefficients, channel correlation and resulting loudness.
+The phrase is a repeatable comparison. It is not a guarantee for every guitar,
+playing style or long effect tail. Mono measurement is tested with one-sided
+and phase-opposed signals, because summing channels changes loudness; see
+[EBU Tech 3343](https://tech.ebu.ch/docs/tech/tech3343v4_1.pdf).
 
-Calibration uses a separate low-priority worker that renders the reference phrase
-to memory. It never opens an audio or MIDI device, replaces the playing preset,
-or changes live master levels. Only one measurement runs at a time, paced below
-realtime. Cancellation kills and reaps that worker; live playback continues.
-Measurements use the saved preset and selected scene, not unsaved live edits.
+## Related
+
+- A scene changes the routing inside a rig. See
+  [mixed rigs and scenes](mixed-engine.md).
+- Select a block in a running rig to try another NAM capture or impulse
+  response, then save a named copy to keep it.
+- Source: [audio device API](../crates/oxidal-api/src/audio.rs) and
+  [playback tests](../crates/oxidal-api/tests/playback.rs).
+- [Architecture](architecture.md) and [setup](setup.md).

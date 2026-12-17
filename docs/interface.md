@@ -1,200 +1,318 @@
 # Using the browser interface
 
-- **Rig** shows the active signal chain. Tap a parameter value to adjust it. **Done**
-  keeps the edit, **Cancel** restores the preview, and saving writes the result to
-  the library.
-- **Perform** puts scenes and playing controls within easy reach.
-- **Library** is where you browse, import and edit presets and captures.
-- **Levels** shows levels and processing health: what to fix first, then its readings as tabs (a tab with something to look at carries a light), then the output controls; Diagnostics has Live, History, Control changes and About tabs.
-- **Settings** covers audio, Wi-Fi, MIDI, display, accounts, effect packs and
-  maintenance.
+Oxidal's interface runs in a browser on your phone, tablet, laptop or e-paper
+reader. The sound is made on the device, so closing the page never stops it.
 
-The [README](../README.md) shows the current Rig map.
+| Screen       | What it is for                                                         |
+| ------------ | ---------------------------------------------------------------------- |
+| **Rig**      | Build and adjust the signal chain you are playing.                     |
+| **Perform**  | Large pads for scenes, presets and switches while you play.            |
+| **Library**  | Find, import and organise sounds, captures and media.                  |
+| **Levels**   | Input and output levels, processing load, and what to fix first.       |
+| **Settings** | Audio, network, MIDI, display, accounts, effect packs and maintenance. |
+
+The Rig has two layouts. **Focus** is the default. **Classic** is the earlier
+layout and is still available.
+
+| To change layout      | Do this                                                                |
+| --------------------- | ---------------------------------------------------------------------- |
+| From anywhere         | **Settings → Display → Mixed rig layout**                              |
+| From Focus to Classic | **Rig options → Use Classic layout**                                   |
+| From Classic to Focus | Expand the preset bar, then **More preset actions → Use Focus layout** |
+
+Your browser remembers the choice. Changing layout does not load a preset or
+restart audio.
 
 ## Focus layout
 
-The Rig opens in **Focus** by default. Switch at **Settings → Display → Mixed rig layout**. From Focus, use **Rig options → Use Classic layout**. In Classic, expand the preset bar and choose **More preset actions → Use Focus layout**. The browser remembers your choice, including a previous choice of Classic. Focus also works on e-paper, where the display mode removes every animation and transition; Classic on e-paper still draws the chain as a list. Standalone native presets also use the Focus canvas.
+![Focus layout with two parallel amp paths and an open effect editor](assets/screenshots/focus-map.png)
 
-Use **Tools** to search for the player, Soundcheck, guitar profiles, MIDI or effects while keeping the graph open. Close the sheet to return to the same controls. In **Perform**, use the on-screen controller selector to choose a layout. **Edit, back to Rig** returns to the current scene with pins intact when the same rig session and source are still playing.
+```mermaid
+flowchart LR
+    Title[Preset name] -->|opens| Lib[Library beside the rig]
+    Canvas[Canvas: Map or Tree] -->|select a block| Editor[Block controls]
+    Editor -->|Pin| Pinned[Controls that stay open]
+    Tools[Tools] --> Docks[Docks: Player, chord sheet, Set list, Tuner]
+    Perform[Perform] -->|Edit| Canvas
+```
 
-Focus shows gear icons by default. Blocks from TONE3000 keep their source mark. Turn on **NAM block artwork** in **Tools** or **Settings → Display** for full-block capture photos in Map and Tree. This browser remembers the choice. Missing photos keep the icon. The editor keeps the photo and credits in either mode.
+### Move around the canvas
 
-In Focus, point at the part of Map or Tree you want to inspect and scroll to zoom. Drag the background to pan. Pinch to zoom on touch screens. Desktop controls become more prominent on hover or keyboard focus. Select **IN** or **OUT** in Map or Tree to see the corresponding channel peaks in dBFS. The input panel includes the guitar picker when multiple guitars are available. The output panel includes master level. Drag a card on the map to arrange it or pull an end to spread the chain out. Drag the six-dot grip to change signal order. A preview follows the pointer while the original block and wires stay in place. Drop on a highlighted connection to confirm or press Escape to cancel.
+| To                         | Do this                                                    |
+| -------------------------- | ---------------------------------------------------------- |
+| Zoom                       | Scroll over the part you want, or pinch on a touch screen. |
+| Pan                        | Drag the background.                                       |
+| See the whole chain        | **Fit rig**                                                |
+| Switch drawing             | **Map** or **Tree**. The zoom level is kept.               |
+| Undo your own arrangement  | **Tidy** resets the positions you dragged.                 |
+| See input or output levels | Select **IN** or **OUT** for channel peaks in dBFS.        |
 
-Once you zoom, selecting a block can pan the drawing at that magnification. **Tidy** resets manual positions. Switching between **Map** and **Tree** keeps the scale. **Fit rig** frames the full chain.
+- The input panel includes the guitar picker when you have more than one
+  guitar. The output panel includes the master level.
+- Map and Tree draw the same block cards and differ only in their lines.
+- While audio runs, dashes move along the lines the sound takes. Nothing moves
+  on e-paper or when your device asks for reduced motion.
 
-For an empty rig, open the preset picker and choose **New empty preset**. You can also right-click the Map background to reach this action when available. Resolve any unsaved changes before switching.
+### Arrange blocks
 
-To blend several TONE3000 presets, drop two or more `.t3kpreset` files onto the empty Focus canvas or onto a connection’s **+** in an editable Oxidal chain. On Empty you can also select several files with **Import .t3kpreset**. Choose **Import presets** to validate each file in order and keep it in Library. Cancel leaves the current rig untouched. If a nonempty preset has no embedded model data, Focus keeps it in Library and disables playback and parallel insertion. Load the missing captures in the TONE3000 plugin and export with the models included. Downloading a capture separately does not repair the imported file. Choose **Add parallel paths** to play one whole preset per path between a single split and merge. Two paths start at 50% each. More paths divide the level equally. Each path still consumes processing time and activating the change can interrupt audio. **Undo** removes the group together and keeps the Library files. Internal model slots within a native preset are not routing connections.
+| To                      | Do this                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------- |
+| Tidy the picture        | Drag a card on the map. This changes the drawing, not the sound.                |
+| Change the signal order | Drag the six-dot grip and drop on a highlighted connection.                     |
+| Cancel a move           | Press Escape.                                                                   |
+| Add a block or a path   | Press **+** on a line: **Add a block here** or **Branch a parallel path here**. |
+| Start an empty rig      | Open the preset picker and choose **New empty preset**.                         |
 
-Select an effect to open its controls. On narrow panels, **Graph** and **Values** switch between the drawing and the main controls for supported effects. **All controls** opens the full editor. **Fold** keeps the selection, while closing the block controls clears it. On larger screens you can move the panel or dock it on the right. Use **Pin** on a capture or effect to keep its controls available as you select another block. Drag the handle to move each panel. **Rig options → Group pinned controls** puts them in one panel with numbered tabs. Narrow screens group them automatically. Folded pins can be reopened from their tabs. Closing a pinned panel removes its pin. Pins clear when the rig session or source changes.
+A preview follows the pointer while you drag the grip. The original block and
+its wires stay in place until you drop.
 
-A TONE3000 block can show the cached picture, capture, model, creator, licence and links when available. The block offers **Lite** and **Full** only if the worker reports a size setting for that block. Changing size briefly restarts audio. After the device confirms the change, **Undo** and **Redo** follow the order you edited the blocks in Focus, even if you select a different block. Restoring a size can also restart audio.
+### Edit a block
 
-When changing presets, **Waiting for the audio engine** means the device has yet to confirm the switch. **Audio running · Loading signal path** means the device has confirmed playback and the editor is fetching the graph. You can wait for the controls without selecting the preset again. If the drawing could not load, choose **Retry signal path** to fetch it again. This does not recall the preset again. Check the active scene before repeating an edit after a device change.
+Select a capture or effect to open its controls.
 
-The scene button sits beside the edit actions until you open an editor, when those actions move into the panel. The scene button shows **Scene ·** and the active name, such as **Scene · Wide**. Press it to switch or edit scenes. **Rig options** holds changes, split levels when available and **Use Classic layout**. Switching layouts doesn't load a preset or restart audio.
+| Control               | What it does                                                         |
+| --------------------- | -------------------------------------------------------------------- |
+| **Graph**, **Values** | On a narrow panel, switch between the drawing and the main controls. |
+| **All controls**      | Opens the full editor.                                               |
+| **Fold**              | Shrinks the panel and keeps the block selected.                      |
+| **Pin**               | Keeps this block's controls open while you select another block.     |
+| Close                 | Closes the controls and clears the selection.                        |
 
-## The capsule, the chain bar and the dock
+- On a larger screen you can drag the panel by its handle or dock it on the
+  right.
+- **Rig options → Group pinned controls** puts pinned panels in one panel with
+  numbered tabs. Narrow screens do this automatically.
+- Closing a pinned panel removes its pin. Pins clear when you load a different
+  rig.
 
-In Focus, press the **Oxidal** wordmark to open **Library**. Select the preset name to open the Library beside the rig, compact and on the source you used last; **Show details** switches to the full view. The gear menu includes **Search**, **Settings**, **Guitars**, **Levels** and **Tuner**. On phones the dots beside the preset open preset actions and device health. Escape, Close or a click on the canvas dismisses the temporary sheet. Confirm any pending changes when prompted. Navigation leaves the current mixed rig mounted. On a desktop or tablet use the side buttons on Library to dock it. Open the chord sheet or Player from the rig. Each dock has a menu for moving it and a minimise button for getting it out of the way. Restore it from the edge. Focus remembers a separate dock layout from Classic.
+### TONE3000 blocks
 
-Under **When not in use** each Focus dock's menu offers three behaviours. **Dim when idle**, the default, lets a dock left alone for 8 seconds fade so the canvas reads clearly; its contents stay legible, and the pointer coming near, keyboard focus or a tap brings it back (the first tap on a touch screen only wakes it). **Keep open** never dims. **Auto-hide** keeps the dock folded to its icons until the pointer rests on them, then folds it again shortly after the pointer leaves, unless you are typing in it or one of its menus is open. Docks never dim on e-paper.
+- A TONE3000 block shows its picture, capture, model, creator, licence and
+  links when the device has them.
+- **Lite** and **Full** appear only when the block has a size setting. Changing
+  size briefly restarts audio.
+- Blocks show gear icons by default. Turn on **NAM block artwork** in **Tools**
+  or **Settings → Display** to show capture photos on the blocks instead.
+- To blend several presets, drop two or more `.t3kpreset` files onto an empty
+  canvas, or onto a connection's **+**. Choose **Import presets**, then
+  **Add parallel paths**. Two paths start at 50% each; more paths share the
+  level equally.
+- **Undo** removes the group of paths together and keeps the files in Library.
+- A preset with no model data inside it is kept in Library but cannot play. Load
+  the missing captures in the TONE3000 plugin and export the preset with its
+  models included.
+
+Each path uses processing time, and adding paths can interrupt audio for a
+moment.
+
+### Scenes, saving and history
+
+| What you see              | Meaning                                                       |
+| ------------------------- | ------------------------------------------------------------- |
+| **Scene ·** and a name    | The scene that is playing. Press it to switch or edit scenes. |
+| **Unsaved** by the preset | Something in the preset has changed.                          |
+| **Unsaved** on a block    | That block has changes.                                       |
+| History arrows            | Step back and forward through rig edits.                      |
+| **Review & undo**         | Compare control changes and undo them one at a time.          |
+| **Preset changes**        | The same list, when rig history is also available.            |
+| **Save preset**           | Saves the whole preset.                                       |
+
+**Rig options** holds changes, split levels and **Use Classic layout**.
+
+### While a preset loads
+
+| Message                                 | Meaning                                                                         |
+| --------------------------------------- | ------------------------------------------------------------------------------- |
+| **Waiting for the audio engine**        | The device has not confirmed the switch yet.                                    |
+| **Audio running · Loading signal path** | The sound is playing and the drawing is still loading.                          |
+| **Retry signal path**                   | The drawing failed to load. This fetches it again without reloading the preset. |
+
+### Library, tools and docks
+
+| To                              | Do this                                                                      |
+| ------------------------------- | ---------------------------------------------------------------------------- |
+| Open the Library                | Press the **Oxidal** wordmark.                                               |
+| Open the Library beside the rig | Select the preset name. **Show details** switches to the full view.          |
+| Find a tool                     | **Tools**: player, Soundcheck, guitars, MIDI and effects.                    |
+| Open settings and the tuner     | The gear menu: **Search**, **Settings**, **Guitars**, **Levels**, **Tuner**. |
+| Close a sheet                   | Escape, Close, or select the canvas.                                         |
+
+On a desktop or tablet, tools open in docks at the left, right or bottom. Each
+dock has a menu to move it and a button to minimise it. On a phone, one sheet
+is open at a time.
+
+| Dock setting      | Behaviour                                                                          |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| **Dim when idle** | The default. A dock left alone for 8 seconds fades. Move near it to bring it back. |
+| **Keep open**     | Never dims.                                                                        |
+| **Auto-hide**     | Folds to its icons until the pointer rests on them.                                |
+
+- Drag the inner edge of a side dock to resize it, or focus the grip and use
+  the arrow keys.
+- **Open full player** expands the Player in its dock. **Compact player** brings
+  back the smaller one. Moving or minimising the Player keeps the track cued.
+- Docks never dim on e-paper. Focus and Classic remember separate dock layouts.
 
 ## Canvas notes
 
-Right-click empty canvas on the Focus map, or press and hold on a touch screen, and choose **Add note here** to put a note there: a reminder, a riff, lyrics or chords. Notes never change the sound. They save a moment after you stop typing and never mark the preset as unsaved. Oxidal keeps them on the device beside the preset, by the preset's identity, so they follow it through renames and new versions; **Save a copy** starts a fresh set. Factory Oxidal sounds can have notes too. Library backups include them.
+A note is a reminder, a riff, lyrics or chords placed on the Focus map. Notes
+never change the sound.
 
-Press a note's text to edit it. While editing, the faint **B**, **I**, **U** and **S** buttons, or ⌘B, ⌘I, ⌘U and ⌘⇧X, add bold, italic, underline and strike-through to the selection. The text keeps them as `**bold**`, `*italic*`, `__underline__` and `~~strike~~`, so a note copies and pastes as plain text. A counter shows how much room is left: up to 20,000 characters per note, 100 notes and 256 KB of note text per preset. Drag a note by its grip, resize it from its corner, and use its menu for colour, **Fixed-width text, for chords**, **Show on Perform** and **Remove note**. A note's place is measured from IN, so it stays put as the chain grows or the view moves. Notes appear on the Map; while Protect is on they are read-only. Left alone, notes dim like docks.
+| To               | Do this                                                              |
+| ---------------- | -------------------------------------------------------------------- |
+| Add a note       | Right-click empty canvas, or press and hold, then **Add note here**. |
+| Edit             | Press the note's text.                                               |
+| Format           | **B**, **I**, **U**, **S**, or ⌘B, ⌘I, ⌘U and ⌘⇧X.                   |
+| Move or resize   | Drag the grip, or drag the corner.                                   |
+| Change its look  | The note's menu: colour and **Fixed-width text, for chords**.        |
+| Show it on stage | **Show on Perform**                                                  |
+| Delete           | **Remove note**                                                      |
 
-In Focus on desktop and tablet, **Open full player** expands Player in place. Use the Player tab menu to dock it left, right or bottom, or float it. **Compact player** brings back the smaller transport. Moving or minimising Player keeps the track cued. Phones use one sheet at a time.
+- Notes save a moment after you stop typing. They do not mark the preset as
+  unsaved.
+- Notes follow a preset through renames and new versions. **Save a copy**
+  starts with no notes.
+- Factory sounds can have notes. Library backups include them.
+- Limits: 20,000 characters a note, 100 notes and 256 KB of note text a preset.
+- Notes are read-only while Protect is on.
 
-The **Unsaved** marker beside the preset name covers the whole preset. An **Unsaved** badge marks a block with changes Focus can identify. Reverting its edits clears that badge. Focus compares NAM sizes with the values seen when the rig opened, so earlier size changes may lose their badge after a reload. **Save preset** in the active form applies to the preset as a whole. The history arrows step through rig edits. For parameter changes, **Review & undo** opens the comparison and individual undo list when there is no rig history. With history available, use **Preset changes** beside the arrows. A parameter revert does not create a redo step.
+## Perform
 
-Classic has the Oxidal wordmark (press it to go to the Rig) and a floating capsule at the top with **☰**
-(tools, display mode, Protect, restart and shut down, About), the page, and
-**Mute**. On the Rig the capsule holds the playing preset with **‹ ›** and
-**Perform**. Outside Focus, opening it (pointer, tap or keyboard) adds the pages, Tuner,
-**More**, search and the device status. While a guitar is playing the capsule
-folds into a small bubble after a few seconds; reaching for it brings it back.
-**Settings → Display → Keep the menu open while playing** stops that, and
-**Status at the top** chooses between a status light only when something needs
-attention (Simple) or the light and its word at rest (Detailed). On a phone the
-opened capsule's extras sit in a small tray under it.
+**Perform** replaces the editor with pads for playing. **Edit** returns to the
+rig at the same scene, with your pins in place.
 
-On the Rig the chain bar sits under the chain: Map or Tree, the map's zoom,
-fit, centre, list and Follow, **+ Add** after the selected block, **Changes**
-and **Edited / Saved**, **Save**, how the audio stream runs, and **Hide** for
-the panel. **Changes** opens the current preset's edit history and discard
-action on a phone and while the panel is hidden. Drag its grip to give the chain
-more or less room; the height and Hide are kept in this browser. **Save a
-copy…** is in **More**. The edge lanes beside the chain show the input and
-output meters, the guitar (under IN), the output level with Mono and boost
-(under OUT), the input and output peaks, the MIDI controller, DSP, CPU,
-temperature, xruns and clips. Signal and active processing come forward while
-normal idle readings stay quiet; clipping, xruns, DSP pressure and heat light up.
-In Focus, drag the inner edge of either side dock past the middle of the
-canvas. A strip at the far edge stays accessible. You can also focus the
-resize grip and use the arrow keys. Side docks overlay the block controls
-without moving them. Click the visible part of the editor to bring it forward,
-or minimise a dock to uncover it. Use **Fit rig** to frame the chain again.
-**Perform** starts with the side docks folded so the switches are in reach.
-You can reopen a tool while playing. **Edit** restores the rig’s tool layout.
+![Perform view with pads for song sections and effect switches](assets/screenshots/perform.png)
 
-A folded dock's icons sit in the lanes' bottom rows, never over a meter. The
-scene row's **⋯** holds Edit scenes, Scene settings and Scene change.
+- Choose **Four switches** or **Ten switches** for the on-screen board.
+- **Edit preset switches** sets what a tap or a hold does for this preset:
+  **Tap tempo** with a note division, or a Bloom Freeze or Echo Hold control.
+- A Freeze can toggle, or stay on only while you hold.
+- To pair a foot controller, choose **Listen for MIDI switch**, press the
+  switch, then check its port, channel and CC under **Physical MIDI input**.
+- **Profile default** restores a switch's original action and removes its MIDI
+  input.
+- If a controller disconnects while a switch is held, use
+  **Release held switches**.
+- Turn Protect off to edit a layout. If someone else saved first,
+  **Reload saved layout** shows the current one.
 
-Map and Tree draw the same block cards (type and main values) and differ only
-in their lines. While audio runs, the dashes move along the lines the sound
-takes; added or moved blocks glide into place and settle. A block that can be
-dragged shows the grab cursor and a grip above it (on a touch screen the
-selected block's grip says Drag). A + on a line offers **Add a block here** or
-**Branch a parallel path here**. None of this moves on e-paper or with reduced
-motion.
+### Scenes and ready presets
 
-Player, Stems, Sheet, Set list (Rig), Tuner and Venue EQ open from **☰** into a
-dock at the left, right or bottom of the screen; each tool's **⋯** docks it
-elsewhere, floats it or closes it, and the dock remembers where tools are.
-Moving or closing a tool sends nothing to the device: a playing track keeps
-playing. On a phone the tools share one bottom sheet, and a cued track shows a
-mini player above the bottom tabs. Its × stops and clears the cue; the backing
-file remains in Library, and the mini player disappears when no track is cued.
+Scene pads change the routing inside the playing preset. **Update scene** keeps
+the current routing in that scene. **Save** saves the whole preset.
 
-## Navigation and recovery
+Other loaded presets are shown with their state:
 
-An unsaved Venue EQ edit asks before leaving, including with browser Back or
-a section link. **Keep editing** retains the draft and its preview; **Revert
-and leave** restores the saved EQ before navigating.
+| State          | Meaning                                       |
+| -------------- | --------------------------------------------- |
+| **Playing**    | You can hear it.                              |
+| **Processing** | It is still rendering a transition or a tail. |
+| **Sleeping**   | Loaded, and using no processing time.         |
 
-Phone navigation and the mini player share one bottom area. The page
-reserves room for both, and adjustment dialogs follow the available viewport
-during rotation and keyboard resizing.
+Before a show, mark the presets you need with **Keep ready** in the Library,
+then restart audio and check that they are ready. Recalling a preset that is
+not loaded can restart audio.
 
-If a screen cannot download, its recovery message offers **Reload interface**.
-Navigation and device readback remain available. Device audio runs independently
-of the page.
+## Protect
 
-## Preset switches in Perform
+Protect guards against accidental edits during a show. It applies to the whole
+device and stays on after a restart.
 
-In a playing native preset or mixed Rig, choose **Four switches** or **Ten switches** in Perform. **Edit preset switches** changes what a tap or hold does on the selected board for this preset. Choose **Tap tempo** and a note division, or select an available Bloom Freeze or Echo Hold control in a mixed Rig. Freeze can toggle, or stay on only while you hold the switch. Release your finger or key to end a held Freeze. If a controller disconnects while held, use **Release held switches** on the Stage board.
+| Blocked while Protect is on              | Still available                                     |
+| ---------------------------------------- | --------------------------------------------------- |
+| Control and chain edits from any browser | Scenes and path switches                            |
+| The same edits from MIDI                 | Effect on and off switches that support it          |
+| Editing notes and switch layouts         | Switching between prepared presets, mute, the tuner |
 
-To pair a physical switch, choose **Listen for MIDI switch**, press the configured controller switch, and select its port, channel and CC in **Physical MIDI input**. Saving a different action keeps its assigned MIDI input. Choosing **Profile default** restores that gesture’s original behavior and removes its assigned input. Turn Protect off to edit a layout. If another viewer saves first, **Reload saved layout** shows the current assignments before you try again. Effects-only presets use their existing controls in Rig.
+Wait for a preset to finish loading before you change Protect. If the audio
+engine cannot confirm the setting, audio stops with an error. It never keeps
+running unprotected.
 
-## MIDI defaults
+## MIDI
 
-Open **Settings → MIDI** to review or learn controller assignments. A new map starts with CC 7 for master output, CC 16–23 for the eight-scene template, CC 24/25 for previous/next preset, CC 26 for the tuner, CC 27 for tap tempo, CC 28 for a temporary instrument boost, and CC 29 for Protect. CC 80–85 control backing playback. CC 86 toggles chord-sheet scrolling or advances a page in E-paper and reduced-motion modes. CC 87 sets the scrolling speed. The master uses the same taper as the on-screen fader. Boost adds 3 dB within the existing gain limit and clears when the audio stream closes.
+Open **Settings → MIDI** to review or learn assignments.
+**Settings → MIDI → Guided setup** walks through a controller switch by switch.
 
-**Reset to default MIDI controls** shows the previous and proposed assignments and identifies conflicts before applying. Existing maps keep their assignments when the software is updated. New Mine Rigs inherit the first eight Tone3000 or LV2 bypass switches in graph order (CC 48–55) and the first eight named scene branches in declaration order (CC 56–63). A device-wide assignment takes priority and leaves that slot unassigned inside the rig. Explicitly applying the template to a saved rig replaces its assignments after review. Native and mixed playback receive device-wide actions and assignments for the playing preset. The effects-only worker receives the selected controller inputs for device-wide actions and passive Learn. Its effect parameters remain available in Rig. [Backing tracks and tempo](media.md)
+| Default CC | Action                                                  |
+| ---------- | ------------------------------------------------------- |
+| 7          | Master output                                           |
+| 16 to 23   | Scenes 1 to 8                                           |
+| 24, 25     | Previous and next preset                                |
+| 26         | Tuner                                                   |
+| 27         | Tap tempo                                               |
+| 28         | Temporary 3 dB boost                                    |
+| 29         | Protect                                                 |
+| 48 to 55   | The first eight effect on and off switches in a new rig |
+| 56 to 63   | The first eight named scene paths in a new rig          |
+| 80 to 85   | Backing-track playback                                  |
+| 86         | Chord-sheet scrolling, or next page on e-paper          |
+| 87         | Chord-sheet scrolling speed                             |
 
-## Fullscreen and screen timeout
+- **Reset to default MIDI controls** shows the current and proposed assignments
+  and any conflicts before it applies.
+- A device-wide assignment takes priority over the same CC inside a rig.
+- Software updates keep your existing assignments.
+- For an expression pedal, assign CC 11 to a continuous control, set the heel
+  and toe positions and choose a response curve.
 
-Open **Settings → Display** to choose Default, Night, Sunlight or E-paper. The
-same page has separate **Enter fullscreen** and **Keep screen awake** controls.
+See [backing tracks and tempo](media.md).
 
-Keep screen awake requires trusted HTTPS and browser support. It is off by
-default. The browser can release the wake lock when you leave the tab or lock
-the device. Return to the page to resume it, or retry from Settings if prompted.
+## Create and edit presets
 
-## Mixed composition
+- **Library → New preset** combines saved TONE3000 tones with installed LV2
+  effects. A compatible tone can be split into amp and cabinet stages with
+  effects between them. See
+  [mixed rigs](mixed-engine.md#separate-ampcab-authoring).
+- **New preset → Create preset** saves an empty preset or a copy in **Mine**
+  without touching the sound you are playing. Choose **Keep in Library** to
+  carry on playing.
+- **Play to edit…** warns you before it replaces the playing sound. Save your
+  work first, or confirm **Replace sound and play**.
+- Control edits to a playing sound are heard at once and can be undone.
+- Changing the routing, or adding effects around a TONE3000 preset, creates an
+  unsaved working copy. Save it to keep it in **Mine**.
+- Adding, moving and splitting blocks restarts audio briefly. **Remove** asks
+  before it deletes a block and its settings.
+- Undo and redo: Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z or Ctrl+Y while the Rig has
+  focus. MIDI assignments removed with a block stay removed when you undo.
 
-From **Library → New preset**, combine saved native tones with supported
-installed LV2 effects. Compatible saved tones can be split into linked amp and
-cab stages, with effects between them. See [mixed rig setup and limits](mixed-engine.md#separate-ampcab-authoring).
+In Library, **Newest** sorts by when a preset first joined the device. Renaming
+or saving a new version keeps that date.
 
-Open **Changes** on the mixed Rig's chain bar to undo an individual control
-edit or step through available **Undo** and **Redo** history. Use Cmd/Ctrl+Z,
-Shift+Cmd/Ctrl+Z or Ctrl+Y while the Rig has focus. For a TONE3000 chain, they
-step through confirmed edits in its running engine. That history follows the
-first edit into the unsaved Oxidal preset. Chain routing steps replay the
-earlier or later revision and ask before discarding live adjustments. MIDI
-assignments removed with a block stay removed when you undo.
-Live control edits to an Oxidal sound play immediately and keep the saved
-values available for Undo. Editing the routing or turning a TONE3000 chain
-into an Oxidal preset creates an unsaved working copy. Use **Save** in the
-chain bar to name it and keep it in Mine, or **Changes → Discard all changes…**
-to play the saved preset again. Adding, moving and splitting blocks keeps
-confirmed controls and the active scene. Mixed audio restarts
-briefly while the chain stays on screen. **Remove** asks before deleting a
-block and its settings.
+## Display
 
-## Scenes and ready presets
+**Settings → Display** offers Default, Night, Sunlight and E-paper modes, plus
+**Enter fullscreen** and **Keep screen awake**.
 
-Scene pads recall routing inside the playing preset. Switching a branch on or
-off changes the current mix. Use **Update scene** to keep that routing or
-**Save** to save changes to the whole preset.
+- Keep screen awake is off by default and needs a trusted HTTPS connection.
+- The browser can release it when you leave the tab or lock the device. Return
+  to the page to resume.
 
-**Ready to switch** lists other loaded presets. **Playing** is audible,
-**Processing** is still rendering a transition or tail, and **Sleeping** is
-loaded without current DSP work.
+## Classic layout
 
-For a show, use **Keep ready** in the Library before playing. Changes to that
-bank take effect when audio restarts. Confirm the presets are ready before
-the set. Recalling a preset outside the loaded bank can restart audio even
-when the drawing is already cached.
+Classic keeps the chain in a panel with a floating bar at the top.
 
-## Creating without interrupting playback
+| Part            | What it holds                                                                                                                                                          |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Wordmark        | Press it to go to the Rig.                                                                                                                                             |
+| Top bar         | **☰** (tools, display mode, Protect, restart and shut down, About), the page name and **Mute**. On the Rig it also holds the playing preset, **‹ ›** and **Perform**. |
+| Chain bar       | Map or Tree, zoom and fit, **+ Add**, **Changes**, **Save** and **Hide**.                                                                                              |
+| Edge lanes      | Input and output meters, guitar, output level, MIDI controller, DSP, CPU, temperature, xruns and clips.                                                                |
+| Scene row **⋯** | Edit scenes, Scene settings and Scene change.                                                                                                                          |
 
-**New preset → Create preset** saves an Empty or Copy preset in **Mine** and
-leaves the current sound and unsaved work alone. Choose **Keep in Library** to
-continue playing. The current editor needs playback: **Play to edit…** opens a
-separate review of the interruption and possible loss of unsaved edits. Cancel
-and save your current work first, or confirm **Replace sound and play**. If the
-playing session changed during the review, review again before replacing it.
+- While you play, the top bar folds into a small bubble after a few seconds.
+  **Settings → Display → Keep the menu open while playing** stops that.
+- **Status at the top** chooses between a light only when something needs
+  attention (Simple) and a light with its word at all times (Detailed).
+- **Changes** opens the preset's edit history and its discard action.
+  **Changes → Discard all changes…** returns to the saved preset.
+- **Save a copy…** is in **More**.
+- Tools open from **☰** into docks, as in Focus. On a phone they share one
+  bottom sheet, and a cued track shows a mini player above the bottom tabs.
 
-## Protect during performance
+## If something goes wrong
 
-Protect is a device-wide setting that survives restart. It blocks parameter and
-structure edits from browsers and mapped MIDI input. Scenes, branch switches,
-supported stomp bypass, prepared preset switches, output mute and the native or
-mixed tuner remain available. Tuner start and stop do not grant permission for
-alignment, balance measurement or other authoring actions.
-
-Changing Protect waits for the playing worker to acknowledge it. A new worker
-inherits the saved setting, and MIDI reconnection or reconfiguration keeps it.
-Wait for audio preparation to finish before changing Protect. If a worker cannot
-acknowledge the setting, audio stops with an error instead of leaving an
-unprotected MIDI path running.
-
-In **Settings → MIDI → Guided setup**, choose a controller and layout, then check each switch. A received switch indicates a new message from the selected input. You can name and save a layout before connecting a pedal. For an expression pedal, assign CC 11 to a continuous preset control, set the heel and toe positions and select a response curve.
-
-In Library, **Newest** sorts by when a preset first joined the device catalog. Renaming a preset, moving its set-list entry and saving another revision preserve that date. Presets from before dates were recorded appear below dated entries in name order.
+- **A screen fails to load.** Choose **Reload interface**. The sound keeps
+  playing.
+- **You leave an unsaved Venue EQ edit.** **Keep editing** returns to it.
+  **Revert and leave** restores the saved EQ.

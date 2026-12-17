@@ -88,4 +88,4 @@ cargo run --release -p oxidal-motion --example motion_bench
 oxidal-plugin-check --bundle oxidal-motion.lv2/ --sample-rate 48000 --frames 48
 ```
 
-Tests cover every mode and shape (silence, bounds, block-size independence, bit-exact dry, click-free changes), per-mode timing figures and the control table against `lv2/motion.ttl`. The harness ([LV2 host](lv2.md#offline-pack-smoke-checks)) should report both plugins `usable` with `latency_frames` 0.
+Tests cover every mode and shape (silence, bounds, block-size independence, bit-exact dry, click-free changes), per-mode timing figures and the control table against `lv2/motion.ttl`. The harness ([LV2 host](lv2.md#checking-a-pack)) should report both plugins `usable` with `latency_frames` 0.

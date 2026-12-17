@@ -3,7 +3,7 @@
 Oxidal invokes the Rust `demucs-onnx` runner as a local CPU process. The
 runner loads ONNX Runtime and reads one Demucs graph and its JSON sidecar.
 Oxidal handles MP3 decoding, job control and stem storage.
-See [local splitter runtime](../../docs/media.md#local-splitter-runtime).
+See [local splitter runtime](../../docs/media.md#splitter-runtime).
 
 | Path           | Contents                                                                                                                                                                                                 |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -37,7 +37,7 @@ daemon needs no restart. See the [OS image notes](../../os/README.md).
 
 For a host test, point `OXIDAL_SPLITTER_RUNNER` at a runner built for the host
 and `OXIDAL_SPLITTER_MODELS` at the models, as described in
-[local splitter runtime](../../docs/media.md#local-splitter-runtime).
+[local splitter runtime](../../docs/media.md#splitter-runtime).
 
 ## Model weights
 

@@ -9,12 +9,29 @@ Oxidal prepares the graph before playback and runs it in a supervised worker.
 | Split amp and cab | An effect between the amp and cabinet stages of a compatible tone. |
 | Scenes            | Preloaded branches with a shared output chain.                     |
 
+## Three ways a sound changes
+
+- **Scenes inside a prepared rig:** a scene change adjusts path gains, bypasses
+  and supported controls with sample-smoothed fades. Prepared processors stay
+  running, and delay or reverb placed after the path mix can keep its tail.
+- **Prepared whole rigs:** **Keep ready** loads a small set of alternatives
+  before playback, on the same audio stream. Switching primes the incoming rig
+  and crossfades to it without loading a plugin during the switch. Supported
+  outgoing tails can continue until quiet.
+- **Rigs that load on recall:** a rig that was not prepared is checked in an
+  isolated worker and replaces the current stream only after it produces
+  audio. This path can reopen the audio device, so it can interrupt the sound.
+
+The prepared paths have automated coverage. Whether a switch is free of
+dropouts on real hardware still depends on the computer, the USB audio
+interface, the buffer size and the rig load. See [audio setup](audio.md).
+
 ## Restore one LV2 block's defaults
 
-The running rig exposes **Restore plugin defaults** for a selected LV2 block.
+The running rig exposes **Restore factory defaults** for a selected LV2 block.
 It uses the worker's exact node and control revision, and refuses while the rig
 is preparing, switching, or fading a scene. The worker applies one
-[verified control update](lv2.md#restore-controls-to-factory-defaults). The
+[verified control update](lv2.md#restore-factory-defaults). The
 finished update appears in the rig's confirmed controls and is included in the
 next explicit Save. The saved preset and any stored scene settings keep their
 values until explicitly edited and saved.
@@ -73,18 +90,18 @@ input and confirm the amp-head stage before adding effects between the two.
 - A scene can also set effect controls, such as a swell or delay time. Smooth
   controls glide over the preset's scene fade; stepped ones (modes, switches,
   note divisions) change while their branch is silent. See
-  [scene changes and stepped controls](lv2.md#scene-changes-and-stepped-controls).
+  [scene changes and stepped controls](lv2.md#scene-changes).
   The scene's settings list marks each control **glides** or **switches when
   silent**, and a scene keeps up to 32 control values. To rename, reorder,
   duplicate, delete or copy scenes, see [scene management](library.md#scene-management).
 
-Version 3 scenes can also bypass nodes in a serial chain or a split. They
-name the same native or LV2 processor nodes in every scene, up to 128 nodes.
-The bypass transition blends each processor's output with its latency-aligned
-input over the preset's scene fade. The processor keeps running so its history
-is ready when the next scene switches it back on. Selecting another scene
-during the fade starts from the blend already reached. A bypassed processor
-still uses CPU. Direct bypass edits to the same nodes use that fade too.
+- Version 3 scenes can also bypass nodes in a serial chain or a split.
+- They name the same native or LV2 processor nodes in every scene, up to 128 nodes.
+- The bypass transition blends each processor's output with its latency-aligned input over the preset's scene fade.
+- The processor keeps running so its history is ready when the next scene switches it back on.
+- Selecting another scene during the fade starts from the blend already reached.
+- A bypassed processor still uses CPU.
+- Direct bypass edits to the same nodes use that fade too.
 
 The mixed worker confirms the target bypass values in its normal controls as
 soon as it accepts the scene. Save retains the scene definitions and writes the
@@ -97,13 +114,11 @@ contains bypass or native capture edits, updating or clearing it requires that r
 leaves the draft intact. Scene draft changes stay in the daemon until saved
 to a preset.
 
-Version 4 scenes also set the input gain, output gain and mix of specific NAM
-and IR captures. The mixed worker validates the outer processor node and
-the capture's stable native ID, then writes the confirmed targets in one
-owner-thread operation. The native 50 ms smoothers continue from their current
-audio values. The preset's merge and bypass fades have their own timing.
-Working recovery restores confirmed targets, and Save keeps the capture IDs
-in the embedded tone or the derived amp/cab recipe.
+- Version 4 scenes also set the input gain, output gain and mix of specific NAM and IR captures.
+- The mixed worker validates the outer processor node and the capture's stable native ID, then writes the confirmed targets in one owner-thread operation.
+- The native 50 ms smoothers continue from their current audio values.
+- The preset's merge and bypass fades have their own timing.
+- Working recovery restores confirmed targets, and Save keeps the capture IDs in the embedded tone or the derived amp/cab recipe.
 
 The worker reports `capture_defaults` from the immutable saved bundle when it
 can report the complete list. Working changes and the startup scene can
@@ -118,14 +133,12 @@ off when both are on. A manually changed TS9 stays where the player put it
 until another action changes it. Recalling a named scene restores that scene's
 saved settings, including its assignments for the grouped blocks.
 
-The required portable extension `urn:oxidal:stomp-groups:1` stores a
-`groups` array of 1–16 entries, each with an `id`, `name` and `nodes`.
-IDs start with an ASCII letter and contain at most 64 ASCII letters, digits,
-underscores or hyphens. Names are trimmed and at most 80 UTF-8 bytes.
-Each group lists 1–16 distinct graph processor IDs present in the saved
-bypass targets of every scene. Eligible targets include LV2 processors and
-whole native graph nodes. Switching a block inside a native node uses the
-separate native scene format below.
+- The required portable extension `urn:oxidal:stomp-groups:1` stores a `groups` array of 1–16 entries, each with an `id`, `name` and `nodes`.
+- IDs start with an ASCII letter and contain at most 64 ASCII letters, digits, underscores or hyphens.
+- Names are trimmed and at most 80 UTF-8 bytes.
+- Each group lists 1–16 distinct graph processor IDs present in the saved bypass targets of every scene.
+- Eligible targets include LV2 processors and whole native graph nodes.
+- Switching a block inside a native node uses the separate native scene format below.
 
 `POST /api/v1/rig-audio` accepts `stomp_group` with a group ID and the
 current worker session and revision. The worker checks every target before
@@ -159,13 +172,13 @@ adjustments once a version 5 scene preset has prepared them. Save keeps the
 confirmed power settings and scene definitions in the new preset. An extracted
 amp/cab pair keeps its exact source bytes.
 
-An armed lane keeps the same loaded NAM positions for calibration and IR
-channel selection while scenes change. At 1× the bypass endpoint uses the
-direct chain input. At 2×, 4×, and 8× an armed IR runs a second resampling
-island on its dry input. Both islands keep independent filter history. The
-bypass retains that filter response. The whole preset uses one host rate
-conversion for both endpoints. Arming counts all resident warm buffers
-against one 32 MiB limit before reserving the additional adapter storage.
+- An armed lane keeps the same loaded NAM positions for calibration and IR channel selection while scenes change.
+- At 1× the bypass endpoint uses the direct chain input.
+- At 2×, 4×, and 8× an armed IR runs a second resampling island on its dry input.
+- Both islands keep independent filter history.
+- The bypass retains that filter response.
+- The whole preset uses one host rate conversion for both endpoints.
+- Arming counts all resident warm buffers against one 32 MiB limit before reserving the additional adapter storage.
 
 With version 5, extracted Amp and Cab each convert at their own host-facing
 ports. The two stages use the same optional oversampling factor and can have
@@ -204,13 +217,13 @@ the prepared delay. A continuous feedback tail keeps occupying a running
 slot. An Asleep branch skips its audio processing and retains its processors
 and memory.
 
-A scene request primes any asleep branch with live input for the prepared
-graph delay plus one period. The old scene remains active until this completes.
-A later request can replace a pending request. If a branch fails during
-preparation, the old scene keeps playing and the failed branch must be
-prepared again. The device reports requested and active scene IDs separately.
-Turning branch sleep off prepares muted branches before any new return uses
-them. Save and working recovery retain the confirmed enable setting.
+- A scene request primes any asleep branch with live input for the prepared graph delay plus one period.
+- The old scene remains active until this completes.
+- A later request can replace a pending request.
+- If a branch fails during preparation, the old scene keeps playing and the failed branch must be prepared again.
+- The device reports requested and active scene IDs separately.
+- Turning branch sleep off prepares muted branches before any new return uses them.
+- Save and working recovery retain the confirmed enable setting.
 
 The worker counts active, priming and draining branches against the same
 all-running graph bound it uses when branch sleep is off. Those counts
@@ -219,13 +232,9 @@ a processing cost or admitting larger rigs on the strength of branch sleep.
 
 ## Changes since saved
 
-Every confirmed control in the rig state carries `saved` while its playing
-value differs from what the saved preset holds. With scenes, the saved value is
-the playing scene's own value when the scene sets that control, so recalling a
-scene is never reported as an edit. Effect settings, bypass, path levels and
-capture settings all use the same field, so a client lists the changes, plays
-the saved sound (send each `saved` value as an ordinary control command) and
-undoes one change without reading the preset file.
+- Every confirmed control in the rig state carries `saved` while its playing value differs from what the saved preset holds.
+- With scenes, the saved value is the playing scene's own value when the scene sets that control, so recalling a scene is never reported as an edit.
+- Effect settings, bypass, path levels and capture settings all use the same field, so a client lists the changes, plays the saved sound (send each `saved` value as an ordinary control command) and undoes one change without reading the preset file.
 
 ## Preset list blocks
 
@@ -245,7 +254,7 @@ LV2 state. See [LV2 compatibility](lv2.md) for plugin limits.
 ## Confirmed session recovery
 
 Use **Resume** to reopen a supported session after a restart. Boot playback is a
-separate choice in Audio settings. See [audio setup](audio.md#shared-boot-selection).
+separate choice in Audio settings. See [audio setup](audio.md#what-plays-at-power-on).
 
 ## Realtime render thread
 

@@ -1,23 +1,88 @@
-# Oxidal Hold (LV2)
+# Oxidal Hold
 
-`native/hold` is Oxidal's own spectral sustain effect: switch Hold on and what
-you are playing keeps ringing as a steady drone while you play over it. It is
-original code that needs only the LV2 headers.
+Switch Hold on and what you are playing keeps ringing as a steady drone while
+you play over it. Hold is Oxidal's own code in `native/hold` and needs only the
+LV2 headers.
 
-- **Plugins:** `urn:oxidal:plugin:hold#mono` (Oxidal Hold (Mono)) and `urn:oxidal:plugin:hold#stereo` (Oxidal Hold (Stereo)), one binary `oxidal_hold.so` in the bundle `oxidal-hold.lv2`.
-- **Controls:** Hold (on captures, off releases), Attack 10 ms–5 s (default 300 ms), Release 10 ms–10 s (default 1.5 s), Level −40…+6 dB of the held sound, Focus 0–100% (default 80: how much of the sound that is not a note's partial is dropped from the hold, so amp hiss, room and distortion fizz are not frozen into a wash), Width 0–100% (stereo only, default 50: 100 keeps the captured stereo image, 0 holds the centre), Dry (on by default; off leaves only the held sound). The mono plugin has no Width, so its audio ports are numbered one lower. A footswitch maps to Hold once physical MIDI is in; momentary or latching is the switch's behaviour.
-- **How it works:** when Hold goes on, the newest frame (about 85 ms) and the one a quarter-frame before it are analysed. The held sound keeps each bin's magnitude and keeps turning its phase at the rate it was turning between the two frames, then every quarter-frame hop it is resynthesised and overlap-added. Before that, Width pulls the two sides toward their mid, and Focus keeps only the bins within two of a spectral peak (a local maximum well above its neighbourhood and above 3% of the strongest peak), scaling the rest down; the kept sound is brought back to the loudness the whole had. A held note therefore stays the same steady note, with its harmonics, rather than becoming a noise wash, and each stereo side follows its own input, so a mono source stays mono and a wide one keeps its image. (An earlier version averaged four short frames and gave every bin a fresh random phase; on a distorted chord that kept the tone colour but lost the harmonics and decorrelated the sides, which sounded like a wide wash of the chain's EQ rather than the last note.) The dry path has no latency; the held sound is not time-critical and reports none.
-- **Chain position:** a Hold added at the end of a chain starts with Focus at 0, so it captures the complete processed spectrum passed by upstream effects such as a flanger, room or distortion. The standard plugin default remains 80 for deliberately isolating note partials. An end-of-chain Hold freezes the flanger coloration present in its capture window; putting the flanger after Hold keeps the held sound sweeping.
-- **Even Out:** offline measurement feeds two seconds of the reference riff into a fresh Hold instance before restoring a saved Hold-on control. The seed audio is excluded from the loudness reading. This lets pad-only scenes measure a captured note instead of freezing an empty buffer.
-- **Realtime:** every buffer and FFT table is allocated at instantiate; `run` only computes. Frame length doubles at 96 kHz and again above 100 kHz to keep the same duration.
-- **Build and test:**
+| Plugin               | URI                             |
+| -------------------- | ------------------------------- |
+| Oxidal Hold (Mono)   | `urn:oxidal:plugin:hold#mono`   |
+| Oxidal Hold (Stereo) | `urn:oxidal:plugin:hold#stereo` |
 
-  ```sh
-  cmake -S native/hold -B build/hold -DCMAKE_BUILD_TYPE=Release
-  cmake --build build/hold && ctest --test-dir build/hold
-  ```
+Both are in one binary, `oxidal_hold.so`, in the bundle `oxidal-hold.lv2`.
 
-  The test holds a 220 Hz tone and checks the drone stays within 3 dB of the captured level at that pitch after the input stops (at 48 and 96 kHz), that Release reaches silence, that dry is bit-exact while not held, that the stereo sides differ, and that invalid input and controls stay finite.
+## Controls
 
-- **Install:** copy `build/hold/oxidal-hold.lv2` into a directory on the daemon's `LV2_PATH` (on the image, `/usr/local/lib/lv2`) and restart the daemon.
-- **References:** [`native/hold/REFERENCES.md`](../native/hold/REFERENCES.md).
+| Control | Symbol    | Range         | Default | What it does                                                                 |
+| ------- | --------- | ------------- | ------- | ---------------------------------------------------------------------------- |
+| Hold    | `hold`    | Off or on     | Off     | On captures the sound. Off releases it.                                      |
+| Attack  | `attack`  | 10 ms to 5 s  | 300 ms  | How fast the held sound fades in.                                            |
+| Release | `release` | 10 ms to 10 s | 1.5 s   | How fast it fades out.                                                       |
+| Level   | `level`   | −40 to +6 dB  | 0 dB    | Level of the held sound.                                                     |
+| Dry     | `dry`     | Off or on     | On      | Off leaves only the held sound.                                              |
+| Focus   | `focus`   | 0 to 100%     | 80%     | How much non-note sound, such as hiss, room and fizz, is left out.           |
+| Width   | `width`   | 0 to 100%     | 50%     | Stereo plugin only. 100 keeps the captured stereo image; 0 holds the centre. |
+
+A footswitch can be assigned to Hold. Whether it is momentary or latching
+depends on the switch.
+
+## Where to put it
+
+- **Before other effects:** leave Focus at 80 to hold the note and its
+  harmonics without the noise around it.
+- **At the end of a chain:** Oxidal sets Focus to 0 for a Hold added there, so
+  it captures everything the earlier effects produce.
+- **With a flanger or phaser:** Hold after it freezes one moment of the sweep.
+  Put the flanger after Hold to keep the held sound moving.
+
+## How it works
+
+```mermaid
+flowchart LR
+    In[Input] --> Dry[Dry path, no delay]
+    In --> Cap[Capture two frames when Hold goes on]
+    Cap --> Focus[Focus: keep bins near spectral peaks]
+    Focus --> Width[Width: pull sides toward the centre]
+    Width --> Synth[Resynthesise every quarter frame]
+    Synth --> Mix[Output]
+    Dry --> Mix
+```
+
+- When Hold goes on, the newest frame (about 85 ms) and the one a quarter-frame
+  before it are analysed.
+- Each frequency bin keeps its level and keeps turning its phase at the rate
+  measured between those two frames. A held note stays the same note, with its
+  harmonics.
+- Focus keeps only the bins within two of a spectral peak and turns the rest
+  down, then restores the overall loudness.
+- Each stereo side follows its own input, so a mono source stays mono.
+- The dry path has no latency, and the plugin reports none.
+- Every buffer is allocated when the plugin is created. The audio function only
+  computes. Frame length doubles at 96 kHz and again above 100 kHz, so the
+  duration stays the same.
+
+When Oxidal measures loudness to even out scenes, it feeds two seconds of a
+reference riff into a fresh Hold before switching Hold on. A scene that is only
+a held pad is then measured with a real note in it.
+
+## Build and test
+
+```sh
+cmake -S native/hold -B build/hold -DCMAKE_BUILD_TYPE=Release
+cmake --build build/hold && ctest --test-dir build/hold
+```
+
+The test holds a 220 Hz tone and checks that:
+
+- the drone stays within 3 dB of the captured level after the input stops, at
+  48 and 96 kHz;
+- Release reaches silence;
+- the dry signal is bit-exact while Hold is off;
+- the two stereo sides differ; and
+- invalid input and control values stay finite.
+
+To install a build by hand, copy `build/hold/oxidal-hold.lv2` into a directory
+on the daemon's `LV2_PATH` (on the image, `/usr/local/lib/lv2`) and restart the
+daemon.
+
+Algorithm sources: [`native/hold/REFERENCES.md`](../native/hold/REFERENCES.md).

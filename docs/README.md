@@ -2,7 +2,8 @@
 
 ## Use Oxidal
 
-- [Build the Raspberry Pi image and connect](../os/README.md)
+- [Set up a Raspberry Pi 5](setup.md)
+- [Build the Raspberry Pi image](../os/README.md)
 - [Set up audio and start playback](audio.md)
 - [Use the browser interface](interface.md)
 - [Manage sounds, models and set lists](library.md)
@@ -23,8 +24,8 @@
 - [Development setup](development.md)
 - [Architecture](architecture.md)
 - [Rust daemon](core.md)
-- [Wi-Fi, effect packs and power](device-service.md)
-- [Maintenance console](debug-console.md)
+- [Network, effect packs and power](device-service.md)
+- [Browser terminal and diagnostics](debug-console.md)
 
 ## Technical reference
 

@@ -92,4 +92,4 @@ cargo run --release -p oxidal-sustain --example sustain_bench
 oxidal-plugin-check --bundle oxidal-sustain.lv2/ --sample-rate 48000 --frames 48
 ```
 
-Tests use synthetic plucked strings to check hold level and pitch for a minute, bend following, mutes, new notes, harmonics, chords, Off bit-exactness, the shared effect rules and the control table against `lv2/sustain.ttl`. The harness ([LV2 host](lv2.md#offline-pack-smoke-checks)) should report both plugins `usable` with `latency_frames` 0. See also [Oxidal's own effects](native-effects.md).
+Tests use synthetic plucked strings to check hold level and pitch for a minute, bend following, mutes, new notes, harmonics, chords, Off bit-exactness, the shared effect rules and the control table against `lv2/sustain.ttl`. The harness ([LV2 host](lv2.md#checking-a-pack)) should report both plugins `usable` with `latency_frames` 0. See also [Oxidal's own effects](native-effects.md).

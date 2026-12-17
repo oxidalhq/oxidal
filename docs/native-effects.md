@@ -47,7 +47,7 @@ Oxidal's own effects are original code. Oxidal Pitch is the one exception: it bu
 - Recordings, impulse responses or captures of a commercial unit embedded as data, and fitting an effect to measurements of one specific unit.
 - A third-party DSP library, or any crate from outside this workspace, as a dependency of an effect.
 - Maker, product or artist names in code, comments, docs or preset text.
-- A method known only from a patent, unless the project owner has decided it may be used.
+- A method known only from a patent, unless the project has recorded a decision to use it.
 
 **How it is kept**
 

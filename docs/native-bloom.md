@@ -87,4 +87,4 @@ cargo run --release -p oxidal-bloom --example bloom_bench
 oxidal-plugin-check --bundle oxidal-bloom.lv2/ --sample-rate 48000 --frames 48
 ```
 
-Tests cover every mode (silence, bounds, block-size independence, bit-exact dry at Mix 0), click-free control sweeps, stereo balance, Decay accuracy at 44.1, 48 and 96 kHz, Freeze stability, and the control table against `lv2/bloom.ttl`. The harness ([LV2 host](lv2.md#offline-pack-smoke-checks)) should report both plugins `usable` with `latency_frames` 0.
+Tests cover every mode (silence, bounds, block-size independence, bit-exact dry at Mix 0), click-free control sweeps, stereo balance, Decay accuracy at 44.1, 48 and 96 kHz, Freeze stability, and the control table against `lv2/bloom.ttl`. The harness ([LV2 host](lv2.md#checking-a-pack)) should report both plugins `usable` with `latency_frames` 0.

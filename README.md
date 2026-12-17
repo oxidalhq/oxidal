@@ -3,289 +3,249 @@
 </p>
 
 <p align="center">
-  <strong>A Linux amp modeler and multi-effects processor for guitar and bass, built around Raspberry Pi 5.</strong>
+  <strong>Build a guitar or bass rig on a canvas: amp captures, effects and scenes, running on Linux.</strong>
 </p>
 
-Plug a USB audio interface into the Pi and open the rig in a browser on your
-phone, tablet or laptop. Once your sounds are on the device, you can play offline.
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache%202.0-blue" alt="Licence: Apache 2.0"></a>
+  <img src="https://img.shields.io/badge/runs%20on-Linux%20arm64-333?logo=linux&logoColor=white" alt="Runs on Linux arm64">
+  <img src="https://img.shields.io/badge/tested%20on-Raspberry%20Pi%205-555" alt="Tested on Raspberry Pi 5">
+  <img src="https://img.shields.io/badge/plays-TONE3000%20presets-555" alt="Plays TONE3000 presets">
+</p>
 
-![Oxidal Rig map showing a parallel guitar signal chain](docs/assets/screenshots/rig-view-map.png)
+Oxidal turns a small Linux computer into an amp modeler and multi-effects unit.
+Plug in a USB audio interface, open the rig in a browser on your phone, tablet
+or laptop, and play. Once your sounds are on the device, it works offline.
 
-| Feature                      | What you can do                                                                                                                                          |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **TONE3000 and NAM**         | Audition a capture through your rig, play a full `.t3kpreset`, or add LV2 effects before and after it.                                                   |
-| **LV2 plugin hosting**       | Install compatible LV2 plugins on your Linux device and use them alongside TONE3000 tones. Install supported packs directly from **Settings → Effects**. |
-| **Parallel rigs and scenes** | Blend several amps and switch from clean to lead while shared delay and reverb tails ring out.                                                           |
-| **Ten onboard effects**      | Sustain a chord, freeze a drone or turn the phrase you just played into a loop.                                                                          |
-| **Stage control**            | Build a set list, link backing tracks and chord sheets, and recall scenes over MIDI.                                                                     |
-| **Practice**                 | Split a song into stems, mute your part and loop a difficult passage at a slower tempo.                                                                  |
+> [!IMPORTANT]
+> **Oxidal is pre-release software.** It is tested on one setup: a Raspberry
+> Pi 5 (8 GB) with a Hotone Jogg USB audio interface. There is no image to
+> download yet; you build it from source. Expect changes between versions.
 
-[Explore TONE3000](#tone3000-in-oxidal) · [Explore Extreme rigs](#extreme-rigs) · [Set up a Raspberry Pi](os/README.md) · [Read the docs](docs/README.md)
+![Oxidal Focus layout showing a rig with two parallel amp paths and an open effect editor](docs/assets/screenshots/focus-map.png)
 
-> [!NOTE]
-> **For Nano Cortex players:** Oxidal’s creator also built an unofficial desktop
-> companion for recalling presets and controlling effects over USB MIDI.
-> See [Desktop Nano Cortex](https://github.com/rixrix/deskop-nano-cortex).
+## Highlights
 
-## TONE3000 in Oxidal
+| Area           | What you get                                                                                                      |
+| -------------- | ----------------------------------------------------------------------------------------------------------------- |
+| **Rig**        | A map of your signal chain. Drag blocks to reorder them, branch into parallel paths and pin the controls you use. |
+| **TONE3000**   | Drop a `.t3kpreset` on the canvas and play it on TONE3000's own engine. See [TONE3000](#tone3000).                |
+| **Effects**    | Ten built-in effects, plus LV2 effects from packs you install in Settings.                                        |
+| **Chain size** | No fixed limit on effects in a chain or on parallel paths. The hardware's processing power decides.               |
+| **Scenes**     | Go from clean to lead inside one rig while delay and reverb tails ring out.                                       |
+| **Notes**      | Sticky notes on the canvas for reminders, lyrics or chords, saved with the preset.                                |
+| **Stage**      | Set lists, on-screen pads, MIDI foot control and a built-in tuner.                                                |
+| **Play along** | Backing tracks with loop, speed and click, and chord sheets that scroll.                                          |
+| **Stems**      | Split a song into four or six parts on the device, then mute or solo any of them.                                 |
+| **Headless**   | Set up Wi-Fi, install effects, back up and open a terminal on the device, all from the browser.                   |
 
-### Browse and play a tone
+## TONE3000
 
-Connect your [TONE3000 account](docs/tone3000-account.md), then open
-**Library → TONE3000** to search and filter the catalogue. Choose a tone and
-decide how you want to hear it.
+Oxidal plays TONE3000 presets on TONE3000's own engine. It builds the
+open-source [TONE3000 plugin](https://github.com/tone-3000/tone3000-plugin)
+code at a pinned revision, so a `.t3kpreset` is processed by the same code
+that made it.
 
-| In the browser         | What happens                                                                        |
-| ---------------------- | ----------------------------------------------------------------------------------- |
-| **Play**               | Downloads the first compatible NAM model and plays the capture on its own.          |
-| **Try through my rig** | Keeps the model and lets you hear it through a NAM block in the rig you're playing. |
-| **Get**                | Saves the model to **Tones and IRs** for later.                                     |
+| Area      | What Oxidal does                                                                                                                                |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engine    | Builds TONE3000's preset and DSP code. The revision and Oxidal's patches are in [`sources.json`](native/tone3000/sources.json).                 |
+| Presets   | Drop a `.t3kpreset` on the canvas, or import it in Library. The file stays in its original format; editing saves your own copy.                 |
+| Blending  | Drop two or more presets to play them as parallel paths, each with its own level.                                                               |
+| Around it | Put Oxidal and LV2 effects before or after a preset, and switch them with scenes.                                                               |
+| Catalogue | Connect a [TONE3000 account](docs/tone3000-account.md) to search from **Library → TONE3000**, then **Play**, **Try through my rig** or **Get**. |
+| Credit    | Blocks show the capture's name, creator, licence and link when the device has them.                                                             |
+| Captures  | Loads single [NAM](https://github.com/sdatkinson/NeuralAmpModelerCore) amp, cabinet and full-rig captures, and impulse responses.               |
 
-### Import a full preset
+- A preset needs its model data inside the file. Oxidal keeps a preset without
+  it in the Library but cannot play it.
+- Oxidal ships no presets, captures or impulse responses from TONE3000.
+- Oxidal is an independent project. It is not affiliated with or endorsed by
+  TONE3000.
 
-Open a compatible local `.t3kpreset` file to play the full preset through
-Oxidal's native port of the open-source TONE3000 plugin. The original stays
-in its native format. Editing creates your own copy, which you can save and use
-in native or mixed rigs. Oxidal also loads individual NAM amp, cabinet and
-full-rig captures, plus cabinet and room impulse responses.
+See [TONE3000 preset compatibility](docs/native-tone3000.md) and
+[Library](docs/library.md#tone3000-browse-try-and-keep).
 
-The native engine is optional and its JUCE-linked build has separate licence
-terms. Oxidal distributes no provider downloads, presets, captures or impulse
-responses from TONE3000. See the [upstream plugin](https://github.com/tone-3000/tone3000-plugin),
-[native engine guide](docs/native-tone3000.md) and [third-party licences](THIRD_PARTY.md).
+## Where it runs
 
-### Play a native preset or build a mixed rig
+Oxidal needs 64-bit Linux with ALSA, Lilv and systemd. Any device with a
+browser can control it.
 
-Play an imported preset on its own to hear its saved TONE3000 chain. To put
-effects around it, open **Library → New preset** and arrange the saved tone
-with installed LV2 blocks. These are two example signal paths:
+| Hardware                                            | Status                                                             |
+| --------------------------------------------------- | ------------------------------------------------------------------ |
+| Raspberry Pi 5, 8 GB                                | Tested. Runs headless on 64-bit Raspberry Pi OS Lite (Debian 13).  |
+| x86-64 Linux laptops, desktops and mini PCs         | Planned. Not yet tested, and there is no install guide.            |
+| Raspberry Pi 4 and other ARM64 boards               | Planned. Not yet tested.                                           |
+| Phones, tablets, e-paper readers, macOS and Windows | Remote control only, through a browser. They do not run the audio. |
 
-```mermaid
-flowchart TD
-    A["Guitar input"] -->|Native preset| B["Saved TONE3000 chain"]
-    A -->|Mixed rig| C["Oxidal Wah · LV2"]
-    C --> D["Saved TONE3000 chain"]
-    D --> E["Oxidal Echo · LV2"]
-    E --> F["Output"]
-    B --> F
-```
+See [Linux targets](os/README.md#target-installation-routes) for what each
+planned target still needs.
 
-A compatible tone can also be split at 48 kHz to insert an effect between
-its amp and cabinet. See [mixed rigs and scenes](docs/mixed-engine.md).
+## Get started
 
-### Before you play a factory sound
+**On a Raspberry Pi 5**
 
-Factory sounds include routing and settings. **TONE3000 captures and optional
-third-party LV2 packs are separate downloads.** A sound that depends on one
-needs it installed on your device before playback.
+1. Build the image on an ARM64 Linux machine by following the
+   [image guide](os/README.md#build-the-raspberry-pi-image).
+2. Write the image to a fresh SD card. Do not reuse a card you need.
+3. Connect a USB audio interface and power on the Pi.
+4. Join the Oxidal Wi-Fi hotspot, or connect Ethernet, and open
+   `https://oxidal.local`. The [setup guide](docs/setup.md) explains how to
+   trust the device certificate and where to find your password.
+5. Choose your audio interface in **Settings**, pick a sound in **Library**
+   and start audio. Keep the output level low the first time.
 
-| When the set list shows  | What to do                                                                                  |
-| ------------------------ | ------------------------------------------------------------------------------------------- |
-| **Needs tones**          | Choose **Get tones** on the waiting sound to download its required captures.                |
-| **Needs an effect pack** | Choose **Install pack** on the row. You can also install packs from **Settings → Effects**. |
+See the [setup guide](docs/setup.md) and [audio setup](docs/audio.md).
 
-Once its requirements are present, the waiting sound joins the play order
-automatically. See the [Library guide](docs/library.md).
+**Without any hardware**
 
-## Extreme rigs
+You can run the browser interface on macOS, Windows or Linux to look around.
+It makes no sound. See [Development](#development).
 
-**All-Night Atlas** takes a showband set from Studio Clean and Funk to Lead
-and Big Finish. Ten A2 Lite NAM instances form eight parallel voices. Switching
-scenes changes the blend while the shared Echo repeats and Bloom reverb tails
-carry into the next part.
+## Features
 
-Find all ten rigs with the **Extreme** filter in Library. Three more to try:
+### The rig canvas
 
-| Rig                 | What to listen for                                  | NAM instances |
-| ------------------- | --------------------------------------------------- | ------------- |
-| Four-Circuit Studio | Four parallel pedal-and-amp circuits                | 8 A2 Full     |
-| Clean Constellation | Eight voices for clean, funk, chime and jazz blends | 8 A2 Lite     |
-| Ambient Choir       | Swells, held notes and shimmer                      | 6 A2 Full     |
+The Rig opens in **Focus**: a map of your signal chain that you can zoom, pan
+and rearrange. Select a block to open its controls, and pin the ones you want
+to keep in reach. The Library, player and chord sheet open in docks beside the
+rig. On an e-paper screen, Focus draws without animation. The earlier
+**Classic** layout is still available in **Settings → Display**.
 
-**Measured on Raspberry Pi 5:** at 48 kHz and a 256-frame buffer, Oxidal ran
-15 concurrent light NAM instances. At 96 frames, seven A2 Lite or five A2 Full
-instances ran cleanly. Effects and routing also use CPU. Library shows guidance
-for demanding rigs and lets you try them on your hardware. See the
-[measurements](docs/capacity.md) and [full Extreme collection](docs/factory-collection.md#extreme-rigs).
+See the [interface guide](docs/interface.md).
 
-## Presets and library
+### Rigs and scenes
 
-| Area             | What Oxidal supports                                                                                                                                      |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Oxidal sounds    | 195 read-only rigs with serial, parallel or scene-based routing. The Extreme filter finds the largest parallel NAM-and-LV2 rigs.                          |
-| Mine             | Editable personal presets containing NAM tones, LV2 effects, scenes, MIDI assignments and named versions.                                                 |
-| TONE3000 presets | Compatible `.t3kpreset` files are checked, imported and kept in their native format. Editing creates an Oxidal-owned copy.                                |
-| Set list         | Ordered and repeated preset entries with independent scene, backing-track, stem-mix and chord-sheet links.                                                |
-| Backup           | Presets, local captures, impulse responses, set-list order and MIDI mappings can be downloaded from the device. Chord sheets have a separate backup file. |
+A rig can run blocks in series, in parallel paths, or both. Each scene recalls
+its own blend of paths, bypasses and control values. Effects placed after the
+paths join keep their tails through a scene change.
 
-See [Library](docs/library.md), [Oxidal sounds](docs/factory-collection.md) and
-the [preset format](docs/presets/format.md).
+To change whole rigs during a show, mark them **Keep ready** in the Library.
+Oxidal loads them before you play and crossfades between them. Loading a rig
+that was not prepared can interrupt the sound.
 
-## How the audio engine works
+See [mixed rigs and scenes](docs/mixed-engine.md).
 
-One supervised worker owns the Linux audio interface. It prepares the NAM
-models, LV2 plugins, routing and latency alignment before the render thread
-starts. File access, model loading and control work stay outside the audio
-callback.
+### Effects
+
+Ten effects are built in. Each works in mono or stereo.
+
+| Effect                            | What it does                                                                               |
+| --------------------------------- | ------------------------------------------------------------------------------------------ |
+| [Bloom](docs/native-bloom.md)     | Reverb with eight voices, including room, hall, plate and spring.                          |
+| [Echo](docs/native-echo.md)       | Delay of up to four seconds, set in tempo divisions, with hold.                            |
+| [Motion](docs/native-motion.md)   | Nine kinds of modulation, including chorus, flanger, phaser and vibe.                      |
+| [Moment](docs/native-moment.md)   | Catches the phrase you just played, then slows, reverses or stretches the loop.            |
+| [Sustain](docs/native-sustain.md) | Holds a note or chord steady until you mute it or play the next one.                       |
+| [Fuzz](docs/native-fuzz.md)       | Fuzz with a Mix control to blend the clean attack back in.                                 |
+| [Wah](docs/native-wah.md)         | A resonant filter you sweep, or park at a position saved with a scene.                     |
+| [Hold](docs/native-hold.md)       | Freezes a ringing note or chord as a drone to play over.                                   |
+| [Swell](docs/native-swell.md)     | Fades in each new note, like a volume-pedal swell without the pick attack.                 |
+| [Pitch](docs/native-pitch.md)     | Shifts up or down by as much as two octaves, blended with the dry note or on its own path. |
+
+For more, install LV2 effect packs such as Guitarix, Dragonfly Reverb and Calf
+from **Settings → Effects**. Oxidal supports the plugins listed in the
+[LV2 catalogue](docs/lv2-plugins.md), not every LV2 plugin.
+
+See [Oxidal effects](docs/native-effects.md).
+
+### Stage
+
+Build a set list from your presets. Each entry can open on its own scene and
+bring its own backing track, stem mix and chord sheet. **Perform** replaces the
+editor with large pads for scenes, presets and switches. MIDI foot controllers
+can recall scenes, step through presets and scroll the chord sheet.
+
+![Oxidal Perform view with pads for song sections and effect switches](docs/assets/screenshots/perform.png)
+
+See [Library](docs/library.md#set-list) and the
+[interface guide](docs/interface.md).
+
+### Practice
+
+The player loops a section, changes speed from 0.5× to 1.5×, detects tempo and
+runs a metronome. Oxidal can split a song into four or six stems on the device,
+so you can mute the guitar and play the part yourself. The splitter needs model
+files that you supply.
+
+**Library → Songbook** imports and edits ChordPro, Markdown and plain-text
+chord sheets.
+
+See [backing tracks, stems and chord sheets](docs/media.md).
+
+### Factory sounds
+
+Oxidal includes more than 280 finished rigs, from single-amp sounds to large parallel
+rigs with eight scenes. They contain routing and settings only. A sound that
+needs a TONE3000 capture or an effect pack says so and offers to fetch it.
+
+See [Oxidal sounds](docs/factory-collection.md).
+
+## Performance on Raspberry Pi 5
+
+Amp captures use most of the processing time. These figures were measured on
+one Raspberry Pi 5 with a Hotone Jogg interface at 48 kHz.
+
+| Buffer             | Captures running at once         |
+| ------------------ | -------------------------------- |
+| 256 frames, 5.3 ms | 15 of the lightest captures      |
+| 96 frames, 2.0 ms  | 7 A2 Lite captures, or 5 A2 Full |
+
+A2 Lite and A2 Full are two sizes of NAM capture. Full costs more processing
+time. An effect costs far less than a capture: 32 effects after one amp ran
+cleanly at 64 frames.
+
+Oxidal sets no fixed limit on captures or parallel paths. The device's
+processor is the limit, and the Library warns before you load a rig that is
+likely to exceed it. Round-trip latency through the interface has not been
+measured yet.
+
+To hear a large rig, try the ten **Extreme** rigs in the Library. All-Night
+Atlas runs ten captures across eight parallel voices and carries its echo and
+reverb tails from scene to scene.
+
+See the [capacity measurements](docs/capacity.md).
+
+## How it works
 
 ```mermaid
 flowchart TD
     Input["Guitar or bass input"] --> Front["Input trim and gate"]
-    Front --> Rig["Prepared native and LV2 rig"]
+    Front --> Rig["Rig: captures, effects and scenes"]
     Rig --> Mix["Session mix"]
-    Backing["Backing track or live stems"] --> Mix
-    Mix --> Output["Venue EQ, mono, master and audio output"]
+    Backing["Backing track or stems"] --> Mix
+    Mix --> Output["Venue EQ, master level and audio output"]
 ```
 
-The backing player joins after the guitar rig, so preset effects and preset
-boost do not alter the backing track. Venue EQ, mono, master level and mute
-apply to the combined output.
+A background service stores presets, serves the browser interface and
+supervises the audio. A separate audio process owns the interface and prepares
+every capture and plugin before sound starts, so reading files stays out of
+the audio path. The backing track joins after the rig, so your effects do not
+change it.
 
-Rigs support serial and parallel paths. Each scene can recall a different blend
-of those paths. See [mixed rigs and scenes](docs/mixed-engine.md).
+The audio engine and API are written in Rust. The interface is TypeScript and
+React. Audio goes through ALSA, and LV2 plugins are hosted through Lilv.
 
-### Gapless switching
+See [architecture](docs/architecture.md).
 
-- **Scenes inside a prepared rig:** scene changes adjust path gains, bypasses
-  and supported controls with sample-smoothed fades. Prepared processors stay
-  running, and delay or reverb placed after the path mix can keep its tail.
-- **Prepared whole rigs:** **Keep ready** loads a small set of alternatives
-  before playback. They share one continuous PCM owner. Switching primes the
-  incoming rig and crossfades it without loading a plugin during the switch;
-  supported outgoing tails can continue until quiet.
-- **Cold rig loads:** an unprepared rig is checked in an isolated worker and
-  replaces the current stream only after it produces audio. This path can
-  reopen the device, so Oxidal does not claim it is gapless.
+## Third-party content and licences
 
-The prepared switching path has automated coverage, but physical no-dropout
-timing still depends on the Raspberry Pi, USB audio interface, buffer size and
-rig load. See [mixed rigs and scenes](docs/mixed-engine.md) and
-[audio setup](docs/audio.md).
+Oxidal's own code and documentation use the [Apache License 2.0](LICENSE),
+except where a component says otherwise. The Oxidal name and logo are not
+granted under that licence.
 
-## Oxidal effects
+| What                                    | Where it comes from                                                                |
+| --------------------------------------- | ---------------------------------------------------------------------------------- |
+| Oxidal effects and factory rigs         | Included.                                                                          |
+| LittleFly drive plugin                  | Included, under its own 0BSD licence.                                              |
+| TONE3000 captures and presets           | Not included. You download them with your own TONE3000 account.                    |
+| LV2 effect packs                        | Not included. The device installs them from Debian when you ask.                   |
+| Stem-splitter model files               | Not included. You supply them.                                                     |
+| Native TONE3000 preset engine and Pitch | Optional. They build against JUCE, which has its own AGPLv3 or commercial licence. |
 
-The appliance includes these ten mono and stereo LV2 effects.
-
-| Effect                            | What it does                                                                                                          | Design reference                                       |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| [Bloom](docs/native-bloom.md)     | Choose among eight reverb voices, including a long, gently modulated hall tail.                                       | Strymon BigSky ambient reverbs                         |
-| [Echo](docs/native-echo.md)       | Set repeats in tempo divisions, or hold them. Delay time reaches four seconds.                                        | Strymon TimeLine delays and Volante multi-head echoes  |
-| [Motion](docs/native-motion.md)   | Add movement with nine modulation modes, including chorus, flanger, phaser and vibe.                                  | Strymon Mobius modulation                              |
-| [Moment](docs/native-moment.md)   | Catch the phrase you just played, then slow, reverse or stretch the loop.                                             | Chase Bliss MOOD MKII micro-looping                    |
-| [Sustain](docs/native-sustain.md) | Place before drive or amp. A single note holds steady until you mute or play the next one. Chords sustain as a whole. | Sustainiac-style singing sustain, produced in software |
-| [Fuzz](docs/native-fuzz.md)       | Drive the amp with a fuzz tone and blend the clean attack back in with Mix.                                           | Waveshaping fuzz                                       |
-| [Wah](docs/native-wah.md)         | Sweep a resonant filter before the amp. Save the filter position with a scene.                                        | Resonant wah pedal                                     |
-| [Hold](docs/native-hold.md)       | Freeze a ringing note or chord as a drone and keep playing over it.                                                   | Spectral freeze and drone                              |
-| [Swell](docs/native-swell.md)     | Fade in each new note automatically for a volume-pedal swell without the pick attack.                                 | Slow Gear-style automatic volume swell                 |
-| [Pitch](docs/native-pitch.md)     | Shift up or down by as much as two octaves. Blend in the dry note or put the shifted voice on a parallel path.        | Uses the TONE3000 pitch engine                         |
-
-The nine original effects keep their algorithm sources beside the code. Pitch
-keeps the TONE3000 and JUCE terms in its component notice. See
-[Oxidal effects](docs/native-effects.md) and the
-[LV2 plugin catalogue](docs/lv2-plugins.md).
-
-## Optional LV2 effect packs
-
-Choose a collection in **Settings → Effects** to download and install it.
-The image includes Oxidal's own effects and the
-[LittleFly DSP plugin](https://github.com/brummer10/LittleFly.lv2).
-The following packs are supplied separately through Debian.
-
-| Upstream project                                                      | Package                     |
-| --------------------------------------------------------------------- | --------------------------- |
-| [Guitarix](https://guitarix.org/)                                     | `guitarix-lv2`              |
-| [Dragonfly Reverb](https://github.com/michaelwillis/dragonfly-reverb) | `dragonfly-reverb-lv2`      |
-| [Calf Studio Gear](https://github.com/calf-studio-gear/calf)          | `calf-plugins`              |
-| [Invada Studio](https://launchpad.net/invada-studio)                  | `invada-studio-plugins-lv2` |
-| [x42](https://www.x42-plugins.com/x42/)                               | `x42-plugins`               |
-| [MDA LV2](https://gitlab.com/drobilla/mda-lv2)                        | `mda-lv2`                   |
-| [SWH](http://plugin.org.uk/)                                          | `swh-lv2`                   |
-| [FOMP](https://drobilla.net/software/fomp/)                           | `fomp`                      |
-| [ZamAudio](https://www.zamaudio.com/)                                 | `zam-plugins`               |
-| [DISTRHO Ports](https://github.com/DISTRHO/DPF-Plugins)               | `dpf-plugins-lv2`           |
-
-For tested plugin counts, factory preset dependencies and licence details,
-see the [LV2 catalogue](docs/lv2-plugins.md).
-
-## Stem separator and practice tools
-
-Oxidal can separate a backing track on the Raspberry Pi, then play and mix the
-stems without replacing the original song. Each stem has mute, solo and level
-controls. Saved mixes can be linked to presets and set-list entries. The player
-also provides waveform seeking, A–B loops, 0.5× to 1.5× speed, tempo detection
-and a metronome.
-
-| Split mode | Model         | Stems                                        |
-| ---------- | ------------- | -------------------------------------------- |
-| Four stems | `htdemucs`    | Vocals, drums, bass, other                   |
-| Six stems  | `htdemucs_6s` | Vocals, drums, bass, guitar, piano and other |
-
-The Pi runtime uses Rust
-[`demucs-onnx` commit `757ab9f`](https://github.com/HRSadeghi/demucs-onnx/commit/757ab9face37c20edd2e08ac82410da82320763b),
-CPU
-[ONNX Runtime 1.23.2](https://github.com/microsoft/onnxruntime/releases/tag/v1.23.2)
-and the pinned
-[Demucs ONNX export revision `9128f6e`](https://huggingface.co/HRSadeghi/demucs-onnx/tree/9128f6ee0f1b8e333b5b8d12613aefb3bebc249a).
-Model files are supplied separately and are not committed to this repository
-because redistribution rights for the exact weights are unresolved. See
-[session media and model details](docs/media.md#local-splitter-runtime).
-
-Prepared WAV or MP3 stems can also be imported without installing the splitter
-models.
-
-## Chord sheets
-
-**Library → Songbook** imports, writes and edits ChordPro, Markdown and plain
-text sheets. A sheet can be linked to a preset or backing track and opened in
-Stage or **Tools → Chord sheet**. The reader supports chord visibility, text
-size, auto-scroll, page stepping for E-paper and MIDI controls for scrolling
-and speed. Sheets can be exported individually or backed up and restored
-together. See [chord sheets](docs/media.md#chord-sheets).
-
-## Run Oxidal
-
-> [!WARNING]
-> Oxidal is in active development. Use a fresh SD card for Raspberry Pi testing.
-
-| Platform             | Status                                                                                                                     |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Raspberry Pi 5, 8 GB | Tested hardware. The appliance image targets 64-bit Raspberry Pi OS Lite (Debian Trixie).                                  |
-| Other Linux systems  | Pending testing. Oxidal is built for Linux and uses ALSA, Lilv and systemd, but other distributions are not yet qualified. |
-| macOS and Windows    | Not supported as audio appliances. Their browsers can control Oxidal running on a Linux device.                            |
-
-Hardware support is still being qualified. See the [audio guide](docs/audio.md)
-and [capacity notes](docs/capacity.md) for Raspberry Pi measurements.
-
-### Raspberry Pi appliance
-
-The image provides:
-
-- headless startup on Raspberry Pi OS Lite;
-- USB audio and MIDI through Linux;
-- a password-protected Wi-Fi hotspot and Ethernet access;
-- browser control at `https://oxidal.local`;
-- a separate data partition for presets and settings; and
-- optional saved-session playback at boot.
-
-See the [image and first-run guide](os/README.md).
-
-## Technology stack
-
-| Area                  | Technologies                                      |
-| --------------------- | ------------------------------------------------- |
-| Audio engine and API  | Rust, Axum, Tokio                                 |
-| Audio and plugins     | ALSA, Lilv, LV2, NAM, native TONE3000 integration |
-| Browser interface     | React, TypeScript, Vite, Tailwind CSS             |
-| Design system         | React, Storybook                                  |
-| Appliance             | Raspberry Pi OS Lite, systemd, NetworkManager     |
-| Local HTTPS and proxy | nginx, mDNS                                       |
-| Build and checks      | pnpm, Cargo, CMake, Docker                        |
+Read [third-party licences and notices](THIRD_PARTY.md) before you build or
+distribute the native components.
 
 ## Development
-
-Oxidal is built with
-[AgenticFlowX](https://agenticflowx.github.io/) to keep planning,
-implementation and verification aligned across development sessions.
 
 Requirements: Node.js 22.21, pnpm 10.32.1 and Rust 1.95.
 
@@ -297,43 +257,37 @@ pnpm hooks:install
 pnpm dev
 ```
 
-The browser opens at `http://127.0.0.1:5173`. A Raspberry Pi is not required
-for web and control work.
+The browser opens at `http://127.0.0.1:5173`. You do not need a Raspberry Pi
+for interface and control work.
+
+Before you send a change, run the full check:
 
 ```sh
 pnpm check
-pnpm guardrails:prove
-pnpm contract:check
-pnpm release:dry-run
 ```
 
-Start with the [documentation index](docs/README.md),
-[development guide](docs/development.md) and [architecture](docs/architecture.md).
+See the [development guide](docs/development.md) for the other checks, the
+[architecture](docs/architecture.md) and the [documentation index](docs/README.md).
+Oxidal is developed with [AgenticFlowX](https://agenticflowx.github.io/).
 
-## How Oxidal began
+## Project
 
-Oxidal started as a patch for a live rig. The author patched PiPedal and
-the TONE3000 plugin so he could play TONE3000 presets on his Raspberry Pi.
-He used that rig to perform at a live event. The work he did to load presets
-and control them on stage became the starting point for Oxidal, a standalone
-Linux amp modeler.
+**Problems and ideas.** Open an
+[issue](https://github.com/oxidalhq/oxidal/issues). Say which hardware and
+audio interface you use.
 
-You can trace that first rig through the
-[PiPedal integration patch](https://github.com/rixrix/pipedal/pull/1) and the
-[TONE3000 stage bridge patch](https://github.com/rixrix/tone3000-plugin/pull/1).
+**Background.** Oxidal began as patches to
+[PiPedal](https://github.com/rixrix/pipedal/pull/1) and the
+[TONE3000 plugin](https://github.com/rixrix/tone3000-plugin/pull/1), made to
+play TONE3000 presets on a Raspberry Pi at a live event. That stage rig became
+the starting point for a standalone amp modeler.
 
-## Credits and licence
-
-Thanks to the [PiPedal](https://github.com/rerdavies/pipedal) and
+**Credits.** Thanks to the [PiPedal](https://github.com/rerdavies/pipedal) and
 [TONE3000 plugin](https://github.com/tone-3000/tone3000-plugin) contributors.
-NAM format and
-inference work refers to
+Oxidal's NAM code was developed against
 [NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore).
 
-Copyright © 2026 Richard Sentino.
+**Related.** [Desktop Nano Cortex](https://github.com/rixrix/deskop-nano-cortex)
+is an unofficial desktop companion for the Nano Cortex by the same author.
 
-Oxidal's original repository code and documentation use the
-[Apache License 2.0](LICENSE), except where a component says otherwise. Review
-[third-party licences and notices](THIRD_PARTY.md) before building or
-distributing native components. The Oxidal name and logo are not granted under
-the Apache licence.
+Copyright © 2026 Richard Sentino.

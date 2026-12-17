@@ -12,7 +12,7 @@ and to review recorded history.
 | CPU, memory and temperature | Check the host alongside the audio readings when a rig struggles.                        |
 
 Processing time covers DSP work. Use a physical loopback to measure total
-round-trip latency. See [audio setup](audio.md#physical-round-trip-latency).
+round-trip latency. See [audio setup](audio.md#buffer-times).
 
 The shared monitor also reports the actual saved preset identity of the
 running audio owner. Unsaved drafts and stopped owners have no saved identity.
@@ -22,15 +22,16 @@ never loads a preset or changes playback.
 
 ## Recorded device history
 
-Use recorded history to look back at device load and audio health. Freeze pauses
-the displayed history while live resource status continues updating. E-paper
-mode uses a slower refresh and skips chart animation. On Linux, per-core CPU
-load is measured between successive operating-system samples. Select a CPU
-number in recorded history to follow its load. Audio thread CPU shows where
-the active render thread last reported from. The scheduler may move it
-between readings. Missing or stale audio leaves that reading unavailable.
-CSV exports append the observed audio CPU and the load of each reported CPU.
-Earlier device records leave the new readings blank.
+- Use recorded history to look back at device load and audio health.
+- Freeze pauses the displayed history while live resource status continues updating.
+- E-paper mode uses a slower refresh and skips chart animation.
+- On Linux, per-core CPU load is measured between successive operating-system samples.
+- Select a CPU number in recorded history to follow its load.
+- Audio thread CPU shows where the active render thread last reported from.
+- The scheduler may move it between readings.
+- Missing or stale audio leaves that reading unavailable.
+- CSV exports append the observed audio CPU and the load of each reported CPU.
+- Earlier device records leave the new readings blank.
 
 ## Control request audit
 

@@ -30,7 +30,7 @@ flowchart LR
 - **Install pack** is disabled, with the reason, while Protect is on or audio is running.
 - **Get tones** saves the selected preset and offers Play. Other sounds sharing those captures use them the next time you play them. **Install pack** saves the sounds the pack completes.
 - A sound that already had everything is saved the first time you play it and starts at once.
-- **Levels:** a measured sound arrives at the [Even out target](audio.md#even-out-measurement-boundary) on first play, with its scenes matched to each other. Its scene levels carry a trim, and the saved sound brings the loudness measured for each scene, in stereo and in mono. `scripts/factory-levels.mjs` measures the collection on a development Pi and writes `apps/web/src/recipes/factoryLevels.json`; `--missing` measures only the sounds not yet in that file, and re-measure a sound after changing its recipe. A scene trim adds at most 12 dB and Even out adds at most 12 dB more, so a very quiet clean or synth scene can still play below the target. A sound without scenes has no scene level: when its amp capture is too quiet for that, it carries a visible **Level** block (the SWH Simple amplifier, a plain gain in dB) straight after the amp, ahead of any stereo effect, and its description says so. You can lower it or run Even out after changing the amp. A sound that is not in that file yet, or that you have edited, is matched by running **Even out** in Levels.
+- **Levels:** a measured sound arrives at the [Even out target](audio.md#even-out) on first play, with its scenes matched to each other. Its scene levels carry a trim, and the saved sound brings the loudness measured for each scene, in stereo and in mono. `scripts/factory-levels.mjs` measures the collection on a development Pi and writes `apps/web/src/recipes/factoryLevels.json`; `--missing` measures only the sounds not yet in that file, and re-measure a sound after changing its recipe. A scene trim adds at most 12 dB and Even out adds at most 12 dB more, so a very quiet clean or synth scene can still play below the target. A sound without scenes has no scene level: when its amp capture is too quiet for that, it carries a visible **Level** block (the SWH Simple amplifier, a plain gain in dB) straight after the amp, ahead of any stereo effect, and its description says so. You can lower it or run Even out after changing the amp. A sound that is not in that file yet, or that you have edited, is matched by running **Even out** in Levels.
 - Every capture in a factory sound has input calibration off and a fixed quality setting, so its drive and its measured level are the same on every unit. Imported TONE3000 presets keep their own settings and the unit's defaults.
 - **Pi load guidance:** measured Raspberry Pi 5 figures appear as warnings,
   not limits. Oxidal never hides Get tones or Play because of NAM count. Watch
@@ -45,7 +45,7 @@ flowchart LR
 | Era                   | The period the sound draws on: 60s, 70s, 80s, 90s, 2000s or Modern. Older sounds were given the era of their first genre. |
 | Engine                | A2 Lite, A2 Full (TONE3000 tones), Hybrid, Hybrid A2 Lite or Hybrid A2 Full.                                              |
 | Complexity            | Simple, Layered, Complex or Extreme. Extreme identifies the largest parallel NAM-and-LV2 rigs.                            |
-| Inspiration           | A style and an era, without naming an artist or song.                                                                     |
+| Inspiration           | A style and an era. Sound names and descriptions do not name an artist or song.                                           |
 | Performance           | How the scenes are meant to be used live.                                                                                 |
 | Required packs, tones | Derived from the sound's blocks and voices.                                                                               |
 
@@ -120,7 +120,7 @@ target machine.
 | EXT-09 | Dual-Range Stage    | A2 Lite | 9   | 7               | Guitar, pitch-down bass and lead together     |
 | EXT-10 | Octave Orchestra    | A2 Full | 6   | 6               | Direct, octave, fifth, lead and held voices   |
 
-All-Night Atlas is the README showcase. Its ten NAM instances are not ten
+All-Night Atlas is the example named in the README. Its ten NAM instances are not ten
 copies of one sound: two paths are complete captured drive-and-amp chains, and
 the other six supply distinct clean, chime, crunch and stack voices. Scenes
 blend complementary paths at controlled power rather than turning every path
@@ -566,20 +566,21 @@ Earlier effects recipes and utility rigs.
 
 - [Recipe catalog](../apps/web/src/factoryCatalog.ts)
 - [Oxidal effects sounds](../apps/web/src/recipes/oxidalEffectsShowcase.ts)
-- [LV2 showcase](../apps/web/src/recipes/lv2Showcase.ts), [TONE3000 showcase](../apps/web/src/recipes/tone3000Showcase.ts), [Hybrid showcase](../apps/web/src/recipes/hybridShowcase.ts), [Extreme showcase](../apps/web/src/recipes/extremeShowcase.ts)
+- [LV2 showcase](../apps/web/src/recipes/lv2Showcase.ts), [Oxidal effects showcase](../apps/web/src/recipes/oxidalEffectsShowcase.ts), [Bass showcase](../apps/web/src/recipes/bassShowcase.ts), [Extreme showcase](../apps/web/src/recipes/extremeShowcase.ts)
 - [Recipe metadata](../apps/web/src/factoryMetadata.ts)
 - [Appliance image setup](../os/README.md)
 
-## Listening review
+## Artist search and listening references
 
-Selected presets now pair an artist and song with a specific feature to compare,
-such as muted attack, chorus movement or dotted repeats. These are editorial
-listening references, not claims about the artist's gear or an exact match to
-the recording. Other presets show their own sound description. Capture choices,
-guitar level, monitoring and performance all affect the result; the collection
-still needs owner listening and individual sound revisions. Older clean, crunch,
-heavy and bass roles now have explicit first-use TONE3000 downloads. Existing
-player-selected captures remain selected.
+- Sound names and descriptions name a style and an era, not an artist or song.
+- Library search also matches artist and band names for many sounds, so you
+  can find a sound by who you want to sound like. The names are search terms
+  kept in `apps/web/src/features/library/oxidal/artistSearch.ts`.
+- Some sounds suggest an artist and song to listen to, with one feature to
+  compare, such as a muted attack, chorus movement or dotted repeats.
+- These are listening references. They are not claims about an artist's
+  equipment, and no sound is an exact match to a recording.
+- Your capture, guitar, level and monitoring all change the result.
 
 ## Native capture levels
 
