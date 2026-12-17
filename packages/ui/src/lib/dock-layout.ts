@@ -28,6 +28,8 @@ export type Zone = {
   focusWidth?: number;
   /** Floats over the chain as glass instead of pushing it aside. */
   glass: boolean;
+  /** Stays fully drawn instead of resting when left alone. */
+  awake?: boolean;
 };
 
 export type FloatingTool = {

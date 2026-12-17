@@ -611,3 +611,33 @@
 [data-library-density='compact'] [data-slot='sound-row'] {
   grid-template-columns: minmax(0, 1fr) auto;
 }
+
+/*
+ * A dock left alone rests: its frame turns see-through and its contents dim,
+ * so the canvas reads clearly while the tuner, curve or set list stay legible.
+ * It fades out slowly and comes back at once.
+ */
+[data-slot='dock-zone'] {
+  transition-property: background-color, border-color, box-shadow;
+  transition-duration: var(--duration-fast);
+}
+[data-slot='dock-zone'] > * {
+  transition: opacity var(--duration-fast) ease-out;
+}
+[data-slot='dock-zone'][data-resting] {
+  background-color: color-mix(in oklab, var(--color-card) 30%, transparent);
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  transition-duration: 700ms;
+}
+[data-slot='dock-zone'][data-resting] > * {
+  opacity: 0.4;
+  transition-duration: 700ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot='dock-zone'],
+  [data-slot='dock-zone'] > * {
+    transition: none;
+  }
+}

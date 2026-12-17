@@ -6,6 +6,7 @@ import {
   Check,
   CornersOut,
   DotsThree,
+  Eye,
   PictureInPicture,
   PushPin,
   Rows,
@@ -54,6 +55,7 @@ import {
   type ZoneId,
 } from '../lib/dock-layout';
 import { useMedia } from '../lib/use-media';
+import { useRest } from '../lib/use-rest';
 
 /**
  * Tools kept beside the chain: three zones around a screen's middle (left,
@@ -105,6 +107,8 @@ const OPEN_ICON: Record<ZoneId, ReactNode> = {
 type Act = {
   sideLimit?: number;
   focus: boolean;
+  /** Milliseconds before a dock left alone rests; absent, docks never rest. */
+  restAfter?: number;
   move: (id: string, to: DockTarget, at?: { x: number; y: number }) => void;
   zone: (id: ZoneId, change: Partial<Zone>) => void;
   drag: (id: string | null) => void;
@@ -182,6 +186,14 @@ function ToolMenu({
               >
                 <PushPin />
                 {zone.glass ? 'Pin beside the chain' : 'Float over the chain'}
+              </DropdownMenuItem>
+            )}
+            {act.restAfter && (
+              <DropdownMenuItem
+                onSelect={() => act.zone(zoneId, { awake: !zone.awake })}
+              >
+                <Eye />
+                {zone.awake ? 'Let it rest when idle' : 'Keep visible'}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem
@@ -401,6 +413,10 @@ function ZonePanel({
     ? Math.min(zone.focusWidth ?? zone.size, limit)
     : zone.size;
   const tools = zone.tools.flatMap((id) => act.tool(id) ?? []);
+  const rest = useRest<HTMLElement>(
+    !!act.restAfter && !zone.awake && !over && !zone.collapsed,
+    act.restAfter,
+  );
   const split = zone.split && roomToSplit && tools.length > 1;
   const active =
     tools.find((t) => t.id === zone.active) ?? (tools[0] as DockTool);
@@ -434,6 +450,7 @@ function ZonePanel({
   );
   return (
     <section
+      {...rest}
       aria-label={ZONE_NAMES[zoneId]}
       data-slot="dock-zone"
       tabIndex={limit || (act.focus && bottom) ? -1 : undefined}
@@ -775,6 +792,7 @@ export function DockZones({
   menuOpenFor,
   inside = false,
   focus = false,
+  restAfter,
   children,
   className,
 }: {
@@ -793,6 +811,11 @@ export function DockZones({
   inside?: boolean;
   /** Overlay the full canvas on either side, including on tablets. */
   focus?: boolean;
+  /**
+   * Let docks rest after this many milliseconds alone: they dim so the
+   * canvas reads clearly, and wake when the pointer comes near.
+   */
+  restAfter?: number | null;
   children: (parts: DockParts) => ReactNode;
   className?: string;
 }) {
@@ -835,6 +858,7 @@ export function DockZones({
   const act: Act = {
     sideLimit: focus ? sideLimit : undefined,
     focus,
+    restAfter: restAfter ?? undefined,
     move: (id, to, at) => {
       setDragging(null);
       onLayout(

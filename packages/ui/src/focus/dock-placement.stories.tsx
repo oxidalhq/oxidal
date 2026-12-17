@@ -45,7 +45,11 @@ const meta: Meta = {
 };
 export default meta;
 
-function FocusDockExample({ folded = false }: { folded?: boolean } = {}) {
+function FocusDockExample({
+  folded = false,
+  restAfter,
+  open = false,
+}: { folded?: boolean; restAfter?: number; open?: boolean } = {}) {
   const mixer = useRehearsalStems();
   const [expanded, setExpanded] = useState(false);
   const focusTools: DockTool[] = [
@@ -91,11 +95,19 @@ function FocusDockExample({ folded = false }: { folded?: boolean } = {}) {
           { left: ['library', 'setlist'], right: ['player'] },
           { left: { collapsed: true }, right: { collapsed: true } },
         )
-      : layoutOf({}),
+      : open
+        ? layoutOf({ left: ['setlist', 'library'], right: ['player'] })
+        : layoutOf({}),
   );
   return (
     <div className="h-dvh bg-background text-foreground">
-      <DockZones focus tools={focusTools} layout={layout} onLayout={setLayout}>
+      <DockZones
+        focus
+        tools={focusTools}
+        layout={layout}
+        onLayout={setLayout}
+        restAfter={restAfter}
+      >
         {({ bottom }) => (
           <>
             <div className="flex flex-wrap gap-2 p-3" aria-label="Rig tools">
@@ -378,5 +390,26 @@ export const FoldedEdges: StoryObj = {
         canvas.getByRole('button', { name: 'Minimise the ' + side + ' dock' }),
       );
     }
+  },
+};
+
+/**
+ * Docks left alone rest so the chain reads clearly: after a quiet spell the
+ * frame turns see-through and the contents dim, still legible. The pointer
+ * coming near, keyboard focus or a tap wakes a dock; on a touch screen that
+ * first tap only wakes it. "Keep visible" in a dock's ⋯ menu stops it
+ * resting, and e-paper never rests. Here docks rest after 3 seconds; the app
+ * would wait about 8.
+ */
+export const RestingDocks: StoryObj = {
+  render: () => <FocusDockExample open restAfter={3000} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const left = await canvas.findByRole('region', { name: 'Left dock' });
+    await expect(left).not.toHaveAttribute('data-resting');
+    await new Promise((done) => setTimeout(done, 3400));
+    await expect(left).toHaveAttribute('data-resting');
+    await userEvent.hover(left);
+    await expect(left).not.toHaveAttribute('data-resting');
   },
 };
