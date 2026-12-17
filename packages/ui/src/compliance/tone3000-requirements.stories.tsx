@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useEffect, useRef, useState } from 'react';
 import { expect, within } from 'storybook/test';
+
+import { cn } from '../lib/cn';
 
 /**
  * Oxidal side by side with TONE3000's design requirements for API partners.
@@ -23,7 +26,8 @@ const REQUIREMENTS: {
   asks: string[];
   verdict: Verdict;
   oxidal: string;
-  story?: { id: string; name: string };
+  /** `fill`: a full-screen story, shown in a 16:10 frame. */
+  story?: { id: string; name: string; fill?: boolean };
 }[] = [
   {
     n: 1,
@@ -98,6 +102,7 @@ const REQUIREMENTS: {
     story: {
       id: 'focus-experience-workspace--live-show',
       name: 'Focus · live show (Plexi 50 A is a TONE3000 tone)',
+      fill: true,
     },
   },
   {
@@ -131,6 +136,53 @@ const REQUIREMENTS: {
     },
   },
 ];
+
+/**
+ * One story, drawn whole: the frame grows to the story's own height, so a
+ * section never scrolls inside itself. A full-screen story fills a 16:10 frame.
+ */
+function StoryFrame({
+  title,
+  id,
+  fill,
+}: {
+  title: string;
+  id: string;
+  fill?: boolean;
+}) {
+  const [height, setHeight] = useState<number>();
+  const watch = useRef<ResizeObserver | null>(null);
+  useEffect(() => () => watch.current?.disconnect(), []);
+  const measure = (frame: HTMLIFrameElement) => {
+    const doc = frame.contentDocument;
+    if (!doc || fill) return;
+    doc.documentElement.style.overflow = 'hidden';
+    const root = doc.getElementById('storybook-root') ?? doc.body;
+    // The story's padding sits around its root: count it above and below.
+    const fit = () =>
+      setHeight(Math.ceil(root.scrollHeight + 2 * root.offsetTop) + 2);
+    watch.current?.disconnect();
+    watch.current = new ResizeObserver(fit);
+    watch.current.observe(root);
+    fit();
+  };
+  return (
+    <iframe
+      title={title}
+      src={`iframe.html?id=${id}&viewMode=story`}
+      scrolling="no"
+      onLoad={(e) => measure(e.currentTarget)}
+      style={
+        fill
+          ? { aspectRatio: '16 / 10', height: 'auto' }
+          : { height: height ?? 320 }
+      }
+      className={cn(
+        'w-full overflow-hidden rounded-lg border border-border bg-background',
+      )}
+    />
+  );
+}
 
 const VERDICT_CLASS: Record<Verdict, string> = {
   Meets: 'border-foreground bg-foreground text-background',
@@ -199,11 +251,10 @@ function Compliance() {
           </div>
           {r.story && (
             <figure className="m-0 grid gap-1">
-              <iframe
+              <StoryFrame
                 title={`Oxidal: ${r.story.name}`}
-                src={`iframe.html?id=${r.story.id}&viewMode=story`}
-                loading="lazy"
-                className="h-[600px] w-full rounded-lg border border-border bg-background"
+                id={r.story.id}
+                fill={r.story.fill}
               />
               <figcaption className="text-xs text-muted-foreground">
                 {r.story.name} ·{' '}
