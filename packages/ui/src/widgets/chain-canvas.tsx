@@ -44,6 +44,8 @@ import {
 } from '../lib/chain-graph';
 import { cn } from '../lib/cn';
 import { fitClearOf } from '../lib/fit-docks';
+import { noteScale } from '../lib/note-space';
+import { useMedia } from '../lib/use-media';
 import { useRemembered } from '../lib/use-remembered';
 import { wheelZoom } from '../lib/wheel-zoom';
 import { BlockGlyph } from './block-glyph';
@@ -392,7 +394,10 @@ export function ChainCanvas({
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [view, setView] = useState<View>({ x: 0, y: 0, s: 1 });
   // Notes never draw smaller than three quarters of their size.
-  const noteReadable = Math.max(1, 0.75 / view.s);
+  // Notes stay readable when the canvas zooms out, except in a very short
+  // window, where they shrink with the chain so they never cover it.
+  const short = useMedia('(max-height: 560px)');
+  const noteReadable = noteScale(view.s, short);
   const [smooth, setSmooth] = useState(true);
   const manualZoom = useRef(false);
   const [ownFollow, setOwnFollow] = useState(true);

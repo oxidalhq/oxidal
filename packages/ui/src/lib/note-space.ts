@@ -17,3 +17,12 @@ export function notePoint(
     y: Math.round((clientY - origin.top) / scale),
   };
 }
+
+/**
+ * How much larger than the canvas zoom a note is drawn. Zoomed out, a note
+ * keeps a readable size, except in a very short window, where it shrinks
+ * with the chain so it never covers it.
+ */
+export function noteScale(zoom: number, short: boolean): number {
+  return short ? 1 : Math.max(1, 0.75 / zoom);
+}
