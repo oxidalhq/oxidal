@@ -1,0 +1,20 @@
+import { expect, it } from 'vitest';
+
+import { fitClearOf } from './fit-docks';
+
+// A 700 px wide rig, as large as it fits up to 1.5×, never below 2%.
+const scaleIn = (width: number) =>
+  Math.min(1.5, Math.max(0.02, (width - 88) / 700));
+
+it('fits between docks that leave room for a readable rig', () => {
+  const docks = { left: 300, right: 300 };
+  expect(fitClearOf(1500, docks, scaleIn)).toBe(docks);
+});
+
+it('fits the whole canvas when docks leave a narrow gap', () => {
+  // A 892 px window with the Sheet and Venue EQ docks open.
+  expect(fitClearOf(892, { left: 380, right: 510 }, scaleIn)).toEqual({
+    left: 0,
+    right: 0,
+  });
+});

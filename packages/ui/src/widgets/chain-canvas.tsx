@@ -43,6 +43,7 @@ import {
   pathEmptiedBy,
 } from '../lib/chain-graph';
 import { cn } from '../lib/cn';
+import { fitClearOf } from '../lib/fit-docks';
 import { useRemembered } from '../lib/use-remembered';
 import { wheelZoom } from '../lib/wheel-zoom';
 import { BlockGlyph } from './block-glyph';
@@ -447,16 +448,19 @@ export function ChainCanvas({
       // The toolbar sits along the top; the chain is centred in the space below it.
       const top = floating ? TOOLBAR_H : insetTop;
       const side = floating ? 0 : insetSide;
-      const docks =
+      const scaleIn = (width: number) =>
+        clamp(
+          Math.min((width - padding - 2 * side) / d.w, (h - top - 32) / d.h),
+          minZoom,
+          1.5,
+        );
+      const beside =
         whole && freePan && box.current
           ? visibleSides(box.current, side, right)
           : { left: 0, right: 0 };
+      const docks = fitClearOf(w, beside, scaleIn);
       w -= docks.left + docks.right;
-      const all = clamp(
-        Math.min((w - padding - 2 * side) / d.w, (h - top - 32) / d.h),
-        minZoom,
-        1.5,
-      );
+      const all = scaleIn(w);
       // Keep the current scale when switching views. Fit is always explicit
       // for long Focus rigs so that card labels are readable on opening.
       const target = freePan && !whole ? selection : null;
