@@ -115,7 +115,7 @@ export const profiles: Profile[] = [
     id: 'chocolate',
     name: 'M-Vave Chocolate (original, USB)',
     evidence:
-      'Observed on the owner unit in its current PC-bank mode. Other modes are unverified.',
+      'Checked on a first-generation unit in its PC-bank mode. Other modes are not checked yet.',
     setup: [
       'Leave the pedal in its current mode: A–D send Program Change on channel 1.',
       'E (A+B) and F (C+D) change the pedal’s own bank with CC 2 and CC 3 (value 5). Oxidal does not bind them, so A–D keep working.',
@@ -177,7 +177,7 @@ export const profiles: Profile[] = [
     id: 'captain',
     name: 'MIDI Captain STD 10',
     evidence:
-      'Not yet observed on the owner unit. Set each switch to send a CC press on one channel.',
+      'Not checked on a unit yet. Set each switch to send a CC press on one channel.',
     setup: [
       'Program the switches to send the CC numbers shown, as presses, on one channel.',
     ],

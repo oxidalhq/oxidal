@@ -126,7 +126,7 @@ export function ControllerSetup({
   const isChocolate = profile.id === 'chocolate';
   return (
     <section
-      className="min-w-0 border-b border-border last:border-b-0"
+      className="grid min-w-0 gap-3 border-b border-border pb-3 last:border-b-0"
       aria-label="Controller setup"
     >
       <div className="grid min-w-0 items-center gap-x-4 gap-y-2 bg-muted/55 p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
