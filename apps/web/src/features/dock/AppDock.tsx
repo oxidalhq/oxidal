@@ -316,6 +316,9 @@ export function AppDock({
     <>
       <DockZones
         focus={focus}
+        // Focus docks dim after 8 seconds alone; each dock's ⋯ menu can keep
+        // it open or hide it until hovered instead.
+        restAfter={focus ? 8000 : null}
         tools={all}
         layout={phone ? EMPTY : layout}
         onLayout={(next) => {
