@@ -10,6 +10,7 @@
     "./notices": "./src/components/ui/notices.ts",
     "./widgets/*": "./src/widgets/*.tsx",
     "./widgets/controllers": "./src/widgets/controllers.ts",
+    "./widgets/canvas-note.data": "./src/widgets/canvas-note.data.ts",
     "./widgets/midi-context": "./src/widgets/midi-context.ts",
     "./widgets/*.demo": null,
     "./patterns/dock-context": "./src/patterns/dock-context.ts",

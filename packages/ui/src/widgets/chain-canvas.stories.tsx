@@ -13,6 +13,7 @@ import {
 import { notePoint } from '../lib/note-space';
 import { FocusCanvasMenu } from '../patterns/focus-canvas-menu';
 import { type CanvasNoteData } from './canvas-note';
+import { newNoteId } from './canvas-note.data';
 import { ChainCanvas } from './chain-canvas';
 import { SERIAL } from './chain-canvas.fixtures';
 
@@ -224,7 +225,7 @@ function WithNotes() {
   const add = (x: number, y: number) =>
     setNotes((all) => [
       ...all,
-      { id: `note-${Date.now()}`, text: '', tone: 'paper', x, y },
+      { id: newNoteId(), text: '', tone: 'paper', x, y },
     ]);
   return (
     <div ref={holder} className="h-screen bg-background">

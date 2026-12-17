@@ -18,3 +18,17 @@ export const NOTE_TONE_CLASS: Record<NoteTone, string> = {
   rose: 'bg-[color-mix(in_oklab,var(--color-card)_70%,oklch(0.93_0.05_20))]',
   sky: 'bg-[color-mix(in_oklab,var(--color-card)_70%,oklch(0.93_0.05_240))]',
 };
+
+// Notes made in this tab open ready for typing; notes loaded with a preset,
+// including empty ones, open as they are drawn.
+const fresh = new Set<string>();
+/** A new note id whose note opens for typing the first time it is drawn. */
+export function newNoteId(): string {
+  const id = `note-${Date.now()}`;
+  fresh.add(id);
+  return id;
+}
+/** True once, for a note made with `newNoteId` in this tab. */
+export function takeFreshNote(id: string): boolean {
+  return fresh.delete(id);
+}

@@ -2,13 +2,20 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { CanvasNote } from './canvas-note';
+import { newNoteId } from './canvas-note.data';
 
 afterEach(() => {
   cleanup();
   delete document.documentElement.dataset.pointerDrag;
 });
 
-const note = { id: 'n1', x: 10, y: 20, text: 'Kick the Echo on the bridge' };
+const note = {
+  id: 'n1',
+  tone: 'paper' as const,
+  x: 10,
+  y: 20,
+  text: 'Kick the Echo on the bridge',
+};
 
 it.each([
   ['Drag to move', 'grabbing'],
@@ -49,4 +56,34 @@ it('a cancelled drag also restores the cursor', () => {
   fireEvent.pointerDown(grip, { pointerId: 1 });
   fireEvent.pointerCancel(grip, { pointerId: 1 });
   expect(document.documentElement.dataset.pointerDrag).toBeUndefined();
+});
+
+it('an empty note loaded with a preset does not open for typing', () => {
+  render(
+    <CanvasNote
+      note={{ ...note, id: 'note-1', text: '' }}
+      scale={1}
+      editable
+      onChange={() => {}}
+      onRemove={() => {}}
+    />,
+  );
+  expect(screen.queryByRole('textbox')).toBeNull();
+});
+
+it('a new note opens for typing and is dropped if left empty', () => {
+  const onRemove = vi.fn();
+  render(
+    <CanvasNote
+      note={{ ...note, id: newNoteId(), text: '' }}
+      scale={1}
+      editable
+      onChange={() => {}}
+      onRemove={onRemove}
+    />,
+  );
+  const field = screen.getByRole('textbox');
+  expect(field).toHaveFocus();
+  fireEvent.blur(field, { relatedTarget: document.body });
+  expect(onRemove).toHaveBeenCalled();
 });

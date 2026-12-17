@@ -34,6 +34,7 @@ import {
   NOTE_TONES,
   NOTE_WIDTH,
   type NoteTone,
+  takeFreshNote,
 } from './canvas-note.data';
 
 const MARKS: [NoteMark, string, string, typeof TextB][] = [
@@ -97,7 +98,7 @@ export function CanvasNote({
   onChange: (note: CanvasNoteData) => void;
   onRemove: () => void;
 }) {
-  const [editing, setEditing] = useState(!note.text);
+  const [editing, setEditing] = useState(() => takeFreshNote(note.id));
   const [draft, setDraft] = useState(note.text);
   const field = useRef<HTMLTextAreaElement>(null);
   const rest = useRest<HTMLDivElement>(!!restAfter && !editing, restAfter ?? 0);
@@ -106,6 +107,11 @@ export function CanvasNote({
   }, [editing]);
   const finish = () => {
     setEditing(false);
+    // A note left empty is not kept.
+    if (!draft.trim()) {
+      onRemove();
+      return;
+    }
     if (draft !== note.text) onChange({ ...note, text: draft.trim() });
   };
   const mark = (kind: NoteMark) => {

@@ -11,6 +11,7 @@ import {
   type ChainWorkspaceLayout,
 } from '@oxidal/design-system/patterns/chain-workspace';
 import { FocusCanvasMenu } from '@oxidal/design-system/patterns/focus-canvas-menu';
+import { newNoteId } from '@oxidal/design-system/widgets/canvas-note.data';
 import { CanvasNoteList } from '@oxidal/design-system/widgets/canvas-note-list';
 import { ReadyPresets } from '@oxidal/design-system/widgets/ready-presets';
 import { StreamStatus } from '@oxidal/design-system/widgets/stream-status';
@@ -153,7 +154,7 @@ export function RigWorkspace({
     if (!at || !notes.notes || !editNotes) return;
     editNotes([
       ...notes.notes,
-      { id: `note-${Date.now()}`, text: '', tone: 'paper', x: at.x, y: at.y },
+      { id: newNoteId(), text: '', tone: 'paper', x: at.x, y: at.y },
     ]);
   };
 
