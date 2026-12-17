@@ -119,12 +119,20 @@ export function CanvasNote({
   const box = useRef<HTMLDivElement | null>(null);
   // Follow one pointer from a grip; `dx` and `dy` are in canvas units.
   const track =
-    (apply: (dx: number, dy: number) => CanvasNoteData, per = scale) =>
+    (
+      apply: (dx: number, dy: number) => CanvasNoteData,
+      per = scale,
+      cursor: 'grabbing' | 'nwse-resize' = 'grabbing',
+    ) =>
     (start: PointerEvent) => {
       if (!editable) return;
       start.stopPropagation();
       const target = start.currentTarget as HTMLElement;
       target.setPointerCapture(start.pointerId);
+      // The whole page shows the drag cursor until the pointer is released,
+      // so it does not flicker back when the pointer outruns the grip.
+      const root = document.documentElement;
+      root.dataset.pointerDrag = cursor;
       const move = (e: globalThis.PointerEvent) =>
         onChange(
           apply(
@@ -133,11 +141,14 @@ export function CanvasNote({
           ),
         );
       const up = () => {
+        delete root.dataset.pointerDrag;
         target.removeEventListener('pointermove', move);
         target.removeEventListener('pointerup', up);
+        target.removeEventListener('pointercancel', up);
       };
       target.addEventListener('pointermove', move);
       target.addEventListener('pointerup', up);
+      target.addEventListener('pointercancel', up);
     };
   const drag = track((dx, dy) => ({ ...note, x: note.x + dx, y: note.y + dy }));
   const resize = (start: PointerEvent) => {
@@ -156,6 +167,7 @@ export function CanvasNote({
         h: Math.round(Math.max(72, h + dy)),
       }),
       drawnScale,
+      'nwse-resize',
     )(start);
   };
   return (
