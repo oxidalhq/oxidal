@@ -43,8 +43,11 @@ export function ModelPicker({
   inline = false,
   onSignIn,
   returnFocus,
+  start,
 }: {
   name: string;
+  /** Download and play this model of a TONE3000 tone as soon as it opens. */
+  start?: { tone: number; model: number; label: string };
   returnFocus?: () => HTMLElement | null;
   /** Shown in a page (Library) instead of a sheet. */
   inline?: boolean;
@@ -221,6 +224,15 @@ export function ModelPicker({
       }
     }
   }
+  // The block editor's model list chose one model: get and play it once.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!start || started.current) return;
+    started.current = true;
+    void auditionTone(start.tone, start.label, String(start.model));
+    // Runs once for the model the sheet opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   /** A model on this unit, or the files chosen from this device. */
   async function auditionLocal(asset?: string) {
     if (locked || (!asset && files.length === 0)) return;

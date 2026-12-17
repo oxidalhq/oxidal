@@ -1,8 +1,15 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { localModels, tone3000Models } from '../../api';
 import { FocusCapture } from './FocusCapture';
 import type { RigViewProps } from './useMixedRigSession';
+
+vi.mock('../../api', async (actual) => ({
+  ...(await actual<typeof import('../../api')>()),
+  tone3000Models: vi.fn().mockRejectedValue(new Error('offline')),
+  localModels: vi.fn().mockRejectedValue(new Error('offline')),
+}));
 
 afterEach(cleanup);
 
@@ -206,8 +213,7 @@ it.each([false, true])(
     });
     render(<FocusCapture {...p} />);
     if (stale) p.rig.current.current = null;
-    fireEvent.click(screen.getByRole('combobox', { name: 'Model variant' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Warm' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Warm/ }));
     if (stale) expect(p.rig.command).not.toHaveBeenCalled();
     else
       expect(vi.mocked(p.rig.command).mock.calls[0]?.[0]).toMatchObject({
@@ -225,4 +231,55 @@ it('leaves the creator blank until the catalogue names them', () => {
   render(<FocusCapture {...p} source={undefined} />);
   expect(screen.getByRole('link', { name: /View capture/ })).toBeVisible();
   expect(screen.queryByText(/Unknown creator/)).toBeNull();
+});
+
+it('lists every model in the tone and gets one that is not on the device', async () => {
+  const p = props();
+  p.rig.setPicker = vi.fn();
+  vi.mocked(tone3000Models).mockResolvedValueOnce({
+    data: [
+      {
+        id: 7,
+        name: 'Drive 3',
+        tone_id: 42,
+        architecture_version: '2',
+        size: 'standard',
+      },
+      {
+        id: 8,
+        name: 'Drive 6',
+        tone_id: 42,
+        architecture_version: '2',
+        size: 'standard',
+      },
+    ],
+    page: 1,
+    page_size: 10,
+    total: 2,
+    total_pages: 1,
+  } as never);
+  vi.mocked(localModels).mockResolvedValueOnce({
+    data: [
+      {
+        id: 'a',
+        name: 'Drive 3',
+        tone_id: 42,
+        format: 'nam',
+        sha256: 'x',
+        title: 'T',
+      },
+    ],
+  } as never);
+  render(<FocusCapture {...p} vm={{ ...p.vm, selectedToneId: 42 }} />);
+  const list = await screen.findByRole('region', {
+    name: 'Models in this tone',
+  });
+  expect(list).toHaveTextContent('1 on this device');
+  fireEvent.click(screen.getByRole('button', { name: /Drive 6.*Get/ }));
+  expect(p.rig.setPicker).toHaveBeenCalledWith(
+    expect.objectContaining({
+      insert: false,
+      start: { tone: 42, model: 8, label: 'Drive 6' },
+    }),
+  );
 });

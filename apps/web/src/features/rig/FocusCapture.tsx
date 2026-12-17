@@ -1,7 +1,6 @@
 import { type ReactNode, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
-import { FilterSelect } from '@oxidal/design-system/components/filter-select';
 import { Slider } from '@oxidal/design-system/components/slider';
 import { Switch } from '@oxidal/design-system/components/switch';
 import { safeLink } from '@oxidal/design-system/lib/links';
@@ -14,12 +13,17 @@ import {
   ProviderMark,
 } from '@oxidal/design-system/widgets/block-source';
 import { NamSize } from '@oxidal/design-system/widgets/nam-size';
+import {
+  type PackModel,
+  PackModels,
+} from '@oxidal/design-system/widgets/pack-models';
 
 import { toneImage } from '../../api';
 import { toneLink } from '../../toneLink';
 import { blockNamSize } from './blockNamSize';
 import { key } from './mixedRigViewModel';
 import type { RigViewProps } from './useMixedRigSession';
+import { usePackModels } from './usePackModels';
 
 type Props = RigViewProps & {
   label: string;
@@ -179,6 +183,109 @@ export function FocusCapture({
   const model = selectedCapture?.variants?.find(
     (v) => v.id === selectedCapture.active_model,
   )?.name;
+  const pack = usePackModels(
+    selectedToneId,
+    selectedCapture?.ir_image ? 'ir' : 'nam',
+  );
+  const playingName =
+    model ??
+    (variants.length
+      ? undefined
+      : pack && pack !== 'failed' && pack.local.size === 1
+        ? [...pack.local][0]
+        : undefined);
+  /** Switch among the models the block already holds; the worker applies it. */
+  function selectVariant(id: number) {
+    const current = rig.current.current;
+    if (
+      !control ||
+      !selectedCapture ||
+      !vm.selected ||
+      busy ||
+      disabled ||
+      id === selectedCapture.active_model ||
+      !current?.control ||
+      current.control.session !== control.session ||
+      current.control.revision !== control.revision ||
+      current.control.scene !== control.scene ||
+      current.configured?.revision !== vm.state.configured?.revision
+    )
+      return;
+    void rig.command(
+      {
+        kind: 'authoring',
+        command: {
+          session: control.session,
+          expected_revision: control.revision,
+          node: vm.selected.id,
+          action: {
+            kind: 'select_model',
+            block_id: selectedCapture.id,
+            model_id: id,
+          },
+        },
+      },
+      true,
+      vm.state,
+    );
+  }
+  /** Any other model of the tone: get it, play it here, then keep or go back. */
+  function get(id: string) {
+    const model =
+      pack && pack !== 'failed'
+        ? pack.models.find((m) => 't' + m.id === id)
+        : undefined;
+    if (
+      !model ||
+      selectedToneId == null ||
+      !vm.selected ||
+      !eqBlock ||
+      busy ||
+      disabled
+    )
+      return;
+    rig.setPicker({
+      opening: vm.state,
+      node: vm.selected.id,
+      target: eqBlock.block_id,
+      name: 'Selected model',
+      insert: false,
+      start: { tone: selectedToneId, model: model.id, label: model.name },
+    });
+  }
+  // The tone's models from TONE3000, matched by name to the files the block
+  // and the device hold. Without TONE3000, the block's own models only.
+  const list: { models: PackModel[]; note?: string } | undefined = (() => {
+    if (!control || !selectedCapture) return undefined;
+    const held = new Map(variants.map((v) => [v.name, v]));
+    if (pack && pack !== 'failed' && pack.models.length) {
+      return {
+        models: pack.models.map((m) => {
+          const variant = held.get(m.name);
+          return {
+            id: variant ? 'v' + variant.id : 't' + m.id,
+            name: m.name,
+            detail: m.detail,
+            onDevice: !!variant || pack.local.has(m.name),
+            playing: m.name === playingName,
+          };
+        }),
+      };
+    }
+    if (variants.length < 2) return undefined;
+    return {
+      models: variants.map((v) => ({
+        id: 'v' + v.id,
+        name: v.name,
+        onDevice: true,
+        playing: v.id === selectedCapture.active_model,
+      })),
+      note:
+        pack === 'failed'
+          ? 'Only the models in this block are listed. Connect to the internet and sign in to TONE3000 to see the others.'
+          : undefined,
+    };
+  })();
   const block = (name: string) =>
     vm.visibleControls.find(
       (c) =>
@@ -219,49 +326,17 @@ export function FocusCapture({
           ) : (
             <strong className="text-sm wrap-anywhere">{model ?? label}</strong>
           )}
-          {control && selectedCapture && variants.length > 1 && (
-            <FilterSelect
-              label="Model variant"
-              className="w-full min-w-0"
-              all={null}
+          {list && (
+            <PackModels
+              models={list.models}
               disabled={busy || disabled}
-              value={String(selectedCapture.active_model ?? '')}
-              base={String(selectedCapture.active_model ?? '')}
-              options={variants.map((v) => [String(v.id), v.name])}
-              onValue={(value) => {
-                const variant = variants.find((v) => String(v.id) === value);
-                const current = rig.current.current;
-                if (
-                  !vm.selected ||
-                  !variant ||
-                  busy ||
-                  disabled ||
-                  variant.id === selectedCapture.active_model ||
-                  !current?.control ||
-                  current.control.session !== control.session ||
-                  current.control.revision !== control.revision ||
-                  current.control.scene !== control.scene ||
-                  current.configured?.revision !== vm.state.configured?.revision
-                )
-                  return;
-                void rig.command(
-                  {
-                    kind: 'authoring',
-                    command: {
-                      session: control.session,
-                      expected_revision: control.revision,
-                      node: vm.selected.id,
-                      action: {
-                        kind: 'select_model',
-                        block_id: selectedCapture.id,
-                        model_id: variant.id,
-                      },
-                    },
-                  },
-                  true,
-                  vm.state,
-                );
+              note={list.note}
+              onPlay={(id) => {
+                const local = variants.find((v) => 'v' + v.id === id);
+                if (local) selectVariant(local.id);
+                else get(id);
               }}
+              onGet={eqBlock ? get : undefined}
             />
           )}
           <ModelSize

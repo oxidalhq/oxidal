@@ -173,6 +173,8 @@ export function useMixedRigSession({
     allowedFormat?: 'nam' | 'ir';
     droppedFile?: File;
     reorder?: { lane: 'left' | 'right'; block_ids: string[] };
+    /** Start on one model of a TONE3000 tone, from the block editor's list. */
+    start?: { tone: number; model: number; label: string };
   } | null>(null);
   const [adding, setAdding] = useState(false);
   /** The rig canvas's open chooser: a gap's Add or split menu, an effect to

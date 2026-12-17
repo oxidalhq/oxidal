@@ -158,6 +158,7 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
           name={picker.name}
           initialFormat={picker.format}
           droppedFile={picker.droppedFile}
+          start={picker.start}
           allowedFormat={picker.allowedFormat}
           intent={picker.insert ? 'add' : 'replace'}
           comparison={
