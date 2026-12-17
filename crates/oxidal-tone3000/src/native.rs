@@ -641,6 +641,11 @@ impl Engine {
                             active_model: b["active_model"]
                                 .as_u64()
                                 .and_then(|n| u32::try_from(n).ok()),
+                            model_id: b["activeModelId"].as_u64().filter(|id| {
+                                *id > 0
+                                    && b["tone"]["local"] != true
+                                    && b["tone"]["id"].as_u64().is_some_and(|t| t > 0)
+                            }),
                         })
                     })
                     .collect()

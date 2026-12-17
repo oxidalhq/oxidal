@@ -2073,6 +2073,11 @@ export interface ChainBlock {
    * Upstream IR playback mode, including the reason stereo is unavailable.
    */
   ir_image?: string | null;
+  /**
+   * The TONE3000 model this block plays, so the editor can name it among
+   * the tone's models. Absent for files added on this unit.
+   */
+  model_id?: number | null;
   tone_id?: number | null;
   variants?: ModelVariant[];
 }

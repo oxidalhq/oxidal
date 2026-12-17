@@ -34,6 +34,10 @@ pub struct ChainBlock {
     pub variants: Vec<ModelVariant>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_model: Option<u32>,
+    /// The TONE3000 model this block plays, so the editor can name it among
+    /// the tone's models. Absent for files added on this unit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_id: Option<u64>,
 }
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -225,6 +229,7 @@ impl AuthoringStatus {
                             && !m.name.chars().any(char::is_control)
                             && b.variants[..i].iter().all(|p| p.id != m.id)
                     })
+                    && (b.model_id.is_none() || b.tone_id.is_some())
                     && (if b.variants.is_empty() {
                         b.active_model.is_none()
                     } else {

@@ -266,8 +266,16 @@ export function FocusCapture({
             id: variant ? 'v' + variant.id : 't' + m.id,
             name: m.name,
             detail: m.detail,
-            onDevice: !!variant || pack.local.has(m.name),
-            playing: m.name === playingName,
+            // The block's own model is on the device, wherever its file came from.
+            onDevice:
+              !!variant ||
+              pack.local.has(m.name) ||
+              m.id === selectedCapture.model_id,
+            playing: variants.length
+              ? m.name === playingName
+              : selectedCapture.model_id != null
+                ? m.id === selectedCapture.model_id
+                : m.name === playingName,
           };
         }),
       };

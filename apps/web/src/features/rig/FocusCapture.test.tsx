@@ -283,3 +283,27 @@ it('lists every model in the tone and gets one that is not on the device', async
     }),
   );
 });
+
+it('marks the model a block plays even when its file came with the preset', async () => {
+  const p = props();
+  Object.assign(p.vm.selectedCapture!, { model_id: 8, variants: [] });
+  vi.mocked(tone3000Models).mockResolvedValueOnce({
+    data: [
+      { id: 7, name: 'Drive 3', tone_id: 42 },
+      { id: 8, name: 'Drive 6', tone_id: 42 },
+    ],
+    page: 1,
+    page_size: 10,
+    total: 2,
+    total_pages: 1,
+  } as never);
+  vi.mocked(localModels).mockResolvedValueOnce({ data: [] } as never);
+  render(<FocusCapture {...p} vm={{ ...p.vm, selectedToneId: 42 }} />);
+  const list = await screen.findByRole('region', {
+    name: 'Models in this tone',
+  });
+  expect(list).toHaveTextContent('1 on this device');
+  expect(
+    screen.getByRole('button', { name: /Drive 6.*Playing/ }),
+  ).toHaveAttribute('aria-current', 'true');
+});

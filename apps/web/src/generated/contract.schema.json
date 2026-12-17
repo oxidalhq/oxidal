@@ -3627,6 +3627,12 @@
           "description": "Upstream IR playback mode, including the reason stereo is unavailable.",
           "type": ["string", "null"]
         },
+        "model_id": {
+          "description": "The TONE3000 model this block plays, so the editor can name it among\nthe tone's models. Absent for files added on this unit.",
+          "type": ["integer", "null"],
+          "format": "uint64",
+          "minimum": 0
+        },
         "tone_id": {
           "type": ["integer", "null"],
           "format": "uint64",
