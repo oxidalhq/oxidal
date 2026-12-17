@@ -641,9 +641,10 @@ export function SavedRigs({
       ? { selected: panelItem(shown)?.id === id, onSelect: () => setChosen(id) }
       : null;
   const keepReady = (
+    // Styled like Favourites and Library order on the same toolbar.
     <Button
       size="sm"
-      variant="ghost"
+      variant="outline"
       aria-pressed={choosing}
       disabled={busy}
       title={readyLine}
