@@ -1,17 +1,7 @@
 name: Version PR
 on:
+  # Retained for diagnosis only; releases remain disabled during CI stabilization.
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'crates/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'scripts/**'
-      - 'apps/web/**'
-      - 'packages/ui/**'
-      - 'os/**'
-      - '.release-please*'
 permissions:
   contents: write
   pull-requests: write
