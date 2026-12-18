@@ -206,6 +206,14 @@ export type HostUtility =
       kind: 'backing';
     }
   | {
+      command: MetronomeCommand;
+      kind: 'metronome';
+    }
+  | {
+      command: BackingCommand;
+      kind: 'count_in_play';
+    }
+  | {
       command: CaptureCommand;
       kind: 'capture';
     }
@@ -269,6 +277,22 @@ export type Click =
       level_db: number;
       timing: MediaId;
     };
+export type MetronomeCommand =
+  | {
+      kind: 'settings';
+      settings: MetronomeSettings;
+    }
+  | {
+      count_in: boolean;
+      kind: 'start';
+    }
+  | {
+      kind: 'stop';
+    };
+export type Accent = 'strong' | 'normal' | 'soft' | 'silent';
+export type ClickSide = 'both' | 'left' | 'right';
+export type ClickSound = 'beep' | 'wood' | 'hihat' | 'rim';
+export type Subdivision = 'none' | 'eighths' | 'triplets' | 'sixteenths';
 export type CaptureCommand =
   | {
       kind: 'record_di';
@@ -792,6 +816,34 @@ export type ImportPhase =
       reason: string;
       state: 'failed';
     };
+export type MetronomeRequest =
+  | {
+      expected_revision: number;
+      kind: 'settings';
+      settings: MetronomeSettings;
+    }
+  | {
+      count_in: boolean;
+      kind: 'start';
+    }
+  | {
+      kind: 'stop';
+    }
+  | {
+      kind: 'toggle';
+    }
+  | {
+      bpm: number;
+      kind: 'nudge';
+    }
+  | {
+      factor: TempoScale;
+      kind: 'scale';
+    }
+  | {
+      kind: 'count_in_play';
+    };
+export type TempoScale = 'half' | 'double';
 /**
  * Which kind of preset assignment a [`Disabled`] marker refers to.
  */
@@ -999,6 +1051,9 @@ export type PlayerCommand =
     }
   | {
       kind: 'play';
+    }
+  | {
+      kind: 'count_in_play';
     }
   | {
       kind: 'pause';
@@ -1357,6 +1412,10 @@ export type TempoCommand =
       kind: 'tap';
     }
   | {
+      bpm: number;
+      kind: 'set';
+    }
+  | {
       expected_revision: number;
       kind: 'set_tap_note';
       tap_note?: TapNote | null;
@@ -1498,6 +1557,8 @@ export interface Contract {
   media_library: MediaLibrary;
   media_upload_request: UploadRequest;
   media_upload_state: UploadState;
+  metronome_request: MetronomeRequest;
+  metronome_state: MetronomeState;
   midi_action: MidiAction;
   midi_devices: Devices;
   midi_learn: MidiLearn;
@@ -1767,6 +1828,99 @@ export interface StemMix2 {
   present: number;
   source: MediaId;
   split: MediaId;
+}
+export interface MetronomeSettings {
+  /**
+   * One accent per beat; entries past `beats` are ignored.
+   *
+   * @minItems 16
+   * @maxItems 16
+   */
+  accents: [
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+  ];
+  /**
+   * Beats in a bar, 1 to 16.
+   */
+  beats: number;
+  /**
+   * Tempo in tenths of a BPM, 300 to 3000 (30.0 to 300.0 BPM).
+   */
+  bpm_tenths: number;
+  /**
+   * Bars counted before the music, 0 to 2.
+   */
+  count_in_bars: number;
+  gap?: GapClick | null;
+  /**
+   * Click level, −60 to 0 dB.
+   */
+  level_db: number;
+  side: ClickSide;
+  sound: ClickSound;
+  /**
+   * After a count-in, stop the click instead of carrying on.
+   */
+  stop_after_count_in?: boolean;
+  subdivision: Subdivision;
+  /**
+   * Where the off-beat falls for eighths and sixteenths, 50 (straight) to 75.
+   */
+  swing_percent: number;
+  trainer?: SpeedTrainer | null;
+  /**
+   * The note that gets the beat: 4 or 8.
+   */
+  unit: number;
+  /**
+   * Report the beat to screens but play no sound.
+   */
+  visual_only: boolean;
+}
+/**
+ * Play some bars, then leave some silent, repeating.
+ */
+export interface GapClick {
+  /**
+   * 1 to 8 bars with the click.
+   */
+  play_bars: number;
+  /**
+   * 1 to 8 bars without it.
+   */
+  silent_bars: number;
+}
+/**
+ * Start below the tempo and rise to it in steps on bar lines.
+ */
+export interface SpeedTrainer {
+  /**
+   * Bars between steps, 1 to 16.
+   */
+  every_bars: number;
+  /**
+   * Starting tempo as a percentage of the target, 50 to 95.
+   */
+  start_percent: number;
+  /**
+   * Tempo added at each step, in tenths of a BPM (1.0 to 10.0 BPM).
+   */
+  step_tenths: number;
 }
 /**
  * What the outputs should use now: settings, or bypassed (flat, no trim).
@@ -2861,6 +3015,10 @@ export interface HostState {
   capture?: CaptureStatus | null;
   hear_yourself: boolean;
   levels?: HostLevels2;
+  /**
+   * The device metronome's bar and beat, while it runs.
+   */
+  metronome?: MetronomeStatus | null;
   output_muted?: boolean;
   /**
    * The calibration measurement while the reference riff plays.
@@ -2960,6 +3118,35 @@ export interface HostLevels2 {
    * Master output level in dB, applied after the rig (−60 to +12; −60 is silent).
    */
   output_level_db: number;
+}
+/**
+ * Where the metronome is, reported with every telemetry snapshot.
+ */
+export interface MetronomeStatus {
+  /**
+   * Bar number from 1; during a count-in, the count-in bar.
+   */
+  bar: number;
+  /**
+   * Beat in the bar from 0.
+   */
+  beat: number;
+  beats: number;
+  /**
+   * The tempo playing now, in tenths of a BPM (the speed trainer's step).
+   */
+  bpm_tenths: number;
+  counting_in: boolean;
+  /**
+   * How far through the current beat the click is, 0 to 999, so a screen
+   * can run the beat between readings.
+   */
+  phase_permille?: number;
+  running: boolean;
+  /**
+   * A gap-click bar, visual only, or yielding to the backing track's click.
+   */
+  silent: boolean;
 }
 /**
  * Loudness of the rig's output while the reference riff plays.
@@ -3395,6 +3582,86 @@ export interface UploadState {
   size: number;
   title: string;
 }
+export interface MetronomeState {
+  /**
+   * The click follows the performance tempo. When that has no tempo, the
+   * metronome plays its own last tempo.
+   */
+  follows_tempo: boolean;
+  /**
+   * The player turned the click on. The worker's telemetry reports the beat.
+   */
+  on: boolean;
+  reason?: string | null;
+  revision: number;
+  settings: MetronomeSettings1;
+}
+/**
+ * The saved settings, with `bpm_tenths` set to the tempo the click plays.
+ */
+export interface MetronomeSettings1 {
+  /**
+   * One accent per beat; entries past `beats` are ignored.
+   *
+   * @minItems 16
+   * @maxItems 16
+   */
+  accents: [
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+    Accent,
+  ];
+  /**
+   * Beats in a bar, 1 to 16.
+   */
+  beats: number;
+  /**
+   * Tempo in tenths of a BPM, 300 to 3000 (30.0 to 300.0 BPM).
+   */
+  bpm_tenths: number;
+  /**
+   * Bars counted before the music, 0 to 2.
+   */
+  count_in_bars: number;
+  gap?: GapClick | null;
+  /**
+   * Click level, −60 to 0 dB.
+   */
+  level_db: number;
+  side: ClickSide;
+  sound: ClickSound;
+  /**
+   * After a count-in, stop the click instead of carrying on.
+   */
+  stop_after_count_in?: boolean;
+  subdivision: Subdivision;
+  /**
+   * Where the off-beat falls for eighths and sixteenths, 50 (straight) to 75.
+   */
+  swing_percent: number;
+  trainer?: SpeedTrainer | null;
+  /**
+   * The note that gets the beat: 4 or 8.
+   */
+  unit: number;
+  /**
+   * Report the beat to screens but play no sound.
+   */
+  visual_only: boolean;
+}
 /**
  * Outcome of the newest device-wide MIDI action. `seq` increases with each one
  * so a client can tell a new refusal from a repeat of the previous text.
@@ -3472,9 +3739,17 @@ export interface Navigation {
    */
   boost?: Trigger | null;
   /**
+   * Count in, then play the cued backing track on the downbeat.
+   */
+  count_in?: Trigger | null;
+  /**
    * Selects the next guitar profile, wrapping after the last.
    */
   guitar?: Trigger | null;
+  /**
+   * Start or stop the device metronome.
+   */
+  metronome?: Trigger | null;
   /**
    * Flips the output mute, like the Mute button.
    */
@@ -3501,6 +3776,14 @@ export interface Navigation {
    * A device-stamped performance tempo tap.
    */
   tap?: Trigger | null;
+  /**
+   * Lower the performance tempo by 1 BPM.
+   */
+  tempo_down?: Trigger | null;
+  /**
+   * Raise the performance tempo by 1 BPM.
+   */
+  tempo_up?: Trigger | null;
   /**
    * Opens the global tuner overlay when a browser is connected.
    */
@@ -3698,6 +3981,7 @@ export interface Monitoring {
   error?: string | null;
   graph_phase: string;
   host: Host;
+  metronome?: MetronomeState | null;
   /**
    * Actual saved source of the running owner; absent for unsaved drafts.
    */

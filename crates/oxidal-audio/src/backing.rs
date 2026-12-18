@@ -372,6 +372,10 @@ impl Backing {
     pub fn status(&self) -> BackingStatus {
         self.status
     }
+    /// A track is playing with its own click turned up.
+    pub fn click_audible(&self) -> bool {
+        self.want_playing && self.click_target > 0.0
+    }
     pub fn command(&mut self, command: BackingCommand) {
         if !command.valid() {
             return;
@@ -811,13 +815,7 @@ impl ClickRender {
             }
         };
         // Queue a unity-level pulse. The audio callback applies the current click level.
-        let length = (rate / 35).max(1);
-        let pulse = (0..length)
-            .map(|i| {
-                let phase = i as f32 / rate as f32 * std::f32::consts::TAU * 1400.0;
-                phase.sin() * (1.0 - i as f32 / length as f32).powi(2)
-            })
-            .collect();
+        let pulse = crate::metronome::backing_pulse(rate);
         Some(Self { beats, pulse })
     }
 

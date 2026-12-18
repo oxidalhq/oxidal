@@ -160,6 +160,12 @@
     "media_upload_state": {
       "$ref": "#/$defs/UploadState"
     },
+    "metronome_request": {
+      "$ref": "#/$defs/MetronomeRequest"
+    },
+    "metronome_state": {
+      "$ref": "#/$defs/MetronomeState"
+    },
     "midi_action": {
       "$ref": "#/$defs/MidiAction"
     },
@@ -510,6 +516,8 @@
     "switch_press",
     "tempo_state",
     "tempo_command",
+    "metronome_state",
+    "metronome_request",
     "player_snapshot",
     "player_request",
     "player_order",
@@ -629,6 +637,10 @@
     "native_command"
   ],
   "$defs": {
+    "Accent": {
+      "type": "string",
+      "enum": ["strong", "normal", "soft", "silent"]
+    },
     "AccessPoint": {
       "type": "object",
       "properties": {
@@ -3807,6 +3819,14 @@
         }
       ]
     },
+    "ClickSide": {
+      "type": "string",
+      "enum": ["both", "left", "right"]
+    },
+    "ClickSound": {
+      "type": "string",
+      "enum": ["beep", "wood", "hihat", "rim"]
+    },
     "Collection": {
       "type": "string",
       "enum": ["favorites", "downloaded", "created", "trending", "latest"]
@@ -5602,6 +5622,28 @@
       "type": "string",
       "enum": ["toggle", "gate"]
     },
+    "GapClick": {
+      "description": "Play some bars, then leave some silent, repeating.",
+      "type": "object",
+      "properties": {
+        "play_bars": {
+          "description": "1 to 8 bars with the click.",
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "silent_bars": {
+          "description": "1 to 8 bars without it.",
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["play_bars", "silent_bars"]
+    },
     "Gear": {
       "description": "TONE3000 gear types a tone list can be narrowed to.",
       "type": "string",
@@ -6267,6 +6309,17 @@
             "output_level_db": 0
           }
         },
+        "metronome": {
+          "description": "The device metronome's bar and beat, while it runs.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MetronomeStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "output_muted": {
           "type": "boolean",
           "default": false
@@ -6459,6 +6512,36 @@
             "kind": {
               "type": "string",
               "const": "backing"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "command"]
+        },
+        {
+          "description": "The device metronome; see [`crate::metronome`].",
+          "type": "object",
+          "properties": {
+            "command": {
+              "$ref": "#/$defs/MetronomeCommand"
+            },
+            "kind": {
+              "type": "string",
+              "const": "metronome"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "command"]
+        },
+        {
+          "description": "Start the metronome with its count-in and play the backing track from\nthe first downbeat after it. The track is buffered during the count-in.",
+          "type": "object",
+          "properties": {
+            "command": {
+              "$ref": "#/$defs/BackingCommand"
+            },
+            "kind": {
+              "type": "string",
+              "const": "count_in_play"
             }
           },
           "additionalProperties": false,
@@ -7752,6 +7835,348 @@
         }
       ]
     },
+    "MetronomeCommand": {
+      "oneOf": [
+        {
+          "description": "New settings. Timing changes apply from the next beat.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "settings"
+            },
+            "settings": {
+              "$ref": "#/$defs/MetronomeSettings"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "settings"]
+        },
+        {
+          "description": "Start on beat 1, with the settings' count-in when `count_in` is set.",
+          "type": "object",
+          "properties": {
+            "count_in": {
+              "type": "boolean"
+            },
+            "kind": {
+              "type": "string",
+              "const": "start"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "count_in"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "stop"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind"]
+        }
+      ]
+    },
+    "MetronomeRequest": {
+      "oneOf": [
+        {
+          "description": "Save new settings. A different tempo also sets the performance tempo.",
+          "type": "object",
+          "properties": {
+            "expected_revision": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "kind": {
+              "type": "string",
+              "const": "settings"
+            },
+            "settings": {
+              "$ref": "#/$defs/MetronomeSettings"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "settings", "expected_revision"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "count_in": {
+              "type": "boolean"
+            },
+            "kind": {
+              "type": "string",
+              "const": "start"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "count_in"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "stop"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "toggle"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind"]
+        },
+        {
+          "description": "Raise or lower the tempo by whole BPM (−10 to +10).",
+          "type": "object",
+          "properties": {
+            "bpm": {
+              "type": "integer",
+              "format": "int8",
+              "maximum": 127,
+              "minimum": -128
+            },
+            "kind": {
+              "type": "string",
+              "const": "nudge"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "bpm"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "factor": {
+              "$ref": "#/$defs/TempoScale"
+            },
+            "kind": {
+              "type": "string",
+              "const": "scale"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "factor"]
+        },
+        {
+          "description": "Count in, then play the cued backing track on the downbeat.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "count_in_play"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind"]
+        }
+      ]
+    },
+    "MetronomeSettings": {
+      "type": "object",
+      "properties": {
+        "accents": {
+          "description": "One accent per beat; entries past `beats` are ignored.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Accent"
+          },
+          "maxItems": 16,
+          "minItems": 16
+        },
+        "beats": {
+          "description": "Beats in a bar, 1 to 16.",
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "bpm_tenths": {
+          "description": "Tempo in tenths of a BPM, 300 to 3000 (30.0 to 300.0 BPM).",
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "count_in_bars": {
+          "description": "Bars counted before the music, 0 to 2.",
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "gap": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GapClick"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "level_db": {
+          "description": "Click level, −60 to 0 dB.",
+          "type": "number",
+          "format": "float"
+        },
+        "side": {
+          "$ref": "#/$defs/ClickSide"
+        },
+        "sound": {
+          "$ref": "#/$defs/ClickSound"
+        },
+        "stop_after_count_in": {
+          "description": "After a count-in, stop the click instead of carrying on.",
+          "type": "boolean",
+          "default": false
+        },
+        "subdivision": {
+          "$ref": "#/$defs/Subdivision"
+        },
+        "swing_percent": {
+          "description": "Where the off-beat falls for eighths and sixteenths, 50 (straight) to 75.",
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "trainer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpeedTrainer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unit": {
+          "description": "The note that gets the beat: 4 or 8.",
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "visual_only": {
+          "description": "Report the beat to screens but play no sound.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "bpm_tenths",
+        "beats",
+        "unit",
+        "accents",
+        "subdivision",
+        "swing_percent",
+        "sound",
+        "level_db",
+        "side",
+        "visual_only",
+        "count_in_bars"
+      ]
+    },
+    "MetronomeState": {
+      "type": "object",
+      "properties": {
+        "follows_tempo": {
+          "description": "The click follows the performance tempo. When that has no tempo, the\nmetronome plays its own last tempo.",
+          "type": "boolean"
+        },
+        "on": {
+          "description": "The player turned the click on. The worker's telemetry reports the beat.",
+          "type": "boolean"
+        },
+        "reason": {
+          "type": ["string", "null"]
+        },
+        "revision": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "settings": {
+          "description": "The saved settings, with `bpm_tenths` set to the tempo the click plays.",
+          "$ref": "#/$defs/MetronomeSettings"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["revision", "on", "settings", "follows_tempo"]
+    },
+    "MetronomeStatus": {
+      "description": "Where the metronome is, reported with every telemetry snapshot.",
+      "type": "object",
+      "properties": {
+        "bar": {
+          "description": "Bar number from 1; during a count-in, the count-in bar.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "beat": {
+          "description": "Beat in the bar from 0.",
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "beats": {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "bpm_tenths": {
+          "description": "The tempo playing now, in tenths of a BPM (the speed trainer's step).",
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "counting_in": {
+          "type": "boolean"
+        },
+        "phase_permille": {
+          "description": "How far through the current beat the click is, 0 to 999, so a screen\ncan run the beat between readings.",
+          "type": "integer",
+          "format": "uint16",
+          "default": 0,
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "running": {
+          "type": "boolean"
+        },
+        "silent": {
+          "description": "A gap-click bar, visual only, or yielding to the backing track's click.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "running",
+        "counting_in",
+        "bar",
+        "beat",
+        "beats",
+        "bpm_tenths",
+        "silent"
+      ]
+    },
     "MidiAction": {
       "description": "Outcome of the newest device-wide MIDI action. `seq` increases with each one\nso a client can tell a new refusal from a repeat of the previous text.",
       "type": "object",
@@ -8629,6 +9054,16 @@
         "host": {
           "$ref": "#/$defs/Host"
         },
+        "metronome": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MetronomeState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "preset": {
           "description": "Actual saved source of the running owner; absent for unsaved drafts.",
           "anyOf": [
@@ -8839,8 +9274,30 @@
             }
           ]
         },
+        "count_in": {
+          "description": "Count in, then play the cued backing track on the downbeat.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Trigger"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "guitar": {
           "description": "Selects the next guitar profile, wrapping after the last.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Trigger"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "metronome": {
+          "description": "Start or stop the device metronome.",
           "anyOf": [
             {
               "$ref": "#/$defs/Trigger"
@@ -8919,6 +9376,28 @@
         },
         "tap": {
           "description": "A device-stamped performance tempo tap.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Trigger"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tempo_down": {
+          "description": "Lower the performance tempo by 1 BPM.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Trigger"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tempo_up": {
+          "description": "Raise the performance tempo by 1 BPM.",
           "anyOf": [
             {
               "$ref": "#/$defs/Trigger"
@@ -9700,6 +10179,18 @@
             "kind": {
               "type": "string",
               "const": "play"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind"]
+        },
+        {
+          "description": "Play after the metronome's count-in: the worker buffers the track and\nstarts it on the first downbeat.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "count_in_play"
             }
           },
           "additionalProperties": false,
@@ -13687,6 +14178,35 @@
       "additionalProperties": false,
       "required": ["block_id", "bins"]
     },
+    "SpeedTrainer": {
+      "description": "Start below the tempo and rise to it in steps on bar lines.",
+      "type": "object",
+      "properties": {
+        "every_bars": {
+          "description": "Bars between steps, 1 to 16.",
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "start_percent": {
+          "description": "Starting tempo as a percentage of the target, 50 to 95.",
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "step_tenths": {
+          "description": "Tempo added at each step, in tenths of a BPM (1.0 to 10.0 BPM).",
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["start_percent", "step_tenths", "every_bars"]
+    },
     "Split": {
       "description": "A separation worker publishes this manifest last. Each role has a fixed\nfilename and shares the rate, channel count and frame count.",
       "type": "object",
@@ -14643,6 +15163,10 @@
         }
       ]
     },
+    "Subdivision": {
+      "type": "string",
+      "enum": ["none", "eighths", "triplets", "sixteenths"]
+    },
     "SwitchAction": {
       "oneOf": [
         {
@@ -14970,6 +15494,22 @@
           "required": ["kind"]
         },
         {
+          "description": "Set the tempo directly (40 to 240 BPM). It becomes the Tap tempo.",
+          "type": "object",
+          "properties": {
+            "bpm": {
+              "type": "number",
+              "format": "float"
+            },
+            "kind": {
+              "type": "string",
+              "const": "set"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "bpm"]
+        },
+        {
           "type": "object",
           "properties": {
             "expected_revision": {
@@ -15015,6 +15555,10 @@
           "required": ["kind", "source", "expected_revision"]
         }
       ]
+    },
+    "TempoScale": {
+      "type": "string",
+      "enum": ["half", "double"]
     },
     "TempoSource": {
       "type": "string",

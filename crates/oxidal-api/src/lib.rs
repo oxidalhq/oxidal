@@ -30,6 +30,7 @@ mod media_api;
 mod media_import;
 mod media_wav;
 mod media_zip;
+mod metronome;
 mod midi_map;
 mod midi_recall;
 mod monitor;
@@ -191,6 +192,8 @@ pub struct Contract {
     pub switch_press: switch_layout::SwitchPress,
     pub tempo_state: tempo::TempoState,
     pub tempo_command: tempo::TempoCommand,
+    pub metronome_state: metronome::MetronomeState,
+    pub metronome_request: metronome::MetronomeRequest,
     pub player_snapshot: player::PlayerSnapshot,
     pub player_request: player::PlayerRequest,
     pub player_order: player::PlayerOrder,
@@ -373,6 +376,7 @@ struct Shared {
     player: player::Player,
     switch_gates: tokio::sync::Mutex<switch_layout::Gates>,
     tempo: tempo::Tempo,
+    metronome: metronome::Metronome,
     venues: venues::Venues,
     captures: capture::Captures,
     config: Config,
@@ -481,6 +485,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         player,
         switch_gates: Default::default(),
         tempo: tempo::Tempo::load(config.preset_dir.join("tempo.json")),
+        metronome: metronome::Metronome::load(config.preset_dir.join("metronome.json")),
         venues,
         captures: capture::Captures::new(protect.job_flag()),
         protect: protect.clone(),
@@ -556,6 +561,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
     midi_recall::start(Arc::downgrade(&shared), midi_event_rx);
     player::follow(Arc::downgrade(&shared));
     tempo::follow(Arc::downgrade(&shared));
+    metronome::follow(Arc::downgrade(&shared));
     venues::expire(Arc::downgrade(&shared));
     capture::follow(Arc::downgrade(&shared));
     let stopped = WorkersStopped {
@@ -818,6 +824,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
             post(switch_layout::release),
         )
         .route("/tempo", get(tempo::state).post(tempo::command))
+        .route("/metronome", get(metronome::state).post(metronome::command))
         .route("/player", get(player::state))
         .route("/player/events", get(player::events))
         .route("/player/commands", post(player::command))

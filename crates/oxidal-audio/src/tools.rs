@@ -159,6 +159,15 @@ pub enum HostUtility {
     Backing {
         command: crate::backing::BackingCommand,
     },
+    /// The device metronome; see [`crate::metronome`].
+    Metronome {
+        command: crate::metronome::MetronomeCommand,
+    },
+    /// Start the metronome with its count-in and play the backing track from
+    /// the first downbeat after it. The track is buffered during the count-in.
+    CountInPlay {
+        command: crate::backing::BackingCommand,
+    },
     /// Record DI or reamp; see [`crate::capture`].
     Capture {
         command: crate::capture::CaptureCommand,
@@ -266,6 +275,9 @@ pub struct HostState {
     /// The worker's Record DI or reamp job, when one has run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub capture: Option<crate::capture::CaptureStatus>,
+    /// The device metronome's bar and beat, while it runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metronome: Option<crate::metronome::MetronomeStatus>,
     /// Whether the input tuner is listening.
     #[serde(default)]
     pub tuner_enabled: bool,
@@ -298,6 +310,9 @@ pub struct HostSignal {
     return_underruns: u64,
     venue: crate::venue::VenueEq,
     backing: Option<crate::backing::Backing>,
+    metronome: crate::metronome::Metronome,
+    /// The backing track waits for the count-in to end.
+    backing_held: bool,
     capture: Option<crate::capture::Capture>,
     /// Job-owned mute while a reamp runs with monitoring off.
     job_gain: Glide,
@@ -452,6 +467,8 @@ impl HostSignal {
             return_underruns: 0,
             venue: crate::venue::VenueEq::new(rate),
             backing: None,
+            metronome: crate::metronome::Metronome::new(rate),
+            backing_held: false,
             capture: None,
             job_gain: Glide::new(rate, 1.0),
         }
@@ -573,7 +590,25 @@ impl HostSignal {
             }
             HostUtility::Backing { command } => {
                 if let Some(backing) = &mut self.backing {
+                    if matches!(
+                        command,
+                        crate::backing::BackingCommand::Play { .. }
+                            | crate::backing::BackingCommand::Stop { .. }
+                    ) {
+                        self.backing_held = false;
+                    }
                     backing.command(command);
+                }
+            }
+            HostUtility::Metronome { command } => self.metronome.command(command),
+            HostUtility::CountInPlay { command } => {
+                if let Some(backing) = &mut self.backing
+                    && matches!(command, crate::backing::BackingCommand::Play { .. })
+                {
+                    backing.command(command);
+                    self.metronome
+                        .command(crate::metronome::MetronomeCommand::Start { count_in: true });
+                    self.backing_held = self.metronome.frames_until_music().is_some();
                 }
             }
             HostUtility::OutputLevel { value } => {
@@ -605,6 +640,7 @@ impl HostSignal {
                 .capture
                 .as_ref()
                 .and_then(crate::capture::Capture::status),
+            metronome: Some(self.metronome.status()).filter(|status| status.running),
             tuner_enabled: self.tuner.enabled(),
             tuner: self.tuner.reading(),
         }
@@ -700,7 +736,23 @@ impl HostSignal {
         self.test_tone(left, right);
         self.mix_return(left, right);
         if let Some(backing) = &mut self.backing {
-            backing.mix(left, right);
+            let wait = if self.backing_held {
+                self.metronome.frames_until_music()
+            } else {
+                None
+            };
+            match wait {
+                Some(frames) if frames >= left.len() as u64 => {}
+                Some(frames) => {
+                    let start = frames as usize;
+                    backing.mix(&mut left[start..], &mut right[start..]);
+                    self.backing_held = false;
+                }
+                None => {
+                    backing.mix(left, right);
+                    self.backing_held = false;
+                }
+            }
         }
         // Venue correction sits after the mix and before mono fold, so a mono
         // PA hears the corrected sum.
@@ -712,6 +764,14 @@ impl HostSignal {
                 *r = sum;
             }
         }
+        // The click joins after the mono fold, so Left or Right only stays on
+        // one side, and before Master and Mute, which it obeys.
+        let yielding = self
+            .backing
+            .as_ref()
+            .is_some_and(crate::backing::Backing::click_audible);
+        self.metronome.set_yielding(yielding);
+        self.metronome.mix(left, right);
         self.master_gain.apply(left, right);
         self.monitor_gain.apply(left, right);
         self.job_gain.apply(left, right);
@@ -772,6 +832,63 @@ impl HostSignal {
 #[cfg(test)]
 mod host_tests {
     use super::*;
+    fn click_settings() -> crate::metronome::MetronomeSettings {
+        crate::metronome::MetronomeSettings {
+            level_db: 0.0,
+            count_in_bars: 0,
+            ..crate::metronome::MetronomeSettings::default()
+        }
+    }
+    fn start_click(signal: &mut HostSignal, settings: crate::metronome::MetronomeSettings) {
+        use crate::metronome::MetronomeCommand;
+        signal.command(HostUtility::Metronome {
+            command: MetronomeCommand::Settings { settings },
+        });
+        signal.command(HostUtility::Metronome {
+            command: MetronomeCommand::Start { count_in: false },
+        });
+    }
+    #[test]
+    fn the_metronome_stays_on_one_side_after_the_mono_fold() {
+        let mono = HostLevels {
+            mono: true,
+            ..HostLevels::default()
+        };
+        let mut signal = HostSignal::new(48000, true, mono);
+        start_click(
+            &mut signal,
+            crate::metronome::MetronomeSettings {
+                side: crate::metronome::ClickSide::Left,
+                ..click_settings()
+            },
+        );
+        let (mut left, mut right) = (vec![0.0; 2048], vec![0.0; 2048]);
+        signal.output(&mut left, &mut right);
+        assert!(left.iter().any(|s| s.abs() > 0.1));
+        assert!(right.iter().all(|s| *s == 0.0));
+        let state = signal
+            .state()
+            .metronome
+            .expect("running metronome reported");
+        assert_eq!((state.bar, state.beat), (1, 0));
+    }
+    #[test]
+    fn the_metronome_obeys_mute_and_reports_nothing_when_stopped() {
+        let mut signal = HostSignal::new(48000, true, HostLevels::default());
+        assert!(signal.state().metronome.is_none());
+        start_click(&mut signal, click_settings());
+        signal.command(HostUtility::OutputMute { enabled: true });
+        let mut quiet = (vec![0.0; 4800], vec![0.0; 4800]);
+        // Let the 10 ms mute glide finish, then the next beats are silent.
+        signal.output(&mut quiet.0, &mut quiet.1);
+        let (mut left, mut right) = (vec![0.0; 48000], vec![0.0; 48000]);
+        signal.output(&mut left, &mut right);
+        assert!(left.iter().chain(&right).all(|s| s.abs() < 1e-6));
+        signal.command(HostUtility::Metronome {
+            command: crate::metronome::MetronomeCommand::Stop,
+        });
+        assert!(signal.state().metronome.is_none());
+    }
     #[test]
     fn mute_toggle_flips_the_worker_state_and_agrees_with_explicit_mute() {
         let mut signal = HostSignal::new(48000, true, HostLevels::default());

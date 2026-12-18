@@ -39,6 +39,10 @@ pub enum SelectTempoSource {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum TempoCommand {
     Tap,
+    /// Set the tempo directly (40 to 240 BPM). It becomes the Tap tempo.
+    Set {
+        bpm: f32,
+    },
     SetTapNote {
         tap_note: Option<TapNote>,
         expected_revision: u64,
@@ -305,6 +309,18 @@ impl Tempo {
                     saved.tap_note = Some(note);
                 }
                 saved
+            }
+            TempoCommand::Set { bpm } => {
+                let bpm = (bpm * 10.0).round() / 10.0;
+                if !valid(bpm) {
+                    return Err("Choose a tempo from 40 to 240 BPM".into());
+                }
+                inner.taps.clear();
+                Saved {
+                    source: TempoSource::Tap,
+                    tap: Some(bpm),
+                    ..before
+                }
             }
             TempoCommand::SetTapNote {
                 tap_note,

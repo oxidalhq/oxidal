@@ -4611,3 +4611,127 @@ async fn power_without_a_verified_capability_never_contacts_the_helper() {
     );
     task.abort();
 }
+
+#[tokio::test]
+async fn metronome_settings_follow_the_tempo_and_never_start_by_themselves() {
+    let (url, task, path) = start(false).await;
+    let c = reqwest::Client::new();
+    let get = |p: &'static str| {
+        let c = c.clone();
+        let url = url.clone();
+        async move {
+            c.get(format!("{url}/{p}"))
+                .send()
+                .await
+                .unwrap()
+                .json::<Value>()
+                .await
+                .unwrap()
+        }
+    };
+    let post = |body: Value| {
+        let c = c.clone();
+        let url = url.clone();
+        async move {
+            let response = c
+                .post(format!("{url}/metronome"))
+                .json(&body)
+                .send()
+                .await
+                .unwrap();
+            (
+                response.status().as_u16(),
+                response.json::<Value>().await.unwrap(),
+            )
+        }
+    };
+    let state = get("metronome").await;
+    assert_eq!(state["on"], false);
+    assert_eq!(state["settings"]["beats"], 4);
+
+    // A new time signature and sound are saved; a new tempo becomes the Tap tempo.
+    let mut settings = state["settings"].clone();
+    settings["beats"] = json!(7);
+    settings["unit"] = json!(8);
+    settings["sound"] = json!("rim");
+    settings["bpm_tenths"] = json!(1000);
+    let (status, saved) = post(json!({
+        "kind": "settings",
+        "settings": settings,
+        "expected_revision": state["revision"],
+    }))
+    .await;
+    assert_eq!(status, 200, "{saved}");
+    assert_eq!(saved["settings"]["beats"], 7);
+    assert_eq!(saved["settings"]["bpm_tenths"], 1000);
+    assert_eq!(saved["follows_tempo"], true);
+    let tempo = get("tempo").await;
+    assert_eq!(
+        (tempo["source"].clone(), tempo["bpm"].clone()),
+        (json!("tap"), json!(100.0))
+    );
+
+    // A stale revision is refused.
+    let (status, _) = post(json!({
+        "kind": "settings",
+        "settings": settings,
+        "expected_revision": state["revision"],
+    }))
+    .await;
+    assert_eq!(status, 409);
+
+    let (status, nudged) = post(json!({"kind": "nudge", "bpm": 1})).await;
+    assert_eq!(status, 200, "{nudged}");
+    assert_eq!(nudged["settings"]["bpm_tenths"], 1010);
+    let (_, doubled) = post(json!({"kind": "scale", "factor": "double"})).await;
+    assert_eq!(doubled["settings"]["bpm_tenths"], 2020);
+    let (status, refused) = post(json!({"kind": "scale", "factor": "double"})).await;
+    assert_eq!(status, 409);
+    assert!(
+        refused["error"].as_str().unwrap().contains("40 to 240"),
+        "{refused}"
+    );
+
+    // Without running audio the click cannot start, and says why.
+    let (status, refused) = post(json!({"kind": "start", "count_in": false})).await;
+    assert_eq!(status, 409);
+    assert!(
+        refused["error"].as_str().unwrap().contains("Start audio"),
+        "{refused}"
+    );
+    assert_eq!(get("metronome").await["on"], false);
+
+    // After a restart the settings are kept and the click is off.
+    task.abort();
+    let _ = task.await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/api/v1", listener.local_addr().unwrap());
+    let app = router(Config {
+        debug_socket: None,
+        device_socket: None,
+        graph_worker: None,
+        rig_worker: None,
+        audio_worker: None,
+        native_worker: None,
+        shutdown: None,
+        simulator: false,
+        mapping_path: path.clone(),
+        preset_dir: path.with_extension("presets"),
+        media_dir: None,
+        ui_dir: PathBuf::from("nonexistent"),
+    })
+    .unwrap();
+    let task = tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+    let reopened = reqwest::get(format!("{url}/metronome"))
+        .await
+        .unwrap()
+        .json::<Value>()
+        .await
+        .unwrap();
+    assert_eq!(reopened["on"], false);
+    assert_eq!(reopened["settings"]["beats"], 7);
+    assert_eq!(reopened["settings"]["sound"], "rim");
+    task.abort();
+}

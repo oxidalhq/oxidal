@@ -2390,6 +2390,21 @@ const tempoValidator = ajv.compile<Contract['tempo_state']>({
   $ref: '#/$defs/TempoState',
 });
 
+export type MetronomeState = Contract['metronome_state'];
+export type MetronomeRequest = Contract['metronome_request'];
+/** Saves metronome settings, starts or stops the click, or changes its tempo. */
+export async function sendMetronome(request: MetronomeRequest) {
+  const response = await fetch('/api/v1/metronome', json('POST', request));
+  const body = await presetResponse(response);
+  if (!metronomeValidator(body))
+    throw new Error('Incompatible metronome state');
+  return body;
+}
+const metronomeValidator = ajv.compile<MetronomeState>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/MetronomeState',
+});
+
 const captureLevelsValidator = ajv.compile<Contract['capture_levels']>({
   $defs: schema.$defs,
   $ref: '#/$defs/CaptureLevels',

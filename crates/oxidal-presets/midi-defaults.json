@@ -57,6 +57,10 @@
     },
     "sheet_scroll": { "program": null, "controller": 86 },
     "sheet_speed": 87,
+    "metronome": { "program": null, "controller": 88 },
+    "count_in": { "program": null, "controller": 89 },
+    "tempo_up": { "program": null, "controller": 90 },
+    "tempo_down": { "program": null, "controller": 91 },
     "output_level": 7
   }
 }

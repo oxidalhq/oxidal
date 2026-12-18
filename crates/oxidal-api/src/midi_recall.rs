@@ -210,6 +210,31 @@ pub(crate) fn start(shared: Weak<Shared>, mut events: mpsc::Receiver<Event>) {
                         record(&shared, &result);
                         result.ok()
                     }
+                    DeviceAction::MetronomeToggle
+                    | DeviceAction::CountInPlay
+                    | DeviceAction::TempoUp
+                    | DeviceAction::TempoDown => {
+                        use crate::metronome::MetronomeRequest;
+                        let (request, done) = match action {
+                            DeviceAction::MetronomeToggle => {
+                                (MetronomeRequest::Toggle, "Metronome toggled")
+                            }
+                            DeviceAction::CountInPlay => {
+                                (MetronomeRequest::CountInPlay, "Counting in")
+                            }
+                            DeviceAction::TempoUp => {
+                                (MetronomeRequest::Nudge { bpm: 1 }, "Tempo up 1 BPM")
+                            }
+                            _ => (MetronomeRequest::Nudge { bpm: -1 }, "Tempo down 1 BPM"),
+                        };
+                        let result = shared
+                            .metronome
+                            .command(&shared, request)
+                            .await
+                            .map(|_| done.to_owned());
+                        record(&shared, &result);
+                        result.ok()
+                    }
                     backing => backing_action(&shared, backing).await.ok(),
                 };
                 continue;

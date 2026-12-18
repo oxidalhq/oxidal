@@ -14,6 +14,7 @@
     "./widgets/midi-context": "./src/widgets/midi-context.ts",
     "./widgets/*.demo": null,
     "./patterns/dock-context": "./src/patterns/dock-context.ts",
+    "./patterns/metronome-model": "./src/patterns/metronome-model.ts",
     "./patterns/*": "./src/patterns/*.tsx",
     "./patterns/*.demo": null,
     "./patterns/*.fixture": null,

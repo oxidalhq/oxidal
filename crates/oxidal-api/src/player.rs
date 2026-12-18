@@ -140,6 +140,9 @@ pub enum PlayerCommand {
     ToggleRepeat,
     ToggleClick,
     Play,
+    /// Play after the metronome's count-in: the worker buffers the track and
+    /// starts it on the first downbeat.
+    CountInPlay,
     Pause,
     Stop,
     /// Stop playback and unload the cued track. The backing file stays in the
@@ -609,6 +612,29 @@ struct WorkerView {
     rate: Option<u32>,
 }
 
+/// The running audio owner's session and its host state (metronome, backing,
+/// tuner), read from the owner's own 200 ms poll.
+pub(crate) fn worker_host(
+    shared: &Shared,
+) -> Option<(String, Option<oxidal_audio::tools::HostState>)> {
+    use oxidal_audio::lifecycle::AudioPhase;
+    let host = |t: Option<oxidal_audio::meter::Snapshot>| t.and_then(|t| t.monitoring);
+    let native = shared.playback.snapshot();
+    if native.phase == AudioPhase::Running {
+        return Some((
+            format!("native:{}", native.session),
+            host(shared.playback.telemetry().map(|t| t.0)),
+        ));
+    }
+    let graph = shared.graph_playback.snapshot();
+    if graph.phase == AudioPhase::Running {
+        return Some((format!("graph:{}", graph.session), host(graph.telemetry)));
+    }
+    let rig = shared.rig_playback.snapshot();
+    (rig.phase == AudioPhase::Running)
+        .then(|| (format!("rig:{}", rig.session), host(rig.telemetry)))
+}
+
 fn worker(shared: &Shared) -> WorkerView {
     use oxidal_audio::lifecycle::AudioPhase;
     let native = shared.playback.snapshot();
@@ -832,7 +858,7 @@ async fn run(
             ))
             .await;
         }
-        PlayerCommand::Play => {
+        PlayerCommand::Play | PlayerCommand::CountInPlay => {
             let Some(track) = inner.track.clone() else {
                 return Err((StatusCode::CONFLICT, "Choose a track first".into()));
             };
@@ -864,7 +890,11 @@ async fn run(
             let command = inner
                 .play_command(from)
                 .ok_or((StatusCode::CONFLICT, "Choose a track first".to_owned()))?;
-            send(shared, command).await?;
+            if request.command == PlayerCommand::CountInPlay {
+                send_utility(shared, HostUtility::CountInPlay { command }).await?;
+            } else {
+                send(shared, command).await?;
+            }
             inner.frame = from;
             inner.lease = Some(lease);
             inner.paused_sync = false;

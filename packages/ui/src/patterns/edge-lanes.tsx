@@ -40,6 +40,9 @@ export type EdgeFigure = {
   active?: boolean;
   /** A small light before the value, such as a controller being connected. */
   light?: 'on' | 'off';
+  /** The light flashes once per `count` and fades: the metronome's beat,
+   * oxide when `strong` (beat 1). Steady and dim with reduced motion. */
+  blink?: { count: number; strong: boolean };
   /** Makes the figure a button, such as MIDI opening Settings › MIDI. */
   onOpen?: () => void;
   /** The button's tooltip. */
@@ -66,6 +69,7 @@ function Figure({
   attention,
   active,
   light,
+  blink,
   faint,
   order,
   align,
@@ -80,7 +84,7 @@ function Figure({
   const x = align === 'left' ? 0 : 96;
   const anchor = align === 'left' ? 'start' : 'end';
   const dim = !attention && !active && faint !== 'full';
-  const lit = light !== undefined;
+  const lit = light !== undefined || blink !== undefined;
   const lightX = align === 'left' ? 4 : 92;
   const valueX = lit ? (align === 'left' ? 13 : 83) : x;
   return (
@@ -124,17 +128,28 @@ function Figure({
       >
         {label}
       </text>
-      {lit && (
+      {blink ? (
         <circle
+          key={blink.count}
           cx={lightX}
           cy="29"
           r="3.5"
-          className={
-            light === 'on'
-              ? 'fill-led-pedal'
-              : 'fill-none stroke-current opacity-60'
-          }
+          data-blink
+          className={blink.strong ? 'fill-brand' : 'fill-current'}
         />
+      ) : (
+        lit && (
+          <circle
+            cx={lightX}
+            cy="29"
+            r="3.5"
+            className={
+              light === 'on'
+                ? 'fill-led-pedal'
+                : 'fill-none stroke-current opacity-60'
+            }
+          />
+        )
       )}
       <text
         x={valueX}
@@ -277,6 +292,7 @@ export function EdgeLane({
                   attention={f.attention}
                   active={f.active}
                   light={f.light}
+                  blink={f.blink}
                   faint={faint}
                   order={i}
                   align={side}

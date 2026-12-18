@@ -432,6 +432,33 @@
     stroke-dashoffset: -20;
   }
 }
+@keyframes chain-beat-ring {
+  from {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+@keyframes edge-blink {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.2;
+  }
+}
+/* A beat light rests dim; with motion allowed it flashes on each beat. */
+[data-blink] {
+  opacity: 0.2;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-display='epaper']) [data-blink] {
+    animation: edge-blink calc(320ms * var(--c2-speed, 1)) ease-out forwards;
+  }
+}
 @keyframes chain-line-in {
   from {
     opacity: 0;
@@ -487,6 +514,18 @@
       animation:
         chain-flow calc(1.6s * var(--c2-speed, 1)) linear infinite,
         chain-line-in calc(450ms * var(--c2-speed, 1)) ease-out;
+    }
+    /* The metronome: one dash per beat, and a ring from IN and OUT. */
+    &[data-beat] [data-flow] {
+      animation-duration: calc(var(--chain-beat) * 2);
+    }
+    & [data-beat-ring] {
+      border: 1.5px solid var(--color-foreground);
+      animation: chain-beat-ring min(600ms, calc(var(--chain-beat) * 0.9))
+        ease-out forwards;
+    }
+    & [data-beat-ring][data-strong] {
+      border: 2px solid var(--color-brand);
     }
     & :is([data-slot='chain-node'], [data-slot='chain-plus']) {
       transition-property: left, top;

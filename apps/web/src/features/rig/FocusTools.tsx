@@ -40,11 +40,17 @@ import {
   SheetTrigger,
 } from '@oxidal/design-system/components/sheet';
 import { Eyebrow } from '@oxidal/design-system/components/text';
+import { MetronomeButton } from '@oxidal/design-system/patterns/metronome';
 import { CaptureArtworkSetting } from '@oxidal/design-system/widgets/capture-cover';
 
 import { setCommands } from '../../commandStore';
-import { PerformanceTempo } from '../../components/media/PerformanceTempo';
+import { MetronomeTool } from '../../components/media/MetronomeTool';
 import { useSessionMedia } from '../../components/media/sessionMedia';
+import {
+  shown as shownSettings,
+  useBeatClock,
+  useMetronome,
+} from '../../components/media/useMetronome';
 import { useResource } from '../../resourceContext';
 import { PlayerTime } from '../dock/AppDock';
 import { requestTool, type ToolId } from '../dock/toolNavigation';
@@ -60,7 +66,7 @@ const groups = [
       ['player', 'Player', MusicNote, 'Backing tracks and loops'],
       ['sheet', 'Chord sheet', FileText, 'Current song'],
       ['stems', 'Stems', Faders, 'Live mix'],
-      ['tempo', 'Tempo', Metronome, 'Tap and sync'],
+      ['tempo', 'Metronome', Metronome, 'Click and tempo'],
       ['tuner', 'Tuner', Waveform, 'Pitch'],
       ['venue', 'Venue EQ', SlidersHorizontal, 'Whole mix'],
     ],
@@ -175,6 +181,12 @@ export function FocusTools({ rig }: { rig: ToolRig }) {
   const playing = shown === 'playing' || shown === 'stalled';
   const track = player?.track;
   const tempo = useResource()?.tempo;
+  const metronome = useMetronome();
+  const clock = useBeatClock(
+    metronome.status,
+    metronome.statusAt,
+    metronome.statusAge,
+  );
   const change = (next: boolean) => {
     setOpen(next);
     if (!next) {
@@ -233,7 +245,7 @@ export function FocusTools({ rig }: { rig: ToolRig }) {
     requestAnimationFrame(() => list.current?.focus());
   };
   let content: ReactNode;
-  if (panel === 'tempo') content = <PerformanceTempo />;
+  if (panel === 'tempo') content = <MetronomeTool />;
   else if (panel)
     content = (
       <Suspense fallback={<span role="status">Opening {title}…</span>}>
@@ -325,18 +337,30 @@ export function FocusTools({ rig }: { rig: ToolRig }) {
           <MusicNote />
           {track ? <PlayerTime /> : 'Player'}
         </Button>
-        <Button
-          variant="ghost"
-          aria-label="Tempo"
-          title="Tap and sync"
-          onClick={() => {
+        <MetronomeButton
+          running={metronome.state?.on ?? false}
+          bpm={
+            (metronome.state?.settings.bpm_tenths ??
+              (tempo ? tempo.bpm * 10 : 1200)) / 10
+          }
+          beat={clock.beat}
+          accents={
+            metronome.settings
+              ? shownSettings(metronome.settings).accents
+              : ['strong', 'normal', 'normal', 'normal']
+          }
+          onToggle={() =>
+            void metronome.send(
+              metronome.state?.on
+                ? { kind: 'stop' }
+                : { kind: 'start', count_in: false },
+            )
+          }
+          onOpen={() => {
             setPanel('tempo');
             setOpen(true);
           }}
-        >
-          <Metronome />
-          {tempo && Math.round(tempo.bpm) + ' BPM'}
-        </Button>
+        />
         <Button
           variant="ghost"
           size="icon"

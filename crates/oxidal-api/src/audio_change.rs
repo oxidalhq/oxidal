@@ -363,7 +363,12 @@ impl Change {
         }
         if matches!(
             utility,
-            Some(HostUtility::OutputMute { .. } | HostUtility::Backing { .. })
+            Some(
+                HostUtility::OutputMute { .. }
+                    | HostUtility::Backing { .. }
+                    | HostUtility::Metronome { .. }
+                    | HostUtility::CountInPlay { .. }
+            )
         ) {
             return Ok(false);
         }

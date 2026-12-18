@@ -5,6 +5,7 @@ pub mod capture;
 pub mod eq;
 pub mod lifecycle;
 pub mod meter;
+pub mod metronome;
 pub mod midi;
 #[allow(unsafe_code)]
 pub mod realtime;

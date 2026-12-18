@@ -15,7 +15,11 @@ export type NavigationKey =
   | 'protect'
   | 'sheet_scroll'
   | 'sheet_speed'
-  | 'output_level';
+  | 'output_level'
+  | 'metronome'
+  | 'count_in'
+  | 'tempo_up'
+  | 'tempo_down';
 type Trigger = NonNullable<Navigation['previous']>;
 
 const rows: [NavigationKey, string][] = [
@@ -25,6 +29,10 @@ const rows: [NavigationKey, string][] = [
   ['tuner', 'Tuner'],
   ['guitar', 'Next guitar'],
   ['tap', 'Tap tempo'],
+  ['metronome', 'Metronome on/off'],
+  ['count_in', 'Count in and play'],
+  ['tempo_up', 'Tempo up 1 BPM'],
+  ['tempo_down', 'Tempo down 1 BPM'],
   ['boost', 'Temporary boost'],
   ['protect', 'Protect'],
   ['output_level', 'Output level'],

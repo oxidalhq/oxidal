@@ -35,7 +35,7 @@ import {
   muteMidi,
   navigateMidi,
 } from './api';
-import { PerformanceTempo } from './components/media/PerformanceTempo';
+import { MetronomeTool, PerformBeat } from './components/media/MetronomeTool';
 import { PerformPlayerRow } from './components/media/PerformPlayerRow';
 import { CueEntryBacking } from './components/media/SongLinkControls';
 import { LinkedSheet } from './features/library/LinkedSheet';
@@ -817,6 +817,7 @@ export function PerformView({
               </div>
             )}
           </div>
+          <PerformBeat />
           {/* One bottom row, as C2 Perform: tempo, Tuner, the guitar, the
               cued track and the player, then the output level. */}
           <section
@@ -838,9 +839,9 @@ export function PerformView({
               </PopoverTrigger>
               <PopoverContent
                 align="start"
-                className="w-[min(30rem,calc(100vw-2rem))]"
+                className="max-h-[min(40rem,80vh)] w-[min(30rem,calc(100vw-2rem))] overflow-y-auto"
               >
-                <PerformanceTempo />
+                <MetronomeTool />
               </PopoverContent>
             </Popover>
             {!focus && <TunerButton />}

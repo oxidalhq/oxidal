@@ -17,6 +17,7 @@ import { focusCardWidth, focusFrame } from '../features/rig/focusFrame';
 import { edgeKey, routeGraph } from '../features/rig/routeGraph';
 import type { FocusMap } from '../features/rig/useFocusView';
 import { routeSpot } from '../rigChain';
+import { useCanvasBeat } from './media/useMetronome';
 import type { RouteTreeProps } from './RouteTree';
 
 /**
@@ -43,6 +44,7 @@ export function RouteMap(
     onNotes?: (notes: CanvasNoteData[]) => void;
   },
 ) {
+  const beat = useCanvasBeat(!!props.flowing);
   const vertical = useVerticalRig();
   const f = props.focus;
   const [drag, setDrag] = useState<Offsets>();
@@ -140,6 +142,7 @@ export function RouteMap(
       >
         <ChainCanvas
           flowing={props.flowing}
+          beat={beat}
           graph={focus?.graph ?? graph}
           freePan={!!f}
           notes={f ? props.notes : undefined}

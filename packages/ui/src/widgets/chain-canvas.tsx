@@ -9,6 +9,7 @@ import {
   Plus,
 } from '@phosphor-icons/react';
 import {
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   useCallback,
@@ -226,6 +227,7 @@ export function ChainCanvas({
   insetSide = 0,
   control,
   flowing = false,
+  beat = null,
   freePan = false,
   frame,
   nodeContent,
@@ -294,6 +296,10 @@ export function ChainCanvas({
   control?: ChainCanvasControl;
   /** Audio is running: the dashes move along the lines the sound takes. */
   flowing?: boolean;
+  /** The metronome's beat: wires flow one dash per beat and IN and OUT
+   * send out a soft ring, oxide on beat 1. Nothing moves with reduced motion
+   * or on e-paper. */
+  beat?: { count: number; strong: boolean; periodMs: number } | null;
   /** Allow the drawing to leave the viewport when Fit and Centre remain available. */
   freePan?: boolean;
   /** Account for floating controls when framing, without shrinking the pan area. */
@@ -1085,6 +1091,12 @@ export function ChainCanvas({
       role="application"
       aria-label="Signal chain. Drag to pan, pinch or press plus and minus to zoom, arrow keys to move between blocks."
       data-slot="chain-canvas"
+      data-beat={beat ? true : undefined}
+      style={
+        beat
+          ? ({ '--chain-beat': `${beat.periodMs}ms` } as CSSProperties)
+          : undefined
+      }
       data-positioning={onPosition && moving ? true : undefined}
       data-reordering={onPosition && moving?.over ? true : undefined}
       // Its own bottom layer: blocks, wires and notes keep their order among
@@ -1559,6 +1571,18 @@ export function ChainCanvas({
                 width: round ? undefined : lay.cardWidth,
               }}
             >
+              {beat &&
+                cap &&
+                (n.id.toLowerCase() === 'in' ||
+                  n.id.toLowerCase() === 'out') && (
+                  <span
+                    key={beat.count}
+                    aria-hidden="true"
+                    data-beat-ring
+                    data-strong={beat.strong || undefined}
+                    className="pointer-events-none absolute inset-0 rounded-full"
+                  />
+                )}
               <button
                 data-endpoint={endpoint(n) ? n.id : undefined}
                 data-junction={freePan ? n.junction : undefined}

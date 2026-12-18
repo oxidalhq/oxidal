@@ -299,6 +299,18 @@ pub struct Navigation {
     /// Continuous CC for chord-sheet scrolling speed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sheet_speed: Option<u8>,
+    /// Start or stop the device metronome.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metronome: Option<Trigger>,
+    /// Count in, then play the cued backing track on the downbeat.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count_in: Option<Trigger>,
+    /// Raise the performance tempo by 1 BPM.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tempo_up: Option<Trigger>,
+    /// Lower the performance tempo by 1 BPM.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tempo_down: Option<Trigger>,
     /// Continuous CC for the unit master output level.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output_level: Option<u8>,
@@ -381,6 +393,10 @@ pub enum DeviceAction {
     },
     BackingRepeat,
     BackingClick,
+    MetronomeToggle,
+    CountInPlay,
+    TempoUp,
+    TempoDown,
     /// The level CC moved to this value.
     BackingLevel {
         value: u8,
@@ -399,6 +415,10 @@ impl Navigation {
             && self.protect.is_none()
             && self.sheet_scroll.is_none()
             && self.sheet_speed.is_none()
+            && self.metronome.is_none()
+            && self.count_in.is_none()
+            && self.tempo_up.is_none()
+            && self.tempo_down.is_none()
             && self.output_level.is_none()
             && self.backing.is_empty()
     }
@@ -423,6 +443,14 @@ impl Navigation {
             Some(DeviceAction::SheetScroll)
         } else if self.protect.is_some_and(|t| t.matches(message)) {
             Some(DeviceAction::ProtectToggle)
+        } else if self.metronome.is_some_and(|t| t.matches(message)) {
+            Some(DeviceAction::MetronomeToggle)
+        } else if self.count_in.is_some_and(|t| t.matches(message)) {
+            Some(DeviceAction::CountInPlay)
+        } else if self.tempo_up.is_some_and(|t| t.matches(message)) {
+            Some(DeviceAction::TempoUp)
+        } else if self.tempo_down.is_some_and(|t| t.matches(message)) {
+            Some(DeviceAction::TempoDown)
         } else {
             match message {
                 Message::Control {
@@ -478,6 +506,10 @@ impl Navigation {
             self.boost,
             self.protect,
             self.sheet_scroll,
+            self.metronome,
+            self.count_in,
+            self.tempo_up,
+            self.tempo_down,
         ]
         .into_iter()
         .chain(self.backing.triggers())
@@ -1764,6 +1796,10 @@ mod tests {
                 controller: Some(23),
             }),
             backing: BackingTriggers::default(),
+            metronome: None,
+            count_in: None,
+            tempo_up: None,
+            tempo_down: None,
             guitar: None,
             tap: None,
             boost: None,
@@ -1785,6 +1821,10 @@ mod tests {
                 mute: None,
                 tuner: None,
                 backing: BackingTriggers::default(),
+                metronome: None,
+                count_in: None,
+                tempo_up: None,
+                tempo_down: None,
                 guitar: None,
                 tap: None,
                 boost: None,
@@ -1800,6 +1840,10 @@ mod tests {
                 mute: Some(program(2)),
                 tuner: None,
                 backing: BackingTriggers::default(),
+                metronome: None,
+                count_in: None,
+                tempo_up: None,
+                tempo_down: None,
                 guitar: None,
                 tap: None,
                 boost: None,
@@ -1817,6 +1861,10 @@ mod tests {
                 mute: None,
                 tuner: None,
                 backing: BackingTriggers::default(),
+                metronome: None,
+                count_in: None,
+                tempo_up: None,
+                tempo_down: None,
                 guitar: None,
                 tap: None,
                 boost: None,
@@ -1834,6 +1882,10 @@ mod tests {
                 mute: None,
                 tuner: None,
                 backing: BackingTriggers::default(),
+                metronome: None,
+                count_in: None,
+                tempo_up: None,
+                tempo_down: None,
                 guitar: None,
                 tap: None,
                 boost: None,
@@ -1988,6 +2040,10 @@ mod tests {
                 mute: None,
                 tuner: None,
                 backing: BackingTriggers::default(),
+                metronome: None,
+                count_in: None,
+                tempo_up: None,
+                tempo_down: None,
                 guitar: None,
                 tap: None,
                 boost: None,
@@ -2416,6 +2472,10 @@ mod tests {
             (84, DeviceAction::BackingRepeat),
             (85, DeviceAction::BackingClick),
             (86, DeviceAction::SheetScroll),
+            (88, DeviceAction::MetronomeToggle),
+            (89, DeviceAction::CountInPlay),
+            (90, DeviceAction::TempoUp),
+            (91, DeviceAction::TempoDown),
         ] {
             let message = |value| Message::Control {
                 channel: 1,

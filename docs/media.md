@@ -406,6 +406,39 @@ The device holds one tempo source for every connected screen.
 - MIDI presses are time-stamped on the device as they arrive, so several
   presses in one update keep their timing.
 
+## Metronome
+
+The device plays the metronome, so every screen hears and sees the same beat.
+It runs with or without a backing track.
+
+| Setting            | Range                                                      |
+| ------------------ | ---------------------------------------------------------- |
+| **Tempo**          | 40 to 240 BPM. It is the performance tempo, set as Tap     |
+| **Time signature** | 1 to 16 beats over 4 or 8                                  |
+| **Accents**        | Strong, Normal, Soft or Silent for each beat               |
+| **Subdivision**    | Eighths, triplets or sixteenths; swing from 50 to 75 %     |
+| **Sound**          | Beep, Wood, Hi-hat or Rim, generated on the device         |
+| **Click goes to**  | Both sides, Left only or Right only                        |
+| **Visual only**    | The beat shows on screens with no sound                    |
+| **Count-in**       | 1 or 2 bars before a backing track, which starts on beat 1 |
+| **Gap click**      | Play some bars, leave some silent                          |
+| **Speed trainer**  | Start below the tempo and add BPM every few bars up to it  |
+
+- Echo, Motion and Moment in sync follow the same tempo. Changing the
+  metronome's tempo sets the Tap tempo.
+- When the performance tempo has none, the metronome plays its own last tempo.
+- The click is added after the mono fold and before the master level and Mute.
+  Left or Right only keeps it on one side even when your guitar is mono.
+- While a backing track plays its own click, the metronome is silent except
+  during a count-in.
+- Settings are remembered. The metronome is off after a restart and never
+  starts by itself. It keeps running when a preset change restarts the audio.
+- Beat positions are whole frames from a fixed start, so the click does not
+  drift.
+
+Source: [metronome](../crates/oxidal-audio/src/metronome.rs) and
+[metronome service](../crates/oxidal-api/src/metronome.rs).
+
 ## Media store
 
 Source: [media store](../crates/oxidal-api/src/media.rs) and

@@ -247,11 +247,15 @@ Open **Settings → MIDI** to review or learn assignments.
 | 80 to 85   | Backing-track playback                                  |
 | 86         | Chord-sheet scrolling, or next page on e-paper          |
 | 87         | Chord-sheet scrolling speed                             |
+| 88         | Metronome on and off                                    |
+| 89         | Count in, then play the cued backing track              |
+| 90, 91     | Tempo up and down by 1 BPM                              |
 
 - **Reset to default MIDI controls** shows the current and proposed assignments
   and any conflicts before it applies.
 - A device-wide assignment takes priority over the same CC inside a rig.
-- Software updates keep your existing assignments.
+- Software updates keep your existing assignments. CC 88 to 91 are assigned
+  only in a new MIDI map; learn them in an existing one.
 - For an expression pedal, assign CC 11 to a continuous control, set the heel
   and toe positions and choose a response curve.
 

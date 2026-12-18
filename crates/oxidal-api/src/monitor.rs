@@ -54,6 +54,8 @@ pub struct Monitoring {
     pub set_entry: Option<oxidal_presets::ResolvedOccurrence>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tempo: Option<crate::tempo::TempoState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metronome: Option<crate::metronome::MetronomeState>,
     pub stream: Option<StreamConfig>,
     pub audio: Option<Snapshot>,
     pub audio_age_ms: Option<u64>,
@@ -309,6 +311,7 @@ pub(super) fn start(shared: Weak<Shared>, updates: watch::Sender<Monitoring>) {
             updates.send_replace(Monitoring {
                 set_entry,
                 tempo: Some(shared.tempo.snapshot()),
+                metronome: Some(shared.metronome.snapshot()),
                 sequence,
                 host: host.clone(),
                 audio_phase: phase(native.phase),

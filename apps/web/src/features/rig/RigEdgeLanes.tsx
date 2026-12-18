@@ -7,6 +7,7 @@ import {
 
 import { midiDevices, type RigAudioState } from '../../api';
 import { BoostControl } from '../../BoostControl';
+import { useBeatFigure } from '../../components/media/useMetronome';
 import { GuitarLane } from '../../GuitarSettings';
 import { OutLevelButton } from '../../MasterLevel';
 import { boostKey } from '../../presetChoices';
@@ -121,6 +122,7 @@ export function DeviceEdgeLanes({
   // The folded dock icons sit in the lanes' bottom rows, beside the guitar
   // and the output level, never over a meter (as in Storybook's Rig).
   const strips = useDockParts()?.strips;
+  const beat = useBeatFigure();
   if (!resource) return null;
   const { readings, levels, running } = resource;
   const input = loudest(levels?.input);
@@ -182,6 +184,7 @@ export function DeviceEdgeLanes({
           ? 'The device is running hot. Check airflow and cooling.'
           : 'Device temperature',
     });
+  if (beat) right.push(beat);
   if (readings.xruns != null)
     right.push({
       label: 'Xruns',
