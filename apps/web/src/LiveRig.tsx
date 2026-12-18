@@ -60,6 +60,7 @@ import {
   publishRig,
   removalPreview,
   removePreset,
+  rigAudioState,
   rigLibrary,
   startOxidalWorkingRig,
   toneImage,
@@ -529,9 +530,27 @@ export function LiveRig({
     // working rig from its final confirmed values.
     const timer = setTimeout(() => {
       if (sending.current) return;
-      void openOxidalWorkingPreset(state);
+      // A native-only installation cannot take over a mixed rig. Snapshotting
+      // would advance the native revision even though the handoff cannot run.
+      void rigAudioState().then(
+        (rig) => {
+          if (cancelled) return;
+          if (rig.phase === 'unavailable') {
+            attemptedWorkingPreset.current = key;
+            return;
+          }
+          void openOxidalWorkingPreset(state);
+        },
+        () => {
+          // A later playback refresh can check again without changing audio.
+        },
+      );
     }, 350);
-    return () => clearTimeout(timer);
+    let cancelled = false;
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [
     adding,
     adjusting,
