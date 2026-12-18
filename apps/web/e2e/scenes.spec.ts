@@ -2840,7 +2840,7 @@ test('mixed rig authoring: Focus keeps the next insertion clear of the first edi
       await expect.poll(exposed).toBe(true);
       await right.getByRole('tab', { name: 'Venue EQ' }).click();
       expect(await exposed()).toBe(false);
-      expect(await panel.boundingBox()).toEqual(bounds);
+      await expect.poll(() => panel.boundingBox()).toEqual(bounds);
       expect(
         await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
       ).toBeLessThanOrEqual(1);
