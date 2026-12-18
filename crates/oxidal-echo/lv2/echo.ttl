@@ -5,7 +5,7 @@
 
 # @see docs/native-echo.md
 <urn:oxidal:plugin:echo#mono> a lv2:Plugin, lv2:DelayPlugin ;
-    doap:name "Oxidal Echo (Mono)" ; doap:license <https://www.apache.org/licenses/LICENSE-2.0> ;
+    doap:name "Oxidal Echo (Mono)" ; doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
     rdfs:comment "Echo is eight kinds of delay behind one Mode control: Digital (clean), Tape (one sliding head with wow, flutter and wear), Heads (four heads on one loop), Bucket (bucket-brigade: darker as it gets longer, companded, a little noisy), Reverse (repeats play backwards), Duck (repeats drop while you play), Filter (a resonant sweep on the repeats) and Ping (as Digital in mono). Time sets the delay in milliseconds, or with Sync on, BPM and Division set it as a note value. Feedback is the number of repeats and goes a little past endless; Tone runs from dark through open to thin; Mod is wow and flutter, the Duck amount, the Filter depth or a gentle chorus; Age is tape wear and bucket noise; Heads and Spacing choose and place the heads in Heads mode; Mix runs from dry to repeats only and lets the tail ring out when turned down; Hold loops what is in the memory. Up to 4 s. No latency." ;
     lv2:minorVersion 0 ; lv2:microVersion 1 ; lv2:optionalFeature lv2:hardRTCapable ;
     lv2:port
@@ -30,7 +30,7 @@
       [ a lv2:OutputPort, lv2:AudioPort ; lv2:index 15 ; lv2:symbol "out_l" ; lv2:name "Output" ] .
 
 <urn:oxidal:plugin:echo#stereo> a lv2:Plugin, lv2:DelayPlugin ;
-    doap:name "Oxidal Echo (Stereo)" ; doap:license <https://www.apache.org/licenses/LICENSE-2.0> ;
+    doap:name "Oxidal Echo (Stereo)" ; doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
     rdfs:comment "Stereo Echo: each side has its own delay memory. Width spreads the repeats, from mono at 0 to wide at 100: the right repeat trails the left by a few milliseconds, modulation runs out of step, heads sit across the image, and in Ping the repeats alternate left and right. All other controls work as in the mono plugin. No latency." ;
     lv2:minorVersion 0 ; lv2:microVersion 1 ; lv2:optionalFeature lv2:hardRTCapable ;
     lv2:port

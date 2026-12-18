@@ -12,7 +12,7 @@ moment:wet a pg:Group ; lv2:symbol "wet" ; lv2:name "Wet" .
 
 # @see docs/native-moment.md
 <urn:oxidal:plugin:moment#mono> a lv2:Plugin, lv2:DelayPlugin ;
-    doap:name "Oxidal Moment (Mono)" ; doap:license <https://www.apache.org/licenses/LICENSE-2.0> ;
+    doap:name "Oxidal Moment (Mono)" ; doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
     rdfs:comment "Moment catches what you just played and turns it into a moving texture. The loop half records all the time: Catch keeps the most recent audio as a loop. Tape plays it at another speed or backwards, Stretch spreads it into slow overlapping slices, and Touch sticks on a slice while you play. Overdub adds to the loop and Fade sets how much of it stays on each pass. The wet half is Smear (separate echoes to a wash), Delay or Slip (a sliding pitch shift), with Chance letting sound in only some of the time and Freeze holding it. Route sends the input, the loop or both through the wet half, and the wet half is recorded while Catch is off. Clock sets the working sample rate of everything: lower is longer, deeper and darker; Grit makes it stepped and aliased. No latency." ;
     lv2:minorVersion 0 ; lv2:microVersion 2 ; lv2:optionalFeature lv2:hardRTCapable ;
     lv2:port
@@ -49,7 +49,7 @@ moment:wet a pg:Group ; lv2:symbol "wet" ; lv2:name "Wet" .
       [ a lv2:OutputPort, lv2:AudioPort ; lv2:index 25 ; lv2:symbol "out_l" ; lv2:name "Output" ] .
 
 <urn:oxidal:plugin:moment#stereo> a lv2:Plugin, lv2:DelayPlugin ;
-    doap:name "Oxidal Moment (Stereo)" ; doap:license <https://www.apache.org/licenses/LICENSE-2.0> ;
+    doap:name "Oxidal Moment (Stereo)" ; doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
     rdfs:comment "Stereo Moment: each side has its own memory. Width 0 keeps the incoming stereo picture; higher values add each mode's own movement: Tape plays one side backwards, Stretch and Slip pan slowly, Touch pans while a slice is held, Smear scatters its taps and Delay crosses from side to side. All other controls work as in the mono plugin. No latency." ;
     lv2:minorVersion 0 ; lv2:microVersion 2 ; lv2:optionalFeature lv2:hardRTCapable ;
     lv2:port

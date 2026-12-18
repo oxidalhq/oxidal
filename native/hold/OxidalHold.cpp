@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Oxidal contributors
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: AGPL-3.0-only
 #include "OxidalHold.hpp"
 #include <algorithm>
 #include <array>

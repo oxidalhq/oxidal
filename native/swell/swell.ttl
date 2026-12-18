@@ -5,7 +5,7 @@
 
 # @see docs/native-swell.md
 <urn:oxidal:plugin:swell#mono> a lv2:Plugin, lv2:EnvelopePlugin ;
-    doap:name "Oxidal Swell (Mono)" ; doap:license <https://opensource.org/licenses/MIT> ;
+    doap:name "Oxidal Swell (Mono)" ; doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
     rdfs:comment "Swell fades each new note in instead of letting it start on the pick, like a volume pedal worked by your playing. Threshold sets how loud a note must be to count; Sensitivity sets how big a jump in level retriggers a swell while a note still rings (0 waits for silence); Swell time is the fade-in; Release is the fade-out when the note dies away; Curve shapes the fade from linear to slow-starting; Mix blends back the unswelled signal. No latency." ;
     lv2:minorVersion 0 ; lv2:microVersion 1 ; lv2:optionalFeature lv2:hardRTCapable ;
     lv2:port
@@ -19,7 +19,7 @@
       [ a lv2:OutputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "out_l" ; lv2:name "Output" ] .
 
 <urn:oxidal:plugin:swell#stereo> a lv2:Plugin, lv2:EnvelopePlugin ;
-    doap:name "Oxidal Swell (Stereo)" ; doap:license <https://opensource.org/licenses/MIT> ;
+    doap:name "Oxidal Swell (Stereo)" ; doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
     rdfs:comment "Stereo Swell: one detector listens to both sides and both fade in together, so the stereo image is kept. Threshold, Sensitivity, Swell time, Release, Curve and Mix work as in the mono plugin. No latency." ;
     lv2:minorVersion 0 ; lv2:microVersion 1 ; lv2:optionalFeature lv2:hardRTCapable ;
     lv2:port

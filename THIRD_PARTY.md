@@ -1,22 +1,22 @@
 # Third-party licensing
 
-The repository-level Apache License 2.0 covers Oxidal's original code and
-documentation. It does not replace the licences of dependencies or grant rights to
-presets, captures, models, impulse responses, artwork or trademarks.
+The repository-level GNU Affero General Public License, version 3
+(AGPL-3.0-only) covers Oxidal's original code and documentation. It does not
+replace the licences of dependencies or grant rights to presets, captures,
+models, impulse responses, artwork or trademarks.
 
 The [LV2 plugin catalogue](docs/lv2-plugins.md) lists Oxidal's effects, the
 optional Linux effect collections, their project sites and Debian package names.
 
 ## JUCE
 
-Optional native components build against JUCE 9.0.7. JUCE is not covered by
-Oxidal's Apache licence and is not vendored in this repository. JUCE offers AGPLv3
-and commercial licensing paths.
+Optional native components build against JUCE 9.0.7. JUCE is not vendored in
+this repository. It is offered under AGPLv3 or JUCE's own end-user licence.
 
-Oxidal intends to use an appropriate commercial JUCE licence for distributing
-non-AGPL JUCE-linked binaries. Until that licence is in place, the project does not
-publish those binaries. Anyone building or distributing a JUCE-linked component
-must independently select and comply with an applicable JUCE licensing path.
+Oxidal uses JUCE under AGPLv3, which matches the repository's licence. A binary
+linked with JUCE is distributed under AGPLv3. Anyone building or distributing a
+JUCE-linked component must independently comply with the JUCE terms that apply
+to them.
 
 The JUCE-linked boundary currently includes the native TONE3000 adapter and native
 pitch component. See [`native/tone3000`](native/tone3000) and
@@ -51,19 +51,19 @@ locked versions and source location are in
 [`licenses/symphonia`](licenses/symphonia). Resampling (`rubato`) and loudness
 measurement (`ebur128`) are MIT-licensed.
 
-## Oxidal effects under MIT
+## Native Oxidal effects
 
-Oxidal Hold and Oxidal Swell are original project components licensed under
-MIT rather than the repository's Apache-2.0 licence. Their complete licence,
-notice and algorithm references are kept with their source and copied into the
-LV2 bundles:
+Oxidal Hold and Oxidal Swell are original project components under the
+repository's AGPL-3.0-only licence. Their licence text, notice and algorithm
+references are kept with their source and copied into the LV2 bundles:
 
 - [`native/hold`](native/hold)
 - [`native/swell`](native/swell)
 
-The Oxidal Pitch adapter is also MIT-licensed. It builds the separately
+The Oxidal Pitch adapter source is MIT-licensed. It builds the separately
 licensed TONE3000 pitch engine and JUCE dependency described in
-[`native/pitch/NOTICE`](native/pitch/NOTICE).
+[`native/pitch/NOTICE`](native/pitch/NOTICE), so the built plugin is
+distributed under AGPLv3.
 
 ## Other native and model code
 

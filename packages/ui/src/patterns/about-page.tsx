@@ -66,10 +66,10 @@ export function AboutPage({
         </Title>
         <Credits credits={madeWith} className="justify-start" />
         <Caption>
-          Open source under the Apache License 2.0; some optional native
-          components use separately licensed dependencies. The Oxidal name and
-          logo are not covered by the licence. Third-party licences are listed
-          in THIRD_PARTY.md.
+          Open source under the GNU AGPL 3.0; some optional native components
+          use separately licensed dependencies. The Oxidal name and logo are not
+          covered by the licence. Third-party licences are listed in
+          THIRD_PARTY.md.
         </Caption>
       </div>
       {children}

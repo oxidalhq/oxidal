@@ -5,7 +5,7 @@
 
 # Control ports match CONTROLS in src/lib.rs; a test compares the two. @see docs/native-bloom.md
 <urn:oxidal:plugin:bloom#mono> a lv2:Plugin, lv2:ReverbPlugin ;
-    doap:name "Oxidal Bloom (Mono)" ; doap:license <https://www.apache.org/licenses/LICENSE-2.0> ;
+    doap:name "Oxidal Bloom (Mono)" ; doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
     rdfs:comment "Bloom is a reverb with eight voices behind the Mode control: Room, Hall, Plate, Spring, Cloud (a huge slow wash), Bloom (a tail that swells after the note), Shimmer (an octave or fifth rising in the tail) and Nonlinear (gated, reverse and swell shapes). Decay is the length of the tail in seconds; Pre-delay holds the reverb back behind the note; Size sets how big the space is; Tone darkens the tail; Low cut keeps bass out of it; Mod and Mod speed add slow movement. Shimmer and Shimmer interval work in Shimmer, Shape in Nonlinear, Build in Bloom. Mix blends the reverb in and leaves the tail ringing when turned down; Freeze holds the tail for as long as it is on. No latency." ;
     lv2:minorVersion 0 ; lv2:microVersion 1 ; lv2:optionalFeature lv2:hardRTCapable ;
     lv2:port
@@ -30,7 +30,7 @@
       [ a lv2:OutputPort, lv2:AudioPort ; lv2:index 15 ; lv2:symbol "out_l" ; lv2:name "Output" ] .
 
 <urn:oxidal:plugin:bloom#stereo> a lv2:Plugin, lv2:ReverbPlugin ;
-    doap:name "Oxidal Bloom (Stereo)" ; doap:license <https://www.apache.org/licenses/LICENSE-2.0> ;
+    doap:name "Oxidal Bloom (Stereo)" ; doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
     rdfs:comment "Stereo Bloom: the reverb spreads a mono or stereo input into a wide stereo field. Mode, Decay, Pre-delay, Size, Tone, Low cut, Mod, Mod speed, Shimmer, Shimmer interval, Shape, Build, Mix and Freeze work as in the mono plugin. No latency." ;
     lv2:minorVersion 0 ; lv2:microVersion 1 ; lv2:optionalFeature lv2:hardRTCapable ;
     lv2:port

@@ -72,7 +72,7 @@ export const SOURCES = {
     kind: 'oxidal',
     title: 'Moment',
     crate: 'oxidal-moment',
-    licence: 'Apache-2.0',
+    licence: 'AGPL-3.0',
     repo: 'https://github.com/oxidalhq/oxidal/tree/main/crates/oxidal-moment',
     references: [
       'Curtis Roads, “Microsound”',
@@ -83,7 +83,7 @@ export const SOURCES = {
     kind: 'oxidal',
     title: 'Echo',
     crate: 'oxidal-echo',
-    licence: 'Apache-2.0',
+    licence: 'AGPL-3.0',
     repo: repo('oxidal-echo'),
     references: [
       'Chowdhury, "Real-Time Physical Modelling for Analog Tape Machines"',
@@ -95,7 +95,7 @@ export const SOURCES = {
     kind: 'oxidal',
     title: 'Bloom',
     crate: 'oxidal-bloom',
-    licence: 'Apache-2.0',
+    licence: 'AGPL-3.0',
     repo: repo('oxidal-bloom'),
     references: [
       'Jot and Chaigne, "Digital Delay Networks for Designing Artificial Reverberators"',
@@ -107,7 +107,7 @@ export const SOURCES = {
     kind: 'oxidal',
     title: 'Motion',
     crate: 'oxidal-motion',
-    licence: 'Apache-2.0',
+    licence: 'AGPL-3.0',
     repo: repo('oxidal-motion'),
     references: [
       'Dattorro, "Effect Design, Part 2: Delay-Line Modulation and Chorus"',

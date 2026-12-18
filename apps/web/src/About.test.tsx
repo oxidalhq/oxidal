@@ -22,13 +22,9 @@ it('presents Oxidal as a multi-effects amp modeler with its features, licence, b
     screen.getByText('Multi-effects amp modeler · guitar and bass'),
   ).toBeVisible();
   expect(screen.getByText('Backing tracks and stems')).toBeVisible();
-  expect(
-    screen.getByText(/Open source under the Apache License 2.0/),
-  ).toBeVisible();
+  expect(screen.getByText(/Open source under the GNU AGPL 3.0/)).toBeVisible();
   expect(screen.getByRole('link', { name: /Source code/ })).toBeVisible();
-  expect(
-    screen.getByRole('link', { name: 'Apache License 2.0' }),
-  ).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'GNU AGPL 3.0' })).toHaveAttribute(
     'href',
     'https://github.com/oxidalhq/oxidal/blob/main/LICENSE',
   );

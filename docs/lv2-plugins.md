@@ -11,15 +11,15 @@ Each effect provides mono and stereo LV2 plugins.
 
 | Effect  | Licence                                         | Source and algorithm references                                                                           |
 | ------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Bloom   | Apache-2.0                                      | [`crates/oxidal-bloom`](../crates/oxidal-bloom), [references](../crates/oxidal-bloom/REFERENCES.md)       |
-| Echo    | Apache-2.0                                      | [`crates/oxidal-echo`](../crates/oxidal-echo), [references](../crates/oxidal-echo/REFERENCES.md)          |
-| Motion  | Apache-2.0                                      | [`crates/oxidal-motion`](../crates/oxidal-motion), [references](../crates/oxidal-motion/REFERENCES.md)    |
-| Moment  | Apache-2.0                                      | [`crates/oxidal-moment`](../crates/oxidal-moment), [references](../crates/oxidal-moment/REFERENCES.md)    |
-| Sustain | Apache-2.0                                      | [`crates/oxidal-sustain`](../crates/oxidal-sustain), [references](../crates/oxidal-sustain/REFERENCES.md) |
-| Fuzz    | Apache-2.0                                      | [`crates/oxidal-fuzz`](../crates/oxidal-fuzz), [references](../crates/oxidal-fuzz/REFERENCES.md)          |
-| Wah     | Apache-2.0                                      | [`crates/oxidal-wah`](../crates/oxidal-wah), [references](../crates/oxidal-wah/REFERENCES.md)             |
-| Hold    | MIT                                             | [`native/hold`](../native/hold), [references](../native/hold/REFERENCES.md)                               |
-| Swell   | MIT                                             | [`native/swell`](../native/swell), [references](../native/swell/REFERENCES.md)                            |
+| Bloom   | AGPL-3.0-only                                   | [`crates/oxidal-bloom`](../crates/oxidal-bloom), [references](../crates/oxidal-bloom/REFERENCES.md)       |
+| Echo    | AGPL-3.0-only                                   | [`crates/oxidal-echo`](../crates/oxidal-echo), [references](../crates/oxidal-echo/REFERENCES.md)          |
+| Motion  | AGPL-3.0-only                                   | [`crates/oxidal-motion`](../crates/oxidal-motion), [references](../crates/oxidal-motion/REFERENCES.md)    |
+| Moment  | AGPL-3.0-only                                   | [`crates/oxidal-moment`](../crates/oxidal-moment), [references](../crates/oxidal-moment/REFERENCES.md)    |
+| Sustain | AGPL-3.0-only                                   | [`crates/oxidal-sustain`](../crates/oxidal-sustain), [references](../crates/oxidal-sustain/REFERENCES.md) |
+| Fuzz    | AGPL-3.0-only                                   | [`crates/oxidal-fuzz`](../crates/oxidal-fuzz), [references](../crates/oxidal-fuzz/REFERENCES.md)          |
+| Wah     | AGPL-3.0-only                                   | [`crates/oxidal-wah`](../crates/oxidal-wah), [references](../crates/oxidal-wah/REFERENCES.md)             |
+| Hold    | AGPL-3.0-only                                   | [`native/hold`](../native/hold), [references](../native/hold/REFERENCES.md)                               |
+| Swell   | AGPL-3.0-only                                   | [`native/swell`](../native/swell), [references](../native/swell/REFERENCES.md)                            |
 | Pitch   | MIT adapter; TONE3000 and JUCE terms also apply | [`native/pitch`](../native/pitch), [notice](../native/pitch/NOTICE)                                       |
 
 Except for Pitch, these effects are original Oxidal code. Their reference files

@@ -23,7 +23,7 @@ export function lv2Source(
       kind: 'oxidal',
       title: plugin.name,
       crate,
-      licence: 'Apache-2.0',
+      licence: 'AGPL-3.0',
       repo: `https://github.com/oxidalhq/oxidal/tree/main/crates/${crate}`,
       references: ['REFERENCES.md in the crate'],
       referencesUrl: `https://github.com/oxidalhq/oxidal/blob/main/crates/${crate}/REFERENCES.md`,

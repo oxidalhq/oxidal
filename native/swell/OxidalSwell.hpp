@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Oxidal contributors
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <lv2/core/lv2.h>
 #include <cstdint>

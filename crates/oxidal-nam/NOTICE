@@ -4,8 +4,8 @@ NAM file layout and inference semantics were developed against NeuralAmpModelerC
 https://github.com/sdatkinson/NeuralAmpModelerCore at
 92fab9d826535f729da89778e2171ccc5e817595. The C++ oracle compiles that reference
 outside this crate; it is not a runtime dependency. Retain the following upstream
-notice with derivative distributions. Public licensing/publication of Oxidal's
-own unpublished code requires a separate owner decision.
+notice with derivative distributions. Oxidal's own code in this crate is
+AGPL-3.0-only.
 
 MIT License
 

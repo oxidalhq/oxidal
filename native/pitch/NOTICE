@@ -7,6 +7,5 @@ Copyright (c) 2026 TONE3000, MIT. See TONE3000-LICENSE in this bundle.
 Upstream source: https://github.com/tone-3000/tone3000-plugin/tree/v0.0.14
 
 JUCE 9.0.7 is a separate dependency, not covered by TONE3000's MIT licence.
-See JUCE-LICENSE.md and the module licence headers. Oxidal intends to use an
-appropriate commercial JUCE licence for non-AGPL binary distribution. No
-JUCE-linked Oxidal binary is published until that licence is in place.
+See JUCE-LICENSE.md and the module licence headers. Oxidal uses JUCE under
+AGPLv3, so this built plugin is distributed under AGPLv3.

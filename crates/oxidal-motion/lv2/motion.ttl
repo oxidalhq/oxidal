@@ -5,7 +5,7 @@
 
 # @see docs/native-motion.md
 <urn:oxidal:plugin:motion#mono> a lv2:Plugin, lv2:ModulatorPlugin ;
-    doap:name "Oxidal Motion (Mono)" ; doap:license <https://www.apache.org/licenses/LICENSE-2.0> ;
+    doap:name "Oxidal Motion (Mono)" ; doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
     rdfs:comment "Motion is nine modulation effects behind one Mode control: Chorus, Flanger, Phaser, Vibe, Rotary speaker, Tremolo, Harmonic tremolo, Vibrato and Ring modulation. Rate sets the speed, or Sync locks it to Tempo and Division; in Ring it tunes the carrier from 20 Hz to 2 kHz, and in Rotary it is the slow speed, which Fast multiplies by eight with the horn and drum gathering speed at their own pace. Depth sets how far the effect moves; Feedback sharpens Flanger, Phaser and Vibe; Tone brightens the effect or moves its centre; Shape picks one of three variants of each mode. Mix at 0 is the untouched signal; Chorus, Flanger A, Phaser and Vibe blend up to the effect alone at 100, the other modes are fully on from 50. Changing Mode crossfades. No latency." ;
     lv2:minorVersion 0 ; lv2:microVersion 1 ; lv2:optionalFeature lv2:hardRTCapable ;
     lv2:port
@@ -28,7 +28,7 @@
       [ a lv2:OutputPort, lv2:AudioPort ; lv2:index 13 ; lv2:symbol "out_l" ; lv2:name "Output" ] .
 
 <urn:oxidal:plugin:motion#stereo> a lv2:Plugin, lv2:ModulatorPlugin ;
-    doap:name "Oxidal Motion (Stereo)" ; doap:license <https://www.apache.org/licenses/LICENSE-2.0> ;
+    doap:name "Oxidal Motion (Stereo)" ; doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
     rdfs:comment "Stereo Motion: the nine modulation effects of the mono plugin with one oscillator for each side. Stereo sets how far apart the two sides move, from together (0) to opposite (180 degrees), which gives width even from a mono input; in Rotary it is the angle between two microphones around one cabinet. Every other control works as in the mono plugin. No latency." ;
     lv2:minorVersion 0 ; lv2:microVersion 1 ; lv2:optionalFeature lv2:hardRTCapable ;
     lv2:port

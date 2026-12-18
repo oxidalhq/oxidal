@@ -139,7 +139,7 @@ export function About({ audio }: { audio?: string } = {}) {
             {[
               { name: 'Source code', href: REPOSITORY, Icon: GithubLogo },
               {
-                name: 'Apache License 2.0',
+                name: 'GNU AGPL 3.0',
                 href: `${REPOSITORY}/blob/main/LICENSE`,
                 Icon: Scales,
               },

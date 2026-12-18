@@ -5,7 +5,7 @@
 
 # @see docs/native-sustain.md
 <urn:oxidal:plugin:sustain#mono> a lv2:Plugin, lv2:DynamicsPlugin ;
-    doap:name "Oxidal Sustain (Mono)" ; doap:license <https://www.apache.org/licenses/LICENSE-2.0> ;
+    doap:name "Oxidal Sustain (Mono)" ; doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
     rdfs:comment "Sustain keeps every single note sounding at a steady level until you mute it or play the next one, with nothing to press. While the string rings it follows bends and vibrato; when the string has died it holds the last pitch. Mode chooses the note itself (Normal), a harmonic of it (Harmonic) or a note that blooms into the harmonic like amplifier feedback (Mix); Harmonic picks which one; Bloom is how long Mix takes. Drive sets how soon and how firmly the sustain takes over; Sensitivity how readily a mute or a new note is recognised; Tone the brightness of the sustained sound; Level its volume. Dry off leaves only the sustained sound. A chord is held as a whole. Place it before drive and amp blocks. No latency." ;
     lv2:minorVersion 0 ; lv2:microVersion 1 ; lv2:optionalFeature lv2:hardRTCapable ;
     lv2:port
@@ -24,7 +24,7 @@
       [ a lv2:OutputPort, lv2:AudioPort ; lv2:index 10 ; lv2:symbol "out_l" ; lv2:name "Output" ] .
 
 <urn:oxidal:plugin:sustain#stereo> a lv2:Plugin, lv2:DynamicsPlugin ;
-    doap:name "Oxidal Sustain (Stereo)" ; doap:license <https://www.apache.org/licenses/LICENSE-2.0> ;
+    doap:name "Oxidal Sustain (Stereo)" ; doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
     rdfs:comment "Stereo Sustain: it listens to both sides together, keeps the dry signal in stereo and adds the same sustained note to both sides. On, Mode, Harmonic, Drive, Bloom, Sensitivity, Tone, Level and Dry work as in the mono plugin. No latency." ;
     lv2:minorVersion 0 ; lv2:microVersion 1 ; lv2:optionalFeature lv2:hardRTCapable ;
     lv2:port

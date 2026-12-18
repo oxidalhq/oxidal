@@ -21,7 +21,7 @@ exceptions = [
 ]
 
 [licenses.private]
-# Licensing of Oxidal's unpublished code is an owner decision before extraction/publication.
+# Oxidal's own crates are AGPL-3.0-only and are not published to a registry.
 ignore = true
 
 [bans]

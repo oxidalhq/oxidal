@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Oxidal contributors
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: AGPL-3.0-only
 // Attack detection, curve, swell time, glitch-free control changes and safety.
 // @see docs/native-swell.md
 #include "../OxidalSwell.hpp"

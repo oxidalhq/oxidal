@@ -58,7 +58,7 @@ it('recognises only exact shipped Oxidal variants and points to their crate', ()
     ).toMatchObject({
       kind: 'oxidal',
       crate: 'oxidal-moment',
-      licence: 'Apache-2.0',
+      licence: 'AGPL-3.0',
       repo: 'https://github.com/oxidalhq/oxidal/tree/main/crates/oxidal-moment',
     });
   }

@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache%202.0-blue" alt="Licence: Apache 2.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-AGPL--3.0-blue" alt="Licence: AGPL 3.0"></a>
   <img src="https://img.shields.io/badge/runs%20on-Linux%20arm64-333?logo=linux&logoColor=white" alt="Runs on Linux arm64">
   <img src="https://img.shields.io/badge/tested%20on-Raspberry%20Pi%205-555" alt="Tested on Raspberry Pi 5">
   <img src="https://img.shields.io/badge/plays-TONE3000%20presets-555" alt="Plays TONE3000 presets">
@@ -229,18 +229,19 @@ See [architecture](docs/architecture.md).
 
 ## Third-party content and licences
 
-Oxidal's own code and documentation use the [Apache License 2.0](LICENSE),
-except where a component says otherwise. The Oxidal name and logo are not
+Oxidal's own code and documentation use the
+[GNU Affero General Public License, version 3](LICENSE), except where a
+component says otherwise. The Oxidal name and logo are not
 granted under that licence.
 
-| What                                    | Where it comes from                                                                |
-| --------------------------------------- | ---------------------------------------------------------------------------------- |
-| Oxidal effects and factory rigs         | Included.                                                                          |
-| LittleFly drive plugin                  | Included, under its own 0BSD licence.                                              |
-| TONE3000 captures and presets           | Not included. You download them with your own TONE3000 account.                    |
-| LV2 effect packs                        | Not included. The device installs them from Debian when you ask.                   |
-| Stem-splitter model files               | Not included. You supply them.                                                     |
-| Native TONE3000 preset engine and Pitch | Optional. They build against JUCE, which has its own AGPLv3 or commercial licence. |
+| What                                    | Where it comes from                                                |
+| --------------------------------------- | ------------------------------------------------------------------ |
+| Oxidal effects and factory rigs         | Included.                                                          |
+| LittleFly drive plugin                  | Included, under its own 0BSD licence.                              |
+| TONE3000 captures and presets           | Not included. You download them with your own TONE3000 account.    |
+| LV2 effect packs                        | Not included. The device installs them from Debian when you ask.   |
+| Stem-splitter model files               | Not included. You supply them.                                     |
+| Native TONE3000 preset engine and Pitch | Optional. They build against JUCE, which Oxidal uses under AGPLv3. |
 
 Read [third-party licences and notices](THIRD_PARTY.md) before you build or
 distribute the native components.

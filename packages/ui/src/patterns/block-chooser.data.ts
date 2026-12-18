@@ -113,7 +113,7 @@ const ORIGINS: Record<string, BlockSource> = {
     kind: 'oxidal',
     title: 'Sustain',
     crate: 'oxidal-sustain',
-    licence: 'Apache-2.0',
+    licence: 'AGPL-3.0',
     repo: 'https://github.com/oxidalhq/oxidal/tree/main/crates/oxidal-sustain',
     references: [
       'de Cheveigné and Kawahara, "YIN, a fundamental frequency estimator for speech and music"',
