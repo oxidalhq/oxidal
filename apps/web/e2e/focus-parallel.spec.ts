@@ -521,10 +521,30 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
     // the canvas's right-click menu, with the same unsaved-edits question.
     const canvasEl = focus.locator('[data-slot="chain-canvas"]');
     const openCanvasMenu = async () => {
-      const box = (await canvasEl.boundingBox())!;
-      await page.mouse.click(box.x + 24, box.y + box.height - 24, {
-        button: 'right',
+      const point = await canvasEl.evaluate((canvas) => {
+        const box = canvas.getBoundingClientRect();
+        for (
+          let y = Math.max(0, box.top) + 12;
+          y < Math.min(innerHeight, box.bottom);
+          y += 16
+        ) {
+          for (
+            let x = Math.max(0, box.left) + 12;
+            x < Math.min(innerWidth, box.right);
+            x += 16
+          ) {
+            const target = document.elementFromPoint(x, y);
+            if (
+              target &&
+              canvas.contains(target) &&
+              !target.closest('button, a, input, select, textarea')
+            )
+              return { x, y };
+          }
+        }
+        throw new Error('No exposed canvas area for the shortcuts menu');
       });
+      await page.mouse.click(point.x, point.y, { button: 'right' });
       return page.getByRole('button', {
         name: 'New empty preset',
         exact: true,
