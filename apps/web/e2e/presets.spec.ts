@@ -2349,6 +2349,8 @@ test('graph authoring creates an installed effect rig and saves live controls', 
   await expect(
     editor.getByRole('button', { name: 'Save', exact: true }),
   ).toBeVisible();
+  if (await page.evaluate(() => matchMedia('(min-width: 64rem)').matches))
+    await editor.getByRole('button', { name: /^All controls/ }).click();
   const adjust = editor.getByRole('button', {
     name: `Adjust ${gainLabel} value`,
     exact: true,
