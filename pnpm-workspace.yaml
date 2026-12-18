@@ -4,4 +4,9 @@ packages:
   - packages/ui
 minimumReleaseAge: 1440
 overrides:
+  # Keep tooling dependencies on versions that resolve the current audit advisories.
+  # Remove these pins when their upstream dependency ranges include the fixes.
+  '@joshwooding/vite-plugin-react-docgen-typescript': 0.9.1
+  eslint: 10.17.0
+  typescript-eslint: 8.76.0
   cross-spawn@>=7.0.0 <7.1.0: ^7.1.2
