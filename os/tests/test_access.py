@@ -47,7 +47,7 @@ class AccessTests(unittest.TestCase):
                 port.bind(('127.0.0.1', 0))
                 proxy_port = port.getsockname()[1]
             conf = (provision.HERE / 'config/oxidal-nginx.conf').read_text()
-            conf = conf.replace('listen 443 ssl', f'listen {proxy_port} ssl').replace('listen [::]:443 ssl default_server;', '')
+            conf = conf.replace('listen 443 ssl', f'listen {proxy_port} ssl').replace('listen [::]:443 ssl http2 default_server;', '')
             conf = conf.replace('/etc/oxidal/tls/', str(access) + '/').replace('/etc/oxidal/access.htpasswd', str(access / 'access.htpasswd'))
             conf = conf.replace('127.0.0.1:3210', f'127.0.0.1:{backend.server_port}')
             public = root / 'public'
@@ -72,6 +72,11 @@ class AccessTests(unittest.TestCase):
                         time.sleep(.05)
                 # CA verification remains enabled. Resolve the SAN name to localhost for this fixture only.
                 context = ssl.create_default_context(cafile=str(access / 'ca.crt'))
+                h2_context = ssl.create_default_context(cafile=str(access / 'ca.crt'))
+                h2_context.set_alpn_protocols(['h2', 'http/1.1'])
+                with socket.create_connection(('127.0.0.1', proxy_port), timeout=5) as raw:
+                    with h2_context.wrap_socket(raw, server_hostname='oxidal.local') as tls:
+                        self.assertEqual(tls.selected_alpn_protocol(), 'h2')
                 def request(host='oxidal.local', origin=None, auth=True, password_value=password, path='/api/v1/commands', method='POST'):
                     import http.client
                     conn = http.client.HTTPSConnection('127.0.0.1', proxy_port, context=context)

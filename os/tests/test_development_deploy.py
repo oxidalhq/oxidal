@@ -236,7 +236,7 @@ class PublicCertificateTests(unittest.TestCase):
             if name == 'oxidal-portal.conf' and not hotspot:
                 continue
             source = 'oxidal-nginx.conf' if name == 'oxidal.conf' else name
-            (configs / name).write_text((provision.HERE / 'config' / source).read_text().replace(block, '').replace(deploy.NETWORK_GUARDS, deploy.OLD_NETWORK_GUARDS).replace(deploy.HTTP2, ''))
+            (configs / name).write_text((provision.HERE / 'config' / source).read_text().replace(block, '').replace(deploy.NETWORK_GUARDS, deploy.OLD_NETWORK_GUARDS).replace(deploy.COMPATIBLE_HTTPS, deploy.HTTPS_LISTEN))
         return configs
 
     def test_metadata_fingerprint_matches_openssl_and_installed_chain(self):
@@ -305,11 +305,13 @@ class PublicCertificateTests(unittest.TestCase):
 
     def test_http2_migration_is_exact_and_refuses_unknown_listeners(self):
         current = (provision.HERE / 'config/oxidal-nginx.conf').read_text()
-        self.assertEqual(current.count(deploy.HTTPS_LISTEN + deploy.HTTP2), 1)
-        old = current.replace(deploy.HTTP2, '')
+        self.assertEqual(current.count(deploy.COMPATIBLE_HTTPS), 1)
+        old = current.replace(deploy.COMPATIBLE_HTTPS, deploy.HTTPS_LISTEN)
+        newer = current.replace(deploy.COMPATIBLE_HTTPS, deploy.HTTPS_LISTEN + deploy.HTTP2)
         self.assertEqual(deploy.http2_locations(old), current)
+        self.assertEqual(deploy.http2_locations(newer), current)
         self.assertEqual(deploy.http2_locations(current), current)
-        for invalid in [old + deploy.HTTPS_LISTEN, current + deploy.HTTP2, old.replace('listen 443 ssl', 'listen 443 ssl http2'), 'unknown listeners']:
+        for invalid in [old + deploy.HTTPS_LISTEN, current + deploy.COMPATIBLE_HTTPS, old.replace('listen 443 ssl', 'listen 443 ssl http2'), 'unknown listeners']:
             with self.assertRaisesRegex(ValueError, 'Unrecognized'):
                 deploy.http2_locations(invalid)
 

@@ -54,6 +54,11 @@ HTTP2 = '''    # One connection carries every request, so the browser's six-conn
     # limit cannot queue the live meters behind slow library requests.
     http2 on;
 '''
+COMPATIBLE_HTTPS = """    # One connection carries every request, so the browser's six-connection
+    # limit cannot queue the live meters behind slow library requests.
+    listen 443 ssl http2 default_server;
+    listen [::]:443 ssl http2 default_server;
+"""
 OLD_NETWORK_GUARDS = '''    if ($host !~ ^(oxidal\\.local|10\\.42\\.0\\.1)$) { return 403; }
     if ($oxidal_origin_ok = 0) { return 403; }
 '''
@@ -281,11 +286,13 @@ def network_address_locations(config):
 
 def http2_locations(config):
     """Serve the HTTPS site over HTTP/2 without changing any other policy."""
-    if config.count(HTTPS_LISTEN + HTTP2) == 1 and config.count('http2') == 1:
+    if config.count(COMPATIBLE_HTTPS) == 1 and config.count('http2') == 2:
         return config
-    if config.count(HTTPS_LISTEN) != 1 or 'http2' in config:
-        raise ValueError('Unrecognized HTTPS listeners; review them before updating')
-    return config.replace(HTTPS_LISTEN, HTTPS_LISTEN + HTTP2, 1)
+    if config.count(HTTPS_LISTEN + HTTP2) == 1 and config.count('http2') == 1:
+        return config.replace(HTTPS_LISTEN + HTTP2, COMPATIBLE_HTTPS, 1)
+    if config.count(HTTPS_LISTEN) == 1 and 'http2' not in config:
+        return config.replace(HTTPS_LISTEN, COMPATIBLE_HTTPS, 1)
+    raise ValueError('Unrecognized HTTPS listeners; review them before updating')
 
 
 def deploy_certificate(files, filesystem=Path('/'), run=subprocess.run):
