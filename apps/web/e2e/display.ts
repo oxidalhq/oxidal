@@ -252,9 +252,7 @@ export async function stopAudio(page: Page) {
  * row on a phone.
  */
 async function moreActions(page: Page) {
-  const more = page.getByRole('button', { name: 'More preset actions' });
-  if (!(await more.isVisible().catch(() => false))) await openCapsule(page);
-  await more.click();
+  await (await rigButton(page, 'More preset actions')).click();
 }
 
 /**
