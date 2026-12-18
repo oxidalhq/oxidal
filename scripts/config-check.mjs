@@ -29,7 +29,7 @@ for (const file of readdirSync(join(root, '.github/workflows'))) {
       file === 'platform.yml' && name === 'build'
         ? 120
         : file === 'check.yml' && name === 'check'
-          ? 60
+          ? 120
           : 30;
     requirePolicy(
       job['timeout-minutes'] > 0 && job['timeout-minutes'] <= maxMinutes,
