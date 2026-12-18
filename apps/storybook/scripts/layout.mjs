@@ -35,6 +35,14 @@ const CONTRAST = [
 const SCROLLERS =
   '[data-slot=route],[data-slot=chain],[data-slot=chain-canvas],[data-slot=pan-zoom],[data-slot=tabs-list],[data-slot=stem-mixer],[data-slot=scroll-area],[data-slot=sheet-viewer],.orb-stage';
 
+// CI runs each device in a separate job; local runs cover every device.
+if (process.env.OXIDAL_SKIP_LAYOUT === '1') {
+  console.log('Layout coverage runs in the separate CI layout jobs.');
+  process.exit(0);
+}
+const selectedDevice = process.env.OXIDAL_LAYOUT_DEVICE;
+if (selectedDevice && !WIDTHS.some(([name]) => name === selectedDevice))
+  throw new Error(`Unknown layout device: ${selectedDevice}`);
 const focusOnly = process.argv.includes('--focus');
 const requestedStory = process.argv
   .slice(2)
@@ -170,7 +178,9 @@ try {
 } catch (error) {
   failures.push('Focus workflow failed\n' + error.stack);
 }
-for (const [device, width, height] of WIDTHS)
+for (const [device, width, height] of WIDTHS.filter(
+  ([name]) => !selectedDevice || name === selectedDevice,
+))
   for (const mode of MODES) {
     const context = await browser.newContext({ viewport: { width, height } });
     const page = await context.newPage();
@@ -254,7 +264,9 @@ for (const [device, width, height] of WIDTHS)
     );
   }
 
-for (const [device, mode] of CONTRAST) {
+for (const [device, mode] of CONTRAST.filter(
+  ([name]) => !selectedDevice || name === selectedDevice,
+)) {
   const [, width, height] = WIDTHS.find(([name]) => name === device);
   const context = await browser.newContext({ viewport: { width, height } });
   const page = await context.newPage();
@@ -291,6 +303,6 @@ for (const failure of failures) console.log(`✗ ${failure}`);
 console.log(
   failures.length
     ? `${failures.length} layout or contrast problems`
-    : `No overflow at ${WIDTHS.length} widths in ${MODES.length} display modes; contrast holds in Night, Sunlight and E-paper`,
+    : `No overflow in ${stories.length} stories at ${selectedDevice ?? `${WIDTHS.length} widths`} in ${MODES.length} display modes; ${CONTRAST.filter(([name]) => !selectedDevice || name === selectedDevice).length} contrast combinations passed`,
 );
 process.exit(failures.length ? 1 : 0);

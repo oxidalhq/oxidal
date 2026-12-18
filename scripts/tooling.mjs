@@ -410,7 +410,9 @@ if (mode === 'bootstrap') {
       'scripts/release.test.mjs',
     ]);
     run('node', ['scripts/dependencies.mjs']);
-    run('pnpm', ['test:e2e']);
+    if (process.env.OXIDAL_SKIP_E2E === '1')
+      console.log('End-to-end coverage runs in the separate CI browser jobs.');
+    else run('pnpm', ['test:e2e']);
     if (
       ['darwin', 'linux'].includes(process.platform) &&
       existsSync(join(root, '.local/tone3000/source'))

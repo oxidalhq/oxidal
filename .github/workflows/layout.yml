@@ -1,0 +1,44 @@
+name: Storybook layouts
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '59 15 * * 0'
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: layouts-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  layout:
+    name: Layout (${{ matrix.device }})
+    strategy:
+      fail-fast: false
+      matrix:
+        device:
+          [
+            'Z Fold 4 cover',
+            'iPhone 16',
+            'iPhone XR',
+            'BOOX portrait',
+            'Z Fold 4 open',
+            Laptop,
+          ]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      OXIDAL_LAYOUT_DEVICE: ${{ matrix.device }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .node-version
+      - run: npm install --global pnpm@10.32.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir apps/storybook exec playwright install --with-deps chromium
+      - run: pnpm --dir apps/storybook build
+      - run: pnpm --dir apps/storybook layout
