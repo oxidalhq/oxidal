@@ -398,13 +398,15 @@ fn model_edit(
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert!(session.healthy());
+    let progress = session.snapshot().model_change.unwrap().progress;
     assert_eq!(
-        session.snapshot().model_change.unwrap().progress.phase,
+        progress.phase,
         if fail {
             ModelPhase::Failed
         } else {
             ModelPhase::Applied
-        }
+        },
+        "model change for {node}: {progress:?}"
     );
     Ok(())
 }
