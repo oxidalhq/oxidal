@@ -873,7 +873,10 @@ impl Owner {
         ) {
             self.schedule_recovery();
         }
-        self.publish(AudioPhase::Running, None);
+        // Publishing a preset change discards the prepared rig snapshot.
+        if !command.is_metronome_sync() {
+            self.publish(AudioPhase::Running, None);
+        }
         Ok(())
     }
     async fn midi(

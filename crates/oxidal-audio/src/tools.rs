@@ -179,6 +179,18 @@ pub enum HostUtility {
         crossfade: bool,
     },
 }
+impl HostUtility {
+    /// Periodic metronome sync has its own settings and does not edit a preset.
+    pub fn is_metronome_sync(&self) -> bool {
+        matches!(
+            self,
+            Self::Metronome {
+                command: crate::metronome::MetronomeCommand::Settings { .. }
+            }
+        )
+    }
+}
+
 /// Unit-wide gain staging around every rig: guitar input trim before the rig,
 /// master output level after it. Never stored in presets.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, JsonSchema)]

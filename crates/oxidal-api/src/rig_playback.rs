@@ -1532,7 +1532,11 @@ impl Owner {
                 ) {
                     self.schedule_recovery();
                 }
-                self.changed();
+                if command.is_metronome_sync() {
+                    self.publish();
+                } else {
+                    self.changed();
+                }
             }
             RigAudioAction::Midi { settings } => {
                 if self.state.phase != AudioPhase::Running {

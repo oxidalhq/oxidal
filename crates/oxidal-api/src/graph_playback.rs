@@ -745,14 +745,7 @@ impl Owner {
                 {
                     configured.stream.levels = levels;
                 }
-                // The metronome syncs settings after worker startup. Its own
-                // settings revision must not invalidate an open effect edit.
-                if !matches!(
-                    command,
-                    oxidal_audio::tools::HostUtility::Metronome {
-                        command: oxidal_audio::metronome::MetronomeCommand::Settings { .. }
-                    }
-                ) {
+                if !command.is_metronome_sync() {
                     self.state.revision += 1;
                 }
                 self.publish();
