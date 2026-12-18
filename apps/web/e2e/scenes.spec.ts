@@ -2836,7 +2836,20 @@ test('mixed rig authoring: Focus keeps the next insertion clear of the first edi
           );
         });
       expect(await exposed()).toBe(false);
-      await panel.click({ position: { x: bounds!.width / 2, y: 5 } });
+      // The centre can land on Scenes with Linux fonts. Click the exposed
+      // header itself, between the docks and outside its action buttons.
+      const header = panel.locator('.focus-grip');
+      const position = await header.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        for (let x = 1; x < rect.width; x++) {
+          const hit = document.elementFromPoint(rect.left + x, rect.top + 5);
+          if (hit === el || (hit?.tagName === 'B' && el.contains(hit)))
+            return { x, y: 5 };
+        }
+        throw new Error('Output header is covered');
+      });
+      await header.click({ position });
+      await expect(panel.locator('.boost-button')).toBeVisible();
       await expect.poll(exposed).toBe(true);
       await right.getByRole('tab', { name: 'Venue EQ' }).click();
       expect(await exposed()).toBe(false);
