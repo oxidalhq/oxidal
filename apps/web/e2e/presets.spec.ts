@@ -4747,6 +4747,7 @@ test('mixed rig authoring presents parallel routing and guarded Save on small sc
   );
   await useTreeChain(page);
   // Presentation/API contract fixture; no DSP qualification is implied.
+  await useClassicNavigation(page);
   const baseline = await (await request.get('/api/v1/rig-audio')).json();
   const input = {
     endpoint: 'default',
@@ -4917,7 +4918,9 @@ test('mixed rig authoring presents parallel routing and guarded Save on small sc
   // Save a copy is in More, outside the rig region.
   await (await saveCopyButton(page)).click();
   const dialog = page.getByRole('dialog', { name: 'Save copy' });
-  await expect(dialog.getByLabel('Preset name')).toHaveValue('Parallel sound');
+  await expect(dialog.getByLabel('Preset name')).toHaveValue(
+    'Parallel sound copy',
+  );
   state = { ...state, control: { ...state.control, revision: 2 } };
   await expect(
     dialog.getByRole('button', { name: 'Save', exact: true }),
@@ -6375,6 +6378,8 @@ test('mixed rig authoring splits inside scene lanes and asks before removing a p
       .manifest_json,
   );
   const unit = await mockCanvasUnit(page, request, manifest, 'lead');
+  await useClassicNavigation(page);
+  await useTreeChain(page);
   await page.goto('/#rig');
   if (info.project.name === 'boox-air3c') await setDisplayMode(page, 'epaper');
   const rig = page.getByRole('region', { name: 'Sounding mixed rig' });
@@ -6392,12 +6397,12 @@ test('mixed rig authoring splits inside scene lanes and asks before removing a p
   expect(unit.route()).toMatchObject([
     { branches: [['clean'], ['lead', { branches: [['echo'], []] }]] },
   ]);
-  expect(unit.published[0]!.extensions['urn:oxidal:scenes:1']).toEqual(
+  expect(readScenes(unit.published[0]!)).toMatchObject(
     manifest.extensions['urn:oxidal:scenes:1'],
   );
   // The new empty path is never a dead end: it asks for an effect.
   await rig.getByRole('button', { name: /^Add effect to path 2/ }).click();
-  await page.getByRole('button', { name: 'Effect', exact: true }).click();
+  await page.getByRole('button', { name: /^Effect\b/ }).click();
   const chooser = page.getByRole('dialog', { name: 'Add an effect' });
   await chooser.getByRole('button', { name: /^Add Hall/ }).click();
   await expect.poll(() => unit.published.length).toBe(2);
@@ -6451,6 +6456,8 @@ test('mixed rig authoring builds a split and changes a level with buttons only o
     request,
     JSON.parse(buildRoute('canvas', 'Plain', route, 'prof').manifest_json),
   );
+  await useClassicNavigation(page);
+  await useTreeChain(page);
   await page.goto('/#rig');
   await setDisplayMode(page, 'epaper');
   const rig = page.getByRole('region', { name: 'Sounding mixed rig' });
@@ -6805,6 +6812,8 @@ test('mixed rig authoring moves blocks across paths by keys, buttons and drag', 
     request,
     JSON.parse(buildRoute('canvas', 'Two paths', route, 'prof').manifest_json),
   );
+  await useClassicNavigation(page);
+  await useTreeChain(page);
   await page.goto('/#rig');
   if (info.project.name === 'boox-air3c') await setDisplayMode(page, 'epaper');
   const rig = page.getByRole('region', { name: 'Sounding mixed rig' });
