@@ -154,6 +154,9 @@ export function BootPlayback({
               : null,
         }),
       );
+      // Refresh the owner before accepting another choice. Otherwise an
+      // immediate switch to Stay silent can still see the previous owner.
+      await refreshOwners();
     } catch (cause) {
       setError(friendlyError(cause, 'change what starts with Oxidal'));
       void startupState().then(setStartup, () => {});
@@ -203,19 +206,22 @@ export function BootPlayback({
     } catch (cause) {
       setError(friendlyError(cause, 'change automatic startup'));
     } finally {
-      try {
-        const [audio, rig, graph] = await Promise.all([
-          playbackState(),
-          rigAudioState(),
-          graphAudioState(),
-        ]);
-        onNative(audio);
-        onMixed(rig);
-        onEffects(graph);
-      } catch {
-        /* Preserve confirmed state until the next successful status poll. */
-      }
+      await refreshOwners();
       setBusy(false);
+    }
+  }
+  async function refreshOwners() {
+    try {
+      const [audio, rig, graph] = await Promise.all([
+        playbackState(),
+        rigAudioState(),
+        graphAudioState(),
+      ]);
+      onNative(audio);
+      onMixed(rig);
+      onEffects(graph);
+    } catch {
+      /* Preserve confirmed state until the next successful status poll. */
     }
   }
   if (!selected && !invalid && !running) return null;

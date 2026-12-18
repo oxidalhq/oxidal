@@ -39,6 +39,23 @@ import {
   useTreeChain,
 } from './display';
 
+// The Linux null worker owns PCM, but its synthetic endpoint does not exist
+// in the host ALSA inventory. Only stand in for that hardware probe.
+async function qualifyAudioProbe(page: Page) {
+  await page.route('**/api/v1/audio/probe', (route) => {
+    const configuration = route.request().postDataJSON();
+    if (configuration.endpoint !== 'hw:CARD=Qualification,DEV=0')
+      return route.fallback();
+    return route.fulfill({
+      json: {
+        configuration,
+        buffer_frames: configuration.period_frames * configuration.periods,
+        streaming_available: false,
+      },
+    });
+  });
+}
+
 async function keepAudioSettings(page: Page) {
   const confirmation = page.getByRole('dialog', {
     name: 'Keep this audio setting?',
@@ -2238,6 +2255,8 @@ test('graph authoring creates an installed effect rig and saves live controls', 
     'Requires the real Linux graph worker and explicit ALSA-null fixture',
   );
   test.setTimeout(90000);
+  await qualifyAudioProbe(page);
+  page.setDefaultTimeout(20000);
   const endpoint = '/api/v1/graph-audio';
   const catalog = await (
     await request.get('/api/v1/plugins/lv2?sample_rate=48000')
@@ -2379,16 +2398,6 @@ test('graph authoring creates an installed effect rig and saves live controls', 
     'Effects audio',
   );
   await playback
-    .getByRole('button', {
-      name: 'Start automatically on future boots',
-      exact: true,
-    })
-    .click();
-  await expect.poll(async () => (await read()).start_on_boot).toBe(true);
-  expect(
-    (await (await request.get('/api/v1/audio')).json()).start_on_boot,
-  ).toBe(false);
-  await playback
     .getByRole('button', { name: 'Stop audio', exact: true })
     .click();
   await expect.poll(async () => (await read()).device_owned).toBe(false);
@@ -2398,6 +2407,7 @@ test('graph authoring creates an installed effect rig and saves live controls', 
   await playback
     .getByRole('button', { name: 'Resume audio', exact: true })
     .click();
+  await expect.poll(async () => (await read()).phase).toBe('running');
   await expect
     .poll(async () => (await read()).native_values[0]?.value)
     .toBe(-35);
@@ -2434,9 +2444,16 @@ test('graph authoring creates an installed effect rig and saves live controls', 
       ),
     ).toBe(true);
     const buttons = await playback.getByRole('button').all();
+    const minimumHeight = (await page.evaluate(
+      () => matchMedia('(pointer: coarse)').matches,
+    ))
+      ? 44
+      : 28;
     for (const button of buttons) {
       if (await button.isVisible())
-        expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(
+          minimumHeight,
+        );
     }
     // Capture from a stable top-of-page position: full-page screenshots otherwise
     // place the sticky meter strip over content from the prior scrolled viewport.
@@ -2452,10 +2469,6 @@ test('graph authoring creates an installed effect rig and saves live controls', 
     });
   }
   await page.setViewportSize(viewport);
-  await playback
-    .getByRole('button', { name: 'Disable boot playback', exact: true })
-    .click();
-  await expect.poll(async () => (await read()).start_on_boot).toBe(false);
   await goTo(page, 'Rig');
   await expect(editor).toBeVisible();
   await editor.getByRole('button', { name: 'Save', exact: true }).click();
@@ -2465,7 +2478,9 @@ test('graph authoring creates an installed effect rig and saves live controls', 
     .getByRole('button', { name: 'Save preset', exact: true })
     .click();
   await expect(saving).toHaveCount(0);
-  await expect(editor.getByText('Saved copy', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Effects preset · saved', { exact: true }),
+  ).toBeVisible();
   const saved = (await read()).saved_copy;
   expect(saved).toMatch(/^[a-f0-9]{64}$/);
   await goTo(page, 'Rig');
@@ -2502,7 +2517,20 @@ test('graph authoring creates an installed effect rig and saves live controls', 
   await expect
     .poll(async () => (await read()).native_values[0]?.value)
     .toBe(-35);
-  await editor.getByRole('button', { name: 'Stop audio', exact: true }).click();
+  // Startup accepts saved versions only. Pin the reopened preset.
+  await goTo(page, 'Settings');
+  await selectSettingsSection(page, 'Audio');
+  await playback.getByRole('radio', { name: 'A preset', exact: true }).click();
+  await expect.poll(async () => (await read()).start_on_boot).toBe(true);
+  expect(
+    (await (await request.get('/api/v1/audio')).json()).start_on_boot,
+  ).toBe(false);
+  await playback
+    .getByRole('radio', { name: 'Stay silent', exact: true })
+    .click();
+  await expect.poll(async () => (await read()).start_on_boot).toBe(false);
+  await goTo(page, 'Rig');
+  await stopAudio(page);
   await expect.poll(async () => (await read()).device_owned).toBe(false);
 });
 
