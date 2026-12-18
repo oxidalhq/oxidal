@@ -140,3 +140,5 @@ within a group, including CSS initialization.
 Run the package's `pnpm exec eslint . --fix`, followed by its Prettier formatter.
 The repository VS Code settings enable ESLint fixes on explicit save. Prettier
 handles formatting and does not compete with ESLint for import sorting.
+
+The installed pre-push hook checks unused web exports with Knip, unused TypeScript locals and parameters in the web, design-system and Storybook projects, and Rust warnings with Clippy before scanning the repository boundary. Public library exports remain a reviewed API; the web Knip check is not a complete unused-export audit of the design system.

@@ -1,3 +1,12 @@
 #!/bin/sh
 set -eu
+pnpm --dir apps/web knip
+pnpm --dir apps/web exec tsc --noEmit
+pnpm --dir packages/ui typecheck
+pnpm --dir apps/storybook exec tsc --noEmit
+if [ "$(uname -s)" = Linux ]; then
+  rustup run 1.95.0 cargo clippy --locked --workspace --features oxidal-api/alsa --all-targets -- -D warnings
+else
+  rustup run 1.95.0 cargo clippy --locked --workspace --all-targets -- -D warnings
+fi
 python3 scripts/check_repository.py
