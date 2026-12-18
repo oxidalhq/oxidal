@@ -13,7 +13,11 @@ import { PictureOr } from '@oxidal/design-system/widgets/artwork-mosaic';
 import { artworkPath } from '../../api';
 import { GearIcon } from '../../GearIcon';
 import { gearLabel } from '../../lib/gearLabel';
-import { type PresetFileFacts, type usePresetArtwork } from './presetFile';
+import {
+  type PresetFileFacts,
+  type useNamedCaptures,
+  type usePresetArtwork,
+} from './presetFile';
 
 const kb = (bytes: number) =>
   bytes >= 1024 * 1024
@@ -25,17 +29,48 @@ export function PresetFileSources({
   owned,
   facts,
   artwork,
+  named,
 }: {
   id: string;
   owned: boolean;
   facts?: PresetFileFacts;
   artwork: ReturnType<typeof usePresetArtwork>;
+  named?: ReturnType<typeof useNamedCaptures>;
 }) {
   const { items, busy, error, download } = artwork;
   if (!items) return null;
   // Positions with no capture of their own carry no name or picture.
   const captures = items.filter((item) => item.key);
   const missing = captures.filter((item) => !item.cached).length;
+  const namedCount = new Set(
+    (named?.captures ?? []).map((c) => `${c.tone_id}:${c.model_id}`),
+  ).size;
+  const capturesBox =
+    named && (namedCount > 0 || named.saved)
+      ? {
+          missing: named.saved
+            ? named.leftOut.length
+              ? `Saved a copy in Mine: ${named.saved}. It plays offline without ${named.leftOut.join(', ')}, which TONE3000 no longer has.`
+              : `Saved a complete copy in Mine: ${named.saved}. It plays offline.`
+            : `${namedCount} ${namedCount === 1 ? 'capture is' : 'captures are'} only named in this file, so this preset cannot play complete here. Get ${namedCount === 1 ? 'it' : 'them'} from TONE3000 with your account; a complete copy is saved in Mine and this one is kept.`,
+          label: 'Get captures from TONE3000',
+          busy: named.busy || !!named.saved,
+          error: named.error || undefined,
+          onDownload: () => void named.get(),
+        }
+      : undefined;
+  const picturesBox =
+    missing || error
+      ? {
+          missing: missing
+            ? `${missing} ${missing === 1 ? 'picture is' : 'pictures are'} not on this unit yet.`
+            : 'Every picture is on this unit.',
+          label: missing === 1 ? 'Download the picture' : 'Download pictures',
+          busy,
+          error,
+          onDownload: () => void download(),
+        }
+      : undefined;
   return (
     <PresetSources
       sources={captures.map((item) => ({
@@ -76,24 +111,11 @@ export function PresetFileSources({
         ),
       }))}
       note={
-        facts?.modelBytes
+        facts?.modelBytes && !namedCount
           ? `The models are inside this preset file (${kb(facts.modelBytes)}).`
           : undefined
       }
-      download={
-        missing || error
-          ? {
-              missing: missing
-                ? `${missing} ${missing === 1 ? 'picture is' : 'pictures are'} not on this unit yet.`
-                : 'Every picture is on this unit.',
-              label:
-                missing === 1 ? 'Download the picture' : 'Download pictures',
-              busy,
-              error,
-              onDownload: () => void download(),
-            }
-          : undefined
-      }
+      download={[capturesBox, picturesBox].filter((box) => box !== undefined)}
     />
   );
 }

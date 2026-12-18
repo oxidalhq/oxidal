@@ -434,6 +434,44 @@ export function artworkPath(
     return `/api/v1/models/${encodeURIComponent(id)}/artwork${key ? `/${encodeURIComponent(key)}` : ''}`;
   return `/api/v1/presets/${encodeURIComponent(id)}/artwork${key ? `/${encodeURIComponent(key)}` : ''}?owned=${owned}`;
 }
+export type NamedCaptures = Contract['named_captures'];
+export type CapturesCompleted = Contract['captures_completed'];
+const namedPath = (id: string, owned: boolean) =>
+  `/api/v1/presets/named-captures/${owned ? 'owned' : 'original'}/${encodeURIComponent(id)}`;
+/** TONE3000 captures this preset names without holding them. */
+export async function namedCaptures(
+  id: string,
+  owned: boolean,
+  signal: AbortSignal,
+) {
+  const response = await fetch(namedPath(id, owned), { signal });
+  const body = await presetResponse(response);
+  if (!namedValidator(body)) throw new Error('Incompatible capture list');
+  return body;
+}
+/** Downloads the named captures and saves a complete copy in Mine. */
+export async function completeCaptures(
+  id: string,
+  owned: boolean,
+  name: string,
+  signal: AbortSignal,
+) {
+  const response = await fetch(namedPath(id, owned), {
+    ...json('POST', { name }),
+    signal,
+  });
+  const body = await presetResponse(response);
+  if (!completedValidator(body)) throw new Error('Incompatible reply');
+  return body;
+}
+const namedValidator = ajv.compile<NamedCaptures>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/NamedCaptures',
+});
+const completedValidator = ajv.compile<CapturesCompleted>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/CapturesCompleted',
+});
 export async function presetArtwork(
   id: string,
   owned: boolean,

@@ -34,7 +34,7 @@ const MAX_FILE_BYTES: u64 = 256 * 1024;
 const MAX_ENTRIES: usize = 2000;
 
 /// One serialised voice download at a time: it is also the rate limit.
-static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+pub(super) static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -80,7 +80,7 @@ pub struct DownloadedModel {
 
 /// Downloaded TONE3000 models kept on this unit: tone, model and asset id.
 /// Bounded: at most 64 pages of 64 models are read.
-fn downloaded_models(root: &Path) -> Vec<(u64, u64, String)> {
+pub(super) fn downloaded_models(root: &Path) -> Vec<(u64, u64, String)> {
     let store = oxidal_presets::ModelStore::new(root.join("audition-models"));
     let mut found = Vec::new();
     let mut after: Option<String> = None;

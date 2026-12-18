@@ -25,6 +25,7 @@ import {
 import {
   type PresetFileFacts,
   presetFileSummary,
+  useNamedCaptures,
   usePresetArtwork,
 } from './features/library/presetFile';
 import { PresetFileSources } from './features/library/PresetFileSources';
@@ -72,6 +73,12 @@ export function PresetDetailsDialog({
   const tone3000 = entry.kind === 'original' || entry.kind === 'owned';
   const owned = entry.kind === 'owned';
   const artwork = usePresetArtwork(tone3000 ? entry.id : null, owned);
+  const named = useNamedCaptures(
+    tone3000 ? entry.id : null,
+    owned,
+    entry.name,
+    onChanged,
+  );
   const captures = artwork.items?.filter((item) => item.key).length;
   useEffect(() => {
     let active = true;
@@ -217,6 +224,7 @@ export function PresetDetailsDialog({
                     owned={owned}
                     facts={file}
                     artwork={artwork}
+                    named={named}
                   />
                 )}
                 <section className="grid gap-1">

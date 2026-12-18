@@ -82,8 +82,14 @@
     "capture_stop": {
       "$ref": "#/$defs/StopRequest"
     },
+    "captures_completed": {
+      "$ref": "#/$defs/CapturesCompleted"
+    },
     "command": {
       "$ref": "#/$defs/Command"
+    },
+    "complete_captures": {
+      "$ref": "#/$defs/CompleteCaptures"
     },
     "control_audit": {
       "$ref": "#/$defs/AuditHistory"
@@ -222,6 +228,9 @@
     },
     "monitoring_history": {
       "$ref": "#/$defs/History"
+    },
+    "named_captures": {
+      "$ref": "#/$defs/NamedCaptures"
     },
     "native_command": {
       "$ref": "#/$defs/EditorCommand"
@@ -608,6 +617,9 @@
     "voice_request",
     "voice_ready",
     "voice_list",
+    "named_captures",
+    "complete_captures",
+    "captures_completed",
     "calibration_command",
     "midi_devices",
     "midi_map",
@@ -3651,6 +3663,36 @@
         "discarded"
       ]
     },
+    "CapturesCompleted": {
+      "type": "object",
+      "properties": {
+        "downloaded": {
+          "description": "Captures fetched from TONE3000 now.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "left_out": {
+          "description": "Blocks left out of the copy because TONE3000 no longer has their capture.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "owned_id": {
+          "description": "The new preset in Mine, with every capture inside.",
+          "type": "string"
+        },
+        "reused": {
+          "description": "Captures that were already on the device.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["owned_id", "downloaded", "reused"]
+    },
     "ChainBlock": {
       "description": "Exact native lane order, including insertion tiles. No provider credentials or model paths.",
       "type": "object",
@@ -4280,6 +4322,17 @@
           "required": ["kind"]
         }
       ]
+    },
+    "CompleteCaptures": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The name for the complete copy in Mine, normally the preset's own name.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["name"]
     },
     "Control": {
       "type": "object",
@@ -9179,6 +9232,44 @@
       },
       "additionalProperties": false,
       "required": ["id", "name", "plugin", "controls"]
+    },
+    "NamedCapture": {
+      "description": "A block whose capture the preset names but does not contain.",
+      "type": "object",
+      "properties": {
+        "block_id": {
+          "type": "string"
+        },
+        "model_id": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "title": {
+          "type": "string"
+        },
+        "tone_id": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["block_id", "tone_id", "model_id", "title"]
+    },
+    "NamedCaptures": {
+      "type": "object",
+      "properties": {
+        "captures": {
+          "description": "Empty when every capture is inside the preset.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NamedCapture"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": ["captures"]
     },
     "NativeDefaultSettings": {
       "type": "object",

@@ -134,6 +134,25 @@ own or with LV2 effects around it. A compatible tone can also be split at
 48 kHz to put an effect between its amp and cabinet. See
 [mixed rigs and scenes](mixed-engine.md).
 
+### Presets that only name their captures
+
+Some `.t3kpreset` files, such as presets made with preset-builder tools for
+TONE3000's own plugin, hold a capture's TONE3000 download address instead of
+the capture. TONE3000's plugin downloads it when the preset opens. Oxidal does
+not download while playing, so:
+
+- A preset with none of its captures inside does not play. One with some of
+  them plays without the missing blocks.
+- Its details in Library list the captures it only names. **Get captures from
+  TONE3000** downloads each one once with your connected account, reusing any
+  already on the unit, and saves a complete copy in **Mine** that plays
+  offline. The original file is kept unchanged.
+- An error that a block "could not be loaded" names the capture and its
+  TONE3000 number, and says when the preset only names it.
+
+Source: [named captures](../crates/oxidal-tone3000/src/linked_captures.rs) and
+[download service](../crates/oxidal-api/src/provider/named.rs).
+
 Oxidal distributes no downloads, presets, captures or impulse responses from
 TONE3000.
 

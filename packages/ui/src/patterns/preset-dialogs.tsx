@@ -194,8 +194,10 @@ export function PresetSources({
   sources: PresetSource[];
   /** A line under the list, such as where the models are kept. */
   note?: string;
-  download?: PresetDownload;
+  /** What is not on this unit yet: pictures, captures, or both. */
+  download?: PresetDownload | PresetDownload[];
 }) {
+  const downloads = download ? [download].flat() : [];
   return (
     <section className="grid gap-1">
       <Eyebrow>Captures and IRs</Eyebrow>
@@ -233,8 +235,9 @@ export function PresetSources({
         <Caption>No captures or IRs.</Caption>
       )}
       {note && <Caption>{note}</Caption>}
-      {download && (
+      {downloads.map((download) => (
         <div
+          key={download.label}
           className="mt-2 grid gap-2 rounded-lg border border-border p-3"
           role="group"
           aria-label="Needed on this unit"
@@ -255,7 +258,7 @@ export function PresetSources({
             </Caption>
           )}
         </div>
-      )}
+      ))}
       {sources.some((c) => c.tone3000) && <PoweredByTone3000 />}
     </section>
   );
@@ -273,7 +276,7 @@ export function PresetDetails({
 }: {
   preset: PresetSummary;
   /** Pictures or models this preset needs that are not on this unit yet. */
-  download?: PresetDownload;
+  download?: PresetDownload | PresetDownload[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDelete: () => void;

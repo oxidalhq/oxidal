@@ -7,7 +7,12 @@ import {
 } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { presetDetails } from './api';
+import {
+  completeCaptures,
+  namedCaptures,
+  presetArtwork,
+  presetDetails,
+} from './api';
 import { PresetDetailsDialog } from './PresetDetails';
 import { detailsMatch } from './presetMetadata';
 vi.mock('./api', () => ({
@@ -16,6 +21,8 @@ vi.mock('./api', () => ({
   presetArtwork: vi.fn(async () => []),
   artworkPath: () => '',
   saveArtwork: vi.fn(),
+  namedCaptures: vi.fn(async () => ({ captures: [] })),
+  completeCaptures: vi.fn(),
 }));
 HTMLDialogElement.prototype.showModal ??= function () {
   this.open = true;
@@ -93,4 +100,77 @@ it('matches descriptions and categories and preserves unknown metadata as an emp
   expect(detailsMatch('Amp', details, '', 'lead')).toBe(false);
   expect(detailsMatch('Amp', undefined, 'amp')).toBe(true);
   expect(detailsMatch('Amp', undefined, '', 'lead')).toBe(false);
+});
+
+it('offers to get the captures a TONE3000 preset only names, and saves a complete copy', async () => {
+  vi.mocked(presetDetails).mockResolvedValue(catalog);
+  vi.mocked(presetArtwork).mockResolvedValue([]);
+  vi.mocked(namedCaptures).mockResolvedValue({
+    captures: [
+      { block_id: 'b1', tone_id: 69103, model_id: 555445, title: 'LA-2A' },
+      { block_id: 'b2', tone_id: 69103, model_id: 555445, title: 'LA-2A' },
+    ],
+  });
+  vi.mocked(completeCaptures).mockResolvedValue({
+    owned_id: 'copy-1',
+    downloaded: 1,
+    reused: 0,
+  });
+  const changed = vi.fn();
+  render(
+    <PresetDetailsDialog
+      entry={entry}
+      editable
+      onCancel={vi.fn()}
+      onChanged={changed}
+    />,
+  );
+  // Two blocks share one capture: it is counted once.
+  expect(
+    await screen.findByText(/1 capture is only named in this file/),
+  ).toBeVisible();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Get captures from TONE3000' }),
+  );
+  await screen.findByText(/Saved a complete copy in Mine: Warm amp/);
+  expect(completeCaptures).toHaveBeenCalledWith(
+    entry.id,
+    false,
+    'Warm amp',
+    expect.anything(),
+  );
+  expect(changed).toHaveBeenCalledOnce();
+});
+
+it('says which blocks were left out when TONE3000 no longer has their capture', async () => {
+  vi.mocked(presetDetails).mockResolvedValue(catalog);
+  vi.mocked(presetArtwork).mockResolvedValue([]);
+  vi.mocked(namedCaptures).mockResolvedValue({
+    captures: [
+      { block_id: 'b1', tone_id: 69103, model_id: 555445, title: 'LA-2A' },
+      { block_id: 'b2', tone_id: 72145, model_id: 597702, title: 'Marshall' },
+    ],
+  });
+  vi.mocked(completeCaptures).mockResolvedValue({
+    owned_id: 'copy-1',
+    downloaded: 1,
+    reused: 0,
+    left_out: ['LA-2A'],
+  });
+  render(
+    <PresetDetailsDialog
+      entry={entry}
+      editable
+      onCancel={vi.fn()}
+      onChanged={vi.fn()}
+    />,
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Get captures from TONE3000' }),
+  );
+  expect(
+    await screen.findByText(
+      /plays offline without LA-2A, which TONE3000 no longer has/,
+    ),
+  ).toBeVisible();
 });

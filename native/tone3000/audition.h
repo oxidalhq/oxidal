@@ -134,9 +134,14 @@ public:
     {
       juce::ScopedLock lock(p.chainMutex);
       auto* current = p.findBlockById(target);
-      if (!current || current->modelLoading || current->loadFailed)
+      // A block whose capture failed to load may receive one: a preset that
+      // only names its capture is completed this way, keeping the block's
+      // own settings. A block still loading is not ready.
+      if (!current || current->modelLoading)
         throw std::runtime_error("target missing or not ready");
       inserting = current->type == ChainBlockType::INSERT;
+      // A failed block plays nothing, so there is no old sound to fade out.
+      silentTarget = current->loadFailed;
       if (role != TONE3000Processor::OxidalProcessingRole::WholePreset && (inserting || current->type != type))
         throw std::runtime_error("extracted stages support only same-format replacement");
       candidate = std::make_unique<ChainBlock>(target, type);
@@ -185,7 +190,7 @@ public:
     juce::ScopedLock lock(p.chainMutex);
     if (!current()) { reject("target or processing settings changed; select again"); return; }
     auto* block = p.findBlockById(targetId);
-    if (!inserting) {
+    if (!inserting && !silentTarget) {
       block->swapFadeDone.store(false);
       block->swapMuteWet.store(true);
       block->swapFadePending.store(true);
@@ -204,7 +209,7 @@ public:
     if (!current()) { reject("target or processing settings changed; select again"); return; }
     if (phase != applying) return;
     auto* block = p.findBlockById(targetId);
-    if (!inserting && !block->swapFadeDone.load()) {
+    if (!inserting && !silentTarget && !block->swapFadeDone.load()) {
       if (juce::Time::getMillisecondCounterHiRes() - started > 1000)
         reject("audio did not finish the model transition; previous sound retained");
       return;
@@ -247,7 +252,7 @@ private:
   bool current() const {
     auto* block = p.findBlockById(targetId);
     return block && p.serializeBlockSettings(*block).isEquivalentTo(baseline) && p.chainRevision.load() == revision && p.chainOversampleFactor.load() == factor
-      && p.wantedNamVoices() == voices && !block->modelLoading && !block->loadFailed
+      && p.wantedNamVoices() == voices && !block->modelLoading && (silentTarget || !block->loadFailed)
       && (block->type == ChainBlockType::INSERT) == inserting
       && (type != ChainBlockType::NAM || (prepared.namEngine && prepared.namEngine->getOversampleFactor() == factor
         && prepared.namEngine->getVoiceCount() == voices && prepared.preparedBlockSize >= p.chainDomainBlockSize()))
@@ -274,6 +279,8 @@ private:
   std::atomic<bool> done{false};
   std::thread task;
   Phase phase = preparing;
+  /// The target had failed to load: it is completed without a fade.
+  bool silentTarget = false;
   juce::String message;
   double started = 0;
 };

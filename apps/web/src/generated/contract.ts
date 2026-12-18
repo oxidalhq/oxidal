@@ -1532,7 +1532,9 @@ export interface Contract {
   capture_rig_request: CaptureRigRequest;
   capture_state: CaptureState;
   capture_stop: StopRequest;
+  captures_completed: CapturesCompleted;
   command: Command;
+  complete_captures: CompleteCaptures;
   control_audit: AuditHistory;
   debug_command: Command2;
   debug_state: State;
@@ -1578,6 +1580,7 @@ export interface Contract {
   model_removal_result: ModelRemovalResult;
   monitoring: Monitoring;
   monitoring_history: History;
+  named_captures: NamedCaptures;
   native_command: EditorCommand;
   native_defaults: NativeDefaults;
   native_defaults_update: NativeDefaultsUpdate;
@@ -2637,6 +2640,24 @@ export interface StopRequest {
    */
   keep: boolean;
 }
+export interface CapturesCompleted {
+  /**
+   * Captures fetched from TONE3000 now.
+   */
+  downloaded: number;
+  /**
+   * Blocks left out of the copy because TONE3000 no longer has their capture.
+   */
+  left_out?: string[];
+  /**
+   * The new preset in Mine, with every capture inside.
+   */
+  owned_id: string;
+  /**
+   * Captures that were already on the device.
+   */
+  reused: number;
+}
 export interface Command {
   action: Action;
   expected_revision?: number | null;
@@ -2691,6 +2712,12 @@ export interface MidiInput {
   channel: number;
   device: string;
   value: number;
+}
+export interface CompleteCaptures {
+  /**
+   * The name for the complete copy in Mine, normally the preset's own name.
+   */
+  name: string;
 }
 export interface AuditHistory {
   dropped_records: number;
@@ -4031,6 +4058,21 @@ export interface Record {
   recorded_at_ms: number;
   recorder_session: string;
   schema: number;
+}
+export interface NamedCaptures {
+  /**
+   * Empty when every capture is inside the preset.
+   */
+  captures: NamedCapture[];
+}
+/**
+ * A block whose capture the preset names but does not contain.
+ */
+export interface NamedCapture {
+  block_id: string;
+  model_id: number;
+  title: string;
+  tone_id: number;
 }
 export interface EditorCommand {
   action: EditorAction;

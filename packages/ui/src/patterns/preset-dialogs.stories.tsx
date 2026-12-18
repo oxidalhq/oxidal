@@ -184,3 +184,66 @@ export const NeedsDownloading: StoryObj = {
   name: 'Details: pictures to download',
   render: () => <NeedsDownloadingSample />,
 };
+
+/** A TONE3000 preset that names captures without holding them. */
+function CapturesToDownloadSample() {
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  return (
+    <PresetDetails
+      preset={{
+        ...BROWN_CRUNCH,
+        name: 'Steve Vai – For the Love of God',
+        summary: 'TONE3000 original · 4 blocks · 4 captures',
+        sources: [
+          {
+            name: 'Marshall Jcm800 + V30 1960',
+            caption: 'Amp + cab · inside the preset file',
+            tone3000: true,
+          },
+          {
+            name: 'TSC Rack Launch Celebration – Teletronix LA-2A Tube Compressor',
+            caption: done
+              ? 'Compressor · in your copy in Mine'
+              : 'Compressor · only named in this file',
+            tone3000: true,
+          },
+        ],
+      }}
+      download={
+        done
+          ? {
+              missing:
+                'Saved a complete copy in Mine: Steve Vai – For the Love of God. It plays offline.',
+              label: 'Get captures from TONE3000',
+              busy: true,
+              onDownload: () => {},
+            }
+          : {
+              missing:
+                '1 capture is only named in this file, so this preset plays without it. Get it from TONE3000 with your account; a complete copy is saved in Mine and the original is kept.',
+              label: 'Get captures from TONE3000',
+              busy,
+              onDownload: () => {
+                setBusy(true);
+                setTimeout(() => {
+                  setBusy(false);
+                  setDone(true);
+                }, 600);
+              },
+            }
+      }
+      open
+      onOpenChange={() => {}}
+      onDelete={() => {}}
+      onEditOffline={() => {}}
+      onDuplicate={() => {}}
+      onExport={() => {}}
+    />
+  );
+}
+
+export const CapturesToDownload: StoryObj = {
+  name: 'Details: captures to download',
+  render: () => <CapturesToDownloadSample />,
+};

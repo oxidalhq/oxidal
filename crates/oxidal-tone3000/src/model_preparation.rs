@@ -220,7 +220,10 @@ pub fn restore(
                 }
                 Some("applied") => break,
                 Some("failed" | "cancelled") => {
-                    return Err("Cannot restore confirmed model assignment".into());
+                    let reason = state["error"].as_str().unwrap_or("no reason given");
+                    return Err(
+                        format!("Cannot restore confirmed model assignment: {reason}").into(),
+                    );
                 }
                 _ => (),
             }

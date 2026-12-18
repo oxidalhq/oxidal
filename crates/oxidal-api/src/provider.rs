@@ -21,6 +21,7 @@ use tokio::time::Instant;
 pub(super) mod catalog;
 pub(super) mod download;
 pub(super) mod images;
+pub(super) mod named;
 mod storage;
 #[cfg(test)]
 mod tests;

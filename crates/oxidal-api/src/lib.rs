@@ -284,6 +284,9 @@ pub struct Contract {
     pub voice_request: provider::voice::VoiceRequest,
     pub voice_ready: provider::voice::VoiceReady,
     pub voice_list: provider::voice::VoiceList,
+    pub named_captures: provider::named::NamedCaptures,
+    pub complete_captures: provider::named::CompleteCaptures,
+    pub captures_completed: provider::named::CapturesCompleted,
     pub calibration_command: calibration::CalibrationCommand,
     pub midi_devices: oxidal_audio::midi::Devices,
     pub midi_map: oxidal_presets::MidiMap,
@@ -622,6 +625,10 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         .route(
             "/tone3000/voice",
             get(provider::voice::list).post(provider::voice::create),
+        )
+        .route(
+            "/presets/named-captures/{kind}/{id}",
+            get(provider::named::named).post(provider::named::complete),
         )
         .route("/tone3000/profile", get(provider::catalog::profile))
         .route(

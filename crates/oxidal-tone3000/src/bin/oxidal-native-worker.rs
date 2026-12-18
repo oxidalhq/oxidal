@@ -33,6 +33,58 @@ fn create_from_model(render_only: bool) -> Result<(), Box<dyn std::error::Error>
     std::io::stdout().flush()?;
     Ok(())
 }
+/// List, or fill in, the captures a library preset only names (one request line on stdin).
+fn named_captures(complete: bool) -> Result<(), Box<dyn std::error::Error>> {
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Request {
+        kind: String,
+        id: String,
+        #[serde(default)]
+        name: String,
+        #[serde(default)]
+        assignments: Vec<oxidal_audio::lifecycle::ModelAssignment>,
+        #[serde(default)]
+        remove: Vec<String>,
+    }
+    let mut bytes = vec![];
+    std::io::Read::take(std::io::stdin().lock(), 65537).read_until(b'\n', &mut bytes)?;
+    if bytes.len() > 65536 || bytes.last() != Some(&b'\n') {
+        return Err("Invalid named-capture request".into());
+    }
+    let request: Request = serde_json::from_slice(&bytes)?;
+    let root = std::path::PathBuf::from(std::env::var("OXIDAL_PRESET_DIR")?);
+    let (preset, source) = match request.kind.as_str() {
+        "original" => (
+            oxidal_presets::Store::new(root.clone()).original(&request.id)?,
+            Some(request.id.as_str()),
+        ),
+        "owned" => (
+            oxidal_presets::OwnedStore::new(root.join("owned"))
+                .read(&request.id)?
+                .1,
+            None,
+        ),
+        _ => return Err("Unknown preset kind".into()),
+    };
+    let mut out = std::io::stdout().lock();
+    if complete {
+        let id = oxidal_tone3000::linked_captures::complete(
+            &root,
+            &preset,
+            &request.name,
+            source,
+            &request.assignments,
+            &request.remove,
+        )?;
+        writeln!(out, "{id}")?;
+    } else {
+        let named = oxidal_tone3000::linked_captures::named(&preset)?;
+        writeln!(out, "{}", serde_json::to_string(&named)?)?;
+    }
+    out.flush()?;
+    Ok(())
+}
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     match std::env::args().nth(1).as_deref() {
         Some("--engine-info") => {
@@ -44,6 +96,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             return Ok(());
         }
         Some("--create-from-model") => return create_from_model(false),
+        Some(mode @ ("--named-captures" | "--complete-captures")) => {
+            // One plain line the daemon can show the player.
+            if let Err(error) = named_captures(mode == "--complete-captures") {
+                eprintln!("Error: {error}");
+                std::process::exit(1);
+            }
+            return Ok(());
+        }
         Some("--render-model") => {
             oxidal_audio::realtime::background_owner();
             return create_from_model(true);

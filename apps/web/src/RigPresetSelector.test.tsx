@@ -39,6 +39,9 @@ vi.mock('./api', () => ({
   presetArtwork: vi.fn(async () => []),
   artworkPath: () => '',
   saveArtwork: vi.fn(),
+  // Every capture is inside these presets.
+  namedCaptures: vi.fn(async () => ({ captures: [] })),
+  completeCaptures: vi.fn(),
   nativeState: vi.fn(),
   voiceCaptures: vi.fn(async () => ({ captures: [], downloaded: [] })),
   presetLibrary: vi.fn(),

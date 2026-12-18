@@ -1479,10 +1479,29 @@ impl Engine {
             let blocks = state["blocks"]
                 .as_array()
                 .ok_or_else(|| NativeError("missing runtime blocks".into()))?;
-            if state["truncated"] == true || blocks.iter().any(|b| b["loadFailed"] == true) {
-                return Err(NativeError(
-                    "native load failed or runtime exceeded bounds".into(),
-                ));
+            if state["truncated"] == true {
+                return Err(NativeError("native runtime exceeded bounds".into()));
+            }
+            let failed: Vec<String> = blocks
+                .iter()
+                .filter(|b| b["loadFailed"] == true)
+                .filter_map(|b| b["blockId"].as_str().map(str::to_owned))
+                .collect();
+            if !failed.is_empty() {
+                // Name each block and say whether its capture is only named.
+                let chain = self.chain()?;
+                let reasons: Vec<String> = failed
+                    .iter()
+                    .map(|id| {
+                        crate::linked_captures::describe(&crate::linked_captures::classify(
+                            &chain, id, None,
+                        ))
+                    })
+                    .collect();
+                return Err(NativeError(format!(
+                    "native load failed: {}",
+                    reasons.join("; ")
+                )));
             }
             if blocks
                 .iter()

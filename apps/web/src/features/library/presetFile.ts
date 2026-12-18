@@ -4,7 +4,14 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import { type AssetArtwork, presetArtwork, saveArtwork } from '../../api';
+import {
+  type AssetArtwork,
+  completeCaptures,
+  type NamedCaptures,
+  namedCaptures,
+  presetArtwork,
+  saveArtwork,
+} from '../../api';
 import { friendlyError } from '../../lib/friendlyError';
 
 /** What the preset file says about itself, from the device's preset list. */
@@ -76,4 +83,59 @@ export function usePresetArtwork(id: string | null, owned: boolean) {
     }
   }
   return { items, busy, error, download };
+}
+
+/**
+ * Captures a TONE3000 preset names without holding them. `get` downloads them
+ * with the connected account and saves a complete copy in Mine; the original
+ * is kept. Leave `id` out for a preset that is not a TONE3000 file.
+ */
+export function useNamedCaptures(
+  id: string | null,
+  owned: boolean,
+  name: string,
+  onSaved?: () => void,
+) {
+  const [captures, setCaptures] = useState<NamedCaptures['captures'] | null>(
+    null,
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState('');
+  const [leftOut, setLeftOut] = useState<string[]>([]);
+  const lifetime = useRef<AbortController | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    const controller = new AbortController();
+    lifetime.current = controller;
+    void namedCaptures(id, owned, controller.signal)
+      .then((found) => {
+        if (!controller.signal.aborted) setCaptures(found.captures);
+      })
+      .catch(() => {
+        // The check is a convenience: playing reports a missing capture too.
+        if (!controller.signal.aborted) setCaptures([]);
+      });
+    return () => controller.abort();
+  }, [id, owned]);
+  async function get() {
+    const signal = lifetime.current?.signal;
+    if (!id || !signal || signal.aborted || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await completeCaptures(id, owned, name, signal);
+      if (!signal.aborted) {
+        setLeftOut(result.left_out ?? []);
+        setSaved(name);
+        onSaved?.();
+      }
+    } catch (cause) {
+      if (!signal.aborted)
+        setError(friendlyError(cause, 'get the captures from TONE3000'));
+    } finally {
+      if (!signal.aborted) setBusy(false);
+    }
+  }
+  return { captures, busy, error, saved, leftOut, get };
 }
