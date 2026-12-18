@@ -440,7 +440,7 @@ export function FloatingCapsule({
             type="button"
             onClick={onHome}
             title="Go to the Rig"
-            className="block rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring pointer-coarse:min-h-touch pointer-coarse:min-w-touch"
+            className="grid min-h-control-xs place-items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring pointer-coarse:min-h-touch pointer-coarse:min-w-touch"
           >
             <img
               src={wordmark}
