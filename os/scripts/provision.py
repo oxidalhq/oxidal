@@ -232,11 +232,12 @@ def create_access(path):
     password = secrets.token_urlsafe(24)
     wifi = secrets.token_urlsafe(18)
     recovery = secrets.token_urlsafe(24)
-    subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:3072', '-nodes', '-days', '3650',
+    # OpenSSL 1.1 appends -addext to host CA defaults, duplicating extensions.
+    subprocess.run(['openssl', 'req', '-config', '/dev/stdin', '-x509', '-newkey', 'rsa:3072', '-nodes', '-days', '3650',
                     '-keyout', str(directory / 'ca.key'), '-out', str(directory / 'ca.crt'),
                     '-subj', '/CN=Oxidal personal device CA', '-addext', 'basicConstraints=critical,CA:TRUE',
                     '-addext', 'keyUsage=critical,keyCertSign,cRLSign', '-addext', 'subjectKeyIdentifier=hash'],
-                   check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                   input=b'[req]\ndistinguished_name=dn\n[dn]\n', check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.run(['openssl', 'req', '-new', '-newkey', 'rsa:3072', '-nodes',
                     '-keyout', str(directory / 'server.key'), '-out', str(directory / 'server.csr'),
                     '-subj', '/CN=oxidal.local'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
