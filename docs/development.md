@@ -16,6 +16,8 @@ Automatic releases are disabled while CI is being stabilized. The existing relea
 
 `rustup run 1.95.0 rust-script scripts/release.rs notes --since <release-ref>` previews grouped notes from commits since an ancestor release. The command also accepts individual commit titles in place of `--since <release-ref>`. It omits internal changes and does not publish a release. The first 1.0.0 notes are written manually.
 
+`rustup run 1.95.0 rust-script scripts/release.rs plan --since <release-tag>` previews the next version from commits after an ancestor tag such as `v1.0.0`. It does not change version files or publish a release.
+
 Physical audio, gapless switching/trails, real MIDI transport, target-phone performance, image boot and recovery require independent qualification. Use a fresh SD card for Pi tests and preserve any existing working installation.
 
 ## Technology stack

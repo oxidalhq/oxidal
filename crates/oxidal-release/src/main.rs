@@ -203,6 +203,16 @@ fn titles_since(repo: &Path, since: &str) -> Result<Vec<String>, Box<dyn std::er
         .map(str::to_owned)
         .collect())
 }
+
+fn plan_since(repo: &Path, release: &str) -> Result<String, Box<dyn std::error::Error>> {
+    let version = release
+        .strip_prefix('v')
+        .ok_or("Release tag must start with v")?;
+    next_version(
+        version,
+        &titles_since(repo, &format!("refs/tags/{release}"))?,
+    )
+}
 fn main() {
     let args: Vec<_> = env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("notes") {
@@ -223,6 +233,22 @@ fn main() {
         print!("{}", release_notes(&args[1..]));
         return;
     }
+    if args.first().map(String::as_str) == Some("plan")
+        && args.get(1).map(String::as_str) == Some("--since")
+    {
+        if args.len() != 3 {
+            eprintln!("Usage: rust-script scripts/release.rs plan --since <release-tag>");
+            process::exit(2);
+        }
+        match plan_since(Path::new("."), &args[2]) {
+            Ok(version) => println!("{version}"),
+            Err(error) => {
+                eprintln!("Version planning failed: {error}");
+                process::exit(1);
+            }
+        }
+        return;
+    }
     if args.first().map(String::as_str) == Some("plan") && args.len() >= 2 {
         match next_version(&args[1], &args[2..]) {
             Ok(version) => println!("{version}"),
@@ -235,7 +261,7 @@ fn main() {
     }
     if args.first().map(String::as_str) != Some("verify") || !(2..=3).contains(&args.len()) {
         eprintln!(
-            "Usage: rust-script scripts/release.rs verify <bundle-directory> [expected-commit] | plan <version> [commit-title...] | notes [commit-title...] | notes --since <release-ref>"
+            "Usage: rust-script scripts/release.rs verify <bundle-directory> [expected-commit] | plan <version> [commit-title...] | plan --since <release-tag> | notes [commit-title...] | notes --since <release-ref>"
         );
         process::exit(2);
     }
@@ -331,6 +357,8 @@ mod tests {
             titles_since(&dir, "v1.0.0").unwrap(),
             ["fix: after release"]
         );
+        assert_eq!(plan_since(&dir, "v1.0.0").unwrap(), "1.0.1");
+        assert!(plan_since(&dir, "1.0.0").is_err());
         assert!(titles_since(&dir, "missing").is_err());
         fs::remove_dir_all(dir).unwrap();
     }
