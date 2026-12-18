@@ -71,10 +71,23 @@ def main():
         metadata = git('show', '-s', '--format=%B%n%an%n%ae%n%cn%n%ce', commit)
         if any(pattern.search(metadata) for pattern in PATTERNS):
             errors.add(f'Private data pattern in commit metadata: {commit[:12]}')
-    for oid, name in blobs.items():
-        content = git('cat-file', 'blob', oid)
-        if any(pattern.search(content) for pattern in PATTERNS):
-            errors.add(f'Private data pattern in blob: {name}')
+    # A single Git process avoids launching one process per historical blob.
+    with subprocess.Popen(['git', 'cat-file', '--batch'], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE) as reader:
+        for oid, name in blobs.items():
+            reader.stdin.write(f'{oid}\n'.encode())
+            reader.stdin.flush()
+            header = reader.stdout.readline().split()
+            if len(header) != 3 or header[0] != oid.encode() or header[1] != b'blob':
+                raise RuntimeError(f'Unable to read indexed blob {oid}')
+            content = reader.stdout.read(int(header[2]))
+            if len(content) != int(header[2]) or reader.stdout.read(1) != b'\n':
+                raise RuntimeError(f'Incomplete indexed blob {oid}')
+            if any(pattern.search(content) for pattern in PATTERNS):
+                errors.add(f'Private data pattern in blob: {name}')
+        reader.stdin.close()
+        if reader.wait() != 0:
+            raise RuntimeError('Unable to scan Git objects')
     if errors:
         print('\n'.join(sorted(errors)), file=sys.stderr)
         return 1
