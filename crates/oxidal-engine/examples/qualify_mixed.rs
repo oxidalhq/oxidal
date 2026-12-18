@@ -67,6 +67,19 @@ fn rig(serial: bool) -> Rig {
 }
 fn main() -> Result<(), Box<dyn Error>> {
     let root = std::env::var("OXIDAL_QUALIFICATION_DATA")?;
+    #[cfg(feature = "qualification")]
+    {
+        // Give the HTTP worker the authored sleep-tail plugin without adding
+        // the entire Cargo build directory to LV2 discovery.
+        let plugins = Path::new(&root).join("test-plugins/contract.lv2");
+        std::fs::create_dir_all(&plugins)?;
+        for file in ["manifest.ttl", "plugin.ttl", "plugin.so"] {
+            std::fs::copy(
+                oxidal_lv2::qualification_bundle().join(file),
+                plugins.join(file),
+            )?;
+        }
+    }
     let bundles =
         std::env::var("OXIDAL_LV2_EXTERNAL_DIR").unwrap_or_else(|_| "/usr/lib/lv2".into());
     let world = World::bundle(&Path::new(&bundles).join("amp-swh.lv2"))?;

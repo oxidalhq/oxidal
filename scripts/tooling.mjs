@@ -274,7 +274,7 @@ if (mode === 'bootstrap') {
         '-p',
         'oxidal-engine',
         '--features',
-        'native',
+        'qualification',
         '--example',
         'qualify_mixed',
       ],
@@ -282,6 +282,19 @@ if (mode === 'bootstrap') {
     );
     const audioEnv = {
       ...env,
+      OXIDAL_TEST_GRAPH_WORKER: join(targetDir, 'debug/oxidal-graph-worker'),
+      OXIDAL_TONE3000_TEST_LSTM: join(
+        root,
+        '.local/tone3000/source/plugin/NeuralAmpModelerCore/example_models/lstm.nam',
+      ),
+      OXIDAL_TONE3000_TEST_WAVENET: join(
+        root,
+        '.local/tone3000/source/plugin/NeuralAmpModelerCore/example_models/wavenet.nam',
+      ),
+      OXIDAL_TONE3000_TEST_FULL_RIG: join(
+        root,
+        '.local/tone3000/source/test/files/a2-amp-cab-test.nam',
+      ),
       OXIDAL_AUDIO_QUALIFY_NULL: '1',
       OXIDAL_TEST_AUDIO_WORKER: join(targetDir, 'debug/oxidal-audio-worker'),
       OXIDAL_TEST_NATIVE_WORKER: join(targetDir, 'debug/oxidal-native-worker'),
@@ -310,6 +323,20 @@ if (mode === 'bootstrap') {
     run(
       'cargo',
       [
+        'build',
+        '--locked',
+        '-p',
+        'oxidal-lv2',
+        '--features',
+        'qualification',
+        '--bin',
+        'oxidal-graph-worker',
+      ],
+      { env },
+    );
+    run(
+      'cargo',
+      [
         'test',
         '--locked',
         '-p',
@@ -324,6 +351,11 @@ if (mode === 'bootstrap') {
       {
         env: {
           ...audioEnv,
+          LV2_PATH: [
+            join(env.OXIDAL_QUALIFICATION_DATA, 'test-plugins'),
+            env.LV2_PATH,
+          ].join(delimiter),
+          OXIDAL_GRAPH_QUALIFY_NULL: '1',
           OXIDAL_RIG_QUALIFY_NULL: '1',
           OXIDAL_TEST_RIG_WORKER: env.OXIDAL_TEST_RIG_WORKER,
           OXIDAL_TEST_BUNDLE_ROOT: join(
