@@ -2381,6 +2381,7 @@ pub(super) async fn command(
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    #[cfg(not(all(target_os = "linux", feature = "alsa")))]
     use crate::device_wait::TEST_DEVICE_MISSING;
     use std::os::unix::fs::PermissionsExt;
     static OWNER_TEST: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
