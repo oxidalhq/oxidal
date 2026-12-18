@@ -93,7 +93,15 @@ fn verify(
 fn next_version(version: &str, titles: &[String]) -> Result<String, Box<dyn std::error::Error>> {
     let parts: Vec<u64> = version
         .split('.')
-        .map(str::parse)
+        .map(|part| {
+            if part.is_empty()
+                || (part.len() > 1 && part.starts_with('0'))
+                || !part.bytes().all(|byte| byte.is_ascii_digit())
+            {
+                return Err("Invalid version component");
+            }
+            part.parse().map_err(|_| "Version component is too large")
+        })
         .collect::<Result<_, _>>()?;
     let [major, minor, patch] = parts.as_slice() else {
         return Err("Version must be major.minor.patch".into());
@@ -114,9 +122,21 @@ fn next_version(version: &str, titles: &[String]) -> Result<String, Box<dyn std:
         }
     }
     Ok(match bump {
-        3 => format!("{}.0.0", major + 1),
-        2 => format!("{}.{}.0", major, minor + 1),
-        1 => format!("{}.{}.{}", major, minor, patch + 1),
+        3 => format!(
+            "{}.0.0",
+            major.checked_add(1).ok_or("Major version overflow")?
+        ),
+        2 => format!(
+            "{}.{}.0",
+            major,
+            minor.checked_add(1).ok_or("Minor version overflow")?
+        ),
+        1 => format!(
+            "{}.{}.{}",
+            major,
+            minor,
+            patch.checked_add(1).ok_or("Patch version overflow")?
+        ),
         _ => version.to_owned(),
     })
 }
@@ -389,6 +409,8 @@ mod tests {
             "1.2.3"
         );
         assert!(next_version("wrong", &[]).is_err());
+        assert!(next_version("01.2.3", &[]).is_err());
+        assert!(next_version("1.2.18446744073709551615", &["fix: x".into()]).is_err());
     }
 
     #[test]
