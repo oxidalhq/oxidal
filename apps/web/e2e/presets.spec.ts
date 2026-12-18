@@ -2443,18 +2443,20 @@ test('graph authoring creates an installed effect rig and saves live controls', 
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    const buttons = await playback.getByRole('button').all();
+    const heights = await playback
+      .getByRole('button')
+      .evaluateAll((buttons) =>
+        buttons
+          .map((button) => button.getBoundingClientRect().height)
+          .filter((height) => height > 0),
+      );
     const minimumHeight = (await page.evaluate(
       () => matchMedia('(pointer: coarse)').matches,
     ))
       ? 44
       : 28;
-    for (const button of buttons) {
-      if (await button.isVisible())
-        expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(
-          minimumHeight,
-        );
-    }
+    expect(heights.length).toBeGreaterThan(0);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(minimumHeight);
     // Capture from a stable top-of-page position: full-page screenshots otherwise
     // place the sticky meter strip over content from the prior scrolled viewport.
     await expect(page.getByTestId('resource-state')).toHaveText(
