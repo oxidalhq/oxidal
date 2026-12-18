@@ -213,9 +213,47 @@ fn plan_since(repo: &Path, release: &str) -> Result<String, Box<dyn std::error::
         &titles_since(repo, &format!("refs/tags/{release}"))?,
     )
 }
+
+fn latest_release(repo: &Path) -> Result<String, Box<dyn std::error::Error>> {
+    let result = Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args([
+            "describe",
+            "--tags",
+            "--first-parent",
+            "--match",
+            "v[0-9]*",
+            "--abbrev=0",
+        ])
+        .output()?;
+    if !result.status.success() {
+        return Err("No release tag found on the first-parent history".into());
+    }
+    let tag = String::from_utf8(result.stdout)?.trim().to_owned();
+    let version = tag.strip_prefix('v').ok_or("Invalid release tag")?;
+    // Refuse prerelease or malformed tags rather than planning from one silently.
+    next_version(version, &[])?;
+    Ok(tag)
+}
 fn main() {
     let args: Vec<_> = env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("notes") {
+        if args.get(1).map(String::as_str) == Some("--latest") {
+            if args.len() != 2 {
+                eprintln!("Usage: rust-script scripts/release.rs notes --latest");
+                process::exit(2);
+            }
+            match latest_release(Path::new(".")).and_then(|tag| titles_since(Path::new("."), &tag))
+            {
+                Ok(titles) => print!("{}", release_notes(&titles)),
+                Err(error) => {
+                    eprintln!("Release notes failed: {error}");
+                    process::exit(1);
+                }
+            }
+            return;
+        }
         if args.get(1).map(String::as_str) == Some("--since") {
             if args.len() != 3 {
                 eprintln!("Usage: rust-script scripts/release.rs notes --since <release-ref>");
@@ -231,6 +269,19 @@ fn main() {
             return;
         }
         print!("{}", release_notes(&args[1..]));
+        return;
+    }
+    if args.first().map(String::as_str) == Some("plan")
+        && args.get(1).map(String::as_str) == Some("--latest")
+        && args.len() == 2
+    {
+        match latest_release(Path::new(".")).and_then(|tag| plan_since(Path::new("."), &tag)) {
+            Ok(version) => println!("{version}"),
+            Err(error) => {
+                eprintln!("Version planning failed: {error}");
+                process::exit(1);
+            }
+        }
         return;
     }
     if args.first().map(String::as_str) == Some("plan")
@@ -261,7 +312,7 @@ fn main() {
     }
     if args.first().map(String::as_str) != Some("verify") || !(2..=3).contains(&args.len()) {
         eprintln!(
-            "Usage: rust-script scripts/release.rs verify <bundle-directory> [expected-commit] | plan <version> [commit-title...] | plan --since <release-tag> | notes [commit-title...] | notes --since <release-ref>"
+            "Usage: rust-script scripts/release.rs verify <bundle-directory> [expected-commit] | plan <version> [commit-title...] | plan --since <release-tag> | plan --latest | notes [commit-title...] | notes --since <release-ref> | notes --latest"
         );
         process::exit(2);
     }
@@ -338,6 +389,7 @@ mod tests {
             );
         };
         git(&["init", "-q"]);
+        assert!(latest_release(&dir).is_err());
         let commit = |title| {
             git(&[
                 "-c",
@@ -358,6 +410,7 @@ mod tests {
             ["fix: after release"]
         );
         assert_eq!(plan_since(&dir, "v1.0.0").unwrap(), "1.0.1");
+        assert_eq!(latest_release(&dir).unwrap(), "v1.0.0");
         assert!(plan_since(&dir, "1.0.0").is_err());
         assert!(titles_since(&dir, "missing").is_err());
         fs::remove_dir_all(dir).unwrap();

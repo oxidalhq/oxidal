@@ -18,6 +18,8 @@ Automatic releases are disabled while CI is being stabilized. The existing relea
 
 `rustup run 1.95.0 rust-script scripts/release.rs plan --since <release-tag>` previews the next version from commits after an ancestor tag such as `v1.0.0`. It does not change version files or publish a release.
 
+Use `notes --latest` or `plan --latest` to select the latest release tag on the current first-parent history. The commands fail when there is no release tag; they do not create the first release.
+
 Physical audio, gapless switching/trails, real MIDI transport, target-phone performance, image boot and recovery require independent qualification. Use a fresh SD card for Pi tests and preserve any existing working installation.
 
 ## Technology stack
