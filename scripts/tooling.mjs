@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 
 import { root, run, rustEnv } from './process.mjs';
 
@@ -220,6 +220,19 @@ if (mode === 'bootstrap') {
     },
   });
   if (process.platform === 'linux') {
+    const holdBuild = join(root, '.local/hold-qualification');
+    run('cmake', [
+      '-S',
+      'native/hold',
+      '-B',
+      holdBuild,
+      '-DCMAKE_BUILD_TYPE=Release',
+    ]);
+    run('cmake', ['--build', holdBuild, '--parallel', '2']);
+    run('ctest', ['--test-dir', holdBuild, '--output-on-failure']);
+    env.LV2_PATH = [holdBuild, process.env.LV2_PATH ?? '/usr/lib/lv2'].join(
+      delimiter,
+    );
     run(
       'cargo',
       [
