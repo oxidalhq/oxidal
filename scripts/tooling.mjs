@@ -230,9 +230,11 @@ if (mode === 'bootstrap') {
     ]);
     run('cmake', ['--build', holdBuild, '--parallel', '2']);
     run('ctest', ['--test-dir', holdBuild, '--output-on-failure']);
-    env.LV2_PATH = [holdBuild, process.env.LV2_PATH ?? '/usr/lib/lv2'].join(
-      delimiter,
-    );
+    env.OXIDAL_LV2_EXTERNAL_DIR ??= '/usr/lib/lv2';
+    env.LV2_PATH = [
+      holdBuild,
+      process.env.LV2_PATH ?? env.OXIDAL_LV2_EXTERNAL_DIR,
+    ].join(delimiter);
     run(
       'cargo',
       [
