@@ -20,10 +20,10 @@ import { AboutPage } from '@oxidal/design-system/patterns/about-page';
 import { BlockTile } from '@oxidal/design-system/widgets/block-tile';
 
 import { capabilities } from './api';
+import { REPOSITORY } from './productInfo';
 
 type Health = Awaited<ReturnType<typeof capabilities>>;
 
-const REPOSITORY = 'https://github.com/oxidalhq/oxidal';
 const AGENTICFLOWX = 'https://github.com/AgenticFlowX/afx';
 
 const FEATURES: { icon: ReactNode; title: string; text: string }[] = [

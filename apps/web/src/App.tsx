@@ -85,6 +85,7 @@ import {
   type Snapshot,
   type StorageState,
 } from './api';
+import { AppFooter } from './AppFooter';
 import { AppSearch } from './AppSearch';
 import { AudioSettings } from './AudioSettings';
 import { SplitStatus } from './components/media/NowPlaying';
@@ -810,6 +811,7 @@ function InstrumentApp() {
               </FeatureBoundary>
             ) : undefined
           }
+          footer={lock.protect ? undefined : <AppFooter focus={focus} />}
           rig={view === 'rig'}
           rigHasCanvas={audioRunning}
           stage={displayMode === 'stage'}

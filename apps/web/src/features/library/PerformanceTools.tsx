@@ -29,6 +29,7 @@ export function PerformanceTools({
   rigHasCanvas = true,
   focus = false,
   library,
+  footer,
   children,
 }: {
   connected: boolean;
@@ -41,6 +42,8 @@ export function PerformanceTools({
   rigHasCanvas?: boolean;
   focus?: boolean;
   library?: ReactNode;
+  /** The product footer, shown over the Rig except on stage or while performing. */
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   // Keep the page mounted and the two layouts independent when switching views.
@@ -80,6 +83,7 @@ export function PerformanceTools({
           >
             {children}
           </AppDock>
+          {rig && !stage && !performing && footer}
         </VenueProvider>
       </TunerProvider>
     </LinkedSheetProvider>

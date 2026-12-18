@@ -1,8 +1,15 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 
+// The footer shows this release version, read from the web app's package.json.
+const { version } = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
+) as { version: string };
+
 export default defineConfig({
+  define: { __OXIDAL_VERSION__: JSON.stringify(version) },
   plugins: [react(), tailwindcss()],
   server: {
     strictPort: true,
