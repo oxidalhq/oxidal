@@ -120,8 +120,49 @@ fn next_version(version: &str, titles: &[String]) -> Result<String, Box<dyn std:
         _ => version.to_owned(),
     })
 }
+
+// Only player-facing changes belong in generated notes. The first 1.0.0
+// release is written separately by the owner, so this is a preview only.
+fn release_notes(titles: &[String]) -> String {
+    let mut sections: [Vec<&str>; 3] = [Vec::new(), Vec::new(), Vec::new()];
+    for title in titles {
+        let Some((kind, description)) = title.split_once(": ") else {
+            continue;
+        };
+        let kind = kind.trim_end_matches('!').split('(').next().unwrap_or("");
+        let section = match kind {
+            "feat" => 0,
+            "fix" => 1,
+            "perf" => 2,
+            _ => continue,
+        };
+        let description = description.trim();
+        if !description.is_empty() {
+            sections[section].push(description);
+        }
+    }
+    let mut output = String::new();
+    for (heading, entries) in ["Features", "Fixes", "Performance"]
+        .into_iter()
+        .zip(sections)
+    {
+        if entries.is_empty() {
+            continue;
+        }
+        output.push_str(&format!("## {heading}\n\n"));
+        for entry in entries {
+            output.push_str(&format!("- {entry}\n"));
+        }
+        output.push('\n');
+    }
+    output
+}
 fn main() {
     let args: Vec<_> = env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("notes") {
+        print!("{}", release_notes(&args[1..]));
+        return;
+    }
     if args.first().map(String::as_str) == Some("plan") && args.len() >= 2 {
         match next_version(&args[1], &args[2..]) {
             Ok(version) => println!("{version}"),
@@ -134,7 +175,7 @@ fn main() {
     }
     if args.first().map(String::as_str) != Some("verify") || !(2..=3).contains(&args.len()) {
         eprintln!(
-            "Usage: rust-script scripts/release.rs verify <bundle-directory> [expected-commit] | plan <version> [commit-title...]"
+            "Usage: rust-script scripts/release.rs verify <bundle-directory> [expected-commit] | plan <version> [commit-title...] | notes [commit-title...]"
         );
         process::exit(2);
     }
@@ -167,6 +208,24 @@ mod tests {
             "1.2.3"
         );
         assert!(next_version("wrong", &[]).is_err());
+    }
+
+    #[test]
+    fn notes_include_player_changes_and_omit_internal_work() {
+        let titles = [
+            "fix(audio): restore playback",
+            "ci: update runner",
+            "feat!: add scenes",
+            "perf: load presets faster",
+            "docs: update guide",
+            "not a conventional commit",
+        ]
+        .map(str::to_owned);
+        assert_eq!(
+            release_notes(&titles),
+            "## Features\n\n- add scenes\n\n## Fixes\n\n- restore playback\n\n## Performance\n\n- load presets faster\n\n"
+        );
+        assert!(release_notes(&["ci: update runner".into()]).is_empty());
     }
 
     #[test]
