@@ -184,7 +184,7 @@ export function ScenePads({
                   {...holdProps(scene)}
                   // As C2 on a phone: the sounding scene keeps its name, the
                   // others show their number (the label still names them).
-                  className={`relative flex min-h-control items-center gap-2 rounded-t-lg border border-b-0 py-1 pr-9 pl-3 text-sm focus-visible:outline-2 focus-visible:outline-ring [@media(pointer:coarse)]:min-h-touch ${on ? '-mb-px border-border bg-card font-semibold' : 'border-transparent text-muted-foreground hover:bg-accent max-md:min-w-10 max-md:justify-center max-md:pr-3'} ${on && fading ? 'animate-pulse' : ''}`}
+                  className={`relative flex min-h-control items-center gap-2 rounded-t-lg border border-b-0 py-1 pr-9 pl-3 text-sm [@media(pointer:coarse)]:min-w-28 [@media(pointer:coarse)]:pr-14 focus-visible:outline-2 focus-visible:outline-ring [@media(pointer:coarse)]:min-h-touch ${on ? '-mb-px border-border bg-card font-semibold' : 'border-transparent text-muted-foreground hover:bg-accent max-md:min-w-10! max-md:justify-center max-md:pr-3!'} ${on && fading ? 'animate-pulse' : ''}`}
                 >
                   <span
                     aria-hidden="true"
