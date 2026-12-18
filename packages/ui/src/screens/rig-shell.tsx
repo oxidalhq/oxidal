@@ -15,9 +15,12 @@ import { READINGS } from './fixtures';
  */
 export function RigScreen({
   status = 'simple',
+  footer,
   children,
 }: {
   status?: 'simple' | 'detailed';
+  /** The product footer: a quiet line over the bottom edge. It takes no space. */
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   const [where, setWhere] = useState<RigDestination>('rig');
@@ -34,7 +37,14 @@ export function RigScreen({
           <ResourceStrip readings={READINGS} />
         </aside>
       )}
-      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {children}
+        {footer && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[3] flex justify-center [&_a]:pointer-events-auto">
+            {footer}
+          </div>
+        )}
+      </div>
       <RigBottomTabs destination={where} onNavigate={setWhere} />
     </div>
   );

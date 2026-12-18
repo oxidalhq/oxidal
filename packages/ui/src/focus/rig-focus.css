@@ -1229,3 +1229,23 @@
   ):not([class*='rounded-none']) {
   border-radius: 12px;
 }
+
+/* The product footer: one quiet line on the bottom edge, under the controls. */
+.rf-product {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 2px;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.rf-product a {
+  pointer-events: auto;
+}
+/* A phone has no spare line under the controls. About shows the same details. */
+@media (max-width: 679px) {
+  .rf-product {
+    display: none;
+  }
+}

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
+import { ProductFooter } from '../patterns/product-footer';
 import { Library } from './library';
 import { Perform } from './perform';
 import { Rig } from './rig';
@@ -189,6 +190,69 @@ export const RigDetailedStatus: StoryObj = {
   name: 'Rig · detailed status strip',
   render: () => (
     <RigScreen status="detailed">
+      <Rig chainView="map" className="min-h-0 flex-1" />
+    </RigScreen>
+  ),
+};
+
+const REPOSITORY = 'https://github.com/oxidalhq/oxidal';
+
+/**
+ * One quiet label over the bottom edge of the Rig: release version, author and
+ * licence. The version comes from the web app's package.json and links to its
+ * GitHub release, the author links to About and the licence to the LICENSE file
+ * on the main branch. It takes no space, has no border and is not on Stage.
+ */
+export const RigProductFooter: StoryObj = {
+  name: 'Rig · product footer',
+  render: () => (
+    <RigScreen
+      footer={
+        <ProductFooter
+          version="0.1.0"
+          releaseHref={`${REPOSITORY}/releases/tag/v0.1.0`}
+          author="Richard Sentino"
+          aboutHref="#about"
+          licence="AGPL-3.0"
+          licenceHref={`${REPOSITORY}/blob/main/LICENSE`}
+        />
+      }
+    >
+      <Rig chainView="map" className="min-h-0 flex-1" />
+    </RigScreen>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('link', { name: 'v0.1.0' })).toHaveAttribute(
+      'href',
+      `${REPOSITORY}/releases/tag/v0.1.0`,
+    );
+    await expect(
+      canvas.getByRole('link', { name: 'Richard Sentino' }),
+    ).toHaveAttribute('href', '#about');
+    await expect(
+      canvas.getByRole('link', { name: 'AGPL-3.0' }),
+    ).toHaveAttribute('href', `${REPOSITORY}/blob/main/LICENSE`);
+  },
+};
+
+/** The same line while debugging a deploy: the build id follows the version. */
+export const RigProductFooterBuild: StoryObj = {
+  name: 'Rig · product footer with build id',
+  render: () => (
+    <RigScreen
+      footer={
+        <ProductFooter
+          version="0.1.0"
+          build="3359a20"
+          releaseHref={`${REPOSITORY}/releases/tag/v0.1.0`}
+          author="Richard Sentino"
+          aboutHref="#about"
+          licence="AGPL-3.0"
+          licenceHref={`${REPOSITORY}/blob/main/LICENSE`}
+        />
+      }
+    >
       <Rig chainView="map" className="min-h-0 flex-1" />
     </RigScreen>
   ),

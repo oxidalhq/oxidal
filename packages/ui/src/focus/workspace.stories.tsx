@@ -8,6 +8,7 @@ import { cn } from '../lib/cn';
 import { layoutOf } from '../lib/dock-layout';
 import { DockPlayer } from '../patterns/dock-player';
 import { type DockTool, DockZones } from '../patterns/dock-zones';
+import { ProductFooter } from '../patterns/product-footer';
 import type { CanvasNoteData } from '../widgets/canvas-note';
 import { RigFocus } from './rig-workspace';
 
@@ -494,5 +495,51 @@ export const DocksAndNotes: Story = {
     await expect(
       await canvas.findByRole('note', { name: /Note: Verse 2/ }),
     ).toBeVisible();
+  },
+};
+
+const REPOSITORY = 'https://github.com/oxidalhq/oxidal';
+const footer = (
+  <ProductFooter
+    version="0.1.0"
+    releaseHref={`${REPOSITORY}/releases/tag/v0.1.0`}
+    author="Richard Sentino"
+    aboutHref="#about"
+    licence="AGPL-3.0"
+    licenceHref={`${REPOSITORY}/blob/main/LICENSE`}
+  />
+);
+
+/**
+ * The product footer on the Focus canvas: one small label on the bottom edge,
+ * under the scene and playback controls. The version, author and licence are separate links. Performing and the locked stage view
+ * hide it, and so does a phone, where the controls leave no spare line. The
+ * About page shows the same details.
+ */
+export const ProductFooterLine: Story = {
+  name: 'Product footer',
+  render: () => <RigFocus example="studio" footer={footer} />,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('link', { name: 'v0.1.0' })).toHaveAttribute(
+      'href',
+      `${REPOSITORY}/releases/tag/v0.1.0`,
+    );
+    await expect(
+      canvas.getByRole('link', { name: 'Richard Sentino' }),
+    ).toHaveAttribute('href', '#about');
+    await expect(
+      canvas.getByRole('link', { name: 'AGPL-3.0' }),
+    ).toHaveAttribute('href', `${REPOSITORY}/blob/main/LICENSE`);
+  },
+};
+
+/** The same line while performing: hidden, so the stage stays clear. */
+export const ProductFooterHiddenWhilePerforming: Story = {
+  name: 'Product footer hidden while performing',
+  render: () => <RigFocus example="perform" footer={footer} />,
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.queryByRole('contentinfo', { name: 'About this build' }),
+    ).toBeNull();
   },
 };

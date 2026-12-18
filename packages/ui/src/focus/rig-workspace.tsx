@@ -14,7 +14,7 @@ import {
   SpeakerSlash,
   TreeStructure,
 } from '@phosphor-icons/react';
-import { type CSSProperties, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import './rig-focus.css';
@@ -80,6 +80,7 @@ export function RigFocus({
   memory = 'review',
   notes: initialNotes,
   dockInset = 0,
+  footer,
 }: {
   example?: Example;
   memory?: string;
@@ -87,6 +88,8 @@ export function RigFocus({
   notes?: CanvasNoteData[];
   /** Room kept clear on each side for open docks, as Fit rig does. */
   dockInset?: number;
+  /** The product footer: a quiet line at the bottom edge, hidden while performing. */
+  footer?: ReactNode;
 }) {
   const [preset, setPreset] = useState(() => initialPreset(example));
   const [notes, setNotes] = useState(initialNotes);
@@ -131,6 +134,7 @@ export function RigFocus({
         notes,
         setNotes,
         dockInset,
+        footer,
       }}
       versions={
         library[preset.id] ?? [
@@ -167,6 +171,7 @@ function Workspace({
   notes,
   setNotes,
   dockInset,
+  footer,
   versions,
   save,
 }: {
@@ -194,6 +199,7 @@ function Workspace({
   notes?: CanvasNoteData[];
   setNotes: (notes: CanvasNoteData[]) => void;
   dockInset: number;
+  footer?: ReactNode;
   versions: Version[];
   save: (v: Version[]) => void;
 }) {
@@ -1264,6 +1270,9 @@ function Workspace({
           />
         )}
       </div>
+      {footer && !perform && !protect && (
+        <div className="rf-product">{footer}</div>
+      )}
     </main>
   );
 }
