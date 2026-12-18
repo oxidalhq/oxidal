@@ -116,7 +116,7 @@ export function SoundFilters({
           </PopoverTrigger>
           <PopoverContent
             align="end"
-            className="grid w-[min(34rem,calc(100vw-2rem))] gap-4"
+            className="grid max-h-[var(--radix-popover-content-available-height)] w-[min(34rem,calc(100vw-2rem))] gap-4 overflow-y-auto"
           >
             {groups.map((group) => (
               <fieldset key={group} className="m-0 grid gap-2 border-0 p-0">
