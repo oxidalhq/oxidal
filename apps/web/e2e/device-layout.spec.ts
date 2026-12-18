@@ -7,6 +7,7 @@ import {
   openCapsule,
   selectSettingsSection,
   setDisplayMode,
+  useClassicNavigation,
 } from './display';
 import { horizontalProblems } from './horizontal-layout';
 
@@ -30,6 +31,7 @@ async function fits(page: Page) {
       // Nor are controls that are hidden or faded out, such as the folded
       // capsule's bubble while the capsule is open.
       if (
+        element.closest('[aria-hidden="true"], [inert]') ||
         !element.checkVisibility({
           visibilityProperty: true,
           opacityProperty: true,
@@ -182,10 +184,13 @@ test.beforeEach(async ({ page, request }, testInfo) => {
     expect(response.ok(), await response.text()).toBe(true);
     state = await response.json();
   }
+  await useClassicNavigation(page);
   await page.goto('/?development=simulator');
   await expect(
-    page.getByRole('complementary', { name: 'DSP and system resources' }),
-  ).toHaveAttribute('data-connected', 'true');
+    page
+      .locator('[aria-label="DSP and system resources"][data-connected="true"]')
+      .first(),
+  ).toBeAttached();
 });
 
 test('device portrait and landscape keep controls accessible and preserve a rotating edit', async ({
@@ -723,6 +728,7 @@ test('stage display navigation retains contrast after touch and hover', async ({
   });
   const mouse = await mouseContext.newPage();
   try {
+    await useClassicNavigation(mouse);
     await mouse.goto('/?development=simulator');
     for (const target of [page, mouse]) {
       const pointer = target === page ? 'touch' : 'mouse';
