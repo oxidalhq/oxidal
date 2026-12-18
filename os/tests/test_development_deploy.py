@@ -244,7 +244,16 @@ class PublicCertificateTests(unittest.TestCase):
             ['openssl', 'verify', '-CAfile', str(self.access / 'ca.crt'), str(self.access / 'server.crt')],
             capture_output=True, text=True,
         )
-        self.assertEqual(verification.returncode, 0, verification.stderr)
+        if verification.returncode:
+            details = []
+            for certificate in (self.access / 'ca.crt', self.access / 'server.crt'):
+                result = subprocess.run(
+                    ['openssl', 'x509', '-in', str(certificate), '-noout', '-subject', '-issuer', '-text'],
+                    capture_output=True, text=True,
+                )
+                details.append(result.stdout)
+            version = subprocess.run(['openssl', 'version'], capture_output=True, text=True)
+            self.fail(f'{version.stdout}\n{verification.stderr}\n' + '\n'.join(details))
         result = deploy.certificate_files(self.files()['ca.crt'], self.access / 'server.crt', True)
         metadata = json.loads(result['certificate.json'])
         actual = subprocess.check_output(['openssl', 'x509', '-in', str(self.access / 'ca.crt'), '-noout', '-fingerprint', '-sha256'], text=True).strip().split('=', 1)[1]

@@ -33,6 +33,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .node-version
+      - name: Check macOS certificate generation
+        if: runner.os == 'macOS'
+        run: python3 -m unittest discover -s os/tests -p test_development_deploy.py -v
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         if: github.event_name != 'schedule'
         with:
