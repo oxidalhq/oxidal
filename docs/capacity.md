@@ -45,6 +45,21 @@ cleanly at 128 and 64 frames. Effects before the amp, reverbs only and parallel
 branches (up to 16 effects) also ran cleanly. Each effect costs roughly 20 to 70 µs.
 Reverbs and parallel branches cost the most.
 
+## The Load reading in the Rig
+
+The Rig adds the TONE3000 blocks of every preset that plays and compares the
+total with a guide for your saved audio buffer. The guide is 12 blocks at 64
+frames and grows in step with the buffer (24 at 128 frames). Nothing shows
+until the total passes the guide, so a regular chain stays quiet. Passing it
+shows **Load** beside CPU in the right margin, as a multiple of the guide.
+
+The guide is provisional. It comes from the v0.0.14 offline timings on a
+Raspberry Pi 5 (about 50 µs of a 1,333 µs buffer per block while the rig
+plays, keeping half the buffer free) and from a rig of about 30 blocks that
+stopped the audio worker at 64 frames. It is not yet a measured curve.
+The reading never blocks importing, editing or playing. A saved bypass takes a
+preset out of the total; scene paths that sleep are not yet taken out.
+
 ## What is not yet measured
 
 - Round-trip latency through the interface. Buffer size alone does not give it.

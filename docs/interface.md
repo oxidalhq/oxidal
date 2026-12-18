@@ -305,13 +305,13 @@ or saving a new version keeps that date.
 
 Classic keeps the chain in a panel with a floating bar at the top.
 
-| Part            | What it holds                                                                                                                                                          |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Wordmark        | Press it to go to the Rig.                                                                                                                                             |
-| Top bar         | **☰** (tools, display mode, Protect, restart and shut down, About), the page name and **Mute**. On the Rig it also holds the playing preset, **‹ ›** and **Perform**. |
-| Chain bar       | Map or Tree, zoom and fit, **+ Add**, **Changes**, **Save** and **Hide**.                                                                                              |
-| Edge lanes      | Input and output meters, guitar, output level, MIDI controller, DSP, CPU, temperature, xruns and clips.                                                                |
-| Scene row **⋯** | Edit scenes, Scene settings and Scene change.                                                                                                                          |
+| Part            | What it holds                                                                                                                                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Wordmark        | Press it to go to the Rig.                                                                                                                                                                                                                  |
+| Top bar         | **☰** (tools, display mode, Protect, restart and shut down, About), the page name and **Mute**. On the Rig it also holds the playing preset, **‹ ›** and **Perform**.                                                                      |
+| Chain bar       | Map or Tree, zoom and fit, **+ Add**, **Changes**, **Save** and **Hide**.                                                                                                                                                                   |
+| Edge lanes      | Input and output meters, guitar, output level, MIDI controller, DSP, CPU, temperature, xruns and clips. **Load** appears beside CPU only when the TONE3000 blocks playing at once pass what this device carries at your saved audio buffer. |
+| Scene row **⋯** | Edit scenes, Scene settings and Scene change.                                                                                                                                                                                               |
 
 - While you play, the top bar folds into a small bubble after a few seconds.
   **Settings → Display → Keep the menu open while playing** stops that.

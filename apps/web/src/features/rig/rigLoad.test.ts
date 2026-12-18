@@ -1,0 +1,105 @@
+import { expect, it } from 'vitest';
+
+import type { RigDocument } from '../../api';
+import {
+  rigLoadFor,
+  rigLoadTitle,
+  rigLoadValue,
+  tone3000Blocks,
+} from './rigLoad';
+
+it('shows nothing for a regular chain at the saved buffer', () => {
+  expect(rigLoadFor(0, 64)).toBeNull();
+  // An amp, a cab and a few pedals sit well inside the guide at 64 frames.
+  expect(rigLoadFor(6, 64)).toBeNull();
+  expect(rigLoadFor(12, 64)).toBeNull();
+  // The same rig is heavy at a smaller buffer but not a larger one.
+  expect(rigLoadFor(20, 64)).not.toBeNull();
+  expect(rigLoadFor(20, 128)).toBeNull();
+  // No saved buffer, no guess.
+  expect(rigLoadFor(30, null)).toBeNull();
+  expect(rigLoadFor(30, undefined)).toBeNull();
+});
+
+it('follows the saved buffer, not a fixed 64 frames', () => {
+  const small = rigLoadFor(30, 64)!;
+  const large = rigLoadFor(30, 128)!;
+  expect(small.guide).toBeLessThan(large.guide);
+  expect(small.frames).toBe(64);
+  expect(large.frames).toBe(128);
+  // A bigger buffer is offered when one carries the blocks.
+  expect(rigLoadFor(30, 64)!.suggestedFrames).toBe(192);
+  // None is offered for a rig no allowed buffer carries.
+  expect(rigLoadFor(400, 64)!.suggestedFrames).toBeNull();
+});
+
+it('words the reading as a multiple of the guide, with plain advice', () => {
+  const load = rigLoadFor(27, 64)!;
+  expect(rigLoadValue(load)).toMatch(/^\d+(\.\d)?×$/);
+  expect(rigLoadTitle(load)).toContain('About 27 TONE3000 blocks');
+  expect(rigLoadTitle(load)).toContain('Playing is still allowed');
+  expect(rigLoadTitle(load)).toContain('Settings › Audio');
+});
+
+const manifest = (
+  nodes: Array<{ id: string; instance: string; bypassed?: boolean }>,
+) =>
+  ({
+    resources: [
+      { id: 'r-a', sha256: 'a'.repeat(64) },
+      { id: 'r-b', sha256: 'b'.repeat(64) },
+    ],
+    tone3000: {
+      instances: [
+        { id: 'i-a', preset: 'r-a' },
+        { id: 'i-b', preset: 'r-b' },
+      ],
+    },
+    oxidal: {
+      graph: {
+        nodes: [
+          ...nodes.map((n) => ({ kind: 'tone3000', ...n })),
+          { id: 'fx', kind: 'lv2', instance: 'fx' },
+        ],
+      },
+    },
+  }) as unknown as RigDocument['manifest'];
+
+it('adds the blocks of presets that play and skips bypassed ones', () => {
+  const sizes = new Map([
+    ['a'.repeat(64), 3],
+    ['b'.repeat(64), 5],
+  ]);
+  expect(
+    tone3000Blocks(
+      manifest([
+        { id: 'n1', instance: 'i-a' },
+        { id: 'n2', instance: 'i-b' },
+      ]),
+      sizes,
+    ),
+  ).toBe(8);
+  // The same preset in two parallel paths plays twice.
+  expect(
+    tone3000Blocks(
+      manifest([
+        { id: 'n1', instance: 'i-a' },
+        { id: 'n2', instance: 'i-a' },
+      ]),
+      sizes,
+    ),
+  ).toBe(6);
+  expect(
+    tone3000Blocks(
+      manifest([
+        { id: 'n1', instance: 'i-a' },
+        { id: 'n2', instance: 'i-b', bypassed: true },
+      ]),
+      sizes,
+    ),
+  ).toBe(3);
+  // A preset the library does not list counts as nothing.
+  expect(
+    tone3000Blocks(manifest([{ id: 'n1', instance: 'i-a' }]), new Map()),
+  ).toBe(0);
+});

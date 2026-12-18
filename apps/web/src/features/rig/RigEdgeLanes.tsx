@@ -14,6 +14,12 @@ import { boostKey } from '../../presetChoices';
 import { useResource } from '../../resourceContext';
 import { requestScreen } from '../../screenNavigation';
 import { useDockParts } from '../dock/dockParts';
+import {
+  type RigLoad,
+  rigLoadTitle,
+  rigLoadValue,
+  useRigLoad,
+} from './rigLoad';
 import type { RigViewProps } from './useMixedRigSession';
 
 const minus = (text: string) => text.replace('-', '−');
@@ -101,10 +107,13 @@ export function DeviceEdgeLanes({
   midi,
   midiPort,
   boost,
+  load,
   figuresFrom,
   figureBackdrop,
   className,
 }: {
+  /** The estimate beside DSP and CPU, shown only when the rig is heavy. */
+  load?: RigLoad | null;
   /** The sounding engine's MIDI status, when it listens to a controller. */
   midi?: RigMidi;
   /** The configured MIDI input port, such as "hw:SINCO,0,0". */
@@ -173,6 +182,13 @@ export function DeviceEdgeLanes({
       value: `${Math.round(readings.cpu)}%`,
       active: signalLive,
       attention: readings.cpu > 85,
+    });
+  if (load)
+    right.push({
+      label: 'Load',
+      value: rigLoadValue(load),
+      title: rigLoadTitle(load),
+      onOpen: () => requestScreen({ screen: 'settings', section: 'audio' }),
     });
   if (readings.temperature != null)
     right.push({
@@ -253,9 +269,14 @@ export function RigEdgeLanes({
 }) {
   const { matching } = rig;
   const scene = vm.soundingScene;
+  const load = useRigLoad(
+    matching,
+    vm.state.configured?.stream?.output?.period_frames,
+  );
   return (
     <DeviceEdgeLanes
       className={className}
+      load={load}
       figuresFrom={figuresFrom}
       figureBackdrop={figureBackdrop}
       midi={vm.state.control?.midi}
