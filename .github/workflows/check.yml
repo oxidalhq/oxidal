@@ -1,6 +1,8 @@
 name: Foundation checks
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '23 15 * * 0'
   pull_request:
   push:
     branches: [main]
@@ -15,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
     runs-on: ${{ matrix.os }}
     env:
       OXIDAL_SKIP_LAYOUT: '1'
@@ -54,6 +56,7 @@ jobs:
         if: runner.os == 'Linux'
         run: pnpm lv2:check
       - name: ARM Linux compile check (no hardware/audio claim)
+        if: matrix.os != 'ubuntu-24.04-arm'
         run: cargo +1.95.0 check --locked --manifest-path Cargo.toml --workspace --target aarch64-unknown-linux-gnu
       - name: Commit titles
         if: github.event_name == 'pull_request'
