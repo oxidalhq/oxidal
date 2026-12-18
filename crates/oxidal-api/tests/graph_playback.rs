@@ -158,6 +158,17 @@ async fn graph_worker_controls_crash_recovery_and_shutdown_keep_daemon_alive() {
     pending.abort();
     s = wait(&c, &url, "running").await;
     assert_eq!(s["device_owned"], true);
+    let opening = s["revision"].clone();
+    apply(
+        &c,
+        &url,
+        &mut s,
+        json!({"kind":"host_utility","command":{"kind":"metronome","command":{
+            "kind":"settings","settings":oxidal_audio::metronome::MetronomeSettings::default()
+        }}}),
+    )
+    .await;
+    assert_eq!(s["revision"], opening);
     // Configure genuinely missing inputs on the running graph. Its readback must
     // track durable map changes and passive Learn without touching DSP revision.
     let map = get(&c, &url, "midi/map").await;
