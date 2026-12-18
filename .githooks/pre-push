@@ -1,5 +1,10 @@
 #!/bin/sh
 set -eu
+rust_bin=$(dirname "$(rustup which --toolchain 1.95.0 rustc)")
+PATH="$rust_bin:$PATH"
+RUSTC="$rust_bin/rustc"
+RUSTDOC="$rust_bin/rustdoc"
+export PATH RUSTC RUSTDOC
 pnpm --dir apps/web knip
 pnpm --dir apps/web exec tsc --noEmit
 pnpm --dir packages/ui typecheck
