@@ -172,6 +172,10 @@ async function nowShowing(page: Page) {
 async function openPlayerTool(page: Page) {
   const phone = await page.locator('[data-slot="mini-player"]').isVisible();
   if (phone) {
+    const openTool = page.getByRole('dialog').filter({
+      has: page.getByRole('button', { name: 'Open full player' }),
+    });
+    if (await openTool.isVisible()) return openTool;
     await page
       .locator('[data-slot="mini-player"]')
       .locator('button')
@@ -246,6 +250,13 @@ test('backing mini-player stays on every page and opens the full player', async 
     'Levels',
     'Settings',
   ] as const) {
+    const playerSheet = page.getByRole('dialog').filter({
+      has: page.getByRole('button', { name: 'Open full player' }),
+    });
+    if (await playerSheet.isVisible()) {
+      await page.keyboard.press('Escape');
+      await expect(playerSheet).toBeHidden();
+    }
     await goTo(page, destination);
     await expect(await nowShowing(page)).toBeVisible();
     await expect(await nowShowing(page)).toContainText(title);
