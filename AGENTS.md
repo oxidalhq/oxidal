@@ -66,6 +66,11 @@ after changing the contract; CI checks the result with `pnpm contract:check`.
 - Use the pinned Node, pnpm and Rust versions.
 - Format Markdown with the pinned Prettier configuration.
 - Use title-only Conventional Commits.
+- Commit one logical change at a time. When finished work mixes several changes,
+  split it before committing, by hunk where one file holds more than one. Each
+  commit must build and pass its tests on its own, with the contract
+  regenerated at that commit (`pnpm contract:generate`). Never fold unrelated
+  work into one commit because it is easier.
 - Do not push, publish packages or create a release without owner approval.
 - Cargo and npm publication remain disabled.
 
