@@ -5602,8 +5602,15 @@ test('device portrait set-list drag and keyboard order agree with picker and Per
     expect(response.ok(), await response.text()).toBe(true);
   };
   const first = (await catalog()).items.find(
-    (i: { id: string; kind: string; origin: string; archived: boolean }) =>
+    (i: {
+      id: string;
+      kind: string;
+      origin: string;
+      archived: boolean;
+      in_set_list: boolean;
+    }) =>
       (i.kind === 'original' || i.kind === 'rig') &&
+      i.in_set_list &&
       i.origin === 'mine' &&
       i.id !== rig.revision &&
       i.id !== second.revision &&
