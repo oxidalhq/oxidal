@@ -188,6 +188,7 @@ if (mode === 'bootstrap') {
     [
       'run',
       '--locked',
+      '--release',
       '-p',
       'oxidal-tone3000',
       '--features',
