@@ -427,7 +427,23 @@ fn qualify_models(world: &World, candidate: &Bundle, root: &Path) -> Result<()> 
         }
     }
     let nam = assets.get("nam").ok_or("Stage NAM fixture missing")?;
-    let ir = assets.get("ir").ok_or("Stage IR fixture missing")?;
+    // Extracted cabinets accept mono IRs. The shared cache also contains a
+    // stereo fixture for whole-preset qualification, so do not select an
+    // arbitrary IR from it.
+    let mut mono_ir = Vec::from(&b"RIFF"[..]);
+    mono_ir.extend(38_u32.to_le_bytes());
+    mono_ir.extend(b"WAVEfmt ");
+    mono_ir.extend(16_u32.to_le_bytes());
+    mono_ir.extend(1_u16.to_le_bytes());
+    mono_ir.extend(1_u16.to_le_bytes());
+    mono_ir.extend(48_000_u32.to_le_bytes());
+    mono_ir.extend(96_000_u32.to_le_bytes());
+    mono_ir.extend(2_u16.to_le_bytes());
+    mono_ir.extend(16_u16.to_le_bytes());
+    mono_ir.extend(b"data");
+    mono_ir.extend(2_u32.to_le_bytes());
+    mono_ir.extend(i16::MAX.to_le_bytes());
+    let (ir, _) = cache.stage_local("Partition qualification.wav", &mono_ir)?;
     let mut live = Session::new(candidate.clone(), world, 48000.0, 128, BUFFER_BUDGET)?;
     let original = live.snapshot();
     let amp = original.eq.iter().find(|e| e.node == "amp").unwrap().blocks[0]
@@ -437,11 +453,11 @@ fn qualify_models(world: &World, candidate: &Bundle, root: &Path) -> Result<()> 
         .block_id
         .clone();
     assert!(original.slots.iter().all(|s| s.slots.is_empty()));
-    model_edit(&mut live, &data, "amp", &amp, ir, true)?;
+    model_edit(&mut live, &data, "amp", &amp, &ir, true)?;
     assert!(live.snapshot().models.is_empty());
     assert_eq!(live.snapshot().eq, original.eq);
     model_edit(&mut live, &data, "amp", &amp, nam, false)?;
-    model_edit(&mut live, &data, "cab", &cab, ir, false)?;
+    model_edit(&mut live, &data, "cab", &cab, &ir, false)?;
     change(&mut live, "amp", "inputLevel", 0.53)?;
     change(&mut live, "cab", "outputLevel", 0.47)?;
     let expected = live.snapshot();
