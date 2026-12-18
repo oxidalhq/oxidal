@@ -33,6 +33,19 @@ export async function checkFocusRig(browser, origin) {
           requestAnimationFrame(() => requestAnimationFrame(() => done())),
         ),
     );
+  async function waitForZoom(locator) {
+    await settle();
+    await locator.evaluate(async (el) => {
+      const animations = [];
+      for (let node = el; node; node = node.parentElement)
+        animations.push(
+          ...node
+            .getAnimations()
+            .filter((a) => a.transitionProperty === 'transform'),
+        );
+      await Promise.allSettled(animations.map((a) => a.finished));
+    });
+  }
   async function point(locator, fraction = 0.5) {
     const box = await locator.boundingBox();
     assert.ok(box);
@@ -466,6 +479,7 @@ export async function checkFocusRig(browser, origin) {
       await button('Cancel').click();
     }
     {
+      await waitForZoom(card('echo-B'));
       const map = await card('echo-B').boundingBox();
       const wide = width >= 680 && height > 560;
       assert.ok(map.width >= (wide ? 160 : 140), width + ' opening width');
@@ -511,16 +525,7 @@ export async function checkFocusRig(browser, origin) {
       await fit.click();
       await settle();
       // Wait for the zoom transition before measuring the fitted route.
-      await chosen.evaluate(async (el) => {
-        const animations = [];
-        for (let node = el; node; node = node.parentElement)
-          animations.push(
-            ...node
-              .getAnimations()
-              .filter((a) => a.transitionProperty === 'transform'),
-          );
-        await Promise.allSettled(animations.map((a) => a.finished));
-      });
+      await waitForZoom(chosen);
       const bounds = await page
         .locator('[data-slot=route]')
         .first()
