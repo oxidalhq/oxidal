@@ -714,6 +714,11 @@ pub enum RigAudioAction {
     },
     Stop,
     Restart,
+    /// Point a stopped or failed rig at an edited revision without starting
+    /// audio. Restart then plays that revision.
+    Draft {
+        revision: String,
+    },
     /// Reopen this immutable version without its working recall.
     DiscardChanges,
     Reconfigure {

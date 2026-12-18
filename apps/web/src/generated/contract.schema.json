@@ -12195,6 +12195,21 @@
           "required": ["kind"]
         },
         {
+          "description": "Point a stopped or failed rig at an edited revision without starting\naudio. Restart then plays that revision.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "draft"
+            },
+            "revision": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "revision"]
+        },
+        {
           "description": "Reopen this immutable version without its working recall.",
           "type": "object",
           "properties": {

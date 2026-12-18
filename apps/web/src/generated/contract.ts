@@ -1237,6 +1237,10 @@ export type RigAudioAction =
       kind: 'restart';
     }
   | {
+      kind: 'draft';
+      revision: string;
+    }
+  | {
       kind: 'discard_changes';
     }
   | {

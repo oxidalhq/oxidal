@@ -1387,6 +1387,22 @@ impl Owner {
                     return Err(self.fault(error).await);
                 }
             }
+            RigAudioAction::Draft { revision } => {
+                if !matches!(self.state.phase, AudioPhase::Stopped | AudioPhase::Failed) {
+                    return Err("Stop the audio before changing the draft".into());
+                }
+                let mut next = self
+                    .state
+                    .configured
+                    .clone()
+                    .ok_or("No mixed configuration")?;
+                next.revision = revision;
+                next.recall = None;
+                next.prepared.retain(|p| p.revision != next.revision);
+                next.validate()?;
+                self.state.configured = Some(next);
+                self.publish();
+            }
             RigAudioAction::Authoring { command } => {
                 if self.state.phase != AudioPhase::Running {
                     return Err("Mixed audio is not running".into());
@@ -2389,6 +2405,130 @@ mod tests {
     use crate::device_wait::TEST_DEVICE_MISSING;
     use std::os::unix::fs::PermissionsExt;
     static OWNER_TEST: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    /// A stopped or failed rig keeps an edited revision as its draft without
+    /// opening audio; a running rig refuses it.
+    #[tokio::test]
+    async fn draft_changes_the_stopped_rig_without_starting_audio() {
+        use serde_json::json;
+        let _serial = OWNER_TEST.lock().await;
+        for mode in ["stopped", "failed"] {
+            let root =
+                std::env::temp_dir().join(format!("oxidal-draft-{}-{mode}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            std::fs::create_dir_all(&root).unwrap();
+            let input = json!({"endpoint":"hw:CARD=Test,DEV=0","direction":"capture","sample_rate":48000,"channels":2,"format":"s16","period_frames":128,"periods":3});
+            let mut output = input.clone();
+            output["direction"] = json!("playback");
+            let settings: StartRig = serde_json::from_value(json!({"revision":"b".repeat(64),"stream":{"input":input,"output":output,"input_map":[0,1],"output_map":[0,1]}})).unwrap();
+            let control: oxidal_engine::protocol::Snapshot = serde_json::from_value(json!({
+                "modified":false,"session":"worker","revision":1,"source_revision":settings.revision,
+                "controls":[],"buffer_bytes":0,"latency_frames":0
+            })).unwrap();
+            let reply = WorkerReply {
+                control,
+                telemetry: Default::default(),
+                processed_frames: 128,
+                error: (mode == "failed").then(|| "Candidate rejected".into()),
+            };
+            let executable = root.join("worker");
+            let reply = serde_json::to_string(&reply).unwrap();
+            std::fs::write(&executable, format!("#!/bin/sh\nwhile IFS= read -r request; do\nsleep 0.1\nprintf '%s\\n' '{reply}'\ndone\n")).unwrap();
+            std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).unwrap();
+            let (shutdown, signal) = watch::channel(false);
+            let _keep = shutdown;
+            let policy = Arc::new(Policy::new(root.join("presets/boot-audio.json")));
+            let rig = RigPlayback::new(
+                &Config {
+                    debug_socket: None,
+                    device_socket: None,
+                    simulator: false,
+                    native_worker: None,
+                    audio_worker: None,
+                    graph_worker: None,
+                    rig_worker: Some(executable),
+                    mapping_path: root.join("mapping"),
+                    preset_dir: root.join("presets"),
+                    media_dir: None,
+                    ui_dir: root.join("ui"),
+                    shutdown: Some(signal),
+                },
+                policy,
+                Arc::new(crate::protect::Protect::new(root.join("protect.json"))),
+                Arc::new(crate::levels::Levels::load(root.join("levels.json"))),
+                OwnerContext {
+                    library_access: Arc::new(tokio::sync::RwLock::new(())),
+                    change: Arc::new(Change::default()),
+                    protect: Arc::new(crate::protect::Protect::new(root.join("protect.json"))),
+                },
+                Arc::new(oxidal_presets::MidiMapStore::new(root.join("presets"))),
+                mpsc::channel(1).0,
+            )
+            .unwrap();
+            let current = rig.snapshot();
+            rig.dispatch(RigAudioCommand {
+                session: current.session,
+                expected_revision: current.revision,
+                action: RigAudioAction::Start {
+                    settings: Box::new(settings),
+                },
+            })
+            .await
+            .unwrap();
+            let want = if mode == "failed" {
+                AudioPhase::Failed
+            } else {
+                AudioPhase::Running
+            };
+            tokio::time::timeout(Duration::from_secs(5), async {
+                while rig.snapshot().phase != want {
+                    tokio::time::sleep(Duration::from_millis(25)).await;
+                }
+            })
+            .await
+            .unwrap();
+            let draft = |revision: &str| {
+                let s = rig.snapshot();
+                RigAudioCommand {
+                    session: s.session,
+                    expected_revision: s.revision,
+                    action: RigAudioAction::Draft {
+                        revision: revision.into(),
+                    },
+                }
+            };
+            if mode == "stopped" {
+                // A running rig keeps playing what it has.
+                assert!(rig.dispatch(draft(&"c".repeat(64))).await.is_err());
+                assert_eq!(rig.snapshot().configured.unwrap().revision, "b".repeat(64));
+                let s = rig.snapshot();
+                rig.dispatch(RigAudioCommand {
+                    session: s.session,
+                    expected_revision: s.revision,
+                    action: RigAudioAction::Stop,
+                })
+                .await
+                .unwrap();
+                assert_eq!(rig.snapshot().phase, AudioPhase::Stopped);
+            }
+            let changed = rig.dispatch(draft(&"c".repeat(64))).await.unwrap();
+            assert_eq!(changed.phase, want_after(mode));
+            let configured = changed.configured.unwrap();
+            assert_eq!(configured.revision, "c".repeat(64));
+            assert!(configured.recall.is_none());
+            assert_eq!(configured.stream.input.period_frames, 128);
+            // Not a revision: refused, and the draft stays.
+            assert!(rig.dispatch(draft("not-a-revision")).await.is_err());
+            assert_eq!(rig.snapshot().configured.unwrap().revision, "c".repeat(64));
+            assert_eq!(rig.snapshot().phase, want_after(mode));
+        }
+        fn want_after(mode: &str) -> AudioPhase {
+            if mode == "failed" {
+                AudioPhase::Failed
+            } else {
+                AudioPhase::Stopped
+            }
+        }
+    }
     #[tokio::test]
     async fn last_played_follows_only_successful_explicit_async_start() {
         use serde_json::json;
