@@ -13,10 +13,19 @@ async fn send(c: &Client, url: &str, state: &Value, action: Value) -> reqwest::R
     c.post(format!("{url}/graph-audio")).json(&json!({"session":state["session"],"expected_revision":state["revision"],"action":action})).send().await.unwrap()
 }
 async fn apply(c: &Client, url: &str, state: &mut Value, action: Value) -> Value {
-    let r = send(c, url, state, action).await;
+    let r = send(c, url, state, action.clone()).await;
     let status = r.status();
     let body: Value = r.json().await.unwrap();
-    assert!(status.is_success(), "{status}: {body}");
+    if !status.is_success() {
+        let current = get(c, url, "graph-audio").await;
+        panic!(
+            "{status}: {body}; action={action}; expected revision={}; current revision={}; expected control revision={}; current control revision={}",
+            state["revision"],
+            current["revision"],
+            state["control"]["revision"],
+            current["control"]["revision"]
+        );
+    }
     *state = body.clone();
     body
 }
