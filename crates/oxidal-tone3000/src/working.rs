@@ -52,12 +52,17 @@ fn profile() -> String {
         Sha256::digest(include_bytes!("../../../native/tone3000/sources.json"))
     )
 }
+/// Digests of `sources.json` from earlier builds. All of them wrote the same
+/// checkpoint envelope and embedded preset format, which TONE3000 v0.0.14
+/// reads unchanged: the convolution update, the Pitch Mix update and the last
+/// pin before v0.0.14 (`929a400`).
+const EARLIER_PROFILES: [&str; 3] = [
+    "3d1597be8cdb3d5e021d0534ee2766839e875029803d62b1d3835d8010555c82",
+    "5f058810dfa42809f7227d5441426688070f61a1b2f87ce26979002271c82908",
+    "d426e88748d49b99a8a91e77060c86ead1009f715e86a6ed8628b6fd136cad49",
+];
 fn compatible_profile(candidate: &str) -> bool {
-    // Source manifests from the previous release and its convolution update.
-    // Both wrote the same checkpoint envelope and embedded preset format.
-    candidate == profile()
-        || candidate == "5f058810dfa42809f7227d5441426688070f61a1b2f87ce26979002271c82908"
-        || candidate == "3d1597be8cdb3d5e021d0534ee2766839e875029803d62b1d3835d8010555c82"
+    candidate == profile() || EARLIER_PROFILES.contains(&candidate)
 }
 pub fn origin(settings: &StartAudio) -> String {
     format!(
@@ -803,9 +808,9 @@ impl Authoring {
                 AuthoringAction::Remove { block_id } => {
                     let layout = engine.layout().map_err(|e| e.to_string())?;
                     if !layout
-                        .left
+                        .lanes()
                         .iter()
-                        .chain(&layout.right)
+                        .flat_map(|(_, blocks)| blocks.iter())
                         .any(|b| b.id == *block_id && !b.insert)
                     {
                         return Err("Missing or stale native block".into());
@@ -1081,6 +1086,10 @@ mod tests {
             ),
             (
                 "3d1597be8cdb3d5e021d0534ee2766839e875029803d62b1d3835d8010555c82",
+                true,
+            ),
+            (
+                "d426e88748d49b99a8a91e77060c86ead1009f715e86a6ed8628b6fd136cad49",
                 true,
             ),
             ("unreviewed-native-profile", false),

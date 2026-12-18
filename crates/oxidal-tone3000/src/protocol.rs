@@ -43,7 +43,7 @@ pub struct Editing {
     pub owner: String,
     pub target: String,
 }
-pub use oxidal_audio::structure::{ChainBlock, ChainLane, ChainLayout, StructureEdit};
+pub use oxidal_audio::structure::{ChainBlock, ChainLane, ChainLayout, MergeInfo, StructureEdit};
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EditorSnapshot {
@@ -453,5 +453,71 @@ mod image_catalog_tests {
         let mut unknown = all;
         unknown[0] = "outputLevel";
         assert!(!legacy_image_gap(&unknown));
+    }
+}
+
+/// The engine that runs A2 captures in the installed native adapter, and the
+/// TONE3000 release it was built from. Read once per daemon start from the
+/// native worker; no model is loaded to answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CaptureEngine {
+    /// `nam-a2-engine` (the fast A2 engine) or `core` (NeuralAmpModelerCore's own).
+    pub a2_engine: String,
+    /// The development comparison switch (`OXIDAL_A2_ENGINE=core`) is on.
+    pub comparison: bool,
+    /// The instruction set the fast engine uses here, such as `neon`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instruction_set: Option<String>,
+    /// TONE3000 release tag of the adapter source, such as `v0.0.14`.
+    pub tone3000: String,
+    pub tone3000_revision: String,
+}
+impl CaptureEngine {
+    /// From the adapter's own report (`oxidal_t3k_engine_info`).
+    pub fn from_native(report: &serde_json::Value) -> Option<Self> {
+        let text = |key: &str| report.get(key)?.as_str().map(str::to_owned);
+        let a2_engine = text("a2Engine").filter(|e| e == "nam-a2-engine" || e == "core")?;
+        Some(Self {
+            comparison: report.get("a2Comparison")?.as_bool()?,
+            instruction_set: text("a2InstructionSet").filter(|s| !s.is_empty() && s.len() <= 32),
+            tone3000: text("tone3000").filter(|s| !s.is_empty() && s.len() <= 32)?,
+            tone3000_revision: text("tone3000Revision").filter(|s| s.len() == 40)?,
+            a2_engine,
+        })
+    }
+}
+
+#[cfg(test)]
+mod lane_agreement {
+    #[test]
+    fn capture_engine_reads_the_adapter_report_and_rejects_odd_values() {
+        use super::CaptureEngine;
+        let report = serde_json::json!({"a2Engine":"nam-a2-engine","a2Comparison":false,
+            "a2InstructionSet":"neon","tone3000":"v0.0.14",
+            "tone3000Revision":"39e00606870ef0532c8020a029fde9e1d922106f"});
+        let engine = CaptureEngine::from_native(&report).unwrap();
+        assert_eq!(engine.a2_engine, "nam-a2-engine");
+        assert_eq!(engine.instruction_set.as_deref(), Some("neon"));
+        let mut odd = report.clone();
+        odd["a2Engine"] = "other".into();
+        assert!(CaptureEngine::from_native(&odd).is_none());
+        let mut core = report.clone();
+        core["a2Engine"] = "core".into();
+        core["a2InstructionSet"] = "".into();
+        assert_eq!(
+            CaptureEngine::from_native(&core).unwrap().instruction_set,
+            None
+        );
+    }
+
+    /// The preset reader and the native adapter name the same four lanes.
+    #[test]
+    fn preset_inspection_and_native_lanes_agree() {
+        use oxidal_audio::structure::ChainLane;
+        assert_eq!(
+            ChainLane::SIGNAL_ORDER.map(ChainLane::tree_name),
+            oxidal_presets::SNAPSHOT_LANES
+        );
     }
 }

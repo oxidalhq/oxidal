@@ -22,10 +22,11 @@ public:
   static juce::var candidates(TONE3000Processor& processor) {
     juce::ScopedLock lock(processor.chainMutex);
     juce::Array<juce::var> result;
-    for (const auto& lane : processor.lanes) {
-      if (&lane == &processor.lanes[1] && !processor.isStereoMode())
+    for (const ChainSide side : kChainSides) {
+      // Right in mono, and Before the split / After the merge when unused.
+      if (!processor.laneLive(side))
         continue;
-      for (const auto& block : lane) {
+      for (const auto& block : processor.lane(side)) {
         if (!ready(processor, *block))
           continue;
         if (block->id.empty() || block->id.size() > 128 || result.size() >= 512)
@@ -45,16 +46,16 @@ public:
       throw std::runtime_error("An armed native scene block failed while rendering");
     bool active = false;
     size_t armed = 0;
-    for (size_t side = 0; side < processor.lanes.size(); ++side) {
-      const auto& lane = processor.lanes[side];
-      const int fixedLastNam = processor.oxidalSceneLastNam[side];
-      if (fixedLastNam != -2 && fixedLastNam != lastLoadedNam(processor, lane))
+    for (const ChainSide side : kChainSides) {
+      const auto& lane = processor.lane(side);
+      const int fixedLastNam = processor.oxidalSceneLastNam[static_cast<size_t>(laneIndex(side))];
+      if (fixedLastNam != -2 && fixedLastNam != preparedLastNam(processor, side))
         throw std::runtime_error("An armed native scene lane lost its prepared layout");
       for (const auto& block : lane) {
         if (block->oxidalWarmSceneFrames != 0) {
           ++armed;
           if (!ready(processor, *block) || !preparedRate(processor, *block)
-              || (side == 1 && !processor.isStereoMode()))
+              || !processor.laneLive(side))
             throw std::runtime_error("An armed native scene block lost prepared DSP");
           active |= block->wetFadeGain.isSmoothing();
         }
@@ -132,15 +133,14 @@ public:
         ++bypassCount;
       else
         ++controlCount;
-      for (const auto& lane : target.processor->lanes) {
-        for (const auto& block : lane) {
+      for (const ChainSide side : kChainSides) {
+        for (const auto& block : target.processor->lane(side)) {
           if (block->id != row.block)
             continue;
           if (target.block)
             throw std::runtime_error("Ambiguous native scene block");
           target.block = block.get();
-          target.inactiveLane = &lane == &target.processor->lanes[1]
-              && !target.processor->isStereoMode();
+          target.inactiveLane = !target.processor->laneLive(side);
         }
       }
       if (!target.block || !ready(*target.processor, *target.block)
@@ -157,7 +157,7 @@ public:
     if (bypassCount > MaxBypass || controlCount > MaxControls)
       throw std::runtime_error("Native scene batch exceeds its target limits");
 
-    std::array<std::array<int, 2>, capacity> layouts{};
+    std::array<std::array<int, kNumLanes>, capacity> layouts{};
     size_t bytes = 0;
     if (prepare) {
       for (size_t i = 0; i < engineCount; ++i) {
@@ -165,15 +165,26 @@ public:
         if (processor.oxidalSceneArmedCount != 0)
           throw std::runtime_error("Warm native layout is already prepared");
         auto& layout = layouts[i];
-        layout = {-2, -2};
-        for (size_t side = 0; side < processor.lanes.size(); ++side) {
-          const auto& lane = processor.lanes[side];
-          const bool hasArmed = std::any_of(lane.begin(), lane.end(), [&](const auto& block) {
+        layout.fill(-2);
+        const auto hasArmed = [&](ChainSide side) {
+          const auto& lane = processor.lane(side);
+          return std::any_of(lane.begin(), lane.end(), [&](const auto& block) {
             return std::any_of(staged.begin(), staged.begin() + count,
                 [&](const auto& row) { return row.block == block.get(); });
           });
-          if (hasArmed)
-            layout[side] = lastLoadedNam(processor, lane);
+        };
+        // A lane is fixed when it has armed blocks, or when a later lane does:
+        // a scene bypass there must not move this lane's calibrated hand-off.
+        // Left and Right never follow each other, so two-lane rigs keep the
+        // per-lane rule they always had.
+        const bool tailArmed = hasArmed(ChainSide::Tail);
+        const bool chainsArmed = hasArmed(ChainSide::Left) || hasArmed(ChainSide::Right) || tailArmed;
+        for (const ChainSide side : kChainSides) {
+          const bool fixed = hasArmed(side)
+              || (side == ChainSide::Head && chainsArmed)
+              || ((side == ChainSide::Left || side == ChainSide::Right) && tailArmed);
+          if (fixed)
+            layout[static_cast<size_t>(laneIndex(side))] = preparedLastNam(processor, side);
         }
       }
       const auto admit = [&](size_t additional) {
@@ -273,6 +284,31 @@ private:
       if (lane[i]->type == ChainBlockType::NAM && ready(processor, *lane[i]))
         last = static_cast<int>(i);
     return last;
+  }
+
+  // The calibrated NAM hand-off index a lane keeps while scenes are armed.
+  // It mirrors upstream midChainLimit (a NAM in a later live lane makes every
+  // NAM here hand off at calibrated level), but counts NAMs that are ready
+  // rather than enabled, so a scene bypass never moves the hand-off.
+  static int preparedLastNam(const TONE3000Processor& processor, ChainSide side) {
+    const auto readyNamIn = [&](ChainSide other) {
+      return processor.laneLive(other) && lastLoadedNam(processor, processor.lane(other)) >= 0;
+    };
+    bool follows = false;
+    switch (side) {
+      case ChainSide::Head:
+        follows = readyNamIn(ChainSide::Left) || readyNamIn(ChainSide::Right)
+            || readyNamIn(ChainSide::Tail);
+        break;
+      case ChainSide::Left:
+      case ChainSide::Right:
+        follows = readyNamIn(ChainSide::Tail);
+        break;
+      case ChainSide::Tail:
+        break;
+    }
+    const auto& lane = processor.lane(side);
+    return follows ? static_cast<int>(lane.size()) : lastLoadedNam(processor, lane);
   }
 
   static bool preparedRate(const TONE3000Processor& processor, const ChainBlock& block) {

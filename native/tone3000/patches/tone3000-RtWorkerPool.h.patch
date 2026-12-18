@@ -1,8 +1,6 @@
-diff --git a/plugin/include/RtWorkerPool.h b/plugin/include/RtWorkerPool.h
-index f0da705..caafbe6 100644
 --- a/plugin/include/RtWorkerPool.h
 +++ b/plugin/include/RtWorkerPool.h
-@@ -121,8 +121,10 @@ public:
+@@ -120,8 +120,10 @@ public:
      for (int i = 0; i < numWorkers; ++i) {
        auto worker = std::make_unique<Worker>(*this, i);
        const bool startedRealtime = worker->startRealtimeThread(

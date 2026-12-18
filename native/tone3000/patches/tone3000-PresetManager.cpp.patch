@@ -1,6 +1,6 @@
 --- a/plugin/src/PresetManager.cpp
 +++ b/plugin/src/PresetManager.cpp
-@@ -44,6 +44,10 @@
+@@ -44,6 +44,10 @@ PresetManager& PresetManager::operator=(const PresetManager& other) {
  }
  
  juce::File PresetManager::defaultSystemFactoryDir() {

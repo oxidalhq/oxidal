@@ -51,3 +51,32 @@ pub fn native_profile_id() -> Result<String, String> {
         .ok_or("Missing native revision")?;
     Ok(format!("tone3000-plugin:{revision}"))
 }
+
+/// TONE3000 revisions that earlier Oxidal builds pinned and wrote into saved
+/// rigs. TONE3000 v0.0.14 reads their preset state unchanged: before the
+/// Pitch Mix update (`ab5e5ae`) and the last pin before v0.0.14 (`929a400`).
+pub const EARLIER_NATIVE_PROFILES: [&str; 2] = [
+    "tone3000-plugin:ab5e5ae4388753184687d67816815aa481f2cea9",
+    "tone3000-plugin:929a400d7d6baf363f9fa647dbf75204371aef81",
+];
+
+/// Whether a saved rig's TONE3000 profile can be played by this build.
+pub fn native_profile_supported(profile: &str) -> Result<bool, String> {
+    Ok(profile == native_profile_id()? || EARLIER_NATIVE_PROFILES.contains(&profile))
+}
+
+#[cfg(test)]
+mod profile_tests {
+    use super::*;
+
+    #[test]
+    fn rigs_saved_by_earlier_pins_stay_playable() {
+        let current = native_profile_id().unwrap();
+        assert!(native_profile_supported(&current).unwrap());
+        for earlier in EARLIER_NATIVE_PROFILES {
+            assert_ne!(earlier, current);
+            assert!(native_profile_supported(earlier).unwrap());
+        }
+        assert!(!native_profile_supported("tone3000-plugin:unsupported").unwrap());
+    }
+}

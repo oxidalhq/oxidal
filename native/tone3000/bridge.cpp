@@ -9,6 +9,8 @@
 #include <thread>
 #include "split.h"
 #include "audition.h"
+#include "a2_engine_install.h"
+#include "nam_a2lite.h"
 
 #define EXPORT extern "C" __attribute__((visibility("default")))
 namespace {
@@ -73,6 +75,23 @@ void json(const juce::var& value, char* out, size_t capacity, size_t* written) {
   if (!out || !written || text.size() > capacity) throw std::runtime_error("JSON capacity");
   std::memcpy(out, text.data(), text.size()); *written = text.size();
 }
+// getChainState lane keys and the lane names Oxidal uses on its own wire, in
+// signal order. Oxidal never sends upstream's laneIndex: see audition.h codes.
+constexpr std::pair<const char*, const char*> kOxidalLanes[] = {
+    {"chainHead", "head"}, {"chain", "left"}, {"chainRight", "right"}, {"chainTail", "tail"}};
+// Development comparison only: OXIDAL_A2_ENGINE=core, read once before the
+// first engine exists, keeps A2 captures on NeuralAmpModelerCore's own engine.
+// Never read again, so a running model never changes engine.
+std::atomic<bool> oxidalCoreA2Comparison{false};
+void applyA2EngineChoice() {
+  static std::once_flag once;
+  std::call_once(once, [] {
+    if (juce::SystemStats::getEnvironmentVariable("OXIDAL_A2_ENGINE", {}) == "core") {
+      nam_a2_engine::uninstall();
+      oxidalCoreA2Comparison.store(true);
+    }
+  });
+}
 bool supportsSlim(const juce::var& runtime, const juce::String& id) {
   const auto blocks = runtime.getProperty("blocks", {});
   if (const auto* rows = blocks.getArray()) for (const auto& row : *rows)
@@ -87,11 +106,33 @@ bool supportsSlim(const juce::var& runtime, const juce::String& id) {
 }
 #include "warm_scenes.h"
 EXPORT const char* oxidal_t3k_error() noexcept { return error.c_str(); }
+// Read-only report of the capture engine and source pin; loads no model.
+// Re-installing the engine factory is a no-op when it is already installed;
+// otherwise the previous factory is put straight back.
+EXPORT int oxidal_t3k_engine_info(char* out, size_t capacity, size_t* written) noexcept {
+  return guard([&] {
+    applyA2EngineChoice();
+    bool fast = false;
+    if (!oxidalCoreA2Comparison.load()) {
+      const auto previous = nam::a2::set_factory(&nam_a2_engine::factory);
+      fast = previous == &nam_a2_engine::factory;
+      if (!fast) nam::a2::set_factory(previous);
+    }
+    juce::DynamicObject::Ptr info = new juce::DynamicObject();
+    info->setProperty("a2Engine", fast ? "nam-a2-engine" : "core");
+    info->setProperty("a2Comparison", oxidalCoreA2Comparison.load());
+    info->setProperty("a2InstructionSet", fast ? juce::String(nam_a2lite_instruction_set()) : juce::String());
+    info->setProperty("tone3000", OXIDAL_TONE3000_TAG);
+    info->setProperty("tone3000Revision", OXIDAL_TONE3000_REVISION);
+    json(juce::var(info.get()), out, capacity, written);
+  });
+}
 EXPORT int oxidal_t3k_create(double rate, int frames, void** result) noexcept {
   return guard([&] {
     if (!result || !std::isfinite(rate) || rate < 8000 || rate > 192000 || frames < 1 || frames > 2048)
       throw std::runtime_error("invalid audio configuration");
     *result = nullptr;
+    applyA2EngineChoice();
     const auto root = juce::SystemStats::getEnvironmentVariable("OXIDAL_QUALIFICATION_DATA", {});
     if (root.isEmpty() || !juce::File::isAbsolutePath(root) || !juce::File(root).isDirectory())
       throw std::runtime_error("explicit existing isolated data root required");
@@ -217,7 +258,7 @@ EXPORT int oxidal_t3k_block_controls(void* ptr, char* out, size_t capacity, size
     const auto state = processor.getChainState(-1);
     const auto runtime = processor.getStageRuntime();
     juce::Array<juce::var> controls;
-    for (const auto& lane : {"chain", "chainRight"}) {
+    for (const auto& [lane, laneName] : kOxidalLanes) {
       const auto rows = state.getProperty(lane, {});
       if (const auto* blocks = rows.getArray()) for (const auto& block : *blocks) {
         if (block.getProperty("kind", {}).toString() != "tone") continue;
@@ -237,7 +278,7 @@ EXPORT int oxidal_t3k_block_controls(void* ptr, char* out, size_t capacity, size
           auto* row = new juce::DynamicObject();
           row->setProperty("id", "block:" + id + ":" + name);
           row->setProperty("block_id", id);
-          row->setProperty("lane", std::strcmp(lane, "chain") == 0 ? "left" : "right");
+          row->setProperty("lane", laneName);
           row->setProperty("name", title);
           row->setProperty("parameter", name);
           row->setProperty("value", value);
@@ -374,7 +415,21 @@ EXPORT int oxidal_t3k_load_preset(void* ptr, const unsigned char* bytes, size_t 
     tree.setProperty("id", "oxidal-input", nullptr);
     if (!t3k::presetfile::write(file, tree)) throw std::runtime_error("preset staging write");
     e.processor.setPresetStoreForTesting(root);
-    if (!e.processor.loadPreset("user:oxidal-input")) throw std::runtime_error("native preset load failed");
+    // Oxidal's preset load is synchronous: the caller waits for the models and
+    // then reads the chain back. TONE3000 0.0.14 instead stages a load on a
+    // processor that rendered audio in the last 150 ms and splices it in on a
+    // later message-loop pump. Never into an engine a realtime audio thread is
+    // bound to: those switch through prepared sessions, not loads. An engine
+    // that rendered only on its owner thread (offline editing, measurement)
+    // loads as a non-realtime render, which upstream applies at once.
+    if (e.audioThread.load(std::memory_order_acquire) != std::thread::id{})
+      throw std::runtime_error("Load a native preset into a stopped engine");
+    const bool wasNonRealtime = e.processor.isNonRealtime();
+    e.processor.setNonRealtime(true);
+    const bool loaded = e.processor.loadPreset("user:oxidal-input");
+    e.processor.setNonRealtime(wasNonRealtime);
+    if (!loaded) throw std::runtime_error("native preset load failed");
+    if (e.processor.oxidalPresetStaging()) throw std::runtime_error("native preset load did not complete");
   });
 }
 EXPORT int oxidal_t3k_save_preset(void* ptr, const char* name, unsigned char* out, size_t capacity, size_t* written) noexcept {
@@ -499,8 +554,18 @@ EXPORT int oxidal_t3k_structure(void* ptr, const char* request) noexcept {
     }
     if (kind == "reset") { p.resetToDefault(); return; }
     if (kind == "swap") { if (!p.swapChains()) throw std::runtime_error("Stereo chains required"); return; }
+    if (kind == "spread_placement") {
+      if (!edit["before_chain"].isBool()) throw std::runtime_error("Invalid Spread placement");
+      // Stored in any chain mode; heard only when the rig plays one chain
+      // (upstream resolveBusImage). One undo step; rebuilds under the mute.
+      p.setSpreadPre(static_cast<bool>(edit["before_chain"]));
+      return;
+    }
+    // Lanes by upstream name. Moves, duplicates and pastes reach a shared lane
+    // only while it is live; this sprint never creates or removes routing.
     const auto side = edit["lane"].toString();
-    if (side != "left" && side != "right") throw std::runtime_error("Invalid lane");
+    if (side != "left" && side != "right" && side != "head" && side != "tail")
+      throw std::runtime_error("Invalid lane");
     if (kind == "reorder") {
       const auto* ids = edit["block_ids"].getArray();
       if (!ids || ids->isEmpty()) throw std::runtime_error("Invalid block order");
@@ -589,7 +654,7 @@ EXPORT int oxidal_t3k_refresh_metadata(void* ptr,const char* target,const char* 
     throw std::runtime_error("Invalid metadata refresh");
   const auto fresh=juce::JSON::parse(juce::String::fromUTF8(metadata));
   const auto state=p.getChainState(-1);bool found=false;
-  for(const auto* lane:{"chain","chainRight"})if(const auto* blocks=state[lane].getArray())for(const auto& block:*blocks)
+  for(const auto& [lane,laneName]:kOxidalLanes)if(const auto* blocks=state[lane].getArray())for(const auto& block:*blocks)
     if(block["blockId"].toString()==target && block["kind"].toString()=="tone") {
       const auto tone=block["tone"];
       if(static_cast<bool>(tone["local"]) || static_cast<int>(tone["id"])!=static_cast<int>(fresh["id"]) || tone["format"].toString()!=fresh["format"].toString())

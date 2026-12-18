@@ -396,7 +396,7 @@ pub struct SlotPosition {
 }
 impl SlotPosition {
     pub fn valid(&self) -> bool {
-        self.lane < 2 && self.index <= i32::MAX as u32
+        crate::structure::ChainLane::from_code(self.lane).is_some() && self.index <= i32::MAX as u32
     }
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

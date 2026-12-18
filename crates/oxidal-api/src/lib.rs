@@ -36,6 +36,7 @@ mod monitor;
 mod monitor_history;
 mod native_defaults;
 mod native_editor;
+mod native_engine;
 mod native_handoff;
 mod packs;
 mod playback;
@@ -218,6 +219,7 @@ pub struct Contract {
     pub model_folder_edit: oxidal_presets::FolderEdit,
     pub native_defaults: oxidal_tone3000::preferences::Snapshot,
     pub native_defaults_update: oxidal_tone3000::preferences::Update,
+    pub capture_engine: oxidal_tone3000::protocol::CaptureEngine,
     pub rig_document: rig_library::RigDocument,
     pub rig_library: rig_library::RigPage,
     pub block_settings: block_settings::BlockSettingsLibrary,
@@ -680,6 +682,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
             "/native/defaults",
             get(native_defaults::state).post(native_defaults::update),
         )
+        .route("/native/engine", get(native_engine::state))
         .route(
             "/graph-audio",
             get(graph_playback::state).post(graph_playback::command),

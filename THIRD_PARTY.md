@@ -9,7 +9,7 @@ optional Linux effect collections, their project sites and Debian package names.
 
 ## JUCE
 
-Optional native components build against JUCE 9.0.3. JUCE is not covered by
+Optional native components build against JUCE 9.0.7. JUCE is not covered by
 Oxidal's Apache licence and is not vendored in this repository. JUCE offers AGPLv3
 and commercial licensing paths.
 
@@ -27,13 +27,18 @@ remain subject to the applicable [JUCE licensing terms](https://juce.com/get-juc
 
 ## TONE3000 source code
 
-The native adapter builds against a pinned revision of the
+The native adapter builds against release v0.0.14 of the
 [TONE3000 plugin](https://github.com/tone-3000/tone3000-plugin), licensed under
-the MIT License. See the [source manifest](native/tone3000/sources.json) for the
-exact revision. TONE3000 source is not relicensed by Oxidal. The retained licence
-and contribution notices are in:
+the MIT License, with exactly the submodule revisions that release records. See
+the [source manifest](native/tone3000/sources.json) for the exact revisions.
+TONE3000 source is not relicensed by Oxidal. A2-Lite and A2-Full captures run on
+[nam-a2-engine](https://github.com/tone-3000/nam-a2-engine) (MIT, TONE3000),
+built from source. Its test captures and golden outputs, covered by its
+`NOTICE`, are neither built nor shipped. The retained licence and contribution
+notices are in:
 
 - [`native/tone3000/LICENSE-TONE3000`](native/tone3000/LICENSE-TONE3000)
+- [`native/tone3000/LICENSE-NAM-A2-ENGINE`](native/tone3000/LICENSE-NAM-A2-ENGINE)
 - [`native/tone3000/LICENSE-STAGE`](native/tone3000/LICENSE-STAGE)
 - [`native/tone3000/NOTICE-split.md`](native/tone3000/NOTICE-split.md)
 - [`native/pitch/NOTICE`](native/pitch/NOTICE)

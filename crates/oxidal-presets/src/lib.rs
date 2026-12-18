@@ -45,8 +45,8 @@ pub use removal::{
 };
 mod store;
 pub use native::{
-    ArtworkSource, Framing, Inspection, MAX_FILE_BYTES, TONE3000_FACTORY_PRESETS, ToneCredit,
-    artwork, embedded_digests, inspect, tone_credit,
+    ArtworkSource, Framing, Inspection, MAX_FILE_BYTES, SNAPSHOT_LANES, TONE3000_FACTORY_PRESETS,
+    ToneCredit, artwork, embedded_digests, inspect, tone_credit,
 };
 pub use store::{Library, Store};
 

@@ -1,6 +1,6 @@
 --- a/plugin/include/ChainBlock.h
 +++ b/plugin/include/ChainBlock.h
-@@ -133,6 +133,10 @@
+@@ -189,6 +189,10 @@ struct ChainBlock {
    // State flags
    bool loaded;   // True when active model is loaded and ready
    bool enabled;  // True when block is enabled in processing chain
@@ -11,7 +11,7 @@
  
    // True when the last download/prepare of the active model failed (network
    // down, tone3000.com unreachable, bad model data). The UI swaps its loading
-@@ -213,6 +217,38 @@
+@@ -270,6 +274,38 @@ struct ChainBlock {
    // nothing from oversampling; its CPU scales ~quadratically with the rate).
    // Bypass (zero-cost) at factor 1. See ChainOversampler.h.
    ChainOversampler irBaseRateIsland;

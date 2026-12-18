@@ -3,6 +3,10 @@ import { useEffect, useState } from 'react';
 import { Button } from '@oxidal/design-system/components/button';
 import { Caption } from '@oxidal/design-system/components/text';
 import {
+  type CaptureEngineInfo,
+  CaptureEngineRow,
+} from '@oxidal/design-system/patterns/engine-settings';
+import {
   SettingGroup,
   SettingNotice,
   SettingRow,
@@ -10,6 +14,7 @@ import {
 
 import {
   type AudioState,
+  captureEngine,
   graphAudioState,
   type NativeDefaults,
   nativeDefaults,
@@ -29,6 +34,7 @@ import { SettingDialog } from './SettingDialog';
 export function EngineSettings({ connected }: { connected: boolean }) {
   const [state, setState] = useState<AudioState | null>(null);
   const [defaults, setDefaults] = useState<NativeDefaults | null>(null);
+  const [engine, setEngine] = useState<CaptureEngineInfo>(null);
   // Mixed and effects presets play in their own engine (7.17).
   const [other, setOther] = useState<'mixed' | 'effects' | null>(null);
   const [editing, setEditing] = useState<{
@@ -59,6 +65,18 @@ export function EngineSettings({ connected }: { connected: boolean }) {
           setOther('effects');
       },
     );
+    void captureEngine()
+      .then((report) => {
+        if (active)
+          setEngine({
+            fast: report.a2_engine === 'nam-a2-engine',
+            comparison: report.comparison,
+            release: report.tone3000,
+          });
+      })
+      .catch(() => {
+        /* Shown as Unknown. */
+      });
     void nativeDefaults()
       .then((next) => {
         if (active) setDefaults(next);
@@ -78,6 +96,7 @@ export function EngineSettings({ connected }: { connected: boolean }) {
       : [];
   return (
     <SettingGroup title="Running engine">
+      <CaptureEngineRow engine={engine} />
       {settings.length ? (
         <>
           <Caption className="mb-1 text-xs">

@@ -39,26 +39,99 @@ pub struct ChainBlock {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_id: Option<u64>,
 }
+/// A native rig in signal order: blocks before the split (`head`), the Left
+/// and Right chains, and blocks after the merge (`tail`). `head` and `tail`
+/// are empty unless TONE3000 routing makes them live; older layouts without
+/// them read back unchanged.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ChainLayout {
     pub stereo: bool,
     #[serde(default)]
     pub input_mode: InputMode,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub head: Vec<ChainBlock>,
     pub left: Vec<ChainBlock>,
     pub right: Vec<ChainBlock>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tail: Vec<ChainBlock>,
+    /// Present when the two chains merge before the `tail` blocks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub merge: Option<MergeInfo>,
+    /// Spread runs before the chain (each side through its own amp voice).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub spread_pre: bool,
 }
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MergeInfo {
+    /// The chains are summed to one signal at the merge (a NAM after the
+    /// merge, or a mono rig) instead of kept on a stereo bus.
+    pub mono: bool,
+}
+impl ChainLayout {
+    /// Every block in signal order with its lane.
+    pub fn lanes(&self) -> [(ChainLane, &[ChainBlock]); 4] {
+        [
+            (ChainLane::Head, &self.head),
+            (ChainLane::Left, &self.left),
+            (ChainLane::Right, &self.right),
+            (ChainLane::Tail, &self.tail),
+        ]
+    }
+}
+/// A native lane. Oxidal's codes are its own and never upstream's lane
+/// index: 0 Left and 1 Right keep the meaning they had before TONE3000
+/// 0.0.14 in stored working state and history; the shared lanes are new.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ChainLane {
     Left,
     Right,
+    Head,
+    Tail,
 }
 impl ChainLane {
+    /// Order in which audio passes through the lanes.
+    pub const SIGNAL_ORDER: [Self; 4] = [Self::Head, Self::Left, Self::Right, Self::Tail];
     pub fn name(self) -> &'static str {
         match self {
             Self::Left => "left",
             Self::Right => "right",
+            Self::Head => "head",
+            Self::Tail => "tail",
+        }
+    }
+    /// Oxidal wire and storage code.
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Left => 0,
+            Self::Right => 1,
+            Self::Head => 2,
+            Self::Tail => 3,
+        }
+    }
+    pub fn from_code(code: u8) -> Option<Self> {
+        Self::SIGNAL_ORDER
+            .into_iter()
+            .find(|lane| lane.code() == code)
+    }
+    /// Key of this lane in TONE3000's chain state document.
+    pub const fn state_key(self) -> &'static str {
+        match self {
+            Self::Head => "chainHead",
+            Self::Left => "chain",
+            Self::Right => "chainRight",
+            Self::Tail => "chainTail",
+        }
+    }
+    /// Child of a TONE3000 chain snapshot that stores this lane's blocks.
+    pub const fn tree_name(self) -> &'static str {
+        match self {
+            Self::Head => "HeadChainBlocks",
+            Self::Left => "ChainBlocks",
+            Self::Right => "RightChainBlocks",
+            Self::Tail => "TailChainBlocks",
         }
     }
 }
@@ -94,6 +167,11 @@ pub enum StructureEdit {
     },
     Stereo {
         enabled: bool,
+    },
+    /// Spread before the chain (true) or after it (false). Saved with the
+    /// preset; heard only while the rig plays one chain.
+    SpreadPlacement {
+        before_chain: bool,
     },
 }
 
@@ -274,5 +352,52 @@ impl AuthoringAction {
                 | Self::Gesture { .. }
                 | Self::Spectrum { .. }
         )
+    }
+}
+
+#[cfg(test)]
+mod lane_tests {
+    use super::*;
+
+    #[test]
+    fn oxidal_lane_codes_keep_left_and_right_and_add_shared_lanes() {
+        assert_eq!(ChainLane::Left.code(), 0);
+        assert_eq!(ChainLane::Right.code(), 1);
+        assert_eq!(ChainLane::Head.code(), 2);
+        assert_eq!(ChainLane::Tail.code(), 3);
+        for lane in ChainLane::SIGNAL_ORDER {
+            assert_eq!(ChainLane::from_code(lane.code()), Some(lane));
+        }
+        assert_eq!(ChainLane::from_code(4), None);
+    }
+
+    #[test]
+    fn older_layouts_read_back_with_empty_shared_lanes() {
+        let old: ChainLayout =
+            serde_json::from_str(r#"{"stereo":false,"left":[],"right":[]}"#).unwrap();
+        assert!(old.head.is_empty() && old.tail.is_empty());
+        assert_eq!(old.merge, None);
+        assert!(!old.spread_pre);
+        // Writing it again adds nothing, so stored layouts stay byte-stable.
+        assert_eq!(
+            serde_json::to_string(&old).unwrap(),
+            r#"{"stereo":false,"input_mode":"stereo","left":[],"right":[]}"#
+        );
+    }
+
+    #[test]
+    fn slot_positions_accept_every_oxidal_lane_code() {
+        use crate::lifecycle::SlotPosition;
+        assert!((0..4).all(|lane| SlotPosition { lane, index: 0 }.valid()));
+        assert!(!SlotPosition { lane: 4, index: 0 }.valid());
+    }
+
+    #[test]
+    fn spread_placement_travels_as_its_own_structure_edit() {
+        let edit = StructureEdit::SpreadPlacement { before_chain: true };
+        assert_eq!(
+            serde_json::to_string(&edit).unwrap(),
+            r#"{"kind":"spread_placement","before_chain":true}"#
+        );
     }
 }

@@ -1,6 +1,6 @@
 --- a/plugin/include/ChainOversampler.h
 +++ b/plugin/include/ChainOversampler.h
-@@ -77,6 +77,18 @@
+@@ -79,6 +79,18 @@ public:
      downOdd.fill({});
    }
  

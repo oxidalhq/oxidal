@@ -203,6 +203,7 @@ unsafe extern "C" {
         written: *mut usize,
     ) -> i32;
     fn oxidal_t3k_error() -> *const c_char;
+    fn oxidal_t3k_engine_info(out: *mut c_char, capacity: usize, written: *mut usize) -> i32;
     fn oxidal_t3k_create(rate: f64, frames: i32, result: *mut *mut c_void) -> i32;
     fn oxidal_t3k_create_stage(rate: f64, frames: i32, role: i32, result: *mut *mut c_void) -> i32;
     fn oxidal_t3k_destroy(engine: *mut c_void) -> i32;
@@ -263,6 +264,34 @@ unsafe extern "C" {
         written: *mut usize,
     ) -> i32;
 }
+/// Which engine runs A2 captures and which TONE3000 release the adapter was
+/// built from. Loads no model; safe before any engine exists.
+///
+/// `a2Engine` is `"nam-a2-engine"` for the fast engine and `"core"` for
+/// NeuralAmpModelerCore's own (a development comparison, or a broken build).
+pub fn engine_info() -> Result<serde_json::Value> {
+    let mut buffer = vec![0u8; 4096];
+    let mut written = 0;
+    // SAFETY: the buffer outlives the call and its capacity is passed exactly.
+    checked(unsafe {
+        oxidal_t3k_engine_info(buffer.as_mut_ptr().cast(), buffer.len(), &mut written)
+    })?;
+    if written > buffer.len() {
+        return Err(NativeError("invalid native JSON length".into()));
+    }
+    serde_json::from_slice(&buffer[..written]).map_err(|e| NativeError(e.to_string()))
+}
+
+/// Lane words in control labels. Left and right keep the wording saved
+/// MIDI mappings and scenes already show; shared lanes get plain names.
+fn lane_label(lane: &str) -> &str {
+    match lane {
+        "head" => "before the split",
+        "tail" => "after the merge",
+        other => other,
+    }
+}
+
 fn checked(code: i32) -> Result<()> {
     if code == 0 {
         return Ok(());
@@ -615,7 +644,7 @@ impl Engine {
         checked(unsafe { oxidal_t3k_remove_block(self.ptr.as_ptr(), id.as_ptr()) })
     }
     pub fn layout(&mut self) -> Result<crate::protocol::ChainLayout> {
-        use crate::protocol::{ChainBlock, ChainLayout};
+        use crate::protocol::{ChainBlock, ChainLayout, MergeInfo};
         let state = self.chain()?;
         let lane = |key: &str| -> Result<Vec<ChainBlock>> {
             state[key].as_array().map_or(Ok(vec![]), |blocks| {
@@ -655,8 +684,15 @@ impl Engine {
             stereo: state["stereoEnabled"].as_bool().unwrap_or(false),
             input_mode: serde_json::from_value(state["inputMode"].clone())
                 .map_err(|e| NativeError(e.to_string()))?,
+            // TONE3000 reports a shared lane exactly while its routing is live.
+            head: lane("chainHead")?,
             left: lane("chain")?,
             right: lane("chainRight")?,
+            tail: lane("chainTail")?,
+            merge: state["merge"].as_object().map(|merge| MergeInfo {
+                mono: merge.get("mono").and_then(|v| v.as_bool()).unwrap_or(false),
+            }),
+            spread_pre: state["spreadPre"].as_bool().unwrap_or(false),
         })
     }
     /// Native control-owner mutation; the calling editor/session owns rollback, history and revision.
@@ -677,12 +713,23 @@ impl Engine {
             return Ok(());
         }
         let layout = self.layout()?;
-        let blocks = |lane| {
-            if lane == ChainLane::Left {
-                &layout.left
-            } else {
-                &layout.right
-            }
+        let blocks = |lane| match lane {
+            ChainLane::Head => &layout.head,
+            ChainLane::Left => &layout.left,
+            ChainLane::Right => &layout.right,
+            ChainLane::Tail => &layout.tail,
+        };
+        // Right plays only in stereo; the shared lanes only while routed.
+        let live = |lane| match lane {
+            ChainLane::Left => true,
+            ChainLane::Right => layout.stereo,
+            ChainLane::Head => !layout.head.is_empty(),
+            ChainLane::Tail => layout.merge.is_some(),
+        };
+        let lane_of = |id: &str| {
+            ChainLane::SIGNAL_ORDER
+                .into_iter()
+                .find(|lane| blocks(*lane).iter().any(|b| b.id == id && !b.insert))
         };
         match edit {
             StructureEdit::Reorder { lane, block_ids } => {
@@ -708,37 +755,40 @@ impl Engine {
                 lane,
                 index,
             } => {
-                if (*lane == ChainLane::Right && !layout.stereo)
+                let source = lane_of(block_id);
+                if !live(*lane)
                     || *index > blocks(*lane).len()
-                    || !layout
-                        .left
-                        .iter()
-                        .chain(&layout.right)
-                        .any(|b| b.id == *block_id && !b.insert)
-                    || matches!(edit, StructureEdit::Move { .. })
-                        && (!layout.stereo || blocks(*lane).iter().any(|b| b.id == *block_id))
+                    || !source.is_some_and(live)
+                    || matches!(edit, StructureEdit::Move { .. }) && source == Some(*lane)
                 {
                     return Err(NativeError("Invalid or stale structural target".into()));
                 }
             }
             StructureEdit::IrStereo { block_id, .. } => {
-                if !layout.left.iter().chain(&layout.right).any(|block| {
-                    block.id == *block_id
-                        && matches!(block.ir_image.as_deref(), Some("stereo" | "mono-user"))
-                }) {
+                if !layout
+                    .lanes()
+                    .iter()
+                    .flat_map(|(_, b)| b.iter())
+                    .any(|block| {
+                        block.id == *block_id
+                            && matches!(block.ir_image.as_deref(), Some("stereo" | "mono-user"))
+                    })
+                {
                     return Err(NativeError(
                         "This IR cannot switch between stereo and mono in the current chain".into(),
                     ));
                 }
             }
-            StructureEdit::Reset | StructureEdit::Stereo { .. } => (),
+            StructureEdit::Reset
+            | StructureEdit::Stereo { .. }
+            | StructureEdit::SpreadPlacement { .. } => (),
             StructureEdit::Swap => {
                 if !layout.stereo {
                     return Err(NativeError("Stereo chains required".into()));
                 }
             }
             StructureEdit::Paste { lane, index } => {
-                if (*lane == ChainLane::Right && !layout.stereo)
+                if !live(*lane)
                     || *index > blocks(*lane).len()
                     || !self.chain()?["canPasteBlock"].as_bool().unwrap_or(false)
                 {
@@ -875,9 +925,9 @@ impl Engine {
     pub fn eq_snapshot(&mut self) -> Result<Vec<crate::protocol::BlockEqState>> {
         let chain = self.chain()?;
         let mut result = Vec::new();
-        for lane in ["chain", "chainRight"] {
-            // Mono source presets omit the optional right lane.
-            if lane == "chainRight" && chain.get(lane).is_none() {
+        for lane in crate::protocol::ChainLane::SIGNAL_ORDER.map(|lane| lane.state_key()) {
+            // TONE3000 omits Right in mono and the shared lanes when unrouted.
+            if lane != "chain" && chain.get(lane).is_none() {
                 continue;
             }
             let blocks = chain[lane]
@@ -1046,7 +1096,12 @@ impl Engine {
                 .filter(|p| !p.staged)
                 .map(|p| LiveControl {
                     target: p.id,
-                    label: format!("{} · {} · {}", display_title(&p.name), p.lane, p.parameter),
+                    label: format!(
+                        "{} · {} · {}",
+                        display_title(&p.name),
+                        lane_label(&p.lane),
+                        p.parameter
+                    ),
                     value: p.value as f32,
                     toggle: p.step == 1.0,
                     display: if p.step == 1.0 {
@@ -1258,8 +1313,8 @@ impl Engine {
         use oxidal_audio::lifecycle::{NativeSlot, SlotPosition, valid_slots};
         let chain = self.chain()?;
         let mut slots = vec![];
-        for (lane, key) in ["chain", "chainRight"].iter().enumerate() {
-            if let Some(blocks) = chain[key].as_array() {
+        for lane in crate::protocol::ChainLane::SIGNAL_ORDER {
+            if let Some(blocks) = chain[lane.state_key()].as_array() {
                 for (index, block) in blocks
                     .iter()
                     .enumerate()
@@ -1271,7 +1326,8 @@ impl Engine {
                             .ok_or_else(|| NativeError("Missing native slot identity".into()))?
                             .into(),
                         position: SlotPosition {
-                            lane: lane as u8,
+                            // Oxidal's own lane code, never upstream's index.
+                            lane: lane.code(),
                             index: index as u32,
                         },
                     });
@@ -1871,14 +1927,13 @@ pub(crate) fn parameter_display(p: &crate::protocol::Parameter) -> String {
 fn block_title(chain: &serde_json::Value, id: &str) -> Option<String> {
     match chain {
         serde_json::Value::Object(map) => {
-            if map.get("blockId").and_then(|v| v.as_str()) == Some(id) {
-                if let Some(title) = map
+            if map.get("blockId").and_then(|v| v.as_str()) == Some(id)
+                && let Some(title) = map
                     .get("tone")
                     .and_then(|t| t.get("title"))
                     .and_then(|t| t.as_str())
-                {
-                    return Some(title.to_owned());
-                }
+            {
+                return Some(title.to_owned());
             }
             map.values().find_map(|v| block_title(v, id))
         }

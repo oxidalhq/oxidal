@@ -28,6 +28,13 @@ def revision(path):
     return subprocess.check_output(['git', '-C', str(path), 'rev-parse', 'HEAD'], text=True).strip()
 
 
+def tagged_revision(path, tag):
+    """Commit named by a release tag, or None when the checkout lacks the tag."""
+    result = subprocess.run(['git', '-C', str(path), 'rev-parse', '--verify', '--quiet', f'refs/tags/{tag}^{{commit}}'],
+                            capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -73,6 +80,9 @@ def prepare(seed=None):
         owned_checkout(repo)
         if revision(repo) != PINS[namespace]['revision']:
             raise ValueError(f'{namespace} revision differs')
+        tag = PINS[namespace].get('tag')
+        if tag and tagged_revision(repo, tag) != PINS[namespace]['revision']:
+            raise ValueError(f'{namespace} revision is not release tag {tag}')
     for module in PINS['submodules']:
         if revision(SOURCE / module['path']) != module['revision']:
             raise ValueError(f"Submodule revision differs: {module['path']}")

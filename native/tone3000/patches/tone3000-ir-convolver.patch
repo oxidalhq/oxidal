@@ -1,0 +1,43 @@
+--- a/plugin/src/ProcessorModelLoader.cpp
++++ b/plugin/src/ProcessorModelLoader.cpp
+@@ -56,13 +56,18 @@ bool irIsLongFor(const juce::String& gear, bool longByLength) {
+   return longByLength;
+ }
+ 
++#ifndef OXIDAL_IR_TAIL_THREAD
++#define OXIDAL_IR_TAIL_THREAD 0
++#endif
++
+ // Long IR tails (IrTail.h) use JUCE's two-stage non-uniform engine:
+ // the first kIrNonUniformHeadSamples convolve in kIrTailChunk partitions,
+ // the rest in partitions of this size, so per-callback CPU stops scaling
+ // linearly with tail length. Bigger head = more per-callback FFT work;
+-// smaller = chunkier tail batches. 8192 (~170 ms) is a conventional
+-// reverb head size.
+-constexpr int kIrNonUniformHeadSamples = 8192;
++// smaller = more frequent tail transforms. Oxidal distributes historical
++// tail products across callbacks; 2048 bounds the remaining transform burst
++// for small Pi audio periods without truncating the IR or adding latency.
++constexpr int kIrNonUniformHeadSamples = 2048;
+ 
+ // The kernel JUCE convolves for Trim::yes, Normalise::no at the base rate (juce_Convolution.cpp).
+ juce::AudioBuffer<float> baseRateKernel(const juce::AudioBuffer<float>& file,
+@@ -1206,7 +1211,18 @@ TONE3000Processor::PreparedBlockModel TONE3000Processor::prepareBlockModelOffThr
+           auto kernel = baseRateKernel(fileIr, stereo == Conv::Stereo::yes ? irNumChannels : 1,
+                                        fileSampleRate);
+           kernelSamples = kernel.getNumSamples();
++#if OXIDAL_IR_TAIL_THREAD
+           const int split = std::min(kernelSamples, kIrTailSplit);
++#else
++          // Oxidal: no per-IR realtime tail thread (its audio-thread wait can
++          // spin on a lower-priority holder on the Pi). The whole kernel runs
++          // in one non-uniform convolver on the audio thread, as before
++          // 0.0.14; Oxidal's distributed-convolution JUCE patch spreads its
++          // tail work across callbacks. Build with OXIDAL_IR_TAIL_THREAD=1
++          // only after the Pi soak in docs/native-tone3000.md.
++          head = std::make_unique<Conv>(Conv::NonUniform{kIrNonUniformHeadSamples});
++          const int split = kernelSamples;
++#endif
+           if (kernelSamples > split) {
+             juce::AudioBuffer<float> tailIr(kernel.getNumChannels(), kernelSamples - split);
+             for (int ch = 0; ch < kernel.getNumChannels(); ++ch)

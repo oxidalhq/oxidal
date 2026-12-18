@@ -14,12 +14,25 @@ public:
   // Only used while rebuilding an isolated working session, before PCM opens.
   // New trailing insert slots receive fresh native UUIDs; replay binds the exact
   // recorded identity back to its empty coordinate before filling it.
-  static void restoreSlot(TONE3000Processor& p, const std::string& target, int lane, int index) {
-    if (target.empty() || target.size() > 128 || lane < 0 || lane > 1 || index < 0)
+  // Oxidal's wire and storage lane codes, never upstream's laneIndex:
+  // 0 Left and 1 Right (as before 0.0.14), 2 Before the split, 3 After the merge.
+  static ChainSide sideFromCode(int code) {
+    switch (code) {
+      case 0: return ChainSide::Left;
+      case 1: return ChainSide::Right;
+      case 2: return ChainSide::Head;
+      case 3: return ChainSide::Tail;
+    }
+    throw std::runtime_error("invalid replay slot");
+  }
+  static void restoreSlot(TONE3000Processor& p, const std::string& target, int laneCode, int index) {
+    if (target.empty() || target.size() > 128 || index < 0)
       throw std::runtime_error("invalid replay slot");
+    const ChainSide side = sideFromCode(laneCode);
     juce::ScopedLock lock(p.chainMutex);
-    if (static_cast<size_t>(index) >= p.lanes[lane].size()) throw std::runtime_error("replay slot missing");
-    auto* block = p.lanes[lane][static_cast<size_t>(index)].get();
+    auto& lane = p.lane(side);
+    if (static_cast<size_t>(index) >= lane.size()) throw std::runtime_error("replay slot missing");
+    auto* block = lane[static_cast<size_t>(index)].get();
     if (auto* existing = p.findBlockById(target)) {
       if (existing != block) throw std::runtime_error("replay identity moved");
       return;
@@ -33,7 +46,7 @@ public:
     auto state = p.getChainState(-1);
     const auto* spreadEnabled = p.getParameters().getRawParameterValue("spreadEnabled");
     const bool spread = spreadEnabled != nullptr && spreadEnabled->load() >= 0.5f;
-    for (const auto* lane : {"chain", "chainRight"}) {
+    for (const auto* lane : {"chainHead", "chain", "chainRight", "chainTail"}) {
       if (auto* blocks = state[lane].getArray()) for (auto& row : *blocks) {
         const auto image = row["irImage"].toString();
         if (spread && (image == "stereo" || image == "mono-user"))
@@ -205,7 +218,7 @@ public:
         p.applyPreparedModelToChainBlock(*candidate, type, prepared);
         resultingId = candidate->id;
         slot.swap(candidate);
-        p.alignBranchLaneLengths();
+        p.alignLaneLengths();
         p.refreshIrTailLength();
         phase = applied; return;
       }

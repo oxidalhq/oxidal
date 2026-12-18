@@ -18,6 +18,7 @@ import { lv2Effect } from '../../rigDraft';
 import { SlotChooser } from '../../SlotChooser';
 import { ToneDetails } from '../../ToneDetails';
 import { rigBusy } from './mixedRigViewModel';
+import { BLOCK_ENABLED_SUFFIX_OPTIONAL_LANE } from './nativeLanes';
 import type { RigViewProps } from './useMixedRigSession';
 
 /**
@@ -101,7 +102,7 @@ export function SelectedModelControls({
               c.target.parameter === `block:${block.block_id}:enabled`,
           );
           const title =
-            control?.label.replace(/(?: · (?:left|right))? · enabled$/, '') ??
+            control?.label.replace(BLOCK_ENABLED_SUFFIX_OPTIONAL_LANE, '') ??
             'Model';
           return (
             <Button

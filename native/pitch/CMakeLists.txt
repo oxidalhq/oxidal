@@ -5,15 +5,15 @@ include(CTest)
 # The TONE3000 pitch engine as a standalone LV2 effect, built from the same
 # pinned TONE3000 and JUCE checkouts as the native adapter (native/tone3000).
 # Nothing is vendored or downloaded here. @see docs/native-pitch.md
-set(OXIDAL_PITCH_JUCE_SOURCE "" CACHE PATH "Pinned JUCE 9.0.3 checkout")
+set(OXIDAL_PITCH_JUCE_SOURCE "" CACHE PATH "Pinned JUCE 9.0.7 checkout")
 set(OXIDAL_PITCH_TONE3000_SOURCE "" CACHE PATH "Pinned TONE3000 checkout (see native/tone3000/sources.json)")
 set(OXIDAL_PITCH_LV2_INSTALL_DIR "lib/lv2" CACHE PATH "LV2 bundle directory (relative to CMAKE_INSTALL_PREFIX unless absolute)")
 if(NOT EXISTS "${OXIDAL_PITCH_JUCE_SOURCE}/CMakeLists.txt")
     message(FATAL_ERROR "Set OXIDAL_PITCH_JUCE_SOURCE to the pinned JUCE checkout")
 endif()
 file(READ "${OXIDAL_PITCH_JUCE_SOURCE}/CMakeLists.txt" juce_project)
-if(NOT juce_project MATCHES "project\\(JUCE VERSION 9\\.0\\.3 ")
-    message(FATAL_ERROR "Oxidal Pitch requires the pinned JUCE 9.0.3")
+if(NOT juce_project MATCHES "project\\(JUCE VERSION 9\\.0\\.7 ")
+    message(FATAL_ERROR "Oxidal Pitch requires the pinned JUCE 9.0.7")
 endif()
 set(engine_header "${OXIDAL_PITCH_TONE3000_SOURCE}/plugin/include/PitchShift.h")
 set(engine_source "${OXIDAL_PITCH_TONE3000_SOURCE}/plugin/src/PitchShift.cpp")
@@ -23,9 +23,10 @@ function(check_pitch_hash path expected)
         message(FATAL_ERROR "Pinned pitch source hash differs: ${path}")
     endif()
 endfunction()
-# TONE3000 929a400: the engine is used unmodified.
-check_pitch_hash("${engine_header}" 1fce9ec1c87c1d5ffe8557c8f30f4cfa65127917a5c87e8c803fc4aa78f81db4)
-check_pitch_hash("${engine_source}" f22a287541209f02203bad3083a05837a86b91ff08721bc6c7431ead6698ead9)
+# TONE3000 v0.0.14 (39e0060): the engine is used unmodified. Only comments
+# changed since 929a400.
+check_pitch_hash("${engine_header}" 7e30412aad2be52a14a350cb7998b88a43c6abbaee70e3544061689c3b464cad)
+check_pitch_hash("${engine_source}" cae58546f2dad33b57a34de657df0163e442a76605a3fa89084c1828594800cb)
 set(JUCE_MODULES_ONLY ON CACHE BOOL "" FORCE)
 set(JUCE_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(JUCE_BUILD_EXTRAS OFF CACHE BOOL "" FORCE)

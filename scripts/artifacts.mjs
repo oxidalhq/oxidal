@@ -220,6 +220,12 @@ if (appliance) {
     join(root, 'native/tone3000/NOTICE-split.md'),
     join(staging, 'licenses/PiPedal-split.md'),
   );
+  // The adapter library compiles TONE3000 and nam-a2-engine source (both MIT).
+  for (const [from, to] of [
+    ['native/tone3000/LICENSE-TONE3000', 'licenses/TONE3000-LICENSE'],
+    ['native/tone3000/LICENSE-NAM-A2-ENGINE', 'licenses/nam-a2-engine-LICENSE'],
+  ])
+    copyFileSync(join(root, from), join(staging, to));
   mkdirSync(join(staging, 'lib'), { recursive: true });
   copyFileSync(
     join(buildEnv.OXIDAL_TONE3000_LIB_DIR, 'liboxidal_tone3000.so'),

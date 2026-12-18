@@ -583,6 +583,52 @@ export function NativeAuthoring({
               )}
             </ToolRow>
             <ToolRow
+              title="Spread position"
+              value={layout.spread_pre ? 'Before the chain' : 'After the chain'}
+              detail={
+                layout.stereo
+                  ? 'Spread applies when the rig plays one chain.'
+                  : 'Before the chain plays each side through its own amp for a wider double. Changing it restarts audio briefly.'
+              }
+            >
+              <div
+                role="group"
+                aria-label="Spread position"
+                className="flex gap-1"
+              >
+                {(
+                  [
+                    [false, 'After the chain'],
+                    [true, 'Before the chain'],
+                  ] as const
+                ).map(([before, label]) => (
+                  <Button
+                    key={label}
+                    variant={
+                      !!layout.spread_pre === before ? 'secondary' : 'outline'
+                    }
+                    aria-pressed={!!layout.spread_pre === before}
+                    disabled={
+                      editingDisabled ||
+                      layout.stereo ||
+                      !!layout.spread_pre === before
+                    }
+                    onClick={() =>
+                      void author({
+                        kind: 'edit',
+                        edit: {
+                          kind: 'spread_placement',
+                          before_chain: before,
+                        },
+                      })
+                    }
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            </ToolRow>
+            <ToolRow
               inline
               title="Start over"
               detail="Clears every block from this preset's chain. Undo brings them back; the saved preset is untouched until you Save."

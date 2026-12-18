@@ -55,6 +55,39 @@ Supported edits can be undone or redone from the rig. Working history can
 survive session reconstruction. If an older history entry fails validation,
 Oxidal can disable Undo while keeping the current valid tone available.
 
+## TONE3000 release and capture engine
+
+The adapter builds from TONE3000 release **v0.0.14** (`39e0060`), with exactly
+the submodule revisions that release records: NeuralAmpModelerCore `a17870c`
+and nam-a2-engine `69e58b7`, plus JUCE 9.0.7. Oxidal follows TONE3000 release
+tags, not `main`. `native/tone3000/build.py` refuses a pinned revision that the
+recorded release tag does not name.
+
+- **Capture engine.** A2-Lite and A2-Full captures run on nam-a2-engine's
+  `simd` engine (NEON on the Pi). Other captures use NeuralAmpModelerCore.
+  Settings › Running engine shows which engine is installed, read from
+  `GET /api/v1/native/engine`. On a development unit, `OXIDAL_A2_ENGINE=core`
+  in the worker's environment keeps A2 captures on NeuralAmpModelerCore for
+  comparison; Settings then says so.
+- **Routing.** TONE3000 0.0.14 rigs have four lanes in signal order: blocks
+  before the split, the Left and Right chains, and blocks after the merge.
+  Oxidal reads, draws, edits and saves all four. Oxidal's own lane codes are 0
+  Left, 1 Right, 2 before the split and 3 after the merge. A preset with a lane
+  Oxidal does not know is refused at import, not played with blocks missing.
+  Oxidal does not create or remove a split or merge.
+- **Spread position.** Spread can run after the chain (the default) or before
+  it, where each side plays through its own amp voice. It is saved with the
+  preset and is heard only while the rig plays one chain.
+- **Loudness.** Oxidal keeps the ±24 dB limit on capture loudness gain that
+  TONE3000 0.0.14 removed, so wrong loudness metadata cannot add more.
+- **Long IRs.** TONE3000 0.0.14 can run each long IR's tail on its own
+  realtime thread. Oxidal builds without it (`OXIDAL_IR_TAIL_THREAD=0`): the
+  whole IR runs in one convolver on the audio thread, as before. Turn it on
+  only after a 30-minute Pi soak with three long IRs shows no extra xruns.
+- **Preset loads.** TONE3000 0.0.14 can stage a preset switch on a playing
+  processor. Oxidal's loads are synchronous: the adapter refuses a load into an
+  engine with a realtime audio thread and loads others at once.
+
 ## Build and repeat the qualification
 
 Run `pnpm native:check` on a supported build host. The suite exercises preset

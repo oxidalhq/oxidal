@@ -1,44 +1,46 @@
 {
   "tone3000": {
     "url": "https://github.com/tone-3000/tone3000-plugin.git",
-    "revision": "929a400d7d6baf363f9fa647dbf75204371aef81"
+    "tag": "v0.0.14",
+    "revision": "39e00606870ef0532c8020a029fde9e1d922106f"
   },
   "juce": {
     "url": "https://github.com/juce-framework/JUCE.git",
-    "revision": "be29c81492b6151c8ea8d14c840e1311963b3a83"
+    "tag": "9.0.7",
+    "revision": "ae9ad0d7bc5f7a96d11c69b23c1560132aadb99a"
   },
   "patches": [
     {
       "namespace": "tone3000",
       "path": "plugin/include/Processor.h",
       "patch": "tone3000-Processor.h.patch",
-      "before": "e3f3c60db5c11a7becd614aa9339b4bcd5c86f2cf6bbabc7bc01f0dc31a95cfc",
-      "after": "316ce5fc9d74e9f84b4eec3d143fc662ee190b24b2c35e32f1b0ec32f11f245c",
-      "patch_sha256": "5109908a0790093c0cf1634c1c066ae0ad51f5f414bf75aebd1a008339d19dc6"
+      "before": "95114d0520cff48fc855cf7c96952c90822ea742cb12ec03a3483ef38b3be7f4",
+      "after": "48def5ef444bc343d22218a7620c19fec98beb61cca85d9fd98a756d2c60fce9",
+      "patch_sha256": "c2eb5a07c3a4471289edd5e78dba108c9840efe79b8e697745439edb25665062"
     },
     {
       "namespace": "tone3000",
       "path": "plugin/src/Processor.cpp",
       "patch": "tone3000-Processor.cpp.patch",
-      "before": "e89b8321c2a47594869a4114ac92741ce320450f39f3a27c46b9e7c7baf433d6",
-      "after": "4437c782cbac1a6526fff1690156d371136904d10b6bcc05885407891f1c6115",
-      "patch_sha256": "a1189adcefbdadd2c50afe56e5f7411f723b3f1eb05d5db387ae42bd52d16ddb"
+      "before": "c4fe6ec0d5296312d6e7b5b9efee41dc0fc98cb64cc486fcfe2063b261cb4719",
+      "after": "fbd9df8999ab67f5bd5ac6188f83533ea435eceedc749cb8ab9064e02e01b05c",
+      "patch_sha256": "aa64660eba331ba228596d8b86d0699e720a48190fbb2bb8fd58d40daf852dbb"
     },
     {
       "namespace": "tone3000",
       "path": "plugin/include/NamEngine.h",
       "patch": "tone3000-NamEngine.h.patch",
-      "before": "05e1e9b16c228c74e1a4c79ceae2de8199a505b17fac8cc6217b3a5bbfdd4eb6",
-      "after": "5f9ddd2230477bc5947369b19ad3a2150b016e7f8075d39be7754d8f64e4b4f4",
-      "patch_sha256": "2371324e6111a281464521818010677f3e5b6655333174cf1622dd5409133f79"
+      "before": "3daa9a595c2d7ea75fd0dc71d4ef99c6499035aea6b1284e6a03262936e464d5",
+      "after": "fbc6ed7f45adf8e82844d8ae90437e101491065f9e913c356703ccded70b3a1f",
+      "patch_sha256": "060bcf6cfd6e52287a295ed8d8d91e23285075bb3e24c36f1523dd74261377dd"
     },
     {
       "namespace": "tone3000",
       "path": "plugin/src/PresetManager.cpp",
       "patch": "tone3000-PresetManager.cpp.patch",
-      "before": "6449549f813b98afc4461b0f9413608d659daf59382a2ab8b15d7fd423f81d88",
-      "after": "63e8f6f17bc694d1bdbcceb1987d629f87505d3a40222b8c65ebe49c1b2ab436",
-      "patch_sha256": "15d8b3850a73f8fc5241d564594666f6669ed0e9e4e32c0356095f4741ae03f5"
+      "before": "64a4f653865f42470779cba07dce75022adda7ac79e71eb2283b5c3286d84d2e",
+      "after": "3ea115eb9575deaab628ba80dfbe85c5142baa5d3deba985106dadf356138475",
+      "patch_sha256": "d343e99324c5b4d0216e595718dda7953f3d78fcc84baeda3e64553e1c22cc5a"
     },
     {
       "namespace": "juce",
@@ -68,9 +70,9 @@
       "namespace": "tone3000",
       "path": "plugin/include/RtWorkerPool.h",
       "patch": "tone3000-RtWorkerPool.h.patch",
-      "before": "f59ec93376551f87ebfc10e0450f5db631d7303de36a6e6bfe9f8a79ee4f0eec",
-      "after": "a667f23c4c12f6424ba3559e85fadf1bf3b212722cd499cb5b7ffdca0760f692",
-      "patch_sha256": "7b72f0d14f5087c7c6779dee4516d441782cbd32d6c0e94a39492ed17e1aea00"
+      "before": "1acb7cb3f53ead16a009a3443ce048cf8411a35d870b41430d68e3e3c6649705",
+      "after": "887a6cbf4050e8b1cd62bb6929f1382aa3ff0ad25ff2c83825cf386cf5962778",
+      "patch_sha256": "2ef1bd2583ebd2ab105a8efee2a8ed1e09f212ad8a58a1999313aefc1d5ad456"
     },
     {
       "namespace": "juce",
@@ -83,34 +85,34 @@
     {
       "namespace": "tone3000",
       "path": "plugin/src/ProcessorModelLoader.cpp",
-      "patch": "tone3000-ir-head-budget.patch",
-      "before": "e4bc916e638492169d298059b8e2ab77e87c807a919d42b17a1a643ef59cae60",
-      "after": "ed2604fd8f8ab125c1aa2d49a88cd0e50a57a4a80ca46b44efc229edc436696e",
-      "patch_sha256": "c8856385899a4c422b8df3a24e454e4cbc1e18636ebbc439a8a4230053f7b426"
+      "patch": "tone3000-ir-convolver.patch",
+      "before": "1a4e3513b6a644096407aa688454d453a41785240a9d439ce35e081b714dfe8d",
+      "after": "1405534940a4f982b4d4f85970fe6d8ddf63c049ecefe6fd5ccb457e6cdb1b1f",
+      "patch_sha256": "d885763c2c0db0497ea2e3a9b21620f551132ca9990e7ed653e92a6fb701af3a"
     },
     {
       "namespace": "tone3000",
       "path": "plugin/include/ChainBlock.h",
       "patch": "tone3000-ChainBlock.h.patch",
-      "before": "5a5d7b1e0acd40d58e4229d2b35f223b124a9583fd7097f692a631c828f635db",
-      "after": "0588b6274f9b385e4ba215e453ac4d72b10da8502fc3dc2772d93a2d8b54d41a",
-      "patch_sha256": "f325ddb1fb719791c79e13b27be42037b7aca2c1a9372d0305bd7ef77aa23ee1"
+      "before": "fa5a336b63c3b83c55daceed36eb4baf081da98d2e732fce8e0fc91acc7a20f2",
+      "after": "0c23ce6bf18b113dfd3713ee8e44cba6266dfb625b171b100ce224b1efad17df",
+      "patch_sha256": "cd05fd20e5b6c49970398caf4d7df0ddd810f058554ded776f765406ad063984"
     },
     {
       "namespace": "tone3000",
       "path": "plugin/src/ProcessorChain.cpp",
       "patch": "tone3000-ProcessorChain.cpp.patch",
-      "before": "ca1ac0e548329a4bbd6494f7bca6d92fbd431ec6143a006616e7c6b690ea4ad8",
-      "after": "be2851afe4d1b73387fa360006d053c27dcac34dec1f6aafc026a27e29bc1d1c",
-      "patch_sha256": "d17095c02b9dd1fc625a8fe7b4f4c25e41253ad4df66743081929a2204a31c46"
+      "before": "3de1083e5dbc9b7b5ab75265d3eb7778f159fafced1cb5e9ff477212578a1110",
+      "after": "6323cd68254c2bc3182a6b2a59091865f67b6f0bef7b807bd83fdbb419566db7",
+      "patch_sha256": "f13bd5636138cc5c2575011b0f261149198ea7214e13c6b774021770acb09138"
     },
     {
       "namespace": "tone3000",
       "path": "plugin/include/ChainOversampler.h",
       "patch": "tone3000-ChainOversampler.h.patch",
-      "before": "85bd267cae9818c39a9edebb37deb8147b86ab080dfa5ddffbe42ffa30cbdf49",
-      "after": "94c3f0e4192b6cf3f4d254ef93878a8e8e170b4b6ccfe72577b1f10ac41a0225",
-      "patch_sha256": "4dc4ae2df9b2fa97ed6f90490fbc8898eeb64c7a7ad7f99f554bfa97ae565556"
+      "before": "85a79d42acf2ef6aaabeb39c04410ef28ea0f39d944aba80b570f544b4aaa72f",
+      "after": "1782cb686c2dcc71fbc6756e0c56223c0f5d678cea50d2519df94c27ab6d6533",
+      "patch_sha256": "dfea29cc843524e8bd761fd05733c55fc09418b72761aab198f830ce81e3b4a1"
     }
   ],
   "addons": [
@@ -132,7 +134,7 @@
     {
       "path": "plugin/src/Tone3000StageSession.cpp",
       "file": "Tone3000StageSession.cpp",
-      "sha256": "2638dec15af6287190eccf44d999b87e24fddb2771b74f991bcc85f112d4c396"
+      "sha256": "8b1246aa47b4d1d6484d3c9e4f9c9184cee8d58077561eecbfe4bd22ded4567b"
     }
   ],
   "submodules": [
@@ -146,7 +148,7 @@
     },
     {
       "path": "plugin/NeuralAmpModelerCore",
-      "revision": "1f42f88535884450104b8711d7595019afa0495b"
+      "revision": "a17870c3b0dfc0a3a49dc053d6f34d6bd2e7a018"
     },
     {
       "path": "plugin/NeuralAmpModelerCore/Dependencies/AudioDSPTools",
@@ -159,6 +161,10 @@
     {
       "path": "plugin/NeuralAmpModelerCore/Dependencies/eigen",
       "revision": "bc3b39870ecb690a623a3f49149a358b95c5781d"
+    },
+    {
+      "path": "plugin/nam-a2-engine",
+      "revision": "69e58b70d9c1bbc76befe88be1ecf23bf3603db3"
     }
   ],
   "qualification_model": {

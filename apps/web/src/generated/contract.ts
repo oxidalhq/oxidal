@@ -502,8 +502,17 @@ export type StructureEdit =
   | {
       enabled: boolean;
       kind: 'stereo';
+    }
+  | {
+      before_chain: boolean;
+      kind: 'spread_placement';
     };
-export type ChainLane = 'left' | 'right';
+/**
+ * A native lane. Oxidal's codes are its own and never upstream's lane
+ * index: 0 Left and 1 Right keep the meaning they had before TONE3000
+ * 0.0.14 in stored working state and history; the shared lanes are new.
+ */
+export type ChainLane = 'left' | 'right' | 'head' | 'tail';
 export type InputMode = 'stereo' | 'left' | 'right' | 'dual';
 export type Phase2 = 'idle' | 'listening' | 'done' | 'timeout';
 export type ModelPhase =
@@ -1459,6 +1468,7 @@ export interface Contract {
   canvas_notes: CanvasNotes;
   canvas_notes_update: CanvasNotesUpdate;
   capabilities: Capabilities;
+  capture_engine: CaptureEngine;
   capture_levels: CaptureLevels;
   capture_rig_request: CaptureRigRequest;
   capture_state: CaptureState;
@@ -2056,11 +2066,27 @@ export interface GestureOwner {
   target: string;
   token: string;
 }
+/**
+ * A native rig in signal order: blocks before the split (`head`), the Left
+ * and Right chains, and blocks after the merge (`tail`). `head` and `tail`
+ * are empty unless TONE3000 routing makes them live; older layouts without
+ * them read back unchanged.
+ */
 export interface ChainLayout {
+  head?: ChainBlock[];
   input_mode?: 'stereo' | 'left' | 'right' | 'dual';
   left: ChainBlock[];
+  /**
+   * Present when the two chains merge before the `tail` blocks.
+   */
+  merge?: MergeInfo | null;
   right: ChainBlock[];
+  /**
+   * Spread runs before the chain (each side through its own amp voice).
+   */
+  spread_pre?: boolean;
   stereo: boolean;
+  tail?: ChainBlock[];
 }
 /**
  * Exact native lane order, including insertion tiles. No provider credentials or model paths.
@@ -2084,6 +2110,13 @@ export interface ChainBlock {
 export interface ModelVariant {
   id: number;
   name: string;
+}
+export interface MergeInfo {
+  /**
+   * The chains are summed to one signal at the merge (a NAM after the
+   * merge, or a mono rig) instead of kept on a stereo bus.
+   */
+  mono: boolean;
 }
 /**
  * Native playback controls use normalized values; display text comes from the DSP.
@@ -2363,6 +2396,30 @@ export interface Capabilities {
   native_editor: boolean;
   protocol: number;
   version: string;
+}
+/**
+ * The engine that runs A2 captures in the installed native adapter, and the
+ * TONE3000 release it was built from. Read once per daemon start from the
+ * native worker; no model is loaded to answer.
+ */
+export interface CaptureEngine {
+  /**
+   * `nam-a2-engine` (the fast A2 engine) or `core` (NeuralAmpModelerCore's own).
+   */
+  a2_engine: string;
+  /**
+   * The development comparison switch (`OXIDAL_A2_ENGINE=core`) is on.
+   */
+  comparison: boolean;
+  /**
+   * The instruction set the fast engine uses here, such as `neon`.
+   */
+  instruction_set?: string | null;
+  /**
+   * TONE3000 release tag of the adapter source, such as `v0.0.14`.
+   */
+  tone3000: string;
+  tone3000_revision: string;
 }
 /**
  * Trainer-written references in dBu. These readings never change an audio gain.
@@ -3749,11 +3806,27 @@ export interface Editing {
   owner: string;
   target: string;
 }
+/**
+ * A native rig in signal order: blocks before the split (`head`), the Left
+ * and Right chains, and blocks after the merge (`tail`). `head` and `tail`
+ * are empty unless TONE3000 routing makes them live; older layouts without
+ * them read back unchanged.
+ */
 export interface ChainLayout1 {
+  head?: ChainBlock[];
   input_mode?: 'stereo' | 'left' | 'right' | 'dual';
   left: ChainBlock[];
+  /**
+   * Present when the two chains merge before the `tail` blocks.
+   */
+  merge?: MergeInfo | null;
   right: ChainBlock[];
+  /**
+   * Spread runs before the chain (each side through its own amp voice).
+   */
+  spread_pre?: boolean;
   stereo: boolean;
+  tail?: ChainBlock[];
 }
 export interface OwnedPreset {
   id: string;

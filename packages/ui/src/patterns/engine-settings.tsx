@@ -426,12 +426,52 @@ export type NamEngine = {
   pitch: boolean;
 };
 
+/**
+ * What runs A2 captures on this unit, as the installed native adapter reports
+ * it. `null` while unknown (the report is still loading or the native worker
+ * is unavailable).
+ */
+export type CaptureEngineInfo = {
+  /** TONE3000's fast A2 engine (nam-a2-engine), or the standard engine. */
+  fast: boolean;
+  /** The standard engine was chosen on a development unit for comparison. */
+  comparison: boolean;
+  /** TONE3000 release the adapter was built from, such as v0.0.14. */
+  release: string;
+} | null;
+
+/** Read-only row: the engine that runs A2-Lite and A2-Full captures. */
+export function CaptureEngineRow({ engine }: { engine: CaptureEngineInfo }) {
+  const value = !engine
+    ? 'Unknown'
+    : engine.fast
+      ? 'Fast A2 engine'
+      : 'Standard engine';
+  const caption = !engine
+    ? 'Shown once the device reports its native engine.'
+    : engine.comparison
+      ? `Using the standard engine for comparison. A2 captures use more processing than usual. Built from TONE3000 ${engine.release}.`
+      : engine.fast
+        ? `Runs A2-Lite and A2-Full captures. Other captures use the standard engine. Built from TONE3000 ${engine.release}.`
+        : `The fast A2 engine is missing from this build, so A2 captures use more processing. Built from TONE3000 ${engine.release}.`;
+  return (
+    <SettingRow label="Capture engine" caption={caption}>
+      <span className="text-sm" role="status">
+        {value}
+      </span>
+    </SettingRow>
+  );
+}
+
 export function NamEngineSettings({
   value,
   onChange,
+  engine,
 }: {
   value: NamEngine;
   onChange: (change: Partial<NamEngine>) => void;
+  /** The installed capture engine; the row is left out when not given. */
+  engine?: CaptureEngineInfo;
 }) {
   const { loudness, oversampling: over, size, pitch } = value;
   return (
@@ -468,6 +508,7 @@ export function NamEngineSettings({
         </SettingRow>
       </SettingGroup>
       <SettingGroup title="Quality and processing">
+        {engine !== undefined && <CaptureEngineRow engine={engine} />}
         <SettingRow
           label="Oversampling"
           caption="Smoother high gain, at a cost: 2× uses about twice the processing per amp."

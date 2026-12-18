@@ -185,3 +185,22 @@ describe('every failure kind maps to one plain sentence and a fitting recovery (
     );
   });
 });
+
+it('passes the refusal of an unknown TONE3000 routing through unchanged', () => {
+  expect(
+    friendlyError(
+      deviceError(
+        {
+          error:
+            'This preset uses a TONE3000 routing that this version of Oxidal cannot play yet.',
+          code: 'invalid',
+        },
+        422,
+        'fallback',
+      ),
+      'import the preset',
+    ),
+  ).toBe(
+    'Could not import the preset. This preset uses a TONE3000 routing that this version of Oxidal cannot play yet.',
+  );
+});

@@ -9,7 +9,7 @@ Both encode `T3KPreset`, schema 1, name `Fixture – Δ`, ID `oxidal-native-fram
 
 ## Optional upstream factory corpus
 
-The test `pinned_external_factory_corpus` uses the eight files from `resources/factory-presets` in the above TONE3000 revision. It pins every file hash, imports each into temporary storage, reads the exact original back and reloads the complete library. These upstream assets are not redistributed here and are not fetched by tests. Obtain them separately with appropriate rights, then run from the repository root with the pinned Rust toolchain selected:
+The test `pinned_external_factory_corpus` uses the nine files from `resources/factory-presets` in TONE3000 release v0.0.14 (`39e00606870ef0532c8020a029fde9e1d922106f`), the revision `native/tone3000/sources.json` pins. Three of them (Stereo Crunch Verb, Stereo Fuzz and Dual Orange Merge) hold blocks before the split or after the merge. It pins every file hash, imports each into temporary storage, reads the exact original back and reloads the complete library. These upstream assets are not redistributed here and are not fetched by tests. Obtain them separately with appropriate rights, then run from the repository root with the pinned Rust toolchain selected:
 
 ```sh
 OXIDAL_TONE3000_FACTORY_DIR=/path/to/factory-presets cargo test --locked -p oxidal-presets --test native pinned_external_factory_corpus -- --ignored --nocapture

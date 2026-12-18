@@ -8,6 +8,7 @@ import { routeAfter } from '../../rigChain';
 import { assertAuditionOwner } from '../../rigControls';
 import { lv2Effect } from '../../rigDraft';
 import { SlotChooser } from '../../SlotChooser';
+import { laneName } from './nativeLanes';
 import type { RigViewProps } from './useMixedRigSession';
 
 /**
@@ -130,14 +131,14 @@ export function RigChoosers({ rig, vm }: RigViewProps) {
                       opening: insertion.opening,
                       node: insertion.node,
                       target: slot.target,
-                      name: `${slot.position.lane === 0 ? 'Left' : 'Right'} chain · position ${slot.position.index + 1}`,
+                      name: `${laneName(slot.position.lane)} · position ${slot.position.index + 1}`,
                       insert: true,
                       format: insertion.format,
                     });
                     setInsertion(null);
                   }}
                 >
-                  {slot.position.lane === 0 ? 'Left' : 'Right'} chain · position{' '}
+                  {laneName(slot.position.lane)} · position{' '}
                   {slot.position.index + 1}
                 </Button>
               ))}

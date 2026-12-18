@@ -70,6 +70,10 @@ import { EditQueue } from './editQueue';
 import { SaveSoundVersion } from './features/library/SaveSoundVersion';
 import { blockNamSize } from './features/rig/blockNamSize';
 import { NativeChainWorkspace } from './features/rig/NativeChainWorkspace';
+import {
+  BLOCK_ENABLED_SUFFIX_OPTIONAL_LANE,
+  laneName,
+} from './features/rig/nativeLanes';
 import { usePresetSlot } from './features/rig/PresetSlot';
 import { RigPresetPanel } from './features/rig/RigPresetPanel';
 import { StageControls } from './features/stage/StageControls';
@@ -116,7 +120,7 @@ import { useWorkspaceState } from './workspaceMemory';
 
 /** The sounding worker owns these controls; no simulator or offline editor writes. */
 const blockName = (label: string) =>
-  label.replace(/(?: · (?:left|right))? · enabled$/, '');
+  label.replace(BLOCK_ENABLED_SUFFIX_OPTIONAL_LANE, '');
 
 function nativeSoundKey(state: AudioState) {
   return JSON.stringify([
@@ -2221,7 +2225,7 @@ export function LiveRig({
                     setPicker({
                       target: slot,
                       name: position
-                        ? `${position.position.lane === 0 ? 'Left' : 'Right'} chain · position ${position.position.index + 1}`
+                        ? `${laneName(position.position.lane)} · position ${position.position.index + 1}`
                         : 'Empty slot',
                       opening: state,
                       insert: true,
@@ -2260,7 +2264,7 @@ export function LiveRig({
                         onClick={() => {
                           setPicker({
                             target: slot.target,
-                            name: `${slot.position.lane === 0 ? 'Left' : 'Right'} chain · position ${slot.position.index + 1}`,
+                            name: `${laneName(slot.position.lane)} · position ${slot.position.index + 1}`,
                             opening: insertion.opening,
                             insert: true,
                             format: insertion.format,
@@ -2268,8 +2272,8 @@ export function LiveRig({
                           setInsertion(null);
                         }}
                       >
-                        {slot.position.lane === 0 ? 'Left' : 'Right'} chain ·
-                        position {slot.position.index + 1}
+                        {laneName(slot.position.lane)} · position{' '}
+                        {slot.position.index + 1}
                       </Button>
                     ))}
                   </div>

@@ -362,6 +362,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     if arguments.as_slice() == ["--local-files"] {
         return qualify_local_files();
     }
+    if arguments.as_slice() == ["--upstream-release"] {
+        return qualify_upstream_release();
+    }
     if arguments.as_slice() == ["--gestures"] {
         return qualify_live_gestures();
     }
@@ -733,6 +736,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     qualify_factory_voice(&root)?;
     qualify_ir_preparation(&root)?;
     qualify_engine_isolation(&preset)?;
+    qualify_upstream_release()?;
     println!(
         "{}",
         serde_json::json!({"parameters":44,"tone_parameters":37,"machine_defaults":4,"dry_max_error":dry_error,"restored_a2_max_error":restore_error,"state_bytes":model_state.byte_len(),"non_a2_local_load_rejected":true,"live_audio_qualified":false})
@@ -1150,7 +1154,12 @@ fn qualify_factories() -> Result<(), Box<dyn Error>> {
         .into_iter()
         .filter(|e| e.path().extension().is_some_and(|e| e == "t3kpreset"))
         .collect();
-    assert_eq!(files.len(), 8, "pinned factory corpus");
+    assert_eq!(
+        files.len(),
+        oxidal_presets::TONE3000_FACTORY_PRESETS.len(),
+        "pinned factory corpus"
+    );
+    let factory_count = files.len();
     let mut split_count = 0;
     for file in files {
         let bytes = std::fs::read(file.path())?;
@@ -1297,7 +1306,7 @@ fn qualify_factories() -> Result<(), Box<dyn Error>> {
         "At least one real factory amp/cab must qualify"
     );
     println!(
-        "native_factory_workflows: 8 passed (state/readiness/finite render; not independent full audio parity)"
+        "native_factory_workflows: {factory_count} passed (state/readiness/finite render; not independent full audio parity)"
     );
     Ok(())
 }
@@ -4132,5 +4141,223 @@ fn qualify_factory_voice(root: &std::path::Path) -> Result<(), Box<dyn Error>> {
     assert!(oxidal_tone3000::factory_voice::create(root, "", &asset).is_err());
     assert_eq!(owned.list()?.len(), before + 1);
     println!("qualify: factory voice creates a verified one-model owned preset");
+    Ok(())
+}
+
+/// TONE3000 v0.0.14 as Oxidal builds it: the fast A2 engine, every lane of a
+/// routed preset through load, save and reopen, the kept ±24 dB loudness
+/// limit and Spread placement. See docs/native-tone3000.md.
+fn qualify_upstream_release() -> Result<(), Box<dyn Error>> {
+    use oxidal_audio::{
+        lifecycle::ModelAssignment,
+        structure::{ChainLane, StructureEdit},
+    };
+    // The installed engine, read without loading a model.
+    let info = oxidal_tone3000::engine_info()?;
+    let comparison = std::env::var("OXIDAL_A2_ENGINE").as_deref() == Ok("core");
+    assert_eq!(
+        info["a2Engine"],
+        if comparison { "core" } else { "nam-a2-engine" },
+        "A2 engine report: {info}"
+    );
+    assert_eq!(info["tone3000"], "v0.0.14", "{info}");
+    assert_eq!(info["a2Comparison"], comparison);
+    eprintln!("qualify: engine report {info}");
+
+    // Loudness: metadata far below the target still gets at most +24 dB.
+    let root = std::path::PathBuf::from(std::env::var("OXIDAL_QUALIFICATION_DATA")?).join(format!(
+        "upstream-release-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&root)?;
+    let store = oxidal_presets::ModelStore::new(root.join("audition-models"));
+    let base: Value = serde_json::from_slice(&std::fs::read(std::env::var(
+        "OXIDAL_TONE3000_TEST_MODEL",
+    )?)?)?;
+    let level_with = |loudness: f64| -> Result<f32, Box<dyn Error>> {
+        let mut model = base.clone();
+        model["metadata"]["loudness"] = loudness.into();
+        let (id, _) = store.stage_local(
+            &format!("Loudness {loudness}.nam"),
+            &serde_json::to_vec(&model)?,
+        )?;
+        let mut engine = Engine::new(48000.0, 128)?;
+        engine.reset_empty()?;
+        let slot = engine
+            .slots()?
+            .into_iter()
+            .find(|s| s.position.lane == ChainLane::Left.code())
+            .ok_or("No initial slot")?;
+        oxidal_tone3000::model_preparation::restore(
+            &mut engine,
+            &root,
+            &[ModelAssignment {
+                target: slot.target,
+                asset: id,
+                insertion: Some(slot.position),
+            }],
+            128,
+        )?;
+        engine.wait_ready()?;
+        engine.set_normalized("gateEnabled", 0.0)?;
+        engine.set_normalized("inputLevel", 0.5)?;
+        engine.set_normalized("outputLevel", 0.5)?;
+        let block = engine
+            .block_controls()?
+            .into_iter()
+            .find(|c| c.parameter == "normalize")
+            .ok_or("No normalize control")?;
+        engine.set_block(&block.block_id, "normalize", 1.0)?;
+        engine.prepare_stream()?;
+        let mut energy = 0.0f64;
+        for index in 0..96 {
+            let input: Vec<f32> = (0..128)
+                .map(|i| ((index * 128 + i) as f32 * 0.05).sin() * 0.002)
+                .collect();
+            let (mut l, mut r) = (input.clone(), input);
+            engine.process(&mut l, &mut r)?;
+            if index >= 48 {
+                energy += l.iter().map(|x| f64::from(*x).powi(2)).sum::<f64>();
+            }
+        }
+        assert!(energy > 0.0 && energy.is_finite());
+        Ok((10.0 * (energy / (48.0 * 128.0)).log10()) as f32)
+    };
+    // Targets are −24 to −14 LUFS, so −80 and −60 are both more than 24 dB
+    // below: both get exactly +24 dB. −40 and −30 stay inside the limit.
+    let (far, farther) = (level_with(-60.0)?, level_with(-80.0)?);
+    assert!(
+        (far - farther).abs() < 0.05,
+        "loudness gain is not limited: {far} dB against {farther} dB"
+    );
+    let (lower, higher) = (level_with(-40.0)?, level_with(-30.0)?);
+    assert!(
+        ((lower - higher) - 10.0).abs() < 0.1,
+        "loudness normalization inside the limit: {lower} dB against {higher} dB"
+    );
+    // Exactly +24 dB, not clipping: with target T, −40 gets T + 40 dB and −60
+    // gets 24 dB, so the two levels differ by 24 − (T + 40) dB.
+    let target = {
+        let catalog = Engine::new(48000.0, 128)?.catalog()?;
+        let row = catalog
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == "targetLoudness")
+            .ok_or("No targetLoudness parameter")?
+            .clone();
+        row["display"]
+            .as_str()
+            .and_then(|d| d.split_whitespace().next())
+            .and_then(|d| d.replace('−', "-").parse::<f32>().ok())
+            .ok_or("Unreadable target loudness")?
+    };
+    assert!(
+        ((far - lower) - (24.0 - (target + 40.0))).abs() < 0.1,
+        "loudness gain limit is not 24 dB: {far} dB against {lower} dB at target {target}"
+    );
+    eprintln!(
+        "qualify: loudness limit ±24 dB kept (target {target} LUFS; {far:.2} dB at −60, {farther:.2} dB at −80, {lower:.2} dB at −40)"
+    );
+
+    // Four lanes: TONE3000's own routed factory preset keeps every block.
+    if let Some(dir) = std::env::var_os("OXIDAL_TONE3000_FACTORY_DIR") {
+        let bytes = std::fs::read(std::path::Path::new(&dir).join("Dual Orange Merge.t3kpreset"))?;
+        let mut engine = Engine::new(48000.0, 128)?;
+        engine.load_preset(&bytes)?;
+        engine.wait_ready()?;
+        let layout = engine.layout()?;
+        assert!(
+            layout.head.iter().any(|b| !b.insert)
+                && layout.tail.iter().any(|b| !b.insert)
+                && layout.merge.is_some(),
+            "routed layout: {layout:?}"
+        );
+        let identities = oxidal_tone3000::model_preparation::identities(&mut engine)?;
+        for lane in ["chainHead", "chainTail"] {
+            assert!(identities.iter().any(|row| row["lane"] == lane), "{lane}");
+        }
+        let slots = engine.slots()?;
+        assert!(slots.iter().all(|s| s.position.valid()));
+        let controls = engine.block_controls()?;
+        assert!(
+            controls.iter().any(|c| c.lane == "head") && controls.iter().any(|c| c.lane == "tail")
+        );
+        let runtime = engine.runtime()?;
+        assert_eq!(runtime["branched"], true);
+        assert_eq!(runtime["merged"], true);
+        let lanes: std::collections::BTreeSet<_> = runtime["blocks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|b| b["lane"].as_str())
+            .collect();
+        assert!(
+            lanes.contains("head") && lanes.contains("tail"),
+            "{lanes:?}"
+        );
+        // Save and reopen: the same blocks, models and lanes.
+        let saved = engine.save_preset("Routed qualification")?;
+        let mut reopened = Engine::new(48000.0, 128)?;
+        reopened.load_preset(&saved)?;
+        reopened.wait_ready()?;
+        assert_eq!(
+            oxidal_tone3000::model_preparation::identities(&mut reopened)?,
+            identities
+        );
+        // Moving a block out of the shared lane and back.
+        let shared = layout.tail.iter().find(|b| !b.insert).unwrap().id.clone();
+        engine.edit_structure(&StructureEdit::Move {
+            block_id: shared.clone(),
+            lane: ChainLane::Left,
+            index: 0,
+        })?;
+        engine.wait_ready()?;
+        let moved = engine.layout()?;
+        assert!(
+            moved.left.iter().any(|b| b.id == shared) && !moved.tail.iter().any(|b| b.id == shared)
+        );
+        engine.edit_structure(&StructureEdit::Move {
+            block_id: shared.clone(),
+            lane: ChainLane::Tail,
+            index: 0,
+        })?;
+        engine.wait_ready()?;
+        assert!(engine.layout()?.tail.iter().any(|b| b.id == shared));
+        // A merged rig cannot be split into amp and cab stages.
+        let tones: Vec<_> = identities.iter().filter_map(|r| r["id"].as_str()).collect();
+        if tones.len() >= 2 {
+            assert!(
+                engine
+                    .split_amp_cab(tones[0], tones[1], true, false)
+                    .is_err()
+            );
+        }
+        eprintln!(
+            "qualify: routed factory preset keeps blocks before the split and after the merge through save and reopen"
+        );
+    }
+
+    // Spread placement is preset structure: saved and reopened.
+    let mut engine = Engine::new(48000.0, 128)?;
+    engine.reset_empty()?;
+    engine.edit_structure(&StructureEdit::SpreadPlacement { before_chain: true })?;
+    engine.wait_ready()?;
+    assert!(engine.layout()?.spread_pre);
+    let saved = engine.save_preset("Spread before the chain")?;
+    let mut reopened = Engine::new(48000.0, 128)?;
+    reopened.load_preset(&saved)?;
+    reopened.wait_ready()?;
+    assert!(reopened.layout()?.spread_pre);
+    engine.edit_structure(&StructureEdit::SpreadPlacement {
+        before_chain: false,
+    })?;
+    engine.wait_ready()?;
+    assert!(!engine.layout()?.spread_pre);
+    println!(
+        "native_upstream_release: v0.0.14 engine report, loudness limit, routed lanes and Spread placement passed"
+    );
     Ok(())
 }

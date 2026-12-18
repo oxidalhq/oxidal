@@ -96,9 +96,17 @@ inline SplitState partition(TONE3000Processor& processor, const juce::String& am
           "Unsupported source state schema");
   auto snapshot = source.getChildWithName("ChainSnapshot");
   auto input = source.getProperty("inputMode").toString();
+  // TONE3000 0.0.14 writes routing as `branched`/`merged` with their own
+  // block lanes; older states wrote a `branchAfterBlockId` tap. Spread before
+  // the chain gives the amp two voices, so it cannot split into stages either.
   require((input == "left" || input == "right") && !static_cast<bool>(snapshot.getProperty("stereoEnabled", false)) &&
-              snapshot.getProperty("branchAfterBlockId").toString().isEmpty(),
-          "Split requires explicit mono input and unbranched routing");
+              snapshot.getProperty("branchAfterBlockId").toString().isEmpty() &&
+              !static_cast<bool>(snapshot.getProperty("branched", false)) &&
+              !static_cast<bool>(snapshot.getProperty("merged", false)) &&
+              !static_cast<bool>(snapshot.getProperty("spreadPre", false)) &&
+              !snapshot.getChildWithName("HeadChainBlocks").isValid() &&
+              !snapshot.getChildWithName("TailChainBlocks").isValid(),
+          "Split requires explicit mono input, one serial chain without shared blocks, and Spread after the chain");
   auto values = source.getChildWithName("PARAMETERS");
   auto parameter = [&](const char* id) -> double {
     auto row = values.getChildWithProperty("id", id);
@@ -169,8 +177,10 @@ inline SplitState partition(TONE3000Processor& processor, const juce::String& am
     tree.setProperty("inputMode", isAmp ? input : "left", nullptr);
     auto chain = tree.getChildWithName("ChainSnapshot");
     chain.setProperty("stereoEnabled", false, nullptr);
-    chain.setProperty("branchSide", "left", nullptr);
-    chain.setProperty("branchAfterBlockId", "", nullptr);
+    // The source is unrouted (checked above), so the stage needs no routing
+    // keys; 0.0.14 writes none for an unrouted chain.
+    for (auto key : {"branchSide", "branchAfterBlockId", "branched", "merged", "mergeSide", "spreadPre"})
+      chain.removeProperty(key, nullptr);
     chain.removeAllChildren(nullptr);
     juce::ValueTree left("ChainBlocks"), right("RightChainBlocks");
     left.appendChild(block.createCopy(), nullptr);

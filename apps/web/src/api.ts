@@ -1097,6 +1097,19 @@ export async function nativeDefaults(
   return body;
 }
 
+export type CaptureEngine = Contract['capture_engine'];
+const captureEngineValidator = ajv.compile<CaptureEngine>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/CaptureEngine',
+});
+/** Which engine runs A2 captures in the installed native adapter. Display only. */
+export async function captureEngine(): Promise<CaptureEngine> {
+  const body = await presetResponse(await fetch('/api/v1/native/engine'));
+  if (!captureEngineValidator(body))
+    throw new Error('Incompatible capture engine report');
+  return body;
+}
+
 export type UnitLevels = Contract['unit_levels'];
 const unitLevelsValidator = ajv.compile<UnitLevels>({
   $defs: schema.$defs,

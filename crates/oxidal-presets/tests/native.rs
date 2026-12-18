@@ -138,7 +138,10 @@ fn pinned_external_factory_corpus() {
             info.parameter_count, info.block_count, info.embedded_bytes
         );
     }
-    assert_eq!(Store::new(storage.clone()).list().unwrap().presets.len(), 8);
+    assert_eq!(
+        Store::new(storage.clone()).list().unwrap().presets.len(),
+        expected.len()
+    );
     fs::remove_dir_all(storage).unwrap();
 }
 
@@ -174,4 +177,147 @@ fn development_seed_preserves_originals_and_rejects_partial_invalid_inputs() {
     assert_eq!(manifest["redistribution_reviewed"], false);
     assert!(!run().status.success());
     fs::remove_dir_all(root).unwrap();
+}
+
+/// Minimal JUCE ValueTree encoder for project-made snapshots. It writes no
+/// model weights and copies no TONE3000 preset.
+mod routing {
+    use oxidal_presets::{artwork, inspect};
+
+    fn count(out: &mut Vec<u8>, value: usize) {
+        let bytes = (value as u32).to_le_bytes();
+        let width = bytes.iter().rposition(|b| *b != 0).map_or(0, |i| i + 1);
+        out.push(width as u8);
+        out.extend_from_slice(&bytes[..width]);
+    }
+    fn text(value: &str) -> Vec<u8> {
+        let mut out = vec![5];
+        out.extend_from_slice(value.as_bytes());
+        out.push(0);
+        out
+    }
+    fn tree(kind: &str, properties: Vec<(&str, Vec<u8>)>, children: Vec<Vec<u8>>) -> Vec<u8> {
+        let mut out = kind.as_bytes().to_vec();
+        out.push(0);
+        count(&mut out, properties.len());
+        for (name, value) in properties {
+            out.extend_from_slice(name.as_bytes());
+            out.push(0);
+            count(&mut out, value.len());
+            out.extend(value);
+        }
+        count(&mut out, children.len());
+        for child in children {
+            out.extend(child);
+        }
+        out
+    }
+    fn lane(kind: &str, ids: &[&str]) -> Vec<u8> {
+        let blocks = ids
+            .iter()
+            .map(|id| tree("ChainBlock", vec![("id", text(id))], vec![]))
+            .collect();
+        tree(kind, vec![], blocks)
+    }
+    fn preset(snapshot_properties: Vec<(&str, Vec<u8>)>, lanes: Vec<Vec<u8>>) -> Vec<u8> {
+        let body = tree(
+            "T3KPreset",
+            vec![
+                ("schemaVersion", vec![1, 1, 0, 0, 0]),
+                ("id", text("oxidal-routing-fixture")),
+                ("name", text("Routing fixture")),
+            ],
+            vec![
+                tree("ChainSnapshot", snapshot_properties, lanes),
+                tree("Params", vec![], vec![]),
+            ],
+        );
+        let mut bytes = b"T3KB".to_vec();
+        bytes.extend(body);
+        bytes
+    }
+    const TRUE: [u8; 1] = [2];
+    const UNKNOWN: &str =
+        "This preset uses a TONE3000 routing that this version of Oxidal cannot play yet.";
+
+    #[test]
+    fn left_and_right_lanes_open_with_every_block_counted() {
+        let bytes = preset(
+            vec![("branchSide", text("left"))],
+            vec![
+                lane("ChainBlocks", &["amp", "cab"]),
+                lane("RightChainBlocks", &["verb"]),
+            ],
+        );
+        assert_eq!(inspect(&bytes).unwrap().block_count, 3);
+        assert_eq!(artwork(&bytes).unwrap().len(), 3);
+    }
+
+    #[test]
+    fn blocks_before_the_split_and_after_the_merge_are_counted_and_checked() {
+        let bytes = preset(
+            vec![("branched", TRUE.to_vec()), ("merged", TRUE.to_vec())],
+            vec![
+                lane("HeadChainBlocks", &["drive"]),
+                lane("ChainBlocks", &["amp"]),
+                lane("RightChainBlocks", &["amp-right"]),
+                lane("TailChainBlocks", &["verb", "delay"]),
+            ],
+        );
+        assert_eq!(inspect(&bytes).unwrap().block_count, 5);
+        let artwork = artwork(&bytes).unwrap();
+        let ids: Vec<_> = artwork.iter().map(|a| a.block_id.as_str()).collect();
+        assert_eq!(ids, ["drive", "amp", "amp-right", "verb", "delay"]);
+    }
+
+    #[test]
+    fn a_block_id_repeated_across_lanes_is_refused() {
+        let bytes = preset(
+            vec![("branched", TRUE.to_vec())],
+            vec![
+                lane("HeadChainBlocks", &["amp"]),
+                lane("ChainBlocks", &["amp"]),
+            ],
+        );
+        assert_eq!(
+            inspect(&bytes).unwrap_err().to_string(),
+            "Invalid or duplicate block id"
+        );
+    }
+
+    #[test]
+    fn a_shared_lane_stored_twice_is_refused() {
+        let bytes = preset(
+            vec![],
+            vec![
+                lane("ChainBlocks", &["amp"]),
+                lane("TailChainBlocks", &["verb"]),
+                lane("TailChainBlocks", &["delay"]),
+            ],
+        );
+        assert!(inspect(&bytes).is_err());
+    }
+
+    #[test]
+    fn a_lane_oxidal_does_not_know_is_refused_even_when_empty() {
+        let bytes = preset(
+            vec![],
+            vec![lane("ChainBlocks", &["amp"]), lane("SideChainBlocks", &[])],
+        );
+        assert_eq!(inspect(&bytes).unwrap_err().to_string(), UNKNOWN);
+        assert_eq!(artwork(&bytes).unwrap_err().to_string(), UNKNOWN);
+    }
+
+    #[test]
+    fn snapshot_lane_names_follow_signal_order() {
+        assert_eq!(
+            oxidal_presets::SNAPSHOT_LANES,
+            [
+                "HeadChainBlocks",
+                "ChainBlocks",
+                "RightChainBlocks",
+                "TailChainBlocks"
+            ]
+        );
+    }
 }

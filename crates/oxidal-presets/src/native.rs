@@ -8,6 +8,18 @@ pub const MAX_FILE_BYTES: usize = 32 * 1024 * 1024;
 const MAX_STRING_BYTES: usize = 1024 * 1024;
 const MAX_DEPTH: usize = 64;
 const MAX_ITEMS: usize = 65536;
+/// Snapshot lanes in signal order: blocks before the split, the Left and
+/// Right chains, and blocks after the merge (TONE3000 0.0.14). Kept equal to
+/// `oxidal_audio::structure::ChainLane::tree_name` by a test; this crate does
+/// not depend on oxidal-audio.
+pub const SNAPSHOT_LANES: [&str; 4] = [
+    "HeadChainBlocks",
+    "ChainBlocks",
+    "RightChainBlocks",
+    "TailChainBlocks",
+];
+const UNKNOWN_ROUTING: &str =
+    "This preset uses a TONE3000 routing that this version of Oxidal cannot play yet.";
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -35,17 +47,60 @@ pub struct Inspection {
     pub factory: bool,
 }
 
-/// Whether a file with this SHA-256 is one of [`TONE3000_FACTORY_PRESETS`].
+/// Whether a file with this SHA-256 is one of TONE3000's own factory
+/// presets, from the current release or an earlier one Oxidal pinned.
 pub fn is_tone3000_factory(sha256: &str) -> bool {
     TONE3000_FACTORY_PRESETS
         .iter()
+        .chain(TONE3000_EARLIER_FACTORY_PRESETS.iter())
         .any(|(_, digest)| *digest == sha256)
 }
 
-/// The TONE3000 plugin's factory presets that Oxidal installs, by name and the
+/// The TONE3000 plugin's factory presets in release v0.0.14, by name and the
 /// SHA-256 of the unchanged original file. The library shows them apart from
-/// presets the player imports.
-pub const TONE3000_FACTORY_PRESETS: [(&str, &str); 8] = [
+/// presets the player imports. Recognition only: Oxidal does not bundle them.
+pub const TONE3000_FACTORY_PRESETS: [(&str, &str); 9] = [
+    (
+        "Ampeg Bass Drive",
+        "42f4640c4bab1ccf59653a120208f9332bae3d6dfeb74a2d9e58d8a9757439de",
+    ),
+    (
+        "Bogner Fullstack",
+        "3c73ba19839d98adebdbaff8d00d8ca0158891d7a6102dafafe4de9b5838a34c",
+    ),
+    (
+        "Dual Orange Merge",
+        "184e662f9bbc742cdecc8bf05f7868bd37bc06c56132a827ec46786d78a50e2a",
+    ),
+    (
+        "Dumble Spread",
+        "53bddc986347463235a42819e5263e7013be0160332c2f4a94e529577d704cf6",
+    ),
+    (
+        "Marshall Bluesbreaker",
+        "5a9990aa78a695cf126364a1f3e49243bdc390b3dc7a6fc48970c9955e155684",
+    ),
+    (
+        "Matchless Crunch",
+        "299cd8fc0b039dc4d6302520784608f82792d6ddc825b57f6cd4ca1ffa54756b",
+    ),
+    (
+        "Mesa Pitch Shift",
+        "6074af360f3681f13d164694195f92fdbc25ba99ca723fd0303c0ff42c3a4980",
+    ),
+    (
+        "Stereo Crunch Verb",
+        "dfdacbb5c9a61b39f638742b4d3f1663dd027d22b91e6e9ae7c766f07ee04cf1",
+    ),
+    (
+        "Stereo Fuzz",
+        "9aca3df4e11bf39f38623ac4fc9bce7f81e67a9d676c99f732a7c8b360d5b20b",
+    ),
+];
+
+/// The factory presets of TONE3000 `929a400`, which Oxidal pinned before
+/// v0.0.14. Kept so files imported then stay marked as factory presets.
+pub const TONE3000_EARLIER_FACTORY_PRESETS: [(&str, &str); 8] = [
     (
         "Ampeg Bass Drive",
         "9cda7807c7d8889681c5a1ba81614fe903d0574267a2f58d3dbba1442c676b7f",
@@ -302,6 +357,18 @@ pub fn embedded_digests(bytes: &[u8]) -> Result<BTreeSet<String>> {
     };
     Ok(scan(&bytes[offset..], true)?.2)
 }
+/// Refuse a block lane Oxidal does not know, rather than skip it: a skipped
+/// lane is a preset playing with blocks silently missing.
+fn refuse_unknown_routing(snapshot: &Tree<'_>) -> Result<()> {
+    if snapshot
+        .children
+        .iter()
+        .any(|lane| lane.kind.ends_with("ChainBlocks") && !SNAPSHOT_LANES.contains(&lane.kind))
+    {
+        return Err(Error::Invalid(UNKNOWN_ROUTING));
+    }
+    Ok(())
+}
 fn unique_child<'a, 'b>(tree: &'b Tree<'a>, kind: &str) -> Result<&'b Tree<'a>> {
     let mut children = tree.children.iter().filter(|c| c.kind == kind);
     let child = children
@@ -361,6 +428,7 @@ pub fn inspect(bytes: &[u8]) -> Result<Inspection> {
         return Err(Error::Invalid("Preset header and body disagree"));
     }
     let snapshot = unique_child(&body, "ChainSnapshot")?;
+    refuse_unknown_routing(snapshot)?;
     let params = unique_child(&body, "Params")?;
     let mut ids = BTreeSet::new();
     for param in &params.children {
@@ -380,7 +448,7 @@ pub fn inspect(bytes: &[u8]) -> Result<Inspection> {
     }
     let mut blocks = 0;
     let mut block_ids = BTreeSet::new();
-    for lane in ["ChainBlocks", "RightChainBlocks"] {
+    for lane in SNAPSHOT_LANES {
         // Some legacy mono snapshots omit the dormant right lane.
         let candidates: Vec<_> = snapshot
             .children
@@ -491,7 +559,7 @@ pub fn artwork(bytes: &[u8]) -> Result<Vec<ArtworkSource>> {
     for lane in snapshot
         .children
         .iter()
-        .filter(|c| matches!(c.kind, "ChainBlocks" | "RightChainBlocks"))
+        .filter(|c| SNAPSHOT_LANES.contains(&c.kind))
     {
         for block in lane.children.iter().filter(|c| c.kind == "ChainBlock") {
             // Optional/corrupt display metadata must never prevent audio import.

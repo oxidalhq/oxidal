@@ -10,27 +10,47 @@ if(NOT TONE3000_SOURCE)
 endif()
 add_subdirectory("${TONE3000_SOURCE}/libs/juce" "${CMAKE_BINARY_DIR}/juce" EXCLUDE_FROM_ALL)
 set(NAM_SRC "${TONE3000_SOURCE}/plugin/NeuralAmpModelerCore/NAM")
+# A2-Lite and A2-Full captures run on nam-a2-engine's simd engine (NEON on
+# AArch64, SSE2/AVX/AVX2 chosen at run time on x86-64). NamA2Engine.cpp
+# registers it with NeuralAmpModelerCore before any model loads. It is part of
+# the NAM archive, which is linked whole, so the registration cannot be
+# dropped; without it A2 captures silently stay on core's slower engine, and
+# the adapter's engine report (oxidal_t3k_engine_info) says so. No
+# -ffast-math or -mcpu flags: the engine needs none.
+set(NAM_A2_ENGINE "${TONE3000_SOURCE}/plugin/nam-a2-engine")
 add_library(NAM STATIC
   ${NAM_SRC}/activations.cpp ${NAM_SRC}/conv1d.cpp ${NAM_SRC}/container.cpp
   ${NAM_SRC}/convnet.cpp ${NAM_SRC}/dsp.cpp ${NAM_SRC}/get_dsp.cpp
-  ${NAM_SRC}/linear.cpp ${NAM_SRC}/lstm.cpp ${NAM_SRC}/ring_buffer.cpp ${NAM_SRC}/util.cpp
-  ${NAM_SRC}/wavenet/a2_fast.cpp ${NAM_SRC}/wavenet/model.cpp ${NAM_SRC}/wavenet/slimmable.cpp)
+  ${NAM_SRC}/linear.cpp ${NAM_SRC}/lstm.cpp ${NAM_SRC}/nam_file.cpp ${NAM_SRC}/ring_buffer.cpp
+  ${NAM_SRC}/sequential.cpp ${NAM_SRC}/standard/a2/model.cpp ${NAM_SRC}/util.cpp
+  ${NAM_SRC}/wav.cpp ${NAM_SRC}/wavenet/model.cpp ${NAM_SRC}/wavenet/slimmable.cpp
+  ${NAM_A2_ENGINE}/engines/simd/a2lite/nam_a2lite.c
+  ${NAM_A2_ENGINE}/engines/simd/a2full/nam_a2full.c
+  ${NAM_A2_ENGINE}/adapters/nam-core/a2_engine_dsp.cpp
+  "${TONE3000_SOURCE}/plugin/src/NamA2Engine.cpp")
 target_include_directories(NAM PUBLIC
   "${TONE3000_SOURCE}/plugin/NeuralAmpModelerCore"
   "${TONE3000_SOURCE}/plugin/NeuralAmpModelerCore/Dependencies/eigen"
-  "${TONE3000_SOURCE}/plugin/NeuralAmpModelerCore/Dependencies/nlohmann")
-target_compile_definitions(NAM PRIVATE NAM_ENABLE_A2_FAST)
-set_target_properties(NAM PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN TRUE)
+  "${TONE3000_SOURCE}/plugin/NeuralAmpModelerCore/Dependencies/nlohmann"
+  "${NAM_A2_ENGINE}/engines/simd/a2lite" "${NAM_A2_ENGINE}/engines/simd/a2full"
+  "${NAM_A2_ENGINE}/adapters/nam-core")
+target_compile_definitions(NAM PUBLIC NAM_ENABLE_A2_FAST)
+set_target_properties(NAM PROPERTIES C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden
+  VISIBILITY_INLINES_HIDDEN TRUE)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  target_compile_options(NAM PRIVATE -fno-gnu-unique)
+endif()
 set(PROCESSOR_SOURCES AppData AutoOffset BlockEq BlockSpectrum LegacyParamIds MidiMapper NamEngine
   PresetFile PresetManager Processor ProcessorChain ProcessorHistory ProcessorModelLoader
   ProcessorPresets ProcessorState Spread StandaloneStateAutosave PitchShift StereoOffset
-  TunerDetector Tone3000StageSession)
+  TunerDetector ContentHash Tone3000StageSession)
 add_library(oxidal_tone3000 SHARED bridge.cpp)
 foreach(name IN LISTS PROCESSOR_SOURCES)
   target_sources(oxidal_tone3000 PRIVATE "${TONE3000_SOURCE}/plugin/src/${name}.cpp")
 endforeach()
 target_include_directories(oxidal_tone3000 PRIVATE
   "${TONE3000_SOURCE}/plugin/include"
+  "${NAM_A2_ENGINE}/adapters/nam-core"
   "${TONE3000_SOURCE}/plugin/AudioDSPTools"
   "${TONE3000_SOURCE}/plugin/AudioDSPTools/dsp/ResamplingContainer/Dependencies"
   "${TONE3000_SOURCE}/plugin/NeuralAmpModelerCore"
@@ -38,6 +58,11 @@ target_include_directories(oxidal_tone3000 PRIVATE
   "${TONE3000_SOURCE}/plugin/NeuralAmpModelerCore/Dependencies/nlohmann")
 target_compile_definitions(oxidal_tone3000 PRIVATE HEADLESS=1 JUCE_WEB_BROWSER=0
   JUCE_USE_WEBP=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1 NAM_ENABLE_A2_FAST)
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/sources.json" OXIDAL_SOURCES)
+string(JSON OXIDAL_TONE3000_REVISION GET "${OXIDAL_SOURCES}" tone3000 revision)
+string(JSON OXIDAL_TONE3000_TAG GET "${OXIDAL_SOURCES}" tone3000 tag)
+target_compile_definitions(oxidal_tone3000 PRIVATE
+  OXIDAL_TONE3000_REVISION="${OXIDAL_TONE3000_REVISION}" OXIDAL_TONE3000_TAG="${OXIDAL_TONE3000_TAG}")
 target_compile_options(oxidal_tone3000 PRIVATE -fsigned-char)
 target_link_libraries(oxidal_tone3000 PRIVATE juce::juce_dsp juce::juce_audio_formats
   juce::juce_audio_processors "$<LINK_LIBRARY:WHOLE_ARCHIVE,NAM>"

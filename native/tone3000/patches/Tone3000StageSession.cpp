@@ -124,7 +124,9 @@ bool Tone3000StageSession::liveStereo(const juce::var& state) const {
     for(const auto& block:*blocks) {
         if(!(bool)block["enabled"])continue;
         if(!(bool)block["loaded"]||(bool)block["modelLoading"]||(bool)block["loadFailed"])return false;
-        if(block["lane"].toString()=="left")left=true;else right=true;
+        // Shared blocks before the split or after the merge belong to neither chain.
+        const auto lane=block["lane"].toString();
+        if(lane=="left")left=true;else if(lane=="right")right=true;
     }
     return left&&right;
 }
@@ -140,7 +142,7 @@ bool Tone3000StageSession::applyBlockEdit(const juce::var& argument,bool first) 
     const auto phase=argument["phase"].toString(), id=argument["blockId"].toString(), kind=argument["kind"].toString();
     if((phase!="preview"&&phase!="commit")||id.isEmpty()||id.length()>128)return false;
     auto state=owner->getChainState(-1);juce::var row;
-    for(const auto* lane:{"chain","chainRight"})if(auto* rows=state[lane].getArray())for(const auto& candidate:*rows)
+    for(const auto* lane:{"chainHead","chain","chainRight","chainTail"})if(auto* rows=state[lane].getArray())for(const auto& candidate:*rows)
         if(candidate["blockId"].toString()==id&&candidate["kind"].toString()!="insert")row=candidate;
     if(!row.isObject())return false;
     const auto params=row["params"];
@@ -330,9 +332,21 @@ juce::var TONE3000Processor::getStageRuntime() {
     output->setProperty("stereoInput",state["stereoInput"]);output->setProperty("stereoOutput",state["stereoOutput"]);
     output->setProperty("capabilities",juce::Array<juce::var>{"autoBalance","autoAlign","outputMeasure","linkedPan","exclusiveSolo","blockLiveEdit"});
     bool truncated=false;size_t runtimeBytes=2;
-    for(const auto* name:{"chain","chainRight"})if(auto* lane=state[name].getArray())for(const auto& row:*lane) {
+    // TONE3000 0.0.14 routing: shared lanes and the mute of the last
+    // whole-chain restore (undo, redo, preset restore), for Oxidal's switching
+    // measurements. -1 until the first restore.
+    output->setProperty("branched",state.getDynamicObject()->hasProperty("branch"));
+    output->setProperty("merged",state.getDynamicObject()->hasProperty("merge"));
+    output->setProperty("mergeMono",state["merge"].isObject()&&static_cast<bool>(state["merge"]["mono"]));
+    output->setProperty("spreadPre",isSpreadPre());
+    {const auto mute=getLastChainEditMute();
+        output->setProperty("lastRestoreMuteMs",mute.ms);output->setProperty("lastRestoreWaitedOnLoads",mute.waitedOnLoads);}
+    // Lane names in signal order; one table, never "not Left means Right".
+    static constexpr std::pair<const char*,const char*> lanes[]={
+        {"chainHead","head"},{"chain","left"},{"chainRight","right"},{"chainTail","tail"}};
+    for(const auto& [name,laneName]:lanes)if(auto* lane=state[name].getArray())for(const auto& row:*lane) {
         if(row["kind"].toString()=="insert")continue;
-        auto block=object();block->setProperty("lane",juce::String(name)=="chain"?"left":"right");
+        auto block=object();block->setProperty("lane",laneName);
         for(const auto* key:{"blockId","loaded","modelLoading","loadFailed","inputLevelDbu","outputLevelDbu"})
             if(row.getDynamicObject()->hasProperty(key))block->setProperty(key,row[key]);
         block->setProperty("enabled",row["params"]["enabled"]);block->setProperty("requestedSlimSize",row["params"]["slimSize"]);

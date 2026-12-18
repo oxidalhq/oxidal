@@ -67,6 +67,7 @@ export function NamEngineDemo() {
     <NamEngineSettings
       value={value}
       onChange={(change) => setValue((v) => ({ ...v, ...change }))}
+      engine={{ fast: true, comparison: false, release: 'v0.0.14' }}
     />
   );
 }

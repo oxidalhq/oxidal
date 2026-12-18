@@ -60,7 +60,7 @@ both plugins appear in the effect list.
 | --------------------- | --------------------------------------- |
 | Oxidal's LV2 wrapper  | MIT. It was ported from a PiPedal fork. |
 | TONE3000 pitch engine | MIT                                     |
-| JUCE 9.0.3            | AGPLv3 or a commercial JUCE licence     |
+| JUCE 9.0.7            | AGPLv3 or a commercial JUCE licence     |
 
 A binary linked with JUCE follows JUCE's terms. Oxidal publishes no JUCE-linked
 binary until a commercial JUCE licence is in place. The bundle must carry every

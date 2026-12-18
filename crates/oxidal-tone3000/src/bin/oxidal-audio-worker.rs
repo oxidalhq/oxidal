@@ -609,9 +609,11 @@ fn save_copy(working_snapshot: bool) -> Result<(), Box<dyn std::error::Error>> {
                 .map(|block| (block["blockId"].clone(), block["kind"].clone()))
                 .collect::<Vec<_>>()
         };
-        if ["chain", "chainRight"]
+        if oxidal_tone3000::protocol::ChainLane::SIGNAL_ORDER
             .iter()
-            .any(|lane| positions(&restored, lane) != positions(&chain, lane))
+            .any(|lane| {
+                positions(&restored, lane.state_key()) != positions(&chain, lane.state_key())
+            })
         {
             return Err("Working snapshot chain differs".into());
         }
@@ -750,7 +752,7 @@ fn create_draft() -> Result<(), Box<dyn std::error::Error>> {
         return Err("New rig contains unexpected models".into());
     }
     let recalled = verify.chain()?;
-    for lane in ["chain", "chainRight"] {
+    for lane in oxidal_tone3000::protocol::ChainLane::SIGNAL_ORDER.map(|lane| lane.state_key()) {
         if slots[lane] != recalled[lane] {
             return Err("New rig slot identities changed".into());
         }

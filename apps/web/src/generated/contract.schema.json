@@ -67,6 +67,9 @@
     "capabilities": {
       "$ref": "#/$defs/Capabilities"
     },
+    "capture_engine": {
+      "$ref": "#/$defs/CaptureEngine"
+    },
     "capture_levels": {
       "$ref": "#/$defs/CaptureLevels"
     },
@@ -535,6 +538,7 @@
     "model_folder_edit",
     "native_defaults",
     "native_defaults_update",
+    "capture_engine",
     "rig_document",
     "rig_library",
     "block_settings",
@@ -3383,6 +3387,33 @@
         }
       ]
     },
+    "CaptureEngine": {
+      "description": "The engine that runs A2 captures in the installed native adapter, and the\nTONE3000 release it was built from. Read once per daemon start from the\nnative worker; no model is loaded to answer.",
+      "type": "object",
+      "properties": {
+        "a2_engine": {
+          "description": "`nam-a2-engine` (the fast A2 engine) or `core` (NeuralAmpModelerCore's own).",
+          "type": "string"
+        },
+        "comparison": {
+          "description": "The development comparison switch (`OXIDAL_A2_ENGINE=core`) is on.",
+          "type": "boolean"
+        },
+        "instruction_set": {
+          "description": "The instruction set the fast engine uses here, such as `neon`.",
+          "type": ["string", "null"]
+        },
+        "tone3000": {
+          "description": "TONE3000 release tag of the adapter source, such as `v0.0.14`.",
+          "type": "string"
+        },
+        "tone3000_revision": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["a2_engine", "comparison", "tone3000", "tone3000_revision"]
+    },
     "CaptureFault": {
       "oneOf": [
         {
@@ -3649,12 +3680,20 @@
       "required": ["id", "insert"]
     },
     "ChainLane": {
+      "description": "A native lane. Oxidal's codes are its own and never upstream's lane\nindex: 0 Left and 1 Right keep the meaning they had before TONE3000\n0.0.14 in stored working state and history; the shared lanes are new.",
       "type": "string",
-      "enum": ["left", "right"]
+      "enum": ["left", "right", "head", "tail"]
     },
     "ChainLayout": {
+      "description": "A native rig in signal order: blocks before the split (`head`), the Left\nand Right chains, and blocks after the merge (`tail`). `head` and `tail`\nare empty unless TONE3000 routing makes them live; older layouts without\nthem read back unchanged.",
       "type": "object",
       "properties": {
+        "head": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChainBlock"
+          }
+        },
         "input_mode": {
           "$ref": "#/$defs/InputMode",
           "default": "stereo"
@@ -3665,14 +3704,35 @@
             "$ref": "#/$defs/ChainBlock"
           }
         },
+        "merge": {
+          "description": "Present when the two chains merge before the `tail` blocks.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MergeInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "right": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ChainBlock"
           }
         },
+        "spread_pre": {
+          "description": "Spread runs before the chain (each side through its own amp voice).",
+          "type": "boolean"
+        },
         "stereo": {
           "type": "boolean"
+        },
+        "tail": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChainBlock"
+          }
         }
       },
       "additionalProperties": false,
@@ -7624,6 +7684,17 @@
         "frames",
         "lossy"
       ]
+    },
+    "MergeInfo": {
+      "type": "object",
+      "properties": {
+        "mono": {
+          "description": "The chains are summed to one signal at the merge (a NAM after the\nmerge, or a mono rig) instead of kept on a stereo bus.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["mono"]
     },
     "Message": {
       "oneOf": [
@@ -14554,6 +14625,21 @@
           },
           "additionalProperties": false,
           "required": ["kind", "enabled"]
+        },
+        {
+          "description": "Spread before the chain (true) or after it (false). Saved with the\npreset; heard only while the rig plays one chain.",
+          "type": "object",
+          "properties": {
+            "before_chain": {
+              "type": "boolean"
+            },
+            "kind": {
+              "type": "string",
+              "const": "spread_placement"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "before_chain"]
         }
       ]
     },

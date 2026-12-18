@@ -25,8 +25,11 @@ export interface RigBlockVM {
   tint?: string;
   /** An empty slot: drawn as a + tile where a block can be added. */
   empty?: boolean;
-  /** In a stereo TONE3000 chain: which of its two lanes the block is in. */
-  stereoLane?: 'left' | 'right';
+  /**
+   * In a stereo or routed TONE3000 chain: the lane the block is in. `head`
+   * runs before the split into Left and Right, `tail` after they merge.
+   */
+  stereoLane?: 'head' | 'left' | 'right' | 'tail';
 }
 
 export interface RigLaneVM {

@@ -19,6 +19,7 @@ import {
   type RigAudioState,
   rigAudioState,
 } from './api';
+import { BLOCK_ENABLED_SUFFIX_OPTIONAL_LANE } from './features/rig/nativeLanes';
 import { friendlyError } from './lib/friendlyError';
 import { assertAuditionOwner } from './rigControls';
 
@@ -47,7 +48,7 @@ function targets(owner: Owner): Target[] {
                     c.target.parameter === parameter,
                 );
           const name =
-            control?.label.replace(/(?: · (?:left|right))? · enabled$/, '') ||
+            control?.label.replace(BLOCK_ENABLED_SUFFIX_OPTIONAL_LANE, '') ||
             block.id;
           return {
             key: `${node ?? ''}/${block.id}`,

@@ -33,6 +33,10 @@ import {
 } from '../../sceneEdit';
 import { readScenes } from '../../sceneFormat';
 import { graphRoute } from './graphRoute';
+import {
+  BLOCK_ENABLED_SUFFIX,
+  BLOCK_ENABLED_SUFFIX_OPTIONAL_LANE,
+} from './nativeLanes';
 
 /**
  * Pure view model of the sounding mixed rig: the selected block, its controls,
@@ -372,10 +376,7 @@ export function mixedRigViewModel({
         c.target.parameter.startsWith('block:') &&
         c.target.parameter.endsWith(':enabled'),
     );
-    const modelName = activeModel?.label.replace(
-      / · (left|right) · enabled$/,
-      '',
-    );
+    const modelName = activeModel?.label.replace(BLOCK_ENABLED_SUFFIX, '');
     const label =
       (modelName && (role === 'amp' || role === 'cab')
         ? `${role === 'amp' ? 'Amp' : 'Cab'} · ${modelName}`
@@ -527,15 +528,18 @@ export function mixedRigViewModel({
   const nativeTiles = (n: (typeof nodes)[number]): RigBlockVM[] => {
     const layout = state.control?.authoring?.find((a) => a.node === n.id)
       ?.status.layout;
-    // A stereo chain keeps each block's lane, so it draws as two lanes.
-    const laneOf = new Map<object, 'left' | 'right'>();
-    const blocks = [
-      ...(layout?.left ?? []),
-      ...(layout?.stereo ? (layout.right ?? []) : []),
-    ];
-    if (layout?.stereo) {
+    // A stereo or routed chain keeps each block's lane, so it draws as its
+    // lanes: blocks before the split, Left and Right, blocks after the merge.
+    const laneOf = new Map<object, NonNullable<RigBlockVM['stereoLane']>>();
+    const head = layout?.head ?? [];
+    const tail = layout?.tail ?? [];
+    const right = layout?.stereo ? (layout.right ?? []) : [];
+    const blocks = [...head, ...(layout?.left ?? []), ...right, ...tail];
+    if (layout && (layout.stereo || head.length || tail.length)) {
+      for (const b of head) laneOf.set(b, 'head');
       for (const b of layout.left ?? []) laneOf.set(b, 'left');
-      for (const b of layout.right ?? []) laneOf.set(b, 'right');
+      for (const b of right) laneOf.set(b, 'right');
+      for (const b of tail) laneOf.set(b, 'tail');
     }
     const instance = n.instance ?? '';
     return blocks
@@ -564,7 +568,7 @@ export function mixedRigViewModel({
             c.target.parameter === `block:${block.id}:enabled`,
         );
         const name =
-          enabled?.label.replace(/(?: · (?:left|right))? · enabled$/, '') ??
+          enabled?.label.replace(BLOCK_ENABLED_SUFFIX_OPTIONAL_LANE, '') ??
           'Block';
         const assigned = state.control?.models
           ?.find((row) => row.node === n.id)

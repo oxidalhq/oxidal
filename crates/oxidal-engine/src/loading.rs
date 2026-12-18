@@ -7,7 +7,7 @@ use oxidal_presets::{
 };
 use oxidal_tone3000::{Engine, InputMode};
 
-use crate::native_profile_id;
+use crate::native_profile_supported;
 use oxidal_presets::manifest::SceneNativeBypass;
 type PreparedSource = (
     PreparedPorts,
@@ -107,12 +107,8 @@ impl PreparedPorts {
         {
             return Err("Port graph exceeds its host buffer budget".into());
         }
-        let profile = native_profile_id()?;
         for native in &manifest.tone3000.instances {
-            // Rigs written before Pitch Mix use the same embedded preset codec.
-            if native.profile != profile
-                && native.profile != "tone3000-plugin:ab5e5ae4388753184687d67816815aa481f2cea9"
-            {
+            if !native_profile_supported(&native.profile)? {
                 return Err("Unsupported native preset profile".into());
             }
             if native.role() != ProcessingRole::Whole && native.partition.is_none() {

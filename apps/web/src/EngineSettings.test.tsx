@@ -5,10 +5,11 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import {
   type AudioState,
+  captureEngine,
   type NativeDefaults,
   nativeDefaults,
   playbackCommand,
@@ -17,6 +18,7 @@ import {
 } from './api';
 import { EngineSettings } from './EngineSettings';
 vi.mock('./api', () => ({
+  captureEngine: vi.fn(),
   nativeDefaults: vi.fn(),
   playbackCommand: vi.fn(),
   playbackState: vi.fn(),
@@ -30,6 +32,15 @@ HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
 HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
   this.open = false;
 };
+beforeEach(() => {
+  vi.mocked(captureEngine).mockResolvedValue({
+    a2_engine: 'nam-a2-engine',
+    comparison: false,
+    instruction_set: 'neon',
+    tone3000: 'v0.0.14',
+    tone3000_revision: '39e00606870ef0532c8020a029fde9e1d922106f',
+  });
+});
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -110,4 +121,16 @@ it('recognises a mixed preset with TONE3000 blocks as the audio owner', async ()
   expect(
     await screen.findByText(/A mixed preset with TONE3000 blocks is playing/),
   ).toBeVisible();
+});
+
+it('shows which engine runs A2 captures, and Unknown when it is not reported', async () => {
+  vi.mocked(playbackState).mockRejectedValue(new Error('stopped'));
+  vi.mocked(nativeDefaults).mockRejectedValue(new Error('none'));
+  render(<EngineSettings connected />);
+  expect(await screen.findByText('Fast A2 engine')).toBeTruthy();
+  expect(screen.getByText(/Built from TONE3000 v0\.0\.14/)).toBeTruthy();
+  cleanup();
+  vi.mocked(captureEngine).mockRejectedValue(new Error('unavailable'));
+  render(<EngineSettings connected />);
+  expect(await screen.findByText('Unknown')).toBeTruthy();
 });

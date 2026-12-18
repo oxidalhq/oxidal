@@ -19,13 +19,18 @@ import {
   type RouteTreeProps,
 } from '../../components/RouteTree';
 import { useEpaper } from '../../components/RouteTree.display';
-import { type IdStep, routeSpot } from '../../rigChain';
+import { routeSpot } from '../../rigChain';
 import { canRemoveSceneMixBlock, pathMix, type RouteAt } from '../../rigRoute';
 import { blockNamSize } from './blockNamSize';
 import { useChainView } from './chainView';
 import { focusCardWidth, focusFrame } from './focusFrame';
 import { focusSlotAtEnd } from './focusSlotAtEnd';
 import { laneBlockId, rigLocked } from './mixedRigViewModel';
+import {
+  expandNativeLanes,
+  NATIVE_STEREO,
+  nativeLaneOf,
+} from './nativeRouteDrawing';
 import { RigChainSurfaceChooser } from './RigChainSurfaceChooser';
 import type { FocusMap, FocusView } from './useFocusView';
 import { effectControls, shortValue, useLv2Catalog } from './useLv2Controls';
@@ -52,9 +57,6 @@ const KIND_LABEL = {
  * @see docs/interface.md
  */
 /** Drawing-only names for a stereo TONE3000 chain's split and lanes. */
-const STEREO = '~stereo';
-const LEFT = '~L';
-const RIGHT = '~R';
 
 export function RigChainSurface({
   changedBlocks,
@@ -170,29 +172,28 @@ export function RigChainSurface({
     ) ?? -1;
   const map = view === 'map' && !epaper;
   // A stereo TONE3000 chain draws as its two lanes, Left and Right, as the
-  // TONE3000-only Rig draws it; the split is for drawing only.
-  const stereo = new Set(
-    nodes
-      .filter(
-        (n) =>
-          n.kind === 'tone3000' &&
-          nativeTiles(n).some((t) => t.stereoLane === 'right'),
-      )
-      .map((n) => n.id),
+  // TONE3000-only Rig draws it; the split is for drawing only. A routed
+  // chain also draws the blocks it shares before the split and after the
+  // merge on the main line, in signal order.
+  const routed = new Map<
+    string,
+    { head: boolean; right: boolean; tail: boolean }
+  >();
+  for (const n of nodes) {
+    if (n.kind !== 'tone3000') continue;
+    const lanes = new Set(nativeTiles(n).map((t) => t.stereoLane));
+    if (lanes.has('right') || lanes.has('head') || lanes.has('tail'))
+      routed.set(n.id, {
+        head: lanes.has('head'),
+        right: lanes.has('right'),
+        tail: lanes.has('tail'),
+      });
+  }
+  const stereo = routed;
+  const { drawn: expandedRoute, toRoute } = expandNativeLanes(
+    canvasRoute,
+    routed,
   );
-  const expand = (steps: IdStep[]): IdStep[] =>
-    steps.map((step) =>
-      typeof step === 'string'
-        ? stereo.has(step)
-          ? {
-              split: `${step}${STEREO}`,
-              merge: `${step}${STEREO}`,
-              gains: [1, 1],
-              branches: [[`${step}${LEFT}`], [`${step}${RIGHT}`]],
-            }
-          : step
-        : { ...step, branches: step.branches.map(expand) },
-    );
   // One + at a shared boundary. A NAM or IR can still go inside the
   // preceding chain or start a new block. Effects always use the route.
   const ends = new Map<
@@ -231,8 +232,8 @@ export function RigChainSurface({
     }
     setCanvasChoice({ kind: 'gap', at });
   };
-  const drawnRoute = stereo.size ? expand(canvasRoute) : canvasRoute;
-  const inStereo = (at: RouteAt) => !!at.split?.endsWith(STEREO);
+  const drawnRoute = expandedRoute;
+  const inStereo = (at: RouteAt) => !!at.split?.endsWith(NATIVE_STEREO);
   // Only Classic phones and the E-paper list need a scrolling tree.
   const drawn = map || (!!control && !epaper && (!!focus || !vertical));
   const audible = new Set(
@@ -296,13 +297,8 @@ export function RigChainSurface({
           plain={!fullRoute}
           scenes={sceneCanvas}
           tiles={(drawnId) => {
-            // One lane of a stereo TONE3000 chain: that lane's blocks only.
-            const lane = drawnId.endsWith(LEFT)
-              ? 'left'
-              : drawnId.endsWith(RIGHT)
-                ? 'right'
-                : null;
-            const id = lane ? drawnId.slice(0, -LEFT.length) : drawnId;
+            // One lane of a stereo or routed TONE3000 chain: its blocks only.
+            const { id, lane } = nativeLaneOf(drawnId);
             const n = nodes.find((node) => node.id === id);
             if (!n) return [];
             // A TONE3000 block draws its own blocks once they are known.
@@ -390,18 +386,40 @@ export function RigChainSurface({
             const at = laneTarget(tile);
             if (at?.block) setLaneSlot({ node: at.node, target: at.block });
           }}
-          gaps={canInsert ? (at) => !inStereo(at) && gaps(at) : undefined}
-          onGap={open ? openGap : undefined}
-          onAdd={open ? openGap : undefined}
+          gaps={
+            canInsert
+              ? (at) => {
+                  const route = toRoute(at);
+                  return !!route && !inStereo(at) && gaps(route);
+                }
+              : undefined
+          }
+          onGap={
+            open
+              ? (at) => {
+                  const route = toRoute(at);
+                  if (route) openGap(route);
+                }
+              : undefined
+          }
+          onAdd={
+            open
+              ? (at) => {
+                  const route = toRoute(at);
+                  if (route) openGap(route);
+                }
+              : undefined
+          }
           movable={
             canReorder && running
-              ? (id) => !id.endsWith(LEFT) && !id.endsWith(RIGHT) && movable(id)
+              ? (id) => !nativeLaneOf(id).lane && movable(id)
               : undefined
           }
           onMove={
             canReorder && running
               ? (id, at) => {
-                  if (!inStereo(at)) dropBlock(id, at);
+                  const route = toRoute(at);
+                  if (route && !inStereo(at)) dropBlock(id, route);
                 }
               : undefined
           }

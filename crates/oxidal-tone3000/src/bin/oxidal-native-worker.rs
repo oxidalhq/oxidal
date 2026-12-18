@@ -35,6 +35,14 @@ fn create_from_model(render_only: bool) -> Result<(), Box<dyn std::error::Error>
 }
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     match std::env::args().nth(1).as_deref() {
+        Some("--engine-info") => {
+            // Read-only: which engine runs A2 captures. Loads no model.
+            let report = oxidal_tone3000::engine_info()?;
+            let engine = oxidal_tone3000::protocol::CaptureEngine::from_native(&report)
+                .ok_or("Invalid native engine report")?;
+            println!("{}", serde_json::to_string(&engine)?);
+            return Ok(());
+        }
         Some("--create-from-model") => return create_from_model(false),
         Some("--render-model") => {
             oxidal_audio::realtime::background_owner();

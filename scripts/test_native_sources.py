@@ -86,6 +86,21 @@ class NativeSources(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Unreviewed submodule'):
             self.builder.prepare()
 
+    def test_release_tag_must_name_the_pinned_revision(self):
+        b = self.builder
+        repo = b.REPOSITORIES['tone3000']
+        b.PINS['tone3000']['tag'] = 'v1.0.0'
+        with self.assertRaisesRegex(ValueError, 'not release tag v1.0.0'):
+            b.prepare()
+        self.git(repo, 'tag', 'v1.0.0')
+        b.prepare()
+        self.git(repo, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                 '-c', 'core.hooksPath=/nonexistent', 'commit', '-q', '--allow-empty', '-m', 'later')
+        self.git(repo, 'tag', '-f', 'v1.0.0')
+        self.git(repo, 'reset', '-q', '--hard', 'HEAD~1')
+        with self.assertRaisesRegex(ValueError, 'not release tag v1.0.0'):
+            b.prepare()
+
     def test_patch_artifact_tampering_is_rejected(self):
         (self.builder.HERE / 'patches/alias.patch').write_text('drift\n')
         with self.assertRaisesRegex(ValueError, 'Patch artifact differs'):

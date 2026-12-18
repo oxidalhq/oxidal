@@ -250,7 +250,7 @@ pub fn identities(
 ) -> Result<Vec<serde_json::Value>, Box<dyn std::error::Error>> {
     let chain = engine.chain()?;
     let mut result = vec![];
-    for lane in ["chain", "chainRight"] {
+    for lane in crate::protocol::ChainLane::SIGNAL_ORDER.map(|lane| lane.state_key()) {
         if let Some(blocks) = chain[lane].as_array() {
             for block in blocks.iter().filter(|b| b["kind"] == "tone") {
                 result.push(serde_json::json!({"lane":lane,"id":block["blockId"],"tone":block["tone"]["id"],"model":block["activeModelId"]}));
