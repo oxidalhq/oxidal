@@ -148,7 +148,7 @@ fn release_notes(titles: &[String]) -> String {
             _ => continue,
         };
         let description = description.trim();
-        if !description.is_empty() {
+        if !description.is_empty() && !sections[section].contains(&description) {
             sections[section].push(description);
         }
     }
@@ -191,7 +191,7 @@ fn titles_since(repo: &Path, since: &str) -> Result<Vec<String>, Box<dyn std::er
     let history = Command::new("git")
         .arg("-C")
         .arg(repo)
-        .args(["log", "--format=%s", "--no-merges"])
+        .args(["log", "--format=%s"])
         .arg(format!("{revision}..HEAD"))
         .arg("--")
         .output()?;
@@ -432,7 +432,7 @@ mod tests {
                     .success()
             );
         };
-        git(&["init", "-q"]);
+        git(&["init", "-q", "-b", "main"]);
         assert!(latest_release(&dir).is_err());
         let commit = |title| {
             git(&[
@@ -460,6 +460,23 @@ mod tests {
         assert_eq!(plan["version"], "1.0.1");
         assert_eq!(plan["release_required"], true);
         assert_eq!(plan["notes"], "## Fixes\n\n- after release\n\n");
+        git(&["checkout", "-qb", "feature"]);
+        commit("feat: add feature");
+        git(&["checkout", "-q", "main"]);
+        git(&[
+            "-c",
+            "user.name=Release test",
+            "-c",
+            "user.email=release-test@example.invalid",
+            "merge",
+            "--no-ff",
+            "-qm",
+            "feat: add feature",
+            "feature",
+        ]);
+        let notes = release_notes(&titles_since(&dir, "v1.0.0").unwrap());
+        assert_eq!(notes.matches("- add feature").count(), 1);
+        assert_eq!(plan_since(&dir, "v1.0.0").unwrap(), "1.1.0");
         fs::write(dir.join("untracked"), b"not committed").unwrap();
         assert!(candidate(&dir).is_err());
         assert!(plan_since(&dir, "1.0.0").is_err());
