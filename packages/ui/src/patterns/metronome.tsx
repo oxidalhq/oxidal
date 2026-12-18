@@ -57,6 +57,7 @@ export function BeatDots({
       className={cn(
         'inline-flex items-center',
         size === 'lg' ? 'gap-2' : 'gap-1',
+        onCycle && 'flex-wrap',
       )}
       role={onCycle ? 'group' : undefined}
       aria-label={onCycle ? 'Accents' : undefined}
