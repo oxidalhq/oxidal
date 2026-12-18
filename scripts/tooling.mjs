@@ -252,6 +252,15 @@ if (mode === 'bootstrap') {
       { env },
     );
     env.OXIDAL_TEST_RIG_WORKER = join(targetDir, 'debug/oxidal-rig-worker');
+    cargo(
+      'build',
+      '--locked',
+      '--lib',
+      '-p',
+      'oxidal-echo',
+      '-p',
+      'oxidal-bloom',
+    );
     run(
       'cargo',
       [
