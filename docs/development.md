@@ -14,7 +14,7 @@ Automatic releases are disabled while CI is being stabilized. The existing relea
 
 `pnpm release:dry-run` checks version consistency locally. `pnpm release:artifacts` packages a native-host preview, web assets and OS recipe with checksums and source revision. Run `rustup run 1.95.0 rust-script scripts/release.rs verify <unpacked-bundle-directory>` to verify its manifest, required files and checksums, using the same command as CI. This is not a flashable Pi image. Remote workflows, branch protection and bot activation require remote configuration; local checks do not establish them.
 
-`rustup run 1.95.0 rust-script scripts/release.rs notes 'feat: example' 'fix: example'` previews grouped notes from commit titles. It omits internal changes and does not publish a release. The first 1.0.0 notes are written manually.
+`rustup run 1.95.0 rust-script scripts/release.rs notes --since <release-ref>` previews grouped notes from commits since an ancestor release. The command also accepts individual commit titles in place of `--since <release-ref>`. It omits internal changes and does not publish a release. The first 1.0.0 notes are written manually.
 
 Physical audio, gapless switching/trails, real MIDI transport, target-phone performance, image boot and recovery require independent qualification. Use a fresh SD card for Pi tests and preserve any existing working installation.
 

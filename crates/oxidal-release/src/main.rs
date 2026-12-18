@@ -3,7 +3,7 @@ use std::{
     collections::BTreeSet,
     env, fs,
     path::{Component, Path, PathBuf},
-    process,
+    process::{self, Command},
 };
 
 fn inventory(
@@ -129,7 +129,18 @@ fn release_notes(titles: &[String]) -> String {
         let Some((kind, description)) = title.split_once(": ") else {
             continue;
         };
-        let kind = kind.trim_end_matches('!').split('(').next().unwrap_or("");
+        let prefix = kind.trim_end_matches('!');
+        let (kind, scope) = prefix
+            .split_once('(')
+            .map_or((prefix, None), |(kind, scope)| {
+                (kind, scope.strip_suffix(')'))
+            });
+        if matches!(
+            scope,
+            Some("build" | "ci" | "deps" | "release" | "storybook" | "test")
+        ) {
+            continue;
+        }
         let section = match kind {
             "feat" => 0,
             "fix" => 1,
@@ -157,9 +168,58 @@ fn release_notes(titles: &[String]) -> String {
     }
     output
 }
+
+fn titles_since(repo: &Path, since: &str) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let revision = Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["rev-parse", "--verify", "--quiet", "--end-of-options"])
+        .arg(format!("{since}^{{commit}}"))
+        .output()?;
+    if !revision.status.success() {
+        return Err(format!("Release reference not found: {since}").into());
+    }
+    let revision = String::from_utf8(revision.stdout)?.trim().to_owned();
+    let ancestor = Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["merge-base", "--is-ancestor", &revision, "HEAD"])
+        .status()?;
+    if !ancestor.success() {
+        return Err(format!("Release reference is not an ancestor of HEAD: {since}").into());
+    }
+    let history = Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["log", "--format=%s", "--no-merges"])
+        .arg(format!("{revision}..HEAD"))
+        .arg("--")
+        .output()?;
+    if !history.status.success() {
+        return Err("Could not read release history".into());
+    }
+    Ok(String::from_utf8(history.stdout)?
+        .lines()
+        .map(str::to_owned)
+        .collect())
+}
 fn main() {
     let args: Vec<_> = env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("notes") {
+        if args.get(1).map(String::as_str) == Some("--since") {
+            if args.len() != 3 {
+                eprintln!("Usage: rust-script scripts/release.rs notes --since <release-ref>");
+                process::exit(2);
+            }
+            match titles_since(Path::new("."), &args[2]) {
+                Ok(titles) => print!("{}", release_notes(&titles)),
+                Err(error) => {
+                    eprintln!("Release notes failed: {error}");
+                    process::exit(1);
+                }
+            }
+            return;
+        }
         print!("{}", release_notes(&args[1..]));
         return;
     }
@@ -175,7 +235,7 @@ fn main() {
     }
     if args.first().map(String::as_str) != Some("verify") || !(2..=3).contains(&args.len()) {
         eprintln!(
-            "Usage: rust-script scripts/release.rs verify <bundle-directory> [expected-commit] | plan <version> [commit-title...] | notes [commit-title...]"
+            "Usage: rust-script scripts/release.rs verify <bundle-directory> [expected-commit] | plan <version> [commit-title...] | notes [commit-title...] | notes --since <release-ref>"
         );
         process::exit(2);
     }
@@ -217,6 +277,7 @@ mod tests {
             "ci: update runner",
             "feat!: add scenes",
             "perf: load presets faster",
+            "feat(release): automate publishing",
             "docs: update guide",
             "not a conventional commit",
         ]
@@ -226,6 +287,52 @@ mod tests {
             "## Features\n\n- add scenes\n\n## Fixes\n\n- restore playback\n\n## Performance\n\n- load presets faster\n\n"
         );
         assert!(release_notes(&["ci: update runner".into()]).is_empty());
+    }
+
+    #[test]
+    fn reads_changes_after_a_release_reference() {
+        let dir = env::temp_dir().join(format!(
+            "oxidal-release-history-{}-{}",
+            process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let git = |args: &[&str]| {
+            assert!(
+                Command::new("git")
+                    .arg("-C")
+                    .arg(&dir)
+                    .args(args)
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+        };
+        git(&["init", "-q"]);
+        let commit = |title| {
+            git(&[
+                "-c",
+                "user.name=Release test",
+                "-c",
+                "user.email=release-test@example.invalid",
+                "commit",
+                "--allow-empty",
+                "-qm",
+                title,
+            ]);
+        };
+        commit("feat: before release");
+        git(&["tag", "v1.0.0"]);
+        commit("fix: after release");
+        assert_eq!(
+            titles_since(&dir, "v1.0.0").unwrap(),
+            ["fix: after release"]
+        );
+        assert!(titles_since(&dir, "missing").is_err());
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
