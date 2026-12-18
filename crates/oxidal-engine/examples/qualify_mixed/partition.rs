@@ -420,6 +420,9 @@ fn qualify_models(world: &World, candidate: &Bundle, root: &Path) -> Result<()> 
     for entry in std::fs::read_dir(root.join("audition-models"))? {
         let entry = entry?;
         if let Ok((asset, path)) = fixtures.read(&entry.file_name().to_string_lossy()) {
+            if asset.format != "nam" || asset.tone["gear"] != "amp" {
+                continue;
+            }
             assets.insert(
                 asset.format.clone(),
                 cache.stage(&asset, &std::fs::read(path)?)?,
@@ -443,7 +446,9 @@ fn qualify_models(world: &World, candidate: &Bundle, root: &Path) -> Result<()> 
     mono_ir.extend(b"data");
     mono_ir.extend(2_u32.to_le_bytes());
     mono_ir.extend(i16::MAX.to_le_bytes());
-    let (ir, _) = cache.stage_local("Partition qualification.wav", &mono_ir)?;
+    let (unclassified, mut cabinet) = cache.stage_local("Partition qualification.wav", &mono_ir)?;
+    cabinet.tone["gear"] = "cab".into();
+    let ir = cache.stage(&cabinet, &mono_ir)?;
     let mut live = Session::new(candidate.clone(), world, 48000.0, 128, BUFFER_BUDGET)?;
     let original = live.snapshot();
     let amp = original.eq.iter().find(|e| e.node == "amp").unwrap().blocks[0]
@@ -472,22 +477,34 @@ fn qualify_models(world: &World, candidate: &Bundle, root: &Path) -> Result<()> 
     reference.restore_with_models(&expected.recall(), &data)?;
     let store = BundleStore::new(data.join("bundles"));
     let source = store.save(candidate)?;
-    let saved = oxidal_engine::save_revision_with_models(
-        &store,
-        world,
-        SaveRequest {
-            name: "Model-edited stages".into(),
-            settings: StartRig {
-                midi: None,
-                revision: source,
-                stream: stream(),
-                recall: None,
-                prepared: vec![],
+    let save = |recall| {
+        oxidal_engine::save_revision_with_models(
+            &store,
+            world,
+            SaveRequest {
+                name: "Model-edited stages".into(),
+                settings: StartRig {
+                    midi: None,
+                    revision: source.clone(),
+                    stream: stream(),
+                    recall: None,
+                    prepared: vec![],
+                },
+                recall,
             },
-            recall: expected.recall(),
-        },
-        &data,
-    )?;
+            &data,
+        )
+    };
+    let mut unknown = expected.recall();
+    let stage = unknown.models.iter_mut().find(|m| m.node == "cab").unwrap();
+    stage.assignments[0].asset = unclassified;
+    assert!(
+        save(unknown)
+            .unwrap_err()
+            .to_string()
+            .contains("Only classified")
+    );
+    let saved = save(expected.recall())?;
     let saved = store.read(&saved)?;
     for native in &saved.manifest().tone3000.instances {
         let origin = native
