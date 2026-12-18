@@ -626,6 +626,7 @@ test('native editor loads real A2, previews, commits and reopens the saved Oxida
   });
   expect(imported.ok()).toBeTruthy();
   const preset = await imported.json();
+  await useClassicNavigation(page);
   await page.goto('/#rig');
   if (test.info().project.name === 'boox-air3c') {
     await goTo(page, 'Settings');
@@ -962,6 +963,7 @@ test('native editor loads real A2, previews, commits and reopens the saved Oxida
   );
   await editor.getByRole('button', { name: 'Load draft' }).click();
   await expect(editor.getByRole('status')).toHaveText('Native preset ready');
+  await editor.getByTestId('native-control-browser').locator('summary').click();
   await chooseSelectValue(
     page,
     editor.getByLabel('Native control'),
@@ -1046,6 +1048,15 @@ test('native editor loads real A2, previews, commits and reopens the saved Oxida
   );
   await page.keyboard.press('Escape');
   await expect(touch).toBeHidden();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Close dialog' })
+    .click();
+  const draftDialog = page.getByRole('dialog', {
+    name: 'Edit without playing',
+  });
+  if (await draftDialog.isVisible())
+    await draftDialog.getByRole('button', { name: 'Close dialog' }).click();
   await goTo(page, 'Rig');
   await expect
     .poll(async () => (await (await request.get('/api/v1/native')).json()).edit)
@@ -4029,6 +4040,7 @@ test('native editor loads draft structure commands and preserves history', async
   });
   expect(imported.ok()).toBeTruthy();
   const preset = await imported.json();
+  await useClassicNavigation(page);
   await page.goto('/#rig');
   await goTo(page, 'Library');
   await openComposer(page, 'tone3000');
