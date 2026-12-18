@@ -2285,6 +2285,7 @@ test('graph authoring creates an installed effect rig and saves live controls', 
     settings: { ...configured.configured, name: 'Previous session' },
   });
   await send({ kind: 'stop' });
+  await useClassicNavigation(page);
   await page.goto('/#rig');
   if (testInfo.project.name === 'boox-air3c')
     await setDisplayMode(page, 'epaper');
@@ -6397,9 +6398,11 @@ test('mixed rig authoring splits inside scene lanes and asks before removing a p
   expect(unit.route()).toMatchObject([
     { branches: [['clean'], ['lead', { branches: [['echo'], []] }]] },
   ]);
-  expect(readScenes(unit.published[0]!)).toMatchObject(
-    manifest.extensions['urn:oxidal:scenes:1'],
-  );
+  expect(
+    readScenes(
+      unit.published[0]! as unknown as Parameters<typeof readScenes>[0],
+    ),
+  ).toMatchObject(manifest.extensions['urn:oxidal:scenes:1']);
   // The new empty path is never a dead end: it asks for an effect.
   await rig.getByRole('button', { name: /^Add effect to path 2/ }).click();
   await page.getByRole('button', { name: /^Effect\b/ }).click();
