@@ -13,7 +13,7 @@ import {
 import { notePoint } from '../lib/note-space';
 import { FocusCanvasMenu } from '../patterns/focus-canvas-menu';
 import { type CanvasNoteData } from './canvas-note';
-import { newNoteId } from './canvas-note.data';
+import { newNoteId } from './canvas-note-state';
 import { ChainCanvas } from './chain-canvas';
 import { SERIAL } from './chain-canvas.fixtures';
 

@@ -9,7 +9,7 @@ import {
 import { cn } from '../lib/cn';
 import { formatNote, plainNote } from '../lib/note-format';
 import type { CanvasNoteData } from './canvas-note';
-import { NOTE_TONE_CLASS } from './canvas-note.data';
+import { NOTE_TONE_CLASS } from './canvas-note-state';
 
 /**
  * The canvas notes where the Map is not drawn, such as the Tree: a quiet

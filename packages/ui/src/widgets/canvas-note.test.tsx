@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { CanvasNote } from './canvas-note';
-import { newNoteId } from './canvas-note.data';
+import { newNoteId } from './canvas-note-state';
 
 // jsdom has no pointer capture.
 HTMLElement.prototype.setPointerCapture = () => {};

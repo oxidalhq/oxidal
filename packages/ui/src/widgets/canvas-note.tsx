@@ -35,7 +35,7 @@ import {
   NOTE_TONES,
   type NoteTone,
   takeFreshNote,
-} from './canvas-note.data';
+} from './canvas-note-state';
 
 const MARKS: [NoteMark, string, string, typeof TextB][] = [
   ['bold', 'Bold', 'Meta+B', TextB],

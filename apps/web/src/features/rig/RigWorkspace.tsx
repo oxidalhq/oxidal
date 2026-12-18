@@ -11,8 +11,8 @@ import {
   type ChainWorkspaceLayout,
 } from '@oxidal/design-system/patterns/chain-workspace';
 import { FocusCanvasMenu } from '@oxidal/design-system/patterns/focus-canvas-menu';
-import { newNoteId } from '@oxidal/design-system/widgets/canvas-note.data';
 import { CanvasNoteList } from '@oxidal/design-system/widgets/canvas-note-list';
+import { newNoteId } from '@oxidal/design-system/widgets/canvas-note-state';
 import { ReadyPresets } from '@oxidal/design-system/widgets/ready-presets';
 import { StreamStatus } from '@oxidal/design-system/widgets/stream-status';
 import { CompareToggle } from '@oxidal/design-system/widgets/versions';

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 import type { ChainGraph } from '../lib/chain-graph';
-import { newNoteId } from './canvas-note.data';
+import { newNoteId } from './canvas-note-state';
 import { ChainCanvas } from './chain-canvas';
 import { PanZoom } from './pan-zoom';
 
