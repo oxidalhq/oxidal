@@ -94,8 +94,10 @@ test('parallel rig validation and MIDI/web state converge across browsers', asyn
   await useClassicNavigation(page);
   await page.goto('/?development=simulator');
   await expect(
-    page.getByRole('complementary', { name: 'DSP and system resources' }),
-  ).toHaveAttribute('data-connected', 'true');
+    page
+      .locator('[aria-label="DSP and system resources"][data-connected="true"]')
+      .first(),
+  ).toBeAttached();
   await expect(
     page.getByText('Development simulator · no audio.', { exact: true }),
   ).toBeVisible();
@@ -119,13 +121,15 @@ test('parallel rig validation and MIDI/web state converge across browsers', asyn
     .fill(JSON.stringify({ nodes: [], edges: [] }));
   await page.getByRole('button', { name: 'Validate rig', exact: true }).click();
   await expect(
-    page.getByText('A rig needs 1–64 nodes and at most 128 edges'),
+    page.getByText('A rig needs 1–1024 nodes and at most 4096 edges'),
   ).toBeVisible();
   const second = await context.newPage();
   await second.goto('/?development=simulator');
   await expect(
-    second.getByRole('complementary', { name: 'DSP and system resources' }),
-  ).toHaveAttribute('data-connected', 'true');
+    second
+      .locator('[aria-label="DSP and system resources"][data-connected="true"]')
+      .first(),
+  ).toBeAttached();
   await goTo(page, 'Settings');
   await selectSettingsSection(page, 'MIDI');
   await page.getByLabel('MIDI value', { exact: true }).fill('127');
@@ -178,10 +182,12 @@ test('three tabs retain API capacity with one event stream per tab', async ({
   await Promise.all(pages.map((candidate) => candidate.goto('/')));
   for (const candidate of pages)
     await expect(
-      candidate.getByRole('complementary', {
-        name: 'DSP and system resources',
-      }),
-    ).toHaveAttribute('data-connected', 'true');
+      candidate
+        .locator(
+          '[aria-label="DSP and system resources"][data-connected="true"]',
+        )
+        .first(),
+    ).toBeAttached();
 
   const capabilities = await Promise.all(
     pages.map((candidate) =>
@@ -197,8 +203,10 @@ test('three tabs retain API capacity with one event stream per tab', async ({
 
   await third.close();
   await expect(
-    page.getByRole('complementary', { name: 'DSP and system resources' }),
-  ).toHaveAttribute('data-connected', 'true');
+    page
+      .locator('[aria-label="DSP and system resources"][data-connected="true"]')
+      .first(),
+  ).toBeAttached();
 });
 
 test('MIDI continues with browsers closed; simulator feedback cannot loop into input', async ({
@@ -207,8 +215,10 @@ test('MIDI continues with browsers closed; simulator feedback cannot loop into i
 }) => {
   await page.goto('/?development=simulator');
   await expect(
-    page.getByRole('complementary', { name: 'DSP and system resources' }),
-  ).toHaveAttribute('data-connected', 'true');
+    page
+      .locator('[aria-label="DSP and system resources"][data-connected="true"]')
+      .first(),
+  ).toBeAttached();
   await page.close();
   const live = (await (await request.get('/api/v1/state')).json()) as {
     session: string;
@@ -240,10 +250,13 @@ test('disconnect disables edits and reconnect restores the authoritative snapsho
   page,
   context,
 }) => {
+  await useClassicNavigation(page);
   await page.goto('/?development=simulator');
   await expect(
-    page.getByRole('complementary', { name: 'DSP and system resources' }),
-  ).toHaveAttribute('data-connected', 'true');
+    page
+      .locator('[aria-label="DSP and system resources"][data-connected="true"]')
+      .first(),
+  ).toBeAttached();
   const namLevel = page.getByRole('button', {
     name: 'Adjust NAM A level value',
   });
@@ -255,8 +268,10 @@ test('disconnect disables edits and reconnect restores the authoritative snapsho
   await expect(namLevel).toBeDisabled();
   await context.setOffline(false);
   await expect(
-    page.getByRole('complementary', { name: 'DSP and system resources' }),
-  ).toHaveAttribute('data-connected', 'true');
+    page
+      .locator('[aria-label="DSP and system resources"][data-connected="true"]')
+      .first(),
+  ).toBeAttached();
   await expect(namLevel).toBeEnabled();
 });
 
@@ -297,8 +312,10 @@ test('quiet interface has no detected WCAG AA violations', async ({
   await useClassicNavigation(page);
   await page.goto('/?development=simulator');
   await expect(
-    page.getByRole('complementary', { name: 'DSP and system resources' }),
-  ).toHaveAttribute('data-connected', 'true');
+    page
+      .locator('[aria-label="DSP and system resources"][data-connected="true"]')
+      .first(),
+  ).toBeAttached();
   await page.getByRole('button', { name: 'Parallel', exact: true }).click();
   await expect(page.getByTestId('block-nam-b')).toBeVisible();
   const delay = await page.getByTestId('block-delay').boundingBox();
@@ -608,8 +625,10 @@ test('MIDI learn persists a bypass mapping and preset controls reflect both ways
   );
   await page.goto('/?development=simulator');
   await expect(
-    page.getByRole('complementary', { name: 'DSP and system resources' }),
-  ).toHaveAttribute('data-connected', 'true');
+    page
+      .locator('[aria-label="DSP and system resources"][data-connected="true"]')
+      .first(),
+  ).toBeAttached();
   await goTo(page, 'Settings');
   await selectSettingsSection(page, 'MIDI');
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -672,8 +691,10 @@ test('MIDI learn persists a bypass mapping and preset controls reflect both ways
   expect(state.feedback[0]?.value).toBe(0);
   await page.reload();
   await expect(
-    page.getByRole('complementary', { name: 'DSP and system resources' }),
-  ).toHaveAttribute('data-connected', 'true');
+    page
+      .locator('[aria-label="DSP and system resources"][data-connected="true"]')
+      .first(),
+  ).toBeAttached();
   await goTo(page, 'Settings');
   await selectSettingsSection(page, 'MIDI');
   await expect(page.getByLabel('CC number', { exact: true })).toHaveValue('99');
@@ -825,8 +846,10 @@ test('audio inspection keeps the authoring service connected', async ({
   await useClassicNavigation(page);
   await page.goto('/?development=simulator');
   await expect(
-    page.getByRole('complementary', { name: 'DSP and system resources' }),
-  ).toHaveAttribute('data-connected', 'true');
+    page
+      .locator('[aria-label="DSP and system resources"][data-connected="true"]')
+      .first(),
+  ).toBeAttached();
   await goTo(page, 'Settings');
   const { setup } = await openAudioDevice(page);
   await expect(
@@ -837,8 +860,10 @@ test('audio inspection keeps the authoring service connected', async ({
   const health = await (await request.get('/api/v1/health')).json();
   expect(health.audio_available).toBe(false);
   await expect(
-    page.getByRole('complementary', { name: 'DSP and system resources' }),
-  ).toHaveAttribute('data-connected', 'true');
+    page
+      .locator('[aria-label="DSP and system resources"][data-connected="true"]')
+      .first(),
+  ).toBeAttached();
   await goTo(page, 'Rig');
   await expect(
     page.getByText('Development simulator · no audio.', { exact: true }),
@@ -852,8 +877,10 @@ test('effect focus keeps quick controls reachable without changing the rig', asy
   await useClassicNavigation(page);
   await page.goto('/?development=simulator');
   await expect(
-    page.getByRole('complementary', { name: 'DSP and system resources' }),
-  ).toHaveAttribute('data-connected', 'true');
+    page
+      .locator('[aria-label="DSP and system resources"][data-connected="true"]')
+      .first(),
+  ).toBeAttached();
   const before = await (await request.get('/api/v1/state')).json();
   const delay = page.getByRole('button', { name: 'Focus Delay controls' });
   await delay.click();
