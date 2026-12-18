@@ -90,6 +90,14 @@ fn verify(
     }
     Ok(files.len())
 }
+fn internal_scope(prefix: &str) -> bool {
+    let scope = prefix
+        .trim_end_matches('!')
+        .split_once('(')
+        .and_then(|(_, scope)| scope.strip_suffix(')'));
+    matches!(scope, Some("ci" | "release" | "storybook" | "test"))
+}
+
 fn next_version(version: &str, titles: &[String]) -> Result<String, Box<dyn std::error::Error>> {
     let parts: Vec<u64> = version
         .split('.')
@@ -111,6 +119,9 @@ fn next_version(version: &str, titles: &[String]) -> Result<String, Box<dyn std:
         let Some((kind, _)) = title.split_once(": ") else {
             continue;
         };
+        if internal_scope(kind) {
+            continue;
+        }
         let breaking = kind.ends_with('!');
         let kind = kind.trim_end_matches('!').split('(').next().unwrap_or("");
         if breaking {
@@ -149,18 +160,10 @@ fn release_notes(titles: &[String]) -> String {
         let Some((kind, description)) = title.split_once(": ") else {
             continue;
         };
-        let prefix = kind.trim_end_matches('!');
-        let (kind, scope) = prefix
-            .split_once('(')
-            .map_or((prefix, None), |(kind, scope)| {
-                (kind, scope.strip_suffix(')'))
-            });
-        if matches!(
-            scope,
-            Some("build" | "ci" | "deps" | "release" | "storybook" | "test")
-        ) {
+        if internal_scope(kind) {
             continue;
         }
+        let kind = kind.trim_end_matches('!').split('(').next().unwrap_or("");
         let section = match kind {
             "feat" => 0,
             "fix" => 1,
@@ -408,6 +411,14 @@ mod tests {
             next_version("1.2.3", &["docs: improve guide".into()]).unwrap(),
             "1.2.3"
         );
+        assert_eq!(
+            next_version("1.2.3", &["feat(release): automate publishing".into()]).unwrap(),
+            "1.2.3"
+        );
+        assert_eq!(
+            next_version("1.2.3", &["fix(deps): update a vulnerable package".into()]).unwrap(),
+            "1.2.4"
+        );
         assert!(next_version("wrong", &[]).is_err());
         assert!(next_version("01.2.3", &[]).is_err());
         assert!(next_version("1.2.18446744073709551615", &["fix: x".into()]).is_err());
@@ -421,13 +432,14 @@ mod tests {
             "feat!: add scenes",
             "perf: load presets faster",
             "feat(release): automate publishing",
+            "fix(deps): update a vulnerable package",
             "docs: update guide",
             "not a conventional commit",
         ]
         .map(str::to_owned);
         assert_eq!(
             release_notes(&titles),
-            "## Features\n\n- add scenes\n\n## Fixes\n\n- restore playback\n\n## Performance\n\n- load presets faster\n\n"
+            "## Features\n\n- add scenes\n\n## Fixes\n\n- restore playback\n- update a vulnerable package\n\n## Performance\n\n- load presets faster\n\n"
         );
         assert!(release_notes(&["ci: update runner".into()]).is_empty());
     }
