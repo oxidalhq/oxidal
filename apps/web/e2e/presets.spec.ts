@@ -5578,12 +5578,9 @@ test('device portrait set-list drag and keyboard order agree with picker and Per
   const second = await secondPublished.json();
   const catalog = async () =>
     (await request.get('/api/v1/presets/catalog')).json();
-  const mineOrder = async () =>
+  const setListOrder = async () =>
     (await catalog()).items
-      .filter(
-        (i: { origin: string; archived: boolean }) =>
-          i.origin === 'mine' && !i.archived,
-      )
+      .filter((i: { in_set_list: boolean }) => i.in_set_list)
       .map((i: { id: string }) => i.id);
   const place = async (
     kind: string,
@@ -5611,7 +5608,6 @@ test('device portrait set-list drag and keyboard order agree with picker and Per
     }) =>
       (i.kind === 'original' || i.kind === 'rig') &&
       i.in_set_list &&
-      i.origin === 'mine' &&
       i.id !== rig.revision &&
       i.id !== second.revision &&
       !i.archived,
@@ -5644,7 +5640,7 @@ test('device portrait set-list drag and keyboard order agree with picker and Per
     .getByRole('button', { name: `Move ${secondName} down`, exact: true })
     .click();
   await expect
-    .poll(async () => (await mineOrder()).slice(0, 2))
+    .poll(async () => (await setListOrder()).slice(0, 2))
     .toEqual([rig.revision, second.revision]);
   const handle = peer.getByRole('button', {
     name: `Drag ${secondName}`,
@@ -5671,11 +5667,11 @@ test('device portrait set-list drag and keyboard order agree with picker and Per
     clientY: targetBox.y + 10,
   });
   await expect
-    .poll(async () => (await mineOrder()).slice(0, 2))
+    .poll(async () => (await setListOrder()).slice(0, 2))
     .toEqual([second.revision, rig.revision]);
   await handle.press('ArrowDown');
   await expect
-    .poll(async () => (await mineOrder()).slice(0, 2))
+    .poll(async () => (await setListOrder()).slice(0, 2))
     .toEqual([rig.revision, second.revision]);
   expect(
     await page.evaluate(
