@@ -1310,6 +1310,7 @@ it('keeps an edit of a TONE3000 rig as an unsaved Oxidal working copy until Save
 function twoPaths(
   controlPorts: Lv2Plugin['ports'] = [],
   liveControls: RigControl[] = [],
+  phase: 'running' | 'stopped' | 'failed' = 'running',
 ) {
   const audioPorts = ['in_l', 'out_l', 'in_r', 'out_r'].map(
     (symbol, index): Lv2Plugin['ports'][number] => ({
@@ -1395,6 +1396,18 @@ function twoPaths(
       ],
     },
   } as never;
+  // A rig that is not playing has no live control state.
+  if (phase !== 'running') {
+    (state as { phase: string }).phase = phase;
+    (state as { control: unknown }).control = null;
+    (state as { configured: unknown }).configured = {
+      revision: 'rig',
+      stream: {
+        input: { sample_rate: 48000, period_frames: 64 },
+        output: { sample_rate: 48000, period_frames: 64 },
+      },
+    };
+  }
   vi.mocked(rigAudioState).mockResolvedValue(state);
   vi.mocked(rigAudioCommand).mockResolvedValue(state);
   vi.mocked(rigDocument).mockResolvedValue({
@@ -1424,6 +1437,43 @@ function twoPaths(
     state: state as Awaited<ReturnType<typeof rigAudioState>>,
   };
 }
+it.each(['stopped', 'failed'] as const)(
+  'edits the chain of a %s rig and keeps it as the draft without starting audio',
+  async (phase) => {
+    const { state, manifest } = twoPaths([], [], phase);
+    // Whichever revision is asked for comes back as that revision.
+    vi.mocked(rigDocument).mockImplementation(
+      async (revision) => ({ revision, manifest }) as never,
+    );
+    vi.mocked(publishRig).mockImplementation(
+      async (request) =>
+        ({
+          revision: 'next',
+          manifest: JSON.parse(request.manifest_json),
+        }) as never,
+    );
+    const chain = await screen.findByRole('group', { name: 'Signal chain' });
+    fireEvent.click(
+      await within(chain).findByRole('button', { name: /^dirt(?: |$)/i }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove dirt' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Remove dirt' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(publishRig).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(rigAudioCommand).toHaveBeenCalledWith(state, {
+        kind: 'draft',
+        revision: 'next',
+      }),
+    );
+    // The draft waits for Resume or Retry; nothing starts audio here.
+    expect(playScenes).not.toHaveBeenCalled();
+    expect(rigAudioCommand).not.toHaveBeenCalledWith(state, {
+      kind: 'restart',
+    });
+  },
+);
+
 it('keeps confirmed path levels and bypass settings when changing routing', async () => {
   const { state, manifest } = twoPaths();
   state.control!.modified = true;

@@ -127,6 +127,15 @@ moment.
 | **Audio running · Loading signal path** | The sound is playing and the drawing is still loading.                          |
 | **Retry signal path**                   | The drawing failed to load. This fetches it again without reloading the preset. |
 
+### While audio is stopped
+
+A stopped rig, or one that stopped after a fault, keeps its preset open. The
+chain stays editable: add, remove, move, replace and split blocks. The device
+keeps the result as a draft. **Resume audio** or **Retry audio** plays the
+draft, and Save keeps it. Block settings, power switches and path levels need
+audio, so they wait until it plays. The device refuses a draft while Protect is
+on.
+
 ### Library, tools and docks
 
 | To                              | Do this                                                                      |

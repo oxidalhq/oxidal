@@ -17,7 +17,7 @@ import {
   routeDuplicate,
   routeRemoveBranch,
 } from '../../rigRoute';
-import { rigBusy } from './mixedRigViewModel';
+import { rigBusy, rigEditBusy } from './mixedRigViewModel';
 import { PathLevel } from './PathLevel';
 import type { RigViewProps } from './useMixedRigSession';
 
@@ -101,13 +101,17 @@ export function SelectedBlockPanel({
   } | null>(null);
   /** Remove asks first: one tap on a phone or E-paper never loses a block. */
   const [removingBlock, setRemovingBlock] = useState(false);
+  // A rig that is not playing keeps its edit buttons but has no live on/off.
+  const editsOnly = !running && vm.draft;
   if (
-    !running ||
     !selectedView ||
-    !(selectedView.branch || selectedView.bypass)
+    (editsOnly
+      ? false
+      : !running || !(selectedView.branch || selectedView.bypass))
   )
     return null;
   const busy = rigBusy(vm, rig);
+  const editBusy = rigEditBusy(vm, rig);
   const id = selected!.id;
   const label = selectedView.label;
   /** The split nearest the block, and whether it is the scene lanes. */
@@ -175,7 +179,7 @@ export function SelectedBlockPanel({
             {label}
           </h3>
           <span className="text-sm text-muted-foreground">{kind}</span>
-          {selectedView.branch ? (
+          {editsOnly ? null : selectedView.branch ? (
             <LedToggle
               on={selectedView.branch.enabled}
               kind={selectedView.block.kind}
@@ -220,7 +224,7 @@ export function SelectedBlockPanel({
           <Button
             variant="outline"
             aria-label={`Move ${label} left`}
-            disabled={busy || place.first}
+            disabled={editBusy || place.first}
             onClick={() => void shift(id, -1)}
           >
             ◀ Move
@@ -228,7 +232,7 @@ export function SelectedBlockPanel({
           <Button
             variant="outline"
             aria-label={`Move ${label} right`}
-            disabled={busy || place.last}
+            disabled={editBusy || place.last}
             onClick={() => void shift(id, 1)}
           >
             Move ▶
@@ -238,7 +242,7 @@ export function SelectedBlockPanel({
               <Button
                 variant="outline"
                 aria-label={`Move ${label} to the path above`}
-                disabled={busy || owner.path === 0}
+                disabled={editBusy || owner.path === 0}
                 onClick={() => void shiftPath(id, -1)}
               >
                 ▲ Path
@@ -246,7 +250,7 @@ export function SelectedBlockPanel({
               <Button
                 variant="outline"
                 aria-label={`Move ${label} to the path below`}
-                disabled={busy || owner.path === owner.paths - 1}
+                disabled={editBusy || owner.path === owner.paths - 1}
                 onClick={() => void shiftPath(id, 1)}
               >
                 Path ▼
@@ -255,14 +259,14 @@ export function SelectedBlockPanel({
           )}
           <Button
             variant="outline"
-            disabled={busy}
+            disabled={editBusy}
             onClick={() => setCanvasChoice({ kind: 'replace', id })}
           >
             Replace…
           </Button>
           <Button
             variant="outline"
-            disabled={busy}
+            disabled={editBusy}
             onClick={() => void editChain((route) => routeDuplicate(route, id))}
           >
             Duplicate
@@ -275,7 +279,7 @@ export function SelectedBlockPanel({
             variant="ghost"
             aria-label={`Remove ${label}`}
             aria-haspopup="dialog"
-            disabled={busy}
+            disabled={editBusy}
             onClick={() => setRemovingBlock(true)}
           >
             <Trash aria-hidden="true" /> Remove
@@ -315,7 +319,7 @@ export function SelectedBlockPanel({
             <ActionRow>
               <Button
                 variant="outline"
-                disabled={busy || !routable}
+                disabled={editBusy || !routable}
                 aria-describedby={routable ? undefined : why}
                 title={
                   selectedView.block.kind === 'cab'
@@ -330,7 +334,7 @@ export function SelectedBlockPanel({
               </Button>
               <Button
                 variant="outline"
-                disabled={busy || !inSplit || full}
+                disabled={editBusy || !inSplit || full}
                 aria-describedby={inSplit && !full ? undefined : why}
                 onClick={() =>
                   void editChain((route) => routeAddBranch(route, id))
@@ -340,7 +344,7 @@ export function SelectedBlockPanel({
               </Button>
               <Button
                 variant="outline"
-                disabled={busy || !inSplit || full}
+                disabled={editBusy || !inSplit || full}
                 aria-describedby={inSplit && !full ? undefined : why}
                 onClick={() =>
                   void editChain((route) => routeCopyBranch(route, id))
@@ -350,7 +354,7 @@ export function SelectedBlockPanel({
               </Button>
               <Button
                 variant="ghost"
-                disabled={busy || !inSplit}
+                disabled={editBusy || !inSplit}
                 aria-describedby={inSplit ? undefined : why}
                 onClick={() => setRemoving({ path: owner!.path + 1, effects })}
               >
@@ -376,7 +380,7 @@ export function SelectedBlockPanel({
               Cancel
             </Button>
             <Button
-              disabled={busy}
+              disabled={editBusy}
               onClick={() => {
                 setRemovingBlock(false);
                 onRemoved();
@@ -402,7 +406,7 @@ export function SelectedBlockPanel({
               Cancel
             </Button>
             <Button
-              disabled={busy}
+              disabled={editBusy}
               onClick={() => {
                 setRemoving(null);
                 void editChain((route) => routeRemoveBranch(route, id));

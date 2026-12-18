@@ -1,6 +1,11 @@
 import { expect, it } from 'vitest';
 
-import { rigBusy, rigLocked, soundingLane } from './mixedRigViewModel';
+import {
+  rigBusy,
+  rigEditBusy,
+  rigLocked,
+  soundingLane,
+} from './mixedRigViewModel';
 
 const gain = (port: number, value: number) => ({
   node: 'scene-left',
@@ -43,4 +48,18 @@ it('has one busy rule, and a selection lock that never needs audio', () => {
   expect(rigLocked({ ...idle, picker: {} })).toBe(true);
   expect(rigLocked({ ...idle, edit: {} })).toBe(true);
   expect(rigLocked({ ...idle, editing: true })).toBe(true);
+});
+
+it('lets chain edits wait only for a rig that can take them', () => {
+  const idle = { edit: null, editing: false, picker: null, switching: false };
+  expect(rigEditBusy({ structureDisabled: false }, idle)).toBe(false);
+  expect(rigEditBusy({ structureDisabled: true }, idle)).toBe(true);
+  // An open dialog, chooser or change in flight holds the next edit.
+  for (const reason of [{ edit: {} }, { editing: true }, { picker: {} }])
+    expect(
+      rigEditBusy({ structureDisabled: false }, { ...idle, ...reason }),
+    ).toBe(true);
+  // A stopped rig has no live controls (rigBusy), yet its chain still edits.
+  expect(rigBusy({ disabled: true }, idle)).toBe(true);
+  expect(rigEditBusy({ structureDisabled: false }, idle)).toBe(false);
 });

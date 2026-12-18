@@ -137,7 +137,13 @@ export function BlockBox({
     vm.sceneLanes,
     vm.selectedLaneTile,
   ]);
-  if (!running || !selected || !selectedView) return null;
+  if (!selected || !selectedView) return null;
+  // A rig that is not playing has no live controls, but its chain stays
+  // editable: the block's edit buttons are all the panel offers.
+  if (!running)
+    return vm.draft ? (
+      <RoutingPanel rig={rig} vm={vm} onRemoved={() => undefined} />
+    ) : null;
   const busy = rigBusy(vm, rig);
   const bypass = selectedView.branch ? undefined : selectedView.bypass;
   const on = selectedView.branch

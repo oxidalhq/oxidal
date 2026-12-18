@@ -101,6 +101,7 @@ export function RigChainSurface({
     nativeTiles,
     nodes,
     running,
+    draft,
     sceneCanvas,
     selected,
     selectedLaneTile,
@@ -165,7 +166,9 @@ export function RigChainSurface({
     void shiftPath(id, step);
   };
   const canInsert = editing || (sceneMixRouting && !vm.protected);
-  const open = canInsert && running && !locked;
+  // A stopped or failed rig keeps its chain editable: edits become its draft.
+  const canEdit = running || draft;
+  const open = canInsert && canEdit && !locked;
   const sceneIndex =
     vm.state.control?.scenes?.scenes.findIndex(
       (s) => s.id === vm.state.control?.scene,
@@ -381,7 +384,7 @@ export function RigChainSurface({
           onSelect={focus?.select ?? selectLaneTile}
           // A split or merge opens its paths: levels, Add path, Copy path
           // and Remove path, where a player looks for them.
-          onJunction={running ? setRoutingSplit : undefined}
+          onJunction={canEdit ? setRoutingSplit : undefined}
           onSlot={(tile) => {
             const at = laneTarget(tile);
             if (at?.block) setLaneSlot({ node: at.node, target: at.block });
@@ -411,12 +414,12 @@ export function RigChainSurface({
               : undefined
           }
           movable={
-            canReorder && running
+            canReorder && canEdit
               ? (id) => !nativeLaneOf(id).lane && movable(id)
               : undefined
           }
           onMove={
-            canReorder && running
+            canReorder && canEdit
               ? (id, at) => {
                   const route = toRoute(at);
                   if (route && !inStereo(at)) dropBlock(id, route);
@@ -424,14 +427,14 @@ export function RigChainSurface({
               : undefined
           }
           onAddBefore={
-            running && !locked && !vm.protected
+            canEdit && !locked && !vm.protected
               ? (tile) => void rig.addBefore(tile)
               : undefined
           }
-          onKey={canReorder && running ? onKey : undefined}
+          onKey={canReorder && canEdit ? onKey : undefined}
           disabled={locked}
         />
-        {!drawn && running && (
+        {!drawn && canEdit && (
           <Caption>
             {!canInsert
               ? 'Select a block to edit it. This preset’s routing is shown here but cannot be rearranged.'

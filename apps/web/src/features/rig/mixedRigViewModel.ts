@@ -83,6 +83,16 @@ export const rigLocked = (rig: RigActivity): boolean =>
 export const rigBusy = (vm: { disabled: boolean }, rig: RigActivity): boolean =>
   vm.disabled || rigLocked(rig) || !!rig.switching;
 
+/**
+ * Chain edits (add, remove, move, split) change the preset, not the sound, so
+ * they wait only for a connected rig with no command in flight. A stopped or
+ * failed rig can still be edited: the daemon keeps the result as its draft.
+ */
+export const rigEditBusy = (
+  vm: { structureDisabled: boolean },
+  rig: RigActivity,
+): boolean => vm.structureDisabled || rigLocked(rig) || !!rig.switching;
+
 type SceneBranchDef = { id: string; name?: string; gains: SceneGain[] };
 /** The scene paths a preset with scene lanes declares, in lane order. */
 function sceneBranchDefs(document: RigDocument | null): SceneBranchDef[] {
@@ -273,6 +283,16 @@ export function mixedRigViewModel({
       row.status.tools?.alignment.state === 'listening',
   );
   const disabled = unavailable || !!measuring || !matching;
+  /** Not playing but still holding a preset: edits become the draft that
+   * Resume or Retry plays. */
+  const draft =
+    !running &&
+    (state.phase === 'stopped' || state.phase === 'failed') &&
+    !!state.configured &&
+    !!matching;
+  const structureDisabled = running
+    ? disabled
+    : !draft || !connected || busy || !!readError;
   // What holds the block's controls: everything above except a command in
   // flight, which only delays the next value (no flicker while dragging).
   const controlsHeld =
@@ -848,6 +868,8 @@ export function mixedRigViewModel({
   return {
     state,
     running,
+    draft,
+    structureDisabled,
     nodes,
     selected,
     selectedPluginUri,

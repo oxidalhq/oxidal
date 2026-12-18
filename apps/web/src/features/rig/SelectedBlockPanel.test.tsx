@@ -31,6 +31,8 @@ function props(removeBlock = vi.fn(), busy = false) {
     },
     vm: {
       disabled: busy,
+      draft: false,
+      structureDisabled: busy,
       editable: true,
       fullRoute: ['echo'],
       inLane: false,
@@ -79,6 +81,26 @@ it('removes the block once confirmed', () => {
 it('offers no Remove while a change is in flight', () => {
   render(<SelectedBlockPanel {...props(vi.fn(), true)} />);
   expect(screen.getByRole('button', { name: 'Remove Echo' })).toBeDisabled();
+});
+
+it('keeps Remove and Move while audio is stopped, without the live on/off switch', () => {
+  const input = props();
+  Object.assign(input.vm, {
+    running: false,
+    draft: true,
+    disabled: true,
+    structureDisabled: false,
+  });
+  render(<SelectedBlockPanel {...input} />);
+  expect(screen.getByRole('button', { name: 'Remove Echo' })).toBeEnabled();
+  expect(screen.queryByRole('switch')).toBeNull();
+});
+
+it('shows nothing for a rig that is neither playing nor holding a preset', () => {
+  const input = props();
+  Object.assign(input.vm, { running: false, draft: false });
+  const { container } = render(<SelectedBlockPanel {...input} />);
+  expect(container).toBeEmptyDOMElement();
 });
 
 it('can remove an added TONE3000 host block that is not a scene anchor', () => {

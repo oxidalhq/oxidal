@@ -105,6 +105,35 @@ function samePlayingRig(
   );
 }
 
+/** A stopped or failed rig still holds its preset: edits become its draft. */
+function draftable(state: RigAudioState | null): state is RigAudioState {
+  return (
+    !!state?.configured &&
+    (state.phase === 'stopped' || state.phase === 'failed')
+  );
+}
+/** The same rig, playing or not playing, with no other preset opened between. */
+function sameEditableRig(
+  before: RigAudioState | null,
+  after: RigAudioState | null,
+) {
+  return (
+    samePlayingRig(before, after) ||
+    (draftable(before) &&
+      draftable(after) &&
+      before.session === after.session &&
+      before.configured?.revision === after.configured?.revision)
+  );
+}
+/** Plays the edited revision, or for a rig that is not playing keeps it as the
+ * draft that Resume or Retry will play. */
+async function settleRevision(revision: string) {
+  const rig = await rigAudioState();
+  if (draftable(rig))
+    await rigAudioCommand(rig, { kind: 'draft', revision });
+  else await playScenes(revision);
+}
+
 /** An edit that names the rig state it expects, pointed at the state now. */
 function rebase(action: RigAudioAction, state: RigAudioState): RigAudioAction {
   const command = (action as { command?: Record<string, unknown> }).command;
@@ -1274,7 +1303,7 @@ export function useMixedRigSession({
       if (
         !opened ||
         requesting.current ||
-        !samePlayingRig(state, opening) ||
+        !sameEditableRig(state, opening) ||
         !opening ||
         opening.configured?.revision !== opened.revision ||
         editing ||
@@ -1367,7 +1396,7 @@ export function useMixedRigSession({
             !previousIds.has(n.id) &&
             (n.kind === 'lv2' || n.kind === 'tone3000'),
         );
-        await playScenes(published.revision);
+        await settleRevision(published.revision);
         const next = await rigAudioState();
         setHistory((h) =>
           recordEdit(
@@ -1466,7 +1495,7 @@ export function useMixedRigSession({
       !opened ||
       editing ||
       requesting.current ||
-      !samePlayingRig(state, current.current)
+      !sameEditableRig(state, current.current)
     )
       return;
     setStepping(null);
@@ -1509,7 +1538,7 @@ export function useMixedRigSession({
         });
         publishedJson.current.set(published.revision, manifest_json);
         await loadDocument(published.revision);
-        await playScenes(published.revision);
+        await settleRevision(published.revision);
         const next = await rigAudioState();
         if (copyOnEdit?.copy === opened.revision)
           setCopyOnEdit({ ...copyOnEdit, copy: published.revision });

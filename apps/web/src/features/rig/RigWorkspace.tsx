@@ -126,7 +126,10 @@ export function RigWorkspace({
     return routeAfter(fullRoute, selected.id);
   })();
   const canAdd =
-    (editable || sceneMixRouting) && !!fullRoute && running && !rigLocked(rig);
+    (editable || sceneMixRouting) &&
+    !!fullRoute &&
+    (running || vm.draft) &&
+    !rigLocked(rig);
 
   const draftCount = vm.draftCount;
   const saveWaits =
@@ -239,7 +242,7 @@ export function RigWorkspace({
           if (canAdd && addAt) rig.setCanvasChoice({ kind: 'gap', at: addAt });
         }}
         addWaits={
-          !running
+          !running && !vm.draft
             ? 'Resume audio to add blocks'
             : (!editable && !sceneMixRouting) || !fullRoute
               ? 'This preset has no editable connection here'

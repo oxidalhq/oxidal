@@ -279,6 +279,38 @@ it('offers no + and no moves while Protect is on, but keeps the blocks', () => {
   expect(vm.controlsHeld).toBe(true);
 });
 
+it.each(['stopped', 'failed'] as const)(
+  'keeps the chain editable while audio is %s, as a draft',
+  (phase) => {
+    const { chain, vm } = show(serial(), phase);
+    expect(vm.running).toBe(false);
+    expect(vm.draft).toBe(true);
+    expect(vm.structureDisabled).toBe(false);
+    expect(
+      within(chain).getAllByRole('button', { name: /^Add or split/ }).length,
+    ).toBeGreaterThan(0);
+  },
+);
+
+it.each(['starting', 'stopping', 'unavailable'] as const)(
+  'offers no chain edits while audio is %s',
+  (phase) => {
+    const { chain, vm } = show(serial(), phase);
+    expect(vm.draft).toBe(false);
+    expect(vm.structureDisabled).toBe(true);
+    expect(
+      within(chain).queryAllByRole('button', { name: /^Add or split/ }),
+    ).toHaveLength(0);
+  },
+);
+
+it('offers no chain edits to a stopped rig while Protect is on', () => {
+  const { chain } = show(serial(), 'stopped', true);
+  expect(
+    within(chain).queryAllByRole('button', { name: /^Add or split/ }),
+  ).toHaveLength(0);
+});
+
 it('keeps stopped-audio guidance out of the canvas header', () => {
   show(serial(), 'stopped');
   expect(
