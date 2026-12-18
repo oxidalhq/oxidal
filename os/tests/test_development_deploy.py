@@ -240,6 +240,11 @@ class PublicCertificateTests(unittest.TestCase):
         return configs
 
     def test_metadata_fingerprint_matches_openssl_and_installed_chain(self):
+        verification = subprocess.run(
+            ['openssl', 'verify', '-CAfile', str(self.access / 'ca.crt'), str(self.access / 'server.crt')],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(verification.returncode, 0, verification.stderr)
         result = deploy.certificate_files(self.files()['ca.crt'], self.access / 'server.crt', True)
         metadata = json.loads(result['certificate.json'])
         actual = subprocess.check_output(['openssl', 'x509', '-in', str(self.access / 'ca.crt'), '-noout', '-fingerprint', '-sha256'], text=True).strip().split('=', 1)[1]
