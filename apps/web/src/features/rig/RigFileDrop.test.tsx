@@ -11,7 +11,12 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-function setup(role?: 'amp' | 'cab', enabled = true) {
+function setup(
+  role?: 'amp' | 'cab',
+  enabled = true,
+  override: Record<string, unknown> = {},
+  frames = 64,
+) {
   const rig = {
     setPicker: vi.fn(),
     insertBlock: vi.fn(),
@@ -25,7 +30,9 @@ function setup(role?: 'amp' | 'cab', enabled = true) {
   const vm = {
     running: true,
     nodes: role ? [{ id: 'node', kind: 'tone3000', instance: 'p' }] : [],
+    ...override,
     state: {
+      configured: { stream: { output: { period_frames: frames } } },
       control: {
         eq: [
           {
@@ -218,3 +225,57 @@ it('keeps a single reference-only import in Library without offering playback', 
   expect(screen.getByText('Play preset')).toBeDisabled();
   expect(rig.choose).not.toHaveBeenCalled();
 });
+
+it('takes presets into a stopped rig but asks for audio before a model change', async () => {
+  const stopped = { running: false, draft: true, structureDisabled: false };
+  const { rig, drop } = setup('amp', true, stopped);
+  vi.mocked(importPreset).mockImplementation(
+    async (f) =>
+      ({
+        name: f.name,
+        sha256: f.name,
+        block_count: 2,
+        embedded_bytes: 512,
+      }) as never,
+  );
+  drop(files, 'Gap');
+  fireEvent.click(screen.getByText('Import presets'));
+  fireEvent.click(await screen.findByText('Add parallel paths'));
+  expect(rig.insertBlock).toHaveBeenCalledTimes(1);
+  cleanup();
+  const again = setup('amp', true, stopped);
+  again.drop([new File(['ok'], 'amp.NAM')]);
+  expect(screen.getByRole('alert')).toHaveTextContent('Resume audio');
+  expect(again.rig.setPicker).not.toHaveBeenCalled();
+});
+
+it.each([2, 20])(
+  'adds presets of %s blocks each, with an estimate only when heavy',
+  async (blocks) => {
+    const { rig, drop } = setup('amp');
+    vi.mocked(importPreset).mockImplementation(
+      async (f) =>
+        ({
+          name: f.name,
+          sha256: f.name,
+          block_count: blocks,
+          embedded_bytes: 512,
+        }) as never,
+    );
+    drop(files, 'Gap');
+    fireEvent.click(screen.getByText('Import presets'));
+    const add = await screen.findByText('Add parallel paths');
+    const dialog = add.closest('[role="dialog"]') ?? document.body;
+    if (blocks > 10) {
+      expect(dialog).toHaveTextContent('About 40 TONE3000 blocks play at once');
+      expect(dialog).toHaveTextContent('Playing is still allowed');
+    } else {
+      expect(dialog).not.toHaveTextContent('play at once');
+    }
+    // The old alarm is gone either way, and adding is never held back.
+    expect(dialog).not.toHaveTextContent('interrupt audio');
+    expect(add).toBeEnabled();
+    fireEvent.click(add);
+    expect(rig.insertBlock).toHaveBeenCalledTimes(1);
+  },
+);

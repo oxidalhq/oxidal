@@ -18,7 +18,8 @@ import {
   modelFileFormat,
   needsModelFiles,
 } from '../library/importFile';
-import { rigBusy } from './mixedRigViewModel';
+import { rigBusy, rigEditBusy } from './mixedRigViewModel';
+import { rigLoadFor, rigLoadLine, useTone3000Blocks } from './rigLoad';
 import type { RigViewProps } from './useMixedRigSession';
 
 function gapAt(event: DragEvent) {
@@ -68,8 +69,11 @@ export function RigFileDrop({
 }) {
   const { rig, vm } = props;
   const empty = vm.nodes.length === 0;
+  // Presets drop into a stopped rig's draft too; model files need live audio.
   const ready =
-    enabled && !rigBusy(vm, rig) && !rig.awaitingControl && vm.running;
+    enabled &&
+    !rig.awaitingControl &&
+    (vm.running ? !rigBusy(vm, rig) : vm.draft && !rigEditBusy(vm, rig));
   const [hover, setHover] = useState<string>();
   const [error, setError] = useState('');
   const [file, setFile] = useState<File>();
@@ -129,6 +133,7 @@ export function RigFileDrop({
         setFile(selected);
         return;
       }
+      if (!vm.running) throw new Error('Resume audio to change a model.');
       const format = modelFileFormat(selected);
       const target = modelTarget(props, tile);
       if (
@@ -162,6 +167,15 @@ export function RigFileDrop({
     group.opening.session === vm.state.session &&
     group.opening.configured?.revision === vm.state.configured?.revision;
   const missing = group?.presets?.some(needsModelFiles);
+  // What the rig would play once these paths join it, against this device.
+  const existingBlocks = useTone3000Blocks(rig.matching);
+  const groupLoad = group?.presets
+    ? rigLoadFor(
+        existingBlocks +
+          group.presets.reduce((sum, preset) => sum + preset.block_count, 0),
+        vm.state.configured?.stream?.output?.period_frames,
+      )
+    : null;
   const missingSingle = receipt && needsModelFiles(receipt);
   async function importGroup() {
     if (!group || upload.current || !ready || !unchanged) return;
@@ -303,7 +317,8 @@ export function RigFileDrop({
               : group.presets
                 ? 'All paths play together. Each starts at ' +
                   (100 / group.files.length).toFixed(1) +
-                  '% level. This can increase DSP load and interrupt audio.'
+                  '% level.' +
+                  (groupLoad ? ' ' + rigLoadLine(groupLoad) : '')
                 : 'Import to Library in order. Your rig stays unchanged until you add the paths.'}
           </p>
           {!unchanged && (

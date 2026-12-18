@@ -61,12 +61,17 @@ export function rigLoadValue(load: RigLoad): string {
   return `${times < 10 ? times.toFixed(1) : Math.round(times)}×`;
 }
 
-/** The reading's tooltip, in plain words. */
-export function rigLoadTitle(load: RigLoad): string {
+/** The same reading as one plain sentence. */
+export function rigLoadLine(load: RigLoad): string {
   const advice = load.suggestedFrames
     ? `A buffer of ${load.suggestedFrames} frames carries it.`
     : 'Remove some blocks or paths, or use a larger buffer.';
-  return `About ${load.blocks} TONE3000 blocks play at once. This device carries about ${load.guide} at ${load.frames} frames. ${advice} Playing is still allowed; if audio stops, the rig stays open to edit. Open Settings › Audio.`;
+  return `About ${load.blocks} TONE3000 blocks play at once. This device carries about ${load.guide} at ${load.frames} frames. ${advice} Playing is still allowed; if audio stops, the rig stays open to edit.`;
+}
+
+/** The reading's tooltip. */
+export function rigLoadTitle(load: RigLoad): string {
+  return `${rigLoadLine(load)} Open Settings › Audio.`;
 }
 
 /**
@@ -89,11 +94,8 @@ export function tone3000Blocks(
   return total;
 }
 
-/** The estimate for the open rig, read again whenever its revision changes. */
-export function useRigLoad(
-  matching: RigDocument | null,
-  frames: number | null | undefined,
-): RigLoad | null {
+/** TONE3000 blocks that play in the open rig; 0 until the library is read. */
+export function useTone3000Blocks(matching: RigDocument | null): number {
   const [blocks, setBlocks] = useState<ReadonlyMap<string, number>>(
     () => new Map(),
   );
@@ -115,12 +117,21 @@ export function useRigLoad(
     };
   }, [revision, hasNative]);
   return useMemo(() => {
-    if (!matching || !hasNative) return null;
+    if (!matching || !hasNative) return 0;
     try {
-      return rigLoadFor(tone3000Blocks(matching.manifest, blocks), frames);
+      return tone3000Blocks(matching.manifest, blocks);
     } catch {
       // A hint never stops the Rig from drawing.
-      return null;
+      return 0;
     }
-  }, [matching, hasNative, blocks, frames]);
+  }, [matching, hasNative, blocks]);
+}
+
+/** The estimate for the open rig, read again whenever its revision changes. */
+export function useRigLoad(
+  matching: RigDocument | null,
+  frames: number | null | undefined,
+): RigLoad | null {
+  const blocks = useTone3000Blocks(matching);
+  return useMemo(() => rigLoadFor(blocks, frames), [blocks, frames]);
 }
