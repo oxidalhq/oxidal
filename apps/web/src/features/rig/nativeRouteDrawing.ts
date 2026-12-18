@@ -9,7 +9,7 @@ import type { RouteAt } from '../../rigRoute';
  * @see docs/native-tone3000.md
  */
 export const NATIVE_STEREO = '~stereo';
-export const NATIVE_LANE_SUFFIXES = [
+const NATIVE_LANE_SUFFIXES = [
   ['~H', 'head'],
   ['~L', 'left'],
   ['~R', 'right'],

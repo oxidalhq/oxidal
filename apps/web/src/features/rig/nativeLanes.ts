@@ -5,7 +5,7 @@
  * before the split and after the merge. Never upstream's lane index.
  * @see docs/native-tone3000.md
  */
-export const NATIVE_LANE_NAMES = [
+const NATIVE_LANE_NAMES = [
   'Left chain',
   'Right chain',
   'Before the split',
