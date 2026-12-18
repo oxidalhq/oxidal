@@ -1085,6 +1085,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxidal-release"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "oxidal-splitter"
 version = "0.1.0"
 dependencies = [
