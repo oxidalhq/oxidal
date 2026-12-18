@@ -210,7 +210,7 @@ export function CanvasNote({
           drag(e);
         }}
         className={cn(
-          'flex items-center gap-0.5 px-1 pt-1 text-muted-foreground [&_svg]:size-3.5',
+          'flex items-center gap-0.5 px-1 pt-1 text-foreground [&_svg]:size-3.5',
           editable && 'cursor-move touch-none',
         )}
       >
