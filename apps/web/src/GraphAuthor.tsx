@@ -1376,7 +1376,7 @@ export function GraphAuthor({
                   <div key={plugin.uri}>
                     <Button
                       variant="outline"
-                      className="h-auto min-h-11 w-full justify-start text-left whitespace-normal"
+                      className="h-auto min-h-touch w-full justify-start text-left whitespace-normal"
                       disabled={
                         !!plugin.unsupported ||
                         plugin.ports.some((p) => p.latency || p.atom) ||
