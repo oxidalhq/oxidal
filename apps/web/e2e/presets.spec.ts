@@ -5067,6 +5067,8 @@ test('mixed rig authoring keeps a long selected block name on its own row beside
   await page.route('**/api/v1/presets/rigs/fixture', (route) =>
     route.fulfill({ json: { revision: 'fixture', manifest } }),
   );
+  await useClassicNavigation(page);
+  await useTreeChain(page);
   await page.goto('/#rig');
   if (info.project.name === 'boox-air3c') await setDisplayMode(page, 'epaper');
   const rig = page.getByRole('region', { name: 'Sounding mixed rig' });
