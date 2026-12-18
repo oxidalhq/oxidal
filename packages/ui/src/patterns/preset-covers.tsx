@@ -115,7 +115,7 @@ export function PresetSourceTabs({
       aria-label="Which presets"
       value={value}
       onValueChange={(next) => onChange(next as PresetSource)}
-      className="justify-self-start"
+      className="flex-wrap justify-self-start"
     >
       <Segment value="all" className="flex-none">
         All ({counts.all})
