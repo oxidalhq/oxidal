@@ -642,6 +642,9 @@
   font-size: 26px;
 }
 .rf .rf-tone-info {
+  flex: 1 1 0%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-size: 14px;
   min-width: 0;
   flex-wrap: wrap;
