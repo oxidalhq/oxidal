@@ -20,6 +20,8 @@ Automatic releases are disabled while CI is being stabilized. The existing relea
 
 Use `notes --latest` or `plan --latest` to select the latest release tag on the current first-parent history. The commands fail when there is no release tag; they do not create the first release.
 
+`rustup run 1.95.0 rust-script scripts/release.rs candidate` prints a JSON preview with the prior tag, source commit, proposed version and notes. It requires a clean working tree and does not create a tag or publish.
+
 Physical audio, gapless switching/trails, real MIDI transport, target-phone performance, image boot and recovery require independent qualification. Use a fresh SD card for Pi tests and preserve any existing working installation.
 
 ## Technology stack

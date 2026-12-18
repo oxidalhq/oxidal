@@ -236,8 +236,52 @@ fn latest_release(repo: &Path) -> Result<String, Box<dyn std::error::Error>> {
     next_version(version, &[])?;
     Ok(tag)
 }
+
+fn candidate(repo: &Path) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
+    let tag = latest_release(repo)?;
+    let status = Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["status", "--porcelain", "--untracked-files=normal"])
+        .output()?;
+    if !status.status.success() {
+        return Err("Could not inspect the working tree".into());
+    }
+    if !status.stdout.is_empty() {
+        return Err("Release candidate requires a clean working tree".into());
+    }
+    let head = Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["rev-parse", "--verify", "HEAD"])
+        .output()?;
+    if !head.status.success() {
+        return Err("Could not identify the current commit".into());
+    }
+    let revision = String::from_utf8(head.stdout)?.trim().to_owned();
+    let titles = titles_since(repo, &tag)?;
+    let previous = tag.strip_prefix('v').ok_or("Invalid release tag")?;
+    let version = next_version(previous, &titles)?;
+    Ok(serde_json::json!({
+        "previous_tag": tag,
+        "source_revision": revision,
+        "release_required": version != previous,
+        "version": version,
+        "notes": release_notes(&titles),
+    }))
+}
 fn main() {
     let args: Vec<_> = env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("candidate") && args.len() == 1 {
+        match candidate(Path::new(".")) {
+            Ok(plan) => println!("{}", serde_json::to_string_pretty(&plan).unwrap()),
+            Err(error) => {
+                eprintln!("Candidate preview failed: {error}");
+                process::exit(1);
+            }
+        }
+        return;
+    }
     if args.first().map(String::as_str) == Some("notes") {
         if args.get(1).map(String::as_str) == Some("--latest") {
             if args.len() != 2 {
@@ -312,7 +356,7 @@ fn main() {
     }
     if args.first().map(String::as_str) != Some("verify") || !(2..=3).contains(&args.len()) {
         eprintln!(
-            "Usage: rust-script scripts/release.rs verify <bundle-directory> [expected-commit] | plan <version> [commit-title...] | plan --since <release-tag> | plan --latest | notes [commit-title...] | notes --since <release-ref> | notes --latest"
+            "Usage: rust-script scripts/release.rs verify <bundle-directory> [expected-commit] | candidate | plan <version> [commit-title...] | plan --since <release-tag> | plan --latest | notes [commit-title...] | notes --since <release-ref> | notes --latest"
         );
         process::exit(2);
     }
@@ -411,6 +455,13 @@ mod tests {
         );
         assert_eq!(plan_since(&dir, "v1.0.0").unwrap(), "1.0.1");
         assert_eq!(latest_release(&dir).unwrap(), "v1.0.0");
+        let plan = candidate(&dir).unwrap();
+        assert_eq!(plan["previous_tag"], "v1.0.0");
+        assert_eq!(plan["version"], "1.0.1");
+        assert_eq!(plan["release_required"], true);
+        assert_eq!(plan["notes"], "## Fixes\n\n- after release\n\n");
+        fs::write(dir.join("untracked"), b"not committed").unwrap();
+        assert!(candidate(&dir).is_err());
         assert!(plan_since(&dir, "1.0.0").is_err());
         assert!(titles_since(&dir, "missing").is_err());
         fs::remove_dir_all(dir).unwrap();
