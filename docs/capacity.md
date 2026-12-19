@@ -47,7 +47,7 @@ Reverbs and parallel branches cost the most.
 
 ## The Load reading in the Rig
 
-The Rig adds the TONE3000 blocks of every preset that plays and compares the
+The Rig adds the model blocks (NAM and IR) of every TONE3000 preset that plays, read from the preset files and leaving out their empty insertion slots, and compares the
 total with a guide for your saved audio buffer. The guide is 12 blocks at 64
 frames and grows in step with the buffer (24 at 128 frames). Nothing shows
 until the total passes the guide, so a regular chain stays quiet. Passing it

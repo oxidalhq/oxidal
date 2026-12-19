@@ -14,7 +14,7 @@ import {
 } from '@oxidal/design-system/components/segmented';
 
 import { AdjustmentDialog } from '../../AdjustmentDialog';
-import { importPreset, type Preset } from '../../api';
+import { importPreset, type Preset, presetBlocks } from '../../api';
 import { friendlyError } from '../../lib/friendlyError';
 import { MAX_PATHS, type RouteAt } from '../../rigRoute';
 import {
@@ -177,10 +177,35 @@ export function RigFileDrop({
   const scenes = form === 'scenes' && empty;
   // What the rig would play once these paths join it, against this device.
   const existingBlocks = useTone3000Blocks(rig.matching);
-  const groupLoad = group?.presets
+  const [groupCounts, setGroupCounts] = useState<Record<string, number>>({});
+  const imported = group?.presets;
+  useEffect(() => {
+    if (!imported) return;
+    let live = true;
+    void Promise.all(
+      imported.map((preset) =>
+        Promise.resolve()
+          .then(() => presetBlocks(preset.sha256))
+          .then((rows) => [preset.sha256, rows.length] as const)
+          .catch(() => null),
+      ),
+    ).then((rows) => {
+      if (live)
+        setGroupCounts(
+          Object.fromEntries(rows.flatMap((row) => (row ? [row] : []))),
+        );
+    });
+    return () => {
+      live = false;
+    };
+  }, [imported]);
+  const groupLoad = imported
     ? rigLoadFor(
         existingBlocks +
-          group.presets.reduce((sum, preset) => sum + preset.block_count, 0),
+          imported.reduce(
+            (sum, preset) => sum + (groupCounts[preset.sha256] ?? 0),
+            0,
+          ),
         vm.state.configured?.stream?.output?.period_frames,
       )
     : null;

@@ -81,6 +81,38 @@ export async function capabilities() {
 }
 
 export type Preset = Contract['preset'];
+/** One model block of a saved preset, read from its file. */
+export type PresetBlock = Contract['preset_blocks'][number];
+const blocksValidator = ajv.compile<PresetBlock[]>({
+  $defs: schema.$defs,
+  type: 'array',
+  items: { $ref: '#/$defs/PresetBlock' },
+});
+const blocksCache = new Map<string, Promise<PresetBlock[]>>();
+/**
+ * The model blocks of a saved preset, in signal order and without empty
+ * slots, read from its file: no audio starts. A saved file never changes, so
+ * each is read once; a failed read is tried again next time.
+ */
+export function presetBlocks(sha256: string): Promise<PresetBlock[]> {
+  let pending = blocksCache.get(sha256);
+  if (!pending) {
+    const read = async (owned: boolean) => {
+      const body = await presetResponse(
+        await fetch(
+          `/api/v1/presets/${encodeURIComponent(sha256)}/layout${owned ? '?owned=true' : ''}`,
+        ),
+      );
+      if (!blocksValidator(body)) throw new Error('Incompatible preset blocks');
+      return body;
+    };
+    // An Oxidal-built preset is kept apart from imported originals.
+    pending = read(false).catch(() => read(true));
+    blocksCache.set(sha256, pending);
+    pending.catch(() => blocksCache.delete(sha256));
+  }
+  return pending;
+}
 const libraryValidator = ajv.compile<Contract['library']>({
   $defs: schema.$defs,
   $ref: '#/$defs/Library',

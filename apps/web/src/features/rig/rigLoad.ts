@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { presetLibrary, type RigDocument } from '../../api';
+import { type PresetBlock, presetBlocks, type RigDocument } from '../../api';
 import { BUFFER_SIZES } from '../../bufferTiming';
 import type { IdStep } from '../../rigChain';
 
@@ -136,39 +136,73 @@ export function pathBlocks(
     : 0;
 }
 
-/** TONE3000 blocks of each playing node in the open rig; empty until the library is read. */
-export function useNodeBlocks(
+/** The saved preset behind each TONE3000 node, by SHA-256 of its file. */
+function presetShas(manifest: RigDocument['manifest']): string[] {
+  const shas = new Set<string>();
+  for (const instance of manifest.tone3000.instances) {
+    const resource = manifest.resources.find((r) => r.id === instance.preset);
+    if (resource) shas.add(resource.sha256);
+  }
+  return [...shas].sort();
+}
+
+/**
+ * The model blocks of every saved preset the open rig plays, read from the
+ * files and kept by SHA-256. Empty until read; a preset that cannot be read
+ * is left out, and the Rig draws without it.
+ */
+export function usePresetBlocks(
   matching: RigDocument | null,
-): ReadonlyMap<string, number> {
-  const [blocks, setBlocks] = useState<ReadonlyMap<string, number>>(
+): ReadonlyMap<string, PresetBlock[]> {
+  const [blocks, setBlocks] = useState<ReadonlyMap<string, PresetBlock[]>>(
     () => new Map(),
   );
-  const revision = matching?.revision;
-  const hasNative = !!matching?.manifest.tone3000.instances.length;
+  const key = useMemo(() => {
+    try {
+      return matching ? presetShas(matching.manifest).join(' ') : '';
+    } catch {
+      // A hint never stops the Rig from drawing.
+      return '';
+    }
+  }, [matching]);
   useEffect(() => {
-    if (!revision || !hasNative) return;
+    const shas = key ? key.split(' ') : [];
+    if (!shas.length) return;
     let live = true;
-    // The estimate is only a hint: any failure to read the library hides it.
-    Promise.resolve()
-      .then(() => presetLibrary())
-      .then((list) => {
-        if (live)
-          setBlocks(new Map(list.map((p) => [p.sha256, p.block_count])));
-      })
-      .catch(() => undefined);
+    void Promise.all(
+      shas.map((sha) =>
+        Promise.resolve()
+          .then(() => presetBlocks(sha))
+          .then((read) => [sha, read] as const)
+          .catch(() => null),
+      ),
+    ).then((rows) => {
+      if (live) setBlocks(new Map(rows.flatMap((row) => (row ? [row] : []))));
+    });
     return () => {
       live = false;
     };
-  }, [revision, hasNative]);
+  }, [key]);
+  return blocks;
+}
+
+/** TONE3000 blocks of each playing node in the open rig; empty until read. */
+export function useNodeBlocks(
+  matching: RigDocument | null,
+): ReadonlyMap<string, number> {
+  const blocks = usePresetBlocks(matching);
   return useMemo(() => {
-    if (!matching || !hasNative) return new Map<string, number>();
+    if (!matching) return new Map<string, number>();
     try {
-      return tone3000BlocksByNode(matching.manifest, blocks);
+      return tone3000BlocksByNode(
+        matching.manifest,
+        new Map([...blocks].map(([sha, rows]) => [sha, rows.length])),
+      );
     } catch {
       // A hint never stops the Rig from drawing.
       return new Map<string, number>();
     }
-  }, [matching, hasNative, blocks]);
+  }, [matching, blocks]);
 }
 
 /** TONE3000 blocks that play in the open rig; 0 until the library is read. */

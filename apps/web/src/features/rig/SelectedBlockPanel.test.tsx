@@ -12,10 +12,15 @@ import type { RigViewProps } from './useMixedRigSession';
 
 vi.mock('../../api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api')>()),
-  presetLibrary: vi.fn(async () => [
-    { sha256: 'a'.repeat(64), block_count: 4 },
-    { sha256: 'b'.repeat(64), block_count: 26 },
-  ]),
+  presetBlocks: vi.fn(async (sha: string) =>
+    Array.from({ length: sha.startsWith('a') ? 4 : 26 }, (_, i) => ({
+      id: `${sha[0]}${i}`,
+      lane: 'left',
+      kind: 'nam',
+      title: '',
+      gear: '',
+    })),
+  ),
 }));
 afterEach(cleanup);
 

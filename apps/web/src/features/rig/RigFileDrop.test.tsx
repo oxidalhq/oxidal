@@ -1,11 +1,31 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { importPreset } from '../../api';
+import { importPreset, presetBlocks } from '../../api';
 import { RigFileDrop } from './RigFileDrop';
 import type { RigViewProps } from './useMixedRigSession';
 
-vi.mock('../../api', () => ({ importPreset: vi.fn() }));
+vi.mock('../../api', () => ({
+  importPreset: vi.fn(),
+  presetBlocks: vi.fn(),
+}));
+/** What the device reads from each saved file: this many model blocks. */
+const models = (count: number) =>
+  vi.mocked(presetBlocks).mockImplementation(async (sha) =>
+    Array.from({ length: count }, (_, i) => ({
+      id: `${sha}-${i}`,
+      lane: 'left',
+      kind: 'nam',
+      title: '',
+      gear: '',
+    })),
+  );
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -259,18 +279,25 @@ it.each([2, 20])(
         ({
           name: f.name,
           sha256: f.name,
-          block_count: blocks,
+          block_count: 10,
           embedded_bytes: 512,
         }) as never,
     );
+    models(blocks);
     drop(files, 'Gap');
     fireEvent.click(screen.getByText('Import presets'));
     const add = await screen.findByText('Add parallel paths');
     const dialog = add.closest('[role="dialog"]') ?? document.body;
     if (blocks > 10) {
-      expect(dialog).toHaveTextContent('About 40 TONE3000 blocks play at once');
+      await waitFor(() =>
+        expect(dialog).toHaveTextContent(
+          'About 40 TONE3000 blocks play at once',
+        ),
+      );
       expect(dialog).toHaveTextContent('Playing is still allowed');
     } else {
+      // Give the block read time to land before looking for a line that must not be there.
+      await new Promise((resolve) => setTimeout(resolve, 50));
       expect(dialog).not.toHaveTextContent('play at once');
     }
     // The old alarm is gone either way, and adding is never held back.
