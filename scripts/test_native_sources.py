@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 SPEC = importlib.util.spec_from_file_location(
     'native_builder', Path(__file__).resolve().parents[1] / 'native/tone3000/build.py')
@@ -54,6 +55,26 @@ class NativeSources(unittest.TestCase):
     @staticmethod
     def git(repo, *args):
         return subprocess.check_output(['git', '-C', str(repo), *args], stderr=subprocess.STDOUT)
+
+    def test_clone_retries_only_clean_failures(self):
+        failure = subprocess.CalledProcessError(128, 'git clone')
+        dest = self.root / 'download'
+        with patch.object(self.builder, 'run', side_effect=[failure, None]) as run, \
+                patch.object(self.builder.time, 'sleep') as sleep:
+            self.builder.clone('fixture', dest)
+            self.assertEqual(run.call_count, 2)
+            sleep.assert_called_once_with(2)
+        with patch.object(self.builder, 'run', side_effect=failure) as run, \
+                patch.object(self.builder.time, 'sleep'):
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.builder.clone('fixture', dest)
+            self.assertEqual(run.call_count, 3)
+            dest.mkdir()
+            run.reset_mock()
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.builder.clone('fixture', dest)
+            run.assert_called_once()
+            self.assertTrue(dest.is_dir())
 
     def test_exact_dependency_patch_is_repeatable(self):
         self.builder.prepare()

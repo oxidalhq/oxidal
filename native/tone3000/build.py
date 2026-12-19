@@ -11,6 +11,7 @@ import platform
 from pathlib import Path
 import shutil
 import subprocess
+import time
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -22,6 +23,19 @@ REPOSITORIES = {'tone3000': SOURCE, 'juce': SOURCE / 'libs/juce', 'audiodsp': SO
 
 def run(*args, cwd=None):
     subprocess.run(args, cwd=cwd, check=True)
+
+
+def clone(url, destination):
+    """Retry a failed download only when Git cleaned up its checkout."""
+    for delay in (2, 5, None):
+        try:
+            run('git', 'clone', '--no-checkout', url, str(destination))
+            return
+        except subprocess.CalledProcessError:
+            if delay is None or destination.exists() or destination.is_symlink():
+                raise
+            print(f'Clone failed. Retrying in {delay}s.', flush=True)
+            time.sleep(delay)
 
 
 def revision(path):
@@ -70,10 +84,10 @@ def prepare(seed=None):
             run('git', 'reset', '--hard', PINS['tone3000']['revision'], cwd=SOURCE)
             run('git', 'reset', '--hard', PINS['juce']['revision'], cwd=SOURCE / 'libs/juce')
         else:
-            run('git', 'clone', '--no-checkout', PINS['tone3000']['url'], str(SOURCE))
+            clone(PINS['tone3000']['url'], SOURCE)
             run('git', 'checkout', '--detach', PINS['tone3000']['revision'], cwd=SOURCE)
             run('git', 'submodule', 'update', '--init', '--recursive', cwd=SOURCE)
-            run('git', 'clone', '--no-checkout', PINS['juce']['url'], str(SOURCE / 'libs/juce'))
+            clone(PINS['juce']['url'], SOURCE / 'libs/juce')
             run('git', 'checkout', '--detach', PINS['juce']['revision'], cwd=SOURCE / 'libs/juce')
     for namespace in ('tone3000', 'juce'):
         repo = SOURCE if namespace == 'tone3000' else SOURCE / 'libs/juce'
