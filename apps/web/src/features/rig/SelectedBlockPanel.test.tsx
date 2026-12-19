@@ -109,6 +109,25 @@ it('keeps Remove and Move while audio is stopped, without the live on/off switch
   expect(screen.queryByRole('switch')).toBeNull();
 });
 
+it('says that the inner blocks of a TONE3000 preset need audio while it is stopped', () => {
+  const input = props();
+  input.vm.selected!.kind = 'tone3000';
+  Object.assign(input.vm, {
+    running: false,
+    draft: true,
+    disabled: true,
+    structureDisabled: false,
+  });
+  render(<SelectedBlockPanel {...input} />);
+  expect(screen.getByText(/inside a TONE3000 preset need audio/)).toBeVisible();
+  cleanup();
+  // A plain effect has no such limit.
+  const effect = props();
+  Object.assign(effect.vm, { running: false, draft: true });
+  render(<SelectedBlockPanel {...effect} />);
+  expect(screen.queryByText(/need audio/)).toBeNull();
+});
+
 it('shows nothing for a rig that is neither playing nor holding a preset', () => {
   const input = props();
   Object.assign(input.vm, { running: false, draft: false });

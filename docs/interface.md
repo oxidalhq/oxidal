@@ -172,7 +172,8 @@ A stopped rig, or one that stopped after a fault, keeps its preset open. The
 chain stays editable: add, remove, move, replace and split blocks. The device
 keeps the result as a draft. **Resume audio** or **Retry audio** plays the
 draft, and Save keeps it. Block settings, power switches and path levels need
-audio, so they wait until it plays. The device refuses a draft while Protect is
+audio, so they wait until it plays. The blocks and settings inside a TONE3000
+preset can also be changed without playing: Library › Edit without playing. The device refuses a draft while Protect is
 on.
 
 ### Library, tools and docks

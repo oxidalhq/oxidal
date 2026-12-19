@@ -267,6 +267,12 @@ export function SelectedBlockPanel({
           )}
         </div>
       )}
+      {editsOnly && selected!.kind === 'tone3000' && (
+        <Caption className="m-0">
+          The blocks and settings inside a TONE3000 preset need audio. Resume
+          audio, or use Edit without playing in Library.
+        </Caption>
+      )}
       {movable && (
         <ActionRow role="group" aria-label="Arrange">
           <Button
