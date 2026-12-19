@@ -1,6 +1,6 @@
 # Oxidal sounds
 
-The factory collection: 290 finished rigs authored by Oxidal, in **Library → Oxidal sounds**. Each ships its chain, settings, scenes and levels. Oxidal ships no third-party captures, presets or effect packs; a sound names what it needs and installs it in one step. Oxidal's own effects are described in [Oxidal effects](native-effects.md).
+The factory collection: 324 rigs (284 with scenes) authored by Oxidal, in **Library → Oxidal sounds**. Each ships its chain, settings, scenes and levels. Oxidal ships no third-party captures, presets or effect packs; a sound names what it needs and installs it in one step. Oxidal's own effects are described in [Oxidal effects](native-effects.md).
 
 - Read-only examples: **Make my copy** puts an editable copy in **Mine**.
 - Search by name, description, style, era and how a sound is built; filter by **Genre**, **Era**, **Layout**, **Build**, **Engine**, **LV2 family**, **Complexity** and **Effect**; show only show-band sounds or sounds for tight, palm-muted high-gain rhythm (**Will It Chug**); group by genre or engine.
