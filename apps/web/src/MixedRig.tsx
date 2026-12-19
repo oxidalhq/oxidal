@@ -28,6 +28,7 @@ import { PathLevelsDialog } from './features/rig/PathLevelsDialog';
 import { usePresetSlot } from './features/rig/PresetSlot';
 import { RigChoosers } from './features/rig/RigChoosers';
 import { RigHeader } from './features/rig/RigHeader';
+import { rigLoadLine, useRigLoad } from './features/rig/rigLoad';
 import { RigPresetPanel } from './features/rig/RigPresetPanel';
 import { RigWorkspace } from './features/rig/RigWorkspace';
 import { SceneEditor } from './features/rig/SceneEditor';
@@ -89,6 +90,12 @@ export function MixedRig(props: {
   // The pointer says a change is being applied or a preset is starting; every
   // click still works. Touch and e-paper have no pointer: the bar's "Applying
   // the change…" and aria-busy say the same.
+  // What the open rig asks of this device, in one line, when it is heavy.
+  const heavy = useRigLoad(
+    rig.matching,
+    vm?.state.configured?.stream?.output?.period_frames,
+  );
+  const heavyAdvice = heavy ? rigLoadLine(heavy) : null;
   const busyPointer = useDelayedFlag(
     !!rig.editing ||
       !!vm?.performSwitching ||
@@ -350,6 +357,7 @@ export function MixedRig(props: {
             (focusStage ? (
               <FocusAudioRecovery
                 error={state.error}
+                advice={heavyAdvice}
                 busy={busy}
                 onAudioSetup={props.onAudioSetup}
                 onRetry={() => void command({ kind: 'restart' })}
@@ -359,6 +367,7 @@ export function MixedRig(props: {
                 error={state.error}
                 frames={state.configured?.stream.output.period_frames}
                 full={nativeLoad.full}
+                advice={heavyAdvice}
                 busy={busy}
                 onAudioSetup={props.onAudioSetup}
                 onRetry={() => void command({ kind: 'restart' })}
@@ -653,6 +662,7 @@ function AudioFailureRecovery({
   error,
   frames,
   full,
+  advice,
   busy,
   onAudioSetup,
   onRetry,
@@ -660,6 +670,7 @@ function AudioFailureRecovery({
   error?: string | null;
   frames?: number;
   full: number;
+  advice?: string | null;
   busy: boolean;
   onAudioSetup?: () => void;
   onRetry: () => void;
@@ -687,6 +698,7 @@ function AudioFailureRecovery({
             ? `Increase the audio buffer from ${frames} to ${recommended ?? 'a larger value'} frames${recommended ? ' or higher' : ''}.`
             : 'Increase the audio buffer before retrying.'}
         </li>
+        {advice && <li>{advice}</li>}
       </ul>
       <ActionRow>
         {onAudioSetup && (
