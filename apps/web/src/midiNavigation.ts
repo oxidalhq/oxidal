@@ -1,5 +1,5 @@
 const OPEN_MIDI_KEY = 'oxidal-open-midi-assignments';
-export const OPEN_MIDI_EVENT = 'oxidal-open-midi-assignments';
+const OPEN_MIDI_EVENT = 'oxidal-open-midi-assignments';
 
 /** Opens the sounding preset's MIDI assignments after Library -> Rig navigation. */
 export function requestMidiAssignments() {
@@ -11,7 +11,18 @@ export function requestMidiAssignments() {
   window.dispatchEvent(new Event(OPEN_MIDI_EVENT));
 }
 
-export function consumeMidiAssignmentRequest() {
+export function subscribeMidiAssignments(open: () => void) {
+  function show() {
+    // The editor is already mounted. Don't replay this request on recall.
+    consumeMidiAssignmentRequest();
+    open();
+  }
+  window.addEventListener(OPEN_MIDI_EVENT, show);
+  if (consumeMidiAssignmentRequest()) open();
+  return () => window.removeEventListener(OPEN_MIDI_EVENT, show);
+}
+
+function consumeMidiAssignmentRequest() {
   try {
     if (sessionStorage.getItem(OPEN_MIDI_KEY) !== 'true') return false;
     sessionStorage.removeItem(OPEN_MIDI_KEY);

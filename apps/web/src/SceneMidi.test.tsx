@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -10,6 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { RigAudioState } from './api';
 import { midiDevices } from './api';
+import { requestMidiAssignments } from './midiNavigation';
 import { SceneMidi } from './SceneMidi';
 vi.mock('./api', () => ({
   learnMidi: vi.fn(),
@@ -47,6 +49,24 @@ beforeEach(() => {
   });
 });
 afterEach(cleanup);
+it('opens MIDI once for each request, including one queued before mount', async () => {
+  const mount = () =>
+    render(<SceneMidi state={state()} disabled={false} onCommand={vi.fn()} />);
+  const first = mount();
+  act(() => requestMidiAssignments());
+  expect(
+    await screen.findByRole('dialog', { name: 'MIDI assignments' }),
+  ).toBeVisible();
+  first.unmount();
+  const second = mount();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  second.unmount();
+  requestMidiAssignments();
+  mount();
+  expect(
+    await screen.findByRole('dialog', { name: 'MIDI assignments' }),
+  ).toBeVisible();
+});
 function state(): RigAudioState {
   const input = {
     endpoint: 'test',

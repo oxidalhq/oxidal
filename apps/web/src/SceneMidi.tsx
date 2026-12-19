@@ -31,10 +31,7 @@ import { friendlyError } from './lib/friendlyError';
 import { useFailure } from './lib/useFailure';
 import { midiConflicts } from './midiAssignments';
 import { firstAfter, useLearnGate } from './midiLearn';
-import {
-  consumeMidiAssignmentRequest,
-  OPEN_MIDI_EVENT,
-} from './midiNavigation';
+import { subscribeMidiAssignments } from './midiNavigation';
 
 type Settings = NonNullable<NonNullable<RigAudioState['configured']>['midi']>;
 type ExpressionPedal = NonNullable<
@@ -230,15 +227,7 @@ export function MidiControls({
     initialized.current = false;
     setDialogOpen(true);
   }
-  useEffect(() => {
-    const show = () => {
-      initialized.current = false;
-      setDialogOpen(true);
-    };
-    window.addEventListener(OPEN_MIDI_EVENT, show);
-    if (consumeMidiAssignmentRequest()) show();
-    return () => window.removeEventListener(OPEN_MIDI_EVENT, show);
-  }, []);
+  useEffect(() => subscribeMidiAssignments(openEditor), []);
   useEffect(() => {
     if (!dialogOpen || !control || initialized.current) return;
     initialized.current = true;
