@@ -110,6 +110,9 @@ fn required() -> Vec<String> {
         "ui/index.html",
         "splitter/current/bin/demucs-onnx.real",
         "factory/seed.py",
+        "NOTICE",
+        "LICENSE",
+        "THIRD_PARTY.md",
     ]
     .into_iter()
     .map(String::from)

@@ -43,6 +43,21 @@ notices are in:
 - [`native/tone3000/NOTICE-split.md`](native/tone3000/NOTICE-split.md)
 - [`native/pitch/NOTICE`](native/pitch/NOTICE)
 
+## Oxidal Splitter
+
+The ARM64 application bundle includes the following components. The paths in
+the last column are relative to `splitter/current/notices/` in that bundle.
+
+| Component                                  | Source notice                                                                               | Bundled file                         |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------- | ------------------------------------ |
+| ONNX Runtime 1.23.2, Microsoft Corporation | [MIT licence](thirdparty/demucs-onnx/onnxruntime/LICENSE)                                   | `ONNX-Runtime-LICENSE`               |
+| ONNX Runtime dependencies                  | [Microsoft's third-party notices](thirdparty/demucs-onnx/onnxruntime/ThirdPartyNotices.txt) | `ONNX-Runtime-ThirdPartyNotices.txt` |
+| demucs-onnx, Hamidreza Sadeghi             | [MIT licence](thirdparty/demucs-onnx/demucs-onnx/LICENSE)                                   | `demucs-onnx-LICENSE`                |
+
+The x86-64 preview omits the Splitter runtime. Neither archive contains
+model weights. The [model source and licence notes](thirdparty/demucs-onnx/model-source-and-licence.txt)
+describe the separate files used for testing.
+
 ## Audio decoding
 
 Backing-track import decodes WAV and MP3 with the Symphonia crates, licensed

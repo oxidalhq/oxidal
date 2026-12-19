@@ -85,6 +85,8 @@ const name = `oxidal-${target}${appliance ? '-appliance' : ''}`;
 const staging = join(output, name);
 rmSync(staging, { recursive: true, force: true });
 mkdirSync(staging, { recursive: true });
+for (const file of ['LICENSE', 'NOTICE', 'THIRD_PARTY.md'])
+  copyFileSync(join(root, file), join(staging, file));
 const binaries = appliance
   ? [
       'oxidald',

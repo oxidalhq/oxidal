@@ -1,2 +1,10 @@
 Oxidal
 Copyright 2026 Richard Sentino
+
+Oxidal Splitter (ARM64 application bundle)
+ONNX Runtime 1.23.2 — Copyright (c) Microsoft Corporation. MIT License.
+demucs-onnx — Copyright (c) 2026 Hamidreza Sadeghi. MIT License.
+
+The ARM64 bundle includes the licence texts and ONNX Runtime third-party
+notices in splitter/current/notices/. See THIRD_PARTY.md for source paths.
+Model weights are distributed separately by their respective providers.
