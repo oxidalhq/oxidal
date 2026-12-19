@@ -539,7 +539,7 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
     // Apply keeps the immutable tone identity and unsaved controls. Invalid
     // candidates are rejected before releasing the currently running stream.
     let before_apply = state.clone();
-    let mut stream = settings["stream"].clone();
+    let mut stream = before_apply["configured"]["stream"].clone();
     stream["input"]["sample_rate"] = json!(44100);
     assert_eq!(
         send(
@@ -670,7 +670,9 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
     // One command reuses the interface, retains per-rig edits and restores failed loads.
     let original_configuration = state["configured"].clone();
     let original_controls = state["controls"].clone();
-    for (id, owned) in [(&saved_id, true), (&preset.sha256, false)] {
+    assert_eq!(original_configuration["preset_id"], saved_id);
+    assert_eq!(original_configuration["owned"], true);
+    for (id, owned) in [(&preset.sha256, false), (&saved_id, true)] {
         let response = send(
             &client,
             &url,
@@ -681,6 +683,9 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
         assert_eq!(response.status(), 200);
         state = response.json().await.unwrap();
         assert_eq!(state["phase"], "running");
+        if !owned {
+            assert_ne!(state["controls"], original_controls);
+        }
         assert_eq!(
             state["configured"]["stream"],
             original_configuration["stream"]
@@ -699,30 +704,41 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
     assert_eq!(get(&client, &url, "audio").await, state);
     let recovery = root
         .join("presets/rig-sessions")
-        .join(format!("true-false-{saved_id}.json"));
+        .join(format!("false-false-{}.json", preset.sha256));
     let original_recovery = std::fs::read(&recovery).unwrap();
     let mut broken: Value = serde_json::from_slice(&original_recovery).unwrap();
     broken["settings"]["working"] = json!("0".repeat(64));
     std::fs::write(&recovery, serde_json::to_vec(&broken).unwrap()).unwrap();
-    let failed = send(
+    let fallback = send(
+        &client,
+        &url,
+        &state,
+        json!({"kind":"load_preset","preset_id":preset.sha256,"owned":false}),
+    )
+    .await;
+    assert_eq!(fallback.status(), 200);
+    state = get(&client, &url, "audio").await;
+    assert_eq!(state["phase"], "running");
+    assert_eq!(state["configured"]["preset_id"], preset.sha256);
+    assert!(state["configured"]["working"].is_null());
+    assert!(
+        state["error"]
+            .as_str()
+            .unwrap()
+            .contains("saved preset is playing")
+    );
+    std::fs::write(&recovery, original_recovery).unwrap();
+    let recall = send(
         &client,
         &url,
         &state,
         json!({"kind":"load_preset","preset_id":saved_id,"owned":true}),
     )
     .await;
-    assert_eq!(failed.status(), 409);
-    state = get(&client, &url, "audio").await;
-    assert_eq!(state["phase"], "running");
+    assert_eq!(recall.status(), 200);
+    state = recall.json().await.unwrap();
     assert_eq!(state["configured"], original_configuration);
     assert_eq!(state["controls"], original_controls);
-    assert!(
-        state["error"]
-            .as_str()
-            .unwrap()
-            .contains("Previous rig restored")
-    );
-    std::fs::write(&recovery, original_recovery).unwrap();
     let saved_info = oxidal_presets::OwnedStore::new(root.join("presets/owned"))
         .read(&saved_id)
         .unwrap()
@@ -946,6 +962,7 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
     .await;
     assert_eq!(edited.status(), 200);
     state = edited.json().await.unwrap();
+    let boot_settings = state["configured"].clone();
     let boot_eq = state["eq"].clone();
     let boot_controls = state["controls"].clone();
 
@@ -997,7 +1014,7 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
     });
     state = wait_phase(&client, &url, "running").await;
     assert_eq!(state["start_on_boot"], true);
-    assert_eq!(state["configured"], settings);
+    assert_eq!(state["configured"], boot_settings);
     assert_eq!(state["controls"], boot_controls);
     assert_eq!(state["eq"], boot_eq);
     assert!(
@@ -1014,6 +1031,17 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
     assert!(!root.join("presets/boot-audio.json").exists());
     state = get(&client, &url, "audio").await;
     assert_eq!(state["phase"], "running"); // Preference changes do not interrupt the live worker.
+    // Only owned presets and drafts retain edits for independent recall.
+    let copy = send(
+        &client,
+        &url,
+        &state,
+        json!({"kind":"save_copy","name":"Recovery fixture"}),
+    )
+    .await;
+    assert_eq!(copy.status(), 200, "{}", copy.text().await.unwrap());
+    state = copy.json().await.unwrap();
+    assert_eq!(state["configured"]["owned"], true);
     let changed = send(
         &client,
         &url,
@@ -2022,7 +2050,7 @@ async fn live_structure_save_reconfigure_recovery_and_rollback() {
     assert_eq!(response.status(), 200);
     state = response.json().await.unwrap();
     let response=send(&client,&url,&state,json!({"kind":"authoring","action":{"kind":"gesture","edit":{"phase":"commit","owner":"api-eq","token":"gain","sequence":1,"value":3.0}}})).await;
-    assert_eq!(response.status(), 200);
+    assert_eq!(response.status(), 200, "{}", response.text().await.unwrap());
     state = response.json().await.unwrap();
     assert_eq!(state["eq"][0]["eq"]["bands"][1]["gainDb"], 3.0);
     let response = send(

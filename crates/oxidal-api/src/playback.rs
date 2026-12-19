@@ -619,6 +619,14 @@ impl Owner {
         Ok(())
     }
     async fn authoring_request(&mut self, action: AuthoringAction, settle_history: bool) -> Reply {
+        self.send_authoring(action, settle_history, None).await
+    }
+    async fn send_authoring(
+        &mut self,
+        action: AuthoringAction,
+        settle_history: bool,
+        saved_copy: Option<(String, Option<String>)>,
+    ) -> Reply {
         if self.state.phase != AudioPhase::Running || self.model_pending() {
             return Err(
                 "Start audio and finish model preparation before authoring the chain".into(),
@@ -636,8 +644,10 @@ impl Owner {
             .revision
             .checked_add(1)
             .ok_or("Audio revision exhausted")?;
+        let adopting = saved_copy.is_some();
         let mut bytes = serde_json::to_vec(&AuthoringRequest {
             serial,
+            saved_copy: saved_copy.clone(),
             settle_history,
             authoring: action,
         })
@@ -728,7 +738,7 @@ impl Owner {
                     .as_ref()
                     .and_then(|s| s.working.clone());
         if error.is_none() {
-            if mutating {
+            if mutating || adopting {
                 self.state
                     .configured
                     .as_mut()
@@ -754,6 +764,16 @@ impl Owner {
         if let Some(error) = error {
             self.updates.send_replace(self.state.clone());
             return Err(error);
+        }
+        if let Some((id, _)) = saved_copy {
+            let configured = self
+                .state
+                .configured
+                .as_mut()
+                .ok_or("No sounding configuration")?;
+            configured.preset_id = id;
+            configured.owned = true;
+            return Ok(self.state.clone());
         }
         if utility_poll && !mutating {
             self.updates.send_replace(self.state.clone());
@@ -1494,11 +1514,11 @@ impl Owner {
                 .stdout
                 .take()
                 .ok_or("Save output unavailable")?
-                .take(if snapshot { 131 } else { 66 })
+                .take(131)
                 .read_to_end(&mut output)
                 .await
                 .map_err(|e| e.to_string())?;
-            if output.len() != 65 && !(snapshot && output.len() == 130) {
+            if !matches!(output.len(), 65 | 130) {
                 return Err(
                     "Could not save a verified native copy; sounding audio was not changed"
                         .to_owned(),
@@ -1584,7 +1604,8 @@ impl Owner {
         target: Option<oxidal_audio::lifecycle::VersionTarget>,
     ) -> Reply {
         let target_was_copy = target.is_none();
-        let id = self.export_native(name.clone(), target, false).await?.0.id;
+        let (saved, history) = self.export_native(name.clone(), target, false).await?;
+        let id = saved.id;
         self.check_exit();
         // Saving an edited original keeps the copy playing: the chain already
         // sounds as the copy, so it becomes the playing preset without a
@@ -1596,12 +1617,13 @@ impl Owner {
                 .as_ref()
                 .is_some_and(|c| !c.owned && !c.draft);
         if adopt {
-            if let Some(configured) = self.state.configured.as_mut() {
-                configured.preset_id = id.clone();
-                configured.owned = true;
-            }
+            self.send_authoring(AuthoringAction::Inspect, true, Some((id.clone(), history)))
+                .await?;
             self.state.preset_name = Some(name.trim().to_owned());
             self.state.modified = false;
+            // The exported preset already contains these verified values. A
+            // redundant control override would mark a clean recall as edited.
+            self.resume_controls = None;
             self.recovery_due = Some(std::time::Instant::now());
             self.checkpoint();
         }
@@ -1708,7 +1730,7 @@ impl Owner {
             Ok(()) => {
                 if retain_previous {
                     self.state.copy_on_edit = None;
-                    self.publish(AudioPhase::Running, None);
+                    self.publish(AudioPhase::Running, self.state.error.clone());
                 }
                 Ok(self.state.clone())
             }
