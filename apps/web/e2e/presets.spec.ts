@@ -1009,10 +1009,12 @@ test('native editor loads real A2, previews, commits and reopens the saved Oxida
         .getByRole('searchbox', { name: 'Search presets' })
         .fill(saved.manifest.name);
       await mine
-        .getByText(saved.manifest.name, { exact: true })
-        .first()
+        .getByRole('button', {
+          name: `More for ${saved.manifest.name}`,
+          exact: true,
+        })
         .click();
-      await page.getByRole('button', { name: 'Edit', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
     }
     await tune.click();
     await expect(editor.getByRole('status')).toHaveText('Native preset ready');
@@ -1331,6 +1333,20 @@ test('playback lifecycle clears a corrupt boot preference without a worker', asy
   expect(audio.device_owned).toBe(false);
 });
 
+function blockSheet(page: Page) {
+  return page
+    .getByRole('dialog')
+    .filter({ has: page.getByRole('region', { name: 'Block EQ' }) });
+}
+
+async function dismissBlockSheet(page: Page) {
+  const sheet = blockSheet(page);
+  if (await sheet.isVisible()) {
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+  }
+}
+
 test('playback lifecycle keeps native authoring available after stop and restart', async ({
   page,
   request,
@@ -1382,11 +1398,13 @@ test('playback lifecycle keeps native authoring available after stop and restart
   try {
     // One tap in Library replaces the sounding preset without audio setup.
     let running = await (await request.get('/api/v1/audio')).json();
+    // All browser projects and retries share one device catalog.
+    const recallName = `Live recall ${test.info().project.name} ${test.info().retry}`;
     const recallCopy = await request.post('/api/v1/audio', {
       data: {
         session: running.session,
         expected_revision: running.revision,
-        action: { kind: 'save_copy', name: 'Live recall test' },
+        action: { kind: 'save_copy', name: recallName },
       },
     });
     expect(recallCopy.ok()).toBe(true);
@@ -1404,7 +1422,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
     await page.goto('/#rig');
     await goTo(page, 'Library');
     await page
-      .getByRole('button', { name: 'Play Live recall test', exact: true })
+      .getByRole('button', { name: `Play ${recallName}`, exact: true })
       .click();
     await expect(
       page.getByRole('region', { name: 'Sounding rig' }),
@@ -1614,7 +1632,14 @@ test('playback lifecycle keeps native authoring available after stop and restart
         c.target.startsWith('block:') && c.target.endsWith(':enabled'),
     );
     await sounding.locator('[data-slot="chain-block"]').first().click();
-    const power = page.getByRole('switch', { name: /^(Block on|Bypassed)$/ });
+    const panelPower = page.getByRole('switch', {
+      name: /^(Block on|Bypassed)$/,
+    });
+    const sheetPower = blockSheet(page).locator('[data-slot="toggle"]');
+    await expect(panelPower.or(sheetPower)).toBeVisible();
+    const compact = await sheetPower.isVisible();
+    const power = compact ? sheetPower : panelPower;
+    const checked = compact ? 'aria-pressed' : 'aria-checked';
     await power.click();
     await expect
       .poll(async () => {
@@ -1625,14 +1650,15 @@ test('playback lifecycle keeps native authoring available after stop and restart
       })
       .toBe(firstBlock.value === 1 ? 0 : 1);
     await expect(power).toHaveAttribute(
-      'aria-checked',
+      checked,
       firstBlock.value === 1 ? 'false' : 'true',
     );
     await power.click();
     await expect(power).toHaveAttribute(
-      'aria-checked',
+      checked,
       String(firstBlock.value === 1),
     );
+    await dismissBlockSheet(page);
     const portrait = page.viewportSize()!;
     for (const viewport of [
       portrait,
@@ -4429,6 +4455,7 @@ test('playback lifecycle applies live chain edits and prepared DSP settings befo
       .toBeUndefined();
     await expect(midi).toBeHidden();
     await sounding.locator('[data-slot="chain-block"]').first().click();
+    await dismissBlockSheet(page);
     const actions = sounding.getByRole('group', { name: 'Live chain actions' });
     await actions
       .getByRole('button', { name: 'Duplicate block', exact: true })
