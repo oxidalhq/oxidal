@@ -1,4 +1,5 @@
 mod appliance;
+mod archives;
 mod versions;
 use sha2::{Digest, Sha256};
 use std::{
@@ -308,6 +309,9 @@ fn main() {
     let args: Vec<_> = env::args().skip(1).collect();
     if let Some((command, rest)) = args.split_first() {
         let result = match command.as_str() {
+            "assemble" if rest.len() == 2 => {
+                Some(archives::assemble(Path::new(&rest[0]), Path::new(&rest[1])))
+            }
             "prepare" => Some(versions::prepare(rest)),
             "check-versions" if rest.is_empty() => Some(versions::check()),
             "entry" if rest.is_empty() => Some((|| {
@@ -418,7 +422,7 @@ fn main() {
     }
     if args.first().map(String::as_str) != Some("verify") || !(2..=3).contains(&args.len()) {
         eprintln!(
-            "Usage: rust-script scripts/release.rs verify <bundle-directory> [expected-commit] | candidate | plan <version> [commit-title...] | plan --since <release-tag> | plan --latest | notes [commit-title...] | notes --since <release-ref> | notes --latest"
+            "Usage: rust-script scripts/release.rs prepare [--first 1.0.0 <file>] [--apply] | check-versions | entry | assemble <downloads> <output> | verify <bundle-directory> [expected-commit] | candidate | plan <version> [commit-title...] | plan --since <release-tag> | plan --latest | notes [commit-title...] | notes --since <release-ref> | notes --latest"
         );
         process::exit(2);
     }

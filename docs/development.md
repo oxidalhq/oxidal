@@ -10,7 +10,15 @@ Use the pinned Node 22.21.0, pnpm 10.32.1 and Rust 1.95.0 toolchains. `pnpm boot
 
 Commits use a single Conventional Commit title, at most 100 characters, with no body. Use a GitHub noreply identity when personal email privacy is required. Stage and review only product files. Repository boundary checks reject private workspace paths and obvious credentials/local paths; they supplement review and are not a comprehensive secret detector.
 
-Automatic releases are disabled while CI is being stabilized. The existing release-please workflow is available only by manual dispatch and still uses separate core, UI and OS version files. The first 1.0.0 release needs an agreed changelog and release notes; do not publish it until the release process is ready. The root Node package version is tooling metadata, not an independent release unit.
+## Releases
+
+Automatic publication is disabled during CI stabilization. Use one product version for the Rust workspace, web packages, native effects and OS. Run the following commands at the repository root with rust-script 0.36.0. The older version-PR workflow uses separate component versions and is for diagnosis only.
+
+1. Preview the first release with `rust-script scripts/release.rs prepare --first 1.0.0 <reviewed-file>`. Keep the file outside the repository. Its first line must be `# Oxidal 1.0.0`. For later releases use `rust-script scripts/release.rs prepare` on a clean main branch with the full tag history.
+2. Append `--apply` to update package versions and CHANGELOG.md together. Review the change, run `rust-script scripts/release.rs check-versions`, commit and push. Wait for every main workflow to pass at that commit.
+3. Download both artifacts from the successful Platform builds run with `gh run download <run-id> --dir .local/downloads/<run-id>`. Use only the trusted main-branch run for the current commit.
+4. Run `rust-script scripts/release.rs assemble .local/downloads/<run-id> .local/release-<run-id>`. It checks both archives against the commit and package versions, verifies notices and writes a combined SHA256SUMS. Use a fresh output directory. If the command fails, discard the incomplete output.
+5. Use `rust-script scripts/release.rs entry` for the exact Markdown body. Only tag the approved commit after the release files and hardware checks pass. Upload the two archives and SHA256SUMS to a draft, download and verify the files and compare the draft body before publishing.
 
 `pnpm release:dry-run` checks version consistency locally. `pnpm release:artifacts` packages a native-host preview, web assets and OS recipe with checksums and source revision. Run `rustup run 1.95.0 rust-script scripts/release.rs verify <unpacked-bundle-directory>` to verify its manifest, required files and checksums, using the same command as CI. This is not a flashable Pi image. Remote workflows, branch protection and bot activation require remote configuration; local checks do not establish them.
 
