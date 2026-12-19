@@ -1,6 +1,11 @@
 import { createElement } from 'react';
 
-import type { RigAudioState, RigControl, RigDocument } from '../../api';
+import type {
+  PresetBlock,
+  RigAudioState,
+  RigControl,
+  RigDocument,
+} from '../../api';
 import type { SceneLanes } from '../../components/RouteTree';
 import { GearIcon } from '../../GearIcon';
 import type {
@@ -151,6 +156,9 @@ export type MixedRigViewInput = {
   applying?: boolean;
   /** Protect is on: the rig plays and scenes switch, but nothing is edited. */
   protect?: boolean;
+  /** The model blocks of each saved preset in the rig, by SHA-256, read from
+   * the files: they draw a chain the engine has not reported yet. */
+  fileBlocks?: ReadonlyMap<string, PresetBlock[]>;
 };
 
 export function mixedRigViewModel({
@@ -171,6 +179,7 @@ export function mixedRigViewModel({
   switching,
   applying = false,
   protect = false,
+  fileBlocks,
 }: MixedRigViewInput) {
   const running = state.phase === 'running';
   const nodes =
@@ -562,6 +571,34 @@ export function mixedRigViewModel({
       for (const b of tail) laneOf.set(b, 'tail');
     }
     const instance = n.instance ?? '';
+    // Until the engine reports this node, draw its blocks from the saved file,
+    // under the ids the engine will use, so the live state replaces them in
+    // place. They are tagged Loading while audio is coming up.
+    if (!layout && fileBlocks?.size) {
+      const resource = matching?.manifest.resources.find(
+        (r) =>
+          r.id ===
+          matching.manifest.tone3000.instances.find((i) => i.id === n.instance)
+            ?.preset,
+      );
+      const saved = resource && fileBlocks?.get(resource.sha256);
+      if (saved?.length) {
+        const routed = saved.some((b) => b.lane !== 'left');
+        const coming = state.phase === 'starting' || state.phase === 'running';
+        return saved.map((b) => ({
+          stereoLane: routed
+            ? (b.lane as NonNullable<RigBlockVM['stereoLane']>)
+            : undefined,
+          id: laneBlockId(n.id, b.id),
+          label: b.title || 'Block',
+          kind: blockKind(b.gear, b.title),
+          caption: `TONE3000 · ${b.gear ? gearLabel(b.gear) : 'Model'}`,
+          on: true,
+          face: createElement(GearIcon, { gear: b.gear, name: b.title }),
+          load: coming ? ('loading' as const) : undefined,
+        }));
+      }
+    }
     return blocks
       .filter(
         (block) =>

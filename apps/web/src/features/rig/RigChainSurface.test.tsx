@@ -5,9 +5,15 @@ import {
   screen,
   within,
 } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { Lv2Plugin, Preset, RigAudioState, RigDocument } from '../../api';
+import type {
+  Lv2Plugin,
+  Preset,
+  PresetBlock,
+  RigAudioState,
+  RigDocument,
+} from '../../api';
 import { buildFactoryRecipe } from '../../factoryRecipes';
 import factoryPlugins from '../../fixtures/factory-lv2.json';
 import { routeSpot } from '../../rigChain';
@@ -131,6 +137,7 @@ function show(
   phase: RigAudioState['phase'] = 'running',
   protect = false,
   control: Record<string, unknown> = {},
+  fileBlocks?: ReadonlyMap<string, PresetBlock[]>,
 ) {
   const state = {
     phase,
@@ -155,6 +162,7 @@ function show(
     narrow: false,
     switching: false,
     protect,
+    fileBlocks,
   });
   const rig = {
     canvasChoice: null,
@@ -420,4 +428,59 @@ it('carries the engine load state of each native block onto its tile', () => {
   ]);
   expect(tiles[1]!.loadReason).toMatch(/could not load its model/);
   expect(tiles[0]!.loadReason).toBeUndefined();
+});
+
+describe('a chain drawn from the saved file', () => {
+  const sha = 'a'.repeat(64);
+  const saved = new Map<string, PresetBlock[]>([
+    [
+      sha,
+      [
+        { id: 'one', lane: 'left', kind: 'nam', title: 'Plexi', gear: 'amp' },
+        { id: 'two', lane: 'left', kind: 'ir', title: 'Cab 4x12', gear: 'cab' },
+      ],
+    ],
+  ]);
+  const tiles = (vm: ReturnType<typeof show>['vm']) =>
+    vm.sceneLanes[0]!.blocks.slice(0, 2);
+
+  it('draws the saved blocks under the ids the engine will use, tagged Loading while audio starts', () => {
+    const { vm } = show(scenes(), 'starting', false, {}, saved);
+    expect(tiles(vm).map((b) => b.id)).toEqual(['clean::one', 'clean::two']);
+    expect(tiles(vm).map((b) => b.label)).toEqual(['Plexi', 'Cab 4x12']);
+    expect(tiles(vm).map((b) => b.load)).toEqual(['loading', 'loading']);
+  });
+
+  it('draws them plain while audio is stopped, so the chain never waits for the engine', () => {
+    const { vm } = show(scenes(), 'stopped', false, {}, saved);
+    expect(tiles(vm).map((b) => b.id)).toEqual(['clean::one', 'clean::two']);
+    expect(tiles(vm).map((b) => b.load)).toEqual([undefined, undefined]);
+  });
+
+  it('gives way to the engine layout as soon as it reports', () => {
+    const { vm } = show(
+      scenes(),
+      'running',
+      false,
+      {
+        authoring: [
+          {
+            node: 'clean',
+            status: {
+              layout: {
+                stereo: false,
+                left: [{ id: 'one', insert: false, load: 'ready' }],
+                right: [],
+              },
+            },
+          },
+        ],
+      },
+      saved,
+    );
+    expect(vm.sceneLanes[0]!.blocks[0]!.id).toBe('clean::one');
+    expect(vm.sceneLanes[0]!.blocks[0]!.load).toBeUndefined();
+    // The file's second block is gone: the engine's list is the one drawn.
+    expect(vm.sceneLanes[0]!.blocks[1]!.id).not.toBe('clean::two');
+  });
 });

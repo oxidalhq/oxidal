@@ -142,6 +142,13 @@ progress pointer while a change is applied or a preset is starting. Clicks
 still work. Touch screens and e-paper have no pointer: the bar says "Applying
 the change…", and screen readers hear that the Rig is busy.
 
+### The chain before the engine reports it
+
+A TONE3000 preset's blocks are drawn from its saved file, so the chain is there
+while audio is stopped, failed or still starting. While audio starts, those
+blocks carry the **Loading** tag. When the engine reports the chain, its blocks
+take the same places without the chain moving.
+
 ### Tags on a block
 
 A block of a TONE3000 preset shows a small tag on its top edge while its model

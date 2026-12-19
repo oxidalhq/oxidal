@@ -17,7 +17,7 @@ import {
   routeDuplicate,
   routeRemoveBranch,
 } from '../../rigRoute';
-import { rigBusy, rigEditBusy } from './mixedRigViewModel';
+import { laneBlockId, rigBusy, rigEditBusy } from './mixedRigViewModel';
 import { PathLevel } from './PathLevel';
 import {
   pathBlocks as tone3000PathBlocks,
@@ -190,6 +190,12 @@ export function SelectedBlockPanel({
           ),
         )
       : [];
+  // Delete removes a whole block; with one of a preset's inner blocks selected
+  // it leaves the key alone rather than removing the whole preset.
+  const innerBlock =
+    selected!.kind === 'tone3000' &&
+    !!vm.selectedLaneTile &&
+    vm.selectedLaneTile !== laneBlockId(id, 'global');
   const effects = pathBlocks(fullRoute, id) ?? 1;
   const heavy = rigLoadFor(
     [...nodeBlocks.values()].reduce((sum, blocks) => sum + blocks, 0),
@@ -315,14 +321,18 @@ export function SelectedBlockPanel({
           </Button>
         </ActionRow>
       )}
-      {removable && !editBusy && !vm.protected && !removingBlock && (
-        <DeleteKey
-          onDelete={() => {
-            onRemoved();
-            void rig.deleteBlock(id, label);
-          }}
-        />
-      )}
+      {removable &&
+        !editBusy &&
+        !vm.protected &&
+        !removingBlock &&
+        !innerBlock && (
+          <DeleteKey
+            onDelete={() => {
+              onRemoved();
+              void rig.deleteBlock(id, label);
+            }}
+          />
+        )}
       {removable && (
         <ActionRow>
           <Button

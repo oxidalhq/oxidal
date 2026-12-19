@@ -77,6 +77,7 @@ import {
   recordEdit,
   type RigHistory,
 } from './rigHistory';
+import { usePresetBlocks } from './rigLoad';
 import { RigSwitchTiming } from './rigSwitchTiming';
 
 /**
@@ -1849,6 +1850,9 @@ export function useMixedRigSession({
       }
     }
   }
+  // The chain's blocks read from the saved files, so it can be drawn before
+  // the engine reports it and while audio is stopped.
+  const fileBlocks = usePresetBlocks(matching);
   const modelInput =
     !state ||
     state.phase === 'unavailable' ||
@@ -1874,6 +1878,7 @@ export function useMixedRigSession({
           switching,
           applying: editing || applying,
           protect: protectedMode,
+          fileBlocks,
         };
   function withSelection(model: ReturnType<typeof mixedRigViewModel>) {
     return {
