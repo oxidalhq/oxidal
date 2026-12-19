@@ -270,6 +270,7 @@ export function RouteMap(
               preview: t.preview,
               kind: t.kind,
               on: t.on,
+              load: t.load,
             };
           }}
           plusAlways={(edge) => !!f || emptyPaths.has(edgeKey(edge))}

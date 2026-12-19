@@ -16,6 +16,8 @@ export type ChainBlockModel = {
   caption?: string;
   on: boolean;
   unsaved?: boolean;
+  /** Its model is still loading, or could not be loaded. */
+  load?: 'loading' | 'failed';
   icon?: React.ReactNode;
   cover?: React.ReactNode;
   /** One line of the main values, as in "380 ms · 35%". */
@@ -116,6 +118,8 @@ export function ChainBlock({
         block.preview,
         !block.on && 'Off',
         block.unsaved && 'Unsaved',
+        block.load === 'loading' && 'Loading',
+        block.load === 'failed' && 'Could not load',
         sceneMark && 'changed by this scene',
       ]
         .filter(Boolean)
@@ -123,6 +127,7 @@ export function ChainBlock({
       data-block={block.id}
       data-kind={block.kind}
       data-on={block.on}
+      data-load={block.load}
       data-selected={selected || undefined}
       data-lifted={lifted || undefined}
       aria-pressed={selected}
@@ -221,8 +226,8 @@ export function ChainBlock({
           </span>
         </>
       )}
-      {(!block.on || block.unsaved) && ' '}
-      {(!block.on || block.unsaved) && (
+      {(!block.on || block.unsaved || block.load) && ' '}
+      {(!block.on || block.unsaved || block.load) && (
         // On the top edge, over the border: a state tag never changes the
         // block's size, so switching a block never moves the route.
         <span
@@ -230,14 +235,25 @@ export function ChainBlock({
           data-slot="block-state"
           className={cn(
             'absolute -top-2 right-2 rounded-full border px-1.5 small-caps text-2xs leading-4 font-medium',
-            selected
-              ? 'border-background/60 bg-foreground text-background'
-              : !block.on
-                ? 'border-border bg-background text-muted-foreground'
-                : 'border-brand bg-background text-foreground',
+            block.load === 'failed'
+              ? 'border-destructive bg-background text-destructive'
+              : selected
+                ? 'border-background/60 bg-foreground text-background'
+                : !block.on || block.load
+                  ? 'border-border bg-background text-muted-foreground'
+                  : 'border-brand bg-background text-foreground',
+            block.load === 'loading' && 'motion-safe:animate-pulse',
           )}
         >
-          {!block.on ? (block.unsaved ? 'Off · Unsaved' : 'Off') : 'Unsaved'}
+          {block.load === 'failed'
+            ? 'Failed'
+            : block.load === 'loading'
+              ? 'Loading'
+              : !block.on
+                ? block.unsaved
+                  ? 'Off · Unsaved'
+                  : 'Off'
+                : 'Unsaved'}
         </span>
       )}
       {sceneMark && (

@@ -264,6 +264,7 @@ export function RigTile({
         icon: block.face,
         cover: block.cover,
         unsaved: block.unsaved,
+        load: block.load,
       }}
       selected={selected}
       tint={block.tint}
@@ -279,7 +280,7 @@ export function RigTile({
       onPointerDown={drag?.onPointerDown}
       data-kind={block.kind}
       data-on={block.on}
-      title={block.label}
+      title={block.loadReason ?? block.label}
       disabled={disabled}
       onSelect={onSelect}
     />

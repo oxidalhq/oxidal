@@ -190,6 +190,8 @@ export type CanvasCard = {
   on?: boolean;
   /** Edited and not saved yet. */
   unsaved?: boolean;
+  /** Its model is still loading, or could not be loaded. */
+  load?: 'loading' | 'failed';
   /** The playing scene changes this block. */
   sceneMark?: boolean;
 };
@@ -1688,6 +1690,8 @@ export function ChainCanvas({
                               info?.preview,
                               !on && 'Off',
                               on && info?.unsaved && 'Unsaved',
+                              info?.load === 'loading' && 'Loading',
+                              info?.load === 'failed' && 'Could not load',
                               info?.sceneMark && 'changed by this scene',
                             ]
                               .filter(Boolean)
@@ -1812,20 +1816,30 @@ export function ChainCanvas({
                           </span>
                         )}
                       </span>
-                      {(!on || info?.unsaved) && ' '}
-                      {(!on || info?.unsaved) && (
+                      {(!on || info?.unsaved || info?.load) && ' '}
+                      {(!on || info?.unsaved || info?.load) && (
                         <span
                           aria-hidden="true"
                           className={cn(
                             'absolute -top-2 right-2 rounded-full border px-1.5 small-caps text-2xs leading-4 font-medium',
-                            sel
-                              ? 'border-background/60 bg-foreground text-background'
-                              : !on
-                                ? 'border-border bg-background text-muted-foreground'
-                                : 'border-brand bg-background text-foreground',
+                            info?.load === 'failed'
+                              ? 'border-destructive bg-background text-destructive'
+                              : sel
+                                ? 'border-background/60 bg-foreground text-background'
+                                : !on || info?.load
+                                  ? 'border-border bg-background text-muted-foreground'
+                                  : 'border-brand bg-background text-foreground',
+                            info?.load === 'loading' &&
+                              'motion-safe:animate-pulse',
                           )}
                         >
-                          {!on ? 'Off' : 'Unsaved'}
+                          {info?.load === 'failed'
+                            ? 'Failed'
+                            : info?.load === 'loading'
+                              ? 'Loading'
+                              : !on
+                                ? 'Off'
+                                : 'Unsaved'}
                         </span>
                       )}
                       {info?.sceneMark && (

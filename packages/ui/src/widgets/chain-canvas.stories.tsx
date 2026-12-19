@@ -70,6 +70,30 @@ function Editable({ start }: { start: ChainGraph }) {
 /** A plain chain. It fits and stays still; edit it with the + and by dragging. */
 export const Serial: Story = { render: () => <Editable start={SERIAL} /> };
 
+/**
+ * A block whose model is still loading is tagged Loading and pulses gently (it
+ * holds still with reduced motion); one that could not load is tagged Failed.
+ * The tag sits on the top edge, so the chain never moves when it appears.
+ */
+export const LoadingAndFailed: Story = {
+  render: () => (
+    <div className="h-screen bg-background">
+      <ChainCanvas
+        graph={SERIAL}
+        selected="delay"
+        onSelect={() => undefined}
+        card={(id) =>
+          id === 'gate'
+            ? { caption: 'TONE3000 · Model', load: 'loading' }
+            : id === 'amp'
+              ? { caption: 'TONE3000 · Amp', load: 'failed' }
+              : undefined
+        }
+      />
+    </div>
+  ),
+};
+
 /** A preset whose routing cannot be edited: drawn, selectable, no + and no drag. */
 export const ViewOnly: Story = {
   render: () => (

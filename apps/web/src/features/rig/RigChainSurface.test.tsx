@@ -130,11 +130,12 @@ function show(
   matching: RigDocument,
   phase: RigAudioState['phase'] = 'running',
   protect = false,
+  control: Record<string, unknown> = {},
 ) {
   const state = {
     phase,
     configured: { revision, stream: { input: { sample_rate: 48000 } } },
-    control: { controls: [], eq: [], slots: [] },
+    control: { controls: [], eq: [], slots: [], ...control },
   } as unknown as RigAudioState;
   const vm = mixedRigViewModel({
     state,
@@ -392,4 +393,31 @@ it('lists an editable chain on E-paper and keeps buttons for every step', () => 
   expect(
     within(list).getByRole('button', { name: /Add effect at the end/ }),
   ).toBeEnabled();
+});
+
+it('carries the engine load state of each native block onto its tile', () => {
+  const layout = (blocks: object[]) => ({
+    node: 'clean',
+    status: { layout: { stereo: false, left: blocks, right: [] } },
+  });
+  const { vm } = show(scenes(), 'running', false, {
+    authoring: [
+      layout([
+        { id: 'one', insert: false, load: 'loading' },
+        { id: 'two', insert: false, load: 'failed' },
+        { id: 'three', insert: false, load: 'ready' },
+        { id: 'four', insert: false },
+      ]),
+    ],
+  });
+  // The lane ends with the + tile for adding a block.
+  const tiles = vm.sceneLanes[0]!.blocks.slice(0, 4);
+  expect(tiles.map((b) => b.load)).toEqual([
+    'loading',
+    'failed',
+    undefined,
+    undefined,
+  ]);
+  expect(tiles[1]!.loadReason).toMatch(/could not load its model/);
+  expect(tiles[0]!.loadReason).toBeUndefined();
 });

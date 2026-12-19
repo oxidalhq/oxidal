@@ -581,6 +581,8 @@ export function mixedRigViewModel({
             face: null,
             empty: true,
           };
+        const load =
+          !block.load || block.load === 'ready' ? undefined : block.load;
         const enabled = state.control?.controls.find(
           (c) =>
             c.target.kind === 'native' &&
@@ -603,6 +605,11 @@ export function mixedRigViewModel({
           caption: `${assigned ? 'NAM / IR' : 'TONE3000'} · ${gear ? gearLabel(gear) : 'Model'}`,
           on: enabled?.value !== 0,
           face: createElement(GearIcon, { gear, name }),
+          load,
+          loadReason:
+            load === 'failed'
+              ? `${name} could not load its model. Open the preset in Library to get its captures from TONE3000, then play it again.`
+              : undefined,
         };
       });
   };

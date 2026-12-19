@@ -202,3 +202,39 @@ it('uses the vertical drop position on a phone regardless of finger position acr
     vi.unstubAllGlobals();
   }
 });
+
+it('tags a block whose model is loading or failed, and says why', () => {
+  render(
+    <ChainView
+      label="Chain"
+      lanes={[
+        {
+          id: 'Chain',
+          input: 'IN',
+          blocks: [
+            { ...tile('amp'), load: 'loading' },
+            {
+              ...tile('cab'),
+              load: 'failed',
+              loadReason: 'Cab could not load its model.',
+            },
+            tile('pedal'),
+          ],
+        },
+      ]}
+      onSelect={() => {}}
+    />,
+  );
+  const amp = document.querySelector<HTMLElement>('[data-tile="amp"]')!;
+  const cab = document.querySelector<HTMLElement>('[data-tile="cab"]')!;
+  const pedal = document.querySelector<HTMLElement>('[data-tile="pedal"]')!;
+  expect(amp).toHaveAttribute('data-load', 'loading');
+  expect(amp).toHaveTextContent('Loading');
+  expect(amp).toHaveAccessibleName(/Loading/);
+  expect(cab).toHaveAttribute('data-load', 'failed');
+  expect(cab).toHaveTextContent('Failed');
+  expect(cab).toHaveAccessibleName(/Could not load/);
+  expect(cab).toHaveAttribute('title', 'Cab could not load its model.');
+  expect(pedal).not.toHaveAttribute('data-load');
+  expect(pedal).not.toHaveTextContent(/Loading|Failed/);
+});

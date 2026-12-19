@@ -142,6 +142,13 @@ progress pointer while a change is applied or a preset is starting. Clicks
 still work. Touch screens and e-paper have no pointer: the bar says "Applying
 the change…", and screen readers hear that the Rig is busy.
 
+### Tags on a block
+
+A block of a TONE3000 preset shows a small tag on its top edge while its model
+loads (**Loading**) or when the model could not be loaded (**Failed**). Hover a
+failed block for the reason. The usual fix is to open the preset in Library and
+get its captures from TONE3000, then play it again.
+
 ### While audio is stopped
 
 A stopped rig, or one that stopped after a fault, keeps its preset open. The

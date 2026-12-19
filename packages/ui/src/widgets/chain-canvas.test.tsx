@@ -364,3 +364,26 @@ it('types every key into a note, even the canvas shortcuts', async () => {
   await userEvent.type(field, 'Bar 0-4 +2');
   expect(field).toHaveValue('Bar 0-4 +2');
 });
+
+it('tags a card whose model is loading or failed, and leaves a ready one alone', () => {
+  render(
+    <ChainCanvas
+      graph={graph}
+      selected=""
+      onSelect={() => undefined}
+      card={(id) =>
+        id === 'gate'
+          ? { load: 'loading' }
+          : id === 'amp'
+            ? { load: 'failed' }
+            : undefined
+      }
+    />,
+  );
+  const gate = screen.getByRole('button', { name: /^Gate/ });
+  const amp = screen.getByRole('button', { name: /^Plexi 50/ });
+  expect(gate).toHaveAccessibleName(/Loading/);
+  expect(gate).toHaveTextContent('Loading');
+  expect(amp).toHaveAccessibleName(/Could not load/);
+  expect(amp).toHaveTextContent('Failed');
+});

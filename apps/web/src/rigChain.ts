@@ -21,6 +21,10 @@ export interface RigBlockVM {
   face: ReactNode;
   cover?: ReactNode;
   unsaved?: boolean;
+  /** Its model is still loading, or could not be loaded (the engine's word). */
+  load?: 'loading' | 'failed';
+  /** Why it failed, in plain words, for the tile's tooltip. */
+  loadReason?: string;
   /** Playing-scene colour, supplied only for blocks in the sounding lane. */
   tint?: string;
   /** An empty slot: drawn as a + tile where a block can be added. */
