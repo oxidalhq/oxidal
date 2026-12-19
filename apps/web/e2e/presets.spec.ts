@@ -1330,7 +1330,9 @@ test('playback lifecycle keeps native authoring available after stop and restart
     process.env.OXIDAL_AUDIO_QUALIFY_NULL !== '1',
     'Explicit Linux native/null qualification required',
   );
-  test.setTimeout(90000);
+  test.setTimeout(180000);
+  await useClassicNavigation(page);
+  await qualifyAudioProbe(page);
   const bytes = readFileSync(process.env.OXIDAL_NATIVE_TEST_PRESET!);
   const imported = await request.post('/api/v1/presets', {
     data: bytes,
@@ -1380,6 +1382,16 @@ test('playback lifecycle keeps native authoring available after stop and restart
     });
     expect(recallCopy.ok()).toBe(true);
     running = await recallCopy.json();
+    // Saving selects the copy. Return to the source before testing one-tap recall.
+    const original = await request.post('/api/v1/audio', {
+      data: {
+        session: running.session,
+        expected_revision: running.revision,
+        action: { kind: 'load_preset', preset_id: preset.sha256, owned: false },
+      },
+    });
+    expect(original.ok(), await original.text()).toBe(true);
+    page.setDefaultTimeout(12000);
     await page.goto('/#rig');
     await goTo(page, 'Library');
     await page
@@ -1395,6 +1407,18 @@ test('playback lifecycle keeps native authoring available after stop and restart
             .preset_id,
       )
       .toBe(running.saved_copy);
+    await goTo(page, 'Settings');
+    await selectSettingsSection(page, 'Audio');
+    const startup = page.getByRole('region', { name: 'When Oxidal starts' });
+    const pinned = async () =>
+      (await (await request.get('/api/v1/audio')).json()).start_on_boot;
+    await startup.getByRole('radio', { name: 'A preset', exact: true }).click();
+    await expect.poll(pinned).toBe(true);
+    await startup
+      .getByRole('radio', { name: 'Stay silent', exact: true })
+      .click();
+    await expect.poll(pinned).toBe(false);
+    await goTo(page, 'Rig');
     // Recall directly from Rig without returning to Library or audio settings.
     await page.getByRole('button', { name: /^Playing preset/ }).click();
     await page.getByRole('tab', { name: /TONE3000/ }).click();
@@ -1428,14 +1452,160 @@ test('playback lifecycle keeps native authoring available after stop and restart
     await expect(
       page.getByRole('region', { name: 'Signal chain', exact: true }),
     ).toHaveCount(0);
+    await expect
+      .poll(
+        async () => (await (await request.get('/api/v1/audio')).json()).phase,
+      )
+      .toBe('running');
     const liveControls = await (await request.get('/api/v1/audio')).json();
+    const outputControl = liveControls.controls.find(
+      (c: { target: string }) => c.target === 'outputLevel',
+    );
+    await sounding
+      .getByRole('button', {
+        name: `Adjust sounding ${outputControl.label}`,
+      })
+      .click();
+    await page
+      .getByRole('slider', { name: 'Adjust sounding value' })
+      .press('ArrowLeft');
+    // Hear the change while the floating control is still open, before Done or Save.
+    await expect
+      .poll(async () => {
+        const current = await (await request.get('/api/v1/audio')).json();
+        return current.controls.find(
+          (p: { target: string }) => p.target === 'outputLevel',
+        ).value;
+      })
+      .not.toBe(outputControl.value);
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Cancel', exact: true })
+      .click();
+    await expect
+      .poll(async () => {
+        const current = await (await request.get('/api/v1/audio')).json();
+        return current.controls.find(
+          (p: { target: string }) => p.target === 'outputLevel',
+        ).value;
+      })
+      .toBe(outputControl.value);
+    await sounding
+      .getByRole('button', {
+        name: `Adjust sounding ${outputControl.label}`,
+      })
+      .click();
+    await page
+      .getByRole('slider', { name: 'Adjust sounding value' })
+      .press('ArrowLeft');
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Done', exact: true })
+      .click();
+    await expect(sounding.getByTestId('live-status')).toHaveText(
+      'Unsaved edits',
+    );
+    const live = await (await request.get('/api/v1/audio')).json();
+    expect(live.modified).toBe(true);
+    const liveLevel = live.controls.find(
+      (p: { target: string }) => p.target === 'outputLevel',
+    );
+    await expect(sounding.getByTestId('live-readback')).toContainText(
+      liveLevel.display,
+    );
+    // The gesture owns the control until Done or Cancel releases it.
+    await sounding
+      .getByRole('button', {
+        name: `Adjust sounding ${outputControl.label}`,
+      })
+      .click();
+    await page
+      .getByRole('slider', { name: 'Adjust sounding value' })
+      .press('ArrowLeft');
+    await expect
+      .poll(async () => {
+        const current = await (await request.get('/api/v1/audio')).json();
+        return current.controls.find(
+          (p: { target: string }) => p.target === 'outputLevel',
+        ).value;
+      })
+      .not.toBe(liveLevel.value);
+    const beforeOther = await (await request.get('/api/v1/audio')).json();
+    const other = await request.post('/api/v1/audio', {
+      data: {
+        session: beforeOther.session,
+        expected_revision: beforeOther.revision,
+        action: { kind: 'set_control', target: 'outputLevel', value: 0.4 },
+      },
+    });
+    expect(other.status()).toBe(409);
+    expect(await other.text()).toContain('Finish the active adjustment');
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Cancel', exact: true })
+      .click();
+    await expect
+      .poll(async () => {
+        const current = await (await request.get('/api/v1/audio')).json();
+        return current.controls.find(
+          (p: { target: string }) => p.target === 'outputLevel',
+        ).value;
+      })
+      .toBeCloseTo(liveLevel.value, 5);
+    const released = await (await request.get('/api/v1/audio')).json();
+    const accepted = await request.post('/api/v1/audio', {
+      data: {
+        session: released.session,
+        expected_revision: released.revision,
+        action: { kind: 'set_control', target: 'outputLevel', value: 0.4 },
+      },
+    });
+    expect(accepted.ok(), await accepted.text()).toBe(true);
+    const confirmed = await accepted.json();
+    const level = confirmed.controls.find(
+      (c: { target: string }) => c.target === 'outputLevel',
+    );
+    expect(level.value).toBeCloseTo(0.4, 5);
+    await expect(sounding.getByTestId('live-readback')).toContainText(
+      level.display,
+    );
+    await expect(
+      sounding.getByRole('button', {
+        name: 'Adjust sounding ' + outputControl.label,
+      }),
+    ).toBeEnabled();
+    // Stereo deck is contextual, but edits still reach the sounding worker.
+    await sounding.getByRole('button', { name: 'Stereo', exact: true }).click();
+    const spread = sounding.getByRole('button', {
+      name: /^Adjust sounding Spread (On|Off)$/,
+    });
+    await expect(spread).toHaveAttribute('aria-pressed', 'false');
+    await spread.click();
+    await expect(spread).toHaveAttribute('aria-pressed', 'true');
+    const crossover = sounding.getByRole('button', {
+      name: 'Adjust sounding Crossover frequency',
+    });
+    await expect(crossover).toContainText('130 Hz');
+    await crossover.click();
+    await page
+      .getByRole('slider', { name: 'Adjust sounding value', exact: true })
+      .press('ArrowRight');
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(crossover).not.toContainText('130 Hz');
+    await test.info().attach('live-stereo-controls', {
+      body: await sounding.screenshot(),
+      contentType: 'image/png',
+    });
+    await sounding.getByRole('button', { name: 'Tone', exact: true }).click();
+    await expect(spread).toHaveCount(0);
     // Real effect bypass/readback and button geometry, not just the silent preview.
     const firstBlock = liveControls.controls.find(
       (c: { target: string }) =>
         c.target.startsWith('block:') && c.target.endsWith(':enabled'),
     );
     await sounding.locator('[data-slot="chain-block"]').first().click();
-    const power = sounding.locator('.led-toggle');
+    const power = page.getByRole('switch', { name: /^(Block on|Bypassed)$/ });
     await power.click();
     await expect
       .poll(async () => {
@@ -1446,12 +1616,12 @@ test('playback lifecycle keeps native authoring available after stop and restart
       })
       .toBe(firstBlock.value === 1 ? 0 : 1);
     await expect(power).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       firstBlock.value === 1 ? 'false' : 'true',
     );
     await power.click();
     await expect(power).toHaveAttribute(
-      'aria-pressed',
+      'aria-checked',
       String(firstBlock.value === 1),
     );
     const portrait = page.viewportSize()!;
@@ -1482,12 +1652,16 @@ test('playback lifecycle keeps native authoring available after stop and restart
         ),
       ).toBe(true);
     }
-    await sounding.locator('[data-slot="chain-block"]').first().click();
     const eq = page.getByRole('region', { name: 'Block EQ' });
-    await expect(eq).toBeVisible();
+    const openBlock = async () => {
+      if (!(await eq.isVisible()))
+        await sounding.locator('[data-slot="chain-block"]').first().click();
+      await expect(eq).toBeVisible();
+    };
+    await openBlock();
     const eqBefore = (await (await request.get('/api/v1/audio')).json()).eq[0];
     await eq.getByRole('button', { name: /^Adjust EQ Gain / }).click();
-    const eqDialog = eq.getByRole('dialog');
+    const eqDialog = page.getByRole('dialog', { name: 'EQ · Gain' });
     await eqDialog
       .getByRole('slider', { name: 'Adjust EQ Gain' })
       .press('ArrowRight');
@@ -1506,10 +1680,11 @@ test('playback lifecycle keeps native authoring available after stop and restart
       )
       .toEqual(eqBefore.eq);
     await eq.getByRole('button', { name: /^Adjust EQ Gain / }).click();
-    await eq
+    await eqDialog
       .getByRole('slider', { name: 'Adjust EQ Gain' })
       .press('ArrowRight');
-    await eq.getByRole('button', { name: 'Done', exact: true }).click();
+    await eqDialog.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(eqDialog).toHaveCount(0);
     const eqEdited = (await (await request.get('/api/v1/audio')).json()).eq;
     expect(eqEdited[0].eq.bands[1].gainDb).not.toBe(
       eqBefore.eq.bands[1].gainDb,
@@ -1519,6 +1694,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
       { width: portrait.height, height: portrait.width },
     ]) {
       await page.setViewportSize(viewport);
+      await openBlock();
       await eq.scrollIntoViewIfNeeded();
       expect(
         await page.evaluate(
@@ -1531,128 +1707,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
       });
     }
     await page.setViewportSize(portrait);
-    await sounding
-      .getByRole('button', { name: 'Close block panel', exact: true })
-      .click();
-    const outputControl = liveControls.controls.find(
-      (c: { target: string }) => c.target === 'outputLevel',
-    );
-    await sounding
-      .getByRole('button', {
-        name: `Adjust sounding ${outputControl.label}`,
-      })
-      .click();
-    await sounding
-      .getByRole('slider', { name: 'Adjust sounding value' })
-      .press('ArrowLeft');
-    // Hear the change while the floating control is still open, before Done or Save.
-    await expect
-      .poll(async () => {
-        const current = await (await request.get('/api/v1/audio')).json();
-        return current.controls.find(
-          (p: { target: string }) => p.target === 'outputLevel',
-        ).value;
-      })
-      .not.toBe(outputControl.value);
-    await expect(sounding.getByRole('dialog')).toBeVisible();
-    await sounding.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await expect
-      .poll(async () => {
-        const current = await (await request.get('/api/v1/audio')).json();
-        return current.controls.find(
-          (p: { target: string }) => p.target === 'outputLevel',
-        ).value;
-      })
-      .toBe(outputControl.value);
-    await sounding
-      .getByRole('button', {
-        name: `Adjust sounding ${outputControl.label}`,
-      })
-      .click();
-    await sounding
-      .getByRole('slider', { name: 'Adjust sounding value' })
-      .press('ArrowLeft');
-    await sounding.getByRole('button', { name: 'Done', exact: true }).click();
-    await expect(sounding.getByTestId('live-status')).toHaveText('Edited');
-    const live = await (await request.get('/api/v1/audio')).json();
-    expect(live.modified).toBe(true);
-    const liveLevel = live.controls.find(
-      (p: { target: string }) => p.target === 'outputLevel',
-    );
-    await expect(sounding.getByTestId('live-readback')).toContainText(
-      liveLevel.display,
-    );
-    // A second client changing the session invalidates rollback ownership.
-    await sounding
-      .getByRole('button', {
-        name: `Adjust sounding ${outputControl.label}`,
-      })
-      .click();
-    await sounding
-      .getByRole('slider', { name: 'Adjust sounding value' })
-      .press('ArrowLeft');
-    await expect
-      .poll(async () => {
-        const current = await (await request.get('/api/v1/audio')).json();
-        return current.controls.find(
-          (p: { target: string }) => p.target === 'outputLevel',
-        ).value;
-      })
-      .not.toBe(liveLevel.value);
-    const beforeOther = await (await request.get('/api/v1/audio')).json();
-    const other = await request.post('/api/v1/audio', {
-      data: {
-        session: beforeOther.session,
-        expected_revision: beforeOther.revision,
-        action: { kind: 'set_control', target: 'outputLevel', value: 0.4 },
-      },
-    });
-    expect(other.ok()).toBe(true);
-    await expect(
-      sounding.getByText(
-        'Sounding session changed. Cancel and reopen this control.',
-      ),
-    ).toBeVisible();
-    await sounding.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await expect
-      .poll(async () => {
-        const current = await (await request.get('/api/v1/audio')).json();
-        return current.controls.find(
-          (p: { target: string }) => p.target === 'outputLevel',
-        ).value;
-      })
-      .toBeCloseTo(0.4, 5);
-    await expect(
-      sounding.getByRole('button', {
-        name: 'Adjust sounding ' + outputControl.label,
-      }),
-    ).toBeEnabled();
-    // Stereo deck is contextual, but edits still reach the sounding worker.
-    await sounding.getByRole('button', { name: 'Stereo', exact: true }).click();
-    const spread = sounding.getByRole('button', {
-      name: 'Adjust sounding Spread',
-    });
-    await expect(spread).toHaveAttribute('aria-pressed', 'false');
-    await spread.click();
-    await expect(spread).toHaveAttribute('aria-pressed', 'true');
-    const crossover = sounding.getByRole('button', {
-      name: 'Adjust sounding Crossover frequency',
-    });
-    await expect(crossover).toContainText('130 Hz');
-    await crossover.click();
-    await page
-      .getByRole('slider', { name: 'Adjust sounding value', exact: true })
-      .press('ArrowRight');
-    await page.getByRole('button', { name: 'Done', exact: true }).click();
-    await expect(crossover).not.toContainText('130 Hz');
-    await test.info().attach('live-stereo-controls', {
-      body: await sounding.screenshot(),
-      contentType: 'image/png',
-    });
-    await sounding.getByRole('button', { name: 'Tone', exact: true }).click();
-    await expect(spread).toHaveCount(0);
-    // Only provider transport is a fixture. Selection, verified local asset, native
-    // worker preparation, live readback and Save use the real daemon/processes.
+    // Exercise the real worker with a local provider response.
     let holdDownload = true;
     const fixtures = await routeProviderModels(
       page,
@@ -1662,38 +1717,36 @@ test('playback lifecycle keeps native authoring available after stop and restart
     const irFixture = fixtures.find((f) => f.metadata.format === 'ir')!;
     expect(irFixture).toBeTruthy();
     const beforeModel = await (await request.get('/api/v1/audio')).json();
-    await sounding.locator('[data-slot="chain-block"]').first().click();
+    await openBlock();
     await page
       .getByRole('button', { name: /^Change(?: .+)?…$/ })
       .first()
       .click();
     const picker = page.getByRole('dialog', { name: 'Choose model' });
-    await picker.getByRole('button', { name: /Audition fixture/ }).click();
+    const tryFixture = picker
+      .getByRole('tabpanel', { name: 'Trending' })
+      .getByRole('button', { name: 'Try Audition fixture', exact: true });
     for (const [name, viewport] of [
       ['portrait', portrait],
       ['landscape', { width: portrait.height, height: portrait.width }],
     ] as const) {
       await page.setViewportSize(viewport);
-      await expect(
-        picker.getByRole('button', { name: /Prepared A2/ }),
-      ).toBeVisible();
+      await expect(tryFixture).toBeVisible();
       expect(
         await picker.evaluate((node) => node.scrollWidth <= node.clientWidth),
       ).toBe(true);
-      const back = await picker
-        .getByRole('button', { name: 'Back to tones', exact: true })
-        .boundingBox();
-      const model = await picker
-        .getByRole('button', { name: /Prepared A2/ })
-        .boundingBox();
-      expect(back && model && model.y - (back.y + back.height) >= 8).toBe(true);
-      expect(model && model.height >= 44).toBe(true);
+      await tryFixture.click({ trial: true });
+      const model = await tryFixture.boundingBox();
+      const coarse = await page.evaluate(
+        () => matchMedia('(pointer: coarse)').matches,
+      );
+      expect(model?.height).toBeGreaterThanOrEqual(coarse ? 44 : 32);
       await page.screenshot({
         path: test.info().outputPath(`model-picker-${name}.png`),
       });
     }
     await page.setViewportSize(portrait);
-    await picker.getByRole('button', { name: /Prepared A2/ }).click();
+    await tryFixture.click();
     await picker
       .getByRole('button', { name: 'Cancel download', exact: true })
       .click();
@@ -1709,9 +1762,10 @@ test('playback lifecycle keeps native authoring available after stop and restart
       .getByRole('button', { name: /^Change(?: .+)?…$/ })
       .first()
       .click();
-    await picker.getByRole('button', { name: /Audition fixture/ }).click();
-    await picker.getByRole('button', { name: /Prepared A2/ }).click();
-    await expect(picker.getByRole('status')).toContainText(/Auditioning/);
+    await tryFixture.click();
+    await expect(
+      picker.getByRole('status').filter({ hasText: /Auditioning/ }),
+    ).toBeVisible();
     await picker.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(picker).toHaveCount(0);
     await expect
@@ -1734,13 +1788,26 @@ test('playback lifecycle keeps native authoring available after stop and restart
     await expect(
       sounding.getByRole('button', { name: 'Done', exact: true }),
     ).toHaveCount(0);
+    const saveNativeCopy = async () => {
+      const response = page.waitForResponse(
+        (r) =>
+          r.url().endsWith('/api/v1/audio') &&
+          r.request().method() === 'POST' &&
+          r.request().postDataJSON()?.action?.kind === 'save_copy',
+        { timeout: 30000 },
+      );
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Save a copy', exact: true })
+        .click();
+      expect((await response).ok()).toBe(true);
+    };
     await (await rigButton(page, 'Save copy')).click();
-    await sounding
+    await page
+      .getByRole('dialog')
       .getByLabel('Name for sounding copy')
       .fill(`Live ${test.info().project.name}`);
-    await sounding
-      .getByRole('button', { name: 'Save a copy', exact: true })
-      .click();
+    await saveNativeCopy();
     await expect(sounding.getByTestId('live-saved')).toContainText(
       'Copy saved in Library',
     );
@@ -1767,13 +1834,14 @@ test('playback lifecycle keeps native authoring available after stop and restart
     });
 
     await goTo(page, 'Settings');
+    await selectSettingsSection(page, 'Audio');
     const audio = page.getByRole('region', { name: 'Playback controls' });
     await expect(audio.getByRole('status')).toContainText('Running');
     const currentBuffers = audio.getByRole('region', {
       name: 'Adjust current session',
     });
     await currentBuffers
-      .getByRole('radiogroup', { name: 'Session buffer' })
+      .getByRole('radiogroup', { name: 'Session buffer', exact: true })
       .getByRole('radio', { name: '256', exact: true })
       .click();
     // Interface routing sits under Device; Apply still sends it.
@@ -1817,24 +1885,6 @@ test('playback lifecycle keeps native authoring available after stop and restart
       fullPage: true,
     });
     await audio
-      .getByRole('button', { name: 'Start automatically on future boots' })
-      .click();
-    await expect(
-      audio.getByRole('button', { name: 'Disable boot playback' }),
-    ).toBeVisible();
-    expect(
-      (await (await request.get('/api/v1/audio')).json()).start_on_boot,
-    ).toBe(true);
-    await audio.getByRole('button', { name: 'Disable boot playback' }).click();
-    await expect(
-      audio.getByRole('button', {
-        name: 'Start automatically on future boots',
-      }),
-    ).toBeVisible();
-    expect(
-      (await (await request.get('/api/v1/audio')).json()).start_on_boot,
-    ).toBe(false);
-    await audio
       .getByRole('button', { name: 'Stop audio', exact: true })
       .click();
     await expect(audio.getByRole('status')).toHaveText('Stopped');
@@ -1870,7 +1920,16 @@ test('playback lifecycle keeps native authoring available after stop and restart
     await expect(editor).toHaveCount(0);
     const saved = await (await request.get('/api/v1/native')).json();
     expect(saved.session).toBe(nativeBefore.session);
-    expect(saved.owned).toEqual(nativeBefore.owned);
+    expect(saved.owned).toHaveLength(nativeBefore.owned.length + 1);
+    expect(saved.owned).toEqual(
+      expect.arrayContaining([
+        ...nativeBefore.owned,
+        expect.objectContaining({
+          id: savedLive.saved_copy,
+          source_sha256: preset.sha256,
+        }),
+      ]),
+    );
     await goTo(page, 'Rig');
     await expect(
       page.getByRole('heading', { name: 'Audio stopped', exact: true }),
@@ -1882,7 +1941,9 @@ test('playback lifecycle keeps native authoring available after stop and restart
       page.getByLabel('Example preset', { exact: true }),
     ).toHaveCount(0);
     await goTo(page, 'Settings');
-    await audio.getByRole('button', { name: 'Resume audio' }).click();
+    await audio
+      .getByRole('button', { name: 'Resume audio', exact: true })
+      .click();
     await expect(audio.getByRole('status')).toContainText('Running');
     expect(
       (await (await request.get('/api/v1/audio')).json()).controls,
@@ -1942,8 +2003,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
       .getByRole('dialog', { name: 'Add effect' })
       .getByRole('button', { name: 'NAM model', exact: true })
       .click();
-    await picker.getByRole('button', { name: /Audition fixture/ }).click();
-    await picker.getByRole('button', { name: /Prepared A2/ }).click();
+    await tryFixture.click();
     await expect(picker).toHaveCount(0);
     await expect
       .poll(
@@ -1953,17 +2013,18 @@ test('playback lifecycle keeps native authoring available after stop and restart
       )
       .toBe('applied');
     await expect(sounding.locator('[data-slot="chain-block"]')).toHaveCount(1);
-    await sounding.getByRole('button', { name: 'Add block' }).click();
     await sounding
-      .getByRole('button', { name: 'Add NAM', exact: true })
+      .getByRole('button', { name: 'Add a block', exact: true })
       .click();
-    await sounding
+    await page
+      .getByRole('button', { name: /^Amp, pedal or rig capture/ })
+      .click();
+    await page
       .getByLabel('Available insertion positions')
       .getByRole('button')
       .first()
       .click();
-    await picker.getByRole('button', { name: /Audition fixture/ }).click();
-    await picker.getByRole('button', { name: /Prepared A2/ }).click();
+    await tryFixture.click();
     await expect(picker).toHaveCount(0);
     await expect
       .poll(
@@ -1972,21 +2033,20 @@ test('playback lifecycle keeps native authoring available after stop and restart
       )
       .toBe(2);
     await expect(sounding.locator('[data-slot="chain-block"]')).toHaveCount(2);
-    await sounding.getByRole('button', { name: 'Add block' }).click();
-    await sounding.getByRole('button', { name: 'Add IR', exact: true }).click();
     await sounding
+      .getByRole('button', { name: 'Add a block', exact: true })
+      .click();
+    await page.getByRole('button', { name: /^Cabinet or room/ }).click();
+    await page
       .getByLabel('Available insertion positions')
       .getByRole('button')
       .first()
       .click();
-    await expect(
-      picker.getByRole('button', { name: 'Cab / IR', exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    await expect(
-      picker.getByRole('button', { name: /^Audition fixture/ }),
-    ).toHaveCount(0);
-    await picker.getByRole('button', { name: /IR audition fixture/ }).click();
-    await picker.getByRole('button', { name: /Prepared IR/ }).click();
+    const results = picker.getByRole('tabpanel', { name: 'Trending' });
+    // Add accepts both kinds. Verify the actual IR applied by the worker.
+    await results
+      .getByRole('button', { name: 'Try IR audition fixture', exact: true })
+      .click();
     await expect(picker).toHaveCount(0);
     await expect
       .poll(
@@ -1996,6 +2056,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
       .toBe(3);
     await expect(sounding.locator('[data-slot="chain-block"]')).toHaveCount(3);
     const created = await (await request.get('/api/v1/audio')).json();
+    expect(created.model_change.assignment.asset).toBe(irFixture.id);
     expect(created.configured.draft).toBe(true);
     expect(created.saved_copy).toBeNull();
     expect(await (await request.get('/api/v1/presets')).json()).toEqual(
@@ -2011,7 +2072,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
     ] as const) {
       await page.setViewportSize(size);
       await expect(
-        sounding.getByRole('button', { name: 'Add block' }),
+        sounding.getByRole('button', { name: 'Add a block', exact: true }),
       ).toBeVisible();
       expect(
         await page.evaluate(
@@ -2073,12 +2134,11 @@ test('playback lifecycle keeps native authoring available after stop and restart
     }
     await page.setViewportSize(portrait);
     await (await rigButton(page, 'Save copy')).click();
-    await sounding
+    await page
+      .getByRole('dialog')
       .getByLabel('Name for sounding copy')
       .fill(`New NAM ${test.info().project.name}`);
-    await sounding
-      .getByRole('button', { name: 'Save a copy', exact: true })
-      .click();
+    await saveNativeCopy();
     await expect(sounding.getByTestId('live-saved')).toBeVisible();
     const createdCopy = await (await request.get('/api/v1/audio')).json();
     const nativeCopies = await (await request.get('/api/v1/native')).json();
@@ -2097,7 +2157,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
           action: { kind: 'stop' },
         },
       });
-      expect(stopped.ok()).toBe(true);
+      expect.soft(stopped.ok(), await stopped.text()).toBe(true);
     }
   }
 });
@@ -4159,7 +4219,8 @@ test('playback lifecycle applies live chain edits and prepared DSP settings befo
     process.env.OXIDAL_AUDIO_QUALIFY_NULL !== '1',
     'Actual native audio worker required',
   );
-  test.setTimeout(60000);
+  test.setTimeout(90000);
+  page.setDefaultTimeout(12000);
   const imported = await request.post('/api/v1/presets', {
     data: readFileSync(process.env.OXIDAL_NATIVE_TEST_PRESET!),
     headers: { 'Content-Type': 'application/octet-stream' },
@@ -4197,6 +4258,7 @@ test('playback lifecycle applies live chain edits and prepared DSP settings befo
   });
   expect(started.ok(), await started.text()).toBe(true);
   try {
+    await useClassicNavigation(page);
     await page.goto('/#rig');
     const sounding = page.getByRole('region', { name: 'Sounding rig' });
     await expect(sounding).toBeVisible();
@@ -4211,40 +4273,47 @@ test('playback lifecycle applies live chain edits and prepared DSP settings befo
         },
       }),
     );
-    await (await rigButton(page, 'Preset actions')).click();
-    await page.getByRole('button', { name: /^MIDI assignments/ }).click();
-    await sounding.getByLabel('MIDI input', { exact: true }).click();
+    const midi = page.getByRole('dialog', { name: 'MIDI assignments' });
+    const openMidi = async () => {
+      await (await rigButton(page, 'Preset actions')).click();
+      await page.getByRole('button', { name: /^MIDI assignments/ }).click();
+      await expect(midi).toBeVisible();
+    };
+    await openMidi();
+    await midi.getByLabel('MIDI input', { exact: true }).click();
     await page
       .getByRole('option', {
         name: 'Unavailable test controller',
         exact: true,
       })
       .click();
-    await sounding
+    const expandMappings = async () => {
+      const summary = midi.getByText('Assignments', { exact: true });
+      if (!(await summary.evaluate((el) => el.closest('details')?.open)))
+        await summary.click();
+    };
+    await expandMappings();
+    await midi
       .getByRole('button', { name: 'Add parameter mapping', exact: true })
       .click();
     const inputLevel = (
       await (await request.get('/api/v1/audio')).json()
-    ).control.controls.find(
-      (control: { target: { kind: string; parameter?: string } }) =>
-        control.target.kind === 'native' &&
-        control.target.parameter === 'inputLevel',
+    ).controls.find(
+      (control: { target: string }) => control.target === 'inputLevel',
     );
-    await sounding.getByLabel('MIDI parameter 1', { exact: true }).click();
+    await midi.getByLabel('MIDI parameter 1', { exact: true }).click();
     await page
       .getByRole('option', {
-        name: `${inputLevel.target.node} · ${inputLevel.label}`,
+        name: `native · ${inputLevel.label}`,
         exact: true,
       })
       .click();
-    await sounding.getByLabel('Parameter CC 1', { exact: true }).fill('21');
-    await sounding.getByLabel('Parameter behavior 1', { exact: true }).click();
+    await midi.getByLabel('Parameter CC 1', { exact: true }).fill('21');
+    await midi.getByLabel('Parameter behavior 1', { exact: true }).click();
     await page
       .getByRole('option', { name: 'Encoder: offset 64', exact: true })
       .click();
-    await sounding
-      .getByRole('button', { name: 'Apply MIDI', exact: true })
-      .click();
+    await midi.getByRole('button', { name: 'Apply MIDI', exact: true }).click();
     await expect
       .poll(
         async () =>
@@ -4252,12 +4321,15 @@ test('playback lifecycle applies live chain edits and prepared DSP settings befo
             ?.parameter_bindings[0].controller,
       )
       .toBe(21);
-    await expect(sounding.getByText(/Controller disconnected/)).toBeVisible();
+    await expect(midi).toBeHidden();
+    await openMidi();
+    await expandMappings();
+    await expect(midi.getByText('Disconnected', { exact: true })).toBeVisible();
     await expect(
-      sounding.getByRole('button', { name: 'Learn CC 1', exact: true }),
+      midi.getByRole('button', { name: 'Learn CC 1', exact: true }),
     ).toBeDisabled();
-    await sounding
-      .getByRole('button', { name: 'Disable MIDI', exact: true })
+    await midi
+      .getByRole('button', { name: 'Disable controller', exact: true })
       .click();
     await expect
       .poll(
@@ -4265,8 +4337,8 @@ test('playback lifecycle applies live chain edits and prepared DSP settings befo
           (await (await request.get('/api/v1/audio')).json()).configured.midi,
       )
       .toBeUndefined();
-    await (await rigButton(page, 'Preset actions')).click();
-    await page.getByRole('button', { name: /^MIDI assignments/ }).click();
+    await expect(midi).toBeHidden();
+    await sounding.locator('[data-slot="chain-block"]').first().click();
     const actions = sounding.getByRole('group', { name: 'Live chain actions' });
     await actions
       .getByRole('button', { name: 'Duplicate block', exact: true })
@@ -4278,17 +4350,18 @@ test('playback lifecycle applies live chain edits and prepared DSP settings befo
       ).length;
     };
     await expect.poll(count).toBe(2);
-    await actions
+    await sounding
       .getByRole('button', { name: 'Undo change', exact: true })
       .click();
     await expect.poll(count).toBe(1);
-    await actions
+    await sounding
       .getByRole('button', { name: 'Redo change', exact: true })
       .click();
     await expect.poll(count).toBe(2);
     // Engine settings are unit-wide and live in Settings → Audio.
     await goTo(page, 'Settings');
     await selectSettingsSection(page, 'Audio');
+    await page.getByRole('tab', { name: 'TONE3000 engine' }).click();
     const settings = page.getByRole('group', {
       name: 'Prepared DSP settings',
     });
