@@ -3,4 +3,7 @@ Export revision 9128f6ee0f1b8e333b5b8d12613aefb3bebc249a.
 https://huggingface.co/HRSadeghi/demucs-onnx/tree/9128f6ee0f1b8e333b5b8d12613aefb3bebc249a
 The exporter describes the checkpoints as CC BY-NC 4.0 in the model card.
 https://huggingface.co/HRSadeghi/demucs-onnx#licence
-Private owner evaluation kit. The upstream weights' redistribution rights have not been verified for a product release.
+The original Demucs maintainer describes model weights as research only.
+https://github.com/facebookresearch/demucs/issues/327#issuecomment-1134828611
+https://github.com/facebookresearch/demucs/issues/508#issuecomment-1663033356
+Oxidal does not distribute the weights. The runner's MIT licence covers its code.

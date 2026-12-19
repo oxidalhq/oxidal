@@ -56,7 +56,7 @@ the last column are relative to `splitter/current/notices/` in that bundle.
 
 The x86-64 preview omits the Splitter runtime. Neither archive contains
 model weights. The [model source and licence notes](thirdparty/demucs-onnx/model-source-and-licence.txt)
-describe the separate files used for testing.
+describe the separate files used for testing. The [Demucs maintainer](https://github.com/facebookresearch/demucs/issues/508#issuecomment-1663033356) describes the weights as research only.
 
 ## Audio decoding
 

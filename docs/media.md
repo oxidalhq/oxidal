@@ -198,8 +198,21 @@ removed.
 
 ### Splitter runtime
 
-The ARM64 application bundle includes the Splitter runner and ONNX runtime. Supply the model files separately and check them against `models/SHA256SUMS`. It looks for
-`bin/demucs-onnx` and `models/` in `/opt/oxidal/splitter/current/`.
+The ARM64 application bundle includes the Splitter runner and ONNX Runtime.
+It does not include or download model weights. Importing existing stems works
+without a separation model.
+
+The [exporter's model card](https://huggingface.co/HRSadeghi/demucs-onnx#licence)
+describes the checkpoints as noncommercial. The original Demucs maintainer
+describes them as [research only](https://github.com/facebookresearch/demucs/issues/508#issuecomment-1663033356).
+Use only model files you have permission to use for your purpose.
+
+For each enabled mode, put the matching graph and JSON file listed below in
+`/opt/oxidal/splitter/current/models/` on the device, readable by the audio
+service. The runner is `/opt/oxidal/splitter/current/bin/demucs-onnx`.
+For the reference test files, compare each file's SHA-256 digest against
+`models/SHA256SUMS`. A checksum identifies a file and grants no rights.
+Reopen **Library → Stems** to see the available modes.
 
 | Setting                  | Value                                            |
 | ------------------------ | ------------------------------------------------ |
