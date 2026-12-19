@@ -1957,7 +1957,7 @@ export function LiveRig({
               ? () => setRestoreOpening(state)
               : undefined
           }
-          onSave={() => {
+          onSave={async () => {
             if (
               state.experimental &&
               state.phase === 'running' &&
@@ -1966,8 +1966,18 @@ export function LiveRig({
               !state.configured.draft &&
               !state.copy_on_edit
             ) {
-              void openOxidalWorkingPreset(state);
-              return;
+              try {
+                const rig = await rigAudioState();
+                if (!alive.current) return;
+                if (rig.phase !== 'unavailable') {
+                  void openOxidalWorkingPreset(state);
+                  return;
+                }
+              } catch (cause) {
+                if (alive.current)
+                  setError(friendlyError(cause, 'check the rig'));
+                return;
+              }
             }
             setCopyName(state.preset_name ?? 'My preset');
             setSaveOpening(state);

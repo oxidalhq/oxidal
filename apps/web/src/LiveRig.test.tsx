@@ -188,6 +188,8 @@ it('keeps native edits in place when the mixed worker is unavailable', async () 
   vi.mocked(rigAudioState).mockResolvedValue({ phase: 'unavailable' } as never);
   show();
   await waitFor(() => expect(rigAudioState).toHaveBeenCalled());
+  fireEvent.click(screen.getByRole('button', { name: 'Save copy' }));
+  expect(await screen.findByLabelText('Name for sounding copy')).toBeVisible();
   expect(playbackCommand).not.toHaveBeenCalled();
   expect(publishRig).not.toHaveBeenCalled();
 });
