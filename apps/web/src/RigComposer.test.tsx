@@ -120,8 +120,8 @@ it('uses one signal canvas and selected-block inspector for chain and scenes', a
     />,
   );
   fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
-  expect(screen.getByRole('tab', { name: 'Chain' })).toHaveAttribute(
-    'aria-selected',
+  expect(screen.getByRole('radio', { name: 'Chain' })).toHaveAttribute(
+    'aria-checked',
     'true',
   );
   expect(screen.getByRole('heading', { name: 'Clean tone' })).toBeVisible();
@@ -136,7 +136,7 @@ it('uses one signal canvas and selected-block inspector for chain and scenes', a
   expect(
     container.querySelector('[data-slot="chain-block"]'),
   ).toHaveTextContent('Tape delay');
-  await user.click(screen.getByRole('tab', { name: 'Scenes' }));
+  await user.click(screen.getByRole('radio', { name: 'Scenes' }));
   expect(screen.getByLabelText('Scene tails')).toHaveTextContent(
     'Keep ringing',
   );

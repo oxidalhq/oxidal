@@ -17,6 +17,7 @@ import {
   publishRig,
   removalPreview,
   removePreset,
+  rigAudioState,
   rigLibrary,
   startOxidalWorkingRig,
 } from './api';
@@ -36,6 +37,7 @@ vi.mock('./api', () => ({
   removalPreview: vi.fn(),
   removePreset: vi.fn(),
   publishRig: vi.fn(),
+  rigAudioState: vi.fn(),
   rigLibrary: vi.fn(),
   startOxidalWorkingRig: vi.fn(),
 }));
@@ -178,7 +180,22 @@ it('keeps a native preset on the Focus canvas through folding and reopening the 
   expect(playbackCommand).not.toHaveBeenCalled();
 });
 
+it('keeps native edits in place when the mixed worker is unavailable', async () => {
+  vi.mocked(playbackState).mockResolvedValue({
+    ...opening,
+    experimental: true,
+  });
+  vi.mocked(rigAudioState).mockResolvedValue({ phase: 'unavailable' } as never);
+  show();
+  await waitFor(() => expect(rigAudioState).toHaveBeenCalled());
+  fireEvent.click(screen.getByRole('button', { name: 'Save copy' }));
+  expect(await screen.findByLabelText('Name for sounding copy')).toBeVisible();
+  expect(playbackCommand).not.toHaveBeenCalled();
+  expect(publishRig).not.toHaveBeenCalled();
+});
+
 it('opens a confirmed native edit as an unsaved Oxidal rig using its prepared payload', async () => {
+  vi.mocked(rigAudioState).mockResolvedValue({ phase: 'stopped' } as never);
   const source = 'a'.repeat(64);
   const snapshot = 'b'.repeat(64);
   const revision = 'c'.repeat(64);

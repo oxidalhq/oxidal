@@ -383,6 +383,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         } else {
                             Ok(())
                         };
+                        let history = history.and_then(|()| match request.saved_copy {
+                            Some((id, receipt)) if request.settle_history && !models.pending() => {
+                                authoring.adopt_copy(id, receipt)
+                            }
+                            Some(_) => Err("Save requires a settled native session".into()),
+                            None => Ok(()),
+                        });
                         let result = if let Err(error) = history {
                             Err(error)
                         } else if quiet_poll && let Some(status) = last_status.clone() {
@@ -629,6 +636,24 @@ fn save_copy(working_snapshot: bool) -> Result<(), Box<dyn std::error::Error>> {
         return Err("Saved control readback differs".into());
     }
     let id = oxidal_presets::inspect(&bytes)?.sha256;
+    let history = if (working_snapshot || (!request.settings.owned && !request.settings.draft))
+        && let Some(receipt) = request.settings.working.as_deref()
+    {
+        let kind = if working_snapshot {
+            "snapshot"
+        } else {
+            "owned"
+        };
+        oxidal_tone3000::working::copy_history(
+            &root,
+            receipt,
+            &oxidal_tone3000::working::origin(&request.settings),
+            &format!("{kind}:{id}"),
+            Some(&engine.capture()?),
+        )?
+    } else {
+        None
+    };
     if working_snapshot {
         // The snapshot is an internal resource, not a saved Library preset.
         // Reuse the verified native export above so no live state is lost.
@@ -645,22 +670,6 @@ fn save_copy(working_snapshot: bool) -> Result<(), Box<dyn std::error::Error>> {
                 None => store.save_created(&bytes)?,
             };
         }
-        let history = request
-            .settings
-            .working
-            .as_deref()
-            .map(|receipt| {
-                let current = engine.capture().map_err(|error| error.to_string())?;
-                oxidal_tone3000::working::copy_history(
-                    &root,
-                    receipt,
-                    &oxidal_tone3000::working::origin(&request.settings),
-                    &format!("snapshot:{id}"),
-                    Some(&current),
-                )
-            })
-            .transpose()?
-            .flatten();
         println!("{id}");
         if let Some(history) = history {
             println!("{history}");
@@ -716,6 +725,9 @@ fn save_copy(working_snapshot: bool) -> Result<(), Box<dyn std::error::Error>> {
         id
     };
     println!("{saved_id}");
+    if let Some(history) = history {
+        println!("{history}");
+    }
     std::io::stdout().flush()?;
     Ok(())
 }

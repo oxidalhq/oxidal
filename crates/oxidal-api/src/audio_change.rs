@@ -193,6 +193,63 @@ pub(super) type OwnerMessage<C, S> = (
     Option<tokio::sync::OwnedRwLockReadGuard<()>>,
 );
 
+pub(super) async fn enqueue<C, S>(
+    commands: &tokio::sync::mpsc::Sender<OwnerMessage<C, S>>,
+    message: OwnerMessage<C, S>,
+) -> Result<(), String> {
+    // A recall can temporarily fill the queue while the tempo follower
+    // reapplies the tap. The owner checks the worker session on receipt.
+    if matches!(
+        message.0,
+        OwnerRequest::Tempo { .. }
+            | OwnerRequest::Restore { .. }
+            | OwnerRequest::SealRollback { .. }
+            | OwnerRequest::Stop { .. }
+    ) {
+        commands
+            .send(message)
+            .await
+            .map_err(|_| "Audio owner stopped".into())
+    } else {
+        commands
+            .try_send(message)
+            .map_err(|_| "Audio owner is busy".into())
+    }
+}
+
+#[tokio::test]
+async fn tempo_waits_for_a_queue_slot_while_ordinary_actions_stay_nonblocking() {
+    let (tx, mut rx) = tokio::sync::mpsc::channel::<OwnerMessage<(), ()>>(1);
+    let message = |request| (request, oneshot::channel().0, None);
+    enqueue(&tx, message(OwnerRequest::Action(())))
+        .await
+        .unwrap();
+    assert_eq!(
+        enqueue(&tx, message(OwnerRequest::Action(())))
+            .await
+            .unwrap_err(),
+        "Audio owner is busy"
+    );
+    let update = enqueue(
+        &tx,
+        message(OwnerRequest::Tempo {
+            worker_session: "new".into(),
+            bpm: Some(120.0),
+            tap_note: None,
+        }),
+    );
+    tokio::pin!(update);
+    tokio::select! {
+        biased;
+        result = &mut update => panic!("tempo did not wait: {result:?}"),
+        first = rx.recv() => assert!(matches!(first.unwrap().0, OwnerRequest::Action(()))),
+    }
+    update.await.unwrap();
+    assert!(
+        matches!(rx.try_recv().unwrap().0, OwnerRequest::Tempo { worker_session, bpm: Some(120.0), .. } if worker_session == "new")
+    );
+}
+
 #[derive(Debug)]
 pub(super) struct OwnerContext {
     pub library_access: Arc<tokio::sync::RwLock<()>>,

@@ -58,6 +58,12 @@ export const DesktopExpanded: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     const grip = await page.findByRole('separator', { name: 'Chain height' });
+    // ResizeObserver supplies the workspace height after the initial minimum.
+    await waitFor(() =>
+      expect(Number(grip.getAttribute('aria-valuenow'))).toBeGreaterThanOrEqual(
+        Number(grip.getAttribute('aria-valuemin')) + 24,
+      ),
+    );
     const before = Number(grip.getAttribute('aria-valuenow'));
     grip.focus();
     await userEvent.keyboard('{ArrowUp}');

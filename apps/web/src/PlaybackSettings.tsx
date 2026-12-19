@@ -36,6 +36,7 @@ import {
   rigAudioState,
   type StartAudio,
 } from './api';
+import { useAudioChange } from './audioChangeFeed';
 import { AudioPlaybackRow } from './AudioPlaybackRow';
 import { AudioReconfigure } from './AudioReconfigure';
 import {
@@ -124,6 +125,11 @@ export function PlaybackSettings({
         : next,
     );
   }
+  // Keeping a hardware change advances the playback revision. Refresh all
+  // owners immediately so Stop and Restart use the confirmed settings.
+  const change = useAudioChange();
+  const keptId = change.state?.phase === 'kept' ? change.state.id : null;
+  const [refreshedId, setRefreshedId] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
@@ -138,6 +144,7 @@ export function PlaybackSettings({
           accept(next);
           acceptMixed(rig);
           acceptEffects(graph);
+          setRefreshedId(keptId ?? null);
           setReadError('');
         }
       } catch (cause) {
@@ -153,7 +160,7 @@ export function PlaybackSettings({
       active = false;
       clearTimeout(timer);
     };
-  }, [recoverFail]);
+  }, [recoverFail, keptId]);
   const loadPresets = useCallback(async () => {
     setBusy(true);
     setError('');
@@ -243,7 +250,9 @@ export function PlaybackSettings({
       : null;
   const unavailable = !state || state.phase === 'unavailable';
   const transitioning =
-    state?.phase === 'starting' || state?.phase === 'stopping';
+    (!!keptId && keptId !== refreshedId && !readError) ||
+    state?.phase === 'starting' ||
+    state?.phase === 'stopping';
   const playing =
     state?.phase === 'running'
       ? { kind: 'native' as const, stream: state.configured?.stream }

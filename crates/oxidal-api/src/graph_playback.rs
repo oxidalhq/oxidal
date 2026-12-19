@@ -1384,26 +1384,35 @@ impl GraphPlayback {
     ) -> Reply {
         let (response, received) = oneshot::channel();
         let message = (request, response, access);
-        if matches!(
-            message.0,
-            OwnerRequest::Restore { .. }
-                | OwnerRequest::SealRollback { .. }
-                | OwnerRequest::Stop { .. }
-        ) {
-            self.commands
-                .send(message)
-                .await
-                .map_err(|_| "Audio owner stopped")?;
-        } else {
-            self.commands
-                .try_send(message)
-                .map_err(|_| "Audio owner is busy")?;
-        }
+        enqueue_graph(&self.commands, message).await?;
         let mut state = received.await.map_err(|_| "Audio owner stopped")??;
         state.start_on_boot = self.boot.enabled(Role::Effects);
         Ok(state)
     }
 }
+
+type GraphMessage = OwnerMessage<GraphAudioCommand, GraphAudioState>;
+
+async fn enqueue_graph(
+    commands: &mpsc::Sender<GraphMessage>,
+    message: GraphMessage,
+) -> Result<(), String> {
+    // A just-restored worker can still have an update queued. Bound only
+    // admission, never cancel a recall after the owner has accepted it.
+    if matches!(&message.0, OwnerRequest::Action(command) if matches!(command.action, GraphAudioAction::RecallSaved { .. }))
+    {
+        let slot = tokio::time::timeout(Duration::from_millis(50), commands.reserve())
+            .await
+            .map_err(|_| "Audio owner is busy")?
+            .map_err(|_| "Audio owner stopped")?;
+        // Owner::command still validates the original session and revision.
+        slot.send(message);
+        Ok(())
+    } else {
+        crate::audio_change::enqueue(commands, message).await
+    }
+}
+
 pub(super) async fn state(State(shared): State<Arc<Shared>>) -> Json<GraphAudioState> {
     Json(shared.graph_playback.snapshot())
 }
@@ -1427,6 +1436,50 @@ pub(super) async fn command(
     match shared.graph_playback.dispatch(command).await {
         Ok(state) => Json(state).into_response(),
         Err(e) => failure(StatusCode::CONFLICT, &e),
+    }
+}
+
+#[cfg(test)]
+mod recall_tests {
+    use super::*;
+
+    fn recall() -> GraphMessage {
+        let command = GraphAudioCommand {
+            session: "restored".into(),
+            expected_revision: 7,
+            action: GraphAudioAction::RecallSaved {
+                id: "saved".into(),
+                discard_changes: true,
+            },
+        };
+        (OwnerRequest::Action(command), oneshot::channel().0, None)
+    }
+
+    #[tokio::test]
+    async fn saved_recall_waits_for_space_without_rebasing_or_delivering_late() {
+        let (tx, mut rx) = mpsc::channel(1);
+        let slot = tx.reserve().await.unwrap();
+        let pending = enqueue_graph(&tx, recall());
+        tokio::pin!(pending);
+        tokio::select! {
+            biased;
+            result = &mut pending => panic!("recall did not wait: {result:?}"),
+            () = std::future::ready(()) => drop(slot),
+        }
+        pending.await.unwrap();
+        assert!(
+            matches!(rx.try_recv().unwrap().0, OwnerRequest::Action(command)
+            if command.session == "restored" && command.expected_revision == 7)
+        );
+
+        let slot = tx.reserve().await.unwrap();
+        assert_eq!(
+            enqueue_graph(&tx, recall()).await.unwrap_err(),
+            "Audio owner is busy"
+        );
+        drop(slot);
+        assert!(rx.try_recv().is_err());
+        assert_eq!(tx.capacity(), 1);
     }
 }
 

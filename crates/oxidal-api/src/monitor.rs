@@ -63,6 +63,17 @@ pub struct Monitoring {
     pub xruns: Option<u64>,
     pub error: Option<String>,
 }
+impl Monitoring {
+    pub(super) fn lifecycle_key(&self) -> (String, String, String, bool) {
+        (
+            self.audio_phase.clone(),
+            self.graph_phase.clone(),
+            self.rig_phase.clone(),
+            self.audio.is_some(),
+        )
+    }
+}
+
 fn native_reference(settings: &oxidal_audio::lifecycle::StartAudio) -> Option<LibraryReference> {
     (!settings.draft).then(|| LibraryReference {
         kind: if settings.owned {
@@ -350,10 +361,7 @@ pub(super) async fn events(State(shared): State<Arc<Shared>>) -> impl IntoRespon
     let stream = async_stream::stream! {
         let mut previous = None;
         loop {
-            let key = {
-                let snapshot = receiver.borrow_and_update();
-                (snapshot.audio_phase.clone(), snapshot.graph_phase.clone(), snapshot.rig_phase.clone(), snapshot.audio.is_some())
-            };
+            let key = receiver.borrow_and_update().lifecycle_key();
             if previous.as_ref() != Some(&key) {
                 previous = Some(key);
                 yield Ok::<Event, Infallible>(Event::default().event("lifecycle").data("refresh"));

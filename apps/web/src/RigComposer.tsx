@@ -8,6 +8,10 @@ import {
   FormField,
 } from '@oxidal/design-system/components/form-layout';
 import {
+  Segment,
+  SegmentedControl,
+} from '@oxidal/design-system/components/segmented';
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -15,11 +19,6 @@ import {
   SelectValue,
 } from '@oxidal/design-system/components/select';
 import { Loading } from '@oxidal/design-system/components/states';
-import {
-  Tabs,
-  TabsList,
-  TabsTrigger,
-} from '@oxidal/design-system/components/tabs';
 import { Caption, Eyebrow, Title } from '@oxidal/design-system/components/text';
 
 import { AdjustmentDialog } from './AdjustmentDialog';
@@ -324,24 +323,23 @@ export function RigComposer({
         </Button>
       </header>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 max-sm:items-stretch max-sm:[&>*]:w-full [&>[data-slot=action-row]]:m-0 max-sm:[&>[data-slot=action-row]>*]:flex-1">
-        <Tabs
+        <SegmentedControl
+          aria-label="Rig layout"
           value={layout}
           onValueChange={(value) => chooseLayout(value as 'serial' | 'scenes')}
         >
-          <TabsList aria-label="Rig layout">
-            <TabsTrigger value="serial" disabled={busy}>
-              Chain
-            </TabsTrigger>
-            <TabsTrigger
-              value="scenes"
-              disabled={
-                busy || effects.some((e) => e.kind === 'native' && !!e.stage)
-              }
-            >
-              Scenes
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+          <Segment value="serial" disabled={busy}>
+            Chain
+          </Segment>
+          <Segment
+            value="scenes"
+            disabled={
+              busy || effects.some((e) => e.kind === 'native' && !!e.stage)
+            }
+          >
+            Scenes
+          </Segment>
+        </SegmentedControl>
         <ActionRow>
           <Button
             variant="outline"

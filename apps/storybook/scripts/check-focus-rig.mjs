@@ -33,6 +33,19 @@ export async function checkFocusRig(browser, origin) {
           requestAnimationFrame(() => requestAnimationFrame(() => done())),
         ),
     );
+  async function waitForZoom(locator) {
+    await settle();
+    await locator.evaluate(async (el) => {
+      const animations = [];
+      for (let node = el; node; node = node.parentElement)
+        animations.push(
+          ...node
+            .getAnimations()
+            .filter((a) => a.transitionProperty === 'transform'),
+        );
+      await Promise.allSettled(animations.map((a) => a.finished));
+    });
+  }
   async function point(locator, fraction = 0.5) {
     const box = await locator.boundingBox();
     assert.ok(box);
@@ -400,12 +413,14 @@ export async function checkFocusRig(browser, origin) {
   await expect(fit).toHaveAttribute('title', stretchedScale);
   const treeAmp = treeRoute.locator('[data-block="nam-A"]');
   const treeCab = treeRoute.locator('[data-block="cab-A"]');
+  await waitForZoom(treeAmp);
   const [ax, ay] = await point(treeAmp);
   await drag(treeAmp, [ax - 45, ay + 8]);
-  assert.ok(
-    Math.abs((await point(treeAmp))[0] - ax + 45) < 2,
-    'Tree body pans the drawing',
-  );
+  await expect
+    .poll(async () => Math.abs((await point(treeAmp))[0] - ax + 45), {
+      message: 'Tree body pans the drawing',
+    })
+    .toBeLessThan(2);
   assert.ok((await point(treeAmp))[0] < (await point(treeCab))[0]);
   await drag(grip(treeAmp), await point(treeCab, 0.75), true);
   assert.ok((await point(treeAmp))[0] < (await point(treeCab))[0]);
@@ -466,6 +481,7 @@ export async function checkFocusRig(browser, origin) {
       await button('Cancel').click();
     }
     {
+      await waitForZoom(card('echo-B'));
       const map = await card('echo-B').boundingBox();
       const wide = width >= 680 && height > 560;
       assert.ok(map.width >= (wide ? 160 : 140), width + ' opening width');
@@ -511,16 +527,7 @@ export async function checkFocusRig(browser, origin) {
       await fit.click();
       await settle();
       // Wait for the zoom transition before measuring the fitted route.
-      await chosen.evaluate(async (el) => {
-        const animations = [];
-        for (let node = el; node; node = node.parentElement)
-          animations.push(
-            ...node
-              .getAnimations()
-              .filter((a) => a.transitionProperty === 'transform'),
-          );
-        await Promise.allSettled(animations.map((a) => a.finished));
-      });
+      await waitForZoom(chosen);
       const bounds = await page
         .locator('[data-slot=route]')
         .first()

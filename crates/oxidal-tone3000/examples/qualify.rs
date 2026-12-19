@@ -2053,6 +2053,23 @@ fn qualify_ir_preparation(root: &std::path::Path) -> Result<(), Box<dyn Error>> 
         },
         &bytes,
     )?;
+    // Split cabinets require a classified mono IR. Keep the stereo example
+    // for whole presets and the rejected replacement check.
+    let mono = impulse_wav();
+    oxidal_presets::ModelStore::new(root.join("audition-models")).stage(
+        &oxidal_presets::ModelAsset {
+            schema: 1,
+            tone_id: 27,
+            model_id: 29,
+            title: "Mono cabinet".into(),
+            name: "Mono IR".into(),
+            format: "ir".into(),
+            sha256: format!("{:x}", Sha256::digest(&mono)),
+            tone: serde_json::json!({"id":27,"title":"Mono cabinet","format":"ir","gear":"cab",
+                "models":[{"id":29,"name":"Mono IR","model_url":"oxidal-model://fixture/mono.wav"}]}),
+        },
+        &mono,
+    )?;
     let mut engine = Engine::new(48000.0, 128)?;
     engine.reset_empty()?;
     let target = engine.slots()?[0].target.clone();

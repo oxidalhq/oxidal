@@ -568,7 +568,7 @@ function ListSteps(props: Props & { steps: IdStep[] }) {
             .tiles(step)
             .filter((t, i, all) => !(t.empty && all[i - 1]?.empty))
             .map((t) => (
-              <li key={t.id}>
+              <li key={t.id} data-node={step}>
                 {t.empty ? (
                   props.onSlot && (
                     <Button

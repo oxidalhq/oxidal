@@ -455,6 +455,20 @@ impl Authoring {
     pub fn working_receipt(&self) -> Option<&str> {
         self.working.as_deref()
     }
+    /// Future checkpoints belong to the newly selected copy. The export
+    /// process has already copied its history outside the render path.
+    pub fn adopt_copy(&mut self, id: String, history: Option<String>) -> Result<(), String> {
+        if !valid_receipt(&id)
+            || history.as_deref().is_some_and(|id| !valid_receipt(id))
+            || !self.history_settled()?
+            || self.gesture_pending()
+        {
+            return Err("Cannot switch the working preset during an edit".into());
+        }
+        self.source = format!("owned:{id}");
+        self.working = history;
+        Ok(())
+    }
     /// Adopt finished background checkpoints. Call before reading the receipt
     /// for a request, so a late receipt is not mistaken for that request's edit.
     pub fn collect_receipts(&mut self) {

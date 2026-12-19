@@ -1015,7 +1015,8 @@ async fn mixed_worker_http_controls_export_restart_exclusion_and_recovery() {
 
     assert!((control(&s, &native) - 0.6).abs() < 1e-5);
     // Rate/buffer changes reconstruct the confirmed unsaved controls.
-    let mut updated_stream = stream();
+    // Keep the confirmed host levels and venue EQ through both reconfiguration and rollback.
+    let mut updated_stream = s["configured"]["stream"].clone();
     updated_stream["input"]["sample_rate"] = json!(44100);
     updated_stream["output"]["sample_rate"] = json!(44100);
     updated_stream["input"]["period_frames"] = json!(256);
@@ -1033,8 +1034,9 @@ async fn mixed_worker_http_controls_export_restart_exclusion_and_recovery() {
     assert_eq!(pids(&executable).len(), 1);
     let stable_session = s["control"]["session"].clone();
     let mut invalid = updated_stream.clone();
-    invalid["input"]["period_frames"] = json!(129);
-    invalid["output"]["period_frames"] = json!(129);
+    // Only some plugins require a power of two. Exceed the stream limit instead.
+    invalid["input"]["period_frames"] = json!(2049);
+    invalid["output"]["period_frames"] = json!(2049);
     assert_eq!(
         post(&c, &url, &s, json!({"kind":"reconfigure","stream":invalid}))
             .await
@@ -1076,16 +1078,28 @@ async fn mixed_worker_http_controls_export_restart_exclusion_and_recovery() {
         if m["source"] == "Mixed rig" && m["sequence"].as_u64().unwrap() > monitor_sequence {
             assert_eq!(m["rig_phase"], "running");
             assert!(m["error"].is_null());
-            assert!(m["audio"]["frames"].as_u64().unwrap() > 0);
-            monitored = true;
-            break;
+            // The first running sample can precede the first rendered block.
+            if m["audio"]["frames"].as_u64().unwrap() > 0 {
+                monitored = true;
+                break;
+            }
         }
         tokio::time::sleep(Duration::from_millis(30)).await;
     }
-    assert!(monitored);
+    assert!(
+        monitored,
+        "no frames reported after restarting the mixed rig"
+    );
     assert!(before_frames > 0);
     // The monitor sends lifecycle invalidations immediately, not every meter sample.
-    // This is the same stream used to bypass BOOX's five-second polling interval.
+    // The app receives these on the shared device stream, including on e-paper.
+    let mut device = c
+        .get(format!("{url}/events"))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap();
     let mut events = c.get(format!("{url}/monitor/events")).send().await.unwrap();
     assert!(events.status().is_success());
     assert!(
@@ -1117,6 +1131,19 @@ async fn mixed_worker_http_controls_export_restart_exclusion_and_recovery() {
             .unwrap()
             .contains("event: lifecycle")
     );
+    tokio::time::timeout(Duration::from_millis(750), async {
+        let mut received = Vec::new();
+        while let Some(chunk) = device.chunk().await.unwrap() {
+            received.extend_from_slice(&chunk);
+            if String::from_utf8_lossy(&received).contains("event: lifecycle") {
+                return;
+            }
+        }
+        panic!("device stream closed before the playback update");
+    })
+    .await
+    .expect("device stream missed the playback change");
+    drop(device);
     let monitor = get(&c, &url, "monitor").await;
     assert!(matches!(
         monitor["rig_phase"].as_str(),
@@ -1154,8 +1181,12 @@ async fn mixed_worker_http_controls_export_restart_exclusion_and_recovery() {
     );
     let failed = phase(&c, &url, "failed").await;
     assert_eq!(failed["device_owned"], false);
-    // A lost running session restarts itself once the device is available again.
-    let resumed = phase(&c, &url, "running").await;
+    // A child exit alone must not trigger a restart loop. Automatic restart
+    // needs a disconnect and reconnect, which the null device cannot signal.
+    tokio::time::sleep(Duration::from_millis(2200)).await;
+    assert_eq!(get(&c, &url, "rig-audio").await["phase"], "failed");
+    assert!(pids(&executable).is_empty());
+    let resumed = apply(&c, &url, json!({"kind":"restart"})).await;
     assert_eq!(resumed["device_owned"], true);
     assert_eq!(pids(&executable).len(), 1);
     // A disconnected HTTP client does not own or cancel an accepted restart.
@@ -2160,6 +2191,23 @@ async fn builds_four_capture_scenes_offline_and_reopens_with_a_conditional_cabin
     let native = std::path::PathBuf::from(std::env::var_os("OXIDAL_TEST_NATIVE_WORKER").unwrap());
     let graph = std::path::PathBuf::from(std::env::var_os("OXIDAL_TEST_GRAPH_WORKER").unwrap());
     let root = std::env::temp_dir().join(format!("oxidal-four-capture-{}", std::process::id()));
+    // The capture builder requires the shipped stereo effects before preparing a scene.
+    let plugins = std::path::PathBuf::from(std::env::var_os("OXIDAL_QUALIFICATION_DATA").unwrap())
+        .join("test-plugins");
+    for effect in ["echo", "bloom"] {
+        let bundle = plugins.join(format!("oxidal-{effect}.lv2"));
+        std::fs::create_dir_all(&bundle).unwrap();
+        let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(format!("../oxidal-{effect}/lv2"));
+        for file in ["manifest.ttl".to_owned(), format!("{effect}.ttl")] {
+            std::fs::copy(source.join(&file), bundle.join(file)).unwrap();
+        }
+        std::fs::copy(
+            rig.parent().unwrap().join(format!("liboxidal_{effect}.so")),
+            bundle.join(format!("oxidal_{effect}.so")),
+        )
+        .unwrap();
+    }
     let presets = root.join("presets");
     let store = BundleStore::new(presets.join("bundles"));
     let models = ModelStore::new(presets.join("audition-models"));
