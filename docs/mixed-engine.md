@@ -226,7 +226,7 @@ and memory.
 - The device reports requested and active scene IDs separately.
 - Turning branch sleep off prepares muted branches before any new return uses them.
 - Save and working recovery retain the confirmed enable setting.
-- A rig that starts with branch sleep on, whether from its saved setting, a Retry or a buffer change, starts with the branches its first scene does not use already Asleep. None of them renders, so a tight buffer is not asked to carry every branch while they drain.
+- A rig that starts with branch sleep on, whether from its saved setting, a Retry or a buffer change, starts with the branches its first scene does not use already Asleep. None of them renders, so a tight buffer is not asked to carry every branch while they drain. Each native model in those branches is first run through 8,192 frames of silence on the owner thread, as a branch that drained would have been, so the first wake matches a branch that has been running (a model that has never run differs from one that has by about 0.08 for the first 30 ms or so). A model already bound to the render thread is left alone.
 
 The worker counts active, priming and draining branches against the same
 all-running graph bound it uses when branch sleep is off. Those counts

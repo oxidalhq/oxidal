@@ -12,6 +12,11 @@ const SILENCE: f32 = 2.0e-7;
 /// Constant offset still counted as silence: -100 dBFS, far below hearing.
 const OFFSET_LIMIT: f32 = 1.0e-5;
 const SETTLE_SECONDS: u64 = 2;
+/// Silence run through a model that starts asleep, so its first wake matches a
+/// model that has been running. The offline wake comparison needs about 3,000
+/// frames before the difference falls under 1e-4; this leaves a wide margin.
+pub(super) const WARM_FRAMES: usize = 8192;
+
 /// True when the block moves by less than `SILENCE` and sits below `OFFSET_LIMIT`.
 fn is_still(block: &[f32]) -> bool {
     let (low, high) = block
@@ -178,6 +183,21 @@ impl Sleep {
                 branch.phase = Phase::Asleep;
             }
         }
+    }
+
+    /// The nodes of branches that `settle_cold` would put to sleep.
+    pub(super) fn cold_nodes(&self) -> Vec<usize> {
+        if !self.enabled {
+            return Vec::new();
+        }
+        let cold =
+            |branch: &Branch| branch.phase == Phase::Draining && !branch.blend && !branch.wanted();
+        self.owners
+            .iter()
+            .enumerate()
+            .filter(|(_, owner)| owner.is_some_and(|i| cold(&self.branches[i])))
+            .map(|(node, _)| node)
+            .collect()
     }
 
     pub(super) fn buffer_bytes(&self) -> usize {

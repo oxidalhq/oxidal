@@ -929,10 +929,10 @@ impl PreparedPorts {
         self.samples.fill(0.0);
         if let Some(sleep) = &mut self.sleep {
             sleep.reset(&self.nodes);
-            // The last step before audio runs: nothing has sounded, so the
-            // branches the first scene does not use sleep at once.
-            sleep.settle_cold(&mut self.nodes);
         }
+        // The last step before audio runs: nothing has sounded, so the
+        // branches the first scene does not use sleep at once, warmed first.
+        self.settle_sleep_cold();
         self.verify_warm_scene_health()
     }
     pub(crate) fn frames(&self) -> usize {
@@ -1541,10 +1541,43 @@ impl PreparedPorts {
         }
     }
 
-    /// Before any audio has run: put the unused branches straight to sleep.
+    /// Before any audio has run: warm the unused branches, then put them
+    /// straight to sleep.
     pub(crate) fn settle_sleep_cold(&mut self) {
+        self.warm_cold_branches();
         if let Some(sleep) = self.sleep.as_mut() {
             sleep.settle_cold(&mut self.nodes);
+        }
+    }
+
+    /// A model that has never run starts from zero, so its first wake would
+    /// differ from a running model for about 30 ms. Run each native model of
+    /// a branch that is about to sleep through silence on this thread first,
+    /// as a branch that drained would have. A node already bound to the render
+    /// thread is left alone, and a refusal only skips the warm-up.
+    fn warm_cold_branches(&mut self) {
+        let Some(sleep) = &self.sleep else { return };
+        let cold = sleep.cold_nodes();
+        if cold.is_empty() {
+            return;
+        }
+        let blocks = sleep::WARM_FRAMES.div_ceil(self.frames);
+        let (mut left, mut right) = (vec![0.0_f32; self.frames], vec![0.0_f32; self.frames]);
+        for index in cold {
+            let node = &mut self.nodes[index];
+            if node.port.is_some() {
+                continue;
+            }
+            let Some(Processor::Native(engine)) = &mut node.processor else {
+                continue;
+            };
+            for _ in 0..blocks {
+                left.fill(0.0);
+                right.fill(0.0);
+                if engine.process(&mut left, &mut right).is_err() {
+                    break;
+                }
+            }
         }
     }
 
