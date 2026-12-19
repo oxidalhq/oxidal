@@ -641,6 +641,9 @@ test('native preset upload, durable library, exact download and rejected replace
 
 async function loadNativeDraft(page: Page, editor: Locator, sha: string) {
   const loader = editor.getByTestId('native-preset-loader');
+  // Wait for the initial worker snapshot before opening the loader. It
+  // controls the details element's key and whether it starts collapsed.
+  await expect(loader.locator('[role="combobox"]')).toBeEnabled();
   const expand = async () => {
     const summary = loader.locator('summary');
     await expect(summary).toBeVisible();
@@ -2675,7 +2678,7 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
   const manifest = JSON.parse(
     readFileSync(join(folder, 'manifest.json'), 'utf8'),
   );
-  manifest.name = `Browser rig ${info.project.name}`;
+  manifest.name = `Browser rig ${info.project.name} ${info.retry}`;
   const sources: Record<string, unknown> = {};
   for (const resource of manifest.resources) {
     const imported = await request.post('/api/v1/presets', {
@@ -3175,7 +3178,7 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
     .click();
   const saveDialog = page.getByRole('dialog', { name: 'Save copy' });
   const nameInput = saveDialog.getByLabel('Preset name', { exact: true });
-  const name = `Offline mixed ${info.project.name}`;
+  const name = `Offline mixed ${info.project.name} ${info.retry}`;
   await nameInput.fill(name);
   await page.unroute(documentUrl);
   const savedRevision = await saveMixedRig(page, request, saveDialog);
@@ -3309,26 +3312,31 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
             .toBeGreaterThan(scale);
         }
       }
-      const cramped = await tiles.evaluateAll((buttons) => {
-        const boxes = buttons.map((b) => b.getBoundingClientRect());
-        return boxes.some(
-          (b, i) =>
-            b.height < 43.5 ||
-            b.width < 43.5 ||
-            boxes
-              .slice(i + 1)
-              .some(
-                (other) =>
-                  Math.max(
-                    other.left - b.right,
-                    b.left - other.right,
-                    other.top - b.bottom,
-                    b.top - other.bottom,
-                  ) < 7.5,
-              ),
-        );
-      });
-      expect(cramped).toBe(false);
+      // Rotation and fit can still be settling on WebKit after the first paint.
+      const cramped = () =>
+        tiles.evaluateAll((buttons) => {
+          const boxes = buttons.map((b) => b.getBoundingClientRect());
+          return (
+            !boxes.length ||
+            boxes.some(
+              (b, i) =>
+                b.height < 43.5 ||
+                b.width < 43.5 ||
+                boxes
+                  .slice(i + 1)
+                  .some(
+                    (other) =>
+                      Math.max(
+                        other.left - b.right,
+                        b.left - other.right,
+                        other.top - b.bottom,
+                        b.top - other.bottom,
+                      ) < 7.5,
+                  ),
+            )
+          );
+        });
+      await expect.poll(cramped).toBe(false);
       if (await canvas.isVisible()) await canvas.press('0');
       expect(
         await page.evaluate(
@@ -3430,7 +3438,7 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
   const row = page.locator(
     `[data-library-kind="rig"][data-library-entry="${managedRevision}"]`,
   );
-  const label = `Managed ${info.project.name}`;
+  const label = `Managed ${info.project.name} ${info.retry}`;
   await row.getByRole('button', { name: /^Preset options:/ }).click();
   const naming = page.getByRole('dialog', {
     name: 'Preset options',
@@ -3563,7 +3571,7 @@ for (const layout of ['serial', 'scenes'] as const) {
         .click();
       await composer.getByLabel('Scene 2 name', { exact: true }).fill('Lead');
     }
-    const name = `Composed ${layout} ${info.project.name}`;
+    const name = `Composed ${layout} ${info.project.name} ${info.retry}`;
     await composer.getByLabel('Preset name', { exact: true }).fill(name);
     await composer
       .getByRole('button', { name: 'Add effect', exact: true })
@@ -3953,7 +3961,7 @@ test('mixed rig authoring separates guarded amp/cab stages and saves their live 
     .getByRole('button', { name: tone.name, exact: true })
     .click();
   const composer = page.getByRole('region', { name: 'Compose rig' });
-  const name = `Split ${info.project.name}`;
+  const name = `Split ${info.project.name} ${info.retry}`;
   await composer.getByLabel('Preset name', { exact: true }).fill(name);
   await composer
     .getByRole('button', { name: 'Separate amp & cab', exact: true })
@@ -4250,8 +4258,20 @@ test('mixed rig authoring separates guarded amp/cab stages and saves their live 
   await expect.poll(async () => (await state()).phase).toBe('stopped');
   await page.reload();
   await goTo(page, 'Library');
+  const recall = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/v1/rig-audio') &&
+      response.request().method() === 'POST' &&
+      ['start', 'restart'].includes(
+        response.request().postDataJSON()?.action?.kind,
+      ),
+  );
   await playSavedRig(page, name);
-  await expect.poll(async () => (await state()).phase).toBe('running');
+  const reply = await recall;
+  expect(reply.ok(), await reply.text()).toBe(true);
+  await expect
+    .poll(async () => (await state()).phase, { timeout: 20000 })
+    .toBe('running');
   expect((await state()).configured.revision).toBe(saved);
   expect((await state()).control.eq).toEqual(savedEq);
   for (const change of changes)
