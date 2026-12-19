@@ -5,6 +5,8 @@ import { ActionRow } from '../components/ui/form-layout';
 
 type Props = {
   error?: string | null;
+  /** One quiet line of guidance, such as what the rig asks of this device. */
+  advice?: string | null;
   busy: boolean;
   onRetry: () => void;
   onAudioSetup?: () => void;
@@ -12,6 +14,7 @@ type Props = {
 
 export function FocusAudioRecovery({
   error,
+  advice,
   busy,
   onRetry,
   onAudioSetup,
@@ -44,6 +47,9 @@ export function FocusAudioRecovery({
                   : 'The audio engine stopped. Your rig is still open.'}
             </p>
           </div>
+          {advice && (
+            <p className="m-0 text-sm text-muted-foreground">{advice}</p>
+          )}
           {error && (
             <details className="min-w-0 text-sm text-muted-foreground">
               <summary className="min-h-11 w-fit cursor-pointer content-center rounded-md focus-visible:outline-1! focus-visible:outline-offset-2 focus-visible:outline-brand!">

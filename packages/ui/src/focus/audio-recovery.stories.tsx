@@ -31,3 +31,22 @@ export const MissingModel: StoryObj<typeof meta> = {
 export const MissedDeadline: StoryObj<typeof meta> = {
   args: { error: 'Audio processing deadline missed' },
 };
+/**
+ * An overload stop of a heavy rig. The rig is still open to edit behind the
+ * panel; one quiet line says what the rig asked of this device, with no block
+ * on retrying.
+ */
+export const HeavyRig: StoryObj<typeof meta> = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/About 30 TONE3000 blocks/)).toBeVisible();
+    await expect(
+      canvas.getByRole('button', { name: 'Retry audio' }),
+    ).toBeEnabled();
+  },
+  args: {
+    error: 'Rig PCM made no progress for two seconds',
+    advice:
+      'About 30 TONE3000 blocks play at once. This device carries about 10 at 64 frames. Remove some blocks, or put presets that play in turn into scenes and let the silent ones sleep. Playing is still allowed; if audio stops, the rig stays open to edit.',
+  },
+};
