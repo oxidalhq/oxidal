@@ -2326,21 +2326,7 @@ impl RigPlayback {
     ) -> Reply {
         let (response, received) = oneshot::channel();
         let message = (request, response, access);
-        if matches!(
-            message.0,
-            OwnerRequest::Restore { .. }
-                | OwnerRequest::SealRollback { .. }
-                | OwnerRequest::Stop { .. }
-        ) {
-            self.commands
-                .send(message)
-                .await
-                .map_err(|_| "Audio owner stopped")?;
-        } else {
-            self.commands
-                .try_send(message)
-                .map_err(|_| "Audio owner is busy")?;
-        }
+        crate::audio_change::enqueue(&self.commands, message).await?;
         let mut state = received.await.map_err(|_| "Audio owner stopped")??;
         state.start_on_boot = self.boot.enabled(Role::Mixed);
         Ok(state)
