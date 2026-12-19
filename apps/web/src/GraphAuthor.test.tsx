@@ -278,13 +278,16 @@ it('uses the confirmed cursor once and keeps the previous label while the next s
   ).toBeVisible();
   expect(playing).toHaveBeenLastCalledWith('Playing effects');
   expect(screen.getByText('Opening Space effects…')).toBeVisible();
+  vi.mocked(graphAudioState).mockResolvedValue(nextSound);
   finish(nextSound);
   expect(
     await screen.findByRole('button', {
       name: /Playing preset: Space effects/,
     }),
   ).toBeVisible();
-  expect(playing).toHaveBeenLastCalledWith('Space effects');
+  await waitFor(() =>
+    expect(playing).toHaveBeenLastCalledWith('Space effects'),
+  );
 });
 
 it('finds effects presets, blocks a different sample rate and protects unsaved changes', async () => {
