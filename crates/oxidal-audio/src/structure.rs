@@ -19,12 +19,24 @@ pub struct ModelVariant {
     pub id: u32,
     pub name: String,
 }
+/// Where a block's model is: still loading, ready to play, or could not be
+/// loaded. Insertion tiles have none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BlockLoad {
+    Loading,
+    Ready,
+    Failed,
+}
 /// Exact native lane order, including insertion tiles. No provider credentials or model paths.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ChainBlock {
     pub id: String,
     pub insert: bool,
+    /// The engine's own load state for this block, so a tile can say so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub load: Option<BlockLoad>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tone_id: Option<u64>,
     /// Upstream IR playback mode, including the reason stereo is unavailable.

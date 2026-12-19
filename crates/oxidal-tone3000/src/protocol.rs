@@ -43,7 +43,9 @@ pub struct Editing {
     pub owner: String,
     pub target: String,
 }
-pub use oxidal_audio::structure::{ChainBlock, ChainLane, ChainLayout, MergeInfo, StructureEdit};
+pub use oxidal_audio::structure::{
+    BlockLoad, ChainBlock, ChainLane, ChainLayout, MergeInfo, StructureEdit,
+};
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EditorSnapshot {

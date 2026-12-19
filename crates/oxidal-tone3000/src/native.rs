@@ -13,6 +13,7 @@ impl std::fmt::Display for NativeError {
     }
 }
 impl std::error::Error for NativeError {}
+use crate::protocol::BlockLoad;
 type Result<T> = std::result::Result<T, NativeError>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -657,6 +658,7 @@ impl Engine {
                                 .ok_or_else(|| NativeError("Missing block identity".into()))?
                                 .into(),
                             insert: b["kind"] == "insert",
+                            load: block_load(b),
                             ir_image: b["irImage"].as_str().map(str::to_owned),
                             tone_id: b["tone"]["id"]
                                 .as_u64()
@@ -1958,5 +1960,55 @@ fn block_title(chain: &serde_json::Value, id: &str) -> Option<String> {
         }
         serde_json::Value::Array(items) => items.iter().find_map(|v| block_title(v, id)),
         _ => None,
+    }
+}
+
+/// The engine's own state for one block of its chain JSON: failed wins, then
+/// still loading (`modelLoading`, or `loaded` explicitly false), else ready.
+/// Insertion tiles have no model and so no state.
+fn block_load(block: &serde_json::Value) -> Option<BlockLoad> {
+    if block["kind"] == "insert" {
+        return None;
+    }
+    Some(if block["loadFailed"] == true {
+        BlockLoad::Failed
+    } else if block["modelLoading"] == true || block["loaded"] == false {
+        BlockLoad::Loading
+    } else {
+        BlockLoad::Ready
+    })
+}
+
+#[cfg(test)]
+mod block_load_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn reports_failed_loading_ready_and_nothing_for_an_insertion_tile() {
+        assert_eq!(block_load(&json!({"kind": "insert"})), None);
+        assert_eq!(
+            block_load(&json!({"loaded": true, "modelLoading": false, "loadFailed": true})),
+            Some(BlockLoad::Failed)
+        );
+        // A failure outranks a block that also reports loading.
+        assert_eq!(
+            block_load(&json!({"loaded": false, "modelLoading": true, "loadFailed": true})),
+            Some(BlockLoad::Failed)
+        );
+        assert_eq!(
+            block_load(&json!({"loaded": false, "modelLoading": true})),
+            Some(BlockLoad::Loading)
+        );
+        assert_eq!(
+            block_load(&json!({"loaded": false})),
+            Some(BlockLoad::Loading)
+        );
+        assert_eq!(
+            block_load(&json!({"loaded": true, "modelLoading": false})),
+            Some(BlockLoad::Ready)
+        );
+        // An older state that says nothing is not shown as loading.
+        assert_eq!(block_load(&json!({"blockId": "a"})), Some(BlockLoad::Ready));
     }
 }

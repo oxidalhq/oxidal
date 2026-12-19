@@ -2711,6 +2711,11 @@
         }
       ]
     },
+    "BlockLoad": {
+      "description": "Where a block's model is: still loading, ready to play, or could not be\nloaded. Insertion tiles have none.",
+      "type": "string",
+      "enum": ["loading", "ready", "failed"]
+    },
     "BlockSettingsCommand": {
       "oneOf": [
         {
@@ -3711,6 +3716,17 @@
         "ir_image": {
           "description": "Upstream IR playback mode, including the reason stereo is unavailable.",
           "type": ["string", "null"]
+        },
+        "load": {
+          "description": "The engine's own load state for this block, so a tile can say so.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockLoad"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "model_id": {
           "description": "The TONE3000 model this block plays, so the editor can name it among\nthe tone's models. Absent for files added on this unit.",

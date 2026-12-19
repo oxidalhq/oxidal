@@ -538,6 +538,11 @@ export type StructureEdit =
  */
 export type ChainLane = 'left' | 'right' | 'head' | 'tail';
 export type InputMode = 'stereo' | 'left' | 'right' | 'dual';
+/**
+ * Where a block's model is: still loading, ready to play, or could not be
+ * loaded. Insertion tiles have none.
+ */
+export type BlockLoad = 'loading' | 'ready' | 'failed';
 export type Phase2 = 'idle' | 'listening' | 'done' | 'timeout';
 export type ModelPhase =
   | 'verifying'
@@ -2260,6 +2265,10 @@ export interface ChainBlock {
    * Upstream IR playback mode, including the reason stereo is unavailable.
    */
   ir_image?: string | null;
+  /**
+   * The engine's own load state for this block, so a tile can say so.
+   */
+  load?: BlockLoad | null;
   /**
    * The TONE3000 model this block plays, so the editor can name it among
    * the tone's models. Absent for files added on this unit.
