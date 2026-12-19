@@ -174,7 +174,8 @@ keeps the result as a draft. **Resume audio** or **Retry audio** plays the
 draft, and Save keeps it. Block settings, power switches and path levels need
 audio, so they wait until it plays. The blocks and settings inside a TONE3000
 preset can also be changed without playing: Library › Edit without playing. The device refuses a draft while Protect is
-on.
+on. When a heavy rig has stopped the audio, the recovery panel adds one line
+saying what the rig asks of the device.
 
 ### Library, tools and docks
 
