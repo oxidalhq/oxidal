@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(OxidalHoldLV2 VERSION 0.1.0 LANGUAGES CXX)
+project(OxidalHoldLV2 VERSION 1.0.0 LANGUAGES CXX)
 include(CTest)
 
 # Oxidal Hold: an original spectral sustain effect. Needs only the LV2 headers.

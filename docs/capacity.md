@@ -5,23 +5,28 @@ They are guidance for that hardware, not product limits or a guarantee. Oxidal
 does not impose a NAM count. A more powerful Linux computer can run larger rigs;
 interfaces, supplies, cooling and other loads also change the result.
 
-## How many NAM models can play together
+## Switching between prepared rigs
 
 The audio thread pays for every native NAM instance in the playing rig at once,
 unless its branch sleeps. A ready preset that is not playing is loaded and takes
 memory but is not rendered. Count instances, not blocks.
 
-| Buffer     | Time per buffer | Instances that ran cleanly  |
-| ---------- | --------------- | --------------------------- |
-| 256 frames | 5.33 ms         | 14 or more (15 tested)      |
-| 128 frames | 2.67 ms         | 6                           |
-| 64 frames  | 1.33 ms         | 3 (4 usually, not reliably) |
+These tests counted NAM instances across prepared rigs. At 256 frames,
+the Pi switched 39 times between 14 rigs containing 15 lightweight instances
+in 45 seconds with the output muted. It missed no deadlines. The tests below
+measure switching capacity. For simultaneous processing, see the A2 results.
+
+| Buffer     | Time per buffer | Prepared instances that passed |
+| ---------- | --------------- | ------------------------------ |
+| 256 frames | 5.33 ms         | 15 across 14 rigs              |
+| 128 frames | 2.67 ms         | 6                              |
+| 64 frames  | 1.33 ms         | 3 (4 usually, not reliably)    |
 
 Heavier models cost more than the lightest ones, so a set of large A2 models fits
 fewer instances than these figures. At 256 frames, 7 instances from heavy presets
 fit and 10 did not.
 
-### A2 models at 96 frames
+## A2 models playing together at 96 frames
 
 Measured 2026-11-14 at 96 frames × 3 periods (2.0 ms per buffer) with Oxidal
 sounds that use TONE3000 A2 captures, outputs muted, 45 to 90 s per run:

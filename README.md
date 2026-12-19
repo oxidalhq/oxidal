@@ -18,9 +18,9 @@ Plug in a USB audio interface, open the rig in a browser on your phone, tablet
 or laptop, and play. Once your sounds are on the device, it works offline.
 
 > [!IMPORTANT]
-> **Oxidal is pre-release software.** It is tested on one setup: a Raspberry
-> Pi 5 (8 GB) with a Hotone Jogg USB audio interface. There is no image to
-> download yet; you build it from source. Expect changes between versions.
+> **Tested hardware** — Raspberry Pi 5 (8 GB) with a Hotone Jogg USB audio
+> interface. The ARM64 application bundle requires an existing Oxidal installation.
+> For a new SD card, build the OS image from source.
 
 ![Oxidal Focus layout showing a rig with two parallel amp paths and an open effect editor](docs/assets/screenshots/focus-map.png)
 
@@ -174,8 +174,8 @@ See [backing tracks, stems and chord sheets](docs/media.md).
 
 ### Factory sounds
 
-Oxidal includes more than 280 finished rigs, from single-amp sounds to large parallel
-rigs with eight scenes. They contain routing and settings only. A sound that
+The Library lists 324 factory rigs, including 284 with scenes. The rigs
+contain routing and settings only. A sound that
 needs a TONE3000 capture or an effect pack says so and offers to fetch it.
 
 See [Oxidal sounds](docs/factory-collection.md).
@@ -185,10 +185,9 @@ See [Oxidal sounds](docs/factory-collection.md).
 Amp captures use most of the processing time. These figures were measured on
 one Raspberry Pi 5 with a Hotone Jogg interface at 48 kHz.
 
-| Buffer             | Captures running at once         |
-| ------------------ | -------------------------------- |
-| 256 frames, 5.3 ms | 15 of the lightest captures      |
-| 96 frames, 2.0 ms  | 7 A2 Lite captures, or 5 A2 Full |
+At 96 frames (2 ms per buffer), one rig ran seven A2 Lite captures or five
+A2 Full captures together. A separate switching test at 256 frames covered
+15 lightweight captures across 14 prepared rigs. Only the selected rig played.
 
 A2 Lite and A2 Full are two sizes of NAM capture. Full costs more processing
 time. An effect costs far less than a capture: 32 effects after one amp ran
