@@ -90,7 +90,7 @@ export function rigLoadTitle(load: RigLoad): string {
  * TONE3000 blocks in each node that plays. A node saved as bypassed is
  * skipped; a preset the library does not list counts as nothing.
  */
-export function tone3000BlocksByNode(
+function tone3000BlocksByNode(
   manifest: RigDocument['manifest'],
   blocksBySha: ReadonlyMap<string, number>,
 ): Map<string, number> {
