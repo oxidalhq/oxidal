@@ -8,10 +8,7 @@ import {
 } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
-import {
-  Segment,
-  SegmentedControl,
-} from '@oxidal/design-system/components/segmented';
+import { ImportPresetsChoice } from '@oxidal/design-system/patterns/import-presets-choice';
 
 import { AdjustmentDialog } from '../../AdjustmentDialog';
 import { importPreset, type Preset, presetBlocks } from '../../api';
@@ -321,92 +318,104 @@ export function RigFileDrop({
         </div>
       )}
       {group && (
-        <AdjustmentDialog title="Parallel TONE3000 paths" onCancel={close}>
-          <ol className="grid max-h-[35dvh] gap-2 overflow-y-auto">
-            {group.files.map((input, i) => {
-              const preset = group.presets?.[i];
-              const duplicate =
-                preset &&
-                group.presets?.findIndex((p) => p.sha256 === preset.sha256);
-              return (
-                <li key={i} className="break-words">
-                  Path {i + 1} · {input.name}
-                  {preset && needsModelFiles(preset) && (
-                    <strong className="block text-sm text-destructive">
-                      Missing model files
-                    </strong>
-                  )}
-                  {duplicate != null && duplicate < i && (
-                    <span> · Same tone as path {duplicate + 1}</span>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-          {group.presets && !missing && empty && (
-            <SegmentedControl
-              aria-label="How the presets play"
-              value={form}
-              onValueChange={(value) => setForm(value as 'paths' | 'scenes')}
+        <AdjustmentDialog
+          title={
+            group.presets && !missing && empty
+              ? 'Add the presets'
+              : 'Parallel TONE3000 paths'
+          }
+          onCancel={close}
+        >
+          {group.presets ? (
+            <ImportPresetsChoice
+              names={group.files.map((input) => input.name)}
+              form={scenes ? 'scenes' : 'paths'}
+              onForm={setForm}
+              canChoose={!missing && empty}
+              rowNotes={group.presets.map((preset, i) => {
+                const duplicate = group.presets?.findIndex(
+                  (p) => p.sha256 === preset.sha256,
+                );
+                return (
+                  <>
+                    {needsModelFiles(preset) && (
+                      <strong className="block text-sm text-destructive">
+                        Missing model files
+                      </strong>
+                    )}
+                    {duplicate != null && duplicate < i && (
+                      <span> · Same tone as path {duplicate + 1}</span>
+                    )}
+                  </>
+                );
+              })}
+              note={
+                missing
+                  ? missingModelAdvice +
+                    ' The files are in Library. Your rig is unchanged.'
+                  : (scenes
+                      ? 'One preset plays at a time. Each scene takes its preset’s name. The others stay silent but keep using processing time until you prepare sleeping branches in the scene editor.'
+                      : 'All paths play together. Each starts at ' +
+                        (100 / group.files.length).toFixed(1) +
+                        '% level.') +
+                    (groupLoad ? ' ' + rigLoadLine(groupLoad) : '')
+              }
+              addDisabled={missing || !unchanged || !ready}
+              onCancel={close}
+              onAdd={() => {
+                if (missing || !group.presets || !unchanged || !ready) return;
+                const effects = group.presets.map((preset) => ({
+                  id: 'native-' + crypto.randomUUID(),
+                  kind: 'native' as const,
+                  name: preset.name,
+                  preset,
+                  source: {
+                    kind: 'original' as const,
+                    preset: preset.sha256,
+                  },
+                }));
+                close();
+                if (scenes) void rig.addScenes(effects);
+                else void rig.insertBlock(group.at, effects);
+              }}
             >
-              <Segment value="paths">Parallel paths</Segment>
-              <Segment value="scenes">Scenes</Segment>
-            </SegmentedControl>
+              {!unchanged && (
+                <p role="alert">The rig changed. Drop the files again.</p>
+              )}
+              {error && <p role="alert">{error}</p>}
+            </ImportPresetsChoice>
+          ) : (
+            <>
+              <ol className="grid max-h-[35dvh] gap-2 overflow-y-auto">
+                {group.files.map((input, i) => (
+                  <li key={i} className="break-words">
+                    Path {i + 1} · {input.name}
+                  </li>
+                ))}
+              </ol>
+              <p>
+                Import to Library in order. Your rig stays unchanged until you
+                add the paths.
+              </p>
+              {!unchanged && (
+                <p role="alert">The rig changed. Drop the files again.</p>
+              )}
+              {error && <p role="alert">{error}</p>}
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" onClick={close}>
+                  {busy ? 'Stop import' : 'Cancel'}
+                </Button>
+                <Button
+                  disabled={busy || !ready || !unchanged}
+                  onClick={() => void importGroup()}
+                >
+                  {busy
+                    ? `Importing ${progress} of ${group.files.length}…`
+                    : 'Import presets'}
+                </Button>
+              </div>
+            </>
           )}
-          <p>
-            {missing
-              ? missingModelAdvice +
-                ' The files are in Library. Your rig is unchanged.'
-              : group.presets
-                ? (scenes
-                    ? 'One preset plays at a time. Each scene takes its preset’s name. The others stay silent but keep using processing time until you prepare sleeping branches in the scene editor.'
-                    : 'All paths play together. Each starts at ' +
-                      (100 / group.files.length).toFixed(1) +
-                      '% level.') +
-                  (groupLoad ? ' ' + rigLoadLine(groupLoad) : '')
-                : 'Import to Library in order. Your rig stays unchanged until you add the paths.'}
-          </p>
-          {!unchanged && (
-            <p role="alert">The rig changed. Drop the files again.</p>
-          )}
-          {error && <p role="alert">{error}</p>}
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={close}>
-              {busy ? 'Stop import' : 'Cancel'}
-            </Button>
-            {group.presets ? (
-              <Button
-                disabled={missing || !unchanged || !ready}
-                onClick={() => {
-                  if (missing || !group.presets || !unchanged || !ready) return;
-                  const effects = group.presets.map((preset) => ({
-                    id: 'native-' + crypto.randomUUID(),
-                    kind: 'native' as const,
-                    name: preset.name,
-                    preset,
-                    source: {
-                      kind: 'original' as const,
-                      preset: preset.sha256,
-                    },
-                  }));
-                  close();
-                  if (scenes) void rig.addScenes(effects);
-                  else void rig.insertBlock(group.at, effects);
-                }}
-              >
-                {scenes ? 'Add as scenes' : 'Add parallel paths'}
-              </Button>
-            ) : (
-              <Button
-                disabled={busy || !ready || !unchanged}
-                onClick={() => void importGroup()}
-              >
-                {busy
-                  ? `Importing ${progress} of ${group.files.length}…`
-                  : 'Import presets'}
-              </Button>
-            )}
-          </div>
         </AdjustmentDialog>
       )}
       {!group && (file || error) && (
