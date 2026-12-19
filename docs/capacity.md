@@ -7,8 +7,9 @@ interfaces, supplies, cooling and other loads also change the result.
 
 ## How many NAM models can play together
 
-A prepared rig keeps every ready branch processing, so the audio thread pays for
-every native NAM instance in every ready rig at once. Count instances, not blocks.
+The audio thread pays for every native NAM instance in the playing rig at once,
+unless its branch sleeps. A ready preset that is not playing is loaded and takes
+memory but is not rendered. Count instances, not blocks.
 
 | Buffer     | Time per buffer | Instances that ran cleanly  |
 | ---------- | --------------- | --------------------------- |
@@ -47,20 +48,51 @@ Reverbs and parallel branches cost the most.
 
 ## The Load reading in the Rig
 
-The Rig adds the model blocks (NAM and IR) of every TONE3000 preset that plays, read from the preset files and leaving out their empty insertion slots, and compares the
-total with a guide for your saved audio buffer. The guide is 12 blocks at 64
-frames and grows in step with the buffer (24 at 128 frames). Nothing shows
-until the total passes the guide, so a regular chain stays quiet. Passing it
-shows **Load** beside CPU in the right margin, as a multiple of the guide.
+The Rig adds the model blocks (NAM and IR) of every TONE3000 preset that plays,
+read from the preset files and leaving out their empty insertion slots, and
+compares the total with a guide for your saved audio buffer. Nothing shows until
+the total passes the guide, so a regular chain stays quiet. Passing it shows
+**Load** beside CPU in the right margin, as a multiple of the guide, and it stays
+there while audio is stopped so you can trim. While the rig is over the guide, a
+path's routing panel adds how many of the total blocks that path carries, for
+example "Path 2 of 9 · 4 of 30 blocks". The reading never blocks importing,
+editing or playing. A saved bypass takes a preset out of the total.
 
-The guide is provisional. It comes from the v0.0.14 offline timings on a
-Raspberry Pi 5 (about 50 µs of a 1,333 µs buffer per block while the rig
-plays, keeping half the buffer free) and from a rig of about 30 blocks that
-stopped the audio worker at 64 frames. It is not yet a measured curve.
-While the rig is over the guide, a path's routing panel adds how many of the
-total blocks that path carries, for example "Path 2 of 9 · 4 of 30 blocks", so
-you can see what to remove first. The reading never blocks importing, editing or playing. A saved bypass takes a
-preset out of the total; scene paths that sleep are not yet taken out.
+### What the guide is built from
+
+Measured on one Raspberry Pi 5 with the Hotone Jogg at 48 kHz, 2026-12-19, with
+the nine TONE3000 v0.0.14 factory presets (30 models) as parallel paths and
+every path rendering:
+
+| Buffer     | Callback time (median) | Buffer time | Share of the buffer | Result                                            |
+| ---------- | ---------------------- | ----------- | ------------------- | ------------------------------------------------- |
+| 64 frames  | 2,263 µs               | 1,333 µs    | 170%                | Fails before it settles                           |
+| 128 frames | 3,125 µs               | 2,667 µs    | 117%                | Fails: "Rig PCM made no progress for two seconds" |
+| 256 frames | 4,811 µs               | 5,333 µs    | 90%                 | Runs, with about one callback in three too late   |
+
+The three points fit a fixed cost of about 48 µs per model per callback plus
+0.44 µs per model per frame. The guide keeps the total at 60% of the buffer's
+time: 10 models at 64 frames, 15 at 128, 19 at 256 and 23 at 512. A larger buffer
+helps less than its length suggests, because the work is bound by the
+processor: no offered buffer carries the nine factory presets playing together.
+The rig worker held about 1.03 GB with all nine loaded, whatever the buffer.
+This is one rig on one unit; other presets and devices will differ.
+
+### Scenes with sleeping branches
+
+The same nine presets as scenes, one playing and the rest asleep (Scenes sheet ›
+Silent branches › Sleep after Prepare and sleep), measured the same way:
+
+| Buffer     | Callback time (median) | Share of the buffer | Result                   |
+| ---------- | ---------------------- | ------------------- | ------------------------ |
+| 256 frames | 959 µs                 | 18%                 | Clean, no late callbacks |
+| 128 frames | 569 µs                 | 21%                 | Clean, no late callbacks |
+
+Sleeping cut the processing to about a fifth, and the memory stayed at about
+1.04 GB, because the models stay loaded. At 64 frames the rig started with
+**Keep running** and failed within seconds, before Sleep could be switched on:
+the Sleep choice does not carry over a restart or a buffer change, so it has to
+be switched on again each time the rig starts.
 
 ## What is not yet measured
 

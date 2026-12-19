@@ -15,26 +15,37 @@ export type RigLoad = {
   blocks: number;
   /** The saved audio buffer, in frames. */
   frames: number;
-  /** What one stream carries at that buffer, as the Library guides it. */
+  /** What one stream carries at that buffer, from the measured cost. */
   guide: number;
   /** The smallest offered buffer that carries `blocks`, if one does. */
   suggestedFrames: number | null;
 };
 
 /**
- * TONE3000 blocks one Raspberry Pi 5 plays at once at 64 frames. PROVISIONAL:
- * from the v0.0.14 offline timings on the Pi (about 50 µs of a 1,333 µs
- * buffer per block with the rig playing) with half the buffer kept free, and
- * from the owner's nine-preset rig of about 30 blocks stopping the audio
- * worker at 64 frames. Replace it with the measured curve in docs/capacity.md.
+ * What a TONE3000 model costs one Raspberry Pi 5 core, MEASURED on the nine
+ * v0.0.14 factory presets (30 models) playing together in one rig, at 48 kHz:
+ * the audio callback took 3,125 µs at 128 frames and 4,811 µs at 256 frames,
+ * and 2,263 µs at 64 frames. That fits a fixed cost per model per callback
+ * plus a cost per frame, so a bigger buffer helps less than its length
+ * suggests: the work is bound by the processor, not by the buffer.
+ * @see docs/capacity.md
  */
-const BLOCKS_AT_64_FRAMES = 12;
+const CALLBACK_US_PER_MODEL = 48;
+const FRAME_US_PER_MODEL = 0.44;
+/** Share of the buffer's time the guide fills, keeping the rest for jitter. */
+const TARGET_LOAD = 0.6;
+const SAMPLE_RATE = 48000;
 /** Offered buffers above this add too much delay to play live. */
 const LARGEST_BUFFER = 512;
 
-/** What one stream carries at this buffer, scaled with its length. */
-export function rigBlockGuide(frames: number): number {
-  return Math.floor((BLOCKS_AT_64_FRAMES * frames) / 64);
+/** What one stream carries at this buffer, from the measured cost. */
+export function rigBlockGuide(
+  frames: number,
+  sampleRate = SAMPLE_RATE,
+): number {
+  const bufferUs = (frames * 1_000_000) / sampleRate;
+  const perModelUs = CALLBACK_US_PER_MODEL + FRAME_US_PER_MODEL * frames;
+  return Math.floor((TARGET_LOAD * bufferUs) / perModelUs);
 }
 
 /** `null` for a regular chain: nothing shows until the estimate passes the guide. */
@@ -66,7 +77,7 @@ export function rigLoadValue(load: RigLoad): string {
 export function rigLoadLine(load: RigLoad): string {
   const advice = load.suggestedFrames
     ? `A buffer of ${load.suggestedFrames} frames carries it.`
-    : 'Remove some blocks or paths, or use a larger buffer.';
+    : 'Remove some blocks, or put presets that play in turn into scenes and let the silent ones sleep.';
   return `About ${load.blocks} TONE3000 blocks play at once. This device carries about ${load.guide} at ${load.frames} frames. ${advice} Playing is still allowed; if audio stops, the rig stays open to edit.`;
 }
 

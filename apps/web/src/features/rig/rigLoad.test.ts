@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import type { RigDocument } from '../../api';
 import {
   pathBlocks,
+  rigBlockGuide,
   rigLoadFor,
   rigLoadTitle,
   rigLoadValue,
@@ -13,24 +14,31 @@ it('shows nothing for a regular chain at the saved buffer', () => {
   expect(rigLoadFor(0, 64)).toBeNull();
   // An amp, a cab and a few pedals sit well inside the guide at 64 frames.
   expect(rigLoadFor(6, 64)).toBeNull();
-  expect(rigLoadFor(12, 64)).toBeNull();
-  // The same rig is heavy at a smaller buffer but not a larger one.
-  expect(rigLoadFor(20, 64)).not.toBeNull();
-  expect(rigLoadFor(20, 128)).toBeNull();
+  expect(rigLoadFor(10, 64)).toBeNull();
+  expect(rigLoadFor(11, 64)).not.toBeNull();
   // No saved buffer, no guess.
   expect(rigLoadFor(30, null)).toBeNull();
   expect(rigLoadFor(30, undefined)).toBeNull();
 });
 
 it('follows the saved buffer, not a fixed 64 frames', () => {
-  const small = rigLoadFor(30, 64)!;
-  const large = rigLoadFor(30, 128)!;
-  expect(small.guide).toBeLessThan(large.guide);
-  expect(small.frames).toBe(64);
-  expect(large.frames).toBe(128);
-  // A bigger buffer is offered when one carries the blocks.
-  expect(rigLoadFor(30, 64)!.suggestedFrames).toBe(192);
-  // None is offered for a rig no allowed buffer carries.
+  expect(rigLoadFor(17, 64)).not.toBeNull();
+  expect(rigLoadFor(17, 128)).not.toBeNull();
+  expect(rigLoadFor(17, 192)).toBeNull();
+  expect(rigLoadFor(17, 64)!.suggestedFrames).toBe(192);
+  expect(rigLoadFor(17, 64)!.frames).toBe(64);
+});
+
+it('is bound by the processor, so a bigger buffer helps less than its length', () => {
+  // Measured: the guide grows far slower than the buffer does.
+  expect(rigBlockGuide(64)).toBe(10);
+  expect(rigBlockGuide(128)).toBe(15);
+  expect(rigBlockGuide(256)).toBe(19);
+  expect(rigBlockGuide(256) / rigBlockGuide(64)).toBeLessThan(2);
+  // The nine factory presets, 30 models, are over it at every offered buffer.
+  for (const frames of [64, 128, 256, 512])
+    expect(rigLoadFor(30, frames)).not.toBeNull();
+  expect(rigLoadFor(30, 64)!.suggestedFrames).toBeNull();
   expect(rigLoadFor(400, 64)!.suggestedFrames).toBeNull();
 });
 
