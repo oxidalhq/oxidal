@@ -135,6 +135,13 @@ offers **Undo** for ten seconds. The key does nothing while you type in a
 field, while a dialog is open, while a change is being applied, or while
 Protect is on.
 
+### While the Rig applies a change
+
+After about a third of a second, the pointer over the Rig changes to the
+progress pointer while a change is applied or a preset is starting. Clicks
+still work. Touch screens and e-paper have no pointer: the bar says "Applying
+the change…", and screen readers hear that the Rig is busy.
+
 ### While audio is stopped
 
 A stopped rig, or one that stopped after a fault, keeps its preset open. The

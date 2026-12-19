@@ -1,2 +1,10 @@
 @import '@oxidal/design-system/styles/index.css';
 @source '../../../packages/ui/src';
+
+/* A change is being applied or a preset is starting: the pointer says so and
+   every click still works. Touch and e-paper have no pointer; aria-busy and the
+   bar's text carry it there. */
+.rig-editor[data-busy],
+.rig-editor[data-busy] * {
+  cursor: progress !important;
+}

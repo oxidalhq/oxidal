@@ -35,6 +35,7 @@ import { StompControls } from './features/rig/StompControls';
 import { useMixedRigSession } from './features/rig/useMixedRigSession';
 import { GuitarPicker } from './GuitarSettings';
 import { friendlyError } from './lib/friendlyError';
+import { useDelayedFlag } from './lib/useDelayedFlag';
 import { MasterLevel } from './MasterLevel';
 import { PerformView } from './PerformView';
 import { boostKey, choiceKey } from './presetChoices';
@@ -85,6 +86,15 @@ export function MixedRig(props: {
       window.clearInterval(timer);
     };
   }, [protectRefusal, clearError]);
+  // The pointer says a change is being applied or a preset is starting; every
+  // click still works. Touch and e-paper have no pointer: the bar's "Applying
+  // the change…" and aria-busy say the same.
+  const busyPointer = useDelayedFlag(
+    !!rig.editing ||
+      !!vm?.performSwitching ||
+      vm?.state.phase === 'starting' ||
+      vm?.state.phase === 'stopping',
+  );
   if (!vm) return null;
   const waiting = rigBusy(vm, rig);
   const {
@@ -323,6 +333,8 @@ export function MixedRig(props: {
           className="rig-editor flex min-h-0 min-w-0 flex-1 flex-col gap-3 border-0 bg-transparent p-0 shadow-none data-loading:[&>:not([data-slot=rig-heading]):not([data-rig-switching])]:hidden"
           aria-label="Sounding mixed rig"
           data-loading={performSwitching || undefined}
+          data-busy={busyPointer || undefined}
+          aria-busy={busyPointer || undefined}
         >
           {!stage && (
             <RigHeader
