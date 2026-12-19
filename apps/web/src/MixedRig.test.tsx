@@ -10,6 +10,8 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { resetNotices, useNotices } from '@oxidal/design-system/notices';
+
 import {
   installedLv2,
   libraryCatalog,
@@ -1473,6 +1475,76 @@ it.each(['stopped', 'failed'] as const)(
     });
   },
 );
+
+/** Shows the notices that the Rig posts, with their actions. */
+function NoticeProbe() {
+  const notices = useNotices();
+  return (
+    <ul aria-label="Notices">
+      {notices.map((notice) => (
+        <li key={notice.id}>
+          {notice.text}
+          {notice.action && (
+            <button onClick={notice.action.run}>{notice.action.label}</button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+it('removes the selected block with Delete and brings it back with Undo, on a rig that is not playing', async () => {
+  resetNotices();
+  const { state, manifest } = twoPaths([], [], 'stopped');
+  let published = false;
+  vi.mocked(rigAudioState).mockImplementation(
+    async () =>
+      (published
+        ? { ...state, configured: { ...state.configured!, revision: 'next' } }
+        : state) as never,
+  );
+  vi.mocked(rigDocument).mockImplementation(
+    async (revision) => ({ revision, manifest }) as never,
+  );
+  vi.mocked(publishRig).mockImplementation(async (request) => {
+    published = true;
+    return {
+      revision: 'next',
+      manifest: JSON.parse(request.manifest_json),
+    } as never;
+  });
+  render(<NoticeProbe />);
+  const chain = await screen.findByRole('group', { name: 'Signal chain' });
+  fireEvent.click(
+    await within(chain).findByRole('button', { name: /^dirt(?: |$)/i }),
+  );
+  await screen.findByRole('button', { name: 'Remove dirt' });
+  fireEvent.keyDown(document.body, { key: 'Delete' });
+  await waitFor(() => expect(publishRig).toHaveBeenCalledTimes(1));
+  const removed = JSON.parse(
+    vi.mocked(publishRig).mock.calls[0]![0].manifest_json,
+  );
+  expect(
+    removed.oxidal.graph.nodes.some(
+      (node: { id: string }) => node.id === 'dirt',
+    ),
+  ).toBe(false);
+  // The notice names the block and offers it back; nothing started audio.
+  const list = await screen.findByRole('list', { name: 'Notices' });
+  expect(await within(list).findByText(/Removed dirt/)).toBeVisible();
+  expect(playScenes).not.toHaveBeenCalled();
+  fireEvent.click(within(list).getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(publishRig).toHaveBeenCalledTimes(2));
+  const restored = JSON.parse(
+    vi.mocked(publishRig).mock.calls[1]![0].manifest_json,
+  );
+  expect(
+    restored.oxidal.graph.nodes.some(
+      (node: { id: string }) => node.id === 'dirt',
+    ),
+  ).toBe(true);
+  expect(restored.id).toBe(manifest.id);
+});
 
 it('keeps confirmed path levels and bypass settings when changing routing', async () => {
   const { state, manifest } = twoPaths();

@@ -1278,9 +1278,11 @@ export function useMixedRigSession({
   /** Undo or Redo waiting for the player to accept losing unsaved changes. */
   const [stepping, setStepping] = useState<-1 | 1 | null>(null);
   /** A block the Delete key just removed, offered back with Undo for a while. */
-  const [removedNote, setRemovedNote] = useState<{ label: string } | null>(
-    null,
-  );
+  const [removedNote, setRemovedNote] = useState<{
+    label: string;
+    /** The revision the block was removed from. */
+    before: string;
+  } | null>(null);
   useEffect(() => {
     if (!removedNote) return;
     const timer = setTimeout(() => setRemovedNote(null), 10000);
@@ -1616,13 +1618,47 @@ export function useMixedRigSession({
     setRemovedNote(null);
     const before = current.current?.configured?.revision;
     await removeBlock(id);
-    if (alive.current && current.current?.configured?.revision !== before)
-      setRemovedNote({ label });
+    if (
+      alive.current &&
+      before &&
+      current.current?.configured?.revision !== before
+    )
+      setRemovedNote({ label, before });
   }
-  /** Undo the last Delete: the same step back as the history arrow. */
-  function undoRemoved() {
+  /**
+   * Undo the last Delete: the preset as it was before, put back as the next
+   * version. It does not need the edit history, which a first edit of a
+   * factory sound does not keep.
+   */
+  async function undoRemoved() {
+    const note = removedNote;
     setRemovedNote(null);
-    void stepHistory(-1, true);
+    if (!note) return;
+    try {
+      const earlier = await loadDocument(note.before);
+      await rebuild(
+        ({ opened, name }) => ({
+          manifest_json: JSON.stringify({
+            ...earlier.manifest,
+            id: opened.manifest.id,
+            name,
+          }),
+          resources: Object.fromEntries(
+            earlier.manifest.resources.map((resource) => [
+              resource.id,
+              {
+                kind: 'bundle',
+                revision: earlier.revision,
+                resource: resource.id,
+              },
+            ]),
+          ),
+        }),
+        { discoverPlugins: false, keepLiveSound: true },
+      );
+    } catch (cause) {
+      if (alive.current) setError(friendlyError(cause, 'bring the block back'));
+    }
   }
   /** Insert from any Rig surface using the same connection and apply path. */
   function insertBlock(
