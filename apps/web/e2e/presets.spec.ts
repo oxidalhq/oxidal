@@ -2777,8 +2777,10 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
   await expect(page.locator('[data-slot="native-eq-graph"]')).toHaveCount(1);
   await allControls();
   const openDetail = async () => {
-    if (await page.getByRole('button', { name: /^All controls/ }).isVisible())
-      await allControls();
+    const open = page.getByRole('button', { name: /^All controls/ });
+    const undo = page.getByRole('button', { name: 'Undo change', exact: true });
+    await expect(open.or(undo).first()).toBeVisible();
+    if (await open.isVisible()) await allControls();
   };
   const layoutBefore = (await get()).control.authoring[0].status.layout;
   const nativeGain = (await get()).control.controls.find(
@@ -4820,9 +4822,16 @@ test('mixed rig authoring: local NAM and IR collections audition without provide
   await expect
     .poll(async () => (await get()).configured.stream.hear_yourself)
     .toBe(false);
+  const toneApplied = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/v1/rig-audio') &&
+      response.request().method() === 'POST' &&
+      response.request().postDataJSON()?.action?.command?.kind === 'test_tone',
+  );
   await utilities
     .getByRole('button', { name: 'Output test · quiet', exact: true })
     .click();
+  expect((await toneApplied).ok()).toBe(true);
   expect((await get()).control.controls).toEqual(beforeHost);
   await command({ kind: 'restart' });
   await page.reload();
