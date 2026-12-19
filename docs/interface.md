@@ -149,6 +149,16 @@ loads (**Loading**) or when the model could not be loaded (**Failed**). Hover a
 failed block for the reason. The usual fix is to open the preset in Library and
 get its captures from TONE3000, then play it again.
 
+### Adding several presets to an empty rig
+
+Choose or drop two or more `.t3kpreset` files on an empty rig. After they are
+imported, pick how they play. **Parallel paths** plays them all together, at
+equal levels. **Scenes** plays one at a time, and each scene takes its preset's
+name. Scenes that are not playing are silent but keep using processing time
+until you prepare sleeping branches in the scene editor. If the blocks that play
+at once pass what this device carries at your audio buffer, one line says so;
+adding is never held back.
+
 ### While audio is stopped
 
 A stopped rig, or one that stopped after a fault, keeps its preset open. The

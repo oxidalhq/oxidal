@@ -8,6 +8,10 @@ import {
 } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
+import {
+  Segment,
+  SegmentedControl,
+} from '@oxidal/design-system/components/segmented';
 
 import { AdjustmentDialog } from '../../AdjustmentDialog';
 import { importPreset, type Preset } from '../../api';
@@ -84,6 +88,8 @@ export function RigFileDrop({
     presets?: Preset[];
   }>();
   const [progress, setProgress] = useState(0);
+  // How several presets play together; parallel paths unless the player picks.
+  const [form, setForm] = useState<'paths' | 'scenes'>('paths');
   const [receipt, setReceipt] = useState<Preset>();
   const [busy, setBusy] = useState(false);
   const upload = useRef<AbortController | null>(null);
@@ -95,6 +101,7 @@ export function RigFileDrop({
     setGroup(undefined);
     setProgress(0);
     setReceipt(undefined);
+    setForm('paths');
     setError('');
     setBusy(false);
   }
@@ -167,6 +174,7 @@ export function RigFileDrop({
     group.opening.session === vm.state.session &&
     group.opening.configured?.revision === vm.state.configured?.revision;
   const missing = group?.presets?.some(needsModelFiles);
+  const scenes = form === 'scenes' && empty;
   // What the rig would play once these paths join it, against this device.
   const existingBlocks = useTone3000Blocks(rig.matching);
   const groupLoad = group?.presets
@@ -310,14 +318,26 @@ export function RigFileDrop({
               );
             })}
           </ol>
+          {group.presets && !missing && empty && (
+            <SegmentedControl
+              aria-label="How the presets play"
+              value={form}
+              onValueChange={(value) => setForm(value as 'paths' | 'scenes')}
+            >
+              <Segment value="paths">Parallel paths</Segment>
+              <Segment value="scenes">Scenes</Segment>
+            </SegmentedControl>
+          )}
           <p>
             {missing
               ? missingModelAdvice +
                 ' The files are in Library. Your rig is unchanged.'
               : group.presets
-                ? 'All paths play together. Each starts at ' +
-                  (100 / group.files.length).toFixed(1) +
-                  '% level.' +
+                ? (scenes
+                    ? 'One preset plays at a time. Each scene takes its preset’s name. The others stay silent but keep using processing time until you prepare sleeping branches in the scene editor.'
+                    : 'All paths play together. Each starts at ' +
+                      (100 / group.files.length).toFixed(1) +
+                      '% level.') +
                   (groupLoad ? ' ' + rigLoadLine(groupLoad) : '')
                 : 'Import to Library in order. Your rig stays unchanged until you add the paths.'}
           </p>
@@ -345,10 +365,11 @@ export function RigFileDrop({
                     },
                   }));
                   close();
-                  void rig.insertBlock(group.at, effects);
+                  if (scenes) void rig.addScenes(effects);
+                  else void rig.insertBlock(group.at, effects);
                 }}
               >
-                Add parallel paths
+                {scenes ? 'Add as scenes' : 'Add parallel paths'}
               </Button>
             ) : (
               <Button

@@ -33,7 +33,7 @@ import {
   readyRevisions,
 } from '../../presetChoices';
 import { routeAfter } from '../../rigChain';
-import type { DraftEffect } from '../../rigDraft';
+import { type DraftEffect, sceneRig } from '../../rigDraft';
 import {
   buildRoute,
   buildSceneRoute,
@@ -1602,6 +1602,15 @@ export function useMixedRigSession({
       );
     return editChain((route) => routeRemove(route, id));
   }
+  /** An empty rig takes these presets as scenes: one plays at a time, each
+   * scene takes its preset's name. */
+  function addScenes(effects: DraftEffect[]) {
+    return rebuild(
+      ({ opened, name, profile }) =>
+        sceneRig(opened.manifest.id, name, effects, profile),
+      { discoverPlugins: false },
+    );
+  }
   /** Delete key: removes the block, then offers it back with Undo. */
   async function deleteBlock(id: string, label: string) {
     setRemovedNote(null);
@@ -2211,6 +2220,7 @@ export function useMixedRigSession({
     rebuild,
     editChain,
     removeBlock,
+    addScenes,
     deleteBlock,
     removedNote,
     undoRemoved,

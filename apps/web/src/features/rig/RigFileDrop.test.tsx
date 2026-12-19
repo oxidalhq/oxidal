@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { importPreset } from '../../api';
 import { RigFileDrop } from './RigFileDrop';
@@ -20,6 +20,7 @@ function setup(
   const rig = {
     setPicker: vi.fn(),
     insertBlock: vi.fn(),
+    addScenes: vi.fn(),
     choose: vi.fn(),
     matching: {
       manifest: {
@@ -279,3 +280,57 @@ it.each([2, 20])(
     expect(rig.insertBlock).toHaveBeenCalledTimes(1);
   },
 );
+
+describe('several presets on an empty rig', () => {
+  const imported = async () => {
+    vi.mocked(importPreset).mockImplementation(
+      async (f) =>
+        ({
+          name: f.name.replace(/\.t3kpreset$/i, ''),
+          sha256: f.name,
+          block_count: 2,
+          embedded_bytes: 512,
+        }) as never,
+    );
+    fireEvent.click(screen.getByText('Import presets'));
+    await screen.findByText('Add parallel paths');
+  };
+
+  it('plays them together unless the player picks scenes', async () => {
+    const { rig, drop } = setup();
+    drop(files, 'Canvas');
+    await imported();
+    expect(
+      screen.getByRole('radiogroup', { name: 'How the presets play' }),
+    ).toBeVisible();
+    fireEvent.click(screen.getByText('Add parallel paths'));
+    expect(rig.insertBlock).toHaveBeenCalledTimes(1);
+    expect(rig.addScenes).not.toHaveBeenCalled();
+  });
+
+  it('adds them as scenes named after their presets', async () => {
+    const { rig, drop } = setup();
+    drop(files, 'Canvas');
+    await imported();
+    fireEvent.click(screen.getByRole('radio', { name: 'Scenes' }));
+    expect(
+      screen.getByText(/One preset plays at a time/, { exact: false }),
+    ).toBeVisible();
+    fireEvent.click(screen.getByText('Add as scenes'));
+    expect(rig.insertBlock).not.toHaveBeenCalled();
+    expect(rig.addScenes).toHaveBeenCalledTimes(1);
+    const effects = rig.addScenes.mock.calls[0]![0] as { name: string }[];
+    expect(effects.map((e) => e.name)).toEqual(
+      files.map((f) => f.name.replace(/\.t3kpreset$/i, '')),
+    );
+  });
+
+  it('offers no choice when the rig already has blocks', async () => {
+    const { drop } = setup('amp');
+    drop(files, 'Gap');
+    await imported();
+    expect(
+      screen.queryByRole('radiogroup', { name: 'How the presets play' }),
+    ).toBeNull();
+  });
+});
