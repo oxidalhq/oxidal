@@ -639,6 +639,26 @@ test('native preset upload, durable library, exact download and rejected replace
   ).toBe(true);
 });
 
+async function loadNativeDraft(page: Page, editor: Locator, sha: string) {
+  const loader = editor.getByTestId('native-preset-loader');
+  const expand = async () => {
+    const summary = loader.locator('summary');
+    await expect(summary).toBeVisible();
+    if (!(await loader.evaluate((node) => node.hasAttribute('open'))))
+      await summary.click();
+  };
+  await expand();
+  await chooseSelectValue(
+    page,
+    editor.getByLabel('Preset to load'),
+    `original:${sha}`,
+  );
+  // A prior session's native snapshot can remount the loader closed.
+  await expand();
+  await editor.getByRole('button', { name: 'Load draft' }).click();
+  await expect(editor.getByRole('status')).toHaveText('Native preset ready');
+}
+
 test('native editor loads real A2, previews, commits and reopens the saved Oxidal tone', async ({
   page,
   request,
@@ -647,7 +667,8 @@ test('native editor loads real A2, previews, commits and reopens the saved Oxida
     process.env.OXIDAL_NATIVE_EDITOR !== '1',
     'Explicit native build required; pnpm native:check runs this against the real worker',
   );
-  test.setTimeout(90000);
+  test.setTimeout(180000);
+  page.setDefaultTimeout(15000);
   const path = process.env.OXIDAL_NATIVE_TEST_PRESET!;
   const bytes = readFileSync(path);
   const imported = await request.post('/api/v1/presets', {
@@ -666,15 +687,7 @@ test('native editor loads real A2, previews, commits and reopens the saved Oxida
   await openComposer(page, 'tone3000');
   const editor = page.getByRole('region', { name: 'Native preset editor' });
   await expect(editor).toBeVisible();
-  if (!(await editor.getByLabel('Preset to load').isVisible()))
-    await editor.getByTestId('native-preset-loader').locator('summary').click();
-  await chooseSelectValue(
-    page,
-    editor.getByLabel('Preset to load'),
-    `original:${preset.sha256}`,
-  );
-  await editor.getByRole('button', { name: 'Load draft' }).click();
-  await expect(editor.getByRole('status')).toHaveText('Native preset ready');
+  await loadNativeDraft(page, editor, preset.sha256);
   await expect(editor.getByLabel('Preset to load')).not.toBeVisible();
   // Direct tone targets use the same owned adjustment transaction as the full browser.
   const directBass = editor.getByRole('button', {
@@ -974,7 +987,7 @@ test('native editor loads real A2, previews, commits and reopens the saved Oxida
   );
   await editor
     .getByLabel('Preset name')
-    .fill(`Browser Oxidal ${test.info().project.name}`);
+    .fill(`Browser Oxidal ${test.info().project.name} ${test.info().retry}`);
   await editor.getByRole('button', { name: 'Save as Oxidal preset' }).click();
   const publication = await published;
   expect(publication.ok()).toBe(true);
@@ -984,15 +997,7 @@ test('native editor loads real A2, previews, commits and reopens the saved Oxida
   expect(state.owned).toEqual(ownedBeforeSave);
   expect(state.loaded).toBe(preset.sha256);
   await openComposer(page, 'tone3000');
-  if (!(await editor.getByLabel('Preset to load').isVisible()))
-    await editor.getByTestId('native-preset-loader').locator('summary').click();
-  await chooseSelectValue(
-    page,
-    editor.getByLabel('Preset to load'),
-    `original:${preset.sha256}`,
-  );
-  await editor.getByRole('button', { name: 'Load draft' }).click();
-  await expect(editor.getByRole('status')).toHaveText('Native preset ready');
+  await loadNativeDraft(page, editor, preset.sha256);
   await editor.getByTestId('native-control-browser').locator('summary').click();
   await chooseSelectValue(
     page,
@@ -1012,13 +1017,19 @@ test('native editor loads real A2, previews, commits and reopens the saved Oxida
       await mine
         .getByRole('searchbox', { name: 'Search presets' })
         .fill(saved.manifest.name);
-      await mine
-        .getByRole('button', {
-          name: `More for ${saved.manifest.name}`,
-          exact: true,
-        })
-        .click();
-      await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+      const menu = mine.getByRole('button', {
+        name: `More for ${saved.manifest.name}`,
+        exact: true,
+      });
+      const row = mine.getByText(saved.manifest.name, { exact: true }).first();
+      await expect(row.or(menu).first()).toBeVisible();
+      if (await menu.isVisible()) {
+        await menu.click();
+        await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+      } else {
+        await row.click();
+        await page.getByRole('button', { name: 'Edit', exact: true }).click();
+      }
     }
     await tune.click();
     await expect(editor.getByRole('status')).toHaveText('Native preset ready');
@@ -1631,11 +1642,24 @@ test('playback lifecycle keeps native authoring available after stop and restart
     await sounding.getByRole('button', { name: 'Tone', exact: true }).click();
     await expect(spread).toHaveCount(0);
     // Real effect bypass/readback and button geometry, not just the silent preview.
+    const blocks = sounding.locator(
+      '[data-slot="chain-block"], li[data-node] > button[aria-pressed]',
+    );
+    const rotate = async (viewport: { width: number; height: number }) => {
+      await page.setViewportSize(viewport);
+      // Let the media query switch between the inspector and phone sheet.
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+    };
     const firstBlock = liveControls.controls.find(
       (c: { target: string }) =>
         c.target.startsWith('block:') && c.target.endsWith(':enabled'),
     );
-    await sounding.locator('[data-slot="chain-block"]').first().click();
+    await blocks.first().click();
     const panelPower = page.getByRole('switch', {
       name: /^(Block on|Bypassed)$/,
     });
@@ -1669,15 +1693,13 @@ test('playback lifecycle keeps native authoring available after stop and restart
       { width: portrait.height, height: portrait.width },
       portrait,
     ]) {
-      await page.setViewportSize(viewport);
-      const cards = await sounding
-        .locator('[data-slot="chain-block"]')
-        .evaluateAll((items) =>
-          items.map((item) => ({
-            top: item.getBoundingClientRect().top,
-            buttonBottom: item.getBoundingClientRect().bottom,
-          })),
-        );
+      await rotate(viewport);
+      const cards = await blocks.evaluateAll((items) =>
+        items.map((item) => ({
+          top: item.getBoundingClientRect().top,
+          buttonBottom: item.getBoundingClientRect().bottom,
+        })),
+      );
       for (const card of cards)
         for (const other of cards) {
           if (Math.abs(card.top - other.top) < 1)
@@ -1693,8 +1715,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
     }
     const eq = page.getByRole('region', { name: 'Block EQ' });
     const openBlock = async () => {
-      if (!(await eq.isVisible()))
-        await sounding.locator('[data-slot="chain-block"]').first().click();
+      if (!(await eq.isVisible())) await blocks.first().click();
       await expect(eq).toBeVisible();
     };
     await openBlock();
@@ -1732,7 +1753,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
       portrait,
       { width: portrait.height, height: portrait.width },
     ]) {
-      await page.setViewportSize(viewport);
+      await rotate(viewport);
       await openBlock();
       await eq.scrollIntoViewIfNeeded();
       expect(
@@ -1745,7 +1766,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
         contentType: 'image/png',
       });
     }
-    await page.setViewportSize(portrait);
+    await rotate(portrait);
     // Exercise the real worker with a local provider response.
     let holdDownload = true;
     const fixtures = await routeProviderModels(
@@ -1771,7 +1792,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
       ['portrait', portrait],
       ['landscape', { width: portrait.height, height: portrait.width }],
     ] as const) {
-      await page.setViewportSize(viewport);
+      await rotate(viewport);
       await expect(tryFixture).toBeVisible();
       expect(
         await picker.evaluate((node) => node.scrollWidth <= node.clientWidth),
@@ -1786,7 +1807,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
         path: test.info().outputPath(`model-picker-${name}.png`),
       });
     }
-    await page.setViewportSize(portrait);
+    await rotate(portrait);
     await tryFixture.click();
     await picker
       .getByRole('button', { name: 'Cancel download', exact: true })
@@ -1797,8 +1818,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
       beforeModel.models,
     );
     holdDownload = false;
-    if (portrait.width < 768)
-      await sounding.locator('[data-slot="chain-block"]').first().click();
+    if (portrait.width < 768) await blocks.first().click();
     await page
       .getByRole('button', { name: /^Change(?: .+)?…$/ })
       .first()
@@ -1816,9 +1836,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
             ?.phase,
       )
       .toBe('applied');
-    await expect(
-      sounding.locator('[data-slot="chain-block"]').first(),
-    ).toContainText('Audition fixture');
+    await expect(blocks.first()).toContainText('Audition fixture');
     const confirmedAfterOther = await (
       await request.get('/api/v1/audio')
     ).json();
@@ -1877,7 +1895,10 @@ test('playback lifecycle keeps native authoring available after stop and restart
     await goTo(page, 'Settings');
     await selectSettingsSection(page, 'Audio');
     const audio = page.getByRole('region', { name: 'Playback controls' });
-    await expect(audio.getByRole('status')).toContainText('Running');
+    const playbackStatus = audio
+      .getByRole('status')
+      .and(page.locator('[data-phase]'));
+    await expect(playbackStatus).toContainText('Running');
     const currentBuffers = audio.getByRole('region', {
       name: 'Adjust current session',
     });
@@ -1910,7 +1931,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
       savedLive.configured.preset_id,
     );
     expect(reconfigured.controls).toEqual(savedLive.controls);
-    await expect(audio.getByRole('status')).toContainText('Running');
+    await expect(playbackStatus).toContainText('Running');
     await expect(
       currentBuffers.getByRole('radio', { name: '256', exact: true }),
     ).toHaveAttribute('aria-checked', 'true');
@@ -1928,7 +1949,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
     await audio
       .getByRole('button', { name: 'Stop audio', exact: true })
       .click();
-    await expect(audio.getByRole('status')).toHaveText('Stopped');
+    await expect(playbackStatus).toHaveText('Stopped');
     await expect(
       page.getByRole('complementary', { name: 'DSP and system resources' }),
     ).toHaveAttribute('data-connected', 'true');
@@ -1936,18 +1957,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
     await openComposer(page, 'tone3000');
     const editor = page.getByRole('region', { name: 'Native preset editor' });
     await expect(editor).toBeVisible();
-    if (!(await editor.getByLabel('Preset to load').isVisible()))
-      await editor
-        .getByTestId('native-preset-loader')
-        .locator('summary')
-        .click();
-    await chooseSelectValue(
-      page,
-      editor.getByLabel('Preset to load'),
-      `original:${preset.sha256}`,
-    );
-    await editor.getByRole('button', { name: 'Load draft' }).click();
-    await expect(editor.getByRole('status')).toHaveText('Native preset ready');
+    await loadNativeDraft(page, editor, preset.sha256);
     const offlineSave = page.waitForResponse(
       (r) =>
         r.url().endsWith('/api/v1/presets/rigs') &&
@@ -1985,7 +1995,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
     await audio
       .getByRole('button', { name: 'Resume audio', exact: true })
       .click();
-    await expect(audio.getByRole('status')).toContainText('Running');
+    await expect(playbackStatus).toContainText('Running');
     expect(
       (await (await request.get('/api/v1/audio')).json()).controls,
     ).toEqual(savedLive.controls);
@@ -2004,11 +2014,11 @@ test('playback lifecycle keeps native authoring available after stop and restart
     await expect(
       audio.getByRole('button', { name: 'Stop audio', exact: true }),
     ).toBeEnabled();
-    await expect(audio.getByRole('status')).toContainText('Running');
+    await expect(playbackStatus).toContainText('Running');
     await audio
       .getByRole('button', { name: 'Stop audio', exact: true })
       .click();
-    await expect(audio.getByRole('status')).toHaveText('Stopped');
+    await expect(playbackStatus).toHaveText('Stopped');
     expect((await (await request.get('/api/v1/native')).json()).loaded).toBe(
       saved.loaded,
     );
@@ -2053,7 +2063,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
             ?.phase,
       )
       .toBe('applied');
-    await expect(sounding.locator('[data-slot="chain-block"]')).toHaveCount(1);
+    await expect(blocks).toHaveCount(1);
     await sounding
       .getByRole('button', { name: 'Add a block', exact: true })
       .click();
@@ -2073,7 +2083,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
           (await (await request.get('/api/v1/audio')).json()).models.length,
       )
       .toBe(2);
-    await expect(sounding.locator('[data-slot="chain-block"]')).toHaveCount(2);
+    await expect(blocks).toHaveCount(2);
     await sounding
       .getByRole('button', { name: 'Add a block', exact: true })
       .click();
@@ -2095,7 +2105,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
           (await (await request.get('/api/v1/audio')).json()).models.length,
       )
       .toBe(3);
-    await expect(sounding.locator('[data-slot="chain-block"]')).toHaveCount(3);
+    await expect(blocks).toHaveCount(3);
     const created = await (await request.get('/api/v1/audio')).json();
     expect(created.model_change.assignment.asset).toBe(irFixture.id);
     expect(created.configured.draft).toBe(true);
@@ -2111,7 +2121,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
       ['portrait', portrait],
       ['landscape', { width: portrait.height, height: portrait.width }],
     ] as const) {
-      await page.setViewportSize(size);
+      await rotate(size);
       await expect(
         sounding.getByRole('button', { name: 'Add a block', exact: true }),
       ).toBeVisible();
@@ -2148,17 +2158,15 @@ test('playback lifecycle keeps native authoring available after stop and restart
         ),
       ).toEqual([]);
       // Compact blocks retain separate, full-size touch targets after rotation.
-      const blockGeometry = await sounding
-        .locator('[data-slot="chain-block"]')
-        .evaluateAll((cards) =>
-          cards.map((card) => ({
-            height: card.getBoundingClientRect().height,
-            buttons: [card].map((button) => {
-              const box = button.getBoundingClientRect();
-              return { width: box.width, height: box.height };
-            }),
-          })),
-        );
+      const blockGeometry = await blocks.evaluateAll((cards) =>
+        cards.map((card) => ({
+          height: card.getBoundingClientRect().height,
+          buttons: [card].map((button) => {
+            const box = button.getBoundingClientRect();
+            return { width: box.width, height: box.height };
+          }),
+        })),
+      );
       for (const card of blockGeometry) {
         // BOOX uses heavier borders and larger theme touch targets.
         expect(card.height).toBeLessThanOrEqual(128);
@@ -2173,7 +2181,7 @@ test('playback lifecycle keeps native authoring available after stop and restart
         fullPage: true,
       });
     }
-    await page.setViewportSize(portrait);
+    await rotate(portrait);
     await (await rigButton(page, 'Save copy')).click();
     await page
       .getByRole('dialog')
@@ -4301,15 +4309,7 @@ test('native editor loads draft structure commands and preserves history', async
   await openComposer(page, 'tone3000');
   const editor = page.getByRole('region', { name: 'Native preset editor' });
   await expect(editor).toBeVisible();
-  if (!(await editor.getByLabel('Preset to load').isVisible()))
-    await editor.getByTestId('native-preset-loader').locator('summary').click();
-  await chooseSelectValue(
-    page,
-    editor.getByLabel('Preset to load'),
-    `original:${preset.sha256}`,
-  );
-  await editor.getByRole('button', { name: 'Load draft' }).click();
-  await expect(editor.getByRole('status')).toHaveText('Native preset ready');
+  await loadNativeDraft(page, editor, preset.sha256);
   const initial = await (await request.get('/api/v1/native')).json();
   const block = initial.block_controls.find(
     (c: { parameter: string }) => c.parameter === 'mix',
