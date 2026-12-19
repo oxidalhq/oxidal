@@ -288,6 +288,9 @@ impl Session {
             capture_fade_remaining: 0,
         };
         result.apply_initial_scene()?;
+        // Nothing has played yet, so the branches the first scene does not use
+        // sleep at once instead of draining for seconds while they render.
+        result.graph.settle_sleep_cold();
         if !result.state.stomp_groups.is_empty() && result.state.scene.is_none() {
             result.state.scene = result.snapshot().scene;
         }

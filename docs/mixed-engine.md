@@ -224,11 +224,15 @@ and memory.
 - The device reports requested and active scene IDs separately.
 - Turning branch sleep off prepares muted branches before any new return uses them.
 - Save and working recovery retain the confirmed enable setting.
+- A rig that starts with branch sleep on, whether from its saved setting, a Retry or a buffer change, starts with the branches its first scene does not use already Asleep. None of them renders, so a tight buffer is not asked to carry every branch while they drain.
 
 The worker counts active, priming and draining branches against the same
 all-running graph bound it uses when branch sleep is off. Those counts
-describe scheduled processors. Pi measurements are required before assigning
-a processing cost or admitting larger rigs on the strength of branch sleep.
+describe scheduled processors. [Capacity](capacity.md) records one Pi
+measurement: nine TONE3000 presets as scenes took about a fifth of the
+processing of all nine playing. Memory stays loaded either way. Other rigs and
+devices need their own measurement before admitting larger rigs on the
+strength of branch sleep.
 
 ## Changes since saved
 

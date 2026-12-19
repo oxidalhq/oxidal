@@ -148,6 +148,24 @@ impl Sleep {
         }
     }
 
+    /// A rig that has not played yet has no tails to wait for. The branches
+    /// its scene does not use go straight to sleep, so none of them ever
+    /// renders: a tight buffer would otherwise fail during the seconds a
+    /// branch needs to drain. Call it before any audio has run.
+    pub(super) fn settle_cold(&mut self, nodes: &mut [PortNode]) {
+        if !self.enabled {
+            return;
+        }
+        for branch in &mut self.branches {
+            if branch.phase == Phase::Draining && !branch.blend && !branch.wanted() {
+                for output in &branch.returns {
+                    nodes[output.node].gains[output.port].set(0.0, 0);
+                }
+                branch.phase = Phase::Asleep;
+            }
+        }
+    }
+
     pub(super) fn buffer_bytes(&self) -> usize {
         self.owners.capacity() * size_of::<Option<usize>>()
             + self.sends.capacity() * size_of::<bool>()

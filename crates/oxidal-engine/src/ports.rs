@@ -929,6 +929,9 @@ impl PreparedPorts {
         self.samples.fill(0.0);
         if let Some(sleep) = &mut self.sleep {
             sleep.reset(&self.nodes);
+            // The last step before audio runs: nothing has sounded, so the
+            // branches the first scene does not use sleep at once.
+            sleep.settle_cold(&mut self.nodes);
         }
         self.verify_warm_scene_health()
     }
@@ -1535,6 +1538,13 @@ impl PreparedPorts {
     pub(crate) fn cancel_sleep_prime(&mut self) {
         if let Some(sleep) = &mut self.sleep {
             sleep.cancel_prime();
+        }
+    }
+
+    /// Before any audio has run: put the unused branches straight to sleep.
+    pub(crate) fn settle_sleep_cold(&mut self) {
+        if let Some(sleep) = self.sleep.as_mut() {
+            sleep.settle_cold(&mut self.nodes);
         }
     }
 

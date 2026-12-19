@@ -152,6 +152,34 @@ fn sleep_is_required_and_graph_must_be_confined() {
 }
 
 #[test]
+fn a_rig_that_starts_asleep_never_renders_the_branches_it_does_not_use() {
+    let (bundle, world, mut s) = graph();
+    // Before any audio: the unused branches are already asleep, not draining.
+    assert!(state(&s).enabled);
+    assert_eq!(branch(&s, "b0"), BranchSleepPhase::Playing);
+    assert_eq!(branch(&s, "b1"), BranchSleepPhase::Asleep);
+    assert_eq!(branch(&s, "b2"), BranchSleepPhase::Asleep);
+    assert_eq!(state(&s).running_processors, 1);
+    // The same holds when the choice comes back from a recall, as on Retry.
+    let recall = s.snapshot().recall();
+    let mut resumed = Session::new(bundle, &world, RATE, FRAMES, BUDGET).unwrap();
+    resumed.restore(&recall).unwrap();
+    assert_eq!(branch(&resumed, "b1"), BranchSleepPhase::Asleep);
+    assert_eq!(state(&resumed).running_processors, 1);
+    // Waking still works from a cold sleep, and the branch it leaves sleeps in turn.
+    select(&mut s, "s1", None).unwrap();
+    for _ in 0..600 {
+        let _ = render(&mut s, 0.2);
+        if state(&s).active_scene.as_deref() == Some("s1") {
+            break;
+        }
+    }
+    assert_eq!(state(&s).active_scene.as_deref(), Some("s1"));
+    assert_eq!(branch(&s, "b1"), BranchSleepPhase::Playing);
+    sleep_wait(&mut s, "b0", 0.2);
+}
+
+#[test]
 fn old_authored_routes_prepare_exact_sends_and_preserve_active_pcm() {
     let mut value = fixture();
     value["extensions"]
@@ -186,6 +214,10 @@ fn old_authored_routes_prepare_exact_sends_and_preserve_active_pcm() {
 fn wake_retains_active_return_and_rapid_retarget_has_an_admitted_bound() {
     let (_, _, mut s) = graph();
     sleep_wait(&mut s, "b2", 0.25);
+    // The branches start asleep; let the level and delay settle as playing does.
+    for _ in 0..40 {
+        let _ = render(&mut s, 0.25);
+    }
     assert_eq!(state(&s).running_processors, 1);
     assert_eq!(state(&s).admitted_processors, 3);
     select(&mut s, "s1", None).unwrap();
@@ -224,6 +256,9 @@ fn wake_retains_active_return_and_rapid_retarget_has_an_admitted_bound() {
 fn failed_wake_preserves_active_audio_and_names_the_refusal() {
     let (_, _, mut s) = graph();
     sleep_wait(&mut s, "b1", 0.4);
+    for _ in 0..40 {
+        let _ = render(&mut s, 0.4);
+    }
     let current = s.snapshot();
     s.apply(ControlCommand {
         session: current.session,
@@ -265,6 +300,10 @@ fn sleep_toggle_and_selected_scene_survive_recovery_and_save() {
     })
     .unwrap();
     assert!(s.snapshot().modified);
+    // The branches were asleep, so they wake by priming for a block or two.
+    for _ in 0..8 {
+        let _ = render(&mut s, 0.1);
+    }
     assert_eq!(state(&s).running_processors, 3);
     select(&mut s, "s1", None).unwrap();
     assert_eq!(state(&s).requested_scene, None);
