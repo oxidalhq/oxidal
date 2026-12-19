@@ -1460,6 +1460,8 @@ test('mixed rig authoring: copy one block into a saved scene and refuse a stale 
   page,
   request,
 }, info) => {
+  // Two real publishes, a save, two reloads, a competing edit and cleanup.
+  test.slow();
   const stamp = Date.now();
   const name = `Copy EQ ${info.project.name} ${stamp}`;
   const staleName = `${name} stale`;
