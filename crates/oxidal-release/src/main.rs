@@ -1,4 +1,5 @@
 mod appliance;
+mod versions;
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,
@@ -305,6 +306,25 @@ fn candidate(repo: &Path) -> Result<serde_json::Value, Box<dyn std::error::Error
 }
 fn main() {
     let args: Vec<_> = env::args().skip(1).collect();
+    if let Some((command, rest)) = args.split_first() {
+        let result = match command.as_str() {
+            "prepare" => Some(versions::prepare(rest)),
+            "check-versions" if rest.is_empty() => Some(versions::check()),
+            "entry" if rest.is_empty() => Some((|| {
+                let text = fs::read_to_string("CHANGELOG.md")?;
+                print!("{}", versions::entry(&text, env!("CARGO_PKG_VERSION"))?);
+                Ok(())
+            })()),
+            _ => None,
+        };
+        if let Some(result) = result {
+            if let Err(e) = result {
+                eprintln!("{e}");
+                process::exit(1);
+            }
+            return;
+        }
+    }
     if let [mode, dir] = args.as_slice()
         && mode == "stage-arm64"
     {

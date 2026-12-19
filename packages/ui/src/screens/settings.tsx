@@ -1,6 +1,7 @@
 import { ArrowsClockwise } from '@phosphor-icons/react';
 import { useState } from 'react';
 
+import { version } from '../../package.json';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { NumberField } from '../components/ui/number-field';
@@ -164,7 +165,7 @@ function Device() {
           label="Raspberry Pi 5"
           caption="8 GB · 32 GB card · 58° now"
         >
-          <Badge>Oxidal 0.1.0</Badge>
+          <Badge>Oxidal {version}</Badge>
         </SettingRow>
         <SettingRow
           id="temp"
@@ -259,7 +260,7 @@ function About() {
       credits={STACK_CREDITS.slice(0, 4)}
       madeWith={STACK_CREDITS.slice(4)}
       device={[
-        { label: 'Version', value: '0.1.0' },
+        { label: 'Version', value: version },
         { label: 'Audio', value: 'Available' },
         { label: 'MIDI', value: 'Bluetooth and USB' },
         { label: 'TONE3000 engine', value: 'Installed' },

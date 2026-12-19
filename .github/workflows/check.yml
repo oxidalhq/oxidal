@@ -76,7 +76,9 @@ jobs:
           COMMIT_HEAD: ${{ github.event.pull_request.head.sha }}
         run: node scripts/commits.mjs range "$COMMIT_BASE..$COMMIT_HEAD"
       - name: Release configuration/version check
-        run: pnpm release:dry-run
+        run: |
+          cargo +1.95.0 run --locked -p oxidal-release -- check-versions
+          pnpm release:dry-run
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
