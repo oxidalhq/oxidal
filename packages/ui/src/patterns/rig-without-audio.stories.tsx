@@ -145,9 +145,9 @@ function FromFile() {
           value={phase}
           onValueChange={(value) => setPhase(value as typeof phase)}
         >
-          <Segment value="stopped">Audio stopped</Segment>
-          <Segment value="starting">Audio starting</Segment>
-          <Segment value="reported">Engine reported</Segment>
+          <Segment value="stopped">Stopped</Segment>
+          <Segment value="starting">Starting</Segment>
+          <Segment value="reported">Ready</Segment>
         </SegmentedControl>
       </Header>
       <ChainCanvas
@@ -177,9 +177,7 @@ export const ChainFromTheFile: StoryObj = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByText('Loading').length).toBeGreaterThan(0);
-    await userEvent.click(
-      canvas.getByRole('radio', { name: 'Engine reported' }),
-    );
+    await userEvent.click(canvas.getByRole('radio', { name: 'Ready' }));
     await expect(canvas.queryAllByText('Loading')).toHaveLength(0);
   },
 };
