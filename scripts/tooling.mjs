@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
@@ -19,6 +19,31 @@ const nativeLibrary =
     process.platform === 'linux' ? 'build-linux' : 'build',
   );
 const targetDir = resolve(root, process.env.CARGO_TARGET_DIR ?? 'target');
+
+// Playwright starts one temporary Oxidal device per invocation. Each layout
+// should start with the same catalog and draft, even after another layout saved edits.
+function runPlaybackBrowsers(grep, { env }) {
+  const args = [
+    '--dir',
+    'apps/web',
+    'exec',
+    'playwright',
+    'test',
+    '--grep',
+    grep,
+  ];
+  const listing = execFileSync('pnpm', [...args, '--list', '--reporter=json'], {
+    cwd: root,
+    env,
+    encoding: 'utf8',
+  });
+  const { projects } = JSON.parse(listing).config;
+  if (!projects.length) throw new Error('No Playwright projects configured');
+  for (const { name } of projects) {
+    run('pnpm', [...args, '--project', name], { env });
+  }
+}
+
 const mode = process.argv[2];
 if (mode === 'bootstrap') {
   cargo('fetch', '--locked', ...workspace);
@@ -395,7 +420,7 @@ if (mode === 'bootstrap') {
       { env: audioEnv },
     );
   }
-  run('pnpm', ['test:e2e', '--grep', 'native editor|playback lifecycle'], {
+  runPlaybackBrowsers('native editor|playback lifecycle', {
     env: {
       ...env,
       OXIDAL_NATIVE_EDITOR: '1',
@@ -413,7 +438,7 @@ if (mode === 'bootstrap') {
     },
   });
   if (process.platform === 'linux') {
-    run('pnpm', ['test:e2e', '--grep', 'mixed rig authoring'], {
+    runPlaybackBrowsers('mixed rig authoring', {
       env: {
         ...env,
         OXIDAL_EXPERIMENTAL_RIG: '1',
