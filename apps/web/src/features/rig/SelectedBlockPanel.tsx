@@ -1,5 +1,5 @@
 import { Trash } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import { ActionRow } from '@oxidal/design-system/components/form-layout';
@@ -66,6 +66,32 @@ function pathBlocks(route: IdStep[] | null, id: string): number | null {
  * caller). One `busy` value disables every action while a change is in flight.
  * @see docs/interface.md
  */
+/**
+ * Delete or Backspace removes the selected block when nothing else is taking
+ * the key: not in a field, a dialog or a menu.
+ */
+function DeleteKey({ onDelete }: { onDelete: () => void }) {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+      if (event.defaultPrevented || event.repeat) return;
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest(
+          'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"], [role="listbox"]',
+        )
+      )
+        return;
+      event.preventDefault();
+      onDelete();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onDelete]);
+  return null;
+}
+
 export function SelectedBlockPanel({
   rig,
   vm,
@@ -272,6 +298,14 @@ export function SelectedBlockPanel({
             Duplicate
           </Button>
         </ActionRow>
+      )}
+      {removable && !editBusy && !vm.protected && !removingBlock && (
+        <DeleteKey
+          onDelete={() => {
+            onRemoved();
+            void rig.deleteBlock(id, label);
+          }}
+        />
       )}
       {removable && (
         <ActionRow>

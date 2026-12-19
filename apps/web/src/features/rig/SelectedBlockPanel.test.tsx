@@ -5,7 +5,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SelectedBlockPanel } from './SelectedBlockPanel';
 import type { RigViewProps } from './useMixedRigSession';
@@ -18,6 +18,7 @@ function props(removeBlock = vi.fn(), busy = false) {
     rig: {
       busy,
       command: vi.fn(),
+      deleteBlock: vi.fn(),
       edit: null,
       editChain: vi.fn(),
       removeBlock,
@@ -108,4 +109,52 @@ it('can remove an added TONE3000 host block that is not a scene anchor', () => {
   input.vm.selected!.kind = 'tone3000';
   render(<SelectedBlockPanel {...input} />);
   expect(screen.getByRole('button', { name: 'Remove Echo' })).toBeEnabled();
+});
+
+describe('the Delete key', () => {
+  it('removes the selected block and says which one', () => {
+    const input = props();
+    render(<SelectedBlockPanel {...input} />);
+    fireEvent.keyDown(document.body, { key: 'Delete' });
+    expect(input.rig.deleteBlock).toHaveBeenCalledWith('echo', 'Echo');
+    expect(input.onRemoved).toHaveBeenCalled();
+  });
+
+  it('takes Backspace as well, once per press', () => {
+    const input = props();
+    render(<SelectedBlockPanel {...input} />);
+    fireEvent.keyDown(document.body, { key: 'Backspace' });
+    fireEvent.keyDown(document.body, { key: 'Backspace', repeat: true });
+    expect(input.rig.deleteBlock).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the key to a text field, a dialog and other keys', () => {
+    const input = props();
+    render(
+      <>
+        <input aria-label="Name" />
+        <SelectedBlockPanel {...input} />
+      </>,
+    );
+    fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'Backspace' });
+    fireEvent.keyDown(document.body, { key: 'a' });
+    expect(input.rig.deleteBlock).not.toHaveBeenCalled();
+    // The Remove confirmation owns the key while it is open.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Echo' }));
+    fireEvent.keyDown(document.body, { key: 'Delete' });
+    expect(input.rig.deleteBlock).not.toHaveBeenCalled();
+  });
+
+  it('does nothing while a change is in flight or Protect is on', () => {
+    const busy = props(vi.fn(), true);
+    render(<SelectedBlockPanel {...busy} />);
+    fireEvent.keyDown(document.body, { key: 'Delete' });
+    expect(busy.rig.deleteBlock).not.toHaveBeenCalled();
+    cleanup();
+    const protectedRig = props();
+    Object.assign(protectedRig.vm, { protected: true });
+    render(<SelectedBlockPanel {...protectedRig} />);
+    fireEvent.keyDown(document.body, { key: 'Delete' });
+    expect(protectedRig.rig.deleteBlock).not.toHaveBeenCalled();
+  });
 });

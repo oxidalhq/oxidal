@@ -129,8 +129,7 @@ function sameEditableRig(
  * draft that Resume or Retry will play. */
 async function settleRevision(revision: string) {
   const rig = await rigAudioState();
-  if (draftable(rig))
-    await rigAudioCommand(rig, { kind: 'draft', revision });
+  if (draftable(rig)) await rigAudioCommand(rig, { kind: 'draft', revision });
   else await playScenes(revision);
 }
 
@@ -1278,6 +1277,15 @@ export function useMixedRigSession({
   const publishedJson = useRef(new Map<string, string>());
   /** Undo or Redo waiting for the player to accept losing unsaved changes. */
   const [stepping, setStepping] = useState<-1 | 1 | null>(null);
+  /** A block the Delete key just removed, offered back with Undo for a while. */
+  const [removedNote, setRemovedNote] = useState<{ label: string } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!removedNote) return;
+    const timer = setTimeout(() => setRemovedNote(null), 10000);
+    return () => clearTimeout(timer);
+  }, [removedNote]);
   /** Build the next working revision from the confirmed sound, then play it. */
   function rebuild(
     make: (context: {
@@ -1311,6 +1319,8 @@ export function useMixedRigSession({
       )
         return;
       clearEdit();
+      // A later edit means Undo would no longer step back over the Delete.
+      setRemovedNote(null);
       setEditing(true);
       setApplying(true);
       generation.current++;
@@ -1591,6 +1601,19 @@ export function useMixedRigSession({
         { discoverPlugins: false, keepLiveSound: true },
       );
     return editChain((route) => routeRemove(route, id));
+  }
+  /** Delete key: removes the block, then offers it back with Undo. */
+  async function deleteBlock(id: string, label: string) {
+    setRemovedNote(null);
+    const before = current.current?.configured?.revision;
+    await removeBlock(id);
+    if (alive.current && current.current?.configured?.revision !== before)
+      setRemovedNote({ label });
+  }
+  /** Undo the last Delete: the same step back as the history arrow. */
+  function undoRemoved() {
+    setRemovedNote(null);
+    void stepHistory(-1, true);
   }
   /** Insert from any Rig surface using the same connection and apply path. */
   function insertBlock(
@@ -2188,6 +2211,10 @@ export function useMixedRigSession({
     rebuild,
     editChain,
     removeBlock,
+    deleteBlock,
+    removedNote,
+    undoRemoved,
+    dismissRemoved: () => setRemovedNote(null),
     insertBlock,
     shift,
     shiftPath,

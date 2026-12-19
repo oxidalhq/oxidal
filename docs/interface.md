@@ -127,6 +127,14 @@ moment.
 | **Audio running · Loading signal path** | The sound is playing and the drawing is still loading.                          |
 | **Retry signal path**                   | The drawing failed to load. This fetches it again without reloading the preset. |
 
+### Removing a block with the keyboard
+
+Select a block and press **Delete** or **Backspace** to remove it, without the
+confirmation the Remove button asks for. A notice says which block went and
+offers **Undo** for ten seconds. The key does nothing while you type in a
+field, while a dialog is open, while a change is being applied, or while
+Protect is on.
+
 ### While audio is stopped
 
 A stopped rig, or one that stopped after a fault, keeps its preset open. The

@@ -107,6 +107,17 @@ export function RigWorkspace({
   const { matching, copyOnEdit, edit, picker, openSave } = rig;
   const { selected, state, fullRoute, editable, sceneMixRouting, running } = vm;
   const waiting = rigBusy(vm, rig);
+  // The Delete key removes a block; this offers it back for a few seconds.
+  useNotice(
+    'rig-removed',
+    rig.removedNote
+      ? {
+          tone: 'info',
+          text: `Removed ${rig.removedNote.label}`,
+          action: { label: 'Undo', run: rig.undoRemoved },
+        }
+      : null,
+  );
 
   // Selecting a block brings the hidden panel back with its settings.
   const selectedKey = vm.selectedLaneTile ?? selected?.id ?? null;
