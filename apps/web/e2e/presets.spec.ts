@@ -3400,7 +3400,7 @@ for (const layout of ['serial', 'scenes'] as const) {
     await dialog.getByRole('button', { name: tone.name, exact: true }).click();
     const composer = page.getByRole('region', { name: 'Compose rig' });
     if (layout === 'scenes') {
-      await composer.getByRole('tab', { name: 'Scenes', exact: true }).click();
+      await composer.getByRole('radio', { name: 'Scenes', exact: true }).click();
       await expect(
         composer.getByLabel('Scene tails', { exact: true }),
       ).toHaveText('Keep ringing');
