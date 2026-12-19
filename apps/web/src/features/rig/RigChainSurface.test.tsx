@@ -457,6 +457,44 @@ describe('a chain drawn from the saved file', () => {
     expect(tiles(vm).map((b) => b.load)).toEqual([undefined, undefined]);
   });
 
+  it.each(['amp', 'cab'] as const)(
+    'keeps the live %s label when a split stage shares the whole preset file',
+    (role) => {
+      const rig = scenes();
+      const instance = rig.manifest.oxidal!.graph.nodes.find(
+        (n) => n.id === 'clean',
+      )!.instance;
+      rig.manifest.tone3000.instances.find(
+        (i) => i.id === instance,
+      )!.processingRole = role;
+      const { vm } = show(
+        rig,
+        'running',
+        false,
+        {
+          controls: [
+            {
+              target: {
+                kind: 'native',
+                node: 'clean',
+                parameter: 'block:one:enabled',
+              },
+              label: 'Audition fixture · left · enabled',
+              value: 1,
+            },
+          ],
+        },
+        saved,
+      );
+      expect(vm.chainBlocks.find((b) => b.id === 'clean')?.label).toBe(
+        role === 'amp' ? 'Amp · Audition fixture' : 'Cab · Audition fixture',
+      );
+      expect(vm.chainBlocks.some((b) => b.id.startsWith('clean::'))).toBe(
+        false,
+      );
+    },
+  );
+
   it('gives way to the engine layout as soon as it reports', () => {
     const { vm } = show(
       scenes(),

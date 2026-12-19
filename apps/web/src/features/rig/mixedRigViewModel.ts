@@ -575,11 +575,15 @@ export function mixedRigViewModel({
     // under the ids the engine will use, so the live state replaces them in
     // place. They are tagged Loading while audio is coming up.
     if (!layout && fileBlocks?.size) {
+      const tone = matching?.manifest.tone3000.instances.find(
+        (i) => i.id === n.instance,
+      );
+      // Both split stages reference the whole file. Neither owns its full
+      // layout, so keep the stage tile and its live model label.
+      if (tone?.processingRole === 'amp' || tone?.processingRole === 'cab')
+        return [];
       const resource = matching?.manifest.resources.find(
-        (r) =>
-          r.id ===
-          matching.manifest.tone3000.instances.find((i) => i.id === n.instance)
-            ?.preset,
+        (r) => r.id === tone?.preset,
       );
       const saved = resource && fileBlocks?.get(resource.sha256);
       if (saved?.length) {
