@@ -148,6 +148,23 @@ class ApplianceTests(ProvisionTests):
         with self.assertRaises(ValueError):
             provision.provision(self.root, True, self.bundle)
 
+    def test_splitter_executables(self):
+        import hashlib
+        import json
+        manifest = self.bundle / 'manifest.json'
+        data = json.loads(manifest.read_text())
+        for name in ('bin/demucs-onnx', 'bin/demucs-onnx.real', 'lib/libonnxruntime.so.1.23.2'):
+            file = self.bundle / 'splitter/current' / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(b'fixture')
+            data['files'][str(file.relative_to(self.bundle))] = hashlib.sha256(file.read_bytes()).hexdigest()
+        manifest.write_text(json.dumps(data))
+        provision.provision(self.root, True, self.bundle)
+        installed = self.root / 'opt/oxidal/splitter/current'
+        for file in installed.rglob('*'):
+            if file.is_file():
+                self.assertEqual(file.stat().st_mode & 0o777, 0o755 if file.parent.name == 'bin' else 0o644)
+
     def test_bundle_without_mixed_worker_is_rejected_before_install(self):
         import json
         path = self.bundle / 'manifest.json'

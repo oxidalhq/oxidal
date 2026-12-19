@@ -198,7 +198,7 @@ removed.
 
 ### Splitter runtime
 
-Oxidal runs the split jobs but does not ship the model files. It looks for
+The ARM64 application bundle includes the Splitter runner and ONNX runtime. Supply the model files separately and check them against `models/SHA256SUMS`. It looks for
 `bin/demucs-onnx` and `models/` in `/opt/oxidal/splitter/current/`.
 
 | Setting                  | Value                                            |

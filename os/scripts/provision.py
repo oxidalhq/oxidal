@@ -350,7 +350,7 @@ def provision(path, apply=False, bundle=None, access=None, hotspot=False):
                 stream.write(files[name])
                 stream.flush()
                 os.fsync(stream.fileno())
-            temporary.chmod(0o755 if name.startswith('opt/oxidal/bin/') else (0o600 if name.endswith('.key') or name.endswith('.nmconnection') or name == 'var/lib/NetworkManager/NetworkManager.state' else 0o644))
+            temporary.chmod(0o755 if name.startswith(('opt/oxidal/bin/', 'opt/oxidal/splitter/current/bin/')) else (0o600 if name.endswith('.key') or name.endswith('.nmconnection') or name == 'var/lib/NetworkManager/NetworkManager.state' else 0o644))
             os.replace(temporary, target)
     return {'mode': 'apply' if apply else 'dry-run', 'root': str(root), 'changes': changes, 'services_enabled': [], 'device_writes': False}
 

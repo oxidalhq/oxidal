@@ -1,3 +1,4 @@
+mod appliance;
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,
@@ -53,11 +54,20 @@ fn verify(
     let files = manifest["files"]
         .as_object()
         .ok_or("Missing bundle file inventory")?;
-    let mut required = vec!["bin/oxidald", "ui/index.html"];
-    if manifest["engine_available"] == true {
-        required.extend(["bin/oxidal-native-worker", "lib/liboxidal_tone3000.so"]);
+    for key in [".", "apps/web", "os"] {
+        if manifest["versions"][key] != env!("CARGO_PKG_VERSION") {
+            return Err(format!("Unexpected release version for {key}").into());
+        }
     }
-    for name in required {
+    match (
+        manifest["target"].as_str(),
+        manifest["engine_available"].as_bool(),
+    ) {
+        (Some("linux-arm64"), Some(true)) => appliance::check(files)?,
+        (Some("linux-x64"), Some(false)) => (),
+        _ => return Err("Unsupported platform or engine configuration".into()),
+    }
+    for name in ["bin/oxidald", "ui/index.html"] {
         if !files.contains_key(name) {
             return Err(format!("Missing required file: {name}").into());
         }
@@ -295,6 +305,15 @@ fn candidate(repo: &Path) -> Result<serde_json::Value, Box<dyn std::error::Error
 }
 fn main() {
     let args: Vec<_> = env::args().skip(1).collect();
+    if let [mode, dir] = args.as_slice()
+        && mode == "stage-arm64"
+    {
+        if let Err(error) = appliance::stage(Path::new(dir)) {
+            eprintln!("{error}");
+            process::exit(1);
+        }
+        return;
+    }
     if args.first().map(String::as_str) == Some("candidate") && args.len() == 1 {
         match candidate(Path::new(".")) {
             Ok(plan) => println!("{}", serde_json::to_string_pretty(&plan).unwrap()),
@@ -532,7 +551,7 @@ mod tests {
         fs::create_dir_all(dir.join("ui")).unwrap();
         fs::write(dir.join("bin/oxidald"), b"daemon").unwrap();
         fs::write(dir.join("ui/index.html"), b"ui").unwrap();
-        let manifest = serde_json::json!({"format":2,"source_revision":"abc","files":{
+        let manifest = serde_json::json!({"format":2,"target":"linux-x64","engine_available":false,"versions":{".":env!("CARGO_PKG_VERSION"),"apps/web":env!("CARGO_PKG_VERSION"),"os":env!("CARGO_PKG_VERSION")},"source_revision":"abc","files":{
             "bin/oxidald":format!("{:x}", Sha256::digest(b"daemon")),
             "ui/index.html":format!("{:x}", Sha256::digest(b"ui"))
         }});

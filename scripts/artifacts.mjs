@@ -129,6 +129,15 @@ if (appliance) {
     join(root, 'os/scripts/seed_factory.py'),
     join(staging, 'factory/seed.py'),
   );
+  run('cargo', [
+    'run',
+    '--locked',
+    '-p',
+    'oxidal-release',
+    '--',
+    'stage-arm64',
+    staging,
+  ]);
   const holdBuild = join(root, '.local/hold-appliance');
   run('cmake', [
     '-S',
