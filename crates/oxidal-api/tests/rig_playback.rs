@@ -1078,13 +1078,18 @@ async fn mixed_worker_http_controls_export_restart_exclusion_and_recovery() {
         if m["source"] == "Mixed rig" && m["sequence"].as_u64().unwrap() > monitor_sequence {
             assert_eq!(m["rig_phase"], "running");
             assert!(m["error"].is_null());
-            assert!(m["audio"]["frames"].as_u64().unwrap() > 0);
-            monitored = true;
-            break;
+            // The first running sample can precede the first rendered block.
+            if m["audio"]["frames"].as_u64().unwrap() > 0 {
+                monitored = true;
+                break;
+            }
         }
         tokio::time::sleep(Duration::from_millis(30)).await;
     }
-    assert!(monitored);
+    assert!(
+        monitored,
+        "no frames reported after restarting the mixed rig"
+    );
     assert!(before_frames > 0);
     // The monitor sends lifecycle invalidations immediately, not every meter sample.
     // This is the same stream used to bypass BOOX's five-second polling interval.
