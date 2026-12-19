@@ -268,6 +268,12 @@
     "preset": {
       "$ref": "#/$defs/Inspection"
     },
+    "preset_blocks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PresetBlock"
+      }
+    },
     "preset_details": {
       "$ref": "#/$defs/DetailsCatalog"
     },
@@ -645,6 +651,7 @@
     "library",
     "preset",
     "artwork",
+    "preset_blocks",
     "native_editor",
     "native_command"
   ],
@@ -11392,6 +11399,34 @@
       },
       "additionalProperties": false,
       "required": ["revision", "name", "modified"]
+    },
+    "PresetBlock": {
+      "description": "One model block of a preset, read from the file alone: no audio is started\nand no model is loaded.",
+      "type": "object",
+      "properties": {
+        "gear": {
+          "description": "The tone's gear kind such as `amp` or `pedal`, when the file carries it.",
+          "type": "string"
+        },
+        "id": {
+          "description": "The block's id, the same one the playing chain reports.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "What the file calls the block: `nam` or `ir`.",
+          "type": "string"
+        },
+        "lane": {
+          "description": "`head`, `left`, `right` or `tail`: where the block sits in a routed chain.",
+          "type": "string"
+        },
+        "title": {
+          "description": "The tone's title, when the file carries it.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["id", "lane", "kind", "title", "gear"]
     },
     "PresetDetails": {
       "type": "object",

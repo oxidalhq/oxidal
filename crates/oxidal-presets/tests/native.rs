@@ -1,4 +1,4 @@
-use oxidal_presets::{Framing, inspect};
+use oxidal_presets::{Framing, inspect, layout};
 const CURRENT: &[u8] = include_bytes!("fixtures/authored-current.t3kpreset");
 const LEGACY: &[u8] = include_bytes!("fixtures/authored-legacy.t3kpreset");
 #[test]
@@ -133,9 +133,15 @@ fn pinned_external_factory_corpus() {
         assert!(!info.playback_available);
         assert!(info.factory, "{name}: not recognised as a factory preset");
         assert_eq!(store.original(digest).unwrap(), original);
+        // Insertion slots are left out, so the layout has fewer blocks than the count.
+        let blocks = layout(&original).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert!(!blocks.is_empty() && blocks.len() < info.block_count as usize);
         eprintln!(
-            "{name}: {} parameters, {} blocks, {} embedded bytes",
-            info.parameter_count, info.block_count, info.embedded_bytes
+            "{name}: {} parameters, {} blocks ({} models), {} embedded bytes",
+            info.parameter_count,
+            info.block_count,
+            blocks.len(),
+            info.embedded_bytes
         );
     }
     assert_eq!(
@@ -320,4 +326,23 @@ mod routing {
             ]
         );
     }
+}
+
+#[test]
+fn layout_lists_model_blocks_in_order_without_insertion_slots() {
+    let current = layout(CURRENT).unwrap();
+    // The same chain in both framings, and never an empty insertion slot.
+    assert_eq!(current, layout(LEGACY).unwrap());
+    let info = inspect(CURRENT).unwrap();
+    assert!(current.len() <= info.block_count as usize);
+    let mut ids = std::collections::BTreeSet::new();
+    for block in &current {
+        assert!(!block.id.is_empty());
+        assert!(ids.insert(block.id.clone()), "duplicate block id");
+        assert!(["head", "left", "right", "tail"].contains(&block.lane.as_str()));
+        assert_ne!(block.kind, "insert");
+    }
+    // A damaged file has no layout.
+    assert!(layout(&CURRENT[..CURRENT.len() - 1]).is_err());
+    assert!(layout(b"not a preset").is_err());
 }

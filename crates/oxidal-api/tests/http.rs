@@ -3388,6 +3388,42 @@ async fn control_audit_records_outcomes_without_request_secrets() {
 }
 
 #[tokio::test]
+async fn preset_layout_lists_model_blocks_from_the_file_and_refuses_unknown_ids() {
+    let (url, task, path) = start(false).await;
+    let root = path.with_extension("presets");
+    let bytes = include_bytes!("../../oxidal-presets/tests/fixtures/authored-current.t3kpreset");
+    let id = oxidal_presets::Store::new(root)
+        .import(bytes)
+        .unwrap()
+        .sha256;
+    let client = reqwest::Client::new();
+    let response = client
+        .get(format!("{url}/presets/{id}/layout"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 200);
+    let rows: Value = response.json().await.unwrap();
+    let expected = oxidal_presets::layout(bytes).unwrap();
+    assert_eq!(rows.as_array().unwrap().len(), expected.len());
+    for (row, block) in rows.as_array().unwrap().iter().zip(&expected) {
+        assert_eq!(row["id"], block.id.as_str());
+        assert_eq!(row["lane"], block.lane.as_str());
+        // Insertion slots are never listed.
+        assert_ne!(row["kind"], "insert");
+    }
+    for unknown in ["0".repeat(64), "not-a-preset".to_string()] {
+        let response = client
+            .get(format!("{url}/presets/{unknown}/layout"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), 404);
+    }
+    task.abort();
+}
+
+#[tokio::test]
 async fn model_artwork_is_source_bound_and_metadata_only() {
     use oxidal_presets::{ModelAsset, ModelStore};
     use sha2::{Digest, Sha256};

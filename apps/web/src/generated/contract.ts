@@ -1602,6 +1602,7 @@ export interface Contract {
   player_snapshot: PlayerSnapshot;
   practice_timing: Timing;
   preset: Inspection;
+  preset_blocks: PresetBlock[];
   preset_details: DetailsCatalog;
   preset_details_update: DetailsUpdate;
   preset_version_edit: VersionEdit;
@@ -4357,6 +4358,32 @@ export interface Timing {
   peaks: number[];
   rate: number;
   source: string;
+}
+/**
+ * One model block of a preset, read from the file alone: no audio is started
+ * and no model is loaded.
+ */
+export interface PresetBlock {
+  /**
+   * The tone's gear kind such as `amp` or `pedal`, when the file carries it.
+   */
+  gear: string;
+  /**
+   * The block's id, the same one the playing chain reports.
+   */
+  id: string;
+  /**
+   * What the file calls the block: `nam` or `ir`.
+   */
+  kind: string;
+  /**
+   * `head`, `left`, `right` or `tail`: where the block sits in a routed chain.
+   */
+  lane: string;
+  /**
+   * The tone's title, when the file carries it.
+   */
+  title: string;
 }
 export interface DetailsCatalog {
   entries: DetailsEntry[];

@@ -312,6 +312,7 @@ pub struct Contract {
     pub library: oxidal_presets::Library,
     pub preset: oxidal_presets::Inspection,
     pub artwork: Vec<artwork::AssetArtwork>,
+    pub preset_blocks: Vec<oxidal_presets::PresetBlock>,
     pub native_editor: oxidal_tone3000::protocol::EditorSnapshot,
     pub native_command: oxidal_tone3000::protocol::EditorCommand,
 }
@@ -805,6 +806,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
             "/models/{id}/artwork/{key}",
             get(artwork::model_read).post(artwork::model_download),
         )
+        .route("/presets/{id}/layout", get(artwork::layout))
         .route("/presets/{id}/artwork", get(artwork::list))
         .route(
             "/presets/{id}/artwork/{key}",

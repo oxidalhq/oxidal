@@ -546,6 +546,74 @@ pub fn tone_credit(tone: &serde_json::Value) -> ToneCredit {
         licence: text(tone.get("license")),
     }
 }
+/// One model block of a preset, read from the file alone: no audio is started
+/// and no model is loaded.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct PresetBlock {
+    /// The block's id, the same one the playing chain reports.
+    pub id: String,
+    /// `head`, `left`, `right` or `tail`: where the block sits in a routed chain.
+    pub lane: String,
+    /// What the file calls the block: `nam` or `ir`.
+    pub kind: String,
+    /// The tone's title, when the file carries it.
+    pub title: String,
+    /// The tone's gear kind such as `amp` or `pedal`, when the file carries it.
+    pub gear: String,
+}
+
+/// The model blocks of a preset in signal order, without its empty insertion
+/// slots. A preset that `inspect` refuses has no layout either.
+pub fn layout(bytes: &[u8]) -> Result<Vec<PresetBlock>> {
+    inspect(bytes)?;
+    let offset = if &bytes[..4] == b"T3KH" {
+        8 + u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize
+    } else {
+        4
+    };
+    let (tree, _) = parse(&bytes[offset..])?;
+    let snapshot = unique_child(&tree, "ChainSnapshot")?;
+    let mut result = vec![];
+    for (name, lane_kind) in ["head", "left", "right", "tail"]
+        .into_iter()
+        .zip(SNAPSHOT_LANES)
+    {
+        for lane in snapshot.children.iter().filter(|c| c.kind == lane_kind) {
+            for block in lane.children.iter().filter(|c| c.kind == "ChainBlock") {
+                let kind = block.text("type").ok().flatten().unwrap_or("");
+                if kind == "insert" {
+                    continue;
+                }
+                // Display text is optional: it never stops a preset from showing.
+                let tone: serde_json::Value = block
+                    .text("toneJson")
+                    .ok()
+                    .flatten()
+                    .and_then(|s| serde_json::from_str(s).ok())
+                    .unwrap_or_default();
+                let text = |key: &str| {
+                    tone.get(key)
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .trim()
+                        .chars()
+                        .take(256)
+                        .collect::<String>()
+                };
+                result.push(PresetBlock {
+                    id: block.text("id")?.unwrap_or_default().into(),
+                    lane: name.into(),
+                    kind: kind.chars().take(32).collect(),
+                    title: text("title"),
+                    gear: text("gear"),
+                });
+            }
+        }
+    }
+    Ok(result)
+}
+
 pub fn artwork(bytes: &[u8]) -> Result<Vec<ArtworkSource>> {
     inspect(bytes)?;
     let offset = if &bytes[..4] == b"T3KH" {
@@ -594,4 +662,14 @@ pub fn artwork(bytes: &[u8]) -> Result<Vec<ArtworkSource>> {
         }
     }
     Ok(result)
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+
+    #[test]
+    fn lanes_match_the_snapshot_lane_names() {
+        assert_eq!(SNAPSHOT_LANES.len(), 4);
+    }
 }

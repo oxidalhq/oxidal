@@ -348,6 +348,29 @@ pub(super) async fn model_download(
     )
     .await
 }
+/// The model blocks of a saved preset, read from its file: no audio starts and
+/// no model loads, so a chain can be drawn before the engine reports it.
+pub(super) async fn layout(
+    State(shared): State<Arc<Shared>>,
+    Path(id): Path<String>,
+    Query(selection): Query<Selection>,
+) -> Response {
+    let root = shared.config.preset_dir.clone();
+    match tokio::task::spawn_blocking(move || {
+        let bytes = if selection.owned {
+            OwnedStore::new(root.join("owned")).read(&id).map(|v| v.1)
+        } else {
+            Store::new(root).original(&id)
+        }
+        .map_err(|_| "Preset is unavailable")?;
+        oxidal_presets::layout(&bytes).map_err(|_| "Preset blocks are unavailable")
+    })
+    .await
+    {
+        Ok(Ok(blocks)) => Json(blocks).into_response(),
+        _ => failure(StatusCode::NOT_FOUND, "Preset blocks are unavailable"),
+    }
+}
 pub(super) async fn list(
     State(shared): State<Arc<Shared>>,
     Path(id): Path<String>,
