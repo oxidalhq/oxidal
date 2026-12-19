@@ -160,23 +160,29 @@ async function routeProviderModels(
 }
 
 /** Exercise the real paged library instead of assuming the saved hash sorts first. */
+async function expandMappings(midi: Locator) {
+  const summary = midi.getByText('Assignments', { exact: true });
+  if (!(await summary.evaluate((el) => el.closest('details')?.open)))
+    await summary.click();
+}
+
 async function playSavedRig(page: Page, name: string) {
   const library = page.getByRole('region', {
     name: 'Saved rigs',
     exact: true,
   });
+  const back = page.getByRole('button', { name: /Back to Library/ });
+  await expect(library.or(back).first()).toBeVisible();
+  if (await back.isVisible()) await back.click();
   await expect(library).toBeVisible();
   const play = library.getByRole('button', {
     name: `Play ${name}`,
     exact: true,
   });
+  const more = library.getByRole('button', { name: 'Load more', exact: true });
+  await expect(play.or(more).first()).toBeVisible();
   while ((await play.count()) === 0) {
-    const more = library.getByRole('button', {
-      name: 'Play more',
-      exact: true,
-    });
-    await expect(more).toBeVisible();
-    const rows = library.getByRole('button', { name: /^Load / });
+    const rows = library.getByRole('button', { name: /^Play(?:ing)? / });
     const before = await rows.count();
     await more.click();
     await expect.poll(() => rows.count()).toBeGreaterThan(before);
@@ -188,7 +194,7 @@ async function playSavedRig(page: Page, name: string) {
 async function saveMixedRig(
   page: Page,
   request: APIRequestContext,
-  rig: Locator,
+  form: Locator,
 ) {
   const current = await (await request.get('/api/v1/rig-audio')).json();
   const acknowledged = page.waitForResponse(
@@ -197,23 +203,26 @@ async function saveMixedRig(
       response.request().method() === 'POST' &&
       response.request().postDataJSON()?.action?.kind === 'save',
   );
-  await rig.getByRole('button', { name: 'Save', exact: true }).click();
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
   const response = await acknowledged;
   expect(response.ok()).toBe(true);
   const accepted = (await response.json()).save;
   expect(accepted.source_session).toBe(current.control.session);
   let revision = '';
   await expect
-    .poll(async () => {
-      const state = await (await request.get('/api/v1/rig-audio')).json();
-      const save = state.save;
-      revision =
-        save?.source_session === current.control.session &&
-        save?.source_control_revision === accepted.source_control_revision
-          ? (save.saved_revision ?? '')
-          : '';
-      return revision;
-    })
+    .poll(
+      async () => {
+        const state = await (await request.get('/api/v1/rig-audio')).json();
+        const save = state.save;
+        revision =
+          save?.source_session === current.control.session &&
+          save?.source_control_revision === accepted.source_control_revision
+            ? (save.saved_revision ?? '')
+            : '';
+        return revision;
+      },
+      { timeout: 30000 },
+    )
     .not.toBe('');
   return revision;
 }
@@ -1714,7 +1723,9 @@ test('playback lifecycle keeps native authoring available after stop and restart
       process.env.OXIDAL_NATIVE_TEST_MODELS!,
       () => (holdDownload ? 1500 : 0),
     );
-    const irFixture = fixtures.find((f) => f.metadata.format === 'ir')!;
+    const irFixture = fixtures.find(
+      (f) => f.metadata.title === 'IR audition fixture',
+    )!;
     expect(irFixture).toBeTruthy();
     const beforeModel = await (await request.get('/api/v1/audio')).json();
     await openBlock();
@@ -2605,8 +2616,10 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
       !process.env.OXIDAL_MIXED_TEST_ROOT,
     'Maintained Linux native gate supplies the mixed worker and fixture',
   );
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   page.setDefaultTimeout(20000);
+  await useClassicNavigation(page);
+  await qualifyAudioProbe(page);
   const root = process.env.OXIDAL_MIXED_TEST_ROOT!;
   const revision = readFileSync(
     join(root, 'mixed-preset-revision'),
@@ -2683,38 +2696,41 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
       (await get()).control.controls as { target: unknown; value: number }[]
     ).find((c) => JSON.stringify(c.target) === JSON.stringify(target))!.value;
   const initial = await value();
-  const control = (await get()).control.controls.find(
-    (c: { target: unknown }) =>
-      JSON.stringify(c.target) === JSON.stringify(target),
-  );
-  const adjust = rig.getByRole('button', {
-    name: `Adjust ${control.label}`,
-    exact: true,
-  });
-  await adjust.click();
-  let dialog = page.getByRole('dialog');
-  await dialog.getByRole('slider').focus();
-  await page.keyboard.press('ArrowRight');
+  const allControls = async () => {
+    await page.getByRole('button', { name: /^All controls/ }).click();
+  };
+  await allControls();
+  const adjust = page
+    .getByRole('group', { name: 'Main controls' })
+    .getByRole('slider', { name: /gain/i });
+  await adjust.press('ArrowRight');
   await expect.poll(value).toBeGreaterThan(initial);
-  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(dialog).toHaveCount(0);
+  // The inline slider rounds to its step. Restore the precise fixture value.
+  const currentControl = (await get()).control;
+  await command({
+    kind: 'control',
+    command: {
+      session: currentControl.session,
+      expected_revision: currentControl.revision,
+      target,
+      value: initial,
+    },
+  });
   await expect.poll(value).toBe(initial);
   await expect.poll(async () => (await get()).control.modified).toBe(false);
-  await adjust.click();
-  dialog = page.getByRole('dialog');
-  await dialog.getByRole('slider').focus();
-  await page.keyboard.press('ArrowRight');
+  await page.reload();
+  await rig.locator('[data-node="fx_l"]').getByRole('button').first().click();
+  if (!(await adjust.isVisible())) await allControls();
+  await adjust.press('ArrowRight');
   await expect.poll(value).toBeGreaterThan(initial);
-  await dialog.getByRole('button', { name: 'Done', exact: true }).click();
   const changed = await value();
-  await expect(rig.getByRole('status').first()).toHaveText('Session modified');
+  await expect.poll(async () => (await get()).control.modified).toBe(true);
+  await page.getByRole('button', { name: 'Fewer controls' }).click();
   await rig.locator('[data-node="tone"]').getByRole('button').first().click();
-  await rig
-    .getByRole('button', { name: 'Select model 1', exact: true })
-    .click();
-  const nativeEq = rig.getByRole('region', { name: 'Block EQ' });
+  await allControls();
+  const nativeEq = page.getByRole('region', { name: 'Block EQ' });
   await expect(nativeEq).toBeVisible();
-  await expect(rig.locator('[data-slot="native-eq-graph"]')).toHaveCount(1);
+  await expect(page.locator('[data-slot="native-eq-graph"]')).toHaveCount(1);
   const layoutBefore = (await get()).control.authoring[0].status.layout;
   const nativeGain = (await get()).control.controls.find(
     (c: { target: { kind: string; node: string; parameter?: string } }) =>
@@ -2729,12 +2745,10 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
       (c) => JSON.stringify(c.target) === JSON.stringify(nativeGain.target),
     )!.value;
   const openingNative = await nativeValue();
-  await rig.getByRole('button', { name: /^Adjust Output gain / }).click();
-  dialog = page.getByRole('dialog');
-  await dialog.getByRole('slider').press('ArrowRight');
-  await dialog.getByRole('slider').press('ArrowRight');
+  await page
+    .getByRole('slider', { name: 'Output gain', exact: true })
+    .press('ArrowRight');
   await expect.poll(nativeValue).toBeGreaterThan(openingNative);
-  await dialog.getByRole('button', { name: 'Done', exact: true }).click();
   await expect
     .poll(async () => (await get()).control.authoring[0].status.gesture)
     .toBeNull();
@@ -2782,7 +2796,7 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
   await expect
     .poll(async () => (await get()).control.authoring[0].status.layout)
     .toEqual(layoutBefore);
-  await page.getByRole('button', { name: 'Open tuner', exact: true }).click();
+  await (await rigButton(page, 'Open tuner')).click();
   await expect(
     page.getByRole('dialog').getByLabel('Detected note'),
   ).toBeVisible();
@@ -2838,18 +2852,16 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
     (setting: { target: string }) => setting.target.endsWith(':slimSize'),
   );
   expect(modelSize).toBeTruthy();
-  await rig.getByRole('button', { name: /NAM size/ }).click();
-  const sizeDialog = page.getByRole('dialog');
-  await sizeDialog
-    .getByRole('slider', { name: 'Prepared setting value' })
-    .press(modelSize.value < 0.5 ? 'ArrowRight' : 'ArrowLeft');
   const sizeApplied = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/v1/rig-audio') &&
       response.request().method() === 'POST' &&
       response.request().postDataJSON()?.action?.kind === 'authoring',
   );
-  await sizeDialog.getByRole('button', { name: 'Apply', exact: true }).click();
+  await page
+    .getByRole('button', { name: /^NAM size/ })
+    .and(page.locator('[aria-pressed="false"]'))
+    .click();
   const sizeReply = await sizeApplied;
   expect(sizeReply.ok(), await sizeReply.text()).toBe(true);
   expect((await sizeReply.json()).phase).toBe('starting');
@@ -2901,23 +2913,23 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
     page,
     process.env.OXIDAL_NATIVE_TEST_MODELS!,
   );
-  const change = rig.getByRole('button', { name: 'Change model', exact: true });
+  const change = rig.getByRole('button', { name: /^Change .+…$/ });
   await expect(change).toBeEnabled();
   const beforeModel = await get();
   await change.click();
   let picker = page.getByRole('dialog', { name: 'Choose model' });
   await picker
+    .getByRole('tabpanel', { name: 'Trending' })
     .getByRole('button', {
-      name: modelFixtures.find((f) => f.metadata.format === 'nam')!.metadata
-        .title,
+      name:
+        'Try ' +
+        modelFixtures.find((f) => f.metadata.format === 'nam')!.metadata.title,
+      exact: true,
     })
     .click();
-  await picker
-    .getByLabel('Available models')
-    .getByRole('button')
-    .first()
-    .click();
-  await expect(picker.getByRole('status')).toContainText(/Auditioning/);
+  await expect(
+    picker.getByRole('status').filter({ hasText: /Auditioning/ }),
+  ).toBeVisible();
   await picker.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(picker).toHaveCount(0);
   await expect
@@ -2930,7 +2942,9 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
   const replacement = (await get()).control.models;
   expect(replacement[0].assignments).toHaveLength(1);
   await rig.getByRole('button', { name: 'Add block' }).click();
-  await rig.getByRole('button', { name: 'Add NAM', exact: true }).click();
+  await page
+    .getByRole('button', { name: /^Amp, pedal or rig capture/ })
+    .click();
   await page
     .getByRole('dialog', { name: 'Add NAM · position' })
     .getByRole('button', { name: /Left chain · position/ })
@@ -2938,15 +2952,13 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
     .click();
   picker = page.getByRole('dialog', { name: 'Choose model' });
   await picker
+    .getByRole('tabpanel', { name: 'Trending' })
     .getByRole('button', {
-      name: modelFixtures.find((f) => f.metadata.format === 'nam')!.metadata
-        .title,
+      name:
+        'Try ' +
+        modelFixtures.find((f) => f.metadata.format === 'nam')!.metadata.title,
+      exact: true,
     })
-    .click();
-  await picker
-    .getByLabel('Available models')
-    .getByRole('button')
-    .first()
     .click();
   await expect(picker).toHaveCount(0);
   await expect
@@ -2954,7 +2966,7 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
     .toBe('applied');
   expect((await get()).control.models[0].assignments).toHaveLength(2);
   await rig.getByRole('button', { name: 'Add block' }).click();
-  await rig.getByRole('button', { name: 'Add IR', exact: true }).click();
+  await page.getByRole('button', { name: /^Cabinet or room/ }).click();
   await page
     .getByRole('dialog', { name: 'Add IR · position' })
     .getByRole('button', { name: /Left chain · position/ })
@@ -2962,15 +2974,11 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
     .click();
   picker = page.getByRole('dialog', { name: 'Choose model' });
   await picker
+    .getByRole('tabpanel', { name: 'Trending' })
     .getByRole('button', {
-      name: modelFixtures.find((f) => f.metadata.format === 'ir')!.metadata
-        .title,
+      name: 'Try IR audition fixture',
+      exact: true,
     })
-    .click();
-  await picker
-    .getByLabel('Available models')
-    .getByRole('button')
-    .first()
     .click();
   await expect(picker).toHaveCount(0);
   await expect
@@ -3006,6 +3014,7 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
   });
   // Settings must follow this sounding owner, preserving edits before named Save.
   await goTo(page, 'Settings');
+  await selectSettingsSection(page, 'Audio');
   const audioSettings = page.getByRole('region', { name: 'Playback controls' });
   await expect(
     audioSettings.getByRole('button', { name: 'Restart audio', exact: true }),
@@ -3015,6 +3024,7 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
   });
   const bufferChoices = buffers.getByRole('radiogroup', {
     name: 'Session buffer',
+    exact: true,
   });
   await expect(bufferChoices.getByRole('radio', { name: /^129/ })).toHaveCount(
     0,
@@ -3043,23 +3053,10 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
     .poll(async () => (await get()).control.models)
     .toEqual(modelSaved);
   expect((await get()).configured.stream.input.sample_rate).toBe(44100);
-  await expect(audioSettings.getByRole('status')).toHaveText('running');
-  await audioSettings
-    .getByRole('button', { name: 'Start automatically on future boots' })
-    .click();
-  await expect(
-    audioSettings.getByRole('button', { name: 'Disable boot playback' }),
-  ).toBeVisible();
-  await expect.poll(async () => (await get()).start_on_boot).toBe(true);
-  expect(
-    (await (await request.get('/api/v1/audio')).json()).start_on_boot,
-  ).toBe(false);
+  await expect(audioSettings.locator('.playback-state')).toContainText(
+    'Running',
+  );
   await expect.poll(value).toBe(changed);
-  await audioSettings
-    .getByRole('button', { name: 'Disable boot playback' })
-    .click();
-  await expect.poll(async () => (await get()).start_on_boot).toBe(false);
-  await expect(audioSettings.getByRole('status')).toHaveText('running');
 
   const settingsViewport = page.viewportSize()!;
   for (const viewport of [
@@ -3090,53 +3087,79 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
     await route.continue();
   });
   await goTo(page, 'Rig');
-  const saveCopy = await saveCopyButton(page);
-  await expect(saveCopy).toBeDisabled();
+  const more = await rigButton(page, 'More preset actions');
+  await expect(more).toBeDisabled();
   releaseDocument();
-  await saveCopy.click();
-  const nameInput = rig.getByLabel('Preset name', { exact: true });
+  await more.click();
+  await page
+    .getByRole('dialog', { name: 'Preset actions' })
+    .getByRole('button', { name: /^Save a copy/ })
+    .click();
+  const saveDialog = page.getByRole('dialog', { name: 'Save copy' });
+  const nameInput = saveDialog.getByLabel('Preset name', { exact: true });
   const name = `Offline mixed ${info.project.name}`;
   await nameInput.fill(name);
   await page.unroute(documentUrl);
-  await rig.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(
-    rig.getByText('Saved for offline use', { exact: true }),
-  ).toBeVisible();
+  const savedRevision = await saveMixedRig(page, request, saveDialog);
+  expect(savedRevision).toMatch(/^[a-f0-9]{64}$/);
+  await expect(saveDialog).toHaveCount(0);
   await expect.poll(async () => (await get()).phase).toBe('running');
   await stopAudio(page);
   await expect.poll(async () => (await get()).phase).toBe('stopped');
+  // The qualification daemon is shared across browser projects.
+  expect(
+    (
+      await request.post('/api/v1/presets/keep-ready', {
+        data: { revisions: [] },
+      })
+    ).ok(),
+  ).toBe(true);
   await goTo(page, 'Library');
   const savedLibrary = page.getByRole('region', {
     name: 'Saved rigs',
     exact: true,
   });
-  await savedLibrary
-    .getByRole('button', { name: 'Keep ready', exact: true })
-    .click();
+  await savedLibrary.getByRole('button', { name: /^Keep ready/ }).click();
   const ready = savedLibrary.getByRole('checkbox', {
     name: `Keep ${manifest.name} ready`,
     exact: true,
   });
   while (!(await ready.count())) {
     const more = savedLibrary.getByRole('button', {
-      name: 'Play more',
+      name: 'Load more',
       exact: true,
     });
     await expect(more).toBeVisible();
     await more.click();
   }
   await ready.check();
+  await savedLibrary
+    .getByRole('checkbox', { name: `Keep ${name} ready`, exact: true })
+    .check();
   await playSavedRig(page, name);
   await expect(rig).toBeVisible();
   await expect.poll(async () => (await get()).phase).toBe('running');
   await expect.poll(async () => (await get()).control.eq).toEqual(eqSaved);
   await expect.poll(value).toBe(changed);
   await expect.poll(async () => (await get()).control.modified).toBe(false);
+  await goTo(page, 'Settings');
+  await selectSettingsSection(page, 'Audio');
+  await audioSettings
+    .getByRole('radio', { name: 'A preset', exact: true })
+    .click();
+  await expect.poll(async () => (await get()).start_on_boot).toBe(true);
+  expect(
+    (await (await request.get('/api/v1/audio')).json()).start_on_boot,
+  ).toBe(false);
+  await audioSettings
+    .getByRole('radio', { name: 'Stay silent', exact: true })
+    .click();
+  await expect.poll(async () => (await get()).start_on_boot).toBe(false);
+  await expect.poll(value).toBe(changed);
+  await goTo(page, 'Rig');
   const resident = await get();
   expect(
-    await page.evaluate(() =>
-      JSON.parse(localStorage.getItem('oxidal.prepared-rigs') ?? '[]'),
-    ),
+    (await (await request.get('/api/v1/presets/keep-ready')).json()).revisions,
   ).toEqual(
     expect.arrayContaining([document.revision, resident.configured.revision]),
   );
@@ -3145,10 +3168,8 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
       (p: { revision: string }) => p.revision === document.revision,
     ),
   ).toBe(true);
-  const preparedControls = rig.getByRole('group', { name: 'Prepared presets' });
-  await preparedControls
-    .getByRole('button', { name: manifest.name, exact: true })
-    .click();
+  await goTo(page, 'Library');
+  await playSavedRig(page, manifest.name);
   await expect
     .poll(async () => (await get()).configured.revision)
     .toBe(document.revision);
@@ -3156,13 +3177,15 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
   expect((await get()).processed_frames).toBeGreaterThan(
     resident.processed_frames,
   );
-  await preparedControls.getByRole('button', { name, exact: true }).click();
+  await goTo(page, 'Library');
+  await playSavedRig(page, name);
   await expect
     .poll(async () => (await get()).configured.revision)
     .toBe(resident.configured.revision);
   await expect.poll(async () => (await get()).control.eq).toEqual(eqSaved);
   await expect.poll(value).toBe(changed);
-  await expect(preparedControls.getByRole('button').first()).toBeEnabled();
+  const preparedControls = page.getByTestId('active-preset');
+  await expect(preparedControls).toHaveText(name);
   await info.attach('prepared-preset-controls', {
     body: await preparedControls.screenshot(),
     contentType: 'image/png',
@@ -3180,20 +3203,63 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
       { width: portrait.height, height: portrait.width },
     ]) {
       await page.setViewportSize(viewport);
-      await expect(adjust).toBeVisible();
-      const cramped = await rig.locator('[data-node]').evaluateAll((rows) =>
-        rows.some((row) => {
-          const buttons = Array.from(row.querySelectorAll('button'));
-          return (
-            buttons.some((b) => b.getBoundingClientRect().height < 43.5) ||
-            (buttons.length === 2 &&
-              buttons[1]!.getBoundingClientRect().left -
-                buttons[0]!.getBoundingClientRect().right <
-                7.5)
-          );
-        }),
-      );
+      await expect(
+        page.getByRole('slider', { name: /^amp Amps gain/ }),
+      ).toBeVisible();
+      // The current chain has one selectable tile per node plus gap controls.
+      const tiles = rig.locator('[data-node] [data-slot="chain-block"]');
+      await expect(tiles.first()).toBeVisible();
+      // Fit scales the whole overview. Check touch targets at reading size,
+      // then restore the fitted view for the accessibility audit.
+      const canvas = rig
+        .locator('[data-slot="pan-zoom"]')
+        .filter({ has: page.locator('[data-node]') })
+        .first();
+      if (await canvas.isVisible()) {
+        for (let step = 0; step < 10; step++) {
+          const scale = await tiles
+            .first()
+            .evaluate(
+              (el) =>
+                el.getBoundingClientRect().width /
+                (el as HTMLElement).offsetWidth,
+            );
+          if (scale >= 0.99) break;
+          await canvas.press('=');
+          await expect
+            .poll(() =>
+              tiles
+                .first()
+                .evaluate(
+                  (el) =>
+                    el.getBoundingClientRect().width /
+                    (el as HTMLElement).offsetWidth,
+                ),
+            )
+            .toBeGreaterThan(scale);
+        }
+      }
+      const cramped = await tiles.evaluateAll((buttons) => {
+        const boxes = buttons.map((b) => b.getBoundingClientRect());
+        return boxes.some(
+          (b, i) =>
+            b.height < 43.5 ||
+            b.width < 43.5 ||
+            boxes
+              .slice(i + 1)
+              .some(
+                (other) =>
+                  Math.max(
+                    other.left - b.right,
+                    b.left - other.right,
+                    other.top - b.bottom,
+                    b.top - other.bottom,
+                  ) < 7.5,
+              ),
+        );
+      });
       expect(cramped).toBe(false);
+      if (await canvas.isVisible()) await canvas.press('0');
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
@@ -3223,14 +3289,18 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
       json: { ...state, recovery_error: warning },
     });
   });
-  const notice = rig.locator('.recovery-notice');
+  const notice = rig
+    .locator('details')
+    .filter({ hasText: 'Session recovery unavailable' });
   await expect(notice.getByRole('alert')).toHaveText(
     'Session recovery unavailable',
   );
   await expect(notice.getByText(warning, { exact: true })).not.toBeVisible();
+  await (await rigButton(page, 'More preset actions')).click();
   await expect(
     page.getByRole('button', { name: 'Stop audio', exact: true }),
   ).toBeEnabled();
+  await page.keyboard.press('Escape');
   const recoveryViewport = page.viewportSize()!;
   for (const viewport of [
     recoveryViewport,
@@ -3242,14 +3312,14 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    await notice.locator('summary').click();
+    await notice.getByRole('alert').click();
     await expect(notice.getByText(warning, { exact: true })).toBeVisible();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    await notice.locator('summary').click();
+    await notice.getByRole('alert').click();
     await page.screenshot({
       path: info.outputPath(`mixed-recovery-warning-${viewport.width}.png`),
       fullPage: true,
@@ -3277,11 +3347,12 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
   ).json();
   await goTo(page, 'Library');
   await selectWorkspaceSection(page, 'Library', 'Set list');
-  const management = page.getByRole('region', {
-    name: 'Set list',
-    exact: true,
-  });
-  const row = management.locator(
+
+  await page
+    .getByRole('button', { name: 'More set list actions', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'Manage presets' }).click();
+  const row = page.locator(
     `[data-library-kind="rig"][data-library-entry="${managedRevision}"]`,
   );
   const label = `Managed ${info.project.name}`;
@@ -3298,8 +3369,8 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
     row.getByRole('heading', { name: label, exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: `Play ${label}`, exact: true }),
-  ).toBeVisible();
+    row.getByRole('button', { name: `Move ${label} up`, exact: true }),
+  ).toBeEnabled();
   await row
     .getByRole('button', { name: `Move ${label} up`, exact: true })
     .click();
@@ -3313,16 +3384,16 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
   await expect(
     page.getByRole('button', { name: `Play ${label}`, exact: true }),
   ).toHaveCount(0);
-  await management
-    .getByRole('button', { name: 'Show removed', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Back to the set list' }).click();
+  await page.getByRole('button', { name: 'More set list actions' }).click();
+  await page.getByRole('menuitem', { name: 'Show removed' }).click();
   await row
     .getByRole('button', { name: `Restore ${label}`, exact: true })
     .click();
   await expect(row).toHaveCount(0);
-  await management
-    .getByRole('button', { name: 'Show available', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Back to the set list' }).click();
+  await page.getByRole('button', { name: 'More set list actions' }).click();
+  await page.getByRole('menuitem', { name: 'Manage presets' }).click();
   await expect(
     row.getByRole('heading', { name: label, exact: true }),
   ).toBeVisible();
@@ -3388,6 +3459,7 @@ for (const layout of ['serial', 'scenes'] as const) {
     });
     expect(imported.ok()).toBe(true);
     const tone = await imported.json();
+    await useClassicNavigation(page);
     await page.goto('/#rig');
     if (info.project.name === 'boox-air3c')
       await setDisplayMode(page, 'epaper');
@@ -3400,10 +3472,13 @@ for (const layout of ['serial', 'scenes'] as const) {
     await dialog.getByRole('button', { name: tone.name, exact: true }).click();
     const composer = page.getByRole('region', { name: 'Compose rig' });
     if (layout === 'scenes') {
-      await composer.getByRole('radio', { name: 'Scenes', exact: true }).click();
+      await composer
+        .getByRole('radio', { name: 'Scenes', exact: true })
+        .click();
       await expect(
         composer.getByLabel('Scene tails', { exact: true }),
       ).toHaveText('Keep ringing');
+      await composer.getByLabel('Scene 1 name', { exact: true }).fill('Clean');
       await composer
         .getByRole('button', { name: 'Add saved tone', exact: true })
         .click();
@@ -3411,7 +3486,6 @@ for (const layout of ['serial', 'scenes'] as const) {
         .getByRole('dialog')
         .getByRole('button', { name: tone.name, exact: true })
         .click();
-      await composer.getByLabel('Scene 1 name', { exact: true }).fill('Clean');
       await composer.getByLabel('Scene 2 name', { exact: true }).fill('Lead');
     }
     const name = `Composed ${layout} ${info.project.name}`;
@@ -3493,14 +3567,14 @@ for (const layout of ['serial', 'scenes'] as const) {
         (b: { name: string }) => b.name === name,
       ).id;
       await rig.locator(`[data-node="${id}"] button`).first().click();
-      return rig.getByRole('button', {
-        name: `Toggle path ${name}`,
+      return page.getByRole('switch', {
+        name: `${name} on`,
         exact: true,
       });
     };
     await expect(
-      rig.getByRole('button', {
-        name: `1 · ${layout === 'scenes' ? 'Clean' : tone.name}`,
+      rig.getByRole('heading', {
+        name: `${layout === 'scenes' ? 'Clean' : tone.name}`,
         exact: true,
       }),
     ).toBeVisible();
@@ -3518,7 +3592,7 @@ for (const layout of ['serial', 'scenes'] as const) {
         .poll(async () => (await state()).control.scene_transitioning)
         .toBe(false);
       await expect(await branchToggle('Clean')).toHaveAttribute(
-        'aria-pressed',
+        'aria-checked',
         'false',
       );
       await (await branchToggle('Clean')).click();
@@ -3541,52 +3615,56 @@ for (const layout of ['serial', 'scenes'] as const) {
           },
         }),
       );
-      await page
-        .getByRole('button', { name: 'More preset actions', exact: true })
-        .click();
-      await page.getByRole('button', { name: /^MIDI assignments/ }).click();
-      await rig.getByLabel('MIDI input', { exact: true }).click();
+      const midi = page.getByRole('dialog', { name: 'MIDI assignments' });
+      const openMidi = async () => {
+        await (await rigButton(page, 'More preset actions')).click();
+        await page.getByRole('button', { name: /^MIDI assignments/ }).click();
+        await expect(midi).toBeVisible();
+      };
+      await openMidi();
+      await midi.getByLabel('MIDI input', { exact: true }).click();
       await page
         .getByRole('option', {
           name: 'Unavailable test controller',
           exact: true,
         })
         .click();
-      await rig.getByLabel('MIDI channel', { exact: true }).click();
+      await expandMappings(midi);
+      await midi.getByLabel('MIDI channel', { exact: true }).click();
       await page.getByRole('option', { name: '2', exact: true }).click();
-      await rig.getByLabel('MIDI trigger 2', { exact: true }).click();
+      await midi.getByLabel('MIDI trigger 2', { exact: true }).click();
       await page.getByRole('option', { name: 'CC press', exact: true }).click();
-      await rig.getByLabel('MIDI number 2', { exact: true }).fill('20');
-      await rig
+      await midi.getByLabel('MIDI number 2', { exact: true }).fill('20');
+      await midi
         .getByRole('button', { name: 'Map path Clean', exact: true })
         .click();
-      await rig.getByLabel('Path Clean CC', { exact: true }).fill('64');
-      await rig.getByLabel('Path Clean behavior', { exact: true }).click();
+      await midi.getByLabel('Path Clean CC', { exact: true }).fill('64');
+      await midi.getByLabel('Path Clean behavior', { exact: true }).click();
       await page
         .getByRole('option', { name: 'CC on/off', exact: true })
         .click();
 
-      await rig
+      await midi
         .getByRole('button', { name: 'Add parameter mapping', exact: true })
         .click();
       const mappedControl = (await state()).control.controls.find(
         (c: { target: { kind: string; node: string } }) =>
           c.target.kind === 'bypass',
       );
-      await rig.getByLabel('MIDI parameter 1', { exact: true }).click();
+      await midi.getByLabel('MIDI parameter 1', { exact: true }).click();
       await page
         .getByRole('option', {
           name: `${mappedControl.target.node} · ${mappedControl.label}`,
           exact: true,
         })
         .click();
-      await rig.getByLabel('Parameter CC 1', { exact: true }).fill('21');
-      await rig.getByLabel('Parameter behavior 1', { exact: true }).click();
+      await midi.getByLabel('Parameter CC 1', { exact: true }).fill('21');
+      await midi.getByLabel('Parameter behavior 1', { exact: true }).click();
       await page
         .getByRole('option', { name: 'Toggle on press', exact: true })
         .click();
 
-      await rig
+      await midi
         .getByRole('button', { name: 'Apply MIDI', exact: true })
         .click();
       await expect
@@ -3606,7 +3684,12 @@ for (const layout of ['serial', 'scenes'] as const) {
         controller: 21,
         mode: 'toggle',
       });
-      await expect(rig.getByText(/Controller disconnected/)).toBeVisible();
+      await expect(midi).toBeHidden();
+      await openMidi();
+      await expandMappings(midi);
+      await expect(
+        midi.getByText('Disconnected', { exact: true }),
+      ).toBeVisible();
       for (const viewport of [
         initialViewport,
         { width: initialViewport.height, height: initialViewport.width },
@@ -3618,14 +3701,14 @@ for (const layout of ['serial', 'scenes'] as const) {
           ),
         ).toBe(true);
         await expect(
-          rig.getByLabel('MIDI channel', { exact: true }),
-        ).toHaveValue('2');
+          midi.getByLabel('MIDI channel', { exact: true }),
+        ).toHaveText('2');
         await expect(
-          rig.getByLabel('MIDI number 2', { exact: true }),
+          midi.getByLabel('MIDI number 2', { exact: true }),
         ).toHaveValue('20');
         await expect(
-          rig.getByLabel('Path Clean behavior', { exact: true }),
-        ).toHaveValue('gate');
+          midi.getByLabel('Path Clean behavior', { exact: true }),
+        ).toHaveText('CC on/off');
 
         await page.evaluate(() => window.scrollTo(0, 0));
         await page.screenshot({
@@ -3641,14 +3724,13 @@ for (const layout of ['serial', 'scenes'] as const) {
         ).violations,
       ).toEqual([]);
 
-      await rig
-        .getByRole('button', { name: 'Disable MIDI', exact: true })
+      await midi
+        .getByRole('button', { name: 'Disable controller', exact: true })
         .click();
-      await expect.poll(async () => (await state()).configured.midi).toBeNull();
-      await page
-        .getByRole('button', { name: 'More preset actions', exact: true })
-        .click();
-      await page.getByRole('button', { name: /^MIDI assignments/ }).click();
+      await expect
+        .poll(async () => (await state()).configured.midi ?? null)
+        .toBeNull();
+      await expect(midi).toBeHidden();
       for (const viewport of [
         initialViewport,
         { width: initialViewport.height, height: initialViewport.width },
@@ -3673,7 +3755,10 @@ for (const layout of ['serial', 'scenes'] as const) {
         ).violations,
       ).toEqual([]);
     }
-    const saved = await saveMixedRig(page, request, rig);
+    await (await saveCopyButton(page)).click();
+    const saveDialog = page.getByRole('dialog', { name: 'Save copy' });
+    await saveDialog.getByLabel('Preset name', { exact: true }).fill(name);
+    const saved = await saveMixedRig(page, request, saveDialog);
     const savedDoc = await (
       await request.get(`/api/v1/presets/rigs/${saved}`)
     ).json();
@@ -3695,11 +3780,11 @@ for (const layout of ['serial', 'scenes'] as const) {
       .toEqual({ phase: 'running', revision: saved });
     if (layout === 'scenes') {
       await expect(await branchToggle('Clean')).toHaveAttribute(
-        'aria-pressed',
+        'aria-checked',
         'true',
       );
       await expect(await branchToggle('Lead')).toHaveAttribute(
-        'aria-pressed',
+        'aria-checked',
         'true',
       );
       expect((await state()).control.scene).toBeNull();
@@ -3780,6 +3865,7 @@ test('mixed rig authoring separates guarded amp/cab stages and saves their live 
   });
   expect(imported.ok(), await imported.text()).toBe(true);
   const tone = await imported.json();
+  await useClassicNavigation(page);
   await page.goto('/#rig');
   if (info.project.name === 'boox-air3c') await setDisplayMode(page, 'epaper');
   await goTo(page, 'Library');
@@ -3841,7 +3927,7 @@ test('mixed rig authoring separates guarded amp/cab stages and saves their live 
   await dialog
     .getByRole('button', { name: 'Keep whole tone', exact: true })
     .click();
-  await expect(composer.locator('[data-effect]')).toHaveCount(1);
+  await expect(composer.locator('[data-slot="chain-block"]')).toHaveCount(1);
   await composer
     .getByRole('button', { name: 'Separate amp & cab', exact: true })
     .click();
@@ -3854,7 +3940,7 @@ test('mixed rig authoring separates guarded amp/cab stages and saves their live 
     .click();
   await page.getByRole('option', { name: 'Right', exact: true }).click();
   await dialog.getByRole('button', { name: 'Separate', exact: true }).click();
-  await expect(composer.locator('[data-effect]')).toHaveCount(2);
+  await expect(composer.locator('[data-slot="chain-block"]')).toHaveCount(2);
   await expect(
     composer.getByLabel(`Move Amp · ${tone.name} later`),
   ).toBeDisabled();
@@ -3867,9 +3953,9 @@ test('mixed rig authoring separates guarded amp/cab stages and saves their live 
     .getByRole('button', { name: 'Simple amplifier', exact: true })
     .click();
   await composer.getByLabel('Move Simple amplifier earlier').click();
-  await expect(composer.locator('[data-effect]').nth(1)).toContainText(
-    'Simple amplifier',
-  );
+  await expect(
+    composer.locator('[data-slot="chain-block"]').nth(1),
+  ).toContainText('Simple amplifier');
   for (const size of [
     viewport,
     { width: viewport.height, height: viewport.width },
@@ -3905,7 +3991,7 @@ test('mixed rig authoring separates guarded amp/cab stages and saves their live 
   await expect(composer.getByRole('alert')).toContainText(
     'Choose exactly one NAM amp',
   );
-  await expect(composer.locator('[data-effect]')).toHaveCount(3);
+  await expect(composer.locator('[data-slot="chain-block"]')).toHaveCount(3);
   await expect(
     composer.getByRole('button', { name: 'Play draft', exact: true }),
   ).toBeEnabled();
@@ -3969,8 +4055,7 @@ test('mixed rig authoring separates guarded amp/cab stages and saves their live 
     ).toHaveCount(0);
     await rig
       .getByRole('button', {
-        name: format === 'nam' ? 'Change amp capture' : 'Change cab IR',
-        exact: true,
+        name: /^Change .+…$/,
       })
       .click();
     const picker = page.getByRole('dialog', { name: 'Choose model' });
@@ -3980,41 +4065,50 @@ test('mixed rig authoring separates guarded amp/cab stages and saves their live 
         exact: true,
       }),
     ).toHaveCount(0);
-    await picker
-      .getByRole('button', {
-        name: modelFixtures.find((f) => f.metadata.format === format)!.metadata
-          .title,
-      })
+    const trending = picker.getByRole('tabpanel', { name: 'Trending' });
+    const title =
+      format === 'ir'
+        ? 'IR audition fixture'
+        : modelFixtures.find((f) => f.metadata.format === format)!.metadata
+            .title;
+    await trending
+      .getByRole('button', { name: 'Try ' + title, exact: true })
       .click();
-    await picker
-      .getByLabel('Available models')
-      .getByRole('button')
-      .first()
-      .click();
+    if (format === 'ir') {
+      // A split cabinet requires mono. Reject the stereo provider fixture
+      // without replacing the playing sound, then audition the mono fixture.
+      await expect(picker.getByRole('alert')).toContainText(
+        'previous sound retained',
+      );
+      expect((await state()).phase).toBe('running');
+      await trending
+        .getByRole('button', { name: 'Try Mono cabinet', exact: true })
+        .click();
+    }
+    await expect(
+      picker.getByRole('status').filter({ hasText: /Auditioning/ }),
+    ).toBeVisible();
+    await picker.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(picker).toHaveCount(0);
     await expect
       .poll(async () => (await state()).control.model_change?.progress.phase)
       .toBe('applied');
     await expect(
       rig.locator(`[data-node="${node}"]`).getByRole('button').first(),
-    ).toContainText(
-      modelFixtures.find((f) => f.metadata.format === format)!.metadata.title,
-    );
+    ).toContainText(format === 'ir' ? 'Mono cabinet' : title);
 
     await expect(
       rig.getByRole('button', {
-        name: format === 'nam' ? 'Change amp capture' : 'Change cab IR',
-        exact: true,
+        name: /^Change .+…$/,
       }),
     ).toBeEnabled();
     await rig
-      .getByRole('button', { name: `Adjust ${selected.label}`, exact: true })
-      .click();
-    dialog = page.getByRole('dialog');
-    await dialog.getByRole('slider').focus();
-    await page.keyboard.press('ArrowRight');
+      .getByRole('slider', {
+        name: format === 'nam' ? /Input level$/ : /Output level$/,
+      })
+      .last()
+      .press('ArrowRight');
     await expect.poll(value).toBeGreaterThan(selected.value);
-    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
     changes.push({ node, parameter, value: await value() });
     await rig.getByRole('button', { name: /^Adjust EQ Gain / }).click();
     dialog = page.getByRole('dialog');
@@ -4038,7 +4132,7 @@ test('mixed rig authoring separates guarded amp/cab stages and saves their live 
   ]) {
     await page.setViewportSize(size);
     await rig
-      .getByRole('button', { name: 'Change cab IR', exact: true })
+      .getByRole('button', { name: /^Change .+…$/ })
       .scrollIntoViewIfNeeded();
     expect(
       await page.evaluate(
@@ -4052,7 +4146,10 @@ test('mixed rig authoring separates guarded amp/cab stages and saves their live 
   }
   await page.setViewportSize(viewport);
   const savedEq = (await state()).control.eq;
-  const saved = await saveMixedRig(page, request, rig);
+  await (await saveCopyButton(page)).click();
+  const saveDialog = page.getByRole('dialog', { name: 'Save copy' });
+  await saveDialog.getByLabel('Preset name', { exact: true }).fill(name);
+  const saved = await saveMixedRig(page, request, saveDialog);
   const savedDoc = await (
     await request.get(`/api/v1/presets/rigs/${saved}`)
   ).json();
@@ -4092,9 +4189,6 @@ test('mixed rig authoring separates guarded amp/cab stages and saves their live 
       ).value,
     ).toBe(change.value);
   await expect(rig).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Stop audio', exact: true }),
-  ).toBeVisible();
   // Lifecycle invalidation bypasses the BOOX five-second meter poll.
   await expect(page.getByTestId('resource-state')).toHaveText('Audio running', {
     timeout: 2500,
@@ -4115,7 +4209,8 @@ test('mixed rig authoring separates guarded amp/cab stages and saves their live 
       fullPage: true,
     });
   }
-  await command('rig-audio', { kind: 'stop' });
+  await stopAudio(page);
+  await expect.poll(async () => (await state()).phase).toBe('stopped');
 });
 
 test('native editor loads draft structure commands and preserves history', async ({
@@ -4287,12 +4382,7 @@ test('playback lifecycle applies live chain edits and prepared DSP settings befo
         exact: true,
       })
       .click();
-    const expandMappings = async () => {
-      const summary = midi.getByText('Assignments', { exact: true });
-      if (!(await summary.evaluate((el) => el.closest('details')?.open)))
-        await summary.click();
-    };
-    await expandMappings();
+    await expandMappings(midi);
     await midi
       .getByRole('button', { name: 'Add parameter mapping', exact: true })
       .click();
@@ -4323,7 +4413,7 @@ test('playback lifecycle applies live chain edits and prepared DSP settings befo
       .toBe(21);
     await expect(midi).toBeHidden();
     await openMidi();
-    await expandMappings();
+    await expandMappings(midi);
     await expect(midi.getByText('Disconnected', { exact: true })).toBeVisible();
     await expect(
       midi.getByRole('button', { name: 'Learn CC 1', exact: true }),
@@ -4414,7 +4504,9 @@ test('mixed rig authoring: local NAM and IR collections audition without provide
       !process.env.OXIDAL_MIXED_TEST_ROOT,
     'Maintained native gate supplies actual mixed worker fixtures',
   );
-  test.setTimeout(120000);
+  test.setTimeout(180000);
+  page.setDefaultTimeout(12000);
+  await useClassicNavigation(page);
   const root = process.env.OXIDAL_MIXED_TEST_ROOT!;
   const revision = readFileSync(
     join(root, 'mixed-preset-revision'),
@@ -4487,13 +4579,11 @@ test('mixed rig authoring: local NAM and IR collections audition without provide
   const rig = page.getByRole('region', { name: 'Sounding mixed rig' });
   await expect(rig).toBeVisible();
   await rig.locator('[data-node="tone"]').getByRole('button').first().click();
-  await rig
-    .getByRole('button', { name: 'Select model 1', exact: true })
-    .click();
-  await rig.getByRole('button', { name: 'Change model', exact: true }).click();
+
+  await rig.getByRole('button', { name: /^Change .+…$/ }).click();
   let picker = page.getByRole('dialog', { name: 'Choose model' });
   await picker
-    .getByRole('button', { name: 'Local files', exact: true })
+    .getByText('Add a file from this device', { exact: true })
     .click();
   const before = (await get()).control;
   await picker.getByLabel('NAM / IR file', { exact: true }).setInputFiles({
@@ -4537,7 +4627,9 @@ test('mixed rig authoring: local NAM and IR collections audition without provide
   await picker
     .getByRole('button', { name: 'Audition 2 files', exact: true })
     .click();
-  await expect(picker.getByRole('status')).toContainText(/Auditioning/);
+  await expect(
+    picker.getByRole('status').filter({ hasText: /Auditioning/ }),
+  ).toBeVisible();
   await picker.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(picker).toHaveCount(0);
   await expect
@@ -4549,6 +4641,7 @@ test('mixed rig authoring: local NAM and IR collections audition without provide
   await page.reload();
   await expect(rig).toBeVisible();
   await rig.locator('[data-node="tone"]').getByRole('button').first().click();
+  await page.getByRole('button', { name: /^All controls/ }).click();
   await rig.getByRole('button', { name: 'Undo change', exact: true }).click();
   await expect
     .poll(async () => (await get()).control.controls)
@@ -4557,9 +4650,7 @@ test('mixed rig authoring: local NAM and IR collections audition without provide
   await expect
     .poll(async () => (await get()).control.controls)
     .toEqual(appliedNam.controls);
-  await rig
-    .getByRole('button', { name: 'Select model 1', exact: true })
-    .click();
+
   const variant = rig.getByRole('combobox', {
     name: 'Model variant',
     exact: true,
@@ -4575,11 +4666,8 @@ test('mixed rig authoring: local NAM and IR collections audition without provide
   await page.reload();
   await expect(rig).toBeVisible();
   await rig.locator('[data-node="tone"]').getByRole('button').first().click();
-  await rig
-    .getByRole('button', { name: 'Select model 1', exact: true })
-    .click();
-  await expect(variant.getByRole('option')).toHaveCount(2);
-  await expect(variant.locator('option:checked')).toHaveText('My variant 2');
+
+  await expect(variant).toHaveText('My variant 2');
   const beforeAnalysis = (await get()).control.controls;
   await rig.getByText('Block spectrum', { exact: true }).click();
   await rig
@@ -4595,7 +4683,7 @@ test('mixed rig authoring: local NAM and IR collections audition without provide
   expect((await get()).control.controls).toEqual(beforeAnalysis);
   await rig.getByText('Block spectrum', { exact: true }).click();
   await rig.getByRole('button', { name: 'Add block' }).click();
-  await rig.getByRole('button', { name: 'Add IR', exact: true }).click();
+  await page.getByRole('button', { name: /^Cabinet or room/ }).click();
   await page
     .getByRole('dialog', { name: 'Add IR · position' })
     .getByRole('button', { name: /Left chain · position/ })
@@ -4603,13 +4691,10 @@ test('mixed rig authoring: local NAM and IR collections audition without provide
     .click();
   picker = page.getByRole('dialog', { name: 'Choose model' });
   await picker
-    .getByRole('button', { name: 'Local files', exact: true })
+    .getByText('Add a file from this device', { exact: true })
     .click();
   await expect(
-    picker.getByLabel('Local model files').getByRole('button', {
-      name: 'My local amp · NAM Audition',
-      exact: true,
-    }),
+    picker.getByRole('button', { name: /^Try My local amp/ }).first(),
   ).toBeVisible();
   await picker.getByLabel('NAM / IR file', { exact: true }).setInputFiles({
     name: 'My local cab.wav',
@@ -4625,13 +4710,11 @@ test('mixed rig authoring: local NAM and IR collections audition without provide
     .toBe('applied');
   const edited = (await get()).control;
   await (await saveCopyButton(page)).click();
-  await rig
+  const saveDialog = page.getByRole('dialog', { name: 'Save copy' });
+  await saveDialog
     .getByLabel('Preset name', { exact: true })
     .fill('Offline local NAM and IR');
-  await rig.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect
-    .poll(async () => (await get()).save?.saved_revision)
-    .toBeTruthy();
+  await saveMixedRig(page, request, saveDialog);
   const saved = (await get()).save.saved_revision;
   await command({ kind: 'stop' });
   await command({
