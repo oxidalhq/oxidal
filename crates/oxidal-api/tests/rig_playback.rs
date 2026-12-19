@@ -1092,7 +1092,14 @@ async fn mixed_worker_http_controls_export_restart_exclusion_and_recovery() {
     );
     assert!(before_frames > 0);
     // The monitor sends lifecycle invalidations immediately, not every meter sample.
-    // This is the same stream used to bypass BOOX's five-second polling interval.
+    // The app receives these on the shared device stream, including on e-paper.
+    let mut device = c
+        .get(format!("{url}/events"))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap();
     let mut events = c.get(format!("{url}/monitor/events")).send().await.unwrap();
     assert!(events.status().is_success());
     assert!(
@@ -1124,6 +1131,19 @@ async fn mixed_worker_http_controls_export_restart_exclusion_and_recovery() {
             .unwrap()
             .contains("event: lifecycle")
     );
+    tokio::time::timeout(Duration::from_millis(750), async {
+        let mut received = Vec::new();
+        while let Some(chunk) = device.chunk().await.unwrap() {
+            received.extend_from_slice(&chunk);
+            if String::from_utf8_lossy(&received).contains("event: lifecycle") {
+                return;
+            }
+        }
+        panic!("device stream closed before the playback update");
+    })
+    .await
+    .expect("device stream missed the playback change");
+    drop(device);
     let monitor = get(&c, &url, "monitor").await;
     assert!(matches!(
         monitor["rig_phase"].as_str(),

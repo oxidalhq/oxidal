@@ -362,6 +362,9 @@ function InstrumentApp() {
       events?.close();
       const source = new EventSource('/api/v1/events');
       events = source;
+      source.addEventListener('lifecycle', () => {
+        if (active && events === source) refreshMonitorFeed();
+      });
       source.addEventListener('state', (event: MessageEvent<string>) => {
         try {
           const next = parseSnapshot(JSON.parse(event.data));

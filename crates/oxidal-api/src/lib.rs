@@ -1052,6 +1052,8 @@ async fn command(
 async fn state_events(State(shared): State<Arc<Shared>>) -> impl IntoResponse {
     let mut midi = shared.midi_action.subscribe();
     let mut receiver = shared.events.subscribe();
+    let mut monitor = shared.monitor.clone();
+    let mut lifecycle = monitor.borrow_and_update().lifecycle_key();
     let mut player = shared.player.subscribe();
     let mut venue = shared.venues.subscribe();
     let mut capture = shared.captures.subscribe();
@@ -1089,6 +1091,15 @@ async fn state_events(State(shared): State<Arc<Shared>>) -> impl IntoResponse {
             }
             midi_changed = false;
             tokio::select! {
+                changed = monitor.changed() => {
+                    if changed.is_err() { break; }
+                    (state_changed, player_changed, venue_changed, capture_changed) = (false, false, false, false);
+                    let next = monitor.borrow_and_update().lifecycle_key();
+                    if next != lifecycle {
+                        lifecycle = next;
+                        yield Ok::<Event, Infallible>(Event::default().event("lifecycle").data("refresh"));
+                    }
+                },
                 changed = midi.changed() => {
                     if changed.is_err() { break; }
                     midi_changed = true;
