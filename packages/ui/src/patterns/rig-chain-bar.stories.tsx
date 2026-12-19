@@ -84,13 +84,19 @@ export const DesktopExpanded: Story = {
       page.getByRole('region', { name: /selected block/ }),
     ).toBeInTheDocument();
 
+    // Showing the panel resizes the map. Let ResizeObserver fit it and
+    // React report that scale to the toolbar before testing manual zoom.
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
     const zoomIn = page.queryByRole('button', { name: 'Zoom in' });
     if (zoomIn) {
       const shown = () =>
         page.getByRole('toolbar', { name: 'Chain tools' }).textContent ?? '';
-      const zoom = shown().match(/(\d+)%/)?.[1];
+      const scale = () => Number(shown().match(/(\d+)%/)?.[1]);
+      const zoom = scale();
       await userEvent.click(zoomIn);
-      await waitFor(() => expect(shown().match(/(\d+)%/)?.[1]).not.toBe(zoom));
+      await waitFor(() => expect(scale()).toBeGreaterThan(zoom));
     }
     // Leave the map as it opened.
     await userEvent.click(
