@@ -17,6 +17,8 @@ use std::{
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const FRAMES: usize = 96;
 const RATE: f64 = 48000.0;
+/// Blocks played before a branch is woken (about four seconds).
+const SETTLE_BLOCKS: usize = 2000;
 
 fn lstm(original: &[u8], model: &Path) -> Result<Vec<u8>> {
     let mut engine = Engine::new(RATE, FRAMES)?;
@@ -219,14 +221,17 @@ fn compare_wake(
         while block - start < 4000 {
             let _ = render(block, mask)?;
             block += 1;
-            if sleeping
-                .lock("drain readback")
-                .snapshot()
-                .branch_sleep
-                .unwrap()
-                .branches
-                .iter()
-                .any(|b| b.branch == entering && b.phase == BranchSleepPhase::Asleep)
+            // Play for a while first: a rig compared in its first blocks is still
+            // in its start-up transient, which says nothing about a wake.
+            if block - start >= SETTLE_BLOCKS
+                && sleeping
+                    .lock("drain readback")
+                    .snapshot()
+                    .branch_sleep
+                    .unwrap()
+                    .branches
+                    .iter()
+                    .any(|b| b.branch == entering && b.phase == BranchSleepPhase::Asleep)
             {
                 break;
             }

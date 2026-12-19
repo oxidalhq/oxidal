@@ -280,6 +280,32 @@ if (mode === 'bootstrap') {
       ],
       { env },
     );
+    // A sleeping branch must wake as an always-running copy would, for A2 and
+    // for a recurrent (LSTM) model, including a branch that starts asleep.
+    run(
+      'cargo',
+      [
+        'run',
+        '--locked',
+        '-p',
+        'oxidal-engine',
+        '--features',
+        'qualification',
+        '--example',
+        'qualify_mixed',
+        '--',
+        '--sleep-branches',
+      ],
+      {
+        env: {
+          ...env,
+          OXIDAL_TONE3000_TEST_LSTM: join(
+            root,
+            '.local/tone3000/source/plugin/NeuralAmpModelerCore/example_models/lstm.nam',
+          ),
+        },
+      },
+    );
     const audioEnv = {
       ...env,
       OXIDAL_TEST_GRAPH_WORKER: join(targetDir, 'debug/oxidal-graph-worker'),
