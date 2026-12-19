@@ -3,10 +3,24 @@ use super::*;
 use crate::protocol::{BranchSleepPhase as Phase, BranchSleepState, SleepingBranchState};
 use oxidal_presets::manifest::{MAX_SLEEP_BRANCHES, SceneGain, SleepBranches};
 
-// The pinned LSTM's ARM DC-filter residual is about 1.12e-7 FS.
-// Allow that numerical floor while requiring two seconds of quiet.
+// A branch counts as quiet when its output moves by less than `SILENCE` within
+// a block and stays below `OFFSET_LIMIT`, so a tiny constant offset is quiet
+// while a held level (an endless tail) is not. The TONE3000 DC filter leaves
+// such an offset: about 1.1e-7 FS in the pinned LSTM on Sprint 16's engine and
+// 4.5e-7 FS on v0.0.14. Two seconds of quiet are required.
 const SILENCE: f32 = 2.0e-7;
+/// Constant offset still counted as silence: -100 dBFS, far below hearing.
+const OFFSET_LIMIT: f32 = 1.0e-5;
 const SETTLE_SECONDS: u64 = 2;
+/// True when the block moves by less than `SILENCE` and sits below `OFFSET_LIMIT`.
+fn is_still(block: &[f32]) -> bool {
+    let (low, high) = block
+        .iter()
+        .fold((f32::INFINITY, f32::NEG_INFINITY), |(low, high), &s| {
+            (low.min(s), high.max(s))
+        });
+    high - low < SILENCE && low.abs().max(high.abs()) < OFFSET_LIMIT
+}
 
 #[derive(Debug)]
 struct Return {
@@ -428,11 +442,10 @@ impl Sleep {
                         continue;
                     }
                     if zero_at_start
-                        && branch.returns.iter().all(|out| {
-                            samples[out.source..out.source + frames]
-                                .iter()
-                                .all(|s| s.abs() < SILENCE)
-                        })
+                        && branch
+                            .returns
+                            .iter()
+                            .all(|out| is_still(&samples[out.source..out.source + frames]))
                     {
                         branch.quiet += frames as u64;
                     } else {
@@ -479,5 +492,37 @@ impl Sleep {
             admitted_processors: self.admitted,
             message,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tiny_constant_offset_counts_as_still() {
+        assert!(is_still(&[4.5e-7; 96]));
+        assert!(is_still(&[-4.5e-7; 96]));
+    }
+
+    #[test]
+    fn a_held_level_is_not_still() {
+        assert!(!is_still(&[0.2; 64]));
+        assert!(!is_still(&[2.0e-5; 64]));
+    }
+
+    #[test]
+    fn small_movement_counts_as_still() {
+        let mut block = [4.5e-7_f32; 64];
+        block[10] += 1.0e-7;
+        assert!(is_still(&block));
+    }
+
+    #[test]
+    fn movement_above_the_limit_is_not_still() {
+        let mut block = [4.5e-7_f32; 64];
+        block[10] += 3.0e-7;
+        assert!(!is_still(&block));
+        assert!(!is_still(&[0.0, 1.0e-3]));
     }
 }

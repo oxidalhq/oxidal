@@ -212,8 +212,10 @@ buffer admission are checked when the revised rig prepares to play.
 Trails fades the outgoing branch's sends and leaves its old return level for
 the tail. Blend keeps its input until the selected return fade finishes,
 then closes the sends. A branch stays Draining until its sends have reached
-zero and its processor output stays below 2e-7 full scale for two seconds plus
-the prepared delay. A continuous feedback tail keeps occupying a running
+zero and its processor output moves by less than 2e-7 full scale within each
+block, at a level below 1e-5 full scale, for two seconds plus the prepared delay.
+A small constant offset, such as the one the TONE3000 DC filter leaves, counts
+as quiet; a held level does not. A continuous feedback tail keeps occupying a running
 slot. An Asleep branch skips its audio processing and retains its processors
 and memory.
 
