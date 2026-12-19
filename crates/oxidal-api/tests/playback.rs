@@ -1052,16 +1052,27 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
     assert_eq!(changed.status(), 200);
     state = changed.json().await.unwrap();
     state = qualify_models(&client, &url, state, &root).await;
-    let recovery_settings = state["configured"].clone();
-    let recovery_models = state["models"].clone();
-    let recovery_eq = state["eq"].clone();
-    let recovery_controls = state["controls"].clone();
     // A disk failure is a recovery warning, never a reason to stop the audio worker.
     let recovery_path = root.join("presets/last-audio-session.json");
     if recovery_path.is_file() {
         std::fs::remove_file(&recovery_path).unwrap();
     }
     std::fs::create_dir(&recovery_path).unwrap();
+    // Earlier edits may already be on disk. Schedule a new checkpoint while
+    // its destination is blocked so the test always exercises the failure.
+    let changed = send(
+        &client,
+        &url,
+        &state,
+        json!({"kind":"set_control","target":"outputLevel","value":0.42}),
+    )
+    .await;
+    assert_eq!(changed.status(), 200, "{}", changed.text().await.unwrap());
+    state = changed.json().await.unwrap();
+    let recovery_settings = state["configured"].clone();
+    let recovery_models = state["models"].clone();
+    let recovery_eq = state["eq"].clone();
+    let recovery_controls = state["controls"].clone();
     for _ in 0..60 {
         state = get(&client, &url, "audio").await;
         if state["error"]
@@ -1077,8 +1088,9 @@ async fn playback_stop_restart_failure_and_client_disconnect_preserve_authoring(
     assert!(
         state["error"]
             .as_str()
-            .unwrap()
-            .contains("recovery could not be saved")
+            .is_some_and(|error| error.contains("recovery could not be saved")),
+        "Expected a recovery warning, got {}",
+        state["error"]
     );
     std::fs::remove_dir(&recovery_path).unwrap();
     for _ in 0..70 {
