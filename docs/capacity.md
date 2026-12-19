@@ -83,16 +83,18 @@ This is one rig on one unit; other presets and devices will differ.
 The same nine presets as scenes, one playing and the rest asleep (Scenes sheet ›
 Silent branches › Sleep after Prepare and sleep), measured the same way:
 
-| Buffer     | Callback time (median) | Share of the buffer | Result                   |
-| ---------- | ---------------------- | ------------------- | ------------------------ |
-| 256 frames | 959 µs                 | 18%                 | Clean, no late callbacks |
-| 128 frames | 569 µs                 | 21%                 | Clean, no late callbacks |
+| Buffer     | Callback time (median) | Share of the buffer | Result                                            |
+| ---------- | ---------------------- | ------------------- | ------------------------------------------------- |
+| 256 frames | 959 µs                 | 18%                 | Clean, no late callbacks                          |
+| 128 frames | 569 µs                 | 21%                 | Clean, no late callbacks                          |
+| 64 frames  | 379 µs                 | 28%                 | Runs, no xruns; 14 late callbacks in 20 s (0.09%) |
 
 Sleeping cut the processing to about a fifth, and the memory stayed at about
-1.04 GB, because the models stay loaded. At 64 frames the rig started with
-**Keep running** and failed within seconds, before Sleep could be switched on:
-the Sleep choice does not carry over a restart or a buffer change, so it has to
-be switched on again each time the rig starts.
+1.04 GB, because the models stay loaded. The Sleep choice is kept through Retry
+and through a buffer change. A rig that starts with sleep on now starts with the
+branches its first scene does not use already asleep; before that, they
+drained for several seconds while rendering, which was too much for 128 and 64
+frames and stopped the audio before the branches could sleep.
 
 ## What is not yet measured
 
