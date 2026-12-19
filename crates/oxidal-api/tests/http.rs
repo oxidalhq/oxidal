@@ -4053,26 +4053,7 @@ async fn an_uploaded_mp3_imports_detects_duplicates_and_round_trips_its_original
             id
         }
     };
-    let settle = |id: String| {
-        let url = url.clone();
-        async move {
-            for _ in 0..200 {
-                let state: Value = reqwest::get(format!("{url}/media/uploads/{id}"))
-                    .await
-                    .unwrap()
-                    .json()
-                    .await
-                    .unwrap();
-                let phase = state["import"]["state"].as_str().unwrap().to_owned();
-                if !["receiving", "queued", "preparing"].contains(&phase.as_str()) {
-                    return state["import"].clone();
-                }
-                tokio::time::sleep(std::time::Duration::from_millis(25)).await;
-            }
-            panic!("import did not finish");
-        }
-    };
-    let first = settle(upload("Rehearsal 01.mp3").await).await;
+    let first = wait_for_import(&client, &url, &upload("Rehearsal 01.mp3").await).await;
     assert_eq!(first["state"], "ready", "{first}");
     let asset = first["asset"].as_str().unwrap().to_owned();
     let library: Value = reqwest::get(format!("{url}/media"))
@@ -4089,7 +4070,7 @@ async fn an_uploaded_mp3_imports_detects_duplicates_and_round_trips_its_original
 
     // The same bytes again wait for a choice, then import as a copy.
     let again = upload("Rehearsal 01 (phone).mp3").await;
-    let duplicate = settle(again.clone()).await;
+    let duplicate = wait_for_import(&client, &url, &again).await;
     assert_eq!(duplicate["state"], "duplicate");
     assert_eq!(duplicate["existing"], asset.as_str());
     let copied = client
@@ -4099,7 +4080,7 @@ async fn an_uploaded_mp3_imports_detects_duplicates_and_round_trips_its_original
         .await
         .unwrap();
     assert_eq!(copied.status(), 202);
-    let copy = settle(again).await;
+    let copy = wait_for_import(&client, &url, &again).await;
     assert_eq!(copy["state"], "ready");
     assert_ne!(copy["asset"], asset.as_str());
 
@@ -4165,20 +4146,34 @@ async fn import_track(url: &str, name: &str, bytes: &[u8]) -> Value {
         .send()
         .await
         .unwrap();
-    for _ in 0..400 {
-        let state: Value = reqwest::get(format!("{url}/media/uploads/{id}"))
-            .await
-            .unwrap()
-            .json()
-            .await
-            .unwrap();
-        let phase = state["import"]["state"].as_str().unwrap();
-        if !["receiving", "queued", "preparing"].contains(&phase) {
-            return state["import"].clone();
+    wait_for_import(&client, url, &id).await
+}
+
+async fn wait_for_import(client: &reqwest::Client, url: &str, id: &str) -> Value {
+    use std::time::Duration;
+    let mut last = Value::Null;
+    tokio::time::timeout(Duration::from_secs(30), async {
+        loop {
+            let state: Value = client
+                .get(format!("{url}/media/uploads/{id}"))
+                .send()
+                .await
+                .unwrap()
+                .error_for_status()
+                .unwrap()
+                .json()
+                .await
+                .unwrap();
+            last = state["import"].clone();
+            let phase = last["state"].as_str().unwrap();
+            if !["receiving", "queued", "preparing"].contains(&phase) {
+                return last.clone();
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
         }
-        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
-    }
-    panic!("import did not finish");
+    })
+    .await
+    .unwrap_or_else(|_| panic!("import {id} did not finish in 30s, last status {last}"))
 }
 
 #[tokio::test]
