@@ -47,6 +47,8 @@ export type EdgeFigure = {
   onOpen?: () => void;
   /** The button's tooltip. */
   title?: string;
+  /** Still shown while audio is stopped: it describes the rig, not the signal. */
+  stays?: boolean;
 };
 
 export type EdgeSide = {
@@ -213,6 +215,8 @@ export function EdgeLane({
 }) {
   const live = useSignal(level);
   const label = side === 'left' ? 'In' : 'Out';
+  // With audio stopped only the figures that describe the rig itself stay.
+  const shown = stopped ? figures.filter((f) => f.stays) : figures;
   const meter = stopped ? (
     <Figure label="Audio" value="stopped" faint="idle" order={0} align={side} />
   ) : (
@@ -275,7 +279,7 @@ export function EdgeLane({
         )}
       >
         <div className={stopped ? 'w-max' : 'w-8'}>{meter}</div>
-        {showFigures && !stopped && figures.length > 0 && (
+        {showFigures && shown.length > 0 && (
           <div
             role="group"
             aria-label={side === 'left' ? 'Input' : 'Processing and output'}
@@ -283,7 +287,7 @@ export function EdgeLane({
             // editors; the meters and the IN and OUT controls stay.
             className="flex flex-col justify-center gap-4 [@media(max-height:560px)]:hidden"
           >
-            {figures.map((f, i) => {
+            {shown.map((f, i) => {
               const figure = (
                 <Figure
                   key={f.label}

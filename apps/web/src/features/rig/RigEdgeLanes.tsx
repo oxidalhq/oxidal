@@ -188,6 +188,8 @@ export function DeviceEdgeLanes({
       label: 'Load',
       value: rigLoadValue(load),
       title: rigLoadTitle(load),
+      // It describes the rig, so it shows while trimming with audio stopped.
+      stays: true,
       onOpen: () => requestScreen({ screen: 'settings', section: 'audio' }),
     });
   if (readings.temperature != null)

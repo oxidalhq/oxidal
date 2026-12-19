@@ -31,6 +31,7 @@ function Lanes({
   playing = true,
   stopped = false,
   attention = false,
+  heavy = false,
   width,
 }: {
   inputLevel: number | null;
@@ -38,6 +39,8 @@ function Lanes({
   playing?: boolean;
   stopped?: boolean;
   attention?: boolean;
+  /** The rig is over what the device carries: the Load estimate shows. */
+  heavy?: boolean;
   width?: number;
 }) {
   const [guitar, setGuitar] = useState('telecaster');
@@ -70,6 +73,18 @@ function Lanes({
       active: output,
       light: output ? 'on' : 'off',
     },
+    ...(heavy
+      ? [
+          {
+            label: 'Load',
+            value: '2.5×',
+            attention: true,
+            stays: true,
+            title:
+              'About 30 TONE3000 blocks play at once. This device carries about 12 at 64 frames.',
+          },
+        ]
+      : []),
     {
       label: 'DSP',
       value: attention ? '86%' : '31%',
@@ -151,4 +166,9 @@ export const Narrow: StoryObj = {
 export const Stopped: StoryObj = {
   name: 'Audio stopped',
   render: () => <Lanes inputLevel={null} outputLevel={null} stopped />,
+};
+
+export const StoppedHeavy: StoryObj = {
+  name: 'Audio stopped, rig over the guide',
+  render: () => <Lanes inputLevel={null} outputLevel={null} stopped heavy />,
 };

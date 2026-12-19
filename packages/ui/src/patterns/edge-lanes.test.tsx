@@ -118,6 +118,26 @@ describe('EdgeLanes', () => {
     expect(screen.queryByRole('meter', { name: 'In' })).toBeNull();
     expect(screen.queryByRole('group', { name: 'Input' })).toBeNull();
   });
+
+  it('keeps a figure marked to stay, such as the load estimate, while audio is stopped', () => {
+    render(
+      lanes({
+        stopped: true,
+        output: {
+          level: null,
+          figures: [
+            { label: 'DSP', value: '31%' },
+            { label: 'Load', value: '2.5×', attention: true, stays: true },
+          ],
+        },
+      }),
+    );
+    const group = screen.getByRole('group', { name: 'Processing and output' });
+    expect(group).toHaveTextContent('Load 2.5×');
+    expect(group).not.toHaveTextContent('DSP');
+    // Nothing stays on the input side: no figure there is marked to.
+    expect(screen.queryByRole('group', { name: 'Input' })).toBeNull();
+  });
 });
 
 it('puts a soft panel behind each reading drawn over the canvas', () => {
