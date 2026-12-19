@@ -119,7 +119,7 @@ export function ChainBlock({
         !block.on && 'Off',
         block.unsaved && 'Unsaved',
         block.load === 'loading' && 'Loading',
-        block.load === 'failed' && 'Could not load',
+        block.load === 'failed' && 'Failed to load',
         sceneMark && 'changed by this scene',
       ]
         .filter(Boolean)

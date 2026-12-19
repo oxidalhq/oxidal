@@ -1691,7 +1691,7 @@ export function ChainCanvas({
                               !on && 'Off',
                               on && info?.unsaved && 'Unsaved',
                               info?.load === 'loading' && 'Loading',
-                              info?.load === 'failed' && 'Could not load',
+                              info?.load === 'failed' && 'Failed to load',
                               info?.sceneMark && 'changed by this scene',
                             ]
                               .filter(Boolean)

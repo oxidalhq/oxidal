@@ -233,7 +233,7 @@ it('tags a block whose model is loading or failed, and says why', () => {
   expect(amp).toHaveAccessibleName(/Loading/);
   expect(cab).toHaveAttribute('data-load', 'failed');
   expect(cab).toHaveTextContent('Failed');
-  expect(cab).toHaveAccessibleName(/Could not load/);
+  expect(cab).toHaveAccessibleName(/Failed to load/);
   expect(cab).toHaveAttribute('title', 'Cab could not load its model.');
   expect(pedal).not.toHaveAttribute('data-load');
   expect(pedal).not.toHaveTextContent(/Loading|Failed/);

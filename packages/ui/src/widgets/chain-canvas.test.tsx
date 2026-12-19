@@ -384,6 +384,6 @@ it('tags a card whose model is loading or failed, and leaves a ready one alone',
   const amp = screen.getByRole('button', { name: /^Plexi 50/ });
   expect(gate).toHaveAccessibleName(/Loading/);
   expect(gate).toHaveTextContent('Loading');
-  expect(amp).toHaveAccessibleName(/Could not load/);
+  expect(amp).toHaveAccessibleName(/Failed to load/);
   expect(amp).toHaveTextContent('Failed');
 });
