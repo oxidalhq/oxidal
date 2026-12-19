@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { presetLibrary, type RigDocument } from '../../api';
 import { BUFFER_SIZES } from '../../bufferTiming';
+import type { IdStep } from '../../rigChain';
 
 /**
  * A quiet estimate of how many TONE3000 blocks a rig plays at once, against
@@ -75,27 +76,70 @@ export function rigLoadTitle(load: RigLoad): string {
 }
 
 /**
- * TONE3000 blocks in the nodes that play. A node saved as bypassed is
+ * TONE3000 blocks in each node that plays. A node saved as bypassed is
  * skipped; a preset the library does not list counts as nothing.
  */
-export function tone3000Blocks(
+export function tone3000BlocksByNode(
   manifest: RigDocument['manifest'],
   blocksBySha: ReadonlyMap<string, number>,
-): number {
-  let total = 0;
+): Map<string, number> {
+  const byNode = new Map<string, number>();
   for (const node of manifest.oxidal?.graph.nodes ?? []) {
     if (node.kind !== 'tone3000' || node.bypassed) continue;
     const instance = manifest.tone3000.instances.find(
       (i) => i.id === node.instance,
     );
     const resource = manifest.resources.find((r) => r.id === instance?.preset);
-    total += (resource && blocksBySha.get(resource.sha256)) ?? 0;
+    byNode.set(node.id, (resource && blocksBySha.get(resource.sha256)) ?? 0);
   }
+  return byNode;
+}
+
+/** The total over every node that plays. */
+export function tone3000Blocks(
+  manifest: RigDocument['manifest'],
+  blocksBySha: ReadonlyMap<string, number>,
+): number {
+  let total = 0;
+  for (const blocks of tone3000BlocksByNode(manifest, blocksBySha).values())
+    total += blocks;
   return total;
 }
 
-/** TONE3000 blocks that play in the open rig; 0 until the library is read. */
-export function useTone3000Blocks(matching: RigDocument | null): number {
+/** Every block id in these steps, nested splits included. */
+const idsOf = (steps: IdStep[]): string[] =>
+  steps.flatMap((step) =>
+    typeof step === 'string' ? [step] : step.branches.flatMap(idsOf),
+  );
+
+/** TONE3000 blocks on one path of a split, nested splits included. */
+export function pathBlocks(
+  route: IdStep[] | null,
+  split: string,
+  path: number,
+  byNode: ReadonlyMap<string, number>,
+): number {
+  const find = (steps: IdStep[]): IdStep[] | null => {
+    for (const step of steps) {
+      if (typeof step === 'string') continue;
+      if (step.split === split) return step.branches[path] ?? null;
+      for (const branch of step.branches) {
+        const inner = find(branch);
+        if (inner) return inner;
+      }
+    }
+    return null;
+  };
+  const steps = route ? find(route) : null;
+  return steps
+    ? idsOf(steps).reduce((sum, id) => sum + (byNode.get(id) ?? 0), 0)
+    : 0;
+}
+
+/** TONE3000 blocks of each playing node in the open rig; empty until the library is read. */
+export function useNodeBlocks(
+  matching: RigDocument | null,
+): ReadonlyMap<string, number> {
   const [blocks, setBlocks] = useState<ReadonlyMap<string, number>>(
     () => new Map(),
   );
@@ -117,14 +161,23 @@ export function useTone3000Blocks(matching: RigDocument | null): number {
     };
   }, [revision, hasNative]);
   return useMemo(() => {
-    if (!matching || !hasNative) return 0;
+    if (!matching || !hasNative) return new Map<string, number>();
     try {
-      return tone3000Blocks(matching.manifest, blocks);
+      return tone3000BlocksByNode(matching.manifest, blocks);
     } catch {
       // A hint never stops the Rig from drawing.
-      return 0;
+      return new Map<string, number>();
     }
   }, [matching, hasNative, blocks]);
+}
+
+/** TONE3000 blocks that play in the open rig; 0 until the library is read. */
+export function useTone3000Blocks(matching: RigDocument | null): number {
+  const byNode = useNodeBlocks(matching);
+  return useMemo(
+    () => [...byNode.values()].reduce((a, b) => a + b, 0),
+    [byNode],
+  );
 }
 
 /** The estimate for the open rig, read again whenever its revision changes. */

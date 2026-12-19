@@ -10,6 +10,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SelectedBlockPanel } from './SelectedBlockPanel';
 import type { RigViewProps } from './useMixedRigSession';
 
+vi.mock('../../api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../api')>()),
+  presetLibrary: vi.fn(async () => [
+    { sha256: 'a'.repeat(64), block_count: 4 },
+    { sha256: 'b'.repeat(64), block_count: 26 },
+  ]),
+}));
 afterEach(cleanup);
 
 function props(removeBlock = vi.fn(), busy = false) {
@@ -157,4 +164,96 @@ describe('the Delete key', () => {
     fireEvent.keyDown(document.body, { key: 'Delete' });
     expect(protectedRig.rig.deleteBlock).not.toHaveBeenCalled();
   });
+});
+
+it('says how much of a heavy rig each path carries', async () => {
+  const input = props();
+  Object.assign(input.rig, {
+    matching: {
+      revision: 'r',
+      manifest: {
+        resources: [
+          { id: 'ra', sha256: 'a'.repeat(64) },
+          { id: 'rb', sha256: 'b'.repeat(64) },
+        ],
+        tone3000: {
+          instances: [
+            { id: 'ia', preset: 'ra' },
+            { id: 'ib', preset: 'rb' },
+          ],
+        },
+        oxidal: {
+          graph: {
+            nodes: [
+              { id: 'echo', kind: 'tone3000', instance: 'ia' },
+              { id: 'other', kind: 'tone3000', instance: 'ib' },
+            ],
+          },
+        },
+      },
+    },
+  });
+  Object.assign(input.vm, {
+    inLane: true,
+    selectedBranch: { paths: 2, merge: 'merge', port: 0 },
+    selectedSpot: {
+      index: 0,
+      length: 1,
+      owners: [{ split: 'split', merge: 'merge', path: 0, paths: 2 }],
+    },
+    fullRoute: [
+      {
+        split: 'split',
+        merge: 'merge',
+        gains: [1, 1],
+        branches: [['echo'], ['other']],
+      },
+    ],
+    state: {
+      configured: { stream: { output: { period_frames: 64 } } },
+      control: { session: 's', revision: 1, controls: [] },
+    },
+  });
+  render(<SelectedBlockPanel {...input} />);
+  // 30 blocks play at once against a guide of 12 at 64 frames.
+  expect(await screen.findByText('Path 1 of 2 · 4 of 30 blocks')).toBeVisible();
+});
+
+it('adds nothing to a path of a rig that is within the guide', async () => {
+  const input = props();
+  Object.assign(input.rig, {
+    matching: {
+      revision: 'r',
+      manifest: {
+        resources: [{ id: 'ra', sha256: 'a'.repeat(64) }],
+        tone3000: { instances: [{ id: 'ia', preset: 'ra' }] },
+        oxidal: {
+          graph: { nodes: [{ id: 'echo', kind: 'tone3000', instance: 'ia' }] },
+        },
+      },
+    },
+  });
+  Object.assign(input.vm, {
+    inLane: true,
+    selectedBranch: { paths: 2, merge: 'merge', port: 0 },
+    selectedSpot: {
+      index: 0,
+      length: 1,
+      owners: [{ split: 'split', merge: 'merge', path: 0, paths: 2 }],
+    },
+    fullRoute: [
+      {
+        split: 'split',
+        merge: 'merge',
+        gains: [1, 1],
+        branches: [['echo'], ['other']],
+      },
+    ],
+    state: {
+      configured: { stream: { output: { period_frames: 64 } } },
+      control: { session: 's', revision: 1, controls: [] },
+    },
+  });
+  render(<SelectedBlockPanel {...input} />);
+  expect(await screen.findByText('Path 1 of 2')).toBeVisible();
 });

@@ -57,7 +57,9 @@ The guide is provisional. It comes from the v0.0.14 offline timings on a
 Raspberry Pi 5 (about 50 µs of a 1,333 µs buffer per block while the rig
 plays, keeping half the buffer free) and from a rig of about 30 blocks that
 stopped the audio worker at 64 frames. It is not yet a measured curve.
-The reading never blocks importing, editing or playing. A saved bypass takes a
+While the rig is over the guide, a path's routing panel adds how many of the
+total blocks that path carries, for example "Path 2 of 9 · 4 of 30 blocks", so
+you can see what to remove first. The reading never blocks importing, editing or playing. A saved bypass takes a
 preset out of the total; scene paths that sleep are not yet taken out.
 
 ## What is not yet measured

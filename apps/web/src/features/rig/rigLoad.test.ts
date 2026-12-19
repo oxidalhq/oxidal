@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 
 import type { RigDocument } from '../../api';
 import {
+  pathBlocks,
   rigLoadFor,
   rigLoadTitle,
   rigLoadValue,
@@ -102,4 +103,39 @@ it('adds the blocks of presets that play and skips bypassed ones', () => {
   expect(
     tone3000Blocks(manifest([{ id: 'n1', instance: 'i-a' }]), new Map()),
   ).toBe(0);
+});
+
+it('counts the blocks on one path of a split, nested splits included', () => {
+  const route = [
+    'in',
+    {
+      split: 's1',
+      merge: 'm1',
+      gains: [1, 1],
+      branches: [
+        ['a'],
+        [
+          'b',
+          {
+            split: 's2',
+            merge: 'm2',
+            gains: [1, 1],
+            branches: [['c'], ['d']],
+          },
+        ],
+      ],
+    },
+  ];
+  const byNode = new Map([
+    ['a', 3],
+    ['b', 4],
+    ['c', 5],
+    ['d', 6],
+  ]);
+  expect(pathBlocks(route, 's1', 0, byNode)).toBe(3);
+  // The second path holds b and the whole inner split.
+  expect(pathBlocks(route, 's1', 1, byNode)).toBe(15);
+  expect(pathBlocks(route, 's2', 1, byNode)).toBe(6);
+  expect(pathBlocks(route, 'missing', 0, byNode)).toBe(0);
+  expect(pathBlocks(null, 's1', 0, byNode)).toBe(0);
 });

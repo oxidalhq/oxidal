@@ -19,6 +19,11 @@ import {
 } from '../../rigRoute';
 import { rigBusy, rigEditBusy } from './mixedRigViewModel';
 import { PathLevel } from './PathLevel';
+import {
+  pathBlocks as tone3000PathBlocks,
+  rigLoadFor,
+  useNodeBlocks,
+} from './rigLoad';
 import type { RigViewProps } from './useMixedRigSession';
 
 /** Why the routing actions are unavailable for this block, or null. */
@@ -121,6 +126,8 @@ export function SelectedBlockPanel({
     selectedView,
     state,
   } = vm;
+  // While the rig is heavy, each path says how much of the load it carries.
+  const nodeBlocks = useNodeBlocks(rig.matching);
   const [removing, setRemoving] = useState<{
     path: number;
     effects: number;
@@ -184,6 +191,15 @@ export function SelectedBlockPanel({
         )
       : [];
   const effects = pathBlocks(fullRoute, id) ?? 1;
+  const heavy = rigLoadFor(
+    [...nodeBlocks.values()].reduce((sum, blocks) => sum + blocks, 0),
+    state.configured?.stream?.output?.period_frames,
+  );
+  const onPath =
+    heavy && inSplit && owner
+      ? tone3000PathBlocks(fullRoute, owner.split, owner.path, nodeBlocks)
+      : 0;
+  const share = onPath > 0 ? ` · ${onPath} of ${heavy!.blocks} blocks` : '';
   const why = 'selected-block-why';
   return (
     <div className="grid gap-3 py-2 empty:hidden" aria-label="Selected block">
@@ -328,7 +344,7 @@ export function SelectedBlockPanel({
         >
           <p className="m-0 text-xs font-semibold small-caps text-muted-foreground">
             {inSplit
-              ? `Path ${owner!.path + 1} of ${owner!.paths}`
+              ? `Path ${owner!.path + 1} of ${owner!.paths}${share}`
               : sceneOwner
                 ? `Scene ${owner!.path + 1} · ${sceneCanvas!.names[owner!.path] ?? ''}`
                 : 'Serial'}
