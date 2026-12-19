@@ -210,6 +210,10 @@ it('reads as a numbered list with path labels and buttons only on E-paper', () =
     />,
   );
   const list = screen.getByRole('list', { name: 'Chain as a list' });
+  expect(list.querySelector('[data-node="muff"] button')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   expect(list.textContent).toMatch(
     /comp.*Split, 3 paths.*Path 1.*\(100%, Centre\).*ac30.*cab \(off\).*Path 2.*\(80%, 50% left\).*muff.*Split, 2 paths.*Path 3.*reverb.*Add effect at the end/,
   );
