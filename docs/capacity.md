@@ -96,6 +96,58 @@ branches its first scene does not use already asleep; before that, they
 drained for several seconds while rendering, which was too much for 128 and 64
 frames and stopped the audio before the branches could sleep.
 
+Before the first audio, a branch that starts asleep is run through 8,192 frames
+of silence, so its first wake matches a branch that has been running. On the Pi
+this added about 0.4 s to starting the nine-preset rig at 256 frames (5.35 s
+before, 5.76 s after), with the same first-wake figures as above.
+
+### One preset at a time
+
+Each of the nine presets alone in a rig, at 256 frames (buffer time 5,333 µs),
+measured the same way. An empty rig is the baseline: 14 µs, 58 MB and 0.69 s from
+Start to running.
+
+| Preset                | Callback time (median) | Share of the buffer | Rig worker memory | Start to running |
+| --------------------- | ---------------------- | ------------------- | ----------------- | ---------------- |
+| Dumble Spread         | 275 µs                 | 5%                  | 148 MB            | 0.73 s           |
+| Marshall Bluesbreaker | 322 µs                 | 6%                  | 193 MB            | 1.01 s           |
+| Matchless Crunch      | 412 µs                 | 8%                  | 139 MB            | 0.77 s           |
+| Mesa Pitch Shift      | 435 µs                 | 8%                  | 152 MB            | 0.71 s           |
+| Stereo Fuzz           | 506 µs                 | 9%                  | 144 MB            | 0.74 s           |
+| Bogner Fullstack      | 513 µs                 | 10%                 | 149 MB            | 0.85 s           |
+| Stereo Crunch Verb    | 540 µs                 | 10%                 | 343 MB            | 1.94 s           |
+| Ampeg Bass Drive      | 900 µs                 | 17%                 | 152 MB            | 2.18 s           |
+| Dual Orange Merge     | 1,201 µs               | 23%                 | 212 MB            | 0.95 s           |
+
+A preset adds 81 to 285 MB to the rig worker, and the cost is close to additive:
+three presets together (Ampeg Bass Drive, Bogner Fullstack and Dual Orange Merge)
+held 379 MB, against 339 MB from adding their single costs, and all nine held
+about 1.07 GB. The Pi 5 here has 8 GB, so on this unit processing, not memory,
+runs out first. Start to running includes starting the rig worker. The first
+start (Ampeg Bass Drive) read its files from the card, which is likely why it
+took longest; Stereo Crunch Verb is the largest preset in memory and also slow
+to load.
+
+Waking a sleeping preset: with the nine presets as scenes and sleep on, switching
+to a scene that was asleep made it sound 0.12 to 0.22 s after the request,
+read by polling the daemon about every 10 ms, so it includes the request. Across
+27 switches (nine scenes at 256, 128 and 64 frames) there were no xruns and no
+invalid samples. Late callbacks: none at 256 frames, one at 128 frames, and 69
+in about 54 s at 64 frames (0.17%, mostly in the three heaviest scenes). The
+device counters cannot show a click in the waveform, so these figures do not
+rule one out. An offline comparison of a sleeping rig against one that never
+sleeps (`qualify_mixed --sleep-branches`, in an arm64 Linux container, 96-frame
+blocks, after the rig has played for four seconds) does. A branch that started
+asleep and was not warmed first woke with a difference of 0.08 (LSTM, signal
+peak 0.19) and 0.09 (A2, peak 0.30) from the always-on copy. Each branch that
+starts asleep is now run through 8,192 frames of silence before the first audio,
+as a branch that drained would have been, and the difference is 0.00004 for
+LSTM and 0.000005 for A2, whichever branch starts asleep. The A2 branch settles
+to sleep after about two seconds of silence. The LSTM test model leaves a
+constant offset of 4.5e-7, so a branch counts as quiet when its output moves by
+under 2e-7 within a block and stays under 1e-5, not when it is under 2e-7. The
+comparison runs in the native check (`pnpm native:check` on Linux).
+
 ## What is not yet measured
 
 - Round-trip latency through the interface. Buffer size alone does not give it.
