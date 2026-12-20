@@ -20,6 +20,7 @@ import {
   rigLoadValue,
   useRigLoad,
 } from './rigLoad';
+import { useSideLabels } from './rigPlaybackPreferences';
 import type { RigViewProps } from './useMixedRigSession';
 
 const minus = (text: string) => text.replace('-', '−');
@@ -125,6 +126,7 @@ export function DeviceEdgeLanes({
   className?: string;
 }) {
   const resource = useResource();
+  const { percent } = useSideLabels();
   const moving = useMoving();
   const midiName = usePortName(midiPort, !!midi?.connected);
   const message = useMidiMessage(midi);
@@ -224,6 +226,7 @@ export function DeviceEdgeLanes({
     });
   return (
     <EdgeLanes
+      figureScale={percent / 100}
       className={className}
       figuresFrom={figuresFrom}
       figureBackdrop={figureBackdrop}

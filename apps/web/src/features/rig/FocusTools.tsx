@@ -55,6 +55,8 @@ import { useResource } from '../../resourceContext';
 import { PlayerTime } from '../dock/AppDock';
 import { requestTool, type ToolId } from '../dock/toolNavigation';
 import { LibrarySearch } from '../library/LibrarySearch';
+import { useAutoDiscard } from './rigPlaybackPreferences';
+import { RigPreferences, RigPreferencesButton } from './RigPreferences';
 import type { RigViewProps } from './useMixedRigSession';
 
 const ToolPanel = lazy(() => import('./FocusToolPanel'));
@@ -124,7 +126,11 @@ function ToolsList({
     }))
     .filter((g) => g.items.length);
   const artwork = 'nam block artwork capture photos'.includes(match);
-  if (!visible.length && !artwork)
+  const preferences =
+    'rig preferences preset switching ask auto-discard side labels size dsp cpu'.includes(
+      match,
+    );
+  if (!visible.length && !artwork && !preferences)
     return (
       <p role="status" className="text-sm text-muted-foreground">
         No matching tools.
@@ -132,6 +138,7 @@ function ToolsList({
     );
   return (
     <>
+      {preferences && <RigPreferences />}
       {artwork && <CaptureArtworkSetting />}
       {visible.map(({ title, items }) => (
         <section key={title} className="grid gap-1">
@@ -172,6 +179,7 @@ function ToolsList({
 // single player, chart, set list and tuner. See docs/interface.md.
 export type ToolRig = Pick<RigViewProps['rig'], 'connected' | 'choose'>;
 export function FocusTools({ rig }: { rig: ToolRig }) {
+  const discard = useAutoDiscard();
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [query, setQuery] = useState('');
@@ -276,7 +284,13 @@ export function FocusTools({ rig }: { rig: ToolRig }) {
     <>
       <Sheet open={open} onOpenChange={change}>
         <SheetTrigger asChild>
-          <Button variant="ghost" aria-label="Tools" className="focus-tools">
+          <Button
+            variant="ghost"
+            aria-label="Tools"
+            title={discard ? 'Tools · Auto-discard on' : 'Tools'}
+            className="focus-tools"
+            data-auto-discard={discard || undefined}
+          >
             <List />
             <span>Tools</span>
           </Button>
@@ -314,6 +328,9 @@ export function FocusTools({ rig }: { rig: ToolRig }) {
           </SheetBody>
         </SheetContent>
       </Sheet>
+      <div className="focus-preferences">
+        <RigPreferencesButton />
+      </div>
       <div className="focus-rehearsal">
         {track && shown !== 'empty' && shown !== 'unavailable' && (
           <Button

@@ -76,6 +76,7 @@ import {
   laneName,
 } from './features/rig/nativeLanes';
 import { usePresetSlot } from './features/rig/PresetSlot';
+import { autoDiscard } from './features/rig/rigPlaybackPreferences';
 import { RigPresetPanel } from './features/rig/RigPresetPanel';
 import { StageControls } from './features/stage/StageControls';
 import { GearIcon } from './GearIcon';
@@ -394,7 +395,7 @@ export function LiveRig({
   const [recalling, setRecalling] = useState<string>();
   async function recall(choice: PresetChoice, confirmed = false) {
     if (!state || sending.current || adjustment.current || eqEditing) return;
-    if (originalEdited && !confirmed) {
+    if (originalEdited && !confirmed && !autoDiscard()) {
       setLeaving(choice);
       return;
     }

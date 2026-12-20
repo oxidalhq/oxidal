@@ -394,6 +394,15 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
     await button('Pin Echo A').click();
     await button('Tools').click();
     const tools = page.getByRole('dialog', { name: 'Tools', exact: true });
+    await tools.getByLabel('Side labels').selectOption('XL');
+    await tools
+      .getByRole('button', { name: 'Auto-discard', exact: true })
+      .click();
+    await expect(
+      tools.getByRole('button', { name: 'Auto-discard', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await tools.getByRole('button', { name: 'Ask', exact: true }).click();
+    await tools.getByLabel('Side labels').selectOption('Default');
     await tools.getByRole('searchbox', { name: 'Find a tool' }).fill('LV2');
     await tools.getByRole('button', { name: 'Installed effects' }).click();
     const effects = page.getByRole('dialog', { name: 'Installed effects' });

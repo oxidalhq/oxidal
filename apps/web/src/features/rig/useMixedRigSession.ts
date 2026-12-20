@@ -78,6 +78,7 @@ import {
   type RigHistory,
 } from './rigHistory';
 import { usePresetBlocks } from './rigLoad';
+import { autoDiscard } from './rigPlaybackPreferences';
 import { RigSwitchTiming } from './rigSwitchTiming';
 
 /**
@@ -1190,13 +1191,10 @@ export function useMixedRigSession({
       return;
     const working =
       !!copyOnEdit && copyOnEdit.copy === opening?.configured?.revision;
-    const reviewColdStart = !confirmed && !performing && changed;
-    // A working copy can be discarded only by an explicit choice in Rig.
+    const ask = !confirmed && !autoDiscard();
+    const reviewColdStart = ask && !performing && changed;
     // Opening a native preset also replaces the playing mixed session.
-    if (
-      !confirmed &&
-      (working || (reviewColdStart && choice.kind === 'tone3000'))
-    ) {
+    if (ask && (working || (reviewColdStart && choice.kind === 'tone3000'))) {
       setDiscarding(choice);
       return;
     }

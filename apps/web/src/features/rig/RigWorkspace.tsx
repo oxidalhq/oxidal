@@ -29,6 +29,7 @@ import { RigChainSurface } from './RigChainSurface';
 import { useRigChangeTools } from './RigChanges';
 import { RigEdgeLanes } from './RigEdgeLanes';
 import { RigFileDrop } from './RigFileDrop';
+import { RigPreferencesButton } from './RigPreferences';
 import { useCanvasNotes } from './useCanvasNotes';
 import { type FocusTab, useFocusView } from './useFocusView';
 import type { RigViewProps } from './useMixedRigSession';
@@ -287,6 +288,7 @@ export function RigWorkspace({
               }
             : undefined
         }
+        barLead={!active && <RigPreferencesButton />}
         barCentre={
           // A chain edit is saved and played as a revised preset: the bar says
           // so quietly instead of the chain going blank.

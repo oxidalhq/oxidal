@@ -31,6 +31,7 @@ import { useChainView } from './chainView';
 import { type NativeFocus, NativeFocusWorkspace } from './NativeFocusWorkspace';
 import { ChainDrawing } from './RigChainSurface';
 import { DeviceEdgeLanes } from './RigEdgeLanes';
+import { RigPreferencesButton } from './RigPreferences';
 
 const CHAIN_MIN_HEIGHT = 260;
 /** Wider than this, the edge lanes show their figures beside the meters. */
@@ -345,6 +346,7 @@ export function NativeChainWorkspace({
             }
           : undefined
       }
+      barLead={<RigPreferencesButton />}
       barCentre={
         stream ? (
           <StreamStatus

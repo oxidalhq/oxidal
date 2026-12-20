@@ -1,3 +1,5 @@
+import { autoDiscard } from './rigPlaybackPreferences';
+
 /**
  * Asks before a Library action replaces the playing preset while it has
  * unsaved edits. The rig header knows what is unsaved and owns the question;
@@ -15,5 +17,5 @@ export function setUnsavedGuard(next: Ask | null) {
 
 /** Resolves true when it is fine to open `name` in place of the playing preset. */
 export function confirmLeavingEdits(name: string): Promise<boolean> {
-  return ask ? ask(name) : Promise.resolve(true);
+  return ask && !autoDiscard() ? ask(name) : Promise.resolve(true);
 }

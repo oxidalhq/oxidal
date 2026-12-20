@@ -68,6 +68,7 @@ type Faint = 'idle' | 'busy' | 'full';
 function Figure({
   label,
   value,
+  scale = 1,
   attention,
   active,
   light,
@@ -78,6 +79,7 @@ function Figure({
   figureBackdrop = false,
 }: Omit<EdgeFigure, 'onOpen' | 'title'> & {
   faint: Faint;
+  scale?: number;
   order: number;
   align: 'left' | 'right';
   figureBackdrop?: boolean;
@@ -92,8 +94,9 @@ function Figure({
   return (
     <svg
       ref={glow}
-      width="96"
-      height="40"
+      viewBox="0 0 96 40"
+      width={96 * scale}
+      height={40 * scale}
       aria-hidden="true"
       data-figure-backdrop={figureBackdrop || undefined}
       data-attention={attention || undefined}
@@ -202,6 +205,7 @@ export function EdgeLane({
   faint = 'idle',
   showFigures = true,
   figureBackdrop = false,
+  figureScale = 1,
   className,
 }: EdgeSide & {
   side: 'left' | 'right';
@@ -211,6 +215,7 @@ export function EdgeLane({
   faint?: Faint;
   showFigures?: boolean;
   figureBackdrop?: boolean;
+  figureScale?: number;
   className?: string;
 }) {
   const live = useSignal(level);
@@ -291,6 +296,7 @@ export function EdgeLane({
               const figure = (
                 <Figure
                   key={f.label}
+                  scale={figureScale}
                   label={f.label}
                   value={f.value}
                   attention={f.attention}
@@ -347,21 +353,21 @@ export function EdgeLane({
 }
 
 /** How wide the lanes are, so the figures can step aside when there is no room. */
-function useWidth() {
+function useSize() {
   const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState<number | null>(null);
+  const [size, setSize] = useState<DOMRectReadOnly | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    setWidth(el.getBoundingClientRect().width);
+    setSize(el.getBoundingClientRect());
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(([entry]) => {
-      if (entry) setWidth(entry.contentRect.width);
+      if (entry) setSize(entry.contentRect);
     });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  return [ref, width] as const;
+  return [ref, size] as const;
 }
 
 /**
@@ -376,6 +382,7 @@ export function EdgeLanes({
   moving = false,
   figuresFrom = 1200,
   figureBackdrop = false,
+  figureScale = 1,
   className,
 }: {
   /** The IN lane: what comes in. */
@@ -391,10 +398,20 @@ export function EdgeLanes({
   figuresFrom?: number;
   /** Keeps readings legible when a Focus card passes behind them. */
   figureBackdrop?: boolean;
+  figureScale?: number;
   className?: string;
 }) {
-  const [ref, width] = useWidth();
-  const showFigures = width == null || width >= figuresFrom;
+  const [ref, size] = useSize();
+  const showFigures = !size || size.width >= figuresFrom;
+  // Keep both sides aligned. Reserve room for the level controls, panels and gaps.
+  const count = Math.max(
+    input.figures?.length ?? 0,
+    output.figures?.length ?? 0,
+    1,
+  );
+  const room =
+    ((size?.height ?? 0) - 88 + 16) / count - 16 - (figureBackdrop ? 8 : 0);
+  const scale = Math.max(1, Math.min(figureScale, room / 40));
   const faint: Faint = !playing ? 'full' : moving ? 'busy' : 'idle';
   return (
     <div
@@ -409,6 +426,7 @@ export function EdgeLanes({
         stopped={stopped}
         faint={faint}
         showFigures={showFigures}
+        figureScale={scale}
         figureBackdrop={figureBackdrop}
       />
       <EdgeLane
@@ -417,6 +435,7 @@ export function EdgeLanes({
         stopped={stopped}
         faint={faint}
         showFigures={showFigures}
+        figureScale={scale}
         figureBackdrop={figureBackdrop}
       />
     </div>

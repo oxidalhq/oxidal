@@ -368,6 +368,25 @@
   color: var(--foreground);
 }
 
+.focus-tools[data-auto-discard] {
+  color: var(--brand);
+}
+@container (max-width: 1120px) {
+  .focus-preferences {
+    display: none;
+  }
+  .focus-tools[data-auto-discard]::after {
+    content: 'Auto-discard';
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 0;
+    background: var(--card);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    pointer-events: none;
+  }
+}
 .focus-rehearsal {
   display: flex;
   align-items: center;

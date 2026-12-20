@@ -23,6 +23,13 @@ layout and is still available.
 Your browser remembers the choice. Changing layout does not load a preset or
 restart audio.
 
+### Rig preferences
+
+Open the gear marked **Ask** on the bottom bar, or **Tools** on a smaller Focus screen. The browser remembers both settings.
+
+- **Ask** keeps the normal confirmation when opening another preset would discard edits. **Auto-discard** skips that confirmation when switching presets, including unsaved working copies. Selecting it does not change the playing rig. Choose **Ask** again before editing sounds you want to keep. Creating an empty preset and manually discarding changes still require confirmation.
+- **Side labels** scales the readings beside both meters, including DSP and CPU. Default, Medium, Large and XL request 100%, 125%, 150% and 175%. Custom ranges from 100% to 200%. The labels scale down to fit the height of the chain. Phones keep the compact meter layout.
+
 ## Focus layout
 
 ![Focus layout with two parallel amp paths and an open effect editor](assets/screenshots/focus-map.png)
