@@ -169,10 +169,7 @@ function Figure({
   );
 }
 
-/**
- * A soft panel behind a reading drawn over the canvas, so blocks and notes
- * passing underneath never run into its text. Solid on e-paper.
- */
+/** Only the meter controls get a panel. Readings use the text outline. */
 const PANEL =
   'bg-background/80 px-1.5 py-1 backdrop-blur-[2px] [[data-display=epaper]_&]:bg-background [[data-display=epaper]_&]:backdrop-blur-none';
 
@@ -325,8 +322,8 @@ export function EdgeLane({
                   title={f.title}
                   onClick={f.onOpen}
                   className={cn(
-                    'pointer-events-auto rounded-lg text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(pointer:coarse)]:min-h-touch',
-                    figureBackdrop && PANEL,
+                    'pointer-events-auto rounded-lg text-left hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(pointer:coarse)]:min-h-touch',
+                    figureBackdrop && 'px-1.5 py-1',
                   )}
                 >
                   {figure}
@@ -336,7 +333,7 @@ export function EdgeLane({
                 <span
                   key={f.label}
                   title={f.title}
-                  className={cn('block rounded-lg', figureBackdrop && PANEL)}
+                  className={cn('block', figureBackdrop && 'px-1.5 py-1')}
                 >
                   {figure}
                   <span className="sr-only">{words}</span>

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
+import { EdgeLane } from '../patterns/edge-lanes';
 import {
   PresetBufferOffer,
   ReviewPresetBuffer,
@@ -94,5 +95,40 @@ export const BufferRecommendation: StoryObj<typeof meta> = {
       canvas.getByRole('button', { name: 'Use 256 samples' }),
     );
     await expect(canvas.getByText('256 samples selected')).toBeVisible();
+  },
+};
+
+export const DisconnectedMidi: StoryObj<typeof meta> = {
+  render: () => (
+    <div className="relative h-72">
+      <EdgeLane
+        side="left"
+        level={-18}
+        peak={-6}
+        figureBackdrop
+        figureScale={1.75}
+        figures={[
+          { label: 'Scene trim', value: '−6.0 dB' },
+          {
+            label: 'MIDI',
+            value: 'Not connected',
+            light: 'off',
+            attention: true,
+            onOpen: () => {},
+          },
+        ]}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const midi = canvas.getByRole('button', { name: /MIDI Not connected/ });
+    await userEvent.hover(midi);
+    await expect(midi).toHaveStyle({ backgroundColor: 'rgba(0, 0, 0, 0)' });
+    const value = canvas.getByText('Not connected');
+    await expect(value).toHaveStyle({ paintOrder: 'stroke' });
+    await expect(value.getBoundingClientRect().right).toBeLessThanOrEqual(
+      canvasElement.getBoundingClientRect().right,
+    );
   },
 };
