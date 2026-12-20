@@ -38,6 +38,10 @@ function LiveBank({ rows }: { rows: GaplessEntry[] }) {
           : row,
       )}
       nextSong="Slow Blues"
+      controller={{
+        label: 'Chocolate 1 · 01 · Scenes',
+        scenes: ['A · Clean', 'B · Blues', 'C · Brutal', 'D · Lead'],
+      }}
       onRecall={setPlaying}
     />
   );
@@ -47,6 +51,17 @@ export const FourRigs: StoryObj = {
   render: () => <LiveBank rows={entries} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const assignments = canvas.getByRole('group', {
+      name: 'Controller scene assignments',
+    });
+    const labels = Array.from(assignments.children);
+    await expect(labels).toHaveLength(4);
+    const tops = labels.map((label) => label.getBoundingClientRect().top);
+    await expect(tops[0]).toBe(tops[1]);
+    await expect(tops[2]).toBe(tops[3]);
+    await expect(assignments.scrollWidth).toBeLessThanOrEqual(
+      assignments.clientWidth,
+    );
     await userEvent.click(
       canvas.getByRole('button', { name: /A Beefy Blues Stack Dual/ }),
     );

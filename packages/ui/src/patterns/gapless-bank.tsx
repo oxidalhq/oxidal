@@ -59,6 +59,7 @@ export function GaplessBank({
   collapsed,
   onCollapsedChange,
   nextSong,
+  controller,
   className,
 }: {
   entries: readonly GaplessEntry[];
@@ -67,6 +68,7 @@ export function GaplessBank({
   collapsed?: boolean;
   onCollapsedChange?: (collapsed: boolean) => void;
   nextSong?: string;
+  controller?: { label: string; scenes: readonly string[] };
   className?: string;
 }) {
   const [page, setPage] = useState(0);
@@ -197,6 +199,27 @@ export function GaplessBank({
                   </Button>
                 );
               })}
+            </div>
+          )}
+          {controller && (
+            <div className="grid min-w-0 items-baseline gap-x-4 gap-y-1 text-sm @2xl:grid-cols-[auto_1fr]">
+              <strong>{controller.label}</strong>
+              {!!controller.scenes.length && (
+                <div
+                  role="group"
+                  aria-label="Controller scene assignments"
+                  className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-1 @lg:grid-cols-4"
+                >
+                  {controller.scenes.map((scene) => (
+                    <span
+                      className="min-w-0 [overflow-wrap:anywhere]"
+                      key={scene}
+                    >
+                      {scene}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </CollapsibleContent>

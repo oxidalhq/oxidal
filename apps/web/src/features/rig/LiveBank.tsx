@@ -58,13 +58,16 @@ export function LiveBank({
       try {
         const bank = await readBank();
         if (!active || current !== request) return;
-        setEntries(bank);
-        if (!bank.length) return;
+        if (!bank.length) {
+          setEntries([]);
+          return;
+        }
         const [mapping, library] = await Promise.all([
           midiMap().catch(() => null),
           allRigs().catch(() => null),
         ]);
         if (!active || current !== request) return;
+        setEntries(bank);
         setProfiles(mapping?.bank_profiles);
         if (library)
           setNames(new Map(library.presets.map((p) => [p.revision, p.name])));
@@ -93,8 +96,9 @@ export function LiveBank({
     return {
       id: entry.id,
       binding: controller?.binding(entry.id),
-      name:
-        target?.name ?? names.get(entry.revision) ?? entry.revision.slice(0, 8),
+      // A renamed copy retains the source manifest's name in the worker.
+      // Use the same saved identity whether the rig is playing or standing by.
+      name: names.get(entry.revision) ?? entry.revision.slice(0, 8),
       state: current
         ? 'playing'
         : target?.error
@@ -129,6 +133,15 @@ export function LiveBank({
     <div className="min-w-0">
       <GaplessBank
         entries={rows}
+        controller={
+          perform && controller
+            ? {
+                label: `Chocolate 1 · ${controller.page}`,
+                scenes:
+                  controller.page === '02 · Rigs' ? [] : controller.scenes,
+              }
+            : undefined
+        }
         onRecall={(id) => void recall(id)}
         disabled={pending || disabled}
         collapsed={collapsed}
@@ -141,17 +154,6 @@ export function LiveBank({
           }
         }}
       />
-      {perform && !collapsed && controller && (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <strong>Chocolate 1 · {controller.page}</strong>
-          {controller.page !== '02 · Rigs' &&
-            controller.scenes.map((scene) => (
-              <span className="min-w-0 [overflow-wrap:anywhere]" key={scene}>
-                {scene}
-              </span>
-            ))}
-        </p>
-      )}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
