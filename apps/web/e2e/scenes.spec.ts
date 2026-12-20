@@ -557,6 +557,59 @@ async function mockRig(
   });
 }
 
+test('Gapless Bank prepares the reviewed alternatives without sending a second Start', async ({
+  page,
+  request,
+}) => {
+  const scenes = [{ id: 'clean', name: 'Clean', value: 1 }];
+  const active = await publish(request, manifest('Bank active', scenes));
+  const other = await publish(request, manifest('Bank alternative', scenes));
+  const revisions = [active, other];
+  const group = [{ revision: active, name: 'Bank active' }];
+  const playing = await mockRig(page, request, active, [], group);
+  const actions: RigAudioAction[] = [];
+  await page.route('**/api/v1/presets/keep-ready', (route) =>
+    route.fulfill({ json: { revisions } }),
+  );
+  await page.route('**/api/v1/rig-audio', async (route) => {
+    if (route.request().method() === 'POST') {
+      const action = route.request().postDataJSON().action;
+      actions.push(action);
+      if (action.kind === 'prepare_bank') {
+        group.push({ revision: other, name: 'Bank alternative' });
+        await playing.recall(active);
+      }
+    }
+    await route.fallback();
+  });
+  try {
+    await useClassicNavigation(page);
+    await page.goto('/#library/gapless');
+    const bank = page.getByRole('region', { name: 'Manage Gapless Bank' });
+    const prepare = page.getByRole('button', {
+      name: 'Prepare & restart audio…',
+    });
+    const dialog = page.getByRole('dialog');
+    await expect(
+      bank.getByText(/1 playing · 0 ready · 1 waiting/),
+    ).toBeVisible();
+    await prepare.click();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    expect(actions).toEqual([]);
+    await prepare.click();
+    await expect(dialog.getByText('Bank alternative')).toBeVisible();
+    await expect(dialog.locator('p ul, p p')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Prepare & restart' }).click();
+    await expect(
+      bank.getByText(/1 playing · 1 ready · 0 waiting/),
+    ).toBeVisible();
+    expect(actions).toEqual([{ kind: 'prepare_bank', revisions: [other] }]);
+    expect(playing()).toBe(active);
+  } finally {
+    await remove(request, revisions);
+  }
+});
+
 test('Gapless Bank switches only ready rigs in Perform without stepping the set list', async ({
   page,
   request,

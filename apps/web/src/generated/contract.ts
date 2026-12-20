@@ -1243,6 +1243,10 @@ export type RigAudioAction =
       settings: StartRig;
     }
   | {
+      kind: 'prepare_bank';
+      revisions: string[];
+    }
+  | {
       kind: 'stop';
     }
   | {

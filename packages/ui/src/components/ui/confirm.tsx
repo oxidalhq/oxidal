@@ -78,9 +78,9 @@ export function useConfirm() {
           <DialogHeader title={request.title} />
           {request.body && (
             <DialogBody>
-              <p className="m-0 text-sm text-muted-foreground">
+              <div className="m-0 text-sm text-muted-foreground">
                 {request.body}
-              </p>
+              </div>
             </DialogBody>
           )}
           <DialogFooter>

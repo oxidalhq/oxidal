@@ -84,6 +84,11 @@ function Asker({ onAnswer }: { onAnswer: (ok: boolean) => void }) {
           onAnswer(
             await ask({
               title: 'Delete?',
+              body: (
+                <ul>
+                  <li>Selected item</li>
+                </ul>
+              ),
               confirm: 'Delete',
               destructive: true,
             }),
@@ -103,6 +108,7 @@ it('confirm resolves true on the action and false on Escape', async () => {
   render(<Asker onAnswer={answer} />);
   await user.click(screen.getByRole('button', { name: 'Delete…' }));
   expect(screen.getByRole('dialog', { name: 'Delete?' })).toBeVisible();
+  expect(screen.getByRole('list').closest('p')).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Delete' }));
   expect(answer).toHaveBeenLastCalledWith(true);
   await user.click(screen.getByRole('button', { name: 'Delete…' }));

@@ -126,8 +126,8 @@ export function BankSection({
         title: 'Prepare & restart audio?',
         body: (
           <>
-            Audio stops briefly. Save your edits first. Unsaved changes to the
-            playing rig will be lost.
+            Audio stops briefly. The playing rig keeps its current settings.
+            Save edits on any rig leaving the prepared group first.
             <p className="mt-2 font-medium">
               To prepare alongside the current rig
             </p>

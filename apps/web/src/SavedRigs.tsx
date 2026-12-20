@@ -734,10 +734,8 @@ export function SavedRigs({
           onCancel={() => setConfirming(false)}
         >
           <p>
-            Audio stops briefly while the playing preset restarts with your Keep
-            ready selection loaded beside it.
-            {modified &&
-              ' Unsaved edits to the playing preset are not kept; save them first to keep them.'}
+            Audio stops briefly. The playing rig keeps its current settings.
+            Save edits on any rig leaving the prepared group first.
           </p>
           <ActionRow>
             <Button variant="outline" onClick={() => setConfirming(false)}>

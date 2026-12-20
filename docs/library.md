@@ -68,8 +68,10 @@ leaves the assignment unavailable until you choose another one.
    uses model counts, effect counts and buffer size at 48 kHz. Check the
    proposed list before restarting. These options apply to this preparation
    only. Oxidal does not load the next song in the background during playback.
-4. Save edits first. **Prepare & restart audio** interrupts the sound and
-   reloads saved rigs. Check each badge after the restart.
+4. Stop recording and backing playback. Save edits on rigs leaving the
+   prepared group. **Prepare & restart audio** briefly stops the sound and
+   keeps the current rig's scene and settings. If startup fails, Oxidal
+   tries to restore the last working group. Check each badge after the restart.
 
 | Badge       | What happens                                                       |
 | ----------- | ------------------------------------------------------------------ |

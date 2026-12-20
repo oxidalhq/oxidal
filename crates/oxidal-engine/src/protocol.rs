@@ -712,6 +712,11 @@ pub enum RigAudioAction {
     Start {
         settings: Box<StartRig>,
     },
+    /// Restart the current rig with the reviewed alternatives. The audio
+    /// owner retains the stream and current controls. @see docs/library.md
+    PrepareBank {
+        revisions: Vec<String>,
+    },
     Stop,
     Restart,
     /// Point a stopped or failed rig at an edited revision without starting

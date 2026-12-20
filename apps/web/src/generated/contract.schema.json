@@ -12377,6 +12377,24 @@
           "required": ["kind", "settings"]
         },
         {
+          "description": "Restart the current rig with the reviewed alternatives. The audio\nowner retains the stream and current controls. @see docs/library.md",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "prepare_bank"
+            },
+            "revisions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "revisions"]
+        },
+        {
           "type": "object",
           "properties": {
             "kind": {

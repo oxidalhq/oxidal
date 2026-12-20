@@ -699,6 +699,62 @@ impl Owner {
         self.replace_configuration(next, (!restoring).then_some(previous))
             .await
     }
+    // The device owns the stream and rollback even if the browser disconnects.
+    // @see docs/library.md#gapless-preset-switching
+    async fn prepare_bank(&mut self, revisions: Vec<String>) -> Result<(), String> {
+        if self.state.phase != AudioPhase::Running
+            || self
+                .state
+                .control
+                .as_ref()
+                .is_none_or(|c| c.scene_transitioning || c.prepared.iter().any(|p| p.rendering))
+        {
+            return Err("Wait for the current rig and its transitions to finish preparing".into());
+        }
+        self.check_trial_admission()?;
+        if self
+            .state
+            .telemetry
+            .as_ref()
+            .and_then(|s| s.monitoring)
+            .is_some_and(|host| {
+                host.capture.is_some_and(|job| job.running || !job.finished)
+                    || host.backing.is_some_and(|backing| backing.playing)
+            })
+        {
+            return Err("Stop recording or backing playback before preparing the bank".into());
+        }
+        let root = self
+            .root
+            .parent()
+            .ok_or("Missing preset directory")?
+            .to_owned();
+        let bank = tokio::task::spawn_blocking(move || {
+            oxidal_presets::CatalogStore::open(root)?.keep_ready()
+        })
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
+        if revisions.is_empty() || revisions.iter().any(|id| !bank.revisions.contains(id)) {
+            return Err("Review the current Gapless Bank before preparing".into());
+        }
+        self.flush_trial_history().await?;
+        let previous = self.state.configured.clone().ok_or("Missing playing rig")?;
+        let mut next = previous.clone();
+        next.prepared = revisions
+            .into_iter()
+            .map(|revision| {
+                let recall = previous
+                    .prepared
+                    .iter()
+                    .find(|p| p.revision == revision)
+                    .and_then(|p| p.recall.clone());
+                PreparedRecall { revision, recall }
+            })
+            .collect();
+        next.validate()?;
+        self.replace_configuration(next, Some(previous)).await
+    }
     async fn replace_configuration(
         &mut self,
         next: StartRig,
@@ -1315,6 +1371,7 @@ impl Owner {
                 }
                 self.follow_preparation = Some(revision);
             }
+            RigAudioAction::PrepareBank { revisions } => self.prepare_bank(revisions).await?,
             RigAudioAction::Reconfigure { stream } => self.reconfigure(stream, restoring).await?,
             RigAudioAction::Stop => {
                 self.checkpoint();
@@ -2430,6 +2487,72 @@ mod tests {
     use crate::device_wait::TEST_DEVICE_MISSING;
     use std::os::unix::fs::PermissionsExt;
     static OWNER_TEST: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    async fn check_running_bank(rig: &RigPlayback, root: &std::path::Path) {
+        let a = "a".repeat(64);
+        let b = "b".repeat(64);
+        let c = "c".repeat(64);
+        oxidal_presets::CatalogStore::open(root.join("presets"))
+            .unwrap()
+            .set_keep_ready(oxidal_presets::KeepReady {
+                revisions: vec![a.clone(), b.clone(), c.clone()],
+                ..Default::default()
+            })
+            .unwrap();
+        let prepare = |revisions| {
+            let s = rig.snapshot();
+            RigAudioCommand {
+                session: s.session,
+                expected_revision: s.revision,
+                action: RigAudioAction::PrepareBank { revisions },
+            }
+        };
+        let original = rig.snapshot();
+        for invalid in [
+            vec![],
+            vec![b.clone()],
+            vec!["d".repeat(64)],
+            vec![a.clone(), a.clone()],
+        ] {
+            assert!(rig.dispatch(prepare(invalid)).await.is_err());
+            assert_eq!(rig.snapshot().phase, AudioPhase::Running);
+            assert_eq!(rig.snapshot().revision, original.revision);
+        }
+        let request = prepare(vec![a.clone()]);
+        assert!(!crate::protect::rig(&request.action, AudioPhase::Running));
+        let stale = prepare(vec![c.clone()]);
+        let starting = rig.dispatch(request).await.unwrap();
+        assert_eq!(starting.phase, AudioPhase::Starting);
+        let next = starting.configured.unwrap();
+        assert_eq!(next.revision, b);
+        assert_eq!(next.recall.unwrap().source_revision, b);
+        assert_eq!(next.prepared[0].revision, a);
+        assert_eq!(next.stream.input.period_frames, 128);
+        assert!(rig.dispatch(stale).await.is_err());
+        let wait = || async {
+            let mut state = rig.state.clone();
+            tokio::time::timeout(
+                Duration::from_secs(5),
+                state.wait_for(|s| s.phase == AudioPhase::Running),
+            )
+            .await
+            .unwrap()
+            .unwrap()
+            .clone()
+        };
+        assert!(wait().await.error.is_none());
+        // The fixture rejects C during startup. The owner must recover A alongside B.
+        rig.dispatch(prepare(vec![c])).await.unwrap();
+        let restored = wait().await;
+        assert!(
+            restored
+                .error
+                .unwrap()
+                .contains("previous settings restored")
+        );
+        let settings = restored.configured.unwrap();
+        assert_eq!(settings.revision, b);
+        assert_eq!(settings.prepared[0].revision, a);
+    }
     /// A stopped or failed rig keeps an edited revision as its draft without
     /// opening audio; a running rig refuses it.
     #[tokio::test]
@@ -2458,7 +2581,8 @@ mod tests {
             let executable = root.join("worker");
             let install_worker = |reply: &WorkerReply| {
                 let reply = serde_json::to_string(reply).unwrap();
-                std::fs::write(&executable, format!("#!/bin/sh\nwhile IFS= read -r request; do\nsleep 0.1\nprintf '%s\\n' '{reply}'\ndone\n")).unwrap();
+                let rejected = if mode == "stopped" { "c" } else { "never" }.repeat(64);
+                std::fs::write(&executable, format!("#!/bin/sh\nwhile IFS= read -r request; do\ncase \"$request\" in *'{rejected}'*) exit 1;; esac\nsleep 0.1\nprintf '%s\\n' '{reply}'\ndone\n")).unwrap();
                 std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700))
                     .unwrap();
             };
@@ -2529,6 +2653,7 @@ mod tests {
                 // A running rig keeps playing what it has.
                 assert!(rig.dispatch(draft(&"c".repeat(64))).await.is_err());
                 assert_eq!(rig.snapshot().configured.unwrap().revision, "b".repeat(64));
+                check_running_bank(&rig, &root).await;
                 let s = rig.snapshot();
                 rig.dispatch(RigAudioCommand {
                     session: s.session,

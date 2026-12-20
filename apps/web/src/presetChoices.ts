@@ -517,10 +517,9 @@ export async function playScenes(
 }
 
 /**
- * Prepare & restart audio (7.7): restarts the playing preset so the device's
- * Keep ready selection is loaded beside it. Unsaved edits are not carried over;
- * the caller confirms first. Only the worker's readback then reports Ready.
- * @see docs/audio.md
+ * Ask the audio owner to replace the prepared group and retain the playing rig.
+ * Only the worker's readback reports Ready.
+ * @see docs/library.md#gapless-preset-switching
  */
 export async function prepareKeepReady(preview?: {
   audio: RigAudioState;
@@ -544,14 +543,8 @@ export async function prepareKeepReady(preview?: {
     );
   const keep = preview?.planned ?? preparationOrder(bank, revision);
   await rigAudioCommand(rig, {
-    kind: 'start',
-    settings: {
-      ...rig.configured!,
-      recall: null,
-      prepared: keep
-        .filter((id) => id !== revision)
-        .map((id) => ({ revision: id, recall: null })),
-    },
+    kind: 'prepare_bank',
+    revisions: keep.filter((id) => id !== revision),
   });
 }
 

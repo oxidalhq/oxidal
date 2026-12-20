@@ -276,19 +276,17 @@ it('reports only worker-confirmed Ready and restarts to prepare after confirmati
   fireEvent.click(
     screen.getByRole('button', { name: 'Prepare & restart audio…' }),
   );
-  expect(screen.getByText(/Unsaved edits to the playing preset/)).toBeVisible();
+  expect(
+    screen.getByText(/playing rig keeps its current settings/),
+  ).toBeVisible();
   expect(rigAudioCommand).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Prepare & restart' }));
   await waitFor(() => expect(rigAudioCommand).toHaveBeenCalled());
-  const action = vi.mocked(rigAudioCommand).mock.calls[0]![1] as {
-    kind: string;
-    settings: { revision: string; prepared: { revision: string }[] };
-  };
-  expect(action.kind).toBe('start');
-  expect(action.settings.revision).toBe(revisions[0]);
-  expect(action.settings.prepared.map((p) => p.revision)).toEqual(
-    revisions.slice(1, 4),
-  );
+  expect(rigAudioCommand).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(rigAudioCommand).mock.calls[0]![1]).toEqual({
+    kind: 'prepare_bank',
+    revisions: revisions.slice(1, 4),
+  });
 });
 
 it('offers Try again when playing fails because the device is busy', async () => {
