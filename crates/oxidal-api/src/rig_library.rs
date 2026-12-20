@@ -772,6 +772,7 @@ pub async fn publish(
         // loudness measured when the factory collection was made.
         if request.source.is_none() && !request.working {
             let _ = calibration.seed_factory(&manifest, &revision, mono);
+            let _ = calibration.seed_chain(&manifest, &request.resources, &revision, mono);
         }
         if let Some(source) = &request.source
             && replaces

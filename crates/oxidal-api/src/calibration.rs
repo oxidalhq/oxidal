@@ -1,4 +1,5 @@
 //! Background reference rendering measures saved presets without changing live playback.
+mod bank;
 use crate::{Shared, failure};
 use axum::{
     Json,
@@ -187,6 +188,8 @@ pub enum CalibrationAction {
     Run,
     /// Measure every preset and scene again.
     RunAll,
+    /// Measure missing or stale readings for these saved bank revisions.
+    RunBank(Vec<String>),
     /// Measure just this saved version, including every scene.
     RunPreset(oxidal_presets::LibraryReference),
     /// Stop the background measurement; live playback stays unchanged.
@@ -579,20 +582,22 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
             .as_ref()
             .map(|host| host.lv2.as_slice())
             .unwrap_or_default();
-        let Some(scenes) = manifest.playback_scenes().ok().flatten() else {
-            // A preset with effects and no scenes is measured as a whole.
+        let scenes = manifest.playback_scenes().map_err(text)?;
+        // Some rigs open on their saved knob positions without selecting a
+        // scene. Measure that state too, even when it resembles scene one.
+        if scenes.as_ref().is_none_or(|s| s.initial_scene.is_none()) {
             items.push(Item {
                 opening: true,
                 key: format!("scenes:{}", manifest.id),
-                name: preset,
+                name: preset.clone(),
                 content: scene_content(&content, plugins, &[]),
                 target: Target::Scene {
                     revision: revision.clone(),
                     scene: None,
                 },
             });
-            continue;
-        };
+        }
+        let Some(scenes) = scenes else { continue };
         for scene in scenes.scenes {
             items.push(Item {
                 opening: scenes.initial_scene.as_deref() == Some(scene.id.as_str()),
@@ -846,6 +851,32 @@ async fn run(shared: Arc<Shared>, action: CalibrationAction) {
     // Apply the updated correction only after the background run finishes.
     crate::boosts::follow(&shared).await;
 }
+fn select_bank(
+    items: &mut Vec<Item>,
+    requested: &[String],
+    members: &[String],
+) -> Result<(), String> {
+    let wanted: BTreeSet<_> = requested.iter().collect();
+    let available: BTreeSet<_> = members.iter().collect();
+    if wanted.is_empty() || !wanted.is_subset(&available) {
+        return Err("The bank changed. Review the rigs before evening out.".into());
+    }
+    items.retain(
+        |item| matches!(&item.target,Target::Scene{revision,..} if wanted.contains(revision)),
+    );
+    let found: BTreeSet<_> = items
+        .iter()
+        .filter_map(|item| match &item.target {
+            Target::Scene { revision, .. } => Some(revision),
+            _ => None,
+        })
+        .collect();
+    if found != wanted {
+        return Err("A bank rig is unavailable. Check the saved presets.".into());
+    }
+    Ok(())
+}
+
 async fn run_inner(shared: &Shared, action: CalibrationAction) -> Result<(), String> {
     let native = shared.playback.snapshot();
     let rig = shared.rig_playback.snapshot();
@@ -857,9 +888,23 @@ async fn run_inner(shared: &Shared, action: CalibrationAction) -> Result<(), Str
         .ok_or("Choose the input, output and buffer in Settings → Audio first")?;
     stream.levels = shared.levels.current();
     let root = shared.config.preset_dir.clone();
-    let items = tokio::task::spawn_blocking(move || inventory(&root))
-        .await
-        .map_err(|_| "Preset inventory failed")??;
+    let bank = match &action {
+        CalibrationAction::RunBank(ids) => Some(ids.clone()),
+        _ => None,
+    };
+    let items = tokio::task::spawn_blocking(move || {
+        let mut items = inventory(&root)?;
+        // Resolve versioned keys against the entire library before filtering.
+        if let Some(ids) = bank {
+            let members = oxidal_presets::CatalogStore::open(root)
+                .and_then(|catalog| catalog.keep_ready())
+                .map_err(|e| e.to_string())?;
+            select_bank(&mut items, &ids, &members.revisions)?;
+        }
+        Ok::<_, String>(items)
+    })
+    .await
+    .map_err(|_| "Preset inventory failed")??;
     // Both playback owners replace stored stream levels with current unit levels.
     // A stopped owner may still carry an older channel mode in its configuration.
     let mono = stream.levels.mono;
@@ -880,7 +925,9 @@ async fn run_inner(shared: &Shared, action: CalibrationAction) -> Result<(), Str
     cached
         .measured
         .retain(|key, _| visible.contains(key.as_str()));
-    if selected.is_none() && cached.measured.len() != cached_len {
+    if matches!(action, CalibrationAction::Run | CalibrationAction::RunAll)
+        && cached.measured.len() != cached_len
+    {
         let store = shared.calibration.clone();
         let retained = cached.clone();
         tokio::task::spawn_blocking(move || store.save(retained))
@@ -937,7 +984,10 @@ async fn run_inner(shared: &Shared, action: CalibrationAction) -> Result<(), Str
                     },
                 );
                 let store = shared.calibration.clone();
-                if let Ok(Err(e)) = tokio::task::spawn_blocking(move || store.save(next)).await {
+                if let Err(e) = tokio::task::spawn_blocking(move || store.save(next))
+                    .await
+                    .map_err(|_| "Could not save the measured level")?
+                {
                     outcome = Err(e);
                     break;
                 }
@@ -1010,7 +1060,10 @@ pub(super) async fn command(
     let _command = shared.calibration.command.lock().await;
     let running = shared.calibration.progress().running;
     match command.action {
-        CalibrationAction::Run | CalibrationAction::RunAll | CalibrationAction::RunPreset(_) => {
+        CalibrationAction::Run
+        | CalibrationAction::RunAll
+        | CalibrationAction::RunBank(_)
+        | CalibrationAction::RunPreset(_) => {
             if running {
                 return failure(StatusCode::CONFLICT, "Already evening out");
             }

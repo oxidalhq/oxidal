@@ -3226,6 +3226,20 @@
           "const": "run_all"
         },
         {
+          "description": "Measure missing or stale readings for these saved bank revisions.",
+          "type": "object",
+          "properties": {
+            "run_bank": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": ["run_bank"]
+        },
+        {
           "description": "Measure just this saved version, including every scene.",
           "type": "object",
           "properties": {

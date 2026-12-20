@@ -525,3 +525,6 @@ mod tests {
         std::fs::remove_dir_all(root).unwrap();
     }
 }
+
+#[cfg(all(test, feature = "qualification"))]
+mod factory_bank;

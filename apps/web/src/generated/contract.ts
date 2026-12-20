@@ -574,6 +574,9 @@ export type CalibrationAction =
   | 'run'
   | 'run_all'
   | {
+      run_bank: string[];
+    }
+  | {
       run_preset: LibraryReference;
     }
   | 'cancel'
