@@ -32,7 +32,7 @@ it('finds artist-inspired factory sounds without changing their displayed names'
     ['guns n roses', ['Sunset Riff']],
     ['acdc', ['Three Chords Loud']],
     ['petrucci', ['Odd Meter Suite']],
-    ['pantera', ['Texas Scoop', 'Southern Grind']],
+    ['pantera', ['Texas Scoop · Broad Wah', 'Southern Grind']],
     ['watson', ['Porch Run']],
     ['los mirlos', ['Amazon Groove']],
     ['khun narin', ['Parade Echo']],

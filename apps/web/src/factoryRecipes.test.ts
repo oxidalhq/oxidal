@@ -603,6 +603,22 @@ it('tames the driven groove stack after the capture and keeps the clean path int
   expect(groove.voices[0]?.effects).toEqual([{ native: 'twin-clean' }]);
   expect(groove.voices[1]?.effects).toEqual(trimmed);
   expect(grind.voices[0]?.effects.slice(0, 2)).toEqual(trimmed);
+  expect(
+    groove.before.some((effect) => 'key' in effect && effect.key === 'wah'),
+  ).toBe(false);
+  expect(groove.after[0]).toMatchObject({
+    plugin: 'Oxidal Wah (Stereo)',
+    key: 'wah',
+    controls: { mix: 0, resonance: 22, range: 65 },
+  });
+  expect(groove.scenes.slice(0, 3).every((scene) => !scene.controls?.wah)).toBe(
+    true,
+  );
+  expect(groove.scenes[3]).toMatchObject({
+    name: 'Broad Wah',
+    mix: [0, 0.85],
+    controls: { wah: { mix: 35, position: 48 }, echo: { mix: 8 } },
+  });
 });
 
 it('rejects scene controls the engine would refuse', () => {

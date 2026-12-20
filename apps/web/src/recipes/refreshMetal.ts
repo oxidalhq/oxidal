@@ -177,22 +177,23 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
   }),
   sceneRig({
     id: 'MT-06',
-    name: 'Texas Scoop',
+    name: 'Texas Scoop · Broad Wah',
     genres: ['Thrash', 'Heavy metal'],
     era: '90s',
     showBand: true,
     description:
-      'A sharp, scooped groove-metal rig with an Oxidal Wah, a chorused clean and a squealing lead. The 1990s groove-metal rhythm, lead and ballad in one rig.',
+      'Scooped rhythm, a chorused clean and two leads. A broad wah blends with the direct amp sound after distortion.',
     inspiration:
-      'Sharp, scooped, hard-hitting groove metal of the early 1990s: a clean chorused ballad, a cutting rhythm and a wah-squealing lead.',
+      'Sharp, scooped, hard-hitting groove metal of the early 1990s: a clean chorused ballad, a cutting rhythm and a vocal wah lead.',
     performance:
-      'Clean is the chorused ballad tone. Chug is the sharp rhythm. Lead lifts the level and adds a short echo, and Squeal sets the wah near the toe for the screaming lead. As documented for this style, the wah sits right before an EQ ahead of the amp; the EQ here is a gentle starting point, not a published setting.',
-    before: [wah(50, 55, 75, 0), preEq(3, 3)],
+      'Clean adds chorus. Chug keeps the rhythm tight. Lead adds a short echo. Broad Wah keeps the full amp tone underneath a lower, wider filter with less echo. Sweep Position for movement.',
+    before: [preEq(3, 3)],
     voices: [
       voice('Clean', nam('twin-clean')),
       voice('Groove', nam('cutting-nineties'), grooveHighCut()),
     ],
     after: [
+      wah(48, 22, 65, 0),
       motion(MOTION.chorus, 0.5, 45, 0),
       echo(ECHO.digital, 360, 24, 0),
       verb(BLOOM.room, 1.1, 8),
@@ -202,10 +203,10 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
       ['Chug', [0, 0.85], 1.25],
       ['Lead', [0, 1], 1.12, { echo: { mix: 16 } }],
       [
-        'Squeal',
-        [0, 1],
-        1.12,
-        { echo: { mix: 16 }, wah: { mix: 100, position: 85 } },
+        'Broad Wah',
+        [0, 0.85],
+        1,
+        { echo: { mix: 8 }, wah: { mix: 35, position: 48 } },
       ],
     ),
   }),

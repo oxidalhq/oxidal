@@ -80,18 +80,37 @@ mod tests {
     use super::*;
 
     fn response(rate: f32, hz: f32, position: f32, resonance: f32) -> f32 {
+        response_at(rate, hz, [position, resonance, 75.0, 100.0])
+    }
+
+    fn response_at(rate: f32, hz: f32, settings: [f32; 4]) -> f32 {
         let mut wah = Wah::<1>::new(rate);
         let input: Vec<_> = (0..8192)
             .map(|i| (i as f32 * std::f32::consts::TAU * hz / rate).sin() * 0.1)
             .collect();
         let mut output = vec![0.0; input.len()];
-        wah.process(
-            &[position, resonance, 75.0, 100.0],
-            &[&input],
-            &mut [&mut output],
-        );
+        wah.process(&settings, &[&input], &mut [&mut output]);
         let energy = |x: &[f32]| x[4096..].iter().map(|v| v * v).sum::<f32>();
         10.0 * (energy(&output) / energy(&input)).log10()
+    }
+
+    #[test]
+    fn broad_wah_keeps_body_and_limits_the_upper_mid_peak() {
+        for rate in [44100.0, 48000.0, 96000.0] {
+            let broad = |hz| response_at(rate, hz, [48.0, 22.0, 65.0, 35.0]);
+            let old = |hz| response_at(rate, hz, [85.0, 55.0, 75.0, 100.0]);
+            let contrast = |f: &dyn Fn(f32) -> f32| f(1670.0) - f(220.0);
+            eprintln!(
+                "{rate} Hz: 1670 vs 220 Hz, old {:.1} dB, broad {:.1} dB",
+                contrast(&old),
+                contrast(&broad)
+            );
+            assert!(broad(220.0) > -4.0);
+            assert!(contrast(&broad) < 3.0);
+            for hz in [350.0, 550.0, 790.0, 1000.0, 1670.0, 2200.0, 3300.0] {
+                assert!(broad(hz) < 1.5);
+            }
+        }
     }
 
     #[test]
