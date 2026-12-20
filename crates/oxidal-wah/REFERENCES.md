@@ -3,11 +3,11 @@
 Oxidal Wah is original code. It does not copy a commercial pedal, recording,
 component model or third-party DSP source.
 
-| Part               | Method                                                                     | Source                                                                | Oxidal choice                                                          |
-| ------------------ | -------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Resonant filter    | State-variable low, band and high update; the band output is the wah voice | Zavalishin, _The Art of VA Filter Design_, state-variable filters [1] | The compact explicit update is used for zero latency and no allocation |
-| Position and range | Controls map to the filter step size                                       | Zölzer, _DAFX_, filter effects [2]                                    | Bounds and control curve were chosen for Oxidal                        |
-| Resonance and mix  | Feedback controls the peak; output is linearly blended with dry input      | State-variable filter definition [1] and linear interpolation         | Limits were chosen to keep the tested output finite                    |
+| Part               | Method                                                                     | Source                                                                | Oxidal choice                                                       |
+| ------------------ | -------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Resonant filter    | State-variable low, band and high update; the band output is the wah voice | Zavalishin, _The Art of VA Filter Design_, state-variable filters [1] | Trapezoidal integration keeps both states bounded at high resonance |
+| Position and range | Controls map to a logarithmic centre frequency                             | Zölzer, _DAFX_, filter effects [2]                                    | Bounds and control curve were chosen for Oxidal                     |
+| Resonance and mix  | Feedback controls the peak; output is linearly blended with dry input      | State-variable filter definition [1] and linear interpolation         | Limits were chosen to keep the tested output finite                 |
 
 ## References
 

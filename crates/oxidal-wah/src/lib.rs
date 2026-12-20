@@ -16,6 +16,7 @@ fn value(controls: &[f32], index: usize, default: f32, min: f32, max: f32) -> f3
 
 #[derive(Debug)]
 pub struct Wah<const N: usize> {
+    rate: f32,
     low: [f32; 2],
     band: [f32; 2],
 }
@@ -24,8 +25,13 @@ impl<const N: usize> Plugin for Wah<N> {
     const CONTROLS: usize = CONTROLS.len();
     const CHANNELS: usize = N;
 
-    fn new(_sample_rate: f32) -> Self {
+    fn new(sample_rate: f32) -> Self {
         Self {
+            rate: if sample_rate.is_finite() {
+                sample_rate.max(8000.0)
+            } else {
+                48000.0
+            },
             low: [0.0; 2],
             band: [0.0; 2],
         }
@@ -41,15 +47,23 @@ impl<const N: usize> Plugin for Wah<N> {
         let resonance = value(controls, 1, 45.0, 0.0, 100.0) * 0.01;
         let range = value(controls, 2, 75.0, 0.0, 100.0) * 0.01;
         let mix = value(controls, 3, 100.0, 0.0, 100.0) * 0.01;
-        let frequency = 0.015 + position * (0.22 * (0.35 + range * 0.65));
-        let feedback = resonance * 3.8;
+        // Trapezoidal state-variable filter. Damping is inverse Q.
+        // @see crates/oxidal-wah/REFERENCES.md
+        let hz = 350.0 * (2200.0_f32 / 350.0).powf(position * (0.4 + 0.8 * range));
+        let g = (std::f32::consts::PI * hz.min(0.4 * self.rate) / self.rate).tan();
+        let q = 0.7 + 4.3 * resonance;
+        let a = 1.0 / (1.0 + g * (g + 1.0 / q));
+        let b = g * a;
+        let gain = q.sqrt().recip();
         for channel in 0..N {
             for (out, sample) in outputs[channel].iter_mut().zip(inputs[channel]) {
                 let clean = if sample.is_finite() { *sample } else { 0.0 };
-                let high = clean - self.low[channel] - feedback * self.band[channel];
-                self.band[channel] += frequency * high;
-                self.low[channel] += frequency * self.band[channel];
-                let filtered = self.band[channel] * (1.0 + resonance * 2.0);
+                let delta = clean - self.low[channel];
+                let band = a * self.band[channel] + b * delta;
+                let low = self.low[channel] + g * band;
+                self.band[channel] = 2.0 * band - self.band[channel];
+                self.low[channel] = 2.0 * low - self.low[channel];
+                let filtered = band * gain;
                 *out = (clean * (1.0 - mix) + filtered * mix).clamp(-8.0, 8.0);
             }
         }
@@ -65,6 +79,39 @@ oxidal_lv2_plugin::export!(
 mod tests {
     use super::*;
 
+    fn response(rate: f32, hz: f32, position: f32, resonance: f32) -> f32 {
+        let mut wah = Wah::<1>::new(rate);
+        let input: Vec<_> = (0..8192)
+            .map(|i| (i as f32 * std::f32::consts::TAU * hz / rate).sin() * 0.1)
+            .collect();
+        let mut output = vec![0.0; input.len()];
+        wah.process(
+            &[position, resonance, 75.0, 100.0],
+            &[&input],
+            &mut [&mut output],
+        );
+        let energy = |x: &[f32]| x[4096..].iter().map(|v| v * v).sum::<f32>();
+        10.0 * (energy(&output) / energy(&input)).log10()
+    }
+
+    #[test]
+    fn resonance_focuses_the_mid_position_and_sweep_moves_the_peak() {
+        for rate in [44100.0, 48000.0, 96000.0] {
+            let middle = response(rate, 880.0, 50.0, 55.0);
+            let toe = response(rate, 880.0, 100.0, 55.0);
+            let heel = response(rate, 880.0, 0.0, 55.0);
+            let contrast = |q| response(rate, 880.0, 50.0, q) - response(rate, 220.0, 50.0, q);
+            println!(
+                "{rate}: heel {heel:.1}, middle {middle:.1}, toe {toe:.1} dB, contrast {:.1} -> {:.1}",
+                contrast(10.0),
+                contrast(90.0)
+            );
+            assert!(contrast(90.0) > contrast(10.0) + 6.0);
+            assert!(middle > heel + 10.0 && middle > toe + 10.0);
+            assert!(response(rate, 350.0, 0.0, 55.0) > middle - 1.0);
+            assert!(response(rate, 2200.0, 100.0, 55.0) > middle - 1.0);
+        }
+    }
     #[test]
     fn dry_mix_is_bit_exact_and_filter_stays_bounded() {
         let input = [0.0, 0.25, -0.5, 1.0];
