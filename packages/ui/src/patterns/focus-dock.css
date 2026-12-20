@@ -75,15 +75,37 @@
 
 /* Keep both meters centred about the rig even with a single folded tool.
    Allow for the icon target, two borders and a narrow outer margin. */
-[data-slot='dock-zones']:has(.focus-side-strip)
-  .focus-rig
-  [data-slot='edge-lanes'] {
-  inset-inline: calc(var(--spacing-control-xs) + 6px);
-  & [data-slot='edge-lane'] {
-    padding-inline: 0;
-  }
+[data-slot='dock-zones']:has(.focus-side-strip) {
+  --folded-inset: calc(var(--spacing-control-xs) + 6px);
   @media (pointer: coarse) {
-    inset-inline: calc(var(--spacing-touch) + 6px);
+    --folded-inset: calc(var(--spacing-touch) + 6px);
+  }
+  & .focus-rig [data-slot='edge-lanes'] {
+    inset-inline: var(--folded-inset);
+    & [data-slot='edge-lane'] {
+      padding-inline: 0;
+    }
+  }
+}
+
+/* Leave the meter strip and a gap clear on both sides, including
+   the opposite meter when the user stretches a panel across the canvas. */
+[data-slot='dock-zones']:has(
+  .focus-rig [data-slot='edge-lanes'] [data-slot='meter']
+) {
+  --dock-edge: calc(var(--folded-inset, 0.5rem) + 1.75rem);
+  &
+    [data-slot='dock-zone'][data-glass]:is(
+      [data-zone='left'],
+      [data-zone='right']
+    ) {
+    max-width: calc(100% - 2 * var(--dock-edge));
+    &[data-zone='left'] {
+      left: var(--dock-edge);
+    }
+    &[data-zone='right'] {
+      right: var(--dock-edge);
+    }
   }
 }
 @media (hover: hover) and (pointer: fine) {

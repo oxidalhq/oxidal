@@ -363,6 +363,41 @@ export const DockedMineSpacing: StoryObj = {
   },
 };
 
+async function expectMeterClearance(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const input = canvas
+    .getByRole('meter', { name: 'In' })
+    .getBoundingClientRect();
+  const output = canvas
+    .getByRole('meter', { name: 'Out' })
+    .getBoundingClientRect();
+  for (const dock of canvas.getAllByRole('region', {
+    name: /^(Left|Right) dock$/,
+  })) {
+    const bounds = dock.getBoundingClientRect();
+    await expect(bounds.left).toBeGreaterThan(input.right);
+    await expect(bounds.right).toBeLessThan(output.left);
+  }
+}
+
+export const OpenEdges: StoryObj = {
+  name: 'Open tools beside the meters',
+  render: () => <FocusDockExample open />,
+  play: async ({ canvasElement }) => {
+    await expectMeterClearance(canvasElement);
+    const canvas = within(canvasElement);
+    for (const [name, direction] of [
+      ['Left', 'ArrowRight'],
+      ['Right', 'ArrowLeft'],
+    ]) {
+      const grip = canvas.getByRole('separator', { name: name + ' dock size' });
+      grip.focus();
+      await userEvent.keyboard(`{${direction}>44/}`);
+      await expectMeterClearance(canvasElement);
+    }
+  },
+};
+
 export const FoldedEdges: StoryObj = {
   name: 'Folded tools beside the meters',
   render: () => <FocusDockExample folded />,
@@ -397,6 +432,7 @@ export const FoldedEdges: StoryObj = {
         canvas.getByRole('button', { name: 'Open the ' + side + ' dock' }),
       );
       await balanced();
+      await expectMeterClearance(canvasElement);
       await userEvent.click(
         canvas.getByRole('button', { name: 'Minimise the ' + side + ' dock' }),
       );
