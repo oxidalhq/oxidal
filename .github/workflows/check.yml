@@ -31,8 +31,23 @@ jobs:
           submodules: false
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        continue-on-error: true
         with:
           node-version-file: .node-version
+      # A stalled download can leave the runner's preinstalled Node on PATH.
+      - name: Check the active Node version
+        id: node_check
+        continue-on-error: true
+        run: test "$(node --version)" = "v$(cat .node-version)"
+      - name: Retry pinned Node installation
+        if: steps.node_check.outcome == 'failure'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .node-version
+      - name: Verify Node before installing tools
+        run: |
+          node --version
+          test "$(node --version)" = "v$(cat .node-version)"
       - name: Check macOS certificate generation
         if: runner.os == 'macOS'
         run: python3 -m unittest discover -s os/tests -p test_development_deploy.py -v
