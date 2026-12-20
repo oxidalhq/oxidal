@@ -150,6 +150,16 @@ pub struct CalibrationEntry {
     pub name: String,
     pub lufs: f32,
     pub offset_db: f32,
+    /// Present only when this reading matches the current saved rig and output.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verified_rig: Option<MeasuredRig>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MeasuredRig {
+    pub revision: String,
+    pub scene: Option<String>,
+    pub opening: bool,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -376,7 +386,12 @@ impl Store {
         }
         self.save(calibration)
     }
-    fn state(&self, mono: bool) -> CalibrationState {
+    fn state(&self, mono: bool, items: Option<Vec<Item>>) -> CalibrationState {
+        let inventory = items.map(|rows| {
+            rows.into_iter()
+                .map(|item| (item.key.clone(), item))
+                .collect::<BTreeMap<_, _>>()
+        });
         let calibration = self.current().for_output(mono);
         let target = calibration.target();
         CalibrationState {
@@ -384,7 +399,16 @@ impl Store {
             entries: calibration
                 .measured
                 .iter()
+                .filter(|(key, _)| {
+                    inventory
+                        .as_ref()
+                        .is_none_or(|items| items.contains_key(*key))
+                })
                 .map(|(key, m)| CalibrationEntry {
+                    verified_rig: inventory
+                        .as_ref()
+                        .and_then(|items| items.get(key))
+                        .and_then(|item| item.verified_rig(m, mono)),
                     key: key.clone(),
                     name: m.name.clone(),
                     lufs: m.lufs,
@@ -398,10 +422,24 @@ impl Store {
 
 #[derive(Debug, Clone)]
 struct Item {
+    opening: bool,
     key: String,
     name: String,
     content: String,
     target: Target,
+}
+
+impl Item {
+    fn verified_rig(&self, measured: &Measured, mono: bool) -> Option<MeasuredRig> {
+        let Target::Scene { revision, scene } = &self.target else {
+            return None;
+        };
+        (measured.content == measurement_content(&self.content, mono)).then(|| MeasuredRig {
+            revision: revision.clone(),
+            scene: scene.clone(),
+            opening: self.opening,
+        })
+    }
 }
 
 // The new filter has a different frequency response. Only refresh readings
@@ -482,6 +520,7 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
             continue;
         }
         items.push(Item {
+            opening: false,
             key: crate::boosts::key_tone3000(&preset.sha256, false),
             name: preset.name.clone(),
             content: preset.sha256.clone(),
@@ -499,6 +538,7 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
             continue;
         }
         items.push(Item {
+            opening: false,
             key: crate::boosts::key_tone3000(&copy.id, true),
             name: catalog
                 .label(LibraryKind::Owned, &copy.id, &copy.preset.name)
@@ -542,6 +582,7 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
         let Some(scenes) = manifest.playback_scenes().ok().flatten() else {
             // A preset with effects and no scenes is measured as a whole.
             items.push(Item {
+                opening: true,
                 key: format!("scenes:{}", manifest.id),
                 name: preset,
                 content: scene_content(&content, plugins, &[]),
@@ -554,6 +595,7 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
         };
         for scene in scenes.scenes {
             items.push(Item {
+                opening: scenes.initial_scene.as_deref() == Some(scene.id.as_str()),
                 key: crate::boosts::key_scene(&manifest.id, &scene.id),
                 name: format!("{preset} · {}", scene.name),
                 content: scene_content(&content, plugins, &scene.controls),
@@ -921,17 +963,14 @@ async fn run_inner(shared: &Shared, action: CalibrationAction) -> Result<(), Str
 /// Show measurements for the current inventory while retaining stored history.
 /// The target and offsets remain those actually applied to playback.
 async fn visible_state(shared: &Shared) -> CalibrationState {
-    let mut state = shared.calibration.state(shared.levels.current().mono);
     let root = shared.config.preset_dir.clone();
-    if let Ok(Ok(items)) = tokio::task::spawn_blocking(move || inventory(&root)).await {
-        retain_inventory(&mut state, items);
-    }
-    state
-}
-
-fn retain_inventory(state: &mut CalibrationState, items: Vec<Item>) {
-    let keys: std::collections::HashSet<_> = items.into_iter().map(|item| item.key).collect();
-    state.entries.retain(|entry| keys.contains(&entry.key));
+    let items = tokio::task::spawn_blocking(move || inventory(&root))
+        .await
+        .ok()
+        .and_then(Result::ok);
+    shared
+        .calibration
+        .state(shared.levels.current().mono, items)
 }
 
 pub(super) async fn state(State(shared): State<Arc<Shared>>) -> Response {
@@ -1104,9 +1143,9 @@ mod tests {
                 .collect(),
             })
             .unwrap();
-        let mut visible = store.state(false);
+        let visible = store.state(false, None);
         assert_eq!(visible.entries.len(), 1);
-        retain_inventory(&mut visible, inventory(&root).unwrap());
+        let visible = store.state(false, Some(inventory(&root).unwrap()));
         assert!(visible.entries.is_empty());
         assert_eq!(store.current().measured.len(), 1);
         std::fs::remove_dir_all(root).unwrap();
@@ -1229,7 +1268,7 @@ mod tests {
         data.measured.get_mut("stereo").unwrap().content = measurement_content("a", false);
         *store.value.lock().unwrap() = data;
         for (mono, key) in [(true, "mono"), (false, "stereo")] {
-            let state = store.state(mono);
+            let state = store.state(mono, None);
             assert_eq!(state.target_lufs, Some(TARGET_LUFS));
             assert_eq!(state.entries.len(), 1);
             assert_eq!(state.entries[0].key, key);
@@ -1382,6 +1421,7 @@ mod tests {
     fn two_saved_versions_can_share_a_boost_but_have_distinct_levels() {
         let key = "scenes:shared#lead";
         let mut items = ["first", "second"].map(|revision| Item {
+            opening: false,
             key: key.into(),
             name: "Same".into(),
             content: revision.into(),
@@ -1404,10 +1444,37 @@ mod tests {
     }
 
     #[test]
+    fn bank_preview_requires_exact_scene_content_and_output() {
+        let item = Item {
+            key: "scenes:rig#solo".into(),
+            opening: true,
+            name: "Rig · Solo".into(),
+            content: "version:wah-2".into(),
+            target: Target::Scene {
+                revision: "version".into(),
+                scene: Some("solo".into()),
+            },
+        };
+        let mut reading = Measured {
+            name: item.name.clone(),
+            content: measurement_content("version", false),
+            lufs: -26.0,
+        };
+        assert!(item.verified_rig(&reading, false).is_none());
+        reading.content = measurement_content("version:wah-2", false);
+        assert!(item.verified_rig(&reading, true).is_none());
+        let verified = item.verified_rig(&reading, false).unwrap();
+        assert_eq!(verified.revision, "version");
+        assert_eq!(verified.scene.as_deref(), Some("solo"));
+        assert!(verified.opening);
+    }
+
+    #[test]
     fn coverage_distinguishes_current_stale_and_unmeasured_items() {
         let mut calibration = measured(&[("current", -20.0), ("stale", -21.0)]);
         calibration.measured.get_mut("current").unwrap().content = measurement_content("c", false);
         let item = |key: &str, content: &str| Item {
+            opening: false,
             key: key.into(),
             name: key.into(),
             content: content.into(),

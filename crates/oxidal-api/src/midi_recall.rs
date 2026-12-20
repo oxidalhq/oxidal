@@ -1,6 +1,8 @@
 //! Global MIDI transport: Bank Select + Program Change recall the Mine set list.
 //! A Program binding inside the sounding preset wins over global recall.
+mod bank;
 use crate::Shared;
+pub(crate) use bank::switch_bank;
 use oxidal_audio::{
     lifecycle::{AudioAction, AudioCommand, AudioPhase, StartAudio},
     midi::Message,
@@ -136,6 +138,9 @@ pub(crate) fn start(shared: Weak<Shared>, mut events: mpsc::Receiver<Event>) {
             let Ok(map) = shared.midi_map.snapshot() else {
                 continue;
             };
+            if bank::handle(&shared, &map, &event).await {
+                continue;
+            }
             if let Some(result) =
                 crate::switch_layout::physical(&shared, &map, &event, &mut layout).await
             {
@@ -344,6 +349,12 @@ fn neighbor(shared: &Shared, item: &ResolvedOccurrence) -> Neighbor {
 pub(super) struct PlayingOccurrence {
     pub session: String,
     pub row: ResolvedOccurrence,
+    bank_sound: Option<String>,
+}
+impl PlayingOccurrence {
+    pub(super) fn sound(&self) -> &str {
+        self.bank_sound.as_deref().unwrap_or(&self.row.content)
+    }
 }
 
 fn owner_session(shared: &Shared, kind: LibraryKind) -> String {
@@ -381,8 +392,12 @@ fn playing_index(shared: &Shared, items: &[ResolvedOccurrence]) -> Option<usize>
             .filter(|(_, row)| matches_sound(row))
     };
     let last = shared.set_position.lock().ok()?.clone();
-    last.filter(|position| position.session == session)
-        .and_then(|position| entries().find(|(_, row)| row.entry.id == position.row.entry.id))
+    last.filter(|position| position.session == session && position.sound() == preset.id)
+        .and_then(|position| {
+            items.iter().enumerate().find(|(_, row)| {
+                row.entry.id == position.row.entry.id && row.content == position.row.content
+            })
+        })
         .or_else(|| entries().next())
         .map(|(index, _)| index)
 }
@@ -612,6 +627,7 @@ async fn recall_slot(
         .map_err(|_| "Set-list position is unavailable")? = Some(PlayingOccurrence {
         session: owner_session(shared, target.entry.preset.kind),
         row: target.clone(),
+        bank_sound: None,
     });
     Ok(())
 }
@@ -1046,6 +1062,7 @@ mod tests {
     #[test]
     fn each_controller_is_filtered_on_its_own_channel() {
         let map = oxidal_presets::MidiMap {
+            bank_profiles: vec![],
             revision: String::new(),
             input: Some("hw:A,0,0".into()),
             channel: 1,

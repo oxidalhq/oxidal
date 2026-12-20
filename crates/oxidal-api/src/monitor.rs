@@ -321,20 +321,25 @@ pub(super) fn start(shared: Weak<Shared>, updates: watch::Sender<Monitoring>) {
                 graph_frames = None;
                 (None, None, None, None, None)
             };
+            // During a bank recall the sound can change one tick before the cursor
+            // is confirmed. Let the serialised recall complete before dropping it.
+            let recall_idle = shared.set_recall.try_lock().is_ok();
             let set_entry = shared.set_position.lock().ok().and_then(|mut current| {
-                if current.as_ref().is_some_and(|p| {
-                    !preset.as_ref().is_some_and(|reference| {
-                        reference.kind == p.row.entry.preset.kind
-                            && reference.id == p.row.content
-                            && p.session
-                                == if reference.kind == LibraryKind::Rig {
-                                    &rig.session
-                                } else {
-                                    &native.session
-                                }
-                                .as_str()
+                if recall_idle
+                    && current.as_ref().is_some_and(|p| {
+                        !preset.as_ref().is_some_and(|reference| {
+                            reference.kind == p.row.entry.preset.kind
+                                && reference.id == p.sound()
+                                && p.session
+                                    == if reference.kind == LibraryKind::Rig {
+                                        &rig.session
+                                    } else {
+                                        &native.session
+                                    }
+                                    .as_str()
+                        })
                     })
-                }) {
+                {
                     *current = None;
                 }
                 current.as_ref().map(|p| p.row.clone())

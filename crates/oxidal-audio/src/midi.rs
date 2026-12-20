@@ -874,8 +874,15 @@ pub struct Connection {
 }
 /// Record one controller's connection outcome. Source 0 keeps the long-standing
 /// `connected`/`error` fields; the rest report in `sources`.
-#[cfg(all(target_os = "linux", feature = "alsa"))]
+#[cfg(any(test, all(target_os = "linux", feature = "alsa")))]
 fn set_source_state(status: &mut Status, source: usize, connected: bool, error: Option<String>) {
+    if !connected {
+        // A reconnected controller may be on a different physical page. Keep the
+        // sequence counter monotonic but forget that port's stale program history.
+        status
+            .recent
+            .retain(|event| usize::from(event.source) != source);
+    }
     if source == 0 {
         status.connected = connected;
         status.error = error;
@@ -1595,6 +1602,26 @@ mod tests {
         assert_eq!(status.error, None);
     }
 
+    #[test]
+    fn a_reconnected_controller_does_not_inherit_the_old_program_page() {
+        let mut status = Status {
+            sources: vec![SourceStatus::default()],
+            ..Default::default()
+        };
+        let message = Message::Program {
+            channel: 1,
+            program: 5,
+        };
+        status.observe(0, message);
+        status.observe(1, message);
+        set_source_state(&mut status, 1, false, None);
+        set_source_state(&mut status, 1, true, None);
+        assert_eq!(status.events, 2);
+        assert_eq!(status.recent.len(), 1);
+        assert_eq!(status.recent[0].source, 0);
+        status.observe(1, message);
+        assert_eq!(status.unseen(2)[0].seq, 3);
+    }
     #[test]
     fn unseen_returns_a_burst_in_order_and_handles_restart_and_learning() {
         let bank = |value| Message::Control {

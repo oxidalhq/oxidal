@@ -469,6 +469,12 @@ pub(super) struct Origin {
     channel: u8,
 }
 impl Origin {
+    pub(super) fn port(&self) -> &str {
+        &self.port
+    }
+    pub(super) fn active_rig(&self, shared: &Shared) -> bool {
+        self.entry.kind == Kind::Rig && session(shared, &self.entry).as_ref() == Some(&self.session)
+    }
     pub(super) fn from_settings(
         kind: Kind,
         id: &str,

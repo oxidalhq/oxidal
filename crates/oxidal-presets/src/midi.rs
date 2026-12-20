@@ -1,5 +1,7 @@
 //! Device-local MIDI map keyed by immutable preset identity.
 //! Portable tone and rig payloads never carry controller or device bindings.
+mod bank;
+pub use bank::BankProfile;
 pub mod switches;
 use crate::{Error, LibraryKind, LibraryReference, Result};
 use oxidal_audio::midi::{
@@ -204,6 +206,8 @@ struct Book {
     saved_layouts: Vec<SavedLayout>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     extra_inputs: Vec<ExtraInput>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    bank_profiles: Vec<BankProfile>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     switch_layouts: BTreeMap<String, SwitchLayout>,
     entries: BTreeMap<String, PresetMap>,
@@ -231,6 +235,7 @@ impl Default for Book {
             saved_layouts: Vec::new(),
             extra_inputs: Vec::new(),
             switch_layouts: BTreeMap::new(),
+            bank_profiles: Vec::new(),
             entries: BTreeMap::new(),
         }
     }
@@ -678,6 +683,8 @@ pub struct MidiMapEntry {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MidiMap {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bank_profiles: Vec<BankProfile>,
     pub revision: String,
     pub input: Option<String>,
     pub channel: u8,
@@ -699,6 +706,9 @@ pub struct MidiMap {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MidiMapUpdate {
+    /// Omitted by older clients. An explicit empty list removes the profiles.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bank_profiles: Option<Vec<BankProfile>>,
     pub expected_revision: String,
     pub input: Option<String>,
     pub channel: u8,
@@ -803,6 +813,7 @@ impl MidiMapStore {
                 .validate()
                 .map_err(|_| Error::Invalid("Invalid stored MIDI mapping"))?;
         }
+        book.validate_bank_profiles()?;
         Ok(book)
     }
 
@@ -827,6 +838,7 @@ impl MidiMapStore {
     }
 
     fn write(&self, book: &Book) -> Result<()> {
+        book.validate_bank_profiles()?;
         book.validate_switch_inputs()?;
         book.navigation.validate(&book.entries)?;
         let bytes = serde_json::to_vec(book).map_err(|_| Error::Invalid("Invalid MIDI map"))?;
@@ -873,6 +885,7 @@ impl MidiMapStore {
             })
             .collect::<Result<Vec<_>>>()?;
         Ok(MidiMap {
+            bank_profiles: book.bank_profiles,
             revision,
             input: book.input,
             channel: book.channel,
@@ -1037,6 +1050,7 @@ impl MidiMapStore {
             navigation: update.navigation,
             saved_layouts: update.saved_layouts,
             switch_layouts: current.switch_layouts,
+            bank_profiles: update.bank_profiles.unwrap_or(current.bank_profiles),
             extra_inputs: update.extra_inputs,
             entries,
         };
@@ -1407,7 +1421,7 @@ impl MidiMapStore {
 mod tests {
     use super::*;
 
-    fn root(name: &str) -> PathBuf {
+    pub(super) fn root(name: &str) -> PathBuf {
         let path = std::env::temp_dir().join(format!(
             "oxidal-midi-map-{name}-{}-{}",
             std::process::id(),
@@ -1476,6 +1490,7 @@ mod tests {
         let revision = store.snapshot().unwrap().revision;
         store
             .replace(MidiMapUpdate {
+                bank_profiles: None,
                 expected_revision: revision,
                 input: Some("hw:Controller,0,0".into()),
                 channel: 1,
@@ -1589,6 +1604,7 @@ mod tests {
         let revision = store.snapshot().unwrap().revision;
         store
             .replace(MidiMapUpdate {
+                bank_profiles: None,
                 expected_revision: revision,
                 input: Some("hw:Controller,0,0".into()),
                 channel: 1,
@@ -1772,6 +1788,7 @@ mod tests {
             controller: None,
         };
         let update = |nav: Navigation, entries: Vec<MidiMapEntry>, revision: &str| MidiMapUpdate {
+            bank_profiles: None,
             saved_layouts: vec![],
             extra_inputs: vec![],
             navigation: nav,
@@ -1972,6 +1989,7 @@ mod tests {
             controller: None,
         };
         let update = |disabled: Vec<Disabled>, revision: &str| MidiMapUpdate {
+            bank_profiles: None,
             navigation: Navigation::default(),
             saved_layouts: vec![],
             extra_inputs: vec![],
@@ -2054,6 +2072,7 @@ mod tests {
             },
         };
         let update = |layouts: Vec<SavedLayout>, revision: &str| MidiMapUpdate {
+            bank_profiles: None,
             extra_inputs: vec![],
             saved_layouts: layouts,
             navigation: Navigation::default(),
@@ -2118,6 +2137,7 @@ mod tests {
             channel,
         };
         let update = |input: Option<&str>, extras: Vec<ExtraInput>, revision: &str| MidiMapUpdate {
+            bank_profiles: None,
             extra_inputs: extras,
             saved_layouts: vec![],
             navigation: Navigation::default(),
@@ -2170,6 +2190,7 @@ mod tests {
         let initial = store.snapshot().unwrap();
         let updated = store
             .replace(MidiMapUpdate {
+                bank_profiles: None,
                 navigation: Navigation::default(),
                 saved_layouts: vec![],
                 extra_inputs: vec![],
@@ -2191,6 +2212,7 @@ mod tests {
         assert_eq!(updated.entries[0].bindings[0].program, Some(11));
 
         let stale = store.replace(MidiMapUpdate {
+            bank_profiles: None,
             navigation: Navigation::default(),
             saved_layouts: vec![],
             extra_inputs: vec![],
@@ -2203,6 +2225,7 @@ mod tests {
         assert!(matches!(stale, Err(Error::Conflict(_))));
 
         let duplicate = store.replace(MidiMapUpdate {
+            bank_profiles: None,
             navigation: Navigation::default(),
             saved_layouts: vec![],
             extra_inputs: vec![],
@@ -2304,6 +2327,7 @@ mod tests {
         let initial = store.snapshot().unwrap();
         let configured = store
             .replace(MidiMapUpdate {
+                bank_profiles: None,
                 navigation: Navigation::default(),
                 saved_layouts: vec![],
                 extra_inputs: vec![],
@@ -2376,6 +2400,7 @@ mod tests {
         );
 
         let bad = store.replace(MidiMapUpdate {
+            bank_profiles: None,
             navigation: Navigation::default(),
             saved_layouts: vec![],
             extra_inputs: vec![],

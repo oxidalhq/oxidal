@@ -205,6 +205,7 @@ pub struct Contract {
     pub removal_preview: oxidal_presets::RemovalPreview,
     pub protect_state: protect::ProtectState,
     pub keep_ready: oxidal_presets::KeepReady,
+    pub bank_recall: keep_ready::BankRecall,
     pub startup_state: audio_boot::StartupState,
     pub startup_update: audio_boot::StartupUpdate,
     pub model_removal_preview: oxidal_presets::ModelRemovalPreview,
@@ -680,6 +681,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
             "/presets/keep-ready",
             get(keep_ready::state).post(keep_ready::update),
         )
+        .route("/presets/keep-ready/recall", post(keep_ready::recall))
         .route(
             "/startup",
             get(audio_boot::startup).post(audio_boot::set_startup),

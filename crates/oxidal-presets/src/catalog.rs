@@ -1,6 +1,9 @@
 //! Device-local library labels/order/visibility; immutable tone payloads stay intact.
 mod keep_ready;
-pub use keep_ready::KeepReady;
+fn is_zero_sequence(value: &u64) -> bool {
+    *value == 0
+}
+pub use keep_ready::{BankEntry, KeepReady};
 mod occurrences;
 pub use occurrences::{
     EntrySettings, OccurrenceAction, OccurrenceEdit, ResolvedOccurrence, SetOccurrence, SetOrder,
@@ -207,6 +210,8 @@ struct Preferences {
     added_at: Option<BTreeMap<String, u64>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     keep_ready: Option<KeepReady>,
+    #[serde(default, skip_serializing_if = "is_zero_sequence")]
+    bank_sequence: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     occurrences: Option<Vec<SetOccurrence>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]

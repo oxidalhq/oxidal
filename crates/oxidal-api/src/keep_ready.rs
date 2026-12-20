@@ -35,3 +35,29 @@ pub(super) async fn update(
     })
     .await
 }
+
+#[derive(Debug, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BankRecall {
+    id: String,
+    revision: String,
+    playing: String,
+}
+
+/// Never fall through to the generic preset loader on a stale pad press.
+/// @see docs/library.md#gapless-preset-switching
+pub(super) async fn recall(
+    State(shared): State<Arc<Shared>>,
+    Json(request): Json<BankRecall>,
+) -> Response {
+    match crate::midi_recall::switch_bank(
+        &shared,
+        &request.id,
+        Some((&request.revision, &request.playing)),
+    )
+    .await
+    {
+        Ok(message) => Json(message).into_response(),
+        Err(message) => failure(StatusCode::CONFLICT, &message),
+    }
+}

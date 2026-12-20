@@ -8,7 +8,7 @@ pub use details::{
 };
 mod catalog;
 pub use catalog::{
-    CatalogStore, EntrySettings, KeepReady, LibraryAction, LibraryCatalog, LibraryItem,
+    BankEntry, CatalogStore, EntrySettings, KeepReady, LibraryAction, LibraryCatalog, LibraryItem,
     LibraryKind, LibraryOrigin, LibraryUpdate, OccurrenceAction, OccurrenceEdit, PresetFamily,
     PresetVersion, ResolvedOccurrence, SetOccurrence, SetOrder, VersionAction, VersionEdit,
     VersionView, WaitingEntry, WaitingRequest, WaitingSound,
@@ -27,9 +27,9 @@ mod wav_info;
 pub use wav_info::WavInfo;
 mod native;
 pub use midi::{
-    AssignmentKind, BackingTriggers, DeviceAction, Disabled, MidiMap, MidiMapEntry, MidiMapStore,
-    MidiMapUpdate, MidiTemplate, MidiTemplateTargets, Navigation, SavedLayout, Trigger,
-    backing_level_db,
+    AssignmentKind, BackingTriggers, BankProfile, DeviceAction, Disabled, MidiMap, MidiMapEntry,
+    MidiMapStore, MidiMapUpdate, MidiTemplate, MidiTemplateTargets, Navigation, SavedLayout,
+    Trigger, backing_level_db,
 };
 pub use model::{
     FolderCount, FolderEdit, LocalAssetPage, ModelAsset, ModelFolders, ModelStore, Place,

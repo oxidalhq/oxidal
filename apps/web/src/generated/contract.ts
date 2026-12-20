@@ -1533,6 +1533,7 @@ export interface Contract {
   audio_probe: AudioProbe;
   audio_probe_result: AudioProbeResult;
   audio_state: AudioState;
+  bank_recall: BankRecall;
   block_settings: BlockSettingsLibrary;
   block_settings_command: BlockSettingsCommand;
   boost_update: BoostUpdate;
@@ -2435,6 +2436,11 @@ export interface NativeSlot {
   position: SlotPosition;
   target: string;
 }
+export interface BankRecall {
+  id: string;
+  playing: string;
+  revision: string;
+}
 export interface BlockSettingsLibrary {
   entries: NamedBlockSettings[];
   revision: number;
@@ -2481,6 +2487,15 @@ export interface CalibrationEntry {
   lufs: number;
   name: string;
   offset_db: number;
+  /**
+   * Present only when this reading matches the current saved rig and output.
+   */
+  verified_rig?: MeasuredRig | null;
+}
+export interface MeasuredRig {
+  opening: boolean;
+  revision: string;
+  scene?: string | null;
 }
 export interface Progress {
   current?: string | null;
@@ -3287,7 +3302,19 @@ export interface InputVerification {
   verified_at_ms: number;
 }
 export interface KeepReady {
+  entries?: BankEntry[];
   revisions: string[];
+}
+/**
+ * Slot bindings use id across edits and reordering. Readiness belongs to the worker.
+ * @see docs/library.md#gapless-preset-switching
+ */
+export interface BankEntry {
+  fade_ms?: number | null;
+  id: string;
+  pinned?: boolean;
+  revision: string;
+  scene?: string | null;
 }
 export interface Library {
   presets: Inspection[];
@@ -3748,6 +3775,7 @@ export interface MidiLearn {
   on: boolean;
 }
 export interface MidiMap {
+  bank_profiles?: BankProfile[];
   channel: number;
   entries: MidiMapEntry[];
   /**
@@ -3759,6 +3787,17 @@ export interface MidiMap {
   revision: string;
   saved_layouts?: SavedLayout[];
   template?: MidiTemplate | null;
+}
+/**
+ * Wire programs start at zero. Scenes come first, followed by stable bank entry IDs.
+ * An unassigned position stays empty rather than falling through to the set list.
+ */
+export interface BankProfile {
+  channel: number;
+  chocolate?: boolean;
+  entries: (string | null)[];
+  input: string;
+  scenes: number;
 }
 export interface MidiMapEntry {
   bindings: Binding2[];
@@ -3899,6 +3938,10 @@ export interface MidiTemplate {
  * exported map cannot overwrite changes made after it was downloaded.
  */
 export interface MidiMapUpdate {
+  /**
+   * Omitted by older clients. An explicit empty list removes the profiles.
+   */
+  bank_profiles?: BankProfile[] | null;
   channel: number;
   entries: MidiMapEntry[];
   expected_revision: string;

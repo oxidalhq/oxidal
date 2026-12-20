@@ -323,7 +323,7 @@ async fn republishing_an_earlier_revision_restores_it_and_moves_midi_back() {
         get(&client, ready_url.clone()).await["revisions"],
         json!([first])
     );
-    for bad in [json!(["bad"]), json!([first, first, first, first, first])] {
+    for bad in [json!(["bad"]), json!([first, first, first, first, "bad"])] {
         assert_eq!(
             post(&client, ready_url.clone(), json!({"revisions":bad}))
                 .await
@@ -398,7 +398,13 @@ async fn republishing_an_earlier_revision_restores_it_and_moves_midi_back() {
         json!([quiet])
     );
     assert_eq!(std::fs::read(legacy_path).unwrap(), legacy);
-    let (status, dedup) = post(&client, ready_url, json!({"revisions":[quiet,quiet]})).await;
+    let (status, dedup) = post(
+        &client,
+        ready_url,
+        json!({"revisions":[quiet,quiet,quiet,quiet,quiet]}),
+    )
+    .await;
+    assert_eq!(dedup["entries"][0]["id"], first);
     assert_eq!(status, 200);
     assert_eq!(dedup["revisions"], json!([quiet]));
     task.abort();

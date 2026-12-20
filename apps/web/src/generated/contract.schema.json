@@ -37,6 +37,9 @@
     "audio_state": {
       "$ref": "#/$defs/AudioState"
     },
+    "bank_recall": {
+      "$ref": "#/$defs/BankRecall"
+    },
     "block_settings": {
       "$ref": "#/$defs/BlockSettingsLibrary"
     },
@@ -544,6 +547,7 @@
     "removal_preview",
     "protect_state",
     "keep_ready",
+    "bank_recall",
     "startup_state",
     "startup_update",
     "model_removal_preview",
@@ -2572,6 +2576,83 @@
       },
       "additionalProperties": false
     },
+    "BankEntry": {
+      "description": "Slot bindings use id across edits and reordering. Readiness belongs to the worker.\n@see docs/library.md#gapless-preset-switching",
+      "type": "object",
+      "properties": {
+        "fade_ms": {
+          "type": ["integer", "null"],
+          "format": "uint16",
+          "default": null,
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "id": {
+          "type": "string"
+        },
+        "pinned": {
+          "type": "boolean",
+          "default": false
+        },
+        "revision": {
+          "type": "string"
+        },
+        "scene": {
+          "type": ["string", "null"],
+          "default": null
+        }
+      },
+      "additionalProperties": false,
+      "required": ["id", "revision"]
+    },
+    "BankProfile": {
+      "description": "Wire programs start at zero. Scenes come first, followed by stable bank entry IDs.\nAn unassigned position stays empty rather than falling through to the set list.",
+      "type": "object",
+      "properties": {
+        "channel": {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "chocolate": {
+          "type": "boolean"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": ["string", "null"]
+          }
+        },
+        "input": {
+          "type": "string"
+        },
+        "scenes": {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["input", "channel", "scenes", "entries"]
+    },
+    "BankRecall": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "playing": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["id", "revision", "playing"]
+    },
     "Binding": {
       "type": "object",
       "properties": {
@@ -3183,6 +3264,17 @@
         "offset_db": {
           "type": "number",
           "format": "float"
+        },
+        "verified_rig": {
+          "description": "Present only when this reading matches the current saved rig and output.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeasuredRig"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -6998,6 +7090,12 @@
     "KeepReady": {
       "type": "object",
       "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BankEntry"
+          }
+        },
         "revisions": {
           "type": "array",
           "items": {
@@ -7614,6 +7712,22 @@
       },
       "additionalProperties": false,
       "required": ["version", "mappings"]
+    },
+    "MeasuredRig": {
+      "type": "object",
+      "properties": {
+        "opening": {
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "scene": {
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false,
+      "required": ["revision", "opening"]
     },
     "Measurement": {
       "type": "object",
@@ -8382,6 +8496,12 @@
     "MidiMap": {
       "type": "object",
       "properties": {
+        "bank_profiles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BankProfile"
+          }
+        },
         "channel": {
           "type": "integer",
           "format": "uint8",
@@ -8469,6 +8589,13 @@
       "description": "Optimistic whole-map replacement used by the management screen and imports.\nThe revision is deliberately separate from the portable JSON payload so an\nexported map cannot overwrite changes made after it was downloaded.",
       "type": "object",
       "properties": {
+        "bank_profiles": {
+          "description": "Omitted by older clients. An explicit empty list removes the profiles.",
+          "type": ["array", "null"],
+          "items": {
+            "$ref": "#/$defs/BankProfile"
+          }
+        },
         "channel": {
           "type": "integer",
           "format": "uint8",
