@@ -26,7 +26,7 @@ export function PresetPicker({
   name: string;
   destination: 'set' | 'bank';
   count: number;
-  presets: { id: string; name: string }[];
+  presets: { id: string; name: string; detail?: string }[];
   disabled: boolean;
   error?: ReactNode;
   onClose: () => void;
@@ -34,8 +34,11 @@ export function PresetPicker({
 }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [query, setQuery] = useState('');
-  const matches = presets.filter((preset) =>
-    preset.name.toLowerCase().includes(query.trim().toLowerCase()),
+  const find = query.trim().toLowerCase();
+  const matches = presets.filter(
+    (preset) =>
+      preset.name.toLowerCase().includes(find) ||
+      preset.detail?.toLowerCase().includes(find),
   );
   return (
     <Sheet
@@ -84,7 +87,14 @@ export function PresetPicker({
                     htmlFor={`pick-${p.id}`}
                     className="flex min-w-0 flex-1 items-center justify-between gap-2 py-2 text-sm font-medium [overflow-wrap:anywhere]"
                   >
-                    {p.name}
+                    <span>
+                      <span>{p.name}</span>
+                      {p.detail && (
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          {p.detail}
+                        </span>
+                      )}
+                    </span>
                     {order >= 0 && (
                       <Badge size="sm" tone="selected">
                         {count + order + 1}

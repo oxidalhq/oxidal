@@ -30,6 +30,7 @@ type Entry = EntryOptions &
     name: string;
     source: string;
     scenes: { id: string; name: string }[];
+    loadingScene?: boolean;
   };
 export type BankAction =
   | { kind: 'move'; by: number }
@@ -52,7 +53,7 @@ export function GaplessManager({
   onAction: (id: string, action: BankAction) => void;
   onInspect?: (id: string) => void;
   picker?: {
-    presets: { id: string; name: string }[];
+    presets: ComponentProps<typeof PresetPicker>['presets'];
     add: (ids: string[]) => Promise<boolean>;
     error?: ReactNode;
   };
@@ -170,7 +171,7 @@ export function GaplessManager({
             };
             const scene = item.scene
               ? (item.scenes.find((s) => s.id === item.scene)?.name ??
-                'Custom scene')
+                (item.loadingScene ? 'Loading scene…' : 'Scene unavailable'))
               : 'Default scene';
             const pin = (item.pinned ? 'Unpin ' : 'Pin ') + item.name;
             return (
@@ -285,7 +286,7 @@ export function GaplessManager({
                           {item.scene &&
                             !item.scenes.some((s) => s.id === item.scene) && (
                               <option disabled value={item.scene}>
-                                Selected scene
+                                {scene}
                               </option>
                             )}
                           {item.scenes.map((scene) => (

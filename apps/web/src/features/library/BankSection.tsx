@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import { useConfirm } from '@oxidal/design-system/components/confirm';
@@ -26,6 +26,7 @@ import {
   readBank,
   readyRevisions,
   recallBankEntry,
+  rigTopologyLabel,
   writeBank,
   writeKeepReady,
 } from '../../presetChoices';
@@ -34,6 +35,35 @@ import { confirmLeavingEdits } from '../rig/unsavedGuard';
 import { nextRigs, planBank } from './bankPlan';
 
 type Scene = { id: string; name: string };
+
+async function readStartingScenes(revision: string) {
+  const { manifest } = await rigDocument(revision);
+  return readScenes<{ scenes: Scene[] }>(manifest)?.scenes ?? [];
+}
+
+// Count the whole catalog so an added copy keeps its label in the bank.
+function labelRigs(rigs: RigPage['presets']) {
+  const counts = new Map<string, number>();
+  for (const { name } of rigs) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return new Map(
+    rigs.map((rig) => {
+      const duplicate = counts.get(rig.name)! > 1;
+      const source = rig.origin === 'oxidal_example' ? 'Oxidal sounds' : 'Mine';
+      return [
+        rig.revision,
+        {
+          name: duplicate
+            ? `${rig.name} · ${rig.revision.slice(0, 8)}`
+            : rig.name,
+          detail: duplicate
+            ? `${source} · ${rigTopologyLabel({ ...rig, scenes: rig.scenes ?? [] })}`
+            : undefined,
+          source,
+        },
+      ];
+    }),
+  );
+}
 
 /** The saved order and audio worker readback have separate lifetimes.
  * @see docs/library.md#gapless-preset-switching */
@@ -46,7 +76,7 @@ export function BankSection({
 }) {
   const [entries, setEntries] = useState<BankEntry[] | null>(null);
   const [rigs, setRigs] = useState<RigPage['presets']>([]);
-  const [scenes, setScenes] = useState<Record<string, Scene[]>>({});
+  const [scenes, setScenes] = useState<Record<string, Scene[] | null>>({});
   const [audio, setAudio] = useState<RigAudioState | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -57,10 +87,18 @@ export function BankSection({
     let active = true;
     if (!connected) return;
     void Promise.all([readBank(), allRigs()])
-      .then(([bank, catalog]) => {
-        if (active) {
-          setEntries(bank);
-          setRigs(catalog.presets);
+      .then(async ([bank, catalog]) => {
+        if (!active) return;
+        setEntries(bank);
+        setRigs(catalog.presets);
+        // The catalog lists scene names in order, without their IDs. Resolve
+        // saved targets one at a time without delaying the bank itself.
+        const known = new Set(catalog.presets.map((r) => r.revision));
+        for (const { revision, scene } of bank) {
+          if (!scene || !known.delete(revision)) continue;
+          const list = await readStartingScenes(revision).catch(() => null);
+          if (!active) return;
+          setScenes((old) => ({ ...old, [revision]: list }));
         }
       })
       .catch((cause) => {
@@ -93,7 +131,7 @@ export function BankSection({
     };
   }, [connected, reload, busy]);
 
-  const names = new Map(rigs.map((r) => [r.revision, r]));
+  const names = useMemo(() => labelRigs(rigs), [rigs]);
   const running = !!connected && audio?.phase === 'running';
   const loaded = new Set(running ? readyRevisions(audio) : []);
   const prepared = new Map(
@@ -103,18 +141,17 @@ export function BankSection({
   const [guide, setGuide] = useState(false);
   const [upcoming, setUpcoming] = useState<string[]>();
   const input = audio?.configured?.stream?.input;
-  const { plan: planned, skipped } = planBank(
-    entries ?? [],
-    playing ?? '',
-    rigs,
-    {
-      upcoming,
-      guide:
-        guide && input
-          ? { frames: input.period_frames, rate: input.sample_rate }
-          : undefined,
-    },
-  );
+  const {
+    plan: planned,
+    skipped,
+    estimateBlock,
+  } = planBank(entries ?? [], playing ?? '', rigs, {
+    upcoming,
+    guide:
+      guide && input
+        ? { frames: input.period_frames, rate: input.sample_rate }
+        : undefined,
+  });
   const waiting = planned.filter((id) => !loaded.has(id));
   const retry = () => {
     setError('');
@@ -159,8 +196,7 @@ export function BankSection({
     const revision = entries?.find((e) => e.id === id)?.revision;
     if (!revision || scenes[revision] || !names.has(revision)) return;
     try {
-      const { manifest } = await rigDocument(revision);
-      const list = readScenes<{ scenes: Scene[] }>(manifest)?.scenes ?? [];
+      const list = await readStartingScenes(revision);
       setScenes((old) => ({ ...old, [revision]: list }));
     } catch (cause) {
       setError(friendlyError(cause, 'read starting scenes'));
@@ -257,9 +293,9 @@ export function BankSection({
         <>
           <GaplessManager
             picker={{
-              presets: rigs
-                .filter((r) => !members.has(r.revision))
-                .map((r) => ({ id: r.revision, name: r.name })),
+              presets: [...names]
+                .filter(([id]) => !members.has(id))
+                .map(([id, { name, detail }]) => ({ id, name, detail })),
               add,
               error: error && <div role="alert">{error}</div>,
             }}
@@ -279,13 +315,12 @@ export function BankSection({
                 ...entry,
                 name:
                   rig?.name ?? `Missing rig · ${entry.revision.slice(0, 8)}`,
-                source:
-                  rig?.origin === 'oxidal_example'
-                    ? 'Oxidal sounds'
-                    : rig
-                      ? 'Mine'
-                      : 'Unavailable',
+                source: rig?.source ?? 'Unavailable',
                 scenes: scenes[entry.revision] ?? [],
+                loadingScene:
+                  !!rig &&
+                  !!entry.scene &&
+                  scenes[entry.revision] === undefined,
                 reason: failure ?? waitingReason,
                 state:
                   playing === entry.revision
@@ -322,6 +357,7 @@ export function BankSection({
               }}
               disabled={busy}
               guide={guide}
+              estimateBlock={estimateBlock}
               onGuide={setGuide}
               upcoming={upcoming}
               onUpcoming={setUpcoming}
@@ -334,23 +370,23 @@ export function BankSection({
               name: names.get(e.revision)?.name ?? 'Unavailable',
             }))}
           />
-          <Caption>
-            {!audio
-              ? 'Waiting for audio status. '
-              : running
-                ? ''
-                : 'Play a saved rig to prepare your bank. '}
-            Pinned rigs take priority.{' '}
-            {playing &&
-              entries.length >
-                planned.length +
-                  Number(entries.some((e) => e.revision === playing)) && (
-                <>
-                  This plan requests {planned.length} additional rigs. Pin a
-                  waiting rig or move it up, then prepare the bank again.
-                </>
-              )}
-          </Caption>
+          {!running && (
+            <Caption>
+              {audio
+                ? 'Play a saved rig to prepare your bank.'
+                : 'Waiting for audio status.'}
+            </Caption>
+          )}
+          {playing &&
+            !guide &&
+            [...skipped.keys()].some(
+              (id) => names.has(id) && !loaded.has(id),
+            ) && (
+              <Caption>
+                This plan requests {planned.length} additional rigs. Pin a
+                waiting rig or move it up to include it in the next restart.
+              </Caption>
+            )}
         </>
       )}
     </div>

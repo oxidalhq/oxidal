@@ -12,6 +12,9 @@ import {
   keepReady,
   recallReadyRig,
   rigAudioCommand,
+  rigAudioState,
+  rigDocument,
+  rigLibrary,
   setKeepReady,
 } from '../../api';
 import { BankSection } from './BankSection';
@@ -63,6 +66,90 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+it('distinguishes duplicate saved names before selection and keeps the selection across searches', async () => {
+  const user = userEvent.setup();
+  vi.mocked(rigLibrary).mockResolvedValueOnce({
+    presets: ['12345678abc', '87654321def'].map((revision, i) => ({
+      revision,
+      name: 'Blue',
+      origin: 'mine',
+      topology: i ? 'scenes' : 'serial',
+      native_instances: 1,
+      lv2_instances: 3,
+      scenes: i ? ['Clean', 'Lead'] : [],
+    })),
+  } as never);
+  render(<BankSection connected onOpenRig={() => {}} />);
+  await user.click(await screen.findByRole('button', { name: 'Add presets' }));
+  const serial = await screen.findByRole('checkbox', {
+    name: /Blue · 12345678.*Serial chain/,
+  });
+  await user.click(serial);
+  const search = screen.getByRole('searchbox', { name: 'Find a preset' });
+  await user.type(search, '2 scenes');
+  expect(screen.queryByRole('checkbox', { name: /12345678/ })).toBeNull();
+  expect(
+    screen.getByRole('checkbox', { name: /Blue · 87654321.*2 scenes/ }),
+  ).not.toBeChecked();
+  await user.clear(search);
+  expect(screen.getByRole('checkbox', { name: /12345678/ })).toBeChecked();
+});
+
+it('resolves saved scene IDs on load without inspecting every rig', async () => {
+  const previous = await keepReady();
+  vi.mocked(keepReady).mockResolvedValue({
+    ...previous,
+    entries: previous.entries?.map((e) =>
+      e.revision === 'b' ? { ...e, scene: 'scene-1' } : e,
+    ),
+  });
+  render(<BankSection connected onOpenRig={() => {}} />);
+  expect(await screen.findByText('Mine · Lead · 10 ms')).toBeInTheDocument();
+  expect(rigDocument).toHaveBeenCalledExactlyOnceWith('b');
+  expect(setKeepReady).not.toHaveBeenCalled();
+});
+
+it('explains how to recover when the Pi estimate admits no other rig', async () => {
+  const user = userEvent.setup();
+  vi.mocked(rigAudioState).mockResolvedValueOnce({
+    phase: 'running',
+    configured: {
+      revision: 'a',
+      stream: { input: { period_frames: 96, sample_rate: 48000 } },
+    },
+    control: { prepared: [] },
+  } as never);
+  vi.mocked(rigLibrary).mockResolvedValueOnce({
+    presets: ['a', 'b', 'c', 'd', 'e', 'f'].map((revision) => ({
+      revision,
+      name: 'Rig ' + revision,
+      origin: 'mine',
+      native_instances: 4,
+      lv2_instances: 0,
+    })),
+  } as never);
+  render(<BankSection connected onOpenRig={() => {}} />);
+  await user.click(
+    await screen.findByRole('button', { name: 'Plan the next restart' }),
+  );
+  const guide = screen.getByRole('button', {
+    name: 'Use Pi 5 rehearsal estimate',
+  });
+  await user.click(guide);
+  expect(
+    screen.getByText(/No other bank rig fits.*Turn off the Pi 5/),
+  ).toBeVisible();
+  expect(screen.queryByText(/Pin a waiting rig/)).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: /Prepare & restart/ }),
+  ).toBeNull();
+  await user.click(guide);
+  expect(
+    screen.getByRole('button', { name: /Prepare & restart/ }),
+  ).toBeEnabled();
+  expect(rigAudioCommand).not.toHaveBeenCalled();
 });
 
 it('recalls only worker-confirmed ready entries', async () => {

@@ -67,7 +67,13 @@ export function planBank(
     plan.push(id);
     if (guide) remaining -= cost(id);
   }
-  return { plan, skipped };
+  let estimateBlock: 'unsupported' | 'unknown' | 'capacity' | undefined;
+  if (guide && !plan.length && [...ordered].some((id) => weights.has(id))) {
+    if (!limit) estimateBlock = 'unsupported';
+    else if (!weights.has(playing)) estimateBlock = 'unknown';
+    else estimateBlock = 'capacity';
+  }
+  return { plan, skipped, estimateBlock };
 }
 
 /** An explicit occurrence distinguishes repeated songs using the same rig. */

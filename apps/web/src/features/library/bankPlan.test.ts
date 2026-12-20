@@ -18,8 +18,19 @@ it('keeps all members and admits more or fewer than four alternatives by rehears
   expect(run(256).plan).toEqual(['10', '1', '2', '3', '4', '5']);
   expect(run(96).plan).toEqual(['10', '1']);
   expect(run(512).plan).toEqual([]);
+  expect(run(512).estimateBlock).toBe('unsupported');
+  expect(run(96).estimateBlock).toBeUndefined();
   expect(planBank(bank, '0', rigs, {}).plan).toEqual(['10', '1', '2', '3']);
   expect(bank).toHaveLength(24);
+});
+it('only suggests changing the estimate for available candidates', () => {
+  const options = { guide: { frames: 96, rate: 48000 } };
+  expect(planBank(bank, 'missing', rigs, options).estimateBlock).toBe(
+    'unknown',
+  );
+  expect(
+    planBank(bank, '0', rigs.slice(0, 1), options).estimateBlock,
+  ).toBeUndefined();
 });
 it('respects deliberate jumps, pins and repeated songs without duplicating the playing graph', () => {
   const order = {

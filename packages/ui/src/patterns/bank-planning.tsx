@@ -9,6 +9,7 @@ export function BankPlanning({
   readOrder,
   disabled,
   guide,
+  estimateBlock,
   onGuide,
   upcoming,
   onUpcoming,
@@ -17,6 +18,7 @@ export function BankPlanning({
   readOrder: () => Promise<{ songs: string[]; current?: string }>;
   disabled: boolean;
   guide: boolean;
+  estimateBlock?: 'capacity' | 'unsupported' | 'unknown';
   onGuide: (enabled: boolean) => void;
   upcoming?: string[];
   onUpcoming: (value?: string[]) => void;
@@ -42,57 +44,70 @@ export function BankPlanning({
     }
   }
   return (
-    <CollapsibleSection title="Plan the next restart">
-      <div className="grid gap-2">
-        <Caption>
-          Pins come first. Choose set-list order to prioritise upcoming rigs
-          already in this bank. Refresh after song changes. Nothing loads until
-          you confirm a restart.
-        </Caption>
-        <div className="flex flex-wrap gap-2">
+    <>
+      <CollapsibleSection title="Plan the next restart">
+        <div className="grid gap-2">
+          <Caption>
+            Pins come first. Choose set-list order to prioritise upcoming rigs
+            already in this bank. Refresh after song changes. Nothing loads
+            until you confirm a restart.
+          </Caption>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              aria-pressed={!upcoming}
+              disabled={disabled || loading}
+              onClick={() => {
+                onUpcoming();
+                setMessage('');
+              }}
+            >
+              Bank order
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-pressed={!!upcoming}
+              disabled={disabled || loading}
+              onClick={() => void load()}
+            >
+              {loading
+                ? 'Reading songs…'
+                : upcoming
+                  ? 'Refresh set-list order'
+                  : 'Use set-list order'}
+            </Button>
+          </div>
+          {message && <Caption role="status">{message}</Caption>}
           <Button
             size="sm"
             variant="outline"
-            aria-pressed={!upcoming}
-            disabled={disabled || loading}
-            onClick={() => {
-              onUpcoming();
-              setMessage('');
-            }}
+            aria-pressed={guide}
+            disabled={disabled}
+            onClick={() => onGuide(!guide)}
           >
-            Bank order
+            Use Pi 5 rehearsal estimate
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            aria-pressed={!!upcoming}
-            disabled={disabled || loading}
-            onClick={() => void load()}
-          >
-            {loading
-              ? 'Reading songs…'
-              : upcoming
-                ? 'Refresh set-list order'
-                : 'Use set-list order'}
-          </Button>
+          <Caption>
+            {guide
+              ? 'Estimates use the buffer size and model and effect counts. Memory, active tails and actual DSP time can change what fits. Test before playing live.'
+              : 'Default preparation requests up to four other rigs.'}
+          </Caption>
+          <Caption role="status">{report}</Caption>
         </div>
-        {message && <Caption role="status">{message}</Caption>}
-        <Button
-          size="sm"
-          variant="outline"
-          aria-pressed={guide}
-          disabled={disabled}
-          onClick={() => onGuide(!guide)}
-        >
-          Use Pi 5 rehearsal estimate
-        </Button>
-        <Caption>
-          {guide
-            ? 'Estimates use the buffer size and model and effect counts. Memory, active tails and actual DSP time can change what fits. Test before playing live.'
-            : 'Default preparation requests up to four other rigs.'}
+      </CollapsibleSection>
+      {guide && estimateBlock && (
+        <Caption role="status">
+          {estimateBlock === 'unsupported'
+            ? 'There is no Pi 5 estimate for this sample rate and buffer.'
+            : estimateBlock === 'unknown'
+              ? 'The playing rig is missing from the Library, so its load cannot be estimated.'
+              : 'No other bank rig fits alongside the playing rig in this estimate. Try a lighter rig.'}{' '}
+          Turn off the Pi 5 rehearsal estimate in “Plan the next restart” to use
+          default preparation.
         </Caption>
-        <Caption role="status">{report}</Caption>
-      </div>
-    </CollapsibleSection>
+      )}
+    </>
   );
 }

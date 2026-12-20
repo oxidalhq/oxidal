@@ -421,6 +421,27 @@ LibraryGapless.play = async ({ canvasElement }) => {
   await expect(
     bank.getByRole('button', { name: 'Switch to Blue Hammer' }),
   ).toBeDisabled();
+  await userEvent.click(bank.getByRole('button', { name: 'Add presets' }));
+  const page = within(canvasElement.ownerDocument.body);
+  await expect(
+    await page.findByRole('checkbox', {
+      name: /Brown Crunch · 42f7001a.*Serial chain/,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('checkbox', { name: /Brown Crunch · 9501f120.*2 scenes/ }),
+  ).toBeVisible();
+  await userEvent.click(page.getByRole('button', { name: 'Cancel' }));
+  await userEvent.click(
+    bank.getByRole('button', { name: 'Plan the next restart' }),
+  );
+  await userEvent.click(
+    bank.getByRole('button', { name: 'Use Pi 5 rehearsal estimate' }),
+  );
+  await expect(bank.getByText(/No other bank rig fits/)).toBeVisible();
+  await userEvent.click(
+    bank.getByRole('button', { name: 'Use Pi 5 rehearsal estimate' }),
+  );
 };
 export const LibrarySetList = libraryStory('setlist', 'Set list');
 export const LibrarySongbook = libraryStory('songbook', 'Songbook');

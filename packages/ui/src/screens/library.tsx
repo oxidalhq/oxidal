@@ -414,7 +414,16 @@ export function Library({ section: initial = 'mine' }: { section?: string }) {
 function BankDemo() {
   const saved = [
     { id: 'bright', name: 'Bright clean' },
-    { id: 'crunch', name: 'Brown Crunch' },
+    {
+      id: 'crunch',
+      name: 'Brown Crunch · 42f7001a',
+      detail: 'Mine · Serial chain · 1 NAM block · 3 effects',
+    },
+    {
+      id: 'crunch-stage',
+      name: 'Brown Crunch · 9501f120',
+      detail: 'Mine · 2 scenes · 2 NAM blocks · 4 effects',
+    },
     { id: 'lead', name: 'Lead boost' },
   ];
   const [guide, setGuide] = useState(false);
@@ -436,6 +445,7 @@ function BankDemo() {
     {
       id: 'blue',
       name: 'Blue Hammer',
+      scene: 'lead',
       source: 'Oxidal sounds',
       state: 'ready',
       pinned: false,
@@ -515,20 +525,22 @@ function BankDemo() {
           setEntries(next);
         }}
       >
-        <Button
-          variant="outline"
-          onClick={() =>
-            setEntries(
-              entries.map((e) =>
-                e.state === 'waiting'
-                  ? { ...e, state: 'ready', reason: undefined }
-                  : e,
-              ),
-            )
-          }
-        >
-          Prepare &amp; restart audio…
-        </Button>
+        {!guide && (
+          <Button
+            variant="outline"
+            onClick={() =>
+              setEntries(
+                entries.map((e) =>
+                  e.state === 'waiting'
+                    ? { ...e, state: 'ready', reason: undefined }
+                    : e,
+                ),
+              )
+            }
+          >
+            Prepare &amp; restart audio…
+          </Button>
+        )}
       </GaplessManager>
       <BankPlanning
         readOrder={async () => ({
@@ -537,6 +549,7 @@ function BankDemo() {
         })}
         disabled={false}
         guide={guide}
+        estimateBlock="capacity"
         onGuide={setGuide}
         upcoming={upcoming}
         onUpcoming={setUpcoming}
