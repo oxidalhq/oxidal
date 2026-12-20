@@ -1,0 +1,115 @@
+import { expect, test } from '@playwright/test';
+
+import { minePresetAction, selectWorkspaceSection } from './display';
+
+test('Gapless Bank manages a saved rig without starting audio', async ({
+  page,
+  request,
+}, info) => {
+  const name = `Bank ${info.project.name} ${Date.now()}`;
+  const state = async () =>
+    await (await request.get('/api/v1/rig-audio')).json();
+  const before = await state();
+  await page.goto('/#library/mine');
+  await page.getByRole('button', { name: 'New preset' }).click();
+  const create = page.getByRole('dialog', { name: 'New preset' });
+  await create.getByLabel('Name').fill(name);
+  await create.getByRole('button', { name: 'Create preset' }).click();
+  await expect(create).toHaveCount(0);
+  await page.getByRole('searchbox', { name: 'Search presets' }).fill(name);
+  await minePresetAction(page, name, 'Add to Gapless Bank');
+  await expect(
+    page.getByRole('button', { name: /^Select for bank ·/ }),
+  ).toBeEnabled();
+  await selectWorkspaceSection(page, 'Library', 'Gapless Bank');
+  const bank = page.getByRole('region', { name: 'Manage Gapless Bank' });
+  await expect(
+    bank.getByRole('button', { name: `Switch to ${name}` }),
+  ).toBeDisabled();
+  await bank.getByRole('button', { name: `Pin ${name}` }).click();
+  await expect(
+    bank.getByRole('button', { name: `Unpin ${name}` }),
+  ).toBeEnabled();
+  await page.reload();
+  await expect(
+    bank.getByRole('button', { name: `Unpin ${name}` }),
+  ).toBeVisible();
+  await bank.getByLabel(`Scene, fade and order for ${name}`).click();
+  await expect(bank.getByLabel('Fade (ms)').first()).toBeVisible();
+  await expect(
+    page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).resolves.toBe(true);
+  await bank
+    .getByRole('button', { name: `Remove ${name} from Gapless Bank` })
+    .click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Remove', exact: true })
+    .click();
+  await expect(bank.getByText(name, { exact: true })).toHaveCount(0);
+  const after = await state();
+  expect(after.session).toBe(before.session);
+  expect(after.phase).toBe(before.phase);
+});
+
+test('dragging a bank handle saves the order without moving the MIDI targets', async ({
+  page,
+  request,
+  hasTouch,
+}) => {
+  const url = '/api/v1/presets/keep-ready';
+  const get = async () => (await request.get(url)).json();
+  const saved = await get();
+  const revisions = ['ab', 'cd', 'ef'].map((x) => x.repeat(32));
+  const seed = await request.post(url, {
+    data: { revisions: [...revisions, ...saved.revisions] },
+  });
+  expect(seed.ok()).toBe(true);
+  const initial = (await seed.json()).entries;
+  try {
+    await page.goto('/#library/gapless');
+    const bank = page.getByRole('region', { name: 'Manage Gapless Bank' });
+    const handles = bank.getByRole('button', { name: /^Move .*position / });
+    await expect(handles.first()).toBeVisible();
+    await handles.nth(2).scrollIntoViewIfNeeded();
+    const from = (await handles.nth(2).boundingBox())!;
+    const to = (await handles.first().boundingBox())!;
+    if (hasTouch) {
+      const session = await page.context().newCDPSession(page);
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: from.x + 10, y: from.y + 10 }],
+      });
+      for (let i = 1; i <= 8; i++) {
+        await session.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [
+            { x: to.x + 10, y: from.y + 4 + ((to.y - from.y) * i) / 8 },
+          ],
+        });
+      }
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      });
+      await session.detach();
+    } else {
+      await page.mouse.move(from.x + 10, from.y + 10);
+      await page.mouse.down();
+      await page.mouse.move(to.x + 10, to.y + 4, { steps: 10 });
+      await page.mouse.up();
+    }
+    const after = [initial[2], initial[0], initial[1], ...initial.slice(3)];
+    await expect.poll(async () => (await get()).entries).toEqual(after);
+    await page.reload();
+    await expect(handles.first()).toHaveAccessibleName(/efefefef/);
+    await handles.first().press('ArrowDown');
+    await expect
+      .poll(async () => (await get()).entries)
+      .toEqual([initial[0], initial[2], initial[1], ...initial.slice(3)]);
+  } finally {
+    expect((await request.post(url, { data: saved })).ok()).toBe(true);
+  }
+});

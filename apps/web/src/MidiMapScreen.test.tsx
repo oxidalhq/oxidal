@@ -13,6 +13,7 @@ import {
   applyMidiTemplate,
   type AudioState,
   type GraphAudioState,
+  keepReady,
   type LibraryCatalog,
   libraryCatalog,
   midiAction,
@@ -27,6 +28,7 @@ import { MidiMapScreen } from './MidiMapScreen';
 
 vi.mock('./api', () => ({
   learnMidi: vi.fn(),
+  keepReady: vi.fn(),
   midiAction: vi.fn(),
   applyMidiTemplate: vi.fn(),
   libraryCatalog: vi.fn(),
@@ -110,6 +112,7 @@ function arrange() {
     navigation: update.navigation,
     saved_layouts: update.saved_layouts,
     extra_inputs: update.extra_inputs,
+    bank_profiles: update.bank_profiles ?? undefined,
     entries: update.entries,
   }));
   vi.mocked(applyMidiTemplate).mockResolvedValue({
@@ -1053,5 +1056,53 @@ it('checks each switch against new device messages and saves the named layout in
         }),
       ],
     }),
+  );
+});
+
+it('previews the four Chocolate programs, keeps stable IDs and removes them with undo', async () => {
+  arrange();
+  vi.mocked(midiMap).mockResolvedValue({ ...map, channel: 1, entries: [] });
+  vi.mocked(keepReady).mockResolvedValue({
+    revisions: [id('a')],
+    entries: [{ id: id('f'), revision: id('a') }],
+  });
+  render(
+    <MidiMapScreen
+      connected
+      native={{ phase: 'stopped' } as AudioState}
+      mixed={rig()}
+      onMapApplied={vi.fn()}
+    />,
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: /Gapless Bank programs/ }),
+  );
+  fireEvent.change(await screen.findByLabelText('Program layout'), {
+    target: { value: 'chocolate' },
+  });
+  expect(screen.getByLabelText(/A · Program 5/)).toHaveValue(id('f'));
+  expect(screen.getByLabelText(/D · Program 8/)).toHaveValue('');
+  expect(updateMidiMap).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Save program layout' }));
+  await waitFor(() =>
+    expect(updateMidiMap).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bank_profiles: [
+          {
+            input: map.input,
+            channel: 1,
+            chocolate: true,
+            scenes: 4,
+            entries: [id('f'), null, null, null],
+          },
+        ],
+      }),
+    ),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: /Undo/ }));
+  await waitFor(() =>
+    expect(updateMidiMap).toHaveBeenLastCalledWith(
+      expect.objectContaining({ bank_profiles: [] }),
+    ),
   );
 });

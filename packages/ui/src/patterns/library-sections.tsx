@@ -4,6 +4,7 @@ import {
   Microphone,
   MusicNotes,
   Notebook,
+  SquaresFour,
   Stack,
   User,
   Waveform,
@@ -32,6 +33,13 @@ export const LIBRARY_SECTIONS = [
       'Search TONE3000, hear a tone through your rig and keep the ones you like. Each tone shows its creator and licence.',
     label: 'TONE3000',
     icon: <Waveform />,
+  },
+  {
+    id: 'gapless',
+    description:
+      'Prepare rigs for gapless switching. Choose their order, starting scenes and fades.',
+    label: 'Gapless Bank',
+    icon: <SquaresFour />,
   },
   {
     id: 'setlist',

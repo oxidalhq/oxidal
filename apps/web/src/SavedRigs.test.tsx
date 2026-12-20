@@ -181,7 +181,7 @@ it('searches later Library pages for a saved rig', async () => {
   expect(rigLibrary).toHaveBeenCalledWith(revisions[0]);
 });
 
-it('offers a bounded custom gapless bank for factory rigs', async () => {
+it('allows a fifth bank selection for factory rigs', async () => {
   render(
     <SavedRigs
       connected
@@ -191,22 +191,24 @@ it('offers a bounded custom gapless bank for factory rigs', async () => {
     />,
   );
   await waitFor(() => expect(screen.getByText('Factory 1')).toBeVisible());
-  fireEvent.click(screen.getByRole('button', { name: 'Keep ready · Gapless' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Select for bank' }));
   expect(
     screen.getByRole('heading', { name: 'Gapless preset switching' }),
   ).toBeVisible();
-  for (let index = 1; index <= 4; index += 1) {
-    fireEvent.click(screen.getByLabelText(`Keep Factory ${index} ready`));
+  for (let index = 1; index <= 5; index++) {
+    const box = screen.getByLabelText(
+      `Include Factory ${index} in Gapless Bank`,
+    );
+    fireEvent.click(box);
+    await waitFor(() => expect(box).toBeChecked());
+    vi.mocked(keepReady).mockResolvedValue({
+      revisions: revisions.slice(0, index),
+    });
   }
-  expect(screen.getByLabelText('Keep Factory 5 ready')).toBeDisabled();
   expect(
-    screen.getByRole('button', { name: 'Keep ready · Gapless · 4 selected' }),
+    screen.getByRole('button', { name: 'Select for bank · 5 selected' }),
   ).toBeVisible();
-  expect(screen.getByText(/Switching to an unloaded/)).toBeVisible();
-  // The choice is stored on the device, not in this browser (7.7).
-  await waitFor(() =>
-    expect(setKeepReady).toHaveBeenLastCalledWith(revisions.slice(0, 4)),
-  );
+  expect(setKeepReady).toHaveBeenLastCalledWith(revisions);
   expect(localStorage.getItem('oxidal.prepared-rigs')).toBeNull();
 });
 
@@ -260,17 +262,16 @@ it('reports only worker-confirmed Ready and restarts to prepare after confirmati
     />,
   );
   // Playing + one confirmed alternative; the failed one is not Ready. The
-  // count is Keep ready's title, and shows in full when it is open.
+  // count is the bank selection title, and shows in full when it is open.
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: /^Keep ready/ })).toHaveAttribute(
-      'title',
-      '2 of 5 presets ready',
-    ),
+    expect(
+      screen.getByRole('button', { name: /^Select for bank/ }),
+    ).toHaveAttribute('title', '2 of 5 presets ready'),
   );
   expect(screen.getAllByText('Ready')).toHaveLength(1);
   expect(screen.getAllByText('Not ready yet')).toHaveLength(2);
   expect(screen.getByText('Unsaved')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: /^Keep ready/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^Select for bank/ }));
   expect(screen.getByText('2 of 5 presets ready')).toBeVisible();
   fireEvent.click(
     screen.getByRole('button', { name: 'Prepare & restart audio…' }),
@@ -353,6 +354,7 @@ it('shows one action menu for a Mine row and the empty state when nothing is sav
     'Edit',
     'Duplicate',
     'Remove from set list',
+    'Add to Gapless Bank',
     'MIDI',
     'Rename',
     'Delete…',

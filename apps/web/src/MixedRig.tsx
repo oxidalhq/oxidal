@@ -22,6 +22,7 @@ import { SaveSoundVersion } from './features/library/SaveSoundVersion';
 import { BlockBox } from './features/rig/BlockBox';
 import { ControlAdjustDialog } from './features/rig/ControlAdjustDialog';
 import { EndpointMeters } from './features/rig/EndpointMeters';
+import { LiveBank } from './features/rig/LiveBank';
 import { rigBusy } from './features/rig/mixedRigViewModel';
 import { NativeLoad } from './features/rig/NativeLoad';
 import { PathLevelsDialog } from './features/rig/PathLevelsDialog';
@@ -155,10 +156,20 @@ export function MixedRig(props: {
     !state.save?.running &&
     !!name.trim() &&
     !saveStale;
+  const bank = running && (
+    <LiveBank
+      key={performing ? 'perform' : 'edit'}
+      perform={performing}
+      state={state}
+      disabled={waiting || !!edit || !!readError}
+      onRefresh={accept}
+    />
+  );
   const stage = performing && (running || performSwitching) && (
     <>
       <PerformView
         focus={focusStage}
+        bank={bank}
         now={{
           session: state.session,
           playing: running,
@@ -406,6 +417,7 @@ export function MixedRig(props: {
                   hidden={!!focusTab && focusTab !== 'scenes'}
                   className="min-w-0"
                 >
+                  {!stage && bank}
                   <SceneEditor
                     key={
                       focusTab

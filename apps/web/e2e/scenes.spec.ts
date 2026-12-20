@@ -377,6 +377,7 @@ async function mockRig(
   request: APIRequestContext,
   revision: string,
   controls: RigControl[] = [],
+  bank: { revision: string; name: string }[] = [],
 ) {
   const baseline = await (await request.get('/api/v1/rig-audio')).json();
   const input = {
@@ -444,6 +445,9 @@ async function mockRig(
         },
       },
       control: {
+        prepared: bank
+          .filter((e) => e.revision !== rev)
+          .map((e) => ({ ...e, modified: false })),
         // The daemon's shared scene draft survives across browser tests.
         session: randomUUID(),
         revision: 1,
@@ -552,6 +556,77 @@ async function mockRig(
     },
   });
 }
+
+test('Gapless Bank switches only ready rigs in Perform without stepping the set list', async ({
+  page,
+  request,
+}) => {
+  const bank = [];
+  const steps: string[] = [];
+  const scenes = [
+    { id: 'clean', name: 'Clean', value: 1 },
+    { id: 'lead', name: 'Lead', value: 0.6 },
+  ];
+  for (const name of ['Blue bank', 'Green bank', 'Waiting bank']) {
+    bank.push({
+      name,
+      revision: await publish(request, manifest(name, scenes)),
+    });
+  }
+  const revisions = bank.map((e) => e.revision);
+  const playing = await mockRig(
+    page,
+    request,
+    revisions[0]!,
+    [],
+    bank.slice(0, 2),
+  );
+  await page.route('**/api/v1/presets/keep-ready', (route) =>
+    route.fulfill({ json: { revisions } }),
+  );
+  await page.route('**/api/v1/presets/keep-ready/recall', async (route) => {
+    const body = route.request().postDataJSON();
+    expect(body).toEqual({
+      id: revisions[1],
+      revision: revisions[1],
+      playing: revisions[0],
+    });
+    steps.push('bank');
+    await playing.recall(body.revision);
+    await route.fulfill({ status: 204 });
+  });
+  page.on('request', (r) => {
+    if (
+      r.method() === 'POST' &&
+      /\/(midi\/navigate|rig-audio|set-list\/[^/]+\/recall)$/.test(r.url())
+    )
+      steps.push(r.url());
+  });
+  try {
+    await useClassicNavigation(page);
+    await page.goto('/#rig');
+    await page
+      .getByRole('button', { name: 'Perform view', exact: true })
+      .click();
+    const stage = page.getByRole('region', { name: 'Perform', exact: true });
+    const pads = stage.getByRole('region', { name: 'Gapless Bank' });
+    await expect(
+      pads.getByRole('button', { name: /Waiting bank/ }),
+    ).toBeDisabled();
+    const next = pads.getByRole('button', { name: /Green bank/ });
+    await next.click();
+    await expect(next).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      stage.getByRole('heading', { name: 'Green bank' }),
+    ).toBeVisible();
+    await expect(pads.getByRole('button', { name: /Blue bank/ })).toBeEnabled();
+    expect(steps).toEqual(['bank']);
+    await page.getByRole('button', { name: 'Edit, back to Rig' }).click();
+    await expect(page.getByTestId('active-preset')).toHaveText('Green bank');
+  } finally {
+    await remove(request, revisions);
+  }
+});
 
 test('mixed rig authoring: preset switches persist both gestures and release Freeze on cancellation', async ({
   page,

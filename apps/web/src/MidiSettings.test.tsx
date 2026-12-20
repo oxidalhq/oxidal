@@ -9,6 +9,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import {
   type AudioState,
+  type MidiMap,
   playbackCommand,
   playbackState,
   rigAudioCommand,
@@ -37,7 +38,44 @@ vi.mock('./SceneMidi', () => ({
   ),
 }));
 vi.mock('./MidiMapScreen', () => ({
-  MidiMapScreen: () => <div>Whole MIDI map</div>,
+  MidiMapScreen: ({
+    onMapApplied,
+  }: {
+    onMapApplied: (map: MidiMap) => Promise<void>;
+  }) => (
+    <button
+      onClick={() =>
+        void onMapApplied({
+          revision: 'r',
+          input: 'hw:SINCO,0,0',
+          channel: 1,
+          bank_profiles: [
+            {
+              input: 'hw:SINCO,0,0',
+              channel: 1,
+              chocolate: true,
+              scenes: 4,
+              entries: [null, null, null, null],
+            },
+          ],
+          entries: [
+            {
+              entry: { kind: 'rig', id: 'rig' },
+              bindings: [
+                { program: 0, scene: 'lead' },
+                { controller: 16, scene: 'clean' },
+              ],
+              branch_bindings: [],
+              parameter_bindings: [],
+              disabled: [{ kind: 'scene', program: 0 }],
+            },
+          ],
+        })
+      }
+    >
+      Whole MIDI map
+    </button>
+  ),
 }));
 afterEach(() => {
   cleanup();
@@ -85,4 +123,30 @@ it('sends mixed MIDI configuration only to the active mixed owner', async () => 
     }),
   );
   expect(playbackCommand).not.toHaveBeenCalled();
+});
+
+it('leaves disabled scene programs out of the live worker when applying bank assignments', async () => {
+  const mixed = {
+    phase: 'running',
+    session: 'm',
+    revision: 3,
+    configured: { revision: 'rig' },
+    control: { controls: [] },
+  } as unknown as RigAudioState;
+  vi.mocked(playbackState).mockResolvedValue({
+    phase: 'stopped',
+  } as AudioState);
+  vi.mocked(rigAudioState).mockResolvedValue(mixed);
+  vi.mocked(rigAudioCommand).mockResolvedValue(mixed);
+  render(<MidiSettings connected />);
+  await screen.findByRole('button', { name: 'Disable MIDI' });
+  fireEvent.click(screen.getByRole('button', { name: 'Whole MIDI map' }));
+  await waitFor(() =>
+    expect(rigAudioCommand).toHaveBeenCalledWith(mixed, {
+      kind: 'midi',
+      settings: expect.objectContaining({
+        bindings: [{ controller: 16, scene: 'clean' }],
+      }),
+    }),
+  );
 });

@@ -1731,12 +1731,26 @@ export async function keepReady(): Promise<KeepReady> {
     throw new Error('Incompatible Keep ready list');
   return body;
 }
-export async function setKeepReady(revisions: string[]): Promise<KeepReady> {
+export async function recallReadyRig(
+  request: Contract['bank_recall'],
+): Promise<void> {
+  await presetResponse(
+    await fetch('/api/v1/presets/keep-ready/recall', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    }),
+  );
+}
+export async function setKeepReady(
+  revisions: string[],
+  entries?: KeepReady['entries'],
+): Promise<KeepReady> {
   const body = await presetResponse(
     await fetch('/api/v1/presets/keep-ready', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ revisions }),
+      body: JSON.stringify({ revisions, entries }),
     }),
   );
   if (!keepReadyValidator(body))

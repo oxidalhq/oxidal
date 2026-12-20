@@ -13,7 +13,10 @@ import {
   presetArtwork,
   presetDetails,
   presetLibrary,
+  publishRig,
+  rigNativeSources,
   saveArtwork,
+  setKeepReady,
 } from './api';
 import { Library } from './Library';
 
@@ -28,6 +31,11 @@ vi.mock('./api', () => ({
   tone3000Tone: vi.fn(),
   toneImage: (id: number) => `/api/v1/tone3000/tones/${id}/image`,
   importPreset: vi.fn(),
+  publishRig: vi.fn(),
+  rigNativeSources: vi.fn(),
+  rigLibrary: vi.fn(async () => ({ native_profile: 'native', presets: [] })),
+  keepReady: vi.fn(async () => ({ revisions: [] })),
+  setKeepReady: vi.fn(async (revisions: string[]) => ({ revisions })),
   presetLibrary: vi.fn(async () => []),
   presetArtwork: vi.fn(async () => []),
   saveArtwork: vi.fn(async () => {}),
@@ -223,4 +231,47 @@ it('keeps the selected category on return and explains a filtered TONE3000 resul
   expect(screen.getByRole('combobox', { name: 'Category' })).toHaveTextContent(
     'Clean',
   );
+});
+
+it('asks before saving a compatible imported chain as a bank rig', async () => {
+  window.location.hash = '#library/tone3000';
+  const id = 'a'.repeat(64);
+  const revision = 'b'.repeat(64);
+  const preset = {
+    name: 'Raw blues',
+    sha256: id,
+    size_bytes: 100,
+    block_count: 1,
+    embedded_bytes: 60,
+    playback_available: true,
+  };
+  vi.mocked(presetLibrary).mockResolvedValueOnce([preset] as never);
+  vi.mocked(rigNativeSources).mockResolvedValueOnce([
+    { source: { kind: 'original', preset: id }, preset },
+  ] as never);
+  vi.mocked(publishRig).mockResolvedValueOnce({
+    revision,
+    manifest: { name: preset.name },
+  } as never);
+  const user = userEvent.setup();
+  const open = vi.fn();
+  render(<Library connected onOpenRig={open} />);
+  await user.click(
+    await screen.findByRole('radio', { name: /^Imported presets/ }),
+  );
+  await user.click(
+    await screen.findByRole('button', { name: 'More for Raw blues' }),
+  );
+  await user.click(
+    screen.getByRole('menuitem', { name: 'Add to Gapless Bank…' }),
+  );
+  expect(publishRig).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Create and add' }));
+  await waitFor(() => expect(setKeepReady).toHaveBeenCalledWith([revision]));
+  expect(publishRig).toHaveBeenCalledWith(
+    expect.objectContaining({
+      resources: { 'preset-0': { kind: 'original', preset: id } },
+    }),
+  );
+  expect(open).not.toHaveBeenCalled();
 });

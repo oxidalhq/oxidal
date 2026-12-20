@@ -260,6 +260,7 @@ export function PerformView({
   onToggle,
   onEdit,
   knobs,
+  bank,
   scenes,
   sceneControls,
   switchPreset,
@@ -283,6 +284,7 @@ export function PerformView({
   onEdit: () => void;
   /** Performance knob strip, rendered by the rig that owns the controls. */
   knobs?: React.ReactNode;
+  bank?: React.ReactNode;
   /** Scene pads, for a preset with scenes. */
   scenes?: React.ReactNode;
   sceneControls?: StageSceneControls;
@@ -706,6 +708,7 @@ export function PerformView({
             </div>
           )}
           {stepRefusal && <p role="alert">{stepRefusal}</p>}
+          {!switching && bank}
           {switching ? (
             <div
               className="flex min-h-32 items-center justify-center gap-3 rounded-lg border border-border bg-card p-4 [&>span]:grid [&>svg]:size-6 [&>svg]:animate-spin motion-reduce:[&>svg]:animate-none [[data-display=epaper]_&>svg]:animate-none"

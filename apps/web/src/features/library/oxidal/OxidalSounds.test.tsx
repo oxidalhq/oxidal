@@ -30,7 +30,7 @@ import {
 import catalog from '../../../fixtures/factory-lv2.json';
 import type { RigNativeSource } from '../../../generated/contract';
 import { DeviceError } from '../../../lib/friendlyError';
-import { playScenes } from '../../../presetChoices';
+import { playScenes, writeKeepReady } from '../../../presetChoices';
 import { OxidalSounds } from './index';
 
 /** @see docs/factory-collection.md */
@@ -75,7 +75,11 @@ vi.mock('../../../api', () => ({
       : [],
   })),
 }));
-vi.mock('../../../presetChoices', () => ({ playScenes: vi.fn() }));
+vi.mock('../../../presetChoices', () => ({
+  playScenes: vi.fn(),
+  readKeepReady: vi.fn(async () => []),
+  writeKeepReady: vi.fn(async (revisions: string[]) => revisions),
+}));
 
 const source: RigNativeSource = {
   preset: {
@@ -714,6 +718,11 @@ it('Details: one sheet with scenes, chain, needs and load; Make my copy leaves t
   ).toHaveAttribute('href', 'https://www.tone3000.com/tones/65578');
   expect(within(sheet).getByText('Load')).toBeVisible();
   expect(within(sheet).getByRole('button', { name: 'Play' })).toBeEnabled();
+  await user.click(
+    within(sheet).getByRole('button', { name: 'Add to Gapless Bank' }),
+  );
+  await waitFor(() => expect(writeKeepReady).toHaveBeenCalledWith(['r1']));
+  expect(playScenes).not.toHaveBeenCalled();
   // the read-only sound joins the set list by reference.
   await user.click(
     within(sheet).getByRole('button', { name: 'Add to set list' }),

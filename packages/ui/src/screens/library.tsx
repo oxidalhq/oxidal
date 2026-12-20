@@ -17,7 +17,7 @@ import {
   Trash,
   UploadSimple,
 } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 
 import { Button } from '../components/ui/button';
 import { useConfirm } from '../components/ui/confirm';
@@ -29,6 +29,8 @@ import {
   SheetHeader,
 } from '../components/ui/sheet';
 import { PageHeading } from '../patterns/app-shell';
+import { BankPlanning } from '../patterns/bank-planning';
+import { GaplessManager } from '../patterns/gapless-manager';
 import { type LibraryItem, LibraryList } from '../patterns/library-list';
 import { LIBRARY_SECTIONS } from '../patterns/library-sections';
 import { ModelBrowser } from '../patterns/model-browser';
@@ -276,6 +278,7 @@ export function Library({ section: initial = 'mine' }: { section?: string }) {
           />
         )}
         {section === 'tone3000' && <Tone3000Section />}
+        {section === 'gapless' && <BankDemo />}
         {section === 'setlist' && <SetListSection />}
         {section === 'songbook' && <Songbook />}
         {section === 'tones' && <TonesSection />}
@@ -404,6 +407,119 @@ export function Library({ section: initial = 'mine' }: { section?: string }) {
           <SheetBody>{mixing && <StemWorkspaceDemo />}</SheetBody>
         </SheetContent>
       </Sheet>
+    </>
+  );
+}
+
+function BankDemo() {
+  const [guide, setGuide] = useState(false);
+  const [upcoming, setUpcoming] = useState<string[]>();
+  const [entries, setEntries] = useState<
+    ComponentProps<typeof GaplessManager>['entries']
+  >([
+    {
+      id: 'blues',
+      name: 'Beefy Blues Stack Dual',
+      source: 'Oxidal sounds',
+      state: 'playing',
+      pinned: true,
+      scenes: [
+        { id: 'clean', name: 'Clean' },
+        { id: 'lead', name: 'Lead' },
+      ],
+    },
+    {
+      id: 'blue',
+      name: 'Blue Hammer',
+      source: 'Oxidal sounds',
+      state: 'ready',
+      pinned: false,
+      scenes: [
+        { id: 'blues', name: 'Blues' },
+        { id: 'lead', name: 'Lead' },
+      ],
+    },
+    {
+      id: 'ambient',
+      name: 'My ambient rig',
+      source: 'Mine',
+      state: 'waiting',
+      reason: 'In the next restart plan',
+      pinned: false,
+      scenes: [],
+    },
+    {
+      id: 'metal',
+      name: 'Friday rehearsal',
+      source: 'Mine',
+      state: 'failed',
+      reason: 'Missing amp capture',
+      pinned: false,
+      scenes: [],
+    },
+  ]);
+  return (
+    <>
+      <GaplessManager
+        entries={entries}
+        disabled={false}
+        onAction={(id, action) => {
+          const next = [...entries];
+          const i = next.findIndex((e) => e.id === id);
+          switch (action.kind) {
+            case 'move':
+              next.splice(i + action.by, 0, ...next.splice(i, 1));
+              break;
+            case 'remove':
+              next.splice(i, 1);
+              break;
+            case 'update':
+              next[i] = { ...next[i]!, ...action.options };
+              break;
+            case 'recall':
+              setEntries(
+                next.map((e) => ({
+                  ...e,
+                  state:
+                    e.id === id
+                      ? 'playing'
+                      : e.state === 'playing'
+                        ? 'ready'
+                        : e.state,
+                })),
+              );
+              return;
+          }
+          setEntries(next);
+        }}
+      >
+        <Button
+          variant="outline"
+          onClick={() =>
+            setEntries(
+              entries.map((e) =>
+                e.state === 'waiting'
+                  ? { ...e, state: 'ready', reason: undefined }
+                  : e,
+              ),
+            )
+          }
+        >
+          Prepare &amp; restart audio…
+        </Button>
+      </GaplessManager>
+      <BankPlanning
+        readOrder={async () => ({
+          songs: ['blue', 'ambient'],
+          current: 'Slow Blues',
+        })}
+        disabled={false}
+        guide={guide}
+        onGuide={setGuide}
+        upcoming={upcoming}
+        onUpcoming={setUpcoming}
+        report={`${entries.filter((e) => e.state === 'waiting').length} waiting · 5.33 ms per block · DSP p95 2.18 ms · 0 xruns`}
+      />
     </>
   );
 }

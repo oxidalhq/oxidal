@@ -95,14 +95,29 @@ export function MidiSettings({ connected }: { connected: boolean }) {
         candidate.entry.id === mixed.configured.revision
       );
     });
+    // Worker bindings precede device-level navigation. Do not re-arm disabled
+    // programs or Chocolate page controls when applying a bank profile.
+    const enabled = (
+      kind: 'scene' | 'parameter' | 'branch',
+      binding: { program?: number | null; controller?: number | null },
+    ) =>
+      !entry?.disabled?.some(
+        (d) =>
+          d.kind === kind &&
+          (d.controller ?? null) === (binding.controller ?? null) &&
+          (d.program ?? null) === (binding.program ?? null),
+      );
     const settings = map.input
       ? {
           input: map.input,
           channel: map.channel,
           extra_inputs: map.extra_inputs ?? [],
-          bindings: entry?.bindings ?? [],
-          branch_bindings: entry?.branch_bindings ?? [],
-          parameter_bindings: entry?.parameter_bindings ?? [],
+          bindings: entry?.bindings.filter((b) => enabled('scene', b)) ?? [],
+          branch_bindings:
+            entry?.branch_bindings.filter((b) => enabled('branch', b)) ?? [],
+          parameter_bindings:
+            entry?.parameter_bindings.filter((b) => enabled('parameter', b)) ??
+            [],
         }
       : null;
     sending.current = true;
@@ -135,8 +150,8 @@ export function MidiSettings({ connected }: { connected: boolean }) {
           MIDI map
         </h2>
         <Caption className="text-xs">
-          Preset recall follows the Mine set-list. Scene and control mappings
-          stay with each saved preset.
+          Programs follow the set list unless assigned to the Gapless Bank or a
+          preset. Scene and control mappings stay with each saved preset.
         </Caption>
       </header>
       {(applyError || error) && (

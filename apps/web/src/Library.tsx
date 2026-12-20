@@ -2,6 +2,7 @@ import { Plus, UploadSimple } from '@phosphor-icons/react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
+import { useConfirm } from '@oxidal/design-system/components/confirm';
 import {
   Segment,
   SegmentedControl,
@@ -35,12 +36,17 @@ import {
   type PresetDetails,
   presetDetails,
   presetLibrary,
+  publishRig,
+  rigLibrary,
+  rigNativeSources,
   type VersionSelection,
 } from './api';
 import { BackingTracks } from './components/media/BackingTracks';
 import { DiReamps } from './components/media/DiReamps';
 import { StemSongs } from './components/media/StemSongs';
 import type { RowAction } from './components/RowMenu';
+import { addToBank } from './features/library/addToBank';
+import { BankSection } from './features/library/BankSection';
 import { CreatedPreset } from './features/library/CreatedPreset';
 import {
   missingModelAdvice,
@@ -48,6 +54,7 @@ import {
 } from './features/library/importFile';
 import { LibrarySearch } from './features/library/LibrarySearch';
 import { MineDialogs, type MineTarget } from './features/library/MineDialogs';
+import { presetFromTone } from './features/library/newPreset';
 import { NewPresetDialog } from './features/library/NewPresetDialog';
 import { OfflineEditor } from './features/library/OfflineEditor';
 import { OxidalSounds } from './features/library/oxidal';
@@ -109,7 +116,7 @@ function migrateLegacyHash() {
 
 /**
  * Library: two groups. Sounds holds Mine (rigs and your TONE3000 chains in one
- * list), Oxidal sounds, TONE3000, the Set list and Tones and IRs; Media holds
+ * list), Oxidal sounds, TONE3000, Gapless Bank, the Set list and Tones and IRs; Media holds
  * Backing tracks, Stems and DI and reamps. Each section has its own link
  * (`#library/tones`); earlier links (`presets`, `sounds`, `discover`) land on
  * the section that replaced them.
@@ -308,6 +315,57 @@ export function Library({
       setError(friendlyError(cause, 'duplicate this preset'));
     }
   }
+  const { ask, dialog } = useConfirm();
+  async function bankTone(id: string, name: string, isOwned: boolean) {
+    if (
+      loading.current ||
+      !(await ask({
+        title: 'Create a rig for Gapless Bank?',
+        body: `Save “${name}” as a new rig in Mine and add it to the bank. The original TONE3000 chain stays unchanged.`,
+        confirm: 'Create and add',
+      }))
+    )
+      return;
+    loading.current = true;
+    setLoadingId(id);
+    setError('');
+    setCopyMessage('');
+    try {
+      const [sources, library] = await Promise.all([
+        rigNativeSources(),
+        rigLibrary(),
+      ]);
+      const tone = sources.find(
+        (t) =>
+          t.source.kind === (isOwned ? 'owned' : 'original') &&
+          'preset' in t.source &&
+          t.source.preset === id,
+      );
+      if (!tone)
+        throw new Error(
+          'This chain cannot be prepared as a rig. Check that all model files are installed.',
+        );
+      if (needsModelFiles(tone.preset)) throw new Error(missingModelAdvice);
+      const saved = await publishRig(
+        presetFromTone(
+          Array.from(name).slice(0, 80).join(''),
+          tone,
+          library.native_profile,
+        ),
+      );
+      setRefresh((v) => v + 1);
+      setCopyMessage(`“${saved.manifest.name}” is saved in Mine.`);
+      await addToBank(saved.revision);
+      setCopyMessage(
+        `“${saved.manifest.name}” is saved in Mine and Gapless Bank.`,
+      );
+    } catch (cause) {
+      setError(friendlyError(cause, 'create a rig for Gapless Bank'));
+    } finally {
+      loading.current = false;
+      setLoadingId(null);
+    }
+  }
   /** The ⋯ menu of a TONE3000 row; the details panel offers the same. */
   function toneActions(
     id: string,
@@ -322,6 +380,15 @@ export function Library({
         label: 'MIDI',
         onSelect: () => void play(id, isOwned, true),
         disabled: !connected || loadingId !== null,
+      },
+      {
+        label: 'Add to Gapless Bank…',
+        onSelect: () => void bankTone(id, name, isOwned),
+        disabled:
+          !connected ||
+          loadingId !== null ||
+          (!isOwned &&
+            presets.some((p) => p.sha256 === id && needsModelFiles(p))),
       },
       { label: 'Download', href: download, download: true },
       ...(isOwned
@@ -617,6 +684,7 @@ export function Library({
       aria-label="Library"
       data-library-density={compact ? 'compact' : undefined}
     >
+      {dialog}
       <Workspace
         label="Library"
         className="px-0"
@@ -977,6 +1045,9 @@ export function Library({
             )}
           </div>
         )}
+        {section === 'gapless' && (
+          <BankSection connected={connected} onOpenRig={onOpenRig} />
+        )}
         {section === 'setlist' && (
           <div>
             <LibraryManagement
@@ -988,8 +1059,8 @@ export function Library({
               <summary>Gapless scene and preset switching</summary>
               <p>
                 Scenes change the sound within one rig. To switch whole rigs,
-                open Mine and choose Keep ready. Save any edits, then use
-                Prepare &amp; restart audio if prompted.
+                open Gapless Bank. Save any edits, then use Prepare &amp;
+                restart audio if prompted.
               </p>
               <p>
                 Look for Ready beside each preset. Oxidal crossfades between

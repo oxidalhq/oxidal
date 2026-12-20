@@ -1,0 +1,332 @@
+import { useEffect, useState } from 'react';
+
+import { Button } from '@oxidal/design-system/components/button';
+import { useConfirm } from '@oxidal/design-system/components/confirm';
+import { Caption } from '@oxidal/design-system/components/text';
+import { BankPlanning } from '@oxidal/design-system/patterns/bank-planning';
+import {
+  type BankAction,
+  GaplessManager,
+} from '@oxidal/design-system/patterns/gapless-manager';
+
+import {
+  monitoring,
+  type RigAudioState,
+  rigAudioState,
+  rigDocument,
+  type RigPage,
+  setOrder,
+} from '../../api';
+import { BankLevels } from '../../BankLevels';
+import { friendlyError } from '../../lib/friendlyError';
+import {
+  allRigs,
+  type BankEntry,
+  prepareKeepReady,
+  readBank,
+  readyRevisions,
+  recallBankEntry,
+  writeBank,
+} from '../../presetChoices';
+import { readScenes } from '../../sceneFormat';
+import { confirmLeavingEdits } from '../rig/unsavedGuard';
+import { nextRigs, planBank } from './bankPlan';
+
+type Scene = { id: string; name: string };
+
+/** The saved order and audio worker readback have separate lifetimes.
+ * @see docs/library.md#gapless-preset-switching */
+export function BankSection({
+  connected,
+  onOpenRig,
+}: {
+  connected: boolean;
+  onOpenRig: () => void;
+}) {
+  const [entries, setEntries] = useState<BankEntry[] | null>(null);
+  const [rigs, setRigs] = useState<RigPage['presets']>([]);
+  const [scenes, setScenes] = useState<Record<string, Scene[]>>({});
+  const [audio, setAudio] = useState<RigAudioState | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [reload, setReload] = useState(0);
+  const { ask, dialog } = useConfirm();
+
+  useEffect(() => {
+    let active = true;
+    if (!connected) return;
+    void Promise.all([readBank(), allRigs()])
+      .then(([bank, catalog]) => {
+        if (active) {
+          setEntries(bank);
+          setRigs(catalog.presets);
+        }
+      })
+      .catch((cause) => {
+        if (active) setError(friendlyError(cause, 'read Gapless Bank'));
+      });
+    return () => {
+      active = false;
+    };
+  }, [connected, reload]);
+
+  useEffect(() => {
+    if (!connected) return;
+    const cancel = new AbortController();
+    let timer: number | undefined;
+    async function update() {
+      try {
+        const current = await rigAudioState(cancel.signal);
+        if (!cancel.signal.aborted) setAudio(current);
+      } catch {
+        if (!cancel.signal.aborted) setAudio(null);
+      } finally {
+        if (!cancel.signal.aborted)
+          timer = window.setTimeout(() => void update(), 3000);
+      }
+    }
+    void update();
+    return () => {
+      cancel.abort();
+      window.clearTimeout(timer);
+    };
+  }, [connected, reload, busy]);
+
+  const names = new Map(rigs.map((r) => [r.revision, r]));
+  const running = !!connected && audio?.phase === 'running';
+  const loaded = new Set(running ? readyRevisions(audio) : []);
+  const prepared = new Map(
+    running ? audio.control?.prepared?.map((p) => [p.revision, p]) : [],
+  );
+  const playing = running ? audio.configured?.revision : null;
+  const [guide, setGuide] = useState(false);
+  const [upcoming, setUpcoming] = useState<string[]>();
+  const input = audio?.configured?.stream?.input;
+  const { plan: planned, skipped } = planBank(
+    entries ?? [],
+    playing ?? '',
+    rigs,
+    {
+      upcoming,
+      guide:
+        guide && input
+          ? { frames: input.period_frames, rate: input.sample_rate }
+          : undefined,
+    },
+  );
+  const waiting = planned.filter((id) => !loaded.has(id));
+  const retry = () => {
+    setError('');
+    setReload((n) => n + 1);
+  };
+  async function prepare() {
+    if (
+      !(await ask({
+        title: 'Prepare & restart audio?',
+        body: (
+          <>
+            Audio stops briefly. Save your edits first. Unsaved changes to the
+            playing rig will be lost.
+            <p className="mt-2 font-medium">
+              To prepare alongside the current rig
+            </p>
+            <ul className="ml-5 list-disc">
+              {planned.map((id) => (
+                <li key={id}>{names.get(id)?.name ?? 'Missing rig'}</li>
+              ))}
+            </ul>
+          </>
+        ),
+        confirm: 'Prepare & restart',
+      }))
+    )
+      return;
+    setBusy(true);
+    setError('');
+    try {
+      if (!audio || !entries) return;
+      await prepareKeepReady({ audio, entries, planned });
+      setAudio(null);
+    } catch (cause) {
+      setError(friendlyError(cause, 'prepare Gapless Bank'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function inspect(id: string) {
+    const revision = entries?.find((e) => e.id === id)?.revision;
+    if (!revision || scenes[revision] || !names.has(revision)) return;
+    try {
+      const { manifest } = await rigDocument(revision);
+      const list = readScenes<{ scenes: Scene[] }>(manifest)?.scenes ?? [];
+      setScenes((old) => ({ ...old, [revision]: list }));
+    } catch (cause) {
+      setError(friendlyError(cause, 'read starting scenes'));
+    }
+  }
+
+  async function change(id: string, action: BankAction) {
+    if (!entries || !connected || busy) return;
+    const index = entries.findIndex((e) => e.id === id);
+    const entry = entries[index];
+    if (!entry) return;
+    const name = names.get(entry.revision)?.name ?? 'this rig';
+    if (
+      action.kind === 'remove' &&
+      !(await ask({
+        title: `Remove “${name}” from Gapless Bank?`,
+        body: 'The preset stays in your Library. Controller buttons assigned to this entry will need reassignment.',
+        confirm: 'Remove',
+      }))
+    )
+      return;
+    setBusy(true);
+    setError('');
+    try {
+      if (action.kind === 'recall') {
+        if (!(await confirmLeavingEdits(name))) return;
+        await recallBankEntry(entry, playing ?? undefined);
+        onOpenRig();
+        return;
+      }
+      const current = await readBank();
+      if (JSON.stringify(entries) !== JSON.stringify(current)) {
+        setEntries(current);
+        setError(
+          'The bank changed on the device. Review the updated entries and try again.',
+        );
+        return;
+      }
+      const next = [...entries];
+      if (action.kind === 'remove') next.splice(index, 1);
+      if (action.kind === 'move') {
+        next.splice(index, 1);
+        next.splice(index + action.by, 0, entry);
+      }
+      if (action.kind === 'update')
+        next[index] = { ...entry, ...action.options };
+      setEntries(await writeBank(next));
+    } catch (cause) {
+      setError(
+        friendlyError(
+          cause,
+          action.kind === 'recall' ? 'switch rigs' : 'update Gapless Bank',
+        ),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="grid min-w-0 gap-3">
+      {dialog}
+      {error && (
+        <div role="alert">
+          {error}{' '}
+          <Button variant="outline" size="sm" onClick={retry}>
+            Refresh
+          </Button>
+        </div>
+      )}
+      {!connected ? (
+        <Caption>Reconnect to the device to manage Gapless Bank.</Caption>
+      ) : !entries ? (
+        !error && <Caption>Reading Gapless Bank…</Caption>
+      ) : (
+        <>
+          <GaplessManager
+            disabled={busy}
+            onAction={(id, a) => void change(id, a)}
+            onInspect={(id) => void inspect(id)}
+            entries={entries.map((entry) => {
+              const rig = names.get(entry.revision);
+              const failure =
+                prepared.get(entry.revision)?.error ??
+                (!rig ? 'Rig missing from the Library' : undefined);
+              const waitingReason =
+                running && !loaded.has(entry.revision)
+                  ? (skipped.get(entry.revision) ?? 'In the next restart plan')
+                  : undefined;
+              return {
+                ...entry,
+                name:
+                  rig?.name ?? `Missing rig · ${entry.revision.slice(0, 8)}`,
+                source:
+                  rig?.origin === 'oxidal_example'
+                    ? 'Oxidal sounds'
+                    : rig
+                      ? 'Mine'
+                      : 'Unavailable',
+                scenes: scenes[entry.revision] ?? [],
+                reason: failure ?? waitingReason,
+                state:
+                  playing === entry.revision
+                    ? 'playing'
+                    : failure
+                      ? 'failed'
+                      : loaded.has(entry.revision)
+                        ? 'ready'
+                        : 'waiting',
+              };
+            })}
+          >
+            {running && waiting.length > 0 && (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => void prepare()}
+              >
+                Prepare &amp; restart audio…
+              </Button>
+            )}
+          </GaplessManager>
+          {running && input && (
+            <BankPlanning
+              readOrder={async () => {
+                const [order, monitor] = await Promise.all([
+                  setOrder(),
+                  monitoring(),
+                ]);
+                return {
+                  songs: nextRigs(order, monitor.set_entry?.entry.id),
+                  current: monitor.set_entry?.name,
+                };
+              }}
+              disabled={busy}
+              guide={guide}
+              onGuide={setGuide}
+              upcoming={upcoming}
+              onUpcoming={setUpcoming}
+              report={`${planned.length} to prepare · ${skipped.size} outside this plan · ${((input.period_frames * 1000) / input.sample_rate).toFixed(2)} ms per block${audio.telemetry ? ' · DSP p95 ' + (audio.telemetry.process_us_p95 / 1000).toFixed(2) + ' ms · ' + audio.telemetry.xruns + ' xruns' : ''}`}
+            />
+          )}
+          <BankLevels
+            entries={entries.map((e) => ({
+              ...e,
+              name: names.get(e.revision)?.name ?? 'Unavailable',
+            }))}
+          />
+          <Caption>
+            {!audio
+              ? 'Waiting for audio status. '
+              : running
+                ? ''
+                : 'Play a saved rig to prepare your bank. '}
+            Pinned rigs take priority.{' '}
+            {playing &&
+              entries.length >
+                planned.length +
+                  Number(entries.some((e) => e.revision === playing)) && (
+                <>
+                  This plan requests {planned.length} additional rigs. Pin a
+                  waiting rig or move it up, then prepare the bank again.
+                </>
+              )}
+          </Caption>
+        </>
+      )}
+    </div>
+  );
+}

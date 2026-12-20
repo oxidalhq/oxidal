@@ -400,6 +400,28 @@ LibraryMineFavourites.play = async ({ canvasElement }) => {
 };
 export const LibraryOxidal = libraryStory('oxidal', 'Oxidal sounds');
 export const LibraryTone3000 = libraryStory('tone3000', 'TONE3000');
+export const LibraryGapless = libraryStory('gapless', 'Gapless Bank');
+LibraryGapless.play = async ({ canvasElement }) => {
+  const bank = within(canvasElement);
+  const handle = bank.getByRole('button', {
+    name: /Move Blue Hammer, position 2/,
+  });
+  handle.focus();
+  await userEvent.keyboard('{ArrowUp}');
+  await expect(
+    bank.getByRole('button', { name: /Move Blue Hammer, position 1/ }),
+  ).toBeVisible();
+  await userEvent.click(bank.getByRole('button', { name: 'Pin Blue Hammer' }));
+  await expect(
+    bank.getByRole('button', { name: 'Unpin Blue Hammer' }),
+  ).toBeVisible();
+  await userEvent.click(
+    bank.getByRole('button', { name: 'Switch to Blue Hammer' }),
+  );
+  await expect(
+    bank.getByRole('button', { name: 'Switch to Blue Hammer' }),
+  ).toBeDisabled();
+};
 export const LibrarySetList = libraryStory('setlist', 'Set list');
 export const LibrarySongbook = libraryStory('songbook', 'Songbook');
 export const LibraryTones = libraryStory('tones', 'Tones and IRs');

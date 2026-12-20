@@ -50,6 +50,7 @@ import { ExtraControllers } from './ExtraControllers';
 import { RecoveryAction } from './FailureNotice';
 import { friendlyError } from './lib/friendlyError';
 import { useFailure } from './lib/useFailure';
+import { MidiBankPrograms } from './MidiBankPrograms';
 import { MidiDefaults } from './MidiDefaults';
 import { firstAfter, useLearnGate } from './midiLearn';
 import { type NavigationKey, PresetNavigation } from './PresetNavigation';
@@ -81,6 +82,7 @@ type MapContent = Pick<
   | 'template'
   | 'navigation'
   | 'saved_layouts'
+  | 'bank_profiles'
   | 'extra_inputs'
   | 'entries'
 >;
@@ -92,6 +94,7 @@ type ImportFile = {
   template?: MidiMap['template'];
   navigation?: MidiMap['navigation'];
   saved_layouts?: MidiMap['saved_layouts'];
+  bank_profiles?: MidiMap['bank_profiles'];
   extra_inputs?: MidiMap['extra_inputs'];
   entries: MidiMap['entries'];
 };
@@ -293,6 +296,7 @@ export function MidiMapScreen({
         navigation: content.navigation,
         saved_layouts: content.saved_layouts,
         extra_inputs: content.extra_inputs,
+        bank_profiles: content.bank_profiles,
         entries: content.entries,
       });
       if (remember) {
@@ -305,6 +309,7 @@ export function MidiMapScreen({
             navigation: map.navigation,
             saved_layouts: map.saved_layouts,
             extra_inputs: map.extra_inputs,
+            bank_profiles: map.bank_profiles ?? [],
             entries: map.entries,
           },
         ];
@@ -313,6 +318,7 @@ export function MidiMapScreen({
       }
       setUndoDepth(history.current.length);
       setMap(updated);
+      window.dispatchEvent(new Event('oxidal-bank-change'));
       if (
         updated.template?.scene_buttons !== map.template?.scene_buttons ||
         updated.template?.first_controller !== map.template?.first_controller
@@ -804,6 +810,7 @@ export function MidiMapScreen({
       navigation: map.navigation,
       saved_layouts: map.saved_layouts,
       extra_inputs: map.extra_inputs,
+      bank_profiles: map.bank_profiles,
       entries: map.entries,
     };
     const url = URL.createObjectURL(
@@ -976,6 +983,19 @@ export function MidiMapScreen({
         </div>
       </div>
 
+      <MidiBankPrograms
+        map={map}
+        devices={devices}
+        nameOf={(revision) =>
+          catalog.items.find(
+            (item) => item.kind === 'rig' && item.id === revision,
+          )?.name ?? revision.slice(0, 8)
+        }
+        disabled={busy || !connected}
+        onSave={(bank_profiles) =>
+          void replaceMap({ ...map, bank_profiles }).catch(() => undefined)
+        }
+      />
       <ControllerSetup
         key={learnSource}
         map={map}

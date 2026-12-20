@@ -2,6 +2,7 @@ import {
   type AudioState,
   graphAudioCommand,
   graphAudioState,
+  type KeepReady,
   keepReady,
   libraryCatalog,
   nativeState,
@@ -10,7 +11,9 @@ import {
   type PresetDetails,
   presetDetails,
   presetLibrary,
+  recallReadyRig,
   rigAudioCommand,
+  type RigAudioState,
   rigAudioState,
   rigLibrary,
   setKeepReady,
@@ -253,7 +256,7 @@ export async function loadPresetChoices(): Promise<{
 }
 
 const KEEP_READY = 'oxidal.prepared-rigs';
-export const GAPLESS_BANK_SIZE = 4;
+const GAPLESS_BANK_SIZE = 4;
 const revisionPattern = /^[a-f0-9]{64}$/;
 /** What an older Oxidal kept in this browser; only an import source now. */
 function browserKeepReady(): string[] {
@@ -267,39 +270,84 @@ function browserKeepReady(): string[] {
                 typeof v === 'string' && revisionPattern.test(v),
             ),
           ),
-        ].slice(0, GAPLESS_BANK_SIZE)
+        ]
       : [];
   } catch {
     return [];
   }
 }
-/**
- * Presets kept loaded for gapless switching, stored on the device (7.7). When
- * the device has none, this browser's earlier choice is imported once; two
- * browsers' lists are never merged.
- */
-export async function readKeepReady(): Promise<string[]> {
-  const device = (await keepReady()).revisions;
+export type BankEntry = NonNullable<KeepReady['entries']>[number] & {
+  pinned: boolean;
+};
+function normalizedBank(bank: KeepReady): BankEntry[] {
+  return (
+    bank.entries?.map((entry) => ({
+      ...entry,
+      pinned: entry.pinned ?? false,
+    })) ??
+    bank.revisions.map((revision) => ({
+      id: revision,
+      revision,
+      pinned: false,
+    }))
+  );
+}
+
+/** Preserve legacy selections until the device acknowledges the import. */
+export async function readBank(): Promise<BankEntry[]> {
+  const device = await keepReady();
   const local = browserKeepReady();
-  if (!device.length && local.length) {
-    const imported = await setKeepReady(local).catch(() => null);
-    try {
-      localStorage.removeItem(KEEP_READY);
-    } catch {
-      /* browser storage unavailable */
-    }
-    return imported?.revisions ?? [];
+  if (!local.length) return normalizedBank(device);
+  const result = device.revisions.length ? device : await setKeepReady(local);
+  try {
+    localStorage.removeItem(KEEP_READY);
+  } catch {
+    /* storage is optional */
   }
-  return device;
+  return normalizedBank(result);
+}
+export async function readKeepReady(): Promise<string[]> {
+  return (await readBank()).map((e) => e.revision);
 }
 export async function writeKeepReady(revisions: string[]): Promise<string[]> {
-  return (
-    await setKeepReady(
-      [...new Set(revisions)]
-        .filter((revision) => revisionPattern.test(revision))
-        .slice(0, GAPLESS_BANK_SIZE),
-    )
-  ).revisions;
+  const unique = [...new Set(revisions)];
+  if (unique.some((id) => !revisionPattern.test(id)))
+    throw new Error('Invalid bank revision.');
+  const bank = await setKeepReady(unique);
+  window.dispatchEvent(new Event('oxidal-bank-change'));
+  return bank.revisions;
+}
+export async function writeBank(entries: BankEntry[]): Promise<BankEntry[]> {
+  const bank = await setKeepReady(
+    entries.map((e) => e.revision),
+    entries,
+  );
+  window.dispatchEvent(new Event('oxidal-bank-change'));
+  return normalizedBank(bank);
+}
+
+/** Only live worker confirmation permits bank recall. Never open a cold rig. */
+export async function recallBankEntry(
+  entry: BankEntry,
+  expectedPlaying?: string,
+): Promise<void> {
+  const rig = await rigAudioState();
+  const playing = rig.configured?.revision;
+  if (expectedPlaying && expectedPlaying !== playing)
+    throw new Error('The playing rig changed. Try again.');
+  if (!playing || !readyRevisions(rig).includes(entry.revision))
+    throw new Error('This rig is not ready. Prepare it in Gapless Bank.');
+  if (playing === entry.revision) return;
+  await recallReadyRig({ id: entry.id, revision: entry.revision, playing });
+}
+
+/** Unqualified devices use the existing startup budget. Membership remains intact. */
+function preparationOrder(bank: BankEntry[], playing: string) {
+  return [...bank]
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned))
+    .map((e) => e.revision)
+    .filter((r) => r !== playing)
+    .slice(0, GAPLESS_BANK_SIZE);
 }
 
 /** The bounded adjacent bank containing a selected Library rig. */
@@ -451,9 +499,9 @@ export async function playScenes(
     throw new Error(
       'Choose the input, output and buffer in Settings → Audio first.',
     );
-  const keep = await readKeepReady().catch(() => []);
+  const keep = await readBank().catch(() => []);
   const bank = keep.length
-    ? keep
+    ? preparationOrder(keep, revision)
     : gaplessBank(revision, adjacent.length ? adjacent : [revision]);
   await rigAudioCommand(await rigAudioState(), {
     kind: 'start',
@@ -474,12 +522,27 @@ export async function playScenes(
  * the caller confirms first. Only the worker's readback then reports Ready.
  * @see docs/audio.md
  */
-export async function prepareKeepReady() {
+export async function prepareKeepReady(preview?: {
+  audio: RigAudioState;
+  entries: BankEntry[];
+  planned: string[];
+}) {
   const rig = await rigAudioState();
   const revision = rig.configured?.revision;
   if (rig.phase !== 'running' || !revision)
     throw new Error('Play a preset first.');
-  const keep = await readKeepReady();
+  const bank = await readBank();
+  if (
+    preview &&
+    (preview.audio.session !== rig.session ||
+      preview.audio.revision !== rig.revision ||
+      preview.audio.configured?.revision !== revision ||
+      JSON.stringify(preview.entries) !== JSON.stringify(bank))
+  )
+    throw new Error(
+      'The bank or rig changed. Review the new selection before restarting.',
+    );
+  const keep = preview?.planned ?? preparationOrder(bank, revision);
   await rigAudioCommand(rig, {
     kind: 'start',
     settings: {

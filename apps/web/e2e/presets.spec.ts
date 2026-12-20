@@ -3200,14 +3200,16 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
     name: 'Saved rigs',
     exact: true,
   });
-  await savedLibrary.getByRole('button', { name: /^Keep ready/ }).click();
+  await savedLibrary.getByRole('button', { name: /^Select for bank/ }).click();
   for (const preset of [manifest.name, name]) {
     const ready = savedLibrary.getByRole('checkbox', {
-      name: `Keep ${preset} ready`,
+      name: `Include ${preset} in Gapless Bank`,
       exact: true,
     });
     await findSavedRig(savedLibrary, ready);
     await ready.check();
+    await expect(ready).toBeChecked();
+    await expect(ready).toBeEnabled();
   }
   await playSavedRig(page, name);
   await expect(rig).toBeVisible();
@@ -3241,6 +3243,38 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
       (p: { revision: string }) => p.revision === document.revision,
     ),
   ).toBe(true);
+  // Switch to a prepared alternative and back without leaving Perform or
+  // opening a new stream. Library recall below covers the separate picker path.
+  await page.getByRole('button', { name: 'Perform view', exact: true }).click();
+  const liveBank = page.getByRole('region', {
+    name: 'Gapless Bank',
+    exact: true,
+  });
+  const bankRecall = async (label: string, target: string) => {
+    const pad = liveBank.getByRole('button').filter({ hasText: label });
+    await expect(pad).toBeEnabled();
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().endsWith('/api/v1/presets/keep-ready/recall') &&
+          r.request().method() === 'POST',
+      ),
+      pad.click(),
+    ]);
+    expect(response.ok(), await response.text()).toBe(true);
+    await expect(pad).toHaveAttribute('aria-pressed', 'true');
+    await expect
+      .poll(async () => (await get()).configured.revision)
+      .toBe(target);
+    expect((await get()).session).toEqual(resident.session);
+  };
+  await bankRecall(manifest.name, document.revision);
+  await bankRecall(name, resident.configured.revision);
+  await page
+    .getByRole('button', { name: 'Edit, back to Rig', exact: true })
+    .click();
+  await expect.poll(value).toBe(changed);
+
   await goTo(page, 'Library');
   await playSavedRig(page, manifest.name);
   await expect

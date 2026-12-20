@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import { Checkbox } from '@oxidal/design-system/components/checkbox';
+import { useConfirm } from '@oxidal/design-system/components/confirm';
 import { ActionRow } from '@oxidal/design-system/components/form-layout';
 import { Caption, Title } from '@oxidal/design-system/components/text';
 import { useWideWorkspace } from '@oxidal/design-system/lib/use-media';
@@ -31,7 +32,6 @@ import { useFailure } from './lib/useFailure';
 import { requestMidiAssignments } from './midiNavigation';
 import {
   allRigs,
-  GAPLESS_BANK_SIZE,
   gaplessBank,
   playScenes,
   prepareKeepReady,
@@ -45,7 +45,7 @@ import { detailsMatch, presetSearchText } from './presetMetadata';
 /**
  * Portable rigs in the Library: rows look and play like every other
  * preset; one tap stops whatever is playing and opens the Rig page.
- * Keep ready selects the rigs to preload when audio starts.
+ * Gapless Bank keeps the player’s selection separate from loaded rigs.
  * @see docs/audio.md
  */
 /** The set list chip a Mine row shows; nothing for presets not in it. */
@@ -91,6 +91,8 @@ type OwnedRow = {
 const PANEL_ORDER = [
   'Add to set list',
   'Remove from set list',
+  'Add to Gapless Bank',
+  'Remove from Gapless Bank',
   'Duplicate',
   'Rename',
   'Download',
@@ -187,7 +189,7 @@ export function SavedRigs({
   primary?: ReactNode;
   /** After Favourites, Sort and List/Artwork. */
   toolbar?: ReactNode;
-  /** At the end of the toolbar line, after Keep ready (the category). */
+  /** At the end of the toolbar line, after bank selection (the category). */
   toolbarEnd?: ReactNode;
   /** Shown when the list has loaded and holds nothing. */
   empty?: ReactNode;
@@ -228,6 +230,7 @@ export function SavedRigs({
   const [loaded, setLoaded] = useState(false);
   const [prepared, setPreparedState] = useState<string[]>([]);
   const [choosing, setChoosing] = useState(false);
+  const { ask, dialog } = useConfirm();
   /** Worker-confirmed loaded revisions; empty when audio is not running. */
   const [ready, setReady] = useState<string[]>([]);
   const [running, setRunning] = useState(false);
@@ -334,17 +337,31 @@ export function SavedRigs({
     }
   }
   /** The device stores the choice; the screen shows what it confirmed. */
-  function setPrepared(update: (old: string[]) => string[]) {
-    const next = update(prepared);
-    setPreparedState(next);
-    void writeKeepReady(next)
-      .then((saved) => alive.current && setPreparedState(saved))
-      .catch((cause: unknown) => {
-        if (alive.current) {
-          fail(cause, 'change Keep ready');
-          void readKeepReady().then(setPreparedState, () => {});
-        }
-      });
+  async function setPrepared(revision: string, add: boolean) {
+    if (busy || !connected) return;
+    if (
+      !add &&
+      !(await ask({
+        title: 'Remove this rig from Gapless Bank?',
+        body: 'The preset stays in your Library. Controller buttons assigned to this entry will need reassignment.',
+        confirm: 'Remove',
+      }))
+    )
+      return;
+    setBusy(true);
+    clear();
+    try {
+      const saved = await readKeepReady();
+      const next = add
+        ? [...new Set([...saved, revision])]
+        : saved.filter((id) => id !== revision);
+      const result = await writeKeepReady(next);
+      if (alive.current) setPreparedState(result);
+    } catch (cause) {
+      if (alive.current) fail(cause, 'update Gapless Bank');
+    } finally {
+      if (alive.current) setBusy(false);
+    }
   }
   const alive = useRef(false);
   useEffect(() => {
@@ -521,6 +538,14 @@ export function SavedRigs({
           ]
         : []),
       {
+        label: prepared.includes(p.revision)
+          ? 'Remove from Gapless Bank'
+          : 'Add to Gapless Bank',
+        onSelect: () =>
+          void setPrepared(p.revision, !prepared.includes(p.revision)),
+        disabled: !connected || busy,
+      },
+      {
         label: 'MIDI',
         onSelect: () => void play(p.revision, true),
         disabled: !connected || busy,
@@ -654,12 +679,13 @@ export function SavedRigs({
       title={readyLine}
       onClick={() => setChoosing((v) => !v)}
     >
-      Keep ready · Gapless
+      Select for bank
       {prepared.length ? ` · ${prepared.length} selected` : ''}
     </Button>
   );
   return (
     <section className="mb-6" aria-label="Saved rigs">
+      {dialog}
       {title && (
         <Title as="h2" size="sm" className="mb-4">
           {title}
@@ -671,9 +697,9 @@ export function SavedRigs({
             Gapless preset switching
           </Title>
           <Caption>
-            Choose up to {GAPLESS_BANK_SIZE} more presets to load alongside the
-            playing rig. With none selected, Oxidal loads adjacent groups of{' '}
-            {GAPLESS_BANK_SIZE}.
+            Choose rigs for Gapless Bank. Open the bank to change their order,
+            pin favourites and choose starting scenes. A selection can wait for
+            space.
           </Caption>
           <Caption>
             Look for <strong>Ready</strong> before switching. Oxidal crossfades
@@ -815,22 +841,14 @@ export function SavedRigs({
                 choosing && (
                   <label className="inline-flex min-h-touch items-center gap-2 px-2 text-sm [&_input]:size-5">
                     <Checkbox
-                      aria-label={`Keep ${p.name} ready`}
+                      aria-label={`Include ${p.name} in Gapless Bank`}
                       checked={prepared.includes(p.revision)}
-                      disabled={
-                        busy ||
-                        (!prepared.includes(p.revision) &&
-                          prepared.length >= GAPLESS_BANK_SIZE)
-                      }
+                      disabled={busy || !connected}
                       onCheckedChange={(checked) =>
-                        setPrepared((old) =>
-                          checked === true
-                            ? [...new Set([...old, p.revision])]
-                            : old.filter((id) => id !== p.revision),
-                        )
+                        void setPrepared(p.revision, checked === true)
                       }
                     />
-                    Keep ready
+                    In bank
                   </label>
                 )
               }

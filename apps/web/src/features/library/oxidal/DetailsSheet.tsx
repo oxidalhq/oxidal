@@ -16,6 +16,7 @@ import { factoryRoles, factoryTopologySummary } from '../../../factoryRecipes';
 import { isFactoryVoice, primaryCapture } from '../../../factoryVoices';
 import { friendlyError } from '../../../lib/friendlyError';
 import { ReviewBuffer } from '../../rig/PresetBuffer';
+import { addToBank } from '../addToBank';
 import { setListMember } from '../setList';
 import { type CardHandlers, cardLine, primaryFor } from './cardActions';
 import {
@@ -85,6 +86,20 @@ export function SoundDetails({
   const listed = useSetListPlace(item.built?.revision);
   const [setList, setSetList] = useState('');
   const [adding, setAdding] = useState(false);
+  async function saveInBank() {
+    setAdding(true);
+    setSetList('');
+    try {
+      const revision = item.built?.revision ?? (await unit.build(item));
+      if (!revision) return;
+      await addToBank(revision);
+      setSetList(`${item.name} is in Gapless Bank.`);
+    } catch (cause) {
+      setSetList(friendlyError(cause, 'add this sound to Gapless Bank'));
+    } finally {
+      setAdding(false);
+    }
+  }
   async function addToSetList() {
     setAdding(true);
     setSetList('');
@@ -132,6 +147,13 @@ export function SoundDetails({
           {listed.place
             ? `In the set list #${listed.place}`
             : 'Add to set list'}
+        </Button>
+        <Button
+          variant="outline"
+          disabled={!copyable || adding || unit.busy || !unit.connected}
+          onClick={() => void saveInBank()}
+        >
+          Add to Gapless Bank
         </Button>
         <Button
           variant="outline"
@@ -212,8 +234,8 @@ export function SoundDetails({
       )}
       {!copyable && state.kind !== 'loading' && (
         <Caption>
-          Install what it needs first; then it can join the set list or be
-          copied.
+          Install the missing tones or packs before adding this sound to Gapless
+          Bank, putting it in the set list or making a copy.
         </Caption>
       )}
       {setList && <Caption role="status">{setList}</Caption>}
