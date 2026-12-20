@@ -273,10 +273,10 @@ export function MonitoringHistory() {
               <details className="border-y border-border py-1 text-sm [&>p]:mb-3 [&>p]:text-muted-foreground [&>summary]:flex [&>summary]:min-h-touch [&>summary]:cursor-pointer [&>summary]:items-center [&>summary]:justify-between [&>summary]:gap-3 [&>summary]:font-medium [&>summary]:after:text-lg [&>summary]:after:text-muted-foreground [&>summary]:after:content-['›'] open:[&>summary]:after:content-['−']">
                 <summary>Recording details</summary>
                 <Caption>
-                  Recorded even with the browser closed; up to 8 MiB survives
-                  restarts. Gaps mark stale audio, session changes or missed
-                  samples. Exports include recorder identity and elapsed time
-                  for clock corrections.
+                  The device records with the browser closed and rotates the
+                  oldest files at 500 MB. Gaps mark stale audio, session changes
+                  or missed samples. Exports include recorder identity and
+                  elapsed time for clock corrections.
                 </Caption>
               </details>
             </>

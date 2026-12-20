@@ -14,8 +14,8 @@ use std::{
     },
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
-const FILE_BYTES: u64 = 2 * 1024 * 1024;
-const FILE_COUNT: usize = 4;
+const FILE_BYTES: u64 = 5_000_000;
+const FILE_COUNT: usize = 100;
 const MAX_RECORD_BYTES: usize = 16 * 1024;
 const PAGE_RECORDS: usize = 720;
 
@@ -92,52 +92,70 @@ impl Journal {
         file.write_all(b"\n")?;
         file.flush()
     }
-    fn read(&self) -> io::Result<History> {
-        self.read_limit(PAGE_RECORDS)
-    }
-    fn read_limit(&self, limit: usize) -> io::Result<History> {
+    // Pin file handles and byte lengths briefly. A slow export never holds
+    // the writer lock while reading, validating or sending records.
+    fn files(&self, count: usize) -> io::Result<Vec<io::Take<fs::File>>> {
         let _guard = self
             .lock
             .lock()
             .map_err(|_| io::Error::other("history lock"))?;
-        let mut records = VecDeque::new();
-        let mut skipped = 0;
-        for index in (0..FILE_COUNT).rev() {
+        let mut files = Vec::new();
+        for index in (0..count).rev() {
             let file = match fs::File::open(self.file(index)) {
                 Ok(f) => f,
                 Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
                 Err(e) => return Err(e),
             };
-            // A modified/oversized file cannot force an unbounded read or allocation.
-            let reader = BufReader::new(file.take(FILE_BYTES));
-            for line in reader.split(b'\n') {
+            let size = file.metadata()?.len().min(FILE_BYTES);
+            files.push(file.take(size));
+        }
+        Ok(files)
+    }
+    fn scan(
+        &self,
+        files: Vec<io::Take<fs::File>>,
+        mut accept: impl FnMut(Record) -> io::Result<()>,
+    ) -> io::Result<History> {
+        let mut skipped = 0;
+        for file in files {
+            for line in BufReader::new(file).split(b'\n') {
                 let line = line?;
                 if line.is_empty() {
                     continue;
                 }
-                if line.len() > MAX_RECORD_BYTES {
+                if line.len() <= MAX_RECORD_BYTES
+                    && let Ok(record) = serde_json::from_slice::<Record>(&line)
+                    && record.schema == 1
+                {
+                    accept(record)?;
+                } else {
                     skipped += 1;
-                    continue;
-                }
-                match serde_json::from_slice::<Record>(&line) {
-                    Ok(record) if record.schema == 1 => {
-                        if records.len() == limit {
-                            records.pop_front();
-                        }
-                        records.push_back(record);
-                    }
-                    _ => skipped += 1,
                 }
             }
         }
         Ok(History {
-            records: records.into(),
+            records: vec![],
             interval_seconds: 5,
             storage_limit_bytes: FILE_BYTES * FILE_COUNT as u64,
             skipped_records: skipped,
             dropped_samples: self.dropped.load(Ordering::Relaxed),
             storage_error: self.failed.load(Ordering::Relaxed),
         })
+    }
+    fn read(&self) -> io::Result<History> {
+        let mut page = VecDeque::new();
+        // Bound dashboard work independently of total retention.
+        let files =
+            self.files(1 + (PAGE_RECORDS * MAX_RECORD_BYTES).div_ceil(FILE_BYTES as usize))?;
+        let mut history = self.scan(files, |record| {
+            if page.len() == PAGE_RECORDS {
+                page.pop_front();
+            }
+            page.push_back(record);
+            Ok(())
+        })?;
+        history.records = page.into();
+        Ok(history)
     }
 }
 fn timestamp() -> u64 {
@@ -244,24 +262,55 @@ pub(super) async fn state(State(shared): State<Arc<Shared>>) -> impl IntoRespons
 /// Download all retained, validated records; never expose corrupt raw lines or other files.
 pub(super) async fn export(State(shared): State<Arc<Shared>>) -> impl IntoResponse {
     let journal = shared.history.clone();
-    let result = tokio::task::spawn_blocking(move || journal.read_limit(usize::MAX)).await;
-    match result {
-        Ok(Ok(history)) => (
-            [
-                (header::CACHE_CONTROL, "no-store"),
-                (
-                    header::CONTENT_DISPOSITION,
-                    "attachment; filename=monitor-history.json",
-                ),
-            ],
-            Json(history),
-        )
-            .into_response(),
-        _ => crate::failure(
+    let snapshot = journal.clone();
+    let Ok(Ok(files)) = tokio::task::spawn_blocking(move || snapshot.files(FILE_COUNT)).await
+    else {
+        return crate::failure(
             axum::http::StatusCode::SERVICE_UNAVAILABLE,
             "Monitoring history export is unavailable",
-        ),
-    }
+        );
+    };
+    let (send, mut receive) = tokio::sync::mpsc::channel::<io::Result<Vec<u8>>>(4);
+    let task = tokio::task::spawn_blocking(move || -> io::Result<()> {
+        let chunk = |data| {
+            send.blocking_send(Ok(data))
+                .map_err(|_| io::Error::other("export closed"))
+        };
+        let mut buffer = br#"{"records":["#.to_vec();
+        let mut first = true;
+        let summary = journal.scan(files, |record| {
+            if !first {
+                buffer.push(b',');
+            }
+            first = false;
+            serde_json::to_writer(&mut buffer, &record)?;
+            if buffer.len() >= 65536 {
+                chunk(std::mem::take(&mut buffer))?;
+            }
+            Ok(())
+        })?;
+        let mut metadata = serde_json::to_value(summary)?;
+        metadata.as_object_mut().unwrap().remove("records");
+        buffer.extend_from_slice(b"],");
+        buffer.extend_from_slice(&serde_json::to_vec(&metadata)?[1..]);
+        chunk(buffer)
+    });
+    let stream = async_stream::stream! {
+        while let Some(piece)=receive.recv().await{yield piece;}
+        if !matches!(task.await,Ok(Ok(()))){yield Err(io::Error::other("incomplete history export"));}
+    };
+    (
+        [
+            (header::CACHE_CONTROL, "no-store"),
+            (header::CONTENT_TYPE, "application/json"),
+            (
+                header::CONTENT_DISPOSITION,
+                "attachment; filename=monitor-history.json",
+            ),
+        ],
+        axum::body::Body::from_stream(stream),
+    )
+        .into_response()
 }
 
 #[cfg(test)]
@@ -311,7 +360,9 @@ mod tests {
         let reopened = Journal::new(root.clone());
         assert_eq!(reopened.read().unwrap().records.len(), 1);
         assert_eq!(reopened.read().unwrap().skipped_records, 1);
-        for _ in 0..5 {
+        let snapshot = reopened.files(FILE_COUNT).unwrap();
+        assert_eq!(FILE_COUNT as u64 * FILE_BYTES, 500_000_000);
+        for _ in 0..=FILE_COUNT {
             OpenOptions::new()
                 .write(true)
                 .open(journal.file(0))
@@ -322,7 +373,14 @@ mod tests {
         }
         assert!(!journal.file(FILE_COUNT).exists());
         assert_eq!(fs::read_dir(&root).unwrap().count(), FILE_COUNT);
-        assert!(reopened.read().unwrap().records.len() <= PAGE_RECORDS);
+        let mut seen = 0;
+        reopened
+            .scan(snapshot, |_| {
+                seen += 1;
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(seen, 1);
         fs::remove_dir_all(root).unwrap();
     }
 }

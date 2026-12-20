@@ -3288,7 +3288,7 @@ async fn monitoring_history_records_without_a_browser_and_exports_validated_samp
     .await
     .unwrap();
     assert_eq!(history["interval_seconds"], 5);
-    assert_eq!(history["storage_limit_bytes"], 8 * 1024 * 1024);
+    assert_eq!(history["storage_limit_bytes"], 500_000_000);
     assert!(history["records"][0]["recorded_at_ms"].as_u64().unwrap() > 0);
     assert!(history["records"][0]["readings"]["error"].is_null());
     let download = client
