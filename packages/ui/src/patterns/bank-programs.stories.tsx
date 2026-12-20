@@ -67,3 +67,28 @@ export const ReplacedRig: Story = {
     ).toBeEnabled();
   },
 };
+
+export const TenPrograms: Story = {
+  args: {
+    name: 'MIDI Captain',
+    rigs: Array.from({ length: 6 }, (_, i) => ({
+      id: 'rig' + i,
+      name: 'Rig ' + (i + 1),
+    })),
+    profile: {
+      input: 'hw:Captain,0,0',
+      channel: 1,
+      scenes: 4,
+      entries: ['removed', null, null, null, null, null],
+    },
+    input: 'hw:Captain,0,0',
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Match bank order' }),
+    );
+    await expect(canvas.getByLabelText(/^Program 10/)).toHaveValue('rig5');
+    await expect(canvas.queryByText(/Press C\+D/)).toBeNull();
+  },
+};

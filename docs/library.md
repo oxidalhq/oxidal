@@ -96,6 +96,24 @@ The level comparison reads existing measurements for the saved versions.
 It does not measure your live input, change gain or predict how loud two
 overlapping rigs will be. Listen to the transitions before a show.
 
+### Using multiple MIDI controllers
+
+In **Settings → MIDI → Gapless Bank programs**, choose a layout for each
+enabled input. Oxidal supports up to four MIDI inputs. Two controllers can
+use the same channel and programs independently when the device reports
+them as separate inputs. Controllers merged onto one MIDI input share that
+input's layout.
+
+With **Custom · consecutive programs**, choose the number of scene programs
+first, then the number of rig programs. For example, a ten-switch controller
+can use P1–P4 for scenes and P5–P10 for six rigs. For a dedicated rig
+controller set scene programs to zero. The first program, P1, is MIDI value 0. A rig needs no scenes to be recalled.
+
+Perform shows the assignments for each input. With multiple inputs, **1·A**
+means switch A on input 1 and **2·P5** means program 5 on input 2. An
+unassigned program or missing scene leaves the current rig playing.
+**Match bank order** previews changes only for that input. Save to apply.
+
 ### Playing a mixed bank with Chocolate 1
 
 Before testing footswitches, open **Settings → MIDI → Gapless Bank programs**.

@@ -1,7 +1,11 @@
 import { expect, it } from 'vitest';
 
 import type { RigAudioState } from '../../api';
-import { bankController } from './bankController';
+import { bankControllers } from './bankController';
+
+function bankController(...args: Parameters<typeof bankControllers>) {
+  return bankControllers(...args)[0] ?? null;
+}
 
 const profiles = [
   {
@@ -88,4 +92,68 @@ it('keeps the confirmed page on a rig switch and waits for fresh evidence after 
   expect(page()).toBe('Page unknown');
   switched.midi = control(1).midi;
   expect(page()).toBe('01 · Scenes');
+});
+
+it('keeps identical programs on two separate ports independent even when profiles are saved in reverse order', () => {
+  const second = {
+    ...profiles[0]!,
+    input: 'hw:Other,0,0',
+    entries: ['rig1', 'rig2', null, null],
+  };
+  const state = control(6);
+  const pair = [profiles[0]!, second];
+  const [one, two] = bankControllers(pair, state);
+  expect(one?.binding('rig2')).toBe('B');
+  expect(two?.binding('rig2')).toBe('A');
+  expect(one?.label).toContain('Input 1');
+  expect(two?.label).toContain('Input 2');
+  expect(bankControllers(pair, control(6, true)).map((c) => c.page)).toEqual([
+    '02 · Rigs',
+    'Page unknown',
+  ]);
+  state.midi!.connected = false;
+  expect(bankControllers(pair, state).map((c) => c.page)).toEqual([
+    'Disconnected',
+    '02 · Rigs',
+  ]);
+});
+
+it('keeps a custom ten-program layout independent of Chocolate pages and scene count', () => {
+  const custom = {
+    input: 'hw:Other,0,0',
+    channel: 1,
+    scenes: 4,
+    entries: ['aa', 'bb', 'cc', 'dd', 'ee', 'ff'],
+  };
+  const state = control(15, true);
+  const pair = [...profiles, custom];
+  const [one, two] = bankControllers(pair, state);
+  expect(one?.binding('cc')).toBe('P7');
+  expect(one?.binding('ff')).toBe('P10');
+  expect(one?.page).toBe('P7');
+  expect(one?.hint).toBe('Scenes P1–P2 · Rigs P5–P10');
+  expect(two?.page).toBe('Page unknown');
+  const customOnly = (program: number) => {
+    const test = control(program);
+    return bankController([{ ...custom, input: profiles[0]!.input }], test);
+  };
+  expect(customOnly(3)?.page).toBe('P4 · No scene');
+  expect(customOnly(10)?.page).toBe('P11 · Unassigned');
+  expect(bankControllers(pair, { ...state, scenes: null })[0]?.hint).toBe(
+    'This rig has no scenes. Rigs P5–P10',
+  );
+  expect(bankController([{ ...custom, channel: 2 }], state)?.page).toBe(
+    'Programs',
+  );
+  expect(bankController([{ ...custom, scenes: 0 }], state)?.binding('aa')).toBe(
+    'P1',
+  );
+});
+
+it('respects empty custom slots and ignores learned messages', () => {
+  const state = control(5);
+  const custom = [{ ...profiles[0]!, chocolate: false }];
+  expect(bankController(custom, state)?.page).toBe('P6 · Unassigned');
+  state.midi!.recent![0]!.learned = true;
+  expect(bankController(custom, state)?.page).toBe('Programs');
 });

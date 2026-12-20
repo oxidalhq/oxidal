@@ -59,7 +59,7 @@ export function GaplessBank({
   collapsed,
   onCollapsedChange,
   nextSong,
-  controller,
+  controllers,
   setup,
   className,
 }: {
@@ -69,7 +69,11 @@ export function GaplessBank({
   collapsed?: boolean;
   onCollapsedChange?: (collapsed: boolean) => void;
   nextSong?: string;
-  controller?: { label: string; scenes: readonly string[]; hint?: string };
+  controllers?: readonly {
+    label: string;
+    scenes: readonly string[];
+    hint?: string;
+  }[];
   setup?: string;
   className?: string;
 }) {
@@ -192,7 +196,9 @@ export function GaplessBank({
                   >
                     <span className="flex w-full min-w-0 items-baseline gap-2">
                       {entry.binding && (
-                        <span className="font-mono">{entry.binding}</span>
+                        <span className="max-w-[45%] font-mono">
+                          {entry.binding}
+                        </span>
                       )}{' '}
                       <span className="line-clamp-2 min-w-0">{entry.name}</span>
                     </span>{' '}
@@ -203,12 +209,15 @@ export function GaplessBank({
               })}
             </div>
           )}
-          {controller && (
+          {controllers?.map((controller, i) => (
             <div
+              key={i}
               role="status"
               className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 text-sm"
             >
-              <strong>{controller.label}</strong>
+              <strong className="min-w-0 [overflow-wrap:anywhere]">
+                {controller.label}
+              </strong>
               {!!controller.scenes.length && (
                 <div
                   role="group"
@@ -229,7 +238,7 @@ export function GaplessBank({
                 <span className="text-muted-foreground">{controller.hint}</span>
               )}
             </div>
-          )}
+          ))}
           {setup && (
             <p role="status" className="text-sm">
               {setup}{' '}

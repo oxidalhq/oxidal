@@ -17,7 +17,7 @@ import {
   readBank,
   recallBankEntry,
 } from '../../presetChoices';
-import { bankController } from './bankController';
+import { bankControllers } from './bankController';
 
 /** Library order and membership are separate from live worker confirmation.
  * @see docs/library.md#gapless-preset-switching
@@ -88,24 +88,47 @@ export function LiveBank({
     };
   }, [state.session]);
   if (!entries.length || state.phase !== 'running') return null;
-  const controller = bankController(profiles, state.control);
-  const removed = controller?.assignments.flatMap((id, i) =>
-    id && !entries.some((entry) => entry.id === id)
-      ? [String.fromCharCode(65 + i)]
-      : [],
+  const controllers = bankControllers(profiles, state.control);
+  const midi = state.control?.midi;
+  const ports = midi?.input_ports ?? [];
+  const tag = (source: number, text: string) =>
+    ports.length > 1 ? `${source + 1}·${text}` : text;
+  const removed = controllers.flatMap((controller) =>
+    controller.assignments.flatMap((id, i) =>
+      id && !entries.some((entry) => entry.id === id)
+        ? [tag(controller.source, controller.rigLabel(i))]
+        : [],
+    ),
   );
-  const setup = removed?.length
-    ? `Removed from bank · ${removed.join(', ')}. Reassign in Gapless Bank programs.`
-    : profiles?.length === 0 && state.control?.midi?.connected
-      ? 'No bank layout saved. MIDI programs can load the Set list and clear ready rigs.'
-      : undefined;
+  const unmapped =
+    profiles &&
+    ports.flatMap((port, i) => {
+      const connected =
+        i === 0 ? midi?.connected : midi?.sources?.[i - 1]?.connected;
+      return connected && !profiles.some((p) => p.input === port)
+        ? [i + 1]
+        : [];
+    });
+  const setup = [
+    removed.length &&
+      `Removed from bank · ${removed.join(', ')}. Reassign in Gapless Bank programs.`,
+    unmapped?.length &&
+      `No bank layout for MIDI input ${unmapped.join(', ')}. Program changes can load the Set list and clear ready rigs.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
   const loaded = new Map(state.control?.prepared?.map((p) => [p.revision, p]));
   const rows = entries.map((entry): GaplessEntry => {
     const target = loaded.get(entry.revision);
     const current = entry.revision === playing;
     return {
       id: entry.id,
-      binding: controller?.binding(entry.id),
+      binding: controllers
+        .flatMap((controller) => {
+          const binding = controller.binding(entry.id);
+          return binding ? [tag(controller.source, binding)] : [];
+        })
+        .join(' '),
       // A renamed copy retains the source manifest's name in the worker.
       // Use the same saved identity whether the rig is playing or standing by.
       name: names.get(entry.revision) ?? entry.revision.slice(0, 8),
@@ -144,15 +167,7 @@ export function LiveBank({
       <GaplessBank
         entries={rows}
         setup={perform ? setup : undefined}
-        controller={
-          perform && controller
-            ? {
-                label: `Chocolate 1 · ${controller.page}`,
-                scenes: controller.scenes,
-                hint: controller.hint,
-              }
-            : undefined
-        }
+        controllers={perform ? controllers : undefined}
         onRecall={(id) => void recall(id)}
         disabled={pending || disabled}
         collapsed={collapsed}

@@ -38,10 +38,12 @@ function LiveBank({ rows }: { rows: GaplessEntry[] }) {
           : row,
       )}
       nextSong="Slow Blues"
-      controller={{
-        label: 'Chocolate 1 · 01 · Scenes',
-        scenes: ['A · Clean', 'B · Blues', 'C · Brutal', 'D · Lead'],
-      }}
+      controllers={[
+        {
+          label: 'Chocolate 1 · Ch 1 · 01 · Scenes',
+          scenes: ['A · Clean', 'B · Blues', 'C · Brutal', 'D · Lead'],
+        },
+      ]}
       onRecall={setPlaying}
     />
   );
@@ -147,11 +149,13 @@ export const NoScenes: StoryObj = {
         },
         { ...entries[1]!, binding: undefined, state: 'ready' },
       ]}
-      controller={{
-        label: 'Chocolate 1 · 01 · Scenes',
-        scenes: [],
-        hint: 'This rig has no scenes. Press C+D for 02, then A–D for a rig.',
-      }}
+      controllers={[
+        {
+          label: 'Chocolate 1 · Ch 1 · 01 · Scenes',
+          scenes: [],
+          hint: 'This rig has no scenes. Press C+D for 02, then A–D for a rig.',
+        },
+      ]}
       setup="Removed from bank · D. Reassign in Gapless Bank programs."
       onRecall={() => {}}
     />
@@ -173,4 +177,38 @@ export const NoScenes: StoryObj = {
 
 export const Empty: StoryObj = {
   render: () => <LiveBank rows={[]} />,
+};
+
+export const TwoInputs: StoryObj = {
+  render: () => (
+    <GaplessBank
+      entries={entries.map((entry, i) => ({
+        ...entry,
+        binding: `1·${entry.binding} 2·P${i + 5}`,
+      }))}
+      controllers={[
+        {
+          label: 'Input 1 · Chocolate 1 · Ch 1 · 02 · Rigs',
+          scenes: [],
+          hint: 'A+B for scenes',
+        },
+        {
+          label: 'Input 2 · MIDI Captain · Ch 1 · P6',
+          scenes: [],
+          hint: 'Scenes P1–P4 · Rigs P5–P10',
+        },
+      ]}
+      onRecall={() => {}}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByRole('button', { name: /1·B 2·P6 Blue Hammer/ }),
+    ).toBeDisabled();
+    await expect(canvas.getByText(/Input 2 · MIDI Captain/)).toBeVisible();
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(
+      canvasElement.clientWidth,
+    );
+  },
 };

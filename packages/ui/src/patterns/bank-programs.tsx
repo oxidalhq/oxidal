@@ -67,7 +67,7 @@ export function BankPrograms({
     : !!profile;
   const invalid = first + size > 128 || first + size === 0;
   const outOfOrder =
-    chocolate &&
+    !invalid &&
     rigs.length > 0 &&
     layout?.entries.some((id, i) => id !== (rigs[i]?.id ?? null));
   return (
@@ -193,13 +193,16 @@ export function BankPrograms({
                 size="sm"
                 variant="outline"
                 onClick={() =>
-                  setAssigned(rigs.slice(0, 4).map((rig) => rig.id))
+                  setAssigned(rigs.slice(0, size).map((rig) => rig.id))
                 }
               >
                 Match bank order
               </Button>
               <Caption>
-                Preview the first four rigs on A–D. Save the layout to apply.
+                {chocolate
+                  ? 'Preview the first four rigs on A–D.'
+                  : 'Preview the bank in rig program order.'}{' '}
+                Save the layout to apply.
               </Caption>
             </div>
           )}

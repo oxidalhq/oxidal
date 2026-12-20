@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import type { RigAudioState } from '../../api';
+import type { MidiMap, RigAudioState } from '../../api';
 import { LiveBank } from './LiveBank';
 
 const library = [
@@ -11,6 +11,7 @@ const library = [
   { revision: 'd', name: 'AC09 Nested' },
 ];
 const mapped = ['id-a', 'id-b', 'id-c', 'id-d'];
+const extra: NonNullable<MidiMap['bank_profiles']> = [];
 
 vi.mock('../../api', () => ({
   midiMap: async () => ({
@@ -19,8 +20,10 @@ vi.mock('../../api', () => ({
         input: 'SINCO',
         chocolate: true,
         channel: 1,
+        scenes: 4,
         entries: mapped,
       },
+      ...extra,
     ],
   }),
 }));
@@ -32,8 +35,31 @@ vi.mock('../../presetChoices', () => ({
 
 afterEach(() => {
   mapped[1] = 'id-b';
+  extra.length = 0;
   cleanup();
   localStorage.clear();
+});
+
+it('shows each input on the same pad and flags only the removed custom program', async () => {
+  extra.push({
+    input: 'Captain',
+    channel: 1,
+    scenes: 4,
+    entries: ['id-c', 'id-a', null, 'removed', 'id-b', 'id-d'],
+  });
+  const state = playback('c');
+  const midi = state.control!.midi!;
+  midi.input_ports = ['SINCO', 'Captain'];
+  midi.sources = [{ connected: true }];
+  render(
+    <LiveBank perform state={state} disabled={false} onRefresh={vi.fn()} />,
+  );
+  expect(
+    await screen.findByRole('button', { name: '1·C 2·P5 AC10 Stage Playing' }),
+  ).toBeDisabled();
+  expect(screen.getByText(/Input 2 · Captain · Ch 1/)).toBeVisible();
+  expect(screen.getByText(/Removed from bank · 2·P8/)).toBeVisible();
+  expect(screen.getByText(/This rig has no scenes. Rigs P5–P10/)).toBeVisible();
 });
 
 it('reports a removed switch without assigning the replacement rig to it', async () => {
