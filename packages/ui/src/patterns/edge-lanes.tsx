@@ -280,10 +280,18 @@ export function EdgeLane({
       <div
         className={cn(
           'flex min-h-0 flex-1 gap-3',
+          figureBackdrop && 'max-[960px]:gap-0',
           side === 'right' && 'flex-row-reverse',
         )}
       >
-        <div className={stopped ? 'w-max' : 'w-8'}>{meter}</div>
+        <div
+          className={cn(
+            stopped ? 'w-max' : 'w-8',
+            !stopped && figureBackdrop && 'max-[960px]:w-5',
+          )}
+        >
+          {meter}
+        </div>
         {showFigures && shown.length > 0 && (
           <div
             role="group"
@@ -411,7 +419,12 @@ export function EdgeLanes({
   );
   const room =
     ((size?.height ?? 0) - 88 + 16) / count - 16 - (figureBackdrop ? 8 : 0);
-  const scale = Math.max(1, Math.min(figureScale, room / 40));
+  // Keep the centre of the selected pedal reachable on narrow canvases.
+  const widthLimit =
+    figureBackdrop && size
+      ? 1 + Math.max(0, size.width - 960) / 480
+      : figureScale;
+  const scale = Math.max(1, Math.min(figureScale, room / 40, widthLimit));
   const faint: Faint = !playing ? 'full' : moving ? 'busy' : 'idle';
   return (
     <div

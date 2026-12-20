@@ -36,18 +36,14 @@ export function CompactRig({
       role="group"
       aria-label="Signal and processing"
     >
-      <button
-        type="button"
-        aria-label="Input levels and guitar"
-        onClick={guitar}
-      >
+      <button type="button" title="Input levels and guitar" onClick={guitar}>
         IN {peak(input)}
       </button>
       <button type="button" onClick={processing}>
         <span>CPU {cpu == null ? '—' : Math.round(cpu) + '%'}</span>
         <span>DSP {dsp == null ? '—' : Math.round(dsp) + '%'}</span>
       </button>
-      <button type="button" aria-label="Output and guitar" onClick={levels}>
+      <button type="button" title="Output and guitar" onClick={levels}>
         OUT {muted ? 'Muted' : peak(output)}
       </button>
     </div>
