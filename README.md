@@ -127,6 +127,10 @@ rigs on the same audio stream. No plugins load during the switch.
 3. Use the **Ready** pads in Edit or Perform. Bank pads only recall loaded
    rigs. A normal preset change outside the bank can restart audio.
 
+In Perform, **Manual** keeps the controller's rig and scene switches fixed.
+With **Auto Scene**, pick a rig on the controller and use those same switches
+for scenes. Press your chosen scene again to return to rigs.
+
 The [bank guide](docs/library.md#gapless-preset-switching) covers preparation,
 level comparisons and [MIDI assignments](docs/interface.md#gapless-bank-programs).
 

@@ -280,7 +280,7 @@ normal set-list navigation. Resolve conflicting preset Program mappings
 before turning it on.
 
 For the original M-Vave Chocolate in the tested USB bank configuration,
-the display and zero-based Program Change numbers are as follows.
+**Manual** uses these pages and zero-based Program Change numbers by default.
 
 | Display | A through D                                          | Page change                         |
 | ------- | ---------------------------------------------------- | ----------------------------------- |
@@ -291,7 +291,16 @@ The controller stays on its selected page. Perform uses the latest observed
 program to identify the page. Confirm your controller's messages first, as
 other firmware and modes may differ. Keep CC 2 and 3 free for page changes.
 Unassigned programs and unavailable destinations leave the sound alone.
-Use a custom layout for controllers with different program ranges.
+**Auto Scene** puts rigs 1–4 on page 01 and 5–8 on page 02 if assigned.
+Select a rig with scenes from the pedal, then use that page's switches for
+scenes. Press the last selected scene again to return to rigs. See the
+[worked example](library.md#playing-a-mixed-bank-with-chocolate-1).
+
+Use a custom layout for other program ranges. Set **Rig switches per page**
+to the number of consecutive rig programs your controller sends per page.
+The first switch on each rig page selects scene 1 while Auto Scene is active.
+Dedicated scene programs keep their own assignments. Oxidal responds to
+the programs received and cannot change the controller's display.
 
 ## Protect
 

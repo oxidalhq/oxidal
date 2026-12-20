@@ -1,8 +1,75 @@
-//! Manual bank commands never use the set list's cold-load fallback.
+//! Bank commands never use the set list's cold-load fallback.
 //! @see docs/library.md#gapless-preset-switching
 use super::*;
 use oxidal_engine::protocol::{RigAudioState, SceneCommand};
 use oxidal_presets::{BankProfile, CatalogStore, MidiMap};
+
+// The worker owns the playing rig. Never carry a switch role across a stop,
+// controller disconnect or change of rig, even when the browser is closed.
+pub(super) fn prune(shared: &Shared, state: &RigAudioState) {
+    if shared.midi_action.borrow().auto_scenes.is_empty() {
+        return;
+    }
+    shared.midi_action.send_if_modified(|action| {
+        let before = action.auto_scenes.len();
+        action.auto_scenes.retain(|role| {
+            state.phase == AudioPhase::Running
+                && state.control.as_ref().is_some_and(|control| {
+                    let midi = &control.midi;
+                    control.session == role.rig_session
+                        && midi
+                            .input_ports
+                            .iter()
+                            .position(|port| port == &role.input)
+                            .is_some_and(|i| {
+                                if i == 0 {
+                                    midi.connected
+                                } else {
+                                    midi.sources.get(i - 1).is_some_and(|s| s.connected)
+                                }
+                            })
+                })
+        });
+        action.auto_scenes.len() != before
+    });
+}
+
+fn rig_page(profile: &BankProfile, message: Message) -> Option<(u8, u8)> {
+    let Message::Program { channel, program } = message else {
+        return None;
+    };
+    let offset = program.checked_sub(profile.scenes)?;
+    if channel != profile.channel || usize::from(offset) >= profile.entries.len() {
+        return None;
+    }
+    let width = if profile.chocolate {
+        4
+    } else {
+        profile.page_size.unwrap_or(128)
+    };
+    let index = offset.checked_rem(width)?;
+    Some((program - index, index))
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Role {
+    Normal,
+    Select(u8),
+    Return,
+}
+
+fn role_for(active: Option<&AutoScene>, page: Option<(u8, u8)>) -> Role {
+    match (active, page) {
+        (Some(role), Some((start, index))) if start == role.page_start => {
+            if role.selected == Some(index) {
+                Role::Return
+            } else {
+                Role::Select(index)
+            }
+        }
+        _ => Role::Normal,
+    }
+}
 
 #[derive(Debug, PartialEq, Eq)]
 enum Action<'a> {
@@ -59,31 +126,101 @@ pub(super) async fn handle(shared: &Arc<Shared>, map: &MidiMap, event: &Event) -
     {
         return true;
     }
-    let Some(action) = map
-        .bank_profiles
-        .iter()
-        .find(|p| p.input == port)
-        .and_then(|p| route(p, event.message))
-    else {
+    let Some(profile) = map.bank_profiles.iter().find(|p| p.input == port) else {
         return false;
     };
-    if action == Action::Ignore || event.local_program {
+    let Some(action) = route(profile, event.message) else {
+        return false;
+    };
+    if event.local_program {
         return true;
     }
-    let result = if !listens_on(map, event.source, channel_of(event.message).unwrap_or(0))
+    if !listens_on(map, event.source, channel_of(event.message).unwrap_or(0))
         || !event.origin.as_ref().is_some_and(|o| o.active_rig(shared))
     {
-        Err("Start a rig before using the Gapless Bank".to_owned())
-    } else {
-        match action {
-            Action::Scene(index) => scene_by_index(shared, index).await,
-            Action::Entry(id) => switch_bank(shared, id, None).await,
-            Action::Empty => Err("This program has no Gapless Bank assignment".into()),
-            Action::Ignore => unreachable!(),
+        if action != Action::Ignore {
+            record(
+                shared,
+                &Err("Start a rig before using the Gapless Bank".to_owned()),
+            );
+        }
+        return true;
+    }
+    if !profile.auto_scene {
+        if action != Action::Ignore {
+            record(shared, &dispatch(shared, action).await);
+        }
+        return true;
+    }
+    let page = rig_page(profile, event.message);
+    let control = shared.rig_playback.snapshot().control;
+    let mut active = shared
+        .midi_action
+        .borrow()
+        .auto_scenes
+        .iter()
+        .find(|s| {
+            s.input == port
+                && s.map_revision == map.revision
+                && control.as_ref().is_some_and(|c| c.session == s.rig_session)
+        })
+        .cloned();
+    let role = role_for(active.as_ref(), page);
+    let result = match role {
+        Role::Select(index) => {
+            let result = scene_by_index(shared, usize::from(index)).await;
+            if result.is_ok()
+                && let Some(last) = &mut active
+            {
+                last.selected = Some(index);
+            }
+            result
+        }
+        Role::Return => {
+            active = None;
+            Ok("Rig switches select rigs again".into())
+        }
+        Role::Normal => {
+            if action == Action::Ignore && active.is_none() {
+                return true;
+            }
+            active = None;
+            let recall = matches!(action, Action::Entry(_));
+            let result = dispatch(shared, action).await;
+            if recall
+                && result.is_ok()
+                && let Some((page_start, _)) = page
+                && let Some(current) = shared.rig_playback.snapshot().control
+                && current.scenes.is_some_and(|s| !s.scenes.is_empty())
+            {
+                active = Some(AutoScene {
+                    input: port.to_owned(),
+                    rig_session: current.session,
+                    map_revision: map.revision.clone(),
+                    page_start,
+                    selected: None,
+                });
+            }
+            result
         }
     };
-    record(shared, &result);
+    shared.midi_action.send_modify(|status| {
+        status.auto_scenes.retain(|s| s.input != port);
+        status.auto_scenes.extend(active);
+        status.seq += 1;
+        status.ok = result.is_ok();
+        status.message = result.unwrap_or_else(|error| error);
+    });
     true
+}
+
+async fn dispatch(shared: &Arc<Shared>, action: Action<'_>) -> Result<String, String> {
+    match action {
+        Action::Scene(index) => scene_by_index(shared, index).await,
+        Action::Entry(id) => switch_bank(shared, id, None).await,
+        Action::Empty => Err("This program has no Gapless Bank assignment".into()),
+        Action::Ignore => Ok("Rig switches select rigs again".into()),
+    }
 }
 
 fn playing(shared: &Shared) -> Result<RigAudioState, String> {
@@ -226,6 +363,8 @@ mod tests {
             scenes: 4,
             entries: (0..4).map(|i| Some(format!("rig{i}"))).collect(),
             chocolate: true,
+            auto_scene: false,
+            page_size: None,
         }
     }
     fn pc(program: u8) -> Message {
@@ -240,6 +379,59 @@ mod tests {
             controller,
             value: 5,
         }
+    }
+
+    #[test]
+    fn auto_scene_stays_on_the_recalled_page_until_repeat_or_page_change() {
+        let mut p = profile();
+        p.auto_scene = true;
+        p.scenes = 0;
+        p.entries.extend((4..8).map(|i| Some(format!("rig{i}"))));
+        for start in [0, 4] {
+            assert_eq!(
+                route(&p, pc(start + 3)),
+                Some(Action::Entry(format!("rig{}", start + 3).as_str()))
+            );
+            let mut active = AutoScene {
+                input: p.input.clone(),
+                map_revision: "map".into(),
+                rig_session: "rig".into(),
+                page_start: start,
+                selected: None,
+            };
+            let press = |s: &AutoScene, event| role_for(Some(s), rig_page(&p, event));
+            assert_eq!(press(&active, pc(start)), Role::Select(0));
+            active.selected = Some(0);
+            assert_eq!(press(&active, pc(start + 3)), Role::Select(3));
+            assert_eq!(press(&active, pc(start)), Role::Return);
+            assert_eq!(press(&active, pc(4 - start)), Role::Normal);
+            assert_eq!(press(&active, cc(3)), Role::Normal);
+            assert_eq!(press(&active, cc(2)), Role::Normal);
+            assert_eq!(role_for(None, rig_page(&p, pc(start))), Role::Normal);
+        }
+    }
+    #[test]
+    fn custom_page_offsets_respect_dedicated_scenes_and_partial_pages() {
+        let mut p = profile();
+        p.chocolate = false;
+        p.auto_scene = true;
+        p.page_size = Some(3);
+        assert_eq!(rig_page(&p, pc(3)), None);
+        assert_eq!(rig_page(&p, pc(6)), Some((4, 2)));
+        assert_eq!(rig_page(&p, pc(7)), Some((7, 0)));
+        assert_eq!(rig_page(&p, pc(8)), None);
+        assert_eq!(
+            rig_page(
+                &p,
+                Message::Program {
+                    channel: 2,
+                    program: 4
+                }
+            ),
+            None
+        );
+        p.page_size = None;
+        assert_eq!(rig_page(&p, pc(7)), Some((4, 3)));
     }
 
     #[test]

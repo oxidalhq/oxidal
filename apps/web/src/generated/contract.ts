@@ -3750,6 +3750,10 @@ export interface MetronomeSettings1 {
  * so a client can tell a new refusal from a repeat of the previous text.
  */
 export interface MidiAction {
+  /**
+   * Temporary roles for the rig switches. The saved preference lives on the profile.
+   */
+  auto_scenes?: AutoScene[];
   message: string;
   ok: boolean;
   seq: number;
@@ -3758,6 +3762,19 @@ export interface MidiAction {
    */
   sheet_scroll_presses?: number;
   sheet_speed?: SheetSpeed | null;
+}
+export interface AutoScene {
+  input: string;
+  map_revision: string;
+  /**
+   * MIDI program number of the first rig switch on this page, starting at zero.
+   */
+  page_start: number;
+  rig_session: string;
+  /**
+   * Position of the last confirmed scene switch, starting at zero.
+   */
+  selected?: number | null;
 }
 export interface SheetSpeed {
   seq: number;
@@ -3797,10 +3814,18 @@ export interface MidiMap {
  * An unassigned position stays empty rather than falling through to the set list.
  */
 export interface BankProfile {
+  /**
+   * After a MIDI rig recall, use this input's rig programs for scene selection.
+   */
+  auto_scene?: boolean;
   channel: number;
   chocolate?: boolean;
   entries: (string | null)[];
   input: string;
+  /**
+   * Custom rig programs per page. Omitted means one page. Chocolate uses four.
+   */
+  page_size?: number | null;
   scenes: number;
 }
 export interface MidiMapEntry {

@@ -2,10 +2,13 @@ import { useState } from 'react';
 
 import { Button } from '../components/ui/button';
 import { Caption, Label } from '../components/ui/text';
+import { ControllerSceneMode } from './controller-scene-mode';
 
 type Layout = {
   scenes: number;
   chocolate?: boolean;
+  auto_scene?: boolean;
+  page_size?: number | null;
   entries: (string | null)[];
   channel: number;
   input: string;
@@ -14,6 +17,7 @@ type Layout = {
 type Rig = { id: string; name: string };
 const field =
   'min-h-touch w-full min-w-0 rounded-lg border border-input bg-background px-2 text-sm';
+const pageNumber = (page: number) => String(page).padStart(2, '0');
 
 /** Per-port program layout. Changes are previews until the whole layout is saved.
  * @see docs/interface.md
@@ -40,13 +44,19 @@ export function BankPrograms({
   );
   const [scenes, setScenes] = useState(profile?.scenes ?? 4);
   const [count, setCount] = useState(profile?.entries.length ?? 4);
+  const [pages, setPages] = useState(
+    profile?.chocolate ? Math.max(1, Math.ceil(profile.entries.length / 4)) : 1,
+  );
+  const [pageSize, setPageSize] = useState(profile?.page_size ?? 0);
   const [wireChannel, setWireChannel] = useState(profile?.channel ?? 1);
+  const [automatic, setAutomatic] = useState(profile?.auto_scene ?? false);
   const [assigned, setAssigned] = useState(
     profile?.entries ?? rigs.map((r) => r.id),
   );
   const chocolate = mode === 'chocolate';
-  const size = chocolate ? 4 : count;
-  const first = chocolate ? 4 : scenes;
+  const size = chocolate ? pages * 4 : count;
+  const firstRigPage = automatic ? 1 : 2;
+  const first = chocolate ? (firstRigPage - 1) * 4 : scenes;
   const layout: Layout | null =
     mode === 'off'
       ? null
@@ -54,6 +64,10 @@ export function BankPrograms({
           input,
           channel: channel || wireChannel,
           chocolate,
+          ...(automatic && size > 0 ? { auto_scene: true } : {}),
+          ...(!chocolate && size > 0 && pageSize > 0
+            ? { page_size: pageSize }
+            : {}),
           scenes: first,
           entries: Array.from({ length: size }, (_, i) => assigned[i] ?? null),
         };
@@ -61,6 +75,8 @@ export function BankPrograms({
     ? !profile ||
       profile.channel !== layout.channel ||
       !!profile.chocolate !== chocolate ||
+      !!profile.auto_scene !== !!layout.auto_scene ||
+      (profile.page_size ?? undefined) !== layout.page_size ||
       profile.scenes !== first ||
       profile.entries.length !== size ||
       profile.entries.some((id, i) => layout.entries[i] !== id)
@@ -107,11 +123,32 @@ export function BankPrograms({
       {layout && (
         <>
           {chocolate ? (
-            <Caption>
-              Page 01 · A–D select scenes 1–4. Press C+D to reach page 02 for
-              rigs. Press A+B to return. For rigs without scenes, stay on 02.
-              Higher pages are unassigned. This layout reserves CC 2 and 3.
-            </Caption>
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
+              <Label className="grid min-w-28 gap-1">
+                Rig pages
+                <select
+                  className={field}
+                  value={pages}
+                  onChange={(e) => setPages(Number(e.target.value))}
+                >
+                  {Array.from({ length: 31 }, (_, i) => (
+                    <option key={i} value={i + 1}>
+                      {i + 1}
+                    </option>
+                  ))}
+                </select>
+              </Label>
+              <Caption className="min-w-0 flex-1 basis-56">
+                {!automatic && 'Page 01 · A–D select scenes 1–4. '}
+                {pages === 1
+                  ? `Page ${pageNumber(firstRigPage)} selects rigs.`
+                  : `Pages ${pageNumber(firstRigPage)}–${pageNumber(firstRigPage + pages - 1)} select rigs.`}{' '}
+                {automatic &&
+                  'After choosing a rig with scenes, A–D select its scenes on the same page. '}
+                Press C+D for the next page and A+B for the previous page. This
+                layout reserves CC 2 and 3.
+              </Caption>
+            </div>
           ) : (
             <div className="grid grid-cols-2 gap-2">
               <Label className="grid gap-1">
@@ -138,7 +175,33 @@ export function BankPrograms({
                   ))}
                 </select>
               </Label>
+              {count > 0 && (
+                <Label className="col-span-2 grid min-w-0 gap-1">
+                  Rig switches per page
+                  <select
+                    className={field}
+                    value={pageSize}
+                    onChange={(e) => setPageSize(Number(e.target.value))}
+                  >
+                    <option value={0}>All rig programs on one page</option>
+                    {Array.from({ length: 128 }, (_, i) => (
+                      <option value={i + 1} key={i}>
+                        {i + 1}
+                      </option>
+                    ))}
+                  </select>
+                </Label>
+              )}
             </div>
+          )}
+          {size > 0 && (
+            <ControllerSceneMode
+              name={name}
+              chocolate={chocolate}
+              automatic={automatic}
+              onChange={setAutomatic}
+              disabled={disabled}
+            />
           )}
           <Caption>
             On channel {layout.channel}, Program Changes replace set-list recall
@@ -157,8 +220,12 @@ export function BankPrograms({
             <div className="grid max-h-80 min-w-0 gap-2 overflow-y-auto sm:grid-cols-2">
               {layout.entries.map((id, i) => (
                 <Label className="grid min-w-0 gap-1" key={i}>
-                  {chocolate && <> {String.fromCharCode(65 + i)} · </>}Program{' '}
-                  {first + i + 1}
+                  {chocolate
+                    ? `${pageNumber(firstRigPage + Math.floor(i / 4))} · ${String.fromCharCode(65 + (i % 4))} · `
+                    : layout.page_size
+                      ? `Page ${pageNumber(1 + Math.floor(i / layout.page_size))} · `
+                      : ''}
+                  Program {first + i + 1}
                   <select
                     className={field}
                     value={id ?? ''}
@@ -200,7 +267,7 @@ export function BankPrograms({
               </Button>
               <Caption>
                 {chocolate
-                  ? 'Preview the first four rigs on A–D.'
+                  ? `Preview up to ${size} rigs in bank order across A–D.`
                   : 'Preview the bank in rig program order.'}{' '}
                 Save the layout to apply.
               </Caption>

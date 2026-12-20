@@ -391,6 +391,12 @@ function InstrumentApp() {
         if (!active || events !== source) return;
         try {
           const action = parseMidiAction(JSON.parse(event.data));
+          // A rig change can clear the switch roles without another foot press.
+          window.dispatchEvent(
+            new CustomEvent('oxidal-bank-roles', {
+              detail: action.auto_scenes ?? [],
+            }),
+          );
           const previous = lastMidi;
           if (previous && action.seq <= previous.seq) return;
           lastMidi = action;

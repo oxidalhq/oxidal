@@ -122,19 +122,37 @@ Without a bank layout, Program Changes can recall a Set list preset outside
 the prepared group and return bank pads to Waiting. Prepare the bank in
 Library, then open **Perform → Play**.
 
-| Pedal display | What A–D do                                                                |
-| ------------- | -------------------------------------------------------------------------- |
-| 01            | Select scenes 1–4 in the playing rig. Press C+D for rigs.                  |
-| 02            | Select prepared rigs, including rigs without scenes. Press A+B for scenes. |
-| 03 or higher  | No assignments. Press A+B until the pedal shows 02.                        |
+Select **Manual** or **Auto Scene** per controller in Perform. The info
+button explains what your next press will do. The mode is saved on the device.
 
-For a TONE3000 import with no scenes, stay on 02 to change rigs. A missing
-scene leaves the sound alone. After a page change, check the pedal display
-until the next Program Change tells Perform which page is active.
+| Mode             | Page 01    | Page 02  | Page 03   |
+| ---------------- | ---------- | -------- | --------- |
+| Manual (default) | Scenes 1–4 | Rigs 1–4 | Rigs 5–8  |
+| Auto Scene       | Rigs 1–4   | Rigs 5–8 | Rigs 9–12 |
+
+Each layout starts with one rig page. Add more in MIDI settings and assign
+each switch before playing. Only prepared rigs can be recalled. C+D moves
+up a page and A+B moves down. Check the pedal display after changing pages.
+Perform confirms the page from the next Program Change.
+
+**Auto Scene example.** Assign Blue Hammer to D. Start on page 01 and stay
+there for this sequence.
+
+| Press   | What plays     | What A–D select next |
+| ------- | -------------- | -------------------- |
+| D       | Blue Hammer    | Scenes               |
+| A       | Thick          | Scenes               |
+| D       | Lead           | Scenes               |
+| D again | Lead continues | Rigs                 |
+
+There is no time limit for the repeat press. Changing pages also exits scene
+selection. A rig without scenes keeps the switches available for rigs. Only
+recalling a rig on that controller activates its scene switches. Choosing a
+rig on screen does not activate them. The controller works with the browser closed.
 
 If you replace a bank entry, open **Gapless Bank programs** and choose the
-new rig for the affected switch. **Match bank order** previews A–D in the
-current order of the first four bank entries. Review and save to apply it
+new rig for the affected switch. **Match bank order** previews the current
+bank order across the configured rig pages. Review and save to apply it
 once. Later reordering keeps your assignments.
 
 ## Set list

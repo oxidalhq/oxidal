@@ -13,6 +13,12 @@ pub struct BankProfile {
     pub entries: Vec<Option<String>>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub chocolate: bool,
+    /// After a MIDI rig recall, use this input's rig programs for scene selection.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub auto_scene: bool,
+    /// Custom rig programs per page. Omitted means one page. Chocolate uses four.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_size: Option<u8>,
 }
 
 impl Book {
@@ -27,8 +33,15 @@ impl Book {
             let count = usize::from(profile.scenes) + profile.entries.len();
             if !(1..=128).contains(&count)
                 || profile.scenes > 64
+                || (profile.auto_scene && profile.entries.is_empty())
                 || !(1..=16).contains(&profile.channel)
-                || (profile.chocolate && (profile.scenes != 4 || profile.entries.len() != 4))
+                || matches!(profile.page_size, Some(0 | 129..))
+                || (profile.chocolate
+                    && (profile.scenes != if profile.auto_scene { 0 } else { 4 }
+                        || profile.entries.is_empty()
+                        || profile.entries.len() > 124
+                        || !profile.entries.len().is_multiple_of(4)
+                        || profile.page_size.is_some()))
                 || self.bank_profiles[..index]
                     .iter()
                     .any(|p| p.input == profile.input)
@@ -92,8 +105,29 @@ mod tests {
             channel: 1,
             scenes: 4,
             chocolate: true,
+            auto_scene: false,
+            page_size: None,
             entries: vec![Some("a".repeat(64)), None, None, None],
         }
+    }
+
+    #[test]
+    fn auto_scene_requires_rig_programs_and_defaults_to_manual() {
+        let manual = serde_json::to_value(profile()).unwrap();
+        assert!(manual.get("auto_scene").is_none());
+        let mut controller: BankProfile = serde_json::from_value(manual).unwrap();
+        assert!(!controller.auto_scene);
+        controller.auto_scene = true;
+        controller.chocolate = false;
+        controller.scenes = 0;
+        let mut book = Book {
+            bank_profiles: vec![controller],
+            ..Book::default()
+        };
+        book.validate_bank_profiles().unwrap();
+        book.bank_profiles[0].scenes = 4;
+        book.bank_profiles[0].entries.clear();
+        assert!(book.validate_bank_profiles().is_err());
     }
 
     #[test]
@@ -117,6 +151,21 @@ mod tests {
             map = store.replace(update).unwrap();
             assert_eq!(map.bank_profiles.is_empty(), removing);
         }
+    }
+
+    #[test]
+    fn chocolate_auto_scene_reuses_the_first_page_for_rigs() {
+        let mut controller = profile();
+        controller.entries.resize(8, None);
+        let mut book = Book {
+            bank_profiles: vec![controller],
+            ..Book::default()
+        };
+        book.validate_bank_profiles().unwrap();
+        book.bank_profiles[0].auto_scene = true;
+        assert!(book.validate_bank_profiles().is_err());
+        book.bank_profiles[0].scenes = 0;
+        book.validate_bank_profiles().unwrap();
     }
 
     #[test]

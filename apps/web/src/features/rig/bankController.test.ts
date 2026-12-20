@@ -157,3 +157,44 @@ it('respects empty custom slots and ignores learned messages', () => {
   state.midi!.recent![0]!.learned = true;
   expect(bankController(custom, state)?.page).toBe('Programs');
 });
+
+it('uses confirmed Auto Scene roles on the same page and releases stale ones', () => {
+  const state = control(7);
+  state.session = 'now';
+  const multi = [
+    {
+      ...profiles[0]!,
+      auto_scene: true,
+      scenes: 0,
+      entries: ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'],
+    },
+  ];
+  const role = {
+    input: profiles[0]!.input,
+    map_revision: 'v',
+    rig_session: 'now',
+    page_start: 4,
+    selected: 1,
+  };
+  const rig = bankController(multi, state);
+  expect(rig?.page).toBe('02 · Rigs');
+  expect(rig?.binding('eight')).toBe('02·D');
+  const scenes = bankController(multi, state, [role]);
+  expect(scenes?.page).toBe('02 · Scenes');
+  expect(scenes?.binding('eight')).toBe('');
+  expect(scenes?.binding('one')).toBe('01·A');
+  expect(scenes?.scenes).toEqual(['A · Clean', 'B · Blues']);
+  expect(scenes?.hint).toBe('Press B again for rigs.');
+  expect(
+    bankController(multi, { ...state, session: 'other' }, [role])?.page,
+  ).toBe('02 · Rigs');
+  expect(bankController(multi, { ...state, scenes: null }, [role])?.page).toBe(
+    '02 · Rigs',
+  );
+  expect(bankController(multi, control(0))?.page).toBe('01 · Rigs');
+  const custom = [{ ...multi[0]!, chocolate: false, scenes: 1, page_size: 3 }];
+  expect(bankController(custom, state, [role])?.scenes).toEqual([
+    'P5 · Clean',
+    'P6 · Blues',
+  ]);
+});

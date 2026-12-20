@@ -25,12 +25,45 @@ type Story = StoryObj<typeof meta>;
 export const Chocolate: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await expect(
+      canvas.queryByRole('radio', { name: 'Auto Scene' }),
+    ).toBeNull();
     await userEvent.selectOptions(
       canvas.getByLabelText('Program layout'),
       'chocolate',
     );
     await expect(canvas.getByLabelText(/A · Program 5/)).toHaveValue('blues');
     await expect(canvas.getByLabelText(/D · Program 8/)).toHaveValue('');
+    const pages = canvas.getByLabelText('Rig pages');
+    await expect(pages).toHaveValue('1');
+    await userEvent.selectOptions(pages, '2');
+    await userEvent.selectOptions(
+      canvas.getByLabelText('03 · A · Program 9'),
+      'blue',
+    );
+    const manual = canvas.getByRole('radio', { name: 'Manual' });
+    await expect(manual).toBeChecked();
+    manual.focus();
+    await userEvent.keyboard('{ArrowRight} ');
+    await expect(
+      canvas.getByRole('radio', { name: 'Auto Scene' }),
+    ).toBeChecked();
+    await expect(canvas.getByLabelText('01 · A · Program 1')).toHaveValue(
+      'blues',
+    );
+    await expect(canvas.getByLabelText('02 · A · Program 5')).toHaveValue(
+      'blue',
+    );
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'About Auto Scene for SINCO MIDI 1' }),
+    );
+    const page = within(canvasElement.ownerDocument.body);
+    await expect(
+      await page.findByRole('dialog', { name: 'Auto Scene for SINCO MIDI 1' }),
+    ).toHaveTextContent(
+      'Changing pages also returns the rig switches to normal.',
+    );
+    await userEvent.keyboard('{Escape}');
   },
 };
 export const Custom: Story = {
@@ -40,9 +73,37 @@ export const Custom: Story = {
     profile: {
       input: 'hw:SINCO,0,0',
       channel: 4,
+      auto_scene: true,
       scenes: 6,
       entries: ['blue', 'missing', 'blues', null],
     },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const save = canvas.getByRole('button', { name: 'Save program layout' });
+    await expect(save).toBeDisabled();
+    await userEvent.selectOptions(
+      canvas.getByLabelText('Rig switches per page'),
+      '2',
+    );
+    await expect(canvas.getByLabelText('Page 02 · Program 9')).toHaveValue(
+      'blues',
+    );
+    await expect(save).toBeEnabled();
+    await userEvent.selectOptions(
+      canvas.getByLabelText('Rig switches per page'),
+      '0',
+    );
+    await expect(save).toBeDisabled();
+    await expect(
+      canvas.getByRole('radio', { name: 'Auto Scene' }),
+    ).toBeChecked();
+    await userEvent.click(canvas.getByRole('radio', { name: 'Manual' }));
+    await expect(save).toBeEnabled();
+    await userEvent.selectOptions(canvas.getByLabelText('Rig programs'), '0');
+    await expect(
+      canvas.queryByRole('radio', { name: 'Auto Scene' }),
+    ).toBeNull();
   },
 };
 

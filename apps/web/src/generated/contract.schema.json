@@ -2269,6 +2269,36 @@
       "additionalProperties": false,
       "required": ["layout", "can_undo", "can_redo"]
     },
+    "AutoScene": {
+      "type": "object",
+      "properties": {
+        "input": {
+          "type": "string"
+        },
+        "map_revision": {
+          "type": "string"
+        },
+        "page_start": {
+          "description": "MIDI program number of the first rig switch on this page, starting at zero.",
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "rig_session": {
+          "type": "string"
+        },
+        "selected": {
+          "description": "Position of the last confirmed scene switch, starting at zero.",
+          "type": ["integer", "null"],
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["input", "map_revision", "rig_session", "page_start"]
+    },
     "BackingCommand": {
       "oneOf": [
         {
@@ -2609,6 +2639,10 @@
       "description": "Wire programs start at zero. Scenes come first, followed by stable bank entry IDs.\nAn unassigned position stays empty rather than falling through to the set list.",
       "type": "object",
       "properties": {
+        "auto_scene": {
+          "description": "After a MIDI rig recall, use this input's rig programs for scene selection.",
+          "type": "boolean"
+        },
         "channel": {
           "type": "integer",
           "format": "uint8",
@@ -2626,6 +2660,13 @@
         },
         "input": {
           "type": "string"
+        },
+        "page_size": {
+          "description": "Custom rig programs per page. Omitted means one page. Chocolate uses four.",
+          "type": ["integer", "null"],
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
         },
         "scenes": {
           "type": "integer",
@@ -8382,6 +8423,13 @@
       "description": "Outcome of the newest device-wide MIDI action. `seq` increases with each one\nso a client can tell a new refusal from a repeat of the previous text.",
       "type": "object",
       "properties": {
+        "auto_scenes": {
+          "description": "Temporary roles for the rig switches. The saved preference lives on the profile.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AutoScene"
+          }
+        },
         "message": {
           "type": "string"
         },

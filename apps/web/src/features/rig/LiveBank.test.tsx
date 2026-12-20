@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import type { MidiMap, RigAudioState } from '../../api';
+import { type MidiMap, type RigAudioState, updateMidiMap } from '../../api';
 import { LiveBank } from './LiveBank';
 
 const library = [
@@ -12,15 +12,33 @@ const library = [
 ];
 const mapped = ['id-a', 'id-b', 'id-c', 'id-d'];
 const extra: NonNullable<MidiMap['bank_profiles']> = [];
+let automatic = false;
 
 vi.mock('../../api', () => ({
+  midiAction: async () => ({
+    auto_scenes: [
+      {
+        input: 'SINCO',
+        map_revision: 'auto',
+        rig_session: 'blue',
+        page_start: 0,
+        selected: 0,
+      },
+    ],
+  }),
+  updateMidiMap: vi.fn(async (update) => {
+    automatic = update.bank_profiles[0].auto_scene;
+    return { ...update, revision: automatic ? 'auto' : 'manual' };
+  }),
   midiMap: async () => ({
+    revision: automatic ? 'auto' : 'manual',
     bank_profiles: [
       {
         input: 'SINCO',
         chocolate: true,
         channel: 1,
-        scenes: 4,
+        scenes: automatic ? 0 : 4,
+        auto_scene: automatic,
         entries: mapped,
       },
       ...extra,
@@ -34,10 +52,48 @@ vi.mock('../../presetChoices', () => ({
 }));
 
 afterEach(() => {
+  automatic = false;
+  vi.clearAllMocks();
   mapped[1] = 'id-b';
   extra.length = 0;
   cleanup();
   localStorage.clear();
+});
+
+it('saves Auto Scene from Perform and restores the confirmed role after reopening', async () => {
+  const state = playback('d');
+  state.control!.session = 'blue';
+  state.control!.scenes = {
+    scenes: [{ name: 'Thick' }, { name: 'Blues' }],
+  } as unknown as NonNullable<RigAudioState['control']>['scenes'];
+  const bank = () => (
+    <LiveBank perform state={state} disabled={false} onRefresh={vi.fn()} />
+  );
+  const view = render(bank());
+  fireEvent.click(await screen.findByRole('radio', { name: 'Auto Scene' }));
+  expect(updateMidiMap).toHaveBeenCalledWith(
+    expect.objectContaining({
+      expected_revision: 'manual',
+      bank_profiles: [
+        expect.objectContaining({
+          auto_scene: true,
+          scenes: 0,
+          entries: mapped,
+        }),
+      ],
+    }),
+  );
+  expect(await screen.findByText('A · Thick')).toBeVisible();
+  view.unmount();
+  render(bank());
+  expect(await screen.findByText('Press A again for rigs.')).toBeVisible();
+  fireEvent(window, new CustomEvent('oxidal-bank-roles', { detail: [] }));
+  expect(screen.queryByText('A · Thick')).toBeNull();
+  expect(
+    screen.getByRole('button', {
+      name: 'A Beefy Blues Stack Dual · Wah Ready',
+    }),
+  ).toBeEnabled();
 });
 
 it('shows each input on the same pad and flags only the removed custom program', async () => {

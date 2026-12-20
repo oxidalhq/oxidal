@@ -30,6 +30,7 @@ const entries: GaplessEntry[] = [
 ];
 function LiveBank({ rows }: { rows: GaplessEntry[] }) {
   const [playing, setPlaying] = useState('blue');
+  const [automatic, setAutomatic] = useState(false);
   return (
     <GaplessBank
       entries={rows.map((row) =>
@@ -40,8 +41,18 @@ function LiveBank({ rows }: { rows: GaplessEntry[] }) {
       nextSong="Slow Blues"
       controllers={[
         {
-          label: 'Chocolate 1 · Ch 1 · 01 · Scenes',
-          scenes: ['A · Clean', 'B · Blues', 'C · Brutal', 'D · Lead'],
+          label: automatic
+            ? 'Chocolate 1 · Ch 1 · 01 · Rigs'
+            : 'Chocolate 1 · Ch 1 · 01 · Scenes',
+          scenes: automatic
+            ? []
+            : ['A · Clean', 'B · Blues', 'C · Brutal', 'D · Lead'],
+          mode: {
+            name: 'Chocolate 1',
+            chocolate: true,
+            automatic,
+            onChange: setAutomatic,
+          },
         },
       ]}
       onRecall={setPlaying}
@@ -179,8 +190,10 @@ export const Empty: StoryObj = {
   render: () => <LiveBank rows={[]} />,
 };
 
-export const TwoInputs: StoryObj = {
-  render: () => (
+function ControllerPair() {
+  const [chocolate, setChocolate] = useState(false);
+  const [captain, setCaptain] = useState(true);
+  return (
     <GaplessBank
       entries={entries.map((entry, i) => ({
         ...entry,
@@ -188,25 +201,74 @@ export const TwoInputs: StoryObj = {
       }))}
       controllers={[
         {
-          label: 'Input 1 · Chocolate 1 · Ch 1 · 02 · Rigs',
+          label: chocolate
+            ? 'Input 1 · Chocolate 1 · Ch 1 · 01 · Rigs'
+            : 'Input 1 · Chocolate 1 · Ch 1 · 02 · Rigs',
           scenes: [],
-          hint: 'A+B for scenes',
+          hint: chocolate
+            ? 'Choose a rig to use A–D for scenes'
+            : 'A+B for scenes',
+          mode: {
+            name: 'Chocolate 1',
+            chocolate: true,
+            automatic: chocolate,
+            onChange: setChocolate,
+          },
         },
         {
           label: 'Input 2 · MIDI Captain · Ch 1 · P6',
           scenes: [],
           hint: 'Scenes P1–P4 · Rigs P5–P10',
+          mode: {
+            name: 'MIDI Captain',
+            automatic: captain,
+            onChange: setCaptain,
+          },
         },
       ]}
       onRecall={() => {}}
     />
-  ),
+  );
+}
+
+export const TwoInputs: StoryObj = {
+  render: () => <ControllerPair />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
       canvas.getByRole('button', { name: /1·B 2·P6 Blue Hammer/ }),
     ).toBeDisabled();
     await expect(canvas.getByText(/Input 2 · MIDI Captain/)).toBeVisible();
+    const first = within(
+      canvas.getByRole('radiogroup', { name: 'Scene mode for Chocolate 1' }),
+    );
+    const second = within(
+      canvas.getByRole('radiogroup', { name: 'Scene mode for MIDI Captain' }),
+    );
+    await expect(first.getByRole('radio', { name: 'Manual' })).toBeChecked();
+    await expect(
+      second.getByRole('radio', { name: 'Auto Scene' }),
+    ).toBeChecked();
+    await userEvent.click(first.getByRole('radio', { name: 'Auto Scene' }));
+    await userEvent.click(second.getByRole('radio', { name: 'Manual' }));
+    await expect(
+      first.getByRole('radio', { name: 'Auto Scene' }),
+    ).toBeChecked();
+    await expect(second.getByRole('radio', { name: 'Manual' })).toBeChecked();
+    const help = canvas.getByRole('button', {
+      name: 'About Auto Scene for MIDI Captain',
+    });
+    await userEvent.click(help);
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = await page.findByRole('dialog', {
+      name: 'Auto Scene for MIDI Captain',
+    });
+    await expect(dialog).toHaveTextContent(
+      /Press the same switch again to return to rigs/,
+    );
+    await expect(dialog).not.toHaveTextContent(/Changing pages/);
+    await userEvent.keyboard('{Escape}');
+    await expect(page.queryByRole('dialog')).toBeNull();
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(
       canvasElement.clientWidth,
     );

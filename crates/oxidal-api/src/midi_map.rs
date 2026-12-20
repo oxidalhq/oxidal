@@ -51,8 +51,35 @@ pub(super) async fn replace(
         Ok(Json(update)) => update,
         Err(error) => return crate::failure(error.status(), "Invalid MIDI map").into_response(),
     };
+    let previous = shared.midi_map.snapshot().ok();
     match shared.midi_map.replace(update) {
-        Ok(map) => ([(header::CACHE_CONTROL, "no-store")], Json(map)).into_response(),
+        Ok(map) => {
+            // A mode change on one port must not remap a second performer's switches.
+            shared.midi_action.send_if_modified(|status| {
+                if status.auto_scenes.is_empty() {
+                    return false;
+                }
+                status.auto_scenes.retain_mut(|role| {
+                    let Some(before) = previous
+                        .as_ref()
+                        .filter(|m| m.revision == role.map_revision)
+                    else {
+                        return false;
+                    };
+                    let Some(profile) = before.bank_profiles.iter().find(|p| p.input == role.input)
+                    else {
+                        return false;
+                    };
+                    if !map.bank_profiles.contains(profile) {
+                        return false;
+                    }
+                    role.map_revision.clone_from(&map.revision);
+                    true
+                });
+                true
+            });
+            ([(header::CACHE_CONTROL, "no-store")], Json(map)).into_response()
+        }
         Err(oxidal_presets::Error::Conflict(message)) => {
             crate::failure(StatusCode::CONFLICT, message).into_response()
         }

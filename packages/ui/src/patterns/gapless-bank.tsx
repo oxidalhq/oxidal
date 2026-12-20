@@ -1,5 +1,5 @@
 import { CaretLeft, CaretRight, MagnifyingGlass } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 
 import { Button } from '../components/ui/button';
 import {
@@ -9,6 +9,7 @@ import {
 } from '../components/ui/collapsible';
 import { Caption } from '../components/ui/text';
 import { cn } from '../lib/cn';
+import { ControllerSceneMode } from './controller-scene-mode';
 
 const labels = {
   playing: 'Playing',
@@ -73,6 +74,7 @@ export function GaplessBank({
     label: string;
     scenes: readonly string[];
     hint?: string;
+    mode?: ComponentProps<typeof ControllerSceneMode>;
   }[];
   setup?: string;
   className?: string;
@@ -212,30 +214,42 @@ export function GaplessBank({
           {controllers?.map((controller, i) => (
             <div
               key={i}
-              role="status"
-              className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 text-sm"
+              className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1"
             >
-              <strong className="min-w-0 [overflow-wrap:anywhere]">
-                {controller.label}
-              </strong>
-              {!!controller.scenes.length && (
-                <div
-                  role="group"
-                  aria-label="Controller scene assignments"
-                  className="grid min-w-0 flex-auto grid-cols-2 gap-x-3 gap-y-1 @lg:grid-cols-4"
-                >
-                  {controller.scenes.map((scene) => (
-                    <span
-                      className="min-w-0 [overflow-wrap:anywhere]"
-                      key={scene}
-                    >
-                      {scene}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {controller.hint && (
-                <span className="text-muted-foreground">{controller.hint}</span>
+              <div
+                role="status"
+                className="@container flex min-w-0 flex-1 basis-80 flex-wrap items-baseline gap-x-4 gap-y-1 text-sm"
+              >
+                <strong className="min-w-0 [overflow-wrap:anywhere]">
+                  {controller.label}
+                </strong>
+                {!!controller.scenes.length && (
+                  <div
+                    role="group"
+                    aria-label="Controller scene assignments"
+                    className="grid min-w-0 flex-auto grid-cols-2 gap-x-3 gap-y-1 @lg:grid-cols-4"
+                  >
+                    {controller.scenes.map((scene) => (
+                      <span
+                        className="min-w-0 [overflow-wrap:anywhere]"
+                        key={scene}
+                      >
+                        {scene}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {controller.hint && (
+                  <span className="text-muted-foreground">
+                    {controller.hint}
+                  </span>
+                )}
+              </div>
+              {controller.mode && (
+                <ControllerSceneMode
+                  {...controller.mode}
+                  disabled={disabled || controller.mode.disabled}
+                />
               )}
             </div>
           ))}

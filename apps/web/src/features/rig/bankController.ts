@@ -1,28 +1,39 @@
-import type { MidiMap, RigAudioState } from '../../api';
+import type { MidiAction, MidiMap, RigAudioState } from '../../api';
 
 type Control = NonNullable<RigAudioState['control']>;
 type Profile = NonNullable<MidiMap['bank_profiles']>[number];
 type Display = { page: string; hint?: string };
 
-function chocolatePage(program: number | null, hasScenes: boolean): Display {
+function numberOfPage(program: number) {
+  return String(Math.floor(program / 4) + 1).padStart(2, '0');
+}
+function chocolatePage(
+  profile: Profile,
+  program: number | null,
+  hasScenes: boolean,
+): Display {
+  const first = profile.auto_scene ? '01' : '02';
   if (program === null)
     return {
       page: 'Page unknown',
-      hint: 'Check the pedal display. 01 selects scenes and 02 selects rigs.',
+      hint: profile.auto_scene
+        ? 'Start on 01. A–D select rigs, then scenes on the same page.'
+        : 'Check the pedal display. 01 selects scenes and 02 selects rigs.',
     };
-  if (program >= 8) {
-    const page = Math.floor(program / 4) + 1;
+  const page = numberOfPage(program);
+  if (program >= profile.scenes + profile.entries.length)
     return {
-      page: `${String(page).padStart(2, '0')} · Unassigned`,
-      hint: 'Press A+B until the pedal shows 02, then press A–D for a rig.',
+      page: page + ' · Unassigned',
+      hint: `Press A+B until the pedal shows ${first}, then press A–D for a rig.`,
     };
-  }
-  if (program >= 4)
+  if (program >= profile.scenes)
     return {
-      page: '02 · Rigs',
-      hint: hasScenes
-        ? 'A+B for scenes'
-        : 'This rig has no scenes. Stay on 02 to switch rigs.',
+      page: page + ' · Rigs',
+      hint: !hasScenes
+        ? `This rig has no scenes. Stay on ${page} to switch rigs.`
+        : profile.auto_scene
+          ? 'A–D select rigs. Choose a rig to use its scenes.'
+          : 'A–D switch rigs. Return to 01 with A+B for scenes.',
     };
   return {
     page: '01 · Scenes',
@@ -71,6 +82,7 @@ function customPrograms(
 export function bankControllers(
   profiles: MidiMap['bank_profiles'],
   control?: Control | null,
+  roles?: MidiAction['auto_scenes'],
 ) {
   const status = control?.midi;
   if (!profiles || !status?.input_ports) return [];
@@ -92,21 +104,54 @@ export function bankControllers(
             (message.controller === 2 || message.controller === 3))),
     )?.message;
     const program = last?.kind === 'program' ? last.program : null;
+    const role =
+      connected && profile.auto_scene && names.length
+        ? roles?.find(
+            (r) => r.input === input && r.rig_session === control?.session,
+          )
+        : undefined;
+    const letter = (i: number) => String.fromCharCode(65 + i);
+    const sceneSwitch = (i: number) =>
+      profile.chocolate ? letter(i) : 'P' + ((role?.page_start ?? 0) + i + 1);
+    const width = profile.chocolate
+      ? 4
+      : (profile.page_size ?? profile.entries.length);
     const { page, hint }: Display = !connected
       ? { page: 'Disconnected' }
-      : profile.chocolate
-        ? chocolatePage(program, names.length > 0)
-        : customPrograms(profile, program, names.length);
-    const letter = (i: number) => String.fromCharCode(65 + i);
-    const rigLabel = (i: number) =>
-      profile.chocolate ? letter(i) : 'P' + (profile.scenes + i + 1);
-    const scenes =
-      page === '01 · Scenes' && names.length
-        ? Array.from(
-            { length: 4 },
-            (_, i) => letter(i) + ' · ' + (names[i]?.name ?? 'No scene'),
-          )
-        : [];
+      : role
+        ? {
+            page: profile.chocolate
+              ? numberOfPage(role.page_start) + ' · Scenes'
+              : 'Rig switches · Scenes',
+            hint:
+              role.selected == null
+                ? 'Select a scene, then press it again for rigs.'
+                : `Press ${sceneSwitch(role.selected)} again for rigs.`,
+          }
+        : profile.chocolate
+          ? chocolatePage(profile, program, names.length > 0)
+          : customPrograms(profile, program, names.length);
+    const rigLabel = (i: number) => {
+      if (!profile.chocolate) return 'P' + (profile.scenes + i + 1);
+      return (
+        (profile.entries.length > 4
+          ? numberOfPage(profile.scenes + i) + '·'
+          : '') + letter(i % 4)
+      );
+    };
+    const count = role
+      ? Math.min(
+          width,
+          profile.scenes + profile.entries.length - role.page_start,
+          names.length,
+        )
+      : page === '01 · Scenes' && names.length
+        ? 4
+        : 0;
+    const scenes = Array.from(
+      { length: count },
+      (_, i) => sceneSwitch(i) + ' · ' + (names[i]?.name ?? 'No scene'),
+    );
     const device = profile.chocolate ? 'Chocolate 1' : input;
     const label = [
       multiple ? 'Input ' + (source + 1) : '',
@@ -119,6 +164,8 @@ export function bankControllers(
     return [
       {
         source,
+        profile,
+        name: multiple ? `Input ${source + 1} · ${device}` : device,
         page,
         hint,
         label,
@@ -127,7 +174,14 @@ export function bankControllers(
         assignments: profile.entries,
         binding: (entryId: string) =>
           profile.entries
-            .flatMap((id, i) => (id === entryId ? [rigLabel(i)] : []))
+            .flatMap((id, i) => {
+              const offset = profile.scenes + i;
+              const inScenePage =
+                role &&
+                offset >= role.page_start &&
+                offset < role.page_start + width;
+              return id === entryId && !inScenePage ? [rigLabel(i)] : [];
+            })
             .join('/'),
       },
     ];

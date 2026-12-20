@@ -35,6 +35,21 @@ pub struct MidiAction {
     pub sheet_scroll_presses: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sheet_speed: Option<SheetSpeed>,
+    /// Temporary roles for the rig switches. The saved preference lives on the profile.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub auto_scenes: Vec<AutoScene>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AutoScene {
+    pub input: String,
+    pub map_revision: String,
+    pub rig_session: String,
+    /// MIDI program number of the first rig switch on this page, starting at zero.
+    pub page_start: u8,
+    /// Position of the last confirmed scene switch, starting at zero.
+    pub selected: Option<u8>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
@@ -131,7 +146,19 @@ pub(crate) fn start(shared: Weak<Shared>, mut events: mpsc::Receiver<Event>) {
     tokio::spawn(async move {
         let mut banks = BankState::default();
         let mut layout = crate::switch_layout::PhysicalLayout::default();
-        while let Some(event) = events.recv().await {
+        let Some(mut playback) = shared.upgrade().map(|s| s.rig_playback.subscribe()) else {
+            return;
+        };
+        loop {
+            let event = tokio::select! {
+                event = events.recv() => match event { Some(e) => e, None => break },
+                update = playback.changed() => {
+                    let Some(owner) = shared.upgrade() else { break; };
+                    if update.is_err() { break; }
+                    bank::prune(&owner, &playback.borrow_and_update());
+                    continue;
+                }
+            };
             let Some(shared) = shared.upgrade() else {
                 break;
             };

@@ -6,10 +6,13 @@ import {
 } from '@oxidal/design-system/patterns/gapless-bank';
 
 import {
+  type MidiAction,
+  midiAction,
   type MidiMap,
   midiMap,
   type RigAudioState,
   rigAudioState,
+  updateMidiMap,
 } from '../../api';
 import {
   allRigs,
@@ -34,7 +37,10 @@ export function LiveBank({
   perform: boolean;
 }) {
   const [entries, setEntries] = useState<BankEntry[]>([]);
-  const [profiles, setProfiles] = useState<MidiMap['bank_profiles']>();
+  const [mapping, setMapping] = useState<MidiMap>();
+  const profiles = mapping ? (mapping.bank_profiles ?? []) : undefined;
+  const [roles, setRoles] = useState<MidiAction['auto_scenes']>();
+  const [savingMode, setSavingMode] = useState(false);
   const [names, setNames] = useState(new Map<string, string>());
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -68,7 +74,7 @@ export function LiveBank({
         ]);
         if (!active || current !== request) return;
         setEntries(bank);
-        setProfiles(mapping ? (mapping.bank_profiles ?? []) : undefined);
+        setMapping(mapping ?? undefined);
         if (library)
           setNames(new Map(library.presets.map((p) => [p.revision, p.name])));
       } catch {
@@ -87,8 +93,67 @@ export function LiveBank({
       window.removeEventListener('focus', refresh);
     };
   }, [state.session]);
+  useEffect(() => {
+    if (!mapping?.bank_profiles?.some((p) => p.auto_scene)) return;
+    let initial = true;
+    const receive = (event: Event) => {
+      initial = false;
+      setRoles((event as CustomEvent<MidiAction['auto_scenes']>).detail);
+    };
+    window.addEventListener('oxidal-bank-roles', receive);
+    void midiAction()
+      .then((action) => {
+        if (initial) setRoles(action.auto_scenes);
+      })
+      .catch(() => {
+        if (initial) setRoles(undefined);
+      });
+    return () => {
+      initial = false;
+      window.removeEventListener('oxidal-bank-roles', receive);
+    };
+  }, [mapping]);
+  async function saveMode(input: string, automatic: boolean) {
+    if (!mapping || disabled || savingMode) return;
+    setSavingMode(true);
+    setError('');
+    const { revision, bank_profiles, ...rest } = mapping;
+    try {
+      const saved = await updateMidiMap({
+        ...rest,
+        expected_revision: revision,
+        bank_profiles: bank_profiles?.map((profile) =>
+          profile.input !== input
+            ? profile
+            : {
+                ...profile,
+                auto_scene: automatic,
+                scenes: profile.chocolate
+                  ? automatic
+                    ? 0
+                    : 4
+                  : profile.scenes,
+              },
+        ),
+      });
+      setMapping(saved);
+      window.dispatchEvent(new Event('oxidal-bank-change'));
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'Could not save the controller mode.',
+      );
+    } finally {
+      setSavingMode(false);
+    }
+  }
   if (!entries.length || state.phase !== 'running') return null;
-  const controllers = bankControllers(profiles, state.control);
+  const controllers = bankControllers(
+    profiles,
+    state.control,
+    roles?.filter((role) => role.map_revision === mapping?.revision),
+  );
   const midi = state.control?.midi;
   const ports = midi?.input_ports ?? [];
   const tag = (source: number, text: string) =>
@@ -167,7 +232,23 @@ export function LiveBank({
       <GaplessBank
         entries={rows}
         setup={perform ? setup : undefined}
-        controllers={perform ? controllers : undefined}
+        controllers={
+          perform
+            ? controllers.map((controller) => ({
+                ...controller,
+                mode: controller.assignments.length
+                  ? {
+                      name: controller.name,
+                      automatic: !!controller.profile.auto_scene,
+                      chocolate: controller.profile.chocolate,
+                      disabled: savingMode,
+                      onChange: (value: boolean) =>
+                        void saveMode(controller.profile.input, value),
+                    }
+                  : undefined,
+              }))
+            : undefined
+        }
         onRecall={(id) => void recall(id)}
         disabled={pending || disabled}
         collapsed={collapsed}
