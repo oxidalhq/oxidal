@@ -13,17 +13,17 @@ The factory collection: 331 rigs (291 with scenes) authored by Oxidal, in **Libr
 
 Use four scenes by default for new rigs. The first should demonstrate the defining sound in mono. Keep existing scene numbers stable. The Genre filter also recognises specific styles from the catalogue. Saved copies keep the broader device genres.
 
-| Sound         | Style                         | Scenes in switch order           |
-| ------------- | ----------------------------- | -------------------------------- |
-| Amazon Groove | Amazonian cumbia              | Quack, Dry, Fuzz, Echo           |
-| Parade Echo   | Thai psychedelic folk         | Parade, Drone, Pick, Spinning    |
-| Porch Run     | Bluegrass                     | Flatpick, Boom Chick, Room, Lead |
-| Low Pocket    | Baritone funk and jazz fusion | Baritone, Snap, Grind, Natural   |
-| Bare Wire     | Alternative indie and jazz    | Wire, Round, Repeat, Ripple      |
-| Corner Lights | Dance rock, emo and power pop | Arpeggio, Chords, Verse, Lead    |
-| Blue Hammer   | Blues metal                   | Thick, Blues, Brutal, Lead       |
+| Sound             | Style                         | Scenes in switch order           |
+| ----------------- | ----------------------------- | -------------------------------- |
+| Amazon Groove     | Amazonian cumbia              | Quack, Dry, Fuzz, Echo           |
+| Parade Echo       | Thai psychedelic folk         | Parade, Drone, Pick, Spinning    |
+| Porch Run         | Bluegrass                     | Flatpick, Boom Chick, Room, Lead |
+| Low Pocket        | Baritone funk and jazz fusion | Baritone, Snap, Grind, Natural   |
+| Bare Wire         | Alternative indie and jazz    | Wire, Round, Repeat, Ripple      |
+| Corner Lights     | Dance rock, emo and power pop | Arpeggio, Chords, Verse, Lead    |
+| Blue Hammer · Wah | Blues metal                   | Thick, Blues, Brutal, Lead       |
 
-Porch Run uses effects only. Amazon Groove responds to picking strength. Low Pocket shifts a guitar down five semitones in Baritone, so start in standard tuning. For Blue Hammer, roll the guitar volume down on Thick, play double-stops on Blues, mute the low strings on Brutal and let a full-step bend ring on Lead. Only the metal head has a separate cabinet impulse. The other two paths use complete captures.
+Porch Run uses effects only. Amazon Groove responds to picking strength. Low Pocket shifts a guitar down five semitones in Baritone, so start in standard tuning. Blue Hammer · Wah drops a semitone before the amps. Lead adds a 58% wah blend. Roll the guitar volume down on Thick, play double-stops on Blues, mute the low strings on Brutal and let a full-step bend ring on Lead. Only the metal head has a separate cabinet impulse. The other two paths use complete captures.
 
 ```mermaid
 flowchart LR

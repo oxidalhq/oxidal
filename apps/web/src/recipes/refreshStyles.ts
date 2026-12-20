@@ -20,6 +20,7 @@ import {
   snapComp,
   softComp,
   verb,
+  wah,
 } from './refreshKit.ts';
 
 /** Four playable scenes per style. Artist names live in the search index.
@@ -222,7 +223,7 @@ export const styleRecipes: FactoryRecipe[] = [
   }),
   sceneRig({
     id: 'ST-07',
-    name: 'Blue Hammer',
+    name: 'Blue Hammer · Wah',
     genres: ['Blues', 'Hard rock', 'Modern metal'],
     categories: ['Blues Metal'],
     era: 'Modern',
@@ -230,9 +231,10 @@ export const styleRecipes: FactoryRecipe[] = [
     description:
       'Blues metal with a thick low-mid punch, a separate open blues combo and a tight metal head. The opening stack takes its gain from the amp.',
     inspiration:
-      'High-gain blues with a direct guitar signal, wide bends and a focused four-by-twelve for heavy rhythm.',
+      'High-gain blues with a half-step drop, wide bends and a focused four-by-twelve for heavy rhythm.',
     performance:
-      'Thick starts on the hot stack. Roll the guitar volume back to clean it up. Blues switches to the warmer combo. Brutal tightens palm mutes. For Lead, hold a whole-step bend and let the 315 ms echo answer.',
+      'Pitch drops standard tuning one semitone in every scene. Thick starts on the hot stack. Roll the guitar volume back to clean it up. Blues switches to the warmer combo. Brutal tightens palm mutes. Lead mixes in a parked wah before the stack. Sweep Position on a bend and let the 315 ms echo answer.',
+    before: [pitchFx(-1), wah(60, 42, 75, 0)],
     voices: [
       voice('Stack', nam('mzero-high')),
       voice('Blues', nam('bluesbreaker-crunch')),
@@ -273,6 +275,7 @@ export const styleRecipes: FactoryRecipe[] = [
         1.12,
         {
           body: { boost1: 1.5, boost2: 3, f2: 1250 },
+          wah: { position: 60, mix: 58 },
           echo: { mix: 18 },
           verb: { mix: 8 },
         },

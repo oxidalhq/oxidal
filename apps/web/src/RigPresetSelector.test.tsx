@@ -1052,7 +1052,7 @@ it('finds both Steckel sounds when only one is ready and leaves playback alone',
   fireEvent.click(missing);
   expect(open).toHaveBeenCalledWith(
     expect.objectContaining({
-      detail: { screen: 'oxidal', query: 'Blue Hammer' },
+      detail: { screen: 'oxidal', query: 'Blue Hammer · Wah' },
     }),
   );
   expect(select).not.toHaveBeenCalled();

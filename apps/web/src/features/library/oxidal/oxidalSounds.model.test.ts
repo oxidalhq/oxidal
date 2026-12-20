@@ -41,7 +41,7 @@ it('finds artist-inspired factory sounds without changing their displayed names'
     ['pat metheny', ['Bare Wire']],
     ['the killers', ['Corner Lights']],
     ['jimmy eat world', ['Corner Lights']],
-    ['steckel', ['Blue Hammer', 'Beefy Blues Stack Dual · Wah']],
+    ['steckel', ['Blue Hammer · Wah', 'Beefy Blues Stack Dual · Wah']],
     ['radiohead', ['Cold Echo Clean']],
   ] as const) {
     const results = filterItems(sounds, { ...noFilters, query });
@@ -62,7 +62,7 @@ it('filters the four-scene collection by style and keeps the artist out of the t
     ['Emo', 'Corner Lights'],
     ['Dance Rock', 'Corner Lights'],
     ['Power Pop', 'Corner Lights'],
-    ['Blues Metal', 'Blue Hammer'],
+    ['Blues Metal', 'Blue Hammer · Wah'],
   ] as const) {
     expect(genreOptions).toContain(genre);
     const sound = filterItems(sounds, { ...noFilters, genre }).find(
@@ -73,7 +73,18 @@ it('filters the four-scene collection by style and keeps the artist out of the t
       filterItems(sounds, { ...noFilters, query: genre }).map((i) => i.name),
     ).toContain(name);
   }
-  const hammer = sounds.find((item) => item.name === 'Blue Hammer')!;
+  const hammer = sounds.find((item) => item.name === 'Blue Hammer · Wah')!;
+  expect(hammer.recipe?.before).toMatchObject([
+    { plugin: 'Oxidal Pitch (Stereo)', controls: { semitones: -1, mix: 1 } },
+    { plugin: 'Oxidal Wah (Stereo)', controls: { mix: 0 } },
+  ]);
+  expect(hammer.recipe?.scenes.slice(0, 3).every((s) => !s.controls?.wah)).toBe(
+    true,
+  );
+  expect(hammer.recipe?.scenes[3]?.controls?.wah).toEqual({
+    position: 60,
+    mix: 58,
+  });
   expect(hammer.sceneNames).toEqual(['Thick', 'Blues', 'Brutal', 'Lead']);
   expect(hammer.recipe?.scenes.map((scene) => scene.mix)).toEqual([
     [1, 0, 0],
