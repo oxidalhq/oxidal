@@ -127,6 +127,24 @@ struct Job {
     copy: bool,
 }
 
+impl UploadState {
+    // Claim the upload under the same lock as the eligibility check. Once sent,
+    // even a duplicate check may finish before the sender returns.
+    fn queue_import(&mut self, rate: u32, copy: bool) -> Job {
+        self.import = ImportPhase::Queued;
+        Job {
+            id: self.id.clone(),
+            request: crate::media_import::ImportRequest {
+                title: self.title.clone(),
+                wav: self.format == UploadFormat::Wav,
+                kind: crate::media::MediaKind::Backing,
+                rate,
+            },
+            copy,
+        }
+    }
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct Uploads {
     open: Open,
@@ -214,13 +232,10 @@ impl Uploads {
                 .expect("start the media import thread");
             send
         });
-        let id = job.id.clone();
-        if sender.send(job).is_ok() {
-            set_phase(&self.open, &id, ImportPhase::Queued);
-        } else {
+        if let Err(std::sync::mpsc::SendError(job)) = sender.send(job) {
             set_phase(
                 &self.open,
-                &id,
+                &job.id,
                 ImportPhase::Failed {
                     reason: "The import service stopped".into(),
                 },
@@ -661,16 +676,8 @@ pub(crate) async fn append_chunk(
     }
     upload.state.offset += length;
     upload.state.complete = upload.state.offset == upload.state.size;
-    let job = (upload.state.complete && !upload.stem).then(|| Job {
-        id: id.clone(),
-        request: crate::media_import::ImportRequest {
-            title: upload.state.title.clone(),
-            wav: upload.state.format == UploadFormat::Wav,
-            kind: crate::media::MediaKind::Backing,
-            rate: stream_rate(&shared),
-        },
-        copy: false,
-    });
+    let job = (upload.state.complete && !upload.stem)
+        .then(|| upload.state.queue_import(stream_rate(&shared), false));
     drop(open);
     if let (Some(job), Ok(store)) = (job, store_of(&shared)) {
         shared.uploads.enqueue(&store, job);
@@ -705,12 +712,12 @@ pub(crate) async fn import_copy(
         Err(response) => return *response,
     };
     let job = {
-        let open = shared
+        let mut open = shared
             .uploads
             .open
             .lock()
             .unwrap_or_else(|e| e.into_inner());
-        let Some(upload) = open.get(&id) else {
+        let Some(upload) = open.get_mut(&id) else {
             return failure(
                 StatusCode::NOT_FOUND,
                 "That upload has expired; start again",
@@ -722,16 +729,7 @@ pub(crate) async fn import_copy(
                 "Only a duplicate waits for this choice",
             );
         }
-        Job {
-            id: id.clone(),
-            request: crate::media_import::ImportRequest {
-                title: upload.state.title.clone(),
-                wav: upload.state.format == UploadFormat::Wav,
-                kind: crate::media::MediaKind::Backing,
-                rate: stream_rate(&shared),
-            },
-            copy: true,
-        }
+        upload.state.queue_import(stream_rate(&shared), true)
     };
     shared.uploads.enqueue(&store, job);
     match shared.uploads.get(&id) {
@@ -996,6 +994,31 @@ pub(crate) async fn wav_download(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn imports_and_duplicate_copies_are_queued_before_dispatch() {
+        let mut upload = UploadState {
+            id: "upload".into(),
+            title: "Rehearsal".into(),
+            format: UploadFormat::Mp3,
+            size: 42,
+            offset: 42,
+            complete: true,
+            import: ImportPhase::Receiving,
+        };
+        let first = upload.queue_import(48_000, false);
+        assert_eq!(upload.import, ImportPhase::Queued);
+        assert!(!first.copy);
+
+        upload.import = ImportPhase::Duplicate {
+            existing: "existing".into(),
+            title: upload.title.clone(),
+        };
+        let copy = upload.queue_import(48_000, true);
+        assert_eq!(upload.import, ImportPhase::Queued);
+        assert!(copy.copy);
+        assert_eq!(copy.id, first.id);
+    }
 
     #[test]
     fn names_become_titles_and_only_wav_or_mp3_are_accepted() {
