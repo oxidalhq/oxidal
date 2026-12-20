@@ -7,6 +7,7 @@ import {
   PopoverTrigger,
 } from '@oxidal/design-system/components/popover';
 
+import { useResource } from '../../resourceContext';
 import { EvenOutPreset } from './EvenOutPreset';
 import {
   labelSizes,
@@ -18,6 +19,7 @@ import {
 
 /** @see docs/interface.md */
 export function RigPreferences() {
+  const resource = useResource();
   const discard = useAutoDiscard();
   const { name, percent } = useSideLabels();
   return (
@@ -77,6 +79,35 @@ export function RigPreferences() {
         Input, output, DSP, CPU and other readings scale to fit the available
         height. Saved in this browser.
       </p>
+      {resource?.state === 'live' && (
+        <section
+          aria-label="Live rig readings"
+          className="grid gap-1 text-xs tabular-nums"
+        >
+          {resource.timing && (
+            <p className={resource.timing.over ? 'text-brand' : ''}>
+              DSP p95 / deadline · {resource.timing.text}
+              {resource.timing.over ? ' · Over budget' : ''}
+            </p>
+          )}
+          {resource.presetXruns != null && (
+            <p>Xruns since observing this preset · {resource.presetXruns}</p>
+          )}
+          {resource.offset != null && (
+            <p>
+              {resource.sceneName ?? 'Preset'} ·{' '}
+              {resource.offset > 0 ? '+' : ''}
+              {resource.offset.toFixed(1)} dB (Even out and boosts)
+            </p>
+          )}
+          {resource.silentOutput && (
+            <p role="status">
+              Input detected, output silent. Check mute, the gate and path
+              levels.
+            </p>
+          )}
+        </section>
+      )}
       <EvenOutPreset />
     </div>
   );

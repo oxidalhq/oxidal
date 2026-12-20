@@ -131,6 +131,7 @@ export function RigPresetSelector({
     key: string;
     name: string | null | undefined;
     modified: boolean;
+    reason?: string;
     /** For an unsaved working copy, the list key of the preset it was made
      * from, so ‹ › keep stepping from that preset's place. */
     listedKey?: string;
@@ -1050,7 +1051,11 @@ export function RigPresetSelector({
         />
         {nameButton}
         {playing.modified &&
-          (focus ? <PresetUnsaved /> : <span className="sr-only">Edited</span>)}
+          (focus ? (
+            <PresetUnsaved reason={playing.reason} />
+          ) : (
+            <span className="sr-only">Edited</span>
+          ))}
         <PresetSteps
           size="xs"
           only="next"

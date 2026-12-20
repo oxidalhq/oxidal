@@ -31,6 +31,7 @@ import { historyShortcut } from './rigHistory';
 import { RigPresetPanel } from './RigPresetPanel';
 import { setUnsavedGuard } from './unsavedGuard';
 import type { RigViewProps } from './useMixedRigSession';
+import { useRigChanges } from './useRigChanges';
 
 /**
  * Rig header: preset selector, Perform, Tuner, preset actions and switching prompts.
@@ -52,6 +53,11 @@ export function RigHeader({
   const waiting = rigBusy(vm, rig);
   const { setStepping, stepHistory, stepping } = rig;
   const drafts = vm.draftCount;
+  const edits = useRigChanges({ rig, vm });
+  const scenes = vm.state.control?.scenes;
+  const sceneChanged =
+    !!vm.soundingScene &&
+    vm.soundingScene.id !== (scenes?.initial_scene ?? scenes?.scenes[0]?.id);
   // Scene updates belong to this version; Save or discard them first.
   const historyBlocked = waiting || !rig.connected || drafts > 0;
   const canUndo = rig.canUndo && !historyBlocked;
@@ -183,6 +189,15 @@ export function RigHeader({
                 : '',
               name: rig.displayName ?? matching?.manifest.name,
               modified: !!changed || !!copyOnEdit,
+              reason: drafts
+                ? 'Scene updates'
+                : copyOnEdit
+                  ? 'Working copy'
+                  : sceneChanged
+                    ? 'Scene changed'
+                    : edits.length
+                      ? `${edits.length} ${edits.length === 1 ? 'change' : 'changes'}`
+                      : undefined,
               listedKey:
                 copyOnEdit && copyOnEdit.copy === revision
                   ? choiceKey({ kind: 'scenes', revision: copyOnEdit.source })

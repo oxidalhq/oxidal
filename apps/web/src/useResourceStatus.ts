@@ -6,6 +6,7 @@ import type {
   ResourceState,
 } from '@oxidal/design-system/widgets/resource-strip';
 
+import { dspTime, rigReadings } from './features/rig/rigReadings';
 import { useMonitorFeed } from './monitorFeed';
 import { processingHeadroom } from './processingHeadroom';
 
@@ -50,6 +51,18 @@ export function useResourceStatus(
     state.audio_age_ms != null &&
     state.audio_age_ms < 3000;
   const audio = fresh ? state.audio : null;
+  const [window, setWindow] = useState<ReturnType<typeof rigReadings> | null>(
+    null,
+  );
+  const readings = state
+    ? rigReadings(window, state, !!audio && connected)
+    : null;
+  if (
+    readings?.sequence !== window?.sequence ||
+    readings?.key !== window?.key ||
+    readings?.silent !== window?.silent
+  )
+    setWindow(readings);
   const { p95: load, peak } = processingHeadroom(audio);
   const clips = audio
     ? [...audio.input, ...audio.output].reduce(
@@ -125,6 +138,15 @@ export function useResourceStatus(
   return {
     connected: connected && state !== null && !disconnected,
     label: status,
+    timing: dspTime(audio),
+    presetXruns:
+      audio && state?.xruns != null && readings?.baseline != null
+        ? Math.max(0, state.xruns - readings.baseline)
+        : null,
+    silentOutput: !!readings && readings.silent >= 3,
+    sceneName: audio ? state?.scene_name : null,
+    offset: audio ? (state?.stream?.levels?.boost_db ?? 0) : null,
+    frames: state?.stream?.input.period_frames,
     levels,
     tempo,
     preset: connected && !disconnected && running ? state?.preset : null,

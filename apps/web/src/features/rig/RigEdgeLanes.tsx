@@ -163,20 +163,37 @@ export function DeviceEdgeLanes({
       onOpen: () => requestScreen({ screen: 'settings', section: 'midi' }),
     });
   const right: EdgeFigure[] = [];
+  if (resource.sceneName && resource.offset != null)
+    left.push({
+      label: 'Scene trim',
+      value: minus(
+        `${resource.offset > 0 ? '+' : ''}${resource.offset.toFixed(1)} dB`,
+      ),
+      title: resource.sceneName + ' · Even out and manual boosts',
+      active: signalLive,
+    });
   if (output != null)
     right.push({
       label: 'Output',
-      value: minus(`${Math.round(output)} dBFS`),
+      value: resource.silentOutput
+        ? 'Silent'
+        : minus(`${Math.round(output)} dBFS`),
+      title: resource.silentOutput
+        ? 'Guitar input detected with no audible output. Check mute, the gate and path levels.'
+        : undefined,
       active: outputLive,
       light: outputLive ? 'on' : 'off',
-      attention: output > -3,
+      attention: output > -3 || resource.silentOutput,
     });
   if (readings.dsp)
     right.push({
       label: 'DSP',
+      title: resource.timing
+        ? 'Processing time (p95) / buffer deadline · ' + resource.timing.text
+        : undefined,
       value: `${Math.round(readings.dsp.p95 * 100)}%`,
       active: signalLive,
-      attention: readings.dsp.peak > 0.9,
+      attention: readings.dsp.peak > 0.9 || resource.timing?.over,
     });
   if (readings.cpu != null)
     right.push({
@@ -208,8 +225,15 @@ export function DeviceEdgeLanes({
   if (readings.xruns != null)
     right.push({
       label: 'Xruns',
-      value: String(readings.xruns),
-      attention: readings.xruns > 0,
+      value:
+        resource.presetXruns == null
+          ? String(readings.xruns)
+          : '+' + resource.presetXruns,
+      title:
+        'Since first observing this preset · ' +
+        readings.xruns +
+        ' total for this worker',
+      attention: (resource.presetXruns ?? readings.xruns) > 0,
     });
   if (readings.clips != null)
     right.push({
