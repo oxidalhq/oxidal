@@ -20,6 +20,9 @@ pub struct Snapshot {
     /// Recovered transport overruns/underruns in this worker lifetime.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub xruns: Option<u64>,
+    /// Frames over the sample ceiling before output protection, counted once per stereo pair.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limited_frames: Option<u64>,
     pub frames: u64,
     pub input: [Channel; 2],
     pub output: [Channel; 2],
@@ -154,6 +157,7 @@ impl Meter {
             audio_cpu: None,
             monitoring: None,
             xruns: None,
+            limited_frames: None,
             frames: self.frames,
             input: [self.input[0].snapshot(), self.input[1].snapshot()],
             output: [self.output[0].snapshot(), self.output[1].snapshot()],

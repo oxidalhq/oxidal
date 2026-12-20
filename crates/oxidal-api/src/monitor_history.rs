@@ -154,6 +154,7 @@ struct Change {
     scene: Option<String>,
     xruns: Option<u64>,
     misses: Option<u64>,
+    limited: Option<u64>,
     clips: [u64; 4],
 }
 fn change_key(sample: &Monitoring) -> Change {
@@ -164,6 +165,7 @@ fn change_key(sample: &Monitoring) -> Change {
         scene: sample.scene_id.clone(),
         xruns: sample.xruns,
         misses: meter.deadline_misses,
+        limited: meter.limited_frames,
         clips: [
             meter.input[0].clips,
             meter.input[1].clips,

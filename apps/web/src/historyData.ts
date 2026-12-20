@@ -107,6 +107,7 @@ export function historyCsv(records: Sample[]) {
     'process_us_p50',
     'process_us_peak',
     'dsp_p95_percent',
+    'limited_frames_total',
     'deadline_misses_total',
     'invalid_samples_total',
     'input_trim_db',
@@ -165,6 +166,7 @@ export function historyCsv(records: Sample[]) {
           a && a.deadline_us > 0
             ? (100 * a.process_us_p95) / a.deadline_us
             : null,
+          a?.limited_frames,
           a?.deadline_misses,
           a?.invalid_samples,
           a?.monitoring?.levels?.input_trim_db,

@@ -14016,6 +14016,12 @@
           "format": "uint64",
           "minimum": 0
         },
+        "limited_frames": {
+          "description": "Frames over the sample ceiling before output protection, counted once per stereo pair.",
+          "type": ["integer", "null"],
+          "format": "uint64",
+          "minimum": 0
+        },
         "monitoring": {
           "anyOf": [
             {

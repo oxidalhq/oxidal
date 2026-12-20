@@ -3018,6 +3018,10 @@ export interface Snapshot2 {
    */
   input: [Channel, Channel];
   invalid_samples: number;
+  /**
+   * Frames over the sample ceiling before output protection, counted once per stereo pair.
+   */
+  limited_frames?: number | null;
   monitoring?: HostState | null;
   /**
    * @minItems 2

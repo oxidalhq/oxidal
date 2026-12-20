@@ -60,6 +60,7 @@ pub struct Duplex {
     /// Last completed block, or the last re-prime: a stall is measured from here.
     progress: std::time::Instant,
     meter: crate::meter::Meter,
+    guard: crate::output_guard::OutputGuard,
 }
 /// A running stream that moves no audio for this long is re-primed. USB
 /// interfaces can come back from a restart with ALSA reporting RUNNING while
@@ -147,6 +148,7 @@ impl Duplex {
             ],
             left: vec![0.0; frames],
             right: vec![0.0; frames],
+            guard: crate::output_guard::OutputGuard::new(config.input.sample_rate),
             meter: crate::meter::Meter::new(config.input.period_frames, config.input.sample_rate),
             capture,
             playback,
@@ -238,6 +240,7 @@ impl Duplex {
         self.host.input(&mut self.left, &mut self.right);
         process(&mut self.left, &mut self.right)?;
         self.host.output(&mut self.left, &mut self.right);
+        self.guard.apply(&mut self.left, &mut self.right);
         let process_us = started.elapsed().as_secs_f64() * 1_000_000.0;
         if process_us > SLOW_BLOCK_US {
             // Rare and already late: the evidence matters more than this write.
@@ -381,6 +384,7 @@ impl Duplex {
         snapshot.audio_cpu = crate::realtime::current_cpu();
         snapshot.monitoring = Some(self.host.state());
         snapshot.xruns = Some(self.recovered_xruns);
+        snapshot.limited_frames = Some(self.guard.limited_frames);
         snapshot
     }
     pub fn host_utility(&mut self, command: crate::tools::HostUtility) {

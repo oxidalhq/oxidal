@@ -7,6 +7,8 @@ pub mod lifecycle;
 pub mod meter;
 pub mod metronome;
 pub mod midi;
+#[cfg(any(test, all(target_os = "linux", feature = "alsa")))]
+mod output_guard;
 #[allow(unsafe_code)]
 pub mod realtime;
 pub mod reference;

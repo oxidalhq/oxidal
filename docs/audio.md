@@ -134,6 +134,12 @@ under any preset.
 - In tests the detector resolves synthetic string tones to within 0.2 cents.
   It has not been compared with a reference tuner on real instruments.
 
+## Output protection
+
+The live ALSA path limits sample peaks after master volume to −1 dBFS. Both channels use the same gain. The guard uses the current buffer and releases over roughly 120 ms per time constant. It adds no extra buffer. This is a sample limit, not a true-peak measurement.
+
+Device history counts frames above the ceiling before protection (`limited_frames_total` in CSV). Output meters measure the result. If the counter rises often, lower the master. The guard cannot repair distortion at the input or inside a pedal.
+
 ## Even out
 
 Even out aims for −25 LUFS on the reference phrase before master volume.
