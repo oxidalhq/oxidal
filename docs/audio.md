@@ -136,11 +136,13 @@ under any preset.
 
 ## Even out
 
-Even out sets every measured preset and scene to one loudness: −18 LUFS for a
-reference phrase.
+Even out aims for −25 LUFS on the reference phrase before master volume.
+The lower target leaves room for picking peaks and reduces the number of
+quiet sounds that hit the boost limit.
 
-- The target is fixed. It does not move when you add or remove sounds.
-- Factory sounds are built to that level. Run Even out by hand for presets you
+- In scenes named Lead or Solo in presets starting with “Oxidal · ”, the target is 1.5 LU higher. If the boost limit prevents that lift, the other scenes of the same measured revision come down by up to 9 LU. Renamed presets and custom scene labels use the common target.
+- The correction applies after the rig, preserving the drive into amps and pedals. Manual boosts still apply.
+- Factory sounds carry reference measurements. Run Even out by hand for presets you
   make or change.
 - A sound is turned down as far as it needs, and turned up by at most 12 dB.
   A reading far below the target usually means the sound hardly reacted to the

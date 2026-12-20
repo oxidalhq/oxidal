@@ -28,10 +28,9 @@ const MAX_OFFSET_DB: f32 = oxidal_audio::tools::HostLevels::OFFSET_RANGE.1;
 /// too quiet usually did not react to the phrase; a larger boost would be
 /// dangerous the moment it is played for real.
 const MAX_BOOST_DB: f32 = 12.0;
-/// The loudness every sound is evened out to. Factory sounds are built to
-/// this level, so it is fixed and does not move with the library.
-/// See `docs/audio.md`.
-pub const TARGET_LUFS: f32 = -18.0;
+/// Leave transient headroom after the reference phrase. @see docs/audio.md
+pub const TARGET_LUFS: f32 = -25.0;
+const LEAD_LIFT: f32 = 1.5;
 /// The Oxidal input level: the peak of the reference phrase, and the level a
 /// guitar profile's trim brings a hard strum to. It must not depend on one
 /// unit's guitar.
@@ -59,8 +58,8 @@ pub struct Measured {
 pub struct Calibration {
     pub measured: BTreeMap<String, Measured>,
 }
-fn correction(lufs: f32) -> f32 {
-    (((TARGET_LUFS - lufs) * 2.0).round() / 2.0 + 0.0).clamp(-MAX_OFFSET_DB, MAX_BOOST_DB)
+fn correction(target: f32, lufs: f32) -> f32 {
+    (((target - lufs) * 2.0).round() / 2.0 + 0.0).clamp(-MAX_OFFSET_DB, MAX_BOOST_DB)
 }
 impl Calibration {
     /// The loudness every preset is evened out to, once anything is measured.
@@ -74,8 +73,34 @@ impl Calibration {
         self
     }
     pub fn offset(&self, key: &str) -> Option<f32> {
-        let lufs = self.measured.get(key)?.lufs;
-        Some(correction(lufs))
+        let m = self.measured.get(key)?;
+        Some(correction(self.scene_target(key, m), m.lufs))
+    }
+    // Existing factory measurements store the scene label in the display name.
+    // Never infer a role for a standalone capture or an unrelated preset.
+    fn scene_target(&self, key: &str, m: &Measured) -> f32 {
+        let Some((preset, _)) = key.split_once('#') else {
+            return TARGET_LUFS;
+        };
+        if !preset.starts_with("scenes:") || !m.name.starts_with("Oxidal · ") {
+            return TARGET_LUFS;
+        }
+        let lead = |v: &Measured| {
+            v.name.starts_with("Oxidal · ")
+                && (v.name.ends_with(" · Lead") || v.name.ends_with(" · Solo"))
+        };
+        let prefix = format!("{preset}#");
+        // Lower the accompaniment if a lead is already at the gain ceiling.
+        // Ignore obsolete revisions and never pull the rig down by more than 9 LU.
+        let base = self
+            .measured
+            .range(prefix.clone()..)
+            .take_while(|(k, _)| k.starts_with(&prefix))
+            .filter(|(_, v)| v.content == m.content && lead(v))
+            .map(|(_, v)| v.lufs + MAX_BOOST_DB - LEAD_LIFT)
+            .fold(TARGET_LUFS, f32::min)
+            .max(TARGET_LUFS - 9.0);
+        base + if lead(m) { LEAD_LIFT } else { 0.0 }
     }
     /// Offsets for what is playing: the TONE3000 preset, or the sounding scene.
     pub fn total(&self, playing: &[String]) -> f32 {
@@ -331,7 +356,7 @@ impl Store {
                     key: key.clone(),
                     name: m.name.clone(),
                     lufs: m.lufs,
-                    offset_db: correction(m.lufs),
+                    offset_db: correction(calibration.scene_target(key, m), m.lufs),
                 })
                 .collect(),
             progress: self.progress(),
@@ -955,6 +980,28 @@ mod tests {
         assert_eq!(store.current().measured.len(), 3);
     }
 
+    #[test]
+    fn factory_lead_keeps_its_lift_when_boost_is_capped() {
+        let mut c = measured(&[
+            ("scenes:a#1", -21.25),
+            ("scenes:a#2", -44.26),
+            ("scenes:ab#1", -18.0),
+            ("tone3000:original:lead", -18.0),
+        ]);
+        for (k, m) in &mut c.measured {
+            m.name = format!(
+                "Oxidal · Example · {}",
+                if k.ends_with("#1") { "Rhythm" } else { "Lead" }
+            );
+        }
+        let level = |key: &str| c.measured[key].lufs + c.offset(key).unwrap();
+        assert!((level("scenes:a#2") - level("scenes:a#1") - LEAD_LIFT).abs() <= 0.25);
+        assert_eq!(level("scenes:ab#1"), TARGET_LUFS);
+        assert_eq!(level("tone3000:original:lead"), TARGET_LUFS);
+        assert_eq!(c.offset("scenes:a#2"), Some(MAX_BOOST_DB));
+        c.measured.get_mut("scenes:a#2").unwrap().content = "obsolete".into();
+        assert_eq!(c.offset("scenes:a#1"), Some(-4.0));
+    }
     #[test]
     fn every_sound_is_evened_out_to_the_fixed_target() {
         let t = TARGET_LUFS;

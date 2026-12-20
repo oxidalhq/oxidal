@@ -239,11 +239,15 @@ pub(crate) async fn lead(shared: &Shared, scene: &str) {
         return;
     };
     let coming = vec![playing[0].clone(), key_scene(id, scene)];
+    let current = shared.levels.current();
     let (lo, hi) = HostLevels::OFFSET_RANGE;
     let desired_db = (shared.boosts.current().total(&coming)
-        + shared.calibration.for_playback().total(&coming))
+        + shared
+            .calibration
+            .for_playback()
+            .for_output(current.mono)
+            .total(&coming))
     .clamp(lo, hi);
-    let current = shared.levels.current();
     if desired_db < current.boost_db {
         let levels = HostLevels {
             boost_db: desired_db,
