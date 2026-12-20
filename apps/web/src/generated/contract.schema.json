@@ -9121,6 +9121,11 @@
         "audio_phase": {
           "type": "string"
         },
+        "control_revision": {
+          "type": ["integer", "null"],
+          "format": "uint64",
+          "minimum": 0
+        },
         "error": {
           "type": ["string", "null"]
         },
@@ -9140,6 +9145,10 @@
             }
           ]
         },
+        "owner_session": {
+          "description": "Owner identity and control revision sampled alongside the audio.\n@see docs/monitoring.md",
+          "type": ["string", "null"]
+        },
         "preset": {
           "description": "Actual saved source of the running owner; absent for unsaved drafts.",
           "anyOf": [
@@ -9153,6 +9162,12 @@
         },
         "rig_phase": {
           "type": "string"
+        },
+        "scene_id": {
+          "type": ["string", "null"]
+        },
+        "scene_name": {
+          "type": ["string", "null"]
         },
         "sequence": {
           "type": "integer",

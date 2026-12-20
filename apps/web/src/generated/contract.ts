@@ -4019,15 +4019,23 @@ export interface Monitoring {
   audio?: Snapshot2 | null;
   audio_age_ms?: number | null;
   audio_phase: string;
+  control_revision?: number | null;
   error?: string | null;
   graph_phase: string;
   host: Host;
   metronome?: MetronomeState | null;
   /**
+   * Owner identity and control revision sampled alongside the audio.
+   * @see docs/monitoring.md
+   */
+  owner_session?: string | null;
+  /**
    * Actual saved source of the running owner; absent for unsaved drafts.
    */
   preset?: LibraryReference | null;
   rig_phase: string;
+  scene_id?: string | null;
+  scene_name?: string | null;
   sequence: number;
   set_entry?: ResolvedOccurrence | null;
   source?: string | null;

@@ -22,6 +22,10 @@ never loads a preset or changes playback.
 
 ## Recorded device history
 
+The local recorder keeps up to 8 MiB in four rotating files. It takes a reading about every five seconds and adds readings when it observes a change of preset, scene, audio owner, xrun count, deadline misses or clipped samples. Rapid changes between worker reports can be combined. The JSON export includes dropped and skipped record counts. Export before a long session rolls over.
+
+Use preset ID, scene ID, control revision and elapsed time to group readings. Treat a falling frame counter or a new owner as a new run. DSP percentage is the 95th percentile processing time divided by one period. A late block may fit in the buffers without an ALSA xrun. The CSV keeps these counters separate and includes channel peaks, RMS levels, clips, master gain and the current tone offset. Scene names are local metadata. No instrument audio is recorded.
+
 - Use recorded history to look back at device load and audio health.
 - Freeze pauses the displayed history while live resource status continues updating.
 - E-paper mode uses a slower refresh and skips chart animation.

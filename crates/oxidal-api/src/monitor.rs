@@ -42,6 +42,16 @@ pub struct Host {
 #[serde(deny_unknown_fields)]
 pub struct Monitoring {
     pub sequence: u64,
+    /// Owner identity and control revision sampled alongside the audio.
+    /// @see docs/monitoring.md
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_session: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub control_revision: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scene_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scene_name: Option<String>,
     pub host: Host,
     pub audio_phase: String,
     pub graph_phase: String,
@@ -232,11 +242,21 @@ pub(super) fn start(shared: Weak<Shared>, updates: watch::Sender<Monitoring>) {
                 change = rig_updates.changed() => { if change.is_err() { break; } false },
             };
             let current = (
-                native_updates.borrow_and_update().phase,
+                {
+                    let n = native_updates.borrow_and_update();
+                    (n.phase, n.configured.as_ref().map(|s| s.preset_id.clone()))
+                },
                 graph_updates.borrow_and_update().phase,
-                rig_updates.borrow_and_update().phase,
+                {
+                    let r = rig_updates.borrow_and_update();
+                    (
+                        r.phase,
+                        r.configured.as_ref().map(|s| s.revision.clone()),
+                        r.control.as_ref().and_then(|c| c.scene.clone()),
+                    )
+                },
             );
-            if !timed && phases == Some(current) {
+            if !timed && phases.as_ref() == Some(&current) {
                 continue;
             }
             phases = Some(current);
@@ -319,7 +339,28 @@ pub(super) fn start(shared: Weak<Shared>, updates: watch::Sender<Monitoring>) {
                 }
                 current.as_ref().map(|p| p.row.clone())
             });
+            let (owner_session, control_revision, scene_id, scene_name) =
+                if native.phase == AudioPhase::Running {
+                    (Some(native.session), Some(native.revision), None, None)
+                } else if graph.phase == AudioPhase::Running {
+                    (Some(graph.session), Some(graph.revision), None, None)
+                } else if rig.phase == AudioPhase::Running {
+                    let scene = rig.control.as_ref().and_then(|c| c.scene.clone());
+                    let name = rig
+                        .control
+                        .as_ref()
+                        .and_then(|c| c.scenes.as_ref())
+                        .and_then(|s| s.scenes.iter().find(|v| Some(&v.id) == scene.as_ref()))
+                        .map(|v| v.name.clone());
+                    (Some(rig.session), Some(rig.revision), scene, name)
+                } else {
+                    (None, None, None, None)
+                };
             updates.send_replace(Monitoring {
+                owner_session,
+                control_revision,
+                scene_id,
+                scene_name,
                 set_entry,
                 tempo: Some(shared.tempo.snapshot()),
                 metronome: Some(shared.metronome.snapshot()),

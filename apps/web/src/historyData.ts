@@ -22,6 +22,9 @@ export function historyPoints(records: Sample[]) {
       !!previous &&
       (previous.recorder_session !== record.recorder_session ||
         previous.audio_session !== record.audio_session ||
+        previous.readings.preset?.id !== sample.preset?.id ||
+        previous.readings.scene_id !== sample.scene_id ||
+        (sample.audio?.frames ?? 0) < (previous.readings.audio?.frames ?? 0) ||
         record.elapsed_ms <= previous.elapsed_ms ||
         record.elapsed_ms - previous.elapsed_ms > 15000);
     const valid =
@@ -92,6 +95,34 @@ export function historyCsv(records: Sample[]) {
     'output_right_peak_dbfs',
     'output_left_clips_total',
     'output_right_clips_total',
+    'preset_kind',
+    'preset_id',
+    'scene_id',
+    'scene_name',
+    'control_revision',
+    'sample_rate_hz',
+    'period_frames',
+    'periods',
+    'frames_total',
+    'process_us_p50',
+    'process_us_peak',
+    'dsp_p95_percent',
+    'deadline_misses_total',
+    'invalid_samples_total',
+    'input_trim_db',
+    'master_db',
+    'tone_offset_db',
+    'mono',
+    'muted',
+    'backing_underruns_total',
+    'input_left_peak_dbfs',
+    'input_left_rms_dbfs',
+    'input_left_clips_total',
+    'output_left_rms_dbfs',
+    'input_right_peak_dbfs',
+    'input_right_rms_dbfs',
+    'input_right_clips_total',
+    'output_right_rms_dbfs',
     'audio_cpu',
     ...cores.map((core) => `cpu_${core}_percent`),
   ];
@@ -120,6 +151,36 @@ export function historyCsv(records: Sample[]) {
           a?.output[1].peak_dbfs,
           a?.output[0].clips,
           a?.output[1].clips,
+          s.preset?.kind,
+          s.preset?.id,
+          s.scene_id,
+          s.scene_name,
+          s.control_revision,
+          s.stream?.input.sample_rate,
+          s.stream?.input.period_frames,
+          s.stream?.input.periods,
+          a?.frames,
+          a?.process_us_p50,
+          a?.process_us_peak,
+          a && a.deadline_us > 0
+            ? (100 * a.process_us_p95) / a.deadline_us
+            : null,
+          a?.deadline_misses,
+          a?.invalid_samples,
+          a?.monitoring?.levels?.input_trim_db,
+          a?.monitoring?.levels?.output_level_db,
+          a?.monitoring?.levels?.boost_db,
+          a?.monitoring?.levels?.mono,
+          a?.monitoring?.output_muted,
+          a?.monitoring?.backing?.underruns,
+          a?.input[0].peak_dbfs,
+          a?.input[0].rms_dbfs,
+          a?.input[0].clips,
+          a?.output[0].rms_dbfs,
+          a?.input[1].peak_dbfs,
+          a?.input[1].rms_dbfs,
+          a?.input[1].clips,
+          a?.output[1].rms_dbfs,
           audioCpu(s),
           ...cores.map(
             (core) => s.host.cpu_cores?.find((c) => c.core === core)?.percent,

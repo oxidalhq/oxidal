@@ -107,3 +107,14 @@ it('keeps physical CPU numbers across old rows, missing cores, stale audio and s
   expect(lines[2]).toMatch(/,"0","90","10"$/);
   expect(lines[3]).toMatch(/,,,$/);
 });
+it('separates scene switches from xrun deltas and exports both channels', () => {
+  const next = sample(1000, 5);
+  next.readings.scene_id = 'scene-2';
+  next.readings.scene_name = 'Lead';
+  next.readings.audio!.deadline_misses = 3;
+  expect(historyPoints([sample(0, 1), next])[1]?.xruns).toBeNull();
+  const csv = historyCsv([next]);
+  expect(csv).toContain('"scene-2","Lead"');
+  expect(csv).toContain('input_right_rms_dbfs');
+  expect(csv).toContain('deadline_misses_total');
+});

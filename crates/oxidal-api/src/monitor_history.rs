@@ -146,13 +146,40 @@ fn timestamp() -> u64 {
         .unwrap_or_default()
         .as_millis() as u64
 }
+/// Write transitions and faults between the regular five-second readings.
+#[derive(PartialEq)]
+struct Change {
+    session: Option<String>,
+    preset: Option<String>,
+    scene: Option<String>,
+    xruns: Option<u64>,
+    misses: Option<u64>,
+    clips: [u64; 4],
+}
+fn change_key(sample: &Monitoring) -> Change {
+    let meter = sample.audio.unwrap_or_default();
+    Change {
+        session: sample.owner_session.clone(),
+        preset: sample.preset.as_ref().map(|p| p.id.clone()),
+        scene: sample.scene_id.clone(),
+        xruns: sample.xruns,
+        misses: meter.deadline_misses,
+        clips: [
+            meter.input[0].clips,
+            meter.input[1].clips,
+            meter.output[0].clips,
+            meter.output[1].clips,
+        ],
+    }
+}
 pub(super) fn start(shared: std::sync::Weak<Shared>) {
     let Some(owner) = shared.upgrade() else {
         return;
     };
     let journal = owner.history.clone();
+    let mut monitor = owner.monitor.clone();
     drop(owner);
-    let (sender, mut receiver) = tokio::sync::mpsc::channel::<Record>(2);
+    let (sender, mut receiver) = tokio::sync::mpsc::channel::<Record>(32);
     let writer = journal.clone();
     tokio::spawn(async move {
         while let Some(record) = receiver.recv().await {
@@ -168,25 +195,21 @@ pub(super) fn start(shared: std::sync::Weak<Shared>) {
     tokio::spawn(async move {
         let began = Instant::now();
         let session = format!("{}-{}", timestamp(), std::process::id());
-        let mut timer = tokio::time::interval(Duration::from_secs(5));
-        timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-        loop {
-            timer.tick().await;
-            let Some(owner) = shared.upgrade() else {
-                break;
-            };
-            let mut readings = owner.monitor.borrow().clone();
+        let mut previous = None;
+        let mut last_write = Instant::now();
+        while monitor.changed().await.is_ok() {
+            let mut readings = monitor.borrow_and_update().clone();
             if readings.sequence == 0 {
                 continue;
             }
-            // Error messages may contain paths or provider data: persist metrics only.
+            let key = change_key(&readings);
+            if previous.as_ref() == Some(&key) && last_write.elapsed() < Duration::from_millis(4900)
+            {
+                continue;
+            }
+            // Error messages may contain paths or provider data. Keep metrics only.
             readings.error = None;
-            let audio_session = match readings.source.as_deref() {
-                Some("Saved preset") => Some(owner.playback.snapshot().session),
-                Some("LV2 graph") => Some(owner.graph_playback.snapshot().session),
-                Some("Mixed rig") => Some(owner.rig_playback.snapshot().session),
-                _ => None,
-            };
+            let audio_session = readings.owner_session.clone();
             let record = Record {
                 schema: 1,
                 recorded_at_ms: timestamp(),
@@ -197,6 +220,9 @@ pub(super) fn start(shared: std::sync::Weak<Shared>) {
             };
             if sender.try_send(record).is_err() {
                 journal.dropped.fetch_add(1, Ordering::Relaxed);
+            } else {
+                previous = Some(key);
+                last_write = Instant::now();
             }
         }
     });
@@ -239,6 +265,24 @@ pub(super) async fn export(State(shared): State<Arc<Shared>>) -> impl IntoRespon
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn changes_include_scene_and_faults_but_ignore_elapsed_frames() {
+        let mut m = Monitoring {
+            audio: Some(Default::default()),
+            ..Default::default()
+        };
+        let initial = change_key(&m);
+        m.audio.as_mut().unwrap().frames = 48000;
+        assert!(initial == change_key(&m));
+        m.scene_id = Some("scene-2".into());
+        let scene = change_key(&m);
+        assert!(initial != scene);
+        m.audio.as_mut().unwrap().deadline_misses = Some(1);
+        assert!(scene != change_key(&m));
+        let late = change_key(&m);
+        m.xruns = Some(1);
+        assert!(late != change_key(&m));
+    }
     #[test]
     fn history_survives_restart_skips_corruption_and_rotates() {
         let root = std::env::temp_dir().join(format!(
