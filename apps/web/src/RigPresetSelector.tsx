@@ -60,6 +60,9 @@ import {
   builtName,
   complexityLabel,
   engineLabel,
+  type LoadAdvisory,
+  loadAdvisory,
+  loadAdvisoryLine,
   sceneGuide,
   soundItems,
   soundSearchText,
@@ -75,6 +78,7 @@ import {
   presetGearOptions,
   usePresetArtwork,
 } from './features/library/usePresetArtwork';
+import { ReviewBuffer } from './features/rig/PresetBuffer';
 import type { AudioPhase, RigPublish } from './generated/contract';
 import { friendlyError } from './lib/friendlyError';
 import { useSessionState } from './lib/sessionState';
@@ -88,6 +92,7 @@ import {
 import { PresetDetailsDialog } from './PresetDetails';
 import { PresetManagement } from './PresetManagement';
 import { detailsMatch } from './presetMetadata';
+import { useResource } from './resourceContext';
 
 type Source = Choice['origin'] | 'setlist';
 /** Why a source is empty, and where its presets come from. */
@@ -160,15 +165,40 @@ export function RigPresetSelector({
   const emptyRequest = useRef<RigPublish | null>(null);
   // The Library's own search text for each Oxidal sound, by its saved name,
   // so the same words find the same sounds here and in the Library.
+  const frames = useResource()?.frames;
+  type Destination = { choice: Choice } | { recipe: FactoryRecipe };
+  const [review, setReview] = useState<{
+    name: string;
+    advice: LoadAdvisory;
+    destination: Destination;
+  } | null>(null);
+  function play(destination: Destination) {
+    if ('choice' in destination) onSelect(destination.choice);
+    else void saveAndChoose(destination.recipe);
+  }
+  const sounds = useMemo(() => soundItems(allFactoryRecipes, [], []), []);
+  function preflight(destination: Destination) {
+    const name =
+      'choice' in destination
+        ? destination.choice.name
+        : builtName(destination.recipe);
+    const item = sounds.find((item) => builtName(item.recipe!) === name);
+    const advice =
+      item && frames && !pads ? loadAdvisory(item, { frames }) : null;
+    if (!advice) {
+      play(destination);
+      return;
+    }
+    setOpen(false);
+    setRecipePreview(null);
+    setReview({ name, advice, destination });
+  }
   const soundText = useMemo(
     () =>
       new Map(
-        soundItems(allFactoryRecipes, [], []).map((item) => [
-          builtName(item.recipe!),
-          soundSearchText(item),
-        ]),
+        sounds.map((item) => [builtName(item.recipe!), soundSearchText(item)]),
       ),
-    [],
+    [sounds],
   );
   const nativeChoices = useMemo(
     () => items.filter((item) => item.kind === 'tone3000'),
@@ -303,7 +333,7 @@ export function RigPresetSelector({
     bank ?? Math.max(0, Math.floor(index / size)),
   );
   function choose(item: Choice | undefined) {
-    if (item && !disabled && !loading) onSelect(item);
+    if (item && !disabled && !loading) preflight({ choice: item });
   }
   async function createEmpty(discardEdits = false) {
     if (disabled || creatingEmpty || saving) return;
@@ -708,6 +738,30 @@ export function RigPresetSelector({
   // The picker and the details open the same way from the capsule and the page.
   const dialogs = (
     <>
+      {review && (
+        <AdjustmentDialog title={review.name} onCancel={() => setReview(null)}>
+          <div className="grid gap-3">
+            <p>{loadAdvisoryLine(review.advice)}</p>
+            <ReviewBuffer
+              name={review.name}
+              advice={review.advice}
+              close={() => setReview(null)}
+            />
+            <Button
+              disabled={disabled || loading || !!saving}
+              onClick={() => {
+                setReview(null);
+                play(review.destination);
+              }}
+            >
+              Play anyway
+            </Button>
+            <Button variant="ghost" onClick={() => setReview(null)}>
+              Cancel
+            </Button>
+          </div>
+        </AdjustmentDialog>
+      )}
       {preview && (
         <PresetDetailsDialog
           entry={entryOf(preview)}
@@ -729,7 +783,7 @@ export function RigPresetSelector({
           disabled={disabled || !!saving}
           saving={saving === recipePreview.id}
           onCancel={() => setRecipePreview(null)}
-          onPlay={() => void saveAndChoose(recipePreview)}
+          onPlay={() => preflight({ recipe: recipePreview })}
         />
       )}
       {confirmEmpty && (
@@ -1000,7 +1054,7 @@ export function RigPresetSelector({
                         className="grid h-auto min-w-0 flex-1 grid-cols-[minmax(0,1fr)] justify-stretch justify-items-start gap-1 p-2 text-left whitespace-normal [&>span:first-child]:w-full [&>span:first-child]:break-words"
                         data-preset={`unsaved:${recipe.id}`}
                         disabled={disabled || loading || !!saving}
-                        onClick={() => void saveAndChoose(recipe)}
+                        onClick={() => preflight({ recipe })}
                       >
                         <span>{builtName(recipe)}</span>
                         <span className="text-xs text-wrap text-muted-foreground">

@@ -17,6 +17,7 @@ import { Caption } from '@oxidal/design-system/components/text';
 import type { AudioProbe, StartAudio } from './api';
 import { useAudioChange } from './audioChangeFeed';
 import { BUFFER_SIZES, bufferMs } from './bufferTiming';
+import { PresetBuffer } from './features/rig/PresetBuffer';
 import {
   type AudioChangeCursor,
   TimedAudioReconfigure,
@@ -115,6 +116,7 @@ function StoppedAudioReconfigure({
           Adjust current session
         </legend>
         {caption && <Caption className="text-xs">{caption}</Caption>}
+        <PresetBuffer stream={draft} onChange={setDraft} />
         <Caption>
           Applying restarts audio. Your tone and live adjustments are kept.
         </Caption>

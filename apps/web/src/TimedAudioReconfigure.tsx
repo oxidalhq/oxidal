@@ -9,6 +9,7 @@ import type { AudioChangeRequest, AudioProbe, StartAudio } from './api';
 import { changeAudio, type useAudioChange } from './audioChangeFeed';
 import { InterfaceRoutingSlot } from './audioSettingsShared';
 import { BUFFER_SIZES, bufferMs } from './bufferTiming';
+import { PresetBuffer } from './features/rig/PresetBuffer';
 import { useWorkspaceState } from './workspaceMemory';
 
 export type AudioChangeCursor = Pick<
@@ -235,6 +236,9 @@ export function TimedAudioReconfigure({
             </Button>
           </div>
         </section>
+      )}
+      {!changeDisabled && !feed.active && (
+        <PresetBuffer stream={routing} onChange={setRouting} />
       )}
       <AudioChange
         current={current}

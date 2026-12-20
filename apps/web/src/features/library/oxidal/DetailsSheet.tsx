@@ -15,6 +15,7 @@ import { libraryCatalog } from '../../../api';
 import { factoryRoles, factoryTopologySummary } from '../../../factoryRecipes';
 import { isFactoryVoice, primaryCapture } from '../../../factoryVoices';
 import { friendlyError } from '../../../lib/friendlyError';
+import { ReviewBuffer } from '../../rig/PresetBuffer';
 import { setListMember } from '../setList';
 import { type CardHandlers, cardLine, primaryFor } from './cardActions';
 import {
@@ -206,6 +207,9 @@ export function SoundDetails({
         <dd>{loadEstimate(item, unit.facts.frames)}</dd>
       </dl>
       {advisory && <p role="status">{loadAdvisoryLine(advisory)}</p>}
+      {advisory && (
+        <ReviewBuffer name={item.name} advice={advisory} close={onClose} />
+      )}
       {!copyable && state.kind !== 'loading' && (
         <Caption>
           Install what it needs first; then it can join the set list or be
