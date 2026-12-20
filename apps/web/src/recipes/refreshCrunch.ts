@@ -48,7 +48,7 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
   }),
   sceneRig({
     id: 'CR-02',
-    name: 'Beefy Blues Stack Dual',
+    name: 'Beefy Blues Stack Dual · Wah',
     genres: ['Blues', 'Classic rock'],
     era: '2000s',
     showBand: true,
@@ -57,7 +57,7 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
     inspiration:
       'The low mids of a high-gain blues stack paired with the sharper attack of a progressive metal rhythm tone.',
     performance:
-      'Start in standard tuning. Pitch drops every scene one semitone. Set it to zero for a guitar already tuned down. Clean uses the combo alone. Push opens up the stack. Push, Beef and Lead lift the upper mids before the amps for pinch harmonics. Beef adds the second amp for palm-muted riffs. Lead leans into that amp with tape echo.',
+      'Start in standard tuning. Pitch drops every scene one semitone. Set it to zero for a guitar already tuned down. Clean uses the combo alone. Push opens up the stack. Push, Beef and Lead lift the upper mids before the amps for pinch harmonics. Beef adds the second amp for palm-muted riffs. Lead adds wah and tape echo. Move Wah Position to sweep, or set Wah Mix to zero for the dry lead.',
     before: [
       pitchFx(-1),
       lowCutScene(65),
@@ -72,6 +72,7 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
           f2: 2450,
         }),
       ),
+      wah(68, 62, 80, 0),
     ],
     voices: [
       voice('Clean', nam('match-brave')),
@@ -104,6 +105,7 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
         {
           cut: { freq: 85 },
           attack: { boost1: 2, boost2: 3.5 },
+          wah: { position: 68, mix: 78 },
           echo: { mix: 19 },
         },
       ],

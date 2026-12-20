@@ -217,7 +217,7 @@ test('library sections: Steckel search includes both rigs before downloading', a
   await page
     .getByRole('searchbox', { name: 'Search Oxidal sounds' })
     .fill('steckel');
-  for (const name of ['Beefy Blues Stack Dual', 'Blue Hammer']) {
+  for (const name of ['Beefy Blues Stack Dual · Wah', 'Blue Hammer']) {
     await expect(
       page.getByRole('article', { name, exact: true }),
     ).toBeVisible();

@@ -41,7 +41,7 @@ it('finds artist-inspired factory sounds without changing their displayed names'
     ['pat metheny', ['Bare Wire']],
     ['the killers', ['Corner Lights']],
     ['jimmy eat world', ['Corner Lights']],
-    ['steckel', ['Blue Hammer', 'Beefy Blues Stack Dual']],
+    ['steckel', ['Blue Hammer', 'Beefy Blues Stack Dual · Wah']],
     ['radiohead', ['Cold Echo Clean']],
   ] as const) {
     const results = filterItems(sounds, { ...noFilters, query });

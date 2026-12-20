@@ -214,6 +214,14 @@ it('drops Beefy Blues Stack one semitone before its clean and dual-amp paths', (
     controls: { boost1: 0, boost2: 0, f2: 2450 },
   });
   expect(rig.scenes[0]?.controls?.attack).toBeUndefined();
+  expect(rig.before[3]).toMatchObject({
+    plugin: 'Oxidal Wah (Stereo)',
+    key: 'wah',
+    controls: { mix: 0 },
+  });
+  for (const scene of rig.scenes.slice(0, 3))
+    expect(scene.controls?.wah).toBeUndefined();
+  expect(rig.scenes[3]?.controls?.wah).toEqual({ position: 68, mix: 78 });
   for (const scene of rig.scenes.slice(1)) {
     expect(scene.controls?.attack?.boost2).toBeGreaterThan(0);
   }
