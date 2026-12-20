@@ -140,26 +140,34 @@ impl Manifest {
         let Some(mut scenes) = self.scenes()? else {
             return Ok(None);
         };
+        #[derive(serde::Deserialize)]
+        struct Opening {
+            first: String,
+            opening: String,
+            scene: String,
+        }
+        static OPENINGS: std::sync::LazyLock<std::collections::BTreeMap<String, Opening>> =
+            std::sync::LazyLock::new(|| {
+                serde_json::from_str(include_str!("../../factory-openings.json"))
+                    .expect("validated factory openings")
+            });
         if scenes.initial_scene.is_none()
-            && self
-                .extensions
-                .get("urn:oxidal:authoring")
-                .is_some_and(|author| {
-                    author.get("origin").and_then(Value::as_str) == Some("oxidal_example")
-                        && author.get("factory_recipe").and_then(Value::as_str) == Some("EXT-05")
-                        && author.get("factory_version").and_then(Value::as_u64) == Some(1)
-                        && author.get("draft").and_then(Value::as_bool) != Some(true)
-                })
+            && let Some(author) = self.extensions.get("urn:oxidal:authoring")
+            && author.get("origin").and_then(Value::as_str) == Some("oxidal_example")
+            && author.get("factory_version").and_then(Value::as_u64) == Some(1)
+            && author.get("draft").and_then(Value::as_bool) != Some(true)
+            && let Some(recipe) = author.get("factory_recipe").and_then(Value::as_str)
+            && let Some(entry) = OPENINGS.get(recipe)
             && scenes
                 .scenes
                 .first()
-                .is_some_and(|scene| scene.id == "scene-1" && scene.name == "Clean Break")
-            && let Some(scene) = scenes
+                .is_some_and(|s| s.id == "scene-1" && s.name == entry.first)
+            && scenes
                 .scenes
                 .iter()
-                .find(|scene| scene.id == "scene-3" && scene.name == "Tight Rhythm")
+                .any(|s| s.id == entry.scene && s.name == entry.opening)
         {
-            scenes.initial_scene = Some(scene.id.clone());
+            scenes.initial_scene = Some(entry.scene.clone());
         }
         Ok(Some(scenes))
     }

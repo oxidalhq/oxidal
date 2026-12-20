@@ -1,6 +1,7 @@
 import Ajv from 'ajv/dist/2020';
 import { expect, it } from 'vitest';
 
+import openings from '../../../crates/oxidal-presets/factory-openings.json';
 import schema from '../../../docs/presets/manifest.schema.json';
 import type { Lv2Plugin } from './api';
 import { allFactoryRecipes } from './factoryCatalog';
@@ -775,6 +776,48 @@ it('records measured levels only for sounds and scenes that exist, within what a
         expect(value).toBeGreaterThan(-70);
         expect(value).toBeLessThan(10);
       }
+    }
+  }
+});
+
+it('opens installed and newly built examples on the same signature scene', () => {
+  for (const [id, entry] of Object.entries(openings)) {
+    const recipe = allFactoryRecipes.find((r) => r.id === id)!;
+    const m = JSON.parse(
+      buildFactoryRecipe(
+        recipe,
+        plugins,
+        everyRole,
+        'profile',
+        crypto.randomUUID(),
+        defaults,
+      ).manifest_json,
+    );
+    const definition =
+      m.extensions['urn:oxidal:scenes:4'] ??
+      m.extensions['urn:oxidal:scenes:5'];
+    expect(definition?.initial_scene, id).toBe(entry.scene);
+    expect(definition.scenes[0].name, id).toBe(entry.first);
+    const scene = definition.scenes.find(
+      (s: { id: string }) => s.id === entry.scene,
+    );
+    expect(scene.name, id).toBe(entry.opening);
+    if (
+      ['AR-01', 'AR-02', 'RK-07', 'BX-09', 'OX-22', 'OX-23', 'OX-40'].includes(
+        id,
+      )
+    ) {
+      const effect = entry.opening === 'Wah' ? 'wah' : 'motion';
+      const plugin = m.oxidal.lv2.find((p: { pluginUri: string }) =>
+        p.pluginUri.includes(':' + effect + '#'),
+      );
+      expect(
+        scene.controls.find(
+          (c: { node: string; symbol: string }) =>
+            c.node === plugin.id && c.symbol === 'mix',
+        )?.value,
+        id,
+      ).toBeGreaterThan(0);
     }
   }
 });

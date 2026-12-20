@@ -6,6 +6,7 @@ The factory collection: 324 rigs (284 with scenes) authored by Oxidal, in **Libr
 - Search by name, description, style, era and how a sound is built; filter by **Genre**, **Era**, **Layout**, **Build**, **Engine**, **LV2 family**, **Complexity** and **Effect**; show only show-band sounds or sounds for tight, palm-muted high-gain rhythm (**Will It Chug**); group by genre or engine.
 - **Layout** separates plain rigs (one chain, no scenes) from rigs with scenes. **Build** separates full rigs (amp and cabinet in one capture) from amp-and-cabinet rigs (an amp capture followed by a separate cabinet impulse, so you can use your own).
 - **Details** shows the description, inspiration, how to play it, scenes, chain, needs and load, and **Add to set list** once ready.
+- The [factory opening scenes](../crates/oxidal-presets/factory-openings.json) put the defining sound first when playing a preset. For example, Stereo Chorus Stack starts on Chorus, Wah Cellar on Wah, and Interlace on Interlock. Wah is a fixed filter until its Position changes. Existing version 1 examples use the same openings when the original scene names and IDs match. A saved opening, a draft, or a personal copy keeps its own settings.
 - Heavy Quadrant opens on **Tight Rhythm**. **Clean Break** is still scene 1, so existing set entries can keep recalling it. The playback correction for the original factory sound uses the same scene IDs and leaves the saved bundle intact.
 
 ```mermaid

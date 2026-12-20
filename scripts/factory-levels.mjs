@@ -157,6 +157,9 @@ function measure() {
       plan.captures[source.preset.sha256] = wanted[source.preset.sha256];
     const manifest = JSON.parse(request.manifest_json);
     const sceneList = (
+      manifest.extensions['urn:oxidal:scenes:5'] ??
+      manifest.extensions['urn:oxidal:scenes:4'] ??
+      manifest.extensions['urn:oxidal:scenes:3'] ??
       manifest.extensions['urn:oxidal:scenes:2'] ??
       manifest.extensions['urn:oxidal:scenes:1']
     )?.scenes;

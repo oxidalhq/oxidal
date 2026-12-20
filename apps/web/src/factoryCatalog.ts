@@ -1,3 +1,4 @@
+import openings from '../../../crates/oxidal-presets/factory-openings.json' with { type: 'json' };
 import type { FactoryEra, FactoryGenre } from './factoryMetadata.ts';
 import { type FactoryRecipe, factoryRecipes } from './factoryRecipes.ts';
 import { giveAmpAndCab } from './recipes/ampAndCab.ts';
@@ -79,5 +80,9 @@ export const allFactoryRecipes: FactoryRecipe[] = [
 giveAmpAndCab(allFactoryRecipes);
 // Older rigs get the era of their first genre. Set in place, so each recipe
 // stays the same object everywhere it is imported.
-for (const recipe of allFactoryRecipes)
+for (const recipe of allFactoryRecipes) {
+  if (Object.hasOwn(openings, recipe.id))
+    recipe.openingScene ??=
+      openings[recipe.id as keyof typeof openings].opening;
   recipe.era ??= defaultEra[recipe.genres[0]!];
+}

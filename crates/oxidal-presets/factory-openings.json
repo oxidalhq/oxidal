@@ -1,0 +1,177 @@
+{
+  "AR-01": {
+    "first": "Riff",
+    "opening": "Chorus",
+    "scene": "scene-3"
+  },
+  "AR-02": {
+    "first": "Riff",
+    "opening": "Wah",
+    "scene": "scene-2"
+  },
+  "AR-03": {
+    "first": "Riff",
+    "opening": "Phase",
+    "scene": "scene-3"
+  },
+  "AR-06": {
+    "first": "Rhythm",
+    "opening": "Flange",
+    "scene": "scene-3"
+  },
+  "AR-20": {
+    "first": "Riff",
+    "opening": "Lead",
+    "scene": "scene-2"
+  },
+  "BX-09": {
+    "first": "Clean",
+    "opening": "Wah",
+    "scene": "scene-3"
+  },
+  "C04": {
+    "first": "Dry",
+    "opening": "Interlock",
+    "scene": "scene-2"
+  },
+  "EXT-05": {
+    "first": "Clean Break",
+    "opening": "Tight Rhythm",
+    "scene": "scene-3"
+  },
+  "MT-06": {
+    "first": "Clean",
+    "opening": "Chug",
+    "scene": "scene-2"
+  },
+  "MT-19": {
+    "first": "Verse",
+    "opening": "Breakdown",
+    "scene": "scene-2"
+  },
+  "MT-20": {
+    "first": "Chug",
+    "opening": "Fast",
+    "scene": "scene-2"
+  },
+  "OX-04": {
+    "first": "Tight",
+    "opening": "Gate",
+    "scene": "scene-2"
+  },
+  "OX-05": {
+    "first": "Clean",
+    "opening": "Bloom",
+    "scene": "scene-4"
+  },
+  "OX-14": {
+    "first": "Eighths",
+    "opening": "Dotted",
+    "scene": "scene-2"
+  },
+  "OX-18": {
+    "first": "Clean",
+    "opening": "Backwards",
+    "scene": "scene-4"
+  },
+  "OX-21": {
+    "first": "Crunch",
+    "opening": "Vibe",
+    "scene": "scene-2"
+  },
+  "OX-22": {
+    "first": "Clean",
+    "opening": "Tremolo",
+    "scene": "scene-2"
+  },
+  "OX-23": {
+    "first": "Rhythm",
+    "opening": "Flange",
+    "scene": "scene-2"
+  },
+  "OX-24": {
+    "first": "Clean",
+    "opening": "Ensemble",
+    "scene": "scene-2"
+  },
+  "OX-29": {
+    "first": "Clean",
+    "opening": "Edge",
+    "scene": "scene-2"
+  },
+  "OX-40": {
+    "first": "Dry",
+    "opening": "Chorus",
+    "scene": "scene-2"
+  },
+  "RK-03": {
+    "first": "Rhythm",
+    "opening": "Lead",
+    "scene": "scene-2"
+  },
+  "RK-04": {
+    "first": "Rhythm",
+    "opening": "Lead",
+    "scene": "scene-2"
+  },
+  "RK-05": {
+    "first": "Verse",
+    "opening": "Wall",
+    "scene": "scene-2"
+  },
+  "RK-07": {
+    "first": "Heavy",
+    "opening": "Wah",
+    "scene": "scene-2"
+  },
+  "RT-01": {
+    "first": "Clean",
+    "opening": "Stacked",
+    "scene": "scene-3"
+  },
+  "RT-03": {
+    "first": "Clean",
+    "opening": "Fuzz Stack",
+    "scene": "scene-3"
+  },
+  "RT-04": {
+    "first": "Clean",
+    "opening": "Drive",
+    "scene": "scene-2"
+  },
+  "RT-05": {
+    "first": "Clean",
+    "opening": "Drive",
+    "scene": "scene-2"
+  },
+  "RT-06": {
+    "first": "Rhythm",
+    "opening": "Boost",
+    "scene": "scene-2"
+  },
+  "RT-07": {
+    "first": "Clean",
+    "opening": "Octave",
+    "scene": "scene-3"
+  },
+  "RT-08": {
+    "first": "Clean",
+    "opening": "Wall",
+    "scene": "scene-3"
+  },
+  "RT-09": {
+    "first": "Crunch",
+    "opening": "Fuzz",
+    "scene": "scene-2"
+  },
+  "RT-10": {
+    "first": "Clean",
+    "opening": "Boost",
+    "scene": "scene-2"
+  },
+  "RT-11": {
+    "first": "Clean",
+    "opening": "Slapback",
+    "scene": "scene-4"
+  }
+}
