@@ -17,6 +17,10 @@ Oxidal turns a small Linux computer into an amp modeler and multi-effects unit.
 Plug in a USB audio interface, open the rig in a browser on your phone, tablet
 or laptop, and play. Once your sounds are on the device, it works offline.
 
+Switch from rhythm to lead with **gapless scene switching**, or crossfade
+to a completely different amp, cabinet and pedal chain with **gapless rig
+switching**. Both keep the audio stream running.
+
 > [!IMPORTANT]
 > **Tested hardware** — Raspberry Pi 5 (8 GB) with a Hotone Jogg USB audio
 > interface. The ARM64 application bundle requires an existing Oxidal installation.
@@ -26,18 +30,19 @@ or laptop, and play. Once your sounds are on the device, it works offline.
 
 ## Highlights
 
-| Area                                        | What you get                                                                                                      |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| **Rig**                                     | A map of your signal chain. Drag blocks to reorder them, branch into parallel paths and pin the controls you use. |
-| **TONE3000**                                | Drop a `.t3kpreset` on the canvas and play it on TONE3000's own engine. See [TONE3000](#tone3000).                |
-| **Effects**                                 | Ten built-in effects, plus LV2 effects from packs you install in Settings.                                        |
-| **Chain size**                              | No fixed limit on effects in a chain or on parallel paths. The hardware's processing power decides.               |
-| **[Gapless switching](#gapless-switching)** | Change scenes within a rig or crossfade between whole presets prepared in **Gapless Bank**.                       |
-| **Notes**                                   | Sticky notes on the canvas for reminders, lyrics or chords, saved with the preset.                                |
-| **Stage**                                   | Set lists, on-screen pads, MIDI foot control and a built-in tuner.                                                |
-| **Play along**                              | Backing tracks with loop, speed and click, and chord sheets that scroll.                                          |
-| **Stems**                                   | Split a song into four or six parts on the device, then mute or solo any of them.                                 |
-| **Headless**                                | Set up Wi-Fi, install effects, back up and open a terminal on the device, all from the browser.                   |
+| Area                                                    | What you get                                                                                                      |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| **Rig**                                                 | A map of your signal chain. Drag blocks to reorder them, branch into parallel paths and pin the controls you use. |
+| **TONE3000**                                            | Drop a `.t3kpreset` on the canvas and play it on TONE3000's own engine. See [TONE3000](#tone3000).                |
+| **[Gapless scene switching](#gapless-scene-switching)** | Change paths, pedal states and settings within the playing rig. No bank required.                                 |
+| **[Gapless rig switching](#gapless-rig-switching)**     | Crossfade between complete rigs prepared in the Gapless Bank.                                                     |
+| **Effects**                                             | Ten built-in effects, plus LV2 effects from packs you install in Settings.                                        |
+| **Chain size**                                          | No fixed limit on effects in a chain or on parallel paths. The hardware's processing power decides.               |
+| **Notes**                                               | Sticky notes on the canvas for reminders, lyrics or chords, saved with the preset.                                |
+| **Stage**                                               | Set lists, on-screen pads, MIDI foot control and a built-in tuner.                                                |
+| **Play along**                                          | Backing tracks with loop, speed and click, and chord sheets that scroll.                                          |
+| **Stems**                                               | Split a song into four or six parts on the device, then mute or solo any of them.                                 |
+| **Headless**                                            | Set up Wi-Fi, install effects, back up and open a terminal on the device, all from the browser.                   |
 
 ## TONE3000
 
@@ -115,39 +120,65 @@ See the [interface guide](docs/interface.md).
 
 ### Gapless switching
 
-**Between presets** — Switch from a clean amp with chorus to a high-gain rig
-with a different cabinet and pedal chain. Oxidal crossfades between prepared
-rigs on the same audio stream. No plugins load during the switch.
+#### Gapless scene switching
 
-1. In **Library → Gapless Bank**, choose **Add presets**. Drag the handles
-   to reorder rigs. Pin priority rigs, choose starting scenes and set a fade. The bank
-   can hold more rigs than the device can prepare at once.
-2. Save any edits. If prompted, choose **Prepare & restart audio** before you
-   play. This step briefly stops audio.
-3. Use the **Ready** pads in Edit or Perform. Bank pads only recall loaded
-   rigs. A normal preset change outside the bank can restart audio.
+Stay in one rig for the whole song. A rhythm scene might blend two amp
+paths. For the solo, a lead scene can bring one amp forward, switch on a
+wah and raise the delay mix.
 
-In Perform, **Manual** keeps the controller's rig and scene switches fixed.
-With **Auto Scene**, pick a rig on the controller and use those same switches
-for scenes. Press your chosen scene again to return to rigs.
+Oxidal keeps the processors running and smooths the changes to path levels,
+bypasses and supported controls. You can use scenes without a Gapless Bank.
+Place a shared delay or reverb after the paths join to let the last chord
+ring over the scene change.
 
-The [bank guide](docs/library.md#gapless-preset-switching) covers preparation and
-level comparisons. See the [MIDI guide](docs/midi.md) for Chocolate 1 and
-MIDI Captain layouts, switch diagrams and troubleshooting.
+#### Gapless rig switching
 
-**Between scenes** — Change sounds within the current rig while you play.
-For example, switch from rhythm to lead and let the last chord ring out.
+Go from a clean amp with chorus to a high-gain rig with a different NAM
+capture, cabinet, LV2 effects and routing. **Gapless Bank** loads the rigs
+ahead of time so Oxidal can crossfade between them without loading plugins
+during the switch.
 
-A rig can run blocks in series, in parallel paths, or both. Each scene recalls
-its own blend of paths, bypasses and control values. Effects placed after the
-paths join keep their tails through a scene change.
+**Gapless Bank has no fixed limit on the number of rigs you can add.**
+Available memory determines how many rigs can stay loaded. Processing power,
+rig complexity and buffer size affect how smoothly you can switch between them.
+By default, Oxidal requests up to four additional rigs alongside the playing
+rig. See [capacity and buffer size](docs/capacity.md#switching-between-prepared-rigs)
+for Raspberry Pi 5 measurements.
 
-Gapless switching keeps the audio stream running. Spillover lets effects
-from the previous sound ring out where supported. Before a show, try the
-switches with your interface, buffer size and heaviest rigs. High DSP load
-can still cause dropouts.
+1. Open **Library → Gapless Bank → Add presets**. Drag to reorder rigs,
+   pin your priorities and choose a starting scene and fade for each rig.
+2. Save your edits. If prompted, choose **Prepare & restart audio** before
+   you play. Preparation briefly stops audio.
+3. In **Edit** or **Perform**, choose a **Ready** pad. Loading a preset
+   outside the prepared group can interrupt playback.
 
-See [mixed rigs and scenes](docs/mixed-engine.md).
+#### Four switches, four rigs, 16 sounds
+
+With four prepared rigs and four scenes in each, you can reach all 16 sounds
+from one page of a four-switch MIDI controller. Here's an example bank in
+**Auto Scene** mode.
+
+```text
+Pick a rig         Then use the same switches to pick a scene
+
+                   A          B          C          D
+A  Beefy Blues     Clean      Push       Beef       Lead
+B  Surf            Dry        Spring     Tremolo    Slapback
+C  Ambient         Glass      Swell      Shimmer    Pad
+D  Blue Hammer     Thick      Blues      Brutal     Lead
+```
+
+Press **D** for Blue Hammer, then **C** for Brutal. Press **C** again to
+return to rig selection while Brutal keeps playing. Now **A** recalls Beefy
+Blues. In **Manual** mode, rig and scene switches keep their own assignments.
+
+> **Gapless switching** keeps the stream running. **Spillover** lets delay
+> and reverb tails continue where supported. High DSP load can still cause
+> dropouts. Try your heaviest rigs at your usual buffer size before a show.
+
+[Prepare a bank](docs/library.md#gapless-preset-switching) ·
+[Set up a Chocolate 1 or MIDI Captain](docs/midi.md) ·
+[How scenes and crossfades work](docs/mixed-engine.md#three-ways-a-sound-changes)
 
 ### Effects
 
