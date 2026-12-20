@@ -2,7 +2,6 @@ import {
   ArrowDown,
   ArrowUp,
   Copy,
-  DotsSixVertical,
   DotsThree,
   PencilSimple,
   Play,
@@ -39,7 +38,7 @@ import {
 import { EmptyState } from '../components/ui/states';
 import { Caption, Label, Title } from '../components/ui/text';
 import { cn } from '../lib/cn';
-import { useFlip } from '../lib/use-flip';
+import { useOrderedRows } from '../patterns/ordered-rows';
 
 export type PresetChoice = {
   id: string;
@@ -151,14 +150,6 @@ export function SetListEditor({
   const [picked, setPicked] = React.useState<string[]>([]);
   const [query, setQuery] = React.useState('');
   const form = React.useId();
-  const moveHint = React.useId();
-  const list = React.useRef<HTMLOListElement>(null);
-  const startY = React.useRef(0);
-  const [drag, setDrag] = React.useState<{ key: string; over: number } | null>(
-    null,
-  );
-  const rows = React.useRef<Map<string, HTMLLIElement>>(new Map());
-  const flip = useFlip(list, entries.map((e) => e.key).join('|'));
   const total = entries.length + (waiting?.length ?? 0);
   const presetOf = (id: string) => presets.find((p) => p.id === id);
   const entry = entries.find((e) => e.key === editing);
@@ -203,22 +194,11 @@ export function SetListEditor({
     next.splice(to, 0, moved!);
     onChange?.(next);
   };
-  const overIndex = (clientY: number) => {
-    let index = entries.length - 1;
-    for (let i = 0; i < entries.length; i++) {
-      const row = rows.current.get(entries[i]!.key);
-      if (!row) continue;
-      const box = row.getBoundingClientRect();
-      // The dragged row follows the finger; judge by where it rests.
-      const shift =
-        drag && entries[i]!.key === drag.key ? clientY - startY.current : 0;
-      if (clientY < box.top - shift + box.height / 2) {
-        index = i;
-        break;
-      }
-    }
-    return index;
-  };
+  const sort = useOrderedRows(
+    entries.map((e) => e.key),
+    !!disabled,
+    move,
+  );
   /** The waiting sounds that sit before song `index` (or after the last). */
   const waitingAt = (index: number) =>
     (waiting ?? [])
@@ -394,81 +374,20 @@ export function SetListEditor({
         <ol
           aria-label="Songs in order"
           className="m-0 grid list-none gap-2 p-0"
-          ref={list}
-          onPointerMove={(event) => {
-            if (!drag) return;
-            // The row follows the finger; the others make room on drop.
-            const row = rows.current.get(drag.key);
-            if (row)
-              row.style.translate = `0 ${event.clientY - startY.current}px`;
-            setDrag({ ...drag, over: overIndex(event.clientY) });
-          }}
-          onPointerUp={() => {
-            if (drag) {
-              flip.snapshot();
-              const row = rows.current.get(drag.key);
-              if (row) row.style.translate = '';
-              move(
-                entries.findIndex((e) => e.key === drag.key),
-                drag.over,
-              );
-              setTimeout(flip.play, 0);
-            }
-            setDrag(null);
-          }}
-          onPointerCancel={() => {
-            if (drag) {
-              const row = rows.current.get(drag.key);
-              if (row) row.style.translate = '';
-            }
-            setDrag(null);
-          }}
+          {...sort.listProps}
         >
           {entries.map((e, index) => {
             const name = nameOf(e);
-            const dragging = drag?.key === e.key;
-            const dropHere = drag && !dragging && drag.over === index;
             return (
               <React.Fragment key={e.key}>
                 {waitingAt(index)}
                 <li
-                  ref={(el) => {
-                    if (el) rows.current.set(e.key, el);
-                    else rows.current.delete(e.key);
-                  }}
-                  data-flip={e.key}
-                  data-dragging={dragging || undefined}
-                  className={cn(
-                    'relative grid min-h-touch grid-cols-[auto_2rem_minmax(0,1fr)_auto] items-center gap-x-2 rounded-lg border border-border bg-card py-1.5 pr-3',
-                    dragging && 'z-10 rounded-lg bg-raised shadow-raised',
-                    dropHere &&
-                      'before:absolute before:inset-x-0 before:-top-px before:h-0.5 before:bg-foreground',
+                  {...sort.rowProps(
+                    index,
+                    'grid min-h-touch grid-cols-[auto_2rem_minmax(0,1fr)_auto] items-center gap-x-2 rounded-lg border border-border bg-card py-1.5 pr-3',
                   )}
                 >
-                  <button
-                    type="button"
-                    aria-label={`Move ${name}, position ${index + 1} of ${entries.length}`}
-                    aria-describedby={moveHint}
-                    aria-disabled={disabled || undefined}
-                    onPointerDown={(event) => {
-                      if (disabled) return;
-                      event.currentTarget.setPointerCapture(event.pointerId);
-                      startY.current = event.clientY;
-                      setDrag({ key: e.key, over: index });
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === 'ArrowUp') {
-                        event.preventDefault();
-                        move(index, index - 1);
-                      } else if (event.key === 'ArrowDown') {
-                        event.preventDefault();
-                        move(index, index + 1);
-                      }
-                    }}
-                    className="inline-flex size-touch cursor-grab touch-none items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring active:cursor-grabbing"
-                  >
-                    <DotsSixVertical weight="bold" className="size-5" />
-                  </button>
+                  {sort.handle(index, name)}
                   <span className="text-center font-mono text-md font-semibold tabular-nums">
                     {index + 1}
                   </span>
@@ -525,7 +444,7 @@ export function SetListEditor({
           {waitingAt(entries.length)}
         </ol>
       )}
-      <Caption id={moveHint} className="text-xs">
+      <Caption id={sort.hint} className="text-xs">
         Drag a handle to reorder, or focus it and press the up and down arrows.
         Removing a song never deletes the preset.
       </Caption>
