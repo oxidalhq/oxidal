@@ -51,3 +51,18 @@ it('reports only a confirmed Chocolate page, with rig IDs independent of scene p
   expect(bankController(profiles, control(8))?.page).toBe('Page unknown');
   expect(bankController([], control(0))).toBeNull();
 });
+
+it('keeps the confirmed page on a rig switch and waits for fresh evidence after reconnect', () => {
+  const playing = control(5);
+  const switched = { ...playing, source_revision: 'other-rig' };
+  const page = () => bankController(profiles, switched)?.page;
+  expect(page()).toBe('02 · Rigs');
+  const midi = switched.midi!;
+  midi.sources![0]!.connected = false;
+  expect(page()).toBe('Disconnected');
+  midi.recent = midi.recent?.filter((event) => event.source !== 1) ?? [];
+  midi.sources![0]!.connected = true;
+  expect(page()).toBe('Page unknown');
+  switched.midi = control(1).midi;
+  expect(page()).toBe('01 · Scenes');
+});

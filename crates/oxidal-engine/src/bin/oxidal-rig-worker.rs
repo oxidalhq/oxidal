@@ -513,7 +513,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 let error = rig.take_switch_error();
                 if error.is_none() {
-                    midi.configure(switch_midi.take());
+                    midi.begin_rig_change();
+                    if let Some(settings) = switch_midi.take() {
+                        midi.configure(settings);
+                    }
                 } else {
                     switch_midi = None;
                 }
@@ -598,7 +601,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     None => Some("Native working store unavailable".into()),
                 },
                 WorkerRequest::Midi { settings } => match validate_midi(&settings, &rig) {
-                    Err(error) => Some(error),
+                    Err(error) => {
+                        midi.reject_mapping();
+                        Some(error)
+                    }
                     Ok(()) => {
                         midi.configure(settings);
                         None
@@ -667,12 +673,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         } => (command, Some(scene), midi),
                         _ => unreachable!(),
                     };
+                    // RecallSwitch carries its mapping (including explicit MIDI off).
+                    // Switch receives a separate Midi request after confirmation.
+                    let includes_mapping = scene.is_some();
                     match rig
                         .validate_switch_midi(&command.revision, settings.as_ref())
                         .and_then(|()| rig.switch_with_scene(command, scene))
                     {
                         Ok(()) => {
-                            switch_midi = settings;
+                            switch_midi = includes_mapping.then_some(settings);
                             switch_reply = true;
                             continue;
                         }

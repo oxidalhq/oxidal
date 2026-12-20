@@ -862,13 +862,16 @@ pub fn dispatch_protected(
 /// Device reads and retry state shared by workers; never called inside PCM.
 /// Each configured controller has its own port, decoder and retry timer, so one
 /// unplugged device never stalls or corrupts another.
-#[cfg(all(target_os = "linux", feature = "alsa"))]
+#[cfg(any(test, all(target_os = "linux", feature = "alsa")))]
 #[derive(Debug)]
 pub struct Connection {
     protected: bool,
+    awaiting_mapping: bool,
     settings: Option<Settings>,
     pub status: Status,
+    #[cfg(all(target_os = "linux", feature = "alsa"))]
     ports: Vec<Option<Input>>,
+    #[cfg(all(target_os = "linux", feature = "alsa"))]
     retry: Vec<std::time::Instant>,
     learn_until: Option<std::time::Instant>,
 }
@@ -882,6 +885,7 @@ fn set_source_state(status: &mut Status, source: usize, connected: bool, error: 
         status
             .recent
             .retain(|event| usize::from(event.source) != source);
+        status.last = status.recent.last().map(|event| event.message);
     }
     if source == 0 {
         status.connected = connected;
@@ -891,7 +895,7 @@ fn set_source_state(status: &mut Status, source: usize, connected: bool, error: 
         entry.error = error;
     }
 }
-#[cfg(all(target_os = "linux", feature = "alsa"))]
+#[cfg(any(test, all(target_os = "linux", feature = "alsa")))]
 impl Connection {
     pub fn new(settings: Option<Settings>) -> Self {
         let input_ports = settings
@@ -900,13 +904,16 @@ impl Connection {
             .cloned()
             .collect();
         Self {
+            awaiting_mapping: false,
             protected: std::env::var("OXIDAL_PROTECT").is_ok_and(|value| value == "1"),
             settings,
             status: Status {
                 input_ports,
                 ..Status::default()
             },
+            #[cfg(all(target_os = "linux", feature = "alsa"))]
             ports: Vec::new(),
+            #[cfg(all(target_os = "linux", feature = "alsa"))]
             retry: Vec::new(),
             learn_until: None,
         }
@@ -916,7 +923,37 @@ impl Connection {
         self.learn_until = on.then(|| std::time::Instant::now() + LEARN_WINDOW);
         self.status.learning = on;
     }
+    /// A plain prepared switch receives the destination bindings in a second
+    /// request. Keep the device open but never dispatch the old rig's mappings.
+    pub fn begin_rig_change(&mut self) {
+        self.learn(false);
+        self.awaiting_mapping = true;
+    }
+    /// An invalid edit leaves the current rig alone. If the rig has already
+    /// changed, the old controller state is no longer usable.
+    pub fn reject_mapping(&mut self) {
+        if self.awaiting_mapping {
+            self.configure(None);
+        }
+    }
     pub fn configure(&mut self, settings: Option<Settings>) {
+        // Source indices in recent events are meaningful only for this exact
+        // ordered set of ports and channels. A rig change alone is not a reconnect.
+        if self.awaiting_mapping
+            && self
+                .settings
+                .as_ref()
+                .zip(settings.as_ref())
+                .is_some_and(|(old, new)| {
+                    old.input == new.input
+                        && old.channel == new.channel
+                        && old.extra_inputs == new.extra_inputs
+                })
+        {
+            self.settings = settings;
+            self.awaiting_mapping = false;
+            return;
+        }
         let protected = self.protected;
         *self = Self::new(settings);
         self.protected = protected;
@@ -929,6 +966,9 @@ impl Connection {
         message: Message,
         mut receive: impl FnMut(&Settings, Message) -> Result<bool, String>,
     ) -> Result<bool, String> {
+        if self.awaiting_mapping {
+            return Err("Waiting for the new preset’s MIDI settings".into());
+        }
         dispatch_protected(
             self.settings
                 .as_ref()
@@ -938,7 +978,11 @@ impl Connection {
             &mut receive,
         )
     }
+    #[cfg(all(target_os = "linux", feature = "alsa"))]
     pub fn poll(&mut self, mut receive: impl FnMut(&Settings, Message) -> Result<bool, String>) {
+        if self.awaiting_mapping {
+            return;
+        }
         let Some(settings) = &self.settings else {
             return;
         };
@@ -1600,6 +1644,91 @@ mod tests {
         assert_eq!(status.error.as_deref(), Some("refused"));
         deliver(&mut status, &settings, 0, message, false, |_, _| Ok(true));
         assert_eq!(status.error, None);
+    }
+
+    #[test]
+    fn prepared_switch_keeps_controller_history_without_replaying_the_program() {
+        let mut midi = Connection::new(Some(scene_settings()));
+        midi.protect(true);
+        set_source_state(&mut midi.status, 0, true, None);
+        let switch = Message::Program {
+            channel: 1,
+            program: 4,
+        };
+        midi.status.observe(0, switch);
+        let before = midi.status.clone();
+        midi.learn(true);
+        midi.begin_rig_change();
+        assert!(midi.test(switch, |_, _| panic!("old mapping")).is_err());
+        let mut next = scene_settings();
+        next.bindings[0].scene = "lead".into();
+        midi.configure(Some(next));
+        assert_eq!(midi.status, before);
+        assert!(midi.status.unseen(before.events).is_empty());
+        assert!(midi.protected);
+        let scene = Message::Program {
+            channel: 1,
+            program: 0,
+        };
+        assert_eq!(
+            midi.test(scene, |settings, message| Ok(
+                settings.scene(message) == Some("lead")
+            )),
+            Ok(true)
+        );
+        midi.status.observe(0, scene);
+        assert_eq!(messages(&midi.status, before.events), vec![scene]);
+        set_source_state(&mut midi.status, 0, false, None);
+        set_source_state(&mut midi.status, 0, true, None);
+        assert!(midi.status.recent.is_empty());
+        assert_eq!(midi.status.last, None);
+        assert_eq!(midi.status.events, 2);
+    }
+
+    #[test]
+    fn rejected_mapping_disables_midi_only_if_the_playing_rig_changed() {
+        let mut midi = Connection::new(Some(scene_settings()));
+        midi.reject_mapping();
+        assert!(midi.settings.is_some());
+        midi.begin_rig_change();
+        midi.reject_mapping();
+        assert!(midi.settings.is_none());
+        assert!(!midi.awaiting_mapping);
+        assert!(midi.status.input_ports.is_empty());
+    }
+
+    #[test]
+    fn a_changed_or_disabled_input_starts_without_the_previous_page() {
+        let mut different_port = scene_settings();
+        different_port.input = "hw:Other,0,0".into();
+        let mut different_channel = scene_settings();
+        different_channel.channel = 2;
+        let mut extra = scene_settings();
+        extra.extra_inputs.push(ExtraInput {
+            input: "hw:Second,0,0".into(),
+            channel: 1,
+        });
+        for next in [
+            Some(different_port),
+            Some(different_channel),
+            Some(extra),
+            None,
+        ] {
+            let mut midi = Connection::new(Some(scene_settings()));
+            set_source_state(&mut midi.status, 0, true, None);
+            midi.status.observe(
+                0,
+                Message::Program {
+                    channel: 1,
+                    program: 7,
+                },
+            );
+            midi.begin_rig_change();
+            midi.configure(next);
+            assert!(midi.status.recent.is_empty());
+            assert!(!midi.status.connected);
+            assert!(!midi.awaiting_mapping);
+        }
     }
 
     #[test]
