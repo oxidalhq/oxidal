@@ -128,6 +128,7 @@ export function RigPreferencesButton(props: PreferencesProps) {
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
+          size="xs"
           aria-label={
             discard ? 'Auto-discard · Rig preferences' : 'Ask · Rig preferences'
           }
