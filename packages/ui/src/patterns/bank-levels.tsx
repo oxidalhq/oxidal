@@ -29,7 +29,7 @@ export function BankLevelsPanel({
         <Caption role="status" className="[overflow-wrap:anywhere]">
           No current measurement for {missing.slice(0, 3).join(', ')}
           {missing.length > 3 && ` and ${missing.length - 3} more`}. Check the
-          starting scene or use Even out during rehearsal.
+          starting scene or use Even out bank during rehearsal.
         </Caption>
       )}
       {target && (

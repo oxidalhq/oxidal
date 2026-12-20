@@ -568,6 +568,35 @@ test('Gapless Bank prepares the reviewed alternatives without sending a second S
   const group = [{ revision: active, name: 'Bank active' }];
   const playing = await mockRig(page, request, active, [], group);
   const actions: RigAudioAction[] = [];
+  const runs: string[][] = [];
+  let measured = false;
+  await page.route('**/api/v1/calibration', async (route) => {
+    if (route.request().method() === 'POST') {
+      runs.push(route.request().postDataJSON().action.run_bank);
+    } else {
+      measured = true;
+    }
+    const done = measured ? revisions.length : 0;
+    await route.fulfill({
+      json: {
+        progress: {
+          running: !measured,
+          total: revisions.length,
+          done,
+          measured: done,
+        },
+        entries: measured
+          ? revisions.map((revision) => ({
+              key: revision,
+              name: revision,
+              lufs: -22,
+              offset_db: -2,
+              verified_rig: { revision, scene: 'clean', opening: true },
+            }))
+          : [],
+      },
+    });
+  });
   await page.route('**/api/v1/presets/keep-ready', (route) =>
     route.fulfill({ json: { revisions } }),
   );
@@ -596,14 +625,30 @@ test('Gapless Bank prepares the reviewed alternatives without sending a second S
     await prepare.click();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     expect(actions).toEqual([]);
+    expect(runs).toEqual([]);
     await prepare.click();
     await expect(dialog.getByText('Bank alternative')).toBeVisible();
     await expect(dialog.locator('p ul, p p')).toHaveCount(0);
+    await expect(
+      dialog.getByRole('checkbox', {
+        name: 'Even out levels before restarting',
+      }),
+    ).toBeChecked();
     await dialog.getByRole('button', { name: 'Prepare & restart' }).click();
+    await expect(bank.getByText(/Evening out bank levels/)).toBeVisible();
+    expect(actions).toEqual([]);
     await expect(
       bank.getByText(/1 playing · 1 ready · 0 waiting/),
     ).toBeVisible();
     expect(actions).toEqual([{ kind: 'prepare_bank', revisions: [other] }]);
+    expect(runs).toEqual([revisions]);
+    await bank.getByRole('button', { name: 'Even out bank…' }).click();
+    await dialog
+      .getByRole('button', { name: 'Even out bank', exact: true })
+      .click();
+    await expect(bank.getByText(/Bank levels checked/)).toBeVisible();
+    expect(runs).toEqual([revisions, revisions]);
+    expect(actions).toHaveLength(1);
     expect(playing()).toBe(active);
   } finally {
     await remove(request, revisions);

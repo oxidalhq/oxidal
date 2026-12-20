@@ -3,7 +3,6 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Button } from '@oxidal/design-system/components/button';
 import { Checkbox } from '@oxidal/design-system/components/checkbox';
 import { useConfirm } from '@oxidal/design-system/components/confirm';
-import { ActionRow } from '@oxidal/design-system/components/form-layout';
 import { Caption, Title } from '@oxidal/design-system/components/text';
 import { useWideWorkspace } from '@oxidal/design-system/lib/use-media';
 import {
@@ -14,7 +13,6 @@ import {
   type RowAction as PanelAction,
 } from '@oxidal/design-system/patterns/library-list';
 
-import { AdjustmentDialog } from './AdjustmentDialog';
 import {
   libraryCatalog,
   type PresetDetails,
@@ -24,6 +22,7 @@ import {
 } from './api';
 import type { RowAction } from './components/RowMenu';
 import { FailureNotice } from './FailureNotice';
+import { BankActions } from './features/library/BankActions';
 import { presetChain, useLv2Names } from './features/library/presetChain';
 import { PresetRow, PresetTile } from './features/library/PresetRow';
 import { duplicatePreset, setListMember } from './features/library/setList';
@@ -34,7 +33,6 @@ import {
   allRigs,
   gaplessBank,
   playScenes,
-  prepareKeepReady,
   readKeepReady,
   readyRevisions,
   rigTopologyLabel,
@@ -235,7 +233,6 @@ export function SavedRigs({
   const [ready, setReady] = useState<string[]>([]);
   const [running, setRunning] = useState(false);
   const [modified, setModified] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   /** Rigs in the set list (Add to / Remove from set list in the menu). */
   const [members, setMembers] = useState<Map<string, number> | null>(null);
   const [notice, setNotice] = useState('');
@@ -321,20 +318,6 @@ export function SavedRigs({
         );
       })
       .catch(() => {});
-  }
-  async function prepare() {
-    setConfirming(false);
-    setBusy(true);
-    clear();
-    try {
-      await prepareKeepReady();
-    } catch (cause) {
-      if (alive.current)
-        fail(cause, 'prepare these presets', () => void prepare());
-    } finally {
-      if (alive.current) setBusy(false);
-      await readRig();
-    }
   }
   /** The device stores the choice; the screen shows what it confirmed. */
   async function setPrepared(revision: string, add: boolean) {
@@ -707,45 +690,29 @@ export function SavedRigs({
             preset can interrupt your sound.
           </Caption>
           <Caption role="status">{readyLine}</Caption>
-          {running && pending && (
-            <ActionRow>
-              <Caption as="span">
-                Save your edits before restarting audio to load your selection.
-              </Caption>
-              <Button
-                variant="outline"
-                disabled={busy || !connected}
-                onClick={() => setConfirming(true)}
-              >
-                Prepare &amp; restart audio…
-              </Button>
-            </ActionRow>
-          )}
+          <div className="flex min-w-0 flex-wrap gap-2">
+            <BankActions
+              members={prepared}
+              playing={playing}
+              nameOf={(id) =>
+                items.find((item) => item.revision === id)?.name ??
+                id.slice(0, 8)
+              }
+              canPrepare={running && pending}
+              disabled={busy || !connected}
+              onBusy={setBusy}
+              onRefresh={() => {
+                void readRig();
+                void readKeepReady().then(setPreparedState, () => {});
+              }}
+            />
+          </div>
           {!running && !!prepared.length && (
             <Caption>
               Your selection is prepared the next time a preset plays.
             </Caption>
           )}
         </div>
-      )}
-      {confirming && (
-        <AdjustmentDialog
-          title="Prepare & restart audio?"
-          onCancel={() => setConfirming(false)}
-        >
-          <p>
-            Audio stops briefly. The playing rig keeps its current settings.
-            Save edits on any rig leaving the prepared group first.
-          </p>
-          <ActionRow>
-            <Button variant="outline" onClick={() => setConfirming(false)}>
-              Cancel
-            </Button>
-            <Button onClick={() => void prepare()}>
-              Prepare &amp; restart
-            </Button>
-          </ActionRow>
-        </AdjustmentDialog>
       )}
       <FailureNotice
         failure={failure}

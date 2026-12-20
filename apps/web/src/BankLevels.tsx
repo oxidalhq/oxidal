@@ -6,17 +6,24 @@ import { Caption } from '@oxidal/design-system/components/text';
 import { BankLevelsPanel } from '@oxidal/design-system/patterns/bank-levels';
 
 import { calibration, type CalibrationState } from './api';
+import { verifiedLevels } from './features/library/bankCalibration';
 
 type Selection = { revision: string; name: string; scene?: string | null };
 
 /** Read existing measurements only when opened. No calibration command is sent.
  * @see docs/audio.md
  */
-export function BankLevels({ entries }: { entries: readonly Selection[] }) {
+export function BankLevels({
+  entries,
+  refresh,
+}: {
+  entries: readonly Selection[];
+  refresh?: number;
+}) {
   if (!entries.length) return null;
   return (
     <CollapsibleSection title="Preview bank levels">
-      <Readings entries={entries} />
+      <Readings key={refresh} entries={entries} />
     </CollapsibleSection>
   );
 }
@@ -39,19 +46,7 @@ function Readings({ entries }: { entries: readonly Selection[] }) {
   if (state === undefined)
     return <Caption role="status">Reading saved levels…</Caption>;
 
-  const rows = new Map<string, CalibrationState['entries']>();
-  for (const sound of state?.entries ?? []) {
-    const rig = sound.verified_rig;
-    if (
-      !rig ||
-      !Number.isFinite(sound.lufs + sound.offset_db) ||
-      sound.lufs <= -70
-    )
-      continue;
-    const list = rows.get(rig.revision) ?? [];
-    list.push(sound);
-    rows.set(rig.revision, list);
-  }
+  const rows = verifiedLevels(state);
   const missing: string[] = [];
   const sounds = entries.flatMap((entry) => {
     const matching = (rows.get(entry.revision) ?? []).filter(

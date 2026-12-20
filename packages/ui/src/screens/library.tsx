@@ -30,6 +30,7 @@ import {
 } from '../components/ui/sheet';
 import { PageHeading } from '../patterns/app-shell';
 import { BankPlanning } from '../patterns/bank-planning';
+import { BankPreparation } from '../patterns/bank-preparation';
 import { GaplessManager } from '../patterns/gapless-manager';
 import { type LibraryItem, LibraryList } from '../patterns/library-list';
 import { LIBRARY_SECTIONS } from '../patterns/library-sections';
@@ -412,6 +413,7 @@ export function Library({ section: initial = 'mine' }: { section?: string }) {
 }
 
 function BankDemo() {
+  const [status, setStatus] = useState('');
   const saved: NonNullable<
     ComponentProps<typeof GaplessManager>['picker']
   >['presets'] = [
@@ -551,21 +553,30 @@ function BankDemo() {
           setEntries(next);
         }}
       >
-        {!guide && (
-          <Button
-            variant="outline"
-            onClick={() =>
+        {!!entries.length && (
+          <BankPreparation
+            disabled={false}
+            canPrepare={!guide && entries.some((e) => e.state === 'waiting')}
+            planned={entries
+              .filter((e) => e.state === 'ready' || e.state === 'waiting')
+              .map((e) => e.name)}
+            status={status}
+            onConfirm={(action) => {
+              setStatus(
+                action === 'levels'
+                  ? 'Bank levels checked. Audio was not restarted.'
+                  : '',
+              );
+              if (action === 'levels') return;
               setEntries(
                 entries.map((e) =>
                   e.state === 'waiting'
                     ? { ...e, state: 'ready', reason: undefined }
                     : e,
                 ),
-              )
-            }
-          >
-            Prepare &amp; restart audio…
-          </Button>
+              );
+            }}
+          />
         )}
       </GaplessManager>
       <BankPlanning

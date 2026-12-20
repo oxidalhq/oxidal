@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import {
+  calibration,
   keepReady,
   libraryCatalog,
   rigAudioCommand,
@@ -20,6 +21,7 @@ import { DeviceError } from './lib/friendlyError';
 import { SavedRigs } from './SavedRigs';
 
 vi.mock('./api', () => ({
+  calibration: vi.fn(),
   rigAudioState: vi.fn(),
   rigAudioCommand: vi.fn(),
   rigLibrary: vi.fn(),
@@ -253,6 +255,16 @@ it('reports only worker-confirmed Ready and restarts to prepare after confirmati
     revisions: [revisions[1]!, revisions[2]!, revisions[3]!],
   });
   vi.mocked(rigAudioCommand).mockResolvedValue(running as never);
+  vi.mocked(calibration).mockResolvedValue({
+    progress: { running: false, total: 0, done: 0, measured: 0 },
+    entries: revisions.slice(1, 4).map((revision) => ({
+      name: revision,
+      key: revision,
+      lufs: -25,
+      offset_db: 0,
+      verified_rig: { revision, opening: true },
+    })),
+  });
   render(
     <SavedRigs
       connected
@@ -280,8 +292,16 @@ it('reports only worker-confirmed Ready and restarts to prepare after confirmati
     screen.getByText(/playing rig keeps its current settings/),
   ).toBeVisible();
   expect(rigAudioCommand).not.toHaveBeenCalled();
+  expect(calibration).not.toHaveBeenCalled();
+  expect(
+    screen.getByRole('checkbox', { name: 'Even out levels before restarting' }),
+  ).toBeChecked();
   fireEvent.click(screen.getByRole('button', { name: 'Prepare & restart' }));
   await waitFor(() => expect(rigAudioCommand).toHaveBeenCalled());
+  expect(calibration).toHaveBeenCalledExactlyOnceWith(
+    { run_bank: revisions.slice(1, 4) },
+    expect.any(AbortSignal),
+  );
   expect(rigAudioCommand).toHaveBeenCalledTimes(1);
   expect(vi.mocked(rigAudioCommand).mock.calls[0]![1]).toEqual({
     kind: 'prepare_bank',

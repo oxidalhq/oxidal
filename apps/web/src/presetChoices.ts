@@ -516,16 +516,16 @@ export async function playScenes(
   });
 }
 
-/**
- * Ask the audio owner to replace the prepared group and retain the playing rig.
- * Only the worker's readback reports Ready.
- * @see docs/library.md#gapless-preset-switching
- */
-export async function prepareKeepReady(preview?: {
+export type BankPreview = {
   audio: RigAudioState;
   entries: BankEntry[];
   planned: string[];
-}) {
+};
+
+/** Recheck the selection before measuring and again just before restarting. */
+export async function reviewPreparation(
+  preview?: BankPreview,
+): Promise<BankPreview> {
   const rig = await rigAudioState();
   const revision = rig.configured?.revision;
   if (rig.phase !== 'running' || !revision)
@@ -541,10 +541,27 @@ export async function prepareKeepReady(preview?: {
     throw new Error(
       'The bank or rig changed. Review the new selection before restarting.',
     );
-  const keep = preview?.planned ?? preparationOrder(bank, revision);
+  return {
+    audio: rig,
+    entries: bank,
+    planned: preview?.planned ?? preparationOrder(bank, revision),
+  };
+}
+
+/**
+ * Ask the audio owner to replace the prepared group and retain the playing rig.
+ * Only the worker's readback reports Ready.
+ * @see docs/library.md#gapless-preset-switching
+ */
+export async function prepareKeepReady(
+  preview: BankPreview,
+  signal: AbortSignal,
+) {
+  const { audio: rig, planned: keep } = await reviewPreparation(preview);
+  signal.throwIfAborted();
   await rigAudioCommand(rig, {
     kind: 'prepare_bank',
-    revisions: keep.filter((id) => id !== revision),
+    revisions: keep.filter((id) => id !== rig.configured?.revision),
   });
 }
 

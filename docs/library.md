@@ -64,6 +64,11 @@ leaves the assignment unavailable until you choose another one.
 
 ### Prepare before playing
 
+**Even out bank** measures missing or outdated [levels](audio.md#even-out)
+without restarting audio. During preparation, **Even out levels before
+restarting** checks just the selected group by default. Allow time for the
+measurement before playing. It uses processor time and can cause dropouts.
+
 1. Tap a rig name or the pencil to choose a starting scene and a fade
    from 1 to 250 ms. The
    default fade is 10 ms. The incoming rig can take additional time to prime.

@@ -22,7 +22,6 @@ import { friendlyError } from '../../lib/friendlyError';
 import {
   allRigs,
   type BankEntry,
-  prepareKeepReady,
   readBank,
   readyRevisions,
   recallBankEntry,
@@ -33,6 +32,7 @@ import {
 import { readScenes } from '../../sceneFormat';
 import { confirmLeavingEdits } from '../rig/unsavedGuard';
 import { saveBankTone } from './addToBank';
+import { BankActions } from './BankActions';
 import { nextRigs, planBank } from './bankPlan';
 import { bankChains } from './bankSources';
 
@@ -194,41 +194,6 @@ export function BankSection({
     setError('');
     setReload((n) => n + 1);
   };
-  async function prepare() {
-    if (
-      !(await ask({
-        title: 'Prepare & restart audio?',
-        body: (
-          <>
-            Audio stops briefly. The playing rig keeps its current settings.
-            Save edits on any rig leaving the prepared group first.
-            <p className="mt-2 font-medium">
-              To prepare alongside the current rig
-            </p>
-            <ul className="ml-5 list-disc">
-              {planned.map((id) => (
-                <li key={id}>{names.get(id)?.name ?? 'Missing rig'}</li>
-              ))}
-            </ul>
-          </>
-        ),
-        confirm: 'Prepare & restart',
-      }))
-    )
-      return;
-    setBusy(true);
-    setError('');
-    try {
-      if (!audio || !entries) return;
-      await prepareKeepReady({ audio, entries, planned });
-      setAudio(null);
-    } catch (cause) {
-      setError(friendlyError(cause, 'prepare Gapless Bank'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function inspect(id: string) {
     const revision = entries?.find((e) => e.id === id)?.revision;
     if (!revision || scenes[revision] || !names.has(revision)) return;
@@ -423,15 +388,18 @@ export function BankSection({
               };
             })}
           >
-            {running && waiting.length > 0 && (
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => void prepare()}
-              >
-                Prepare &amp; restart audio…
-              </Button>
-            )}
+            <BankActions
+              members={entries.map((e) => e.revision)}
+              playing={playing}
+              preview={audio ? { audio, entries, planned } : undefined}
+              nameOf={(id) =>
+                names.get(id)?.name ?? `Missing rig · ${id.slice(0, 8)}`
+              }
+              canPrepare={running && waiting.length > 0}
+              disabled={busy}
+              onBusy={setBusy}
+              onRefresh={retry}
+            />
           </GaplessManager>
           {running && input && (
             <BankPlanning
@@ -455,6 +423,7 @@ export function BankSection({
             />
           )}
           <BankLevels
+            refresh={reload}
             entries={entries.map((e) => ({
               ...e,
               name: names.get(e.revision)?.name ?? 'Unavailable',

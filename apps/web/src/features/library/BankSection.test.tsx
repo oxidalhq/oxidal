@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import {
+  calibration,
   keepReady,
   publishRig,
   recallReadyRig,
@@ -23,6 +24,7 @@ import {
 import { BankSection } from './BankSection';
 
 vi.mock('../../api', () => ({
+  calibration: vi.fn(),
   keepReady: vi.fn(),
   publishRig: vi.fn(),
   rigNativeSources: vi.fn(async () => []),
@@ -313,8 +315,116 @@ it('leaves audio running if another client reorders the bank during confirmation
     }),
   );
   expect(await screen.findByText(/bank or rig changed/i)).toBeVisible();
+  expect(calibration).not.toHaveBeenCalled();
   expect(rigAudioCommand).not.toHaveBeenCalled();
   expect(setKeepReady).not.toHaveBeenCalled();
+});
+
+const levels = (ids = ['a', 'b', 'c', 'd', 'e', 'f']) => ({
+  progress: { running: false, total: 0, done: 0, measured: 0 },
+  entries: ids.map((revision) => ({
+    key: revision,
+    name: revision,
+    lufs: -26,
+    offset_db: 1,
+    verified_rig: { revision, opening: true },
+  })),
+});
+
+async function confirmPreparation(
+  user: ReturnType<typeof userEvent.setup>,
+  skip = false,
+) {
+  await user.click(
+    await screen.findByRole('button', { name: 'Prepare & restart audio…' }),
+  );
+  const dialog = within(screen.getByRole('dialog'));
+  const option = dialog.getByRole('checkbox', {
+    name: 'Even out levels before restarting',
+  });
+  expect(option).toBeChecked();
+  if (skip) await user.click(option);
+  await user.click(dialog.getByRole('button', { name: 'Prepare & restart' }));
+}
+
+it('checks the current bank member and only the planned alternatives before restarting', async () => {
+  const user = userEvent.setup();
+  vi.mocked(calibration).mockResolvedValueOnce(levels());
+  render(<BankSection connected onOpenRig={() => {}} />);
+  await confirmPreparation(user);
+  await waitFor(() => expect(rigAudioCommand).toHaveBeenCalledOnce());
+  expect(calibration).toHaveBeenCalledExactlyOnceWith(
+    { run_bank: ['a', 'b', 'c', 'd', 'e'] },
+    expect.any(AbortSignal),
+  );
+  expect(rigAudioCommand).toHaveBeenCalledWith(expect.anything(), {
+    kind: 'prepare_bank',
+    revisions: ['b', 'c', 'd', 'e'],
+  });
+});
+
+it('does not restart after a failed measurement unless the next confirmation explicitly skips it', async () => {
+  const user = userEvent.setup();
+  vi.mocked(calibration).mockResolvedValueOnce({
+    ...levels(),
+    progress: { ...levels().progress, failed: ['Rig b missing capture'] },
+  });
+  render(<BankSection connected onOpenRig={() => {}} />);
+  await confirmPreparation(user);
+  expect(await screen.findByText(/Rig b missing capture/)).toBeVisible();
+  expect(rigAudioCommand).not.toHaveBeenCalled();
+  await confirmPreparation(user, true);
+  await waitFor(() => expect(rigAudioCommand).toHaveBeenCalledOnce());
+  expect(calibration).toHaveBeenCalledOnce();
+});
+
+it('names the missing starting scene and refuses an unverified restart', async () => {
+  const user = userEvent.setup();
+  const previous = await keepReady();
+  vi.mocked(keepReady).mockResolvedValue({
+    ...previous,
+    entries: previous.entries?.map((entry) =>
+      entry.revision === 'b' ? { ...entry, scene: 'scene-1' } : entry,
+    ),
+  });
+  vi.mocked(calibration).mockResolvedValueOnce(levels());
+  render(<BankSection connected onOpenRig={() => {}} />);
+  await confirmPreparation(user);
+  expect(
+    await screen.findByText(/No current measurement for Rig b/),
+  ).toBeVisible();
+  expect(rigAudioCommand).not.toHaveBeenCalled();
+});
+
+it('checks for bank changes again after measuring', async () => {
+  const user = userEvent.setup();
+  vi.mocked(calibration).mockImplementationOnce(async () => {
+    vi.mocked(keepReady).mockResolvedValue({ revisions: ['a'] });
+    return levels();
+  });
+  render(<BankSection connected onOpenRig={() => {}} />);
+  await confirmPreparation(user);
+  expect(await screen.findByText(/bank or rig changed/i)).toBeVisible();
+  expect(rigAudioCommand).not.toHaveBeenCalled();
+});
+
+it('can even out an already prepared bank without requesting a restart', async () => {
+  const user = userEvent.setup();
+  vi.mocked(keepReady).mockResolvedValue({ revisions: ['a', 'b'] });
+  vi.mocked(calibration).mockResolvedValueOnce(levels());
+  render(<BankSection connected onOpenRig={() => {}} />);
+  await user.click(
+    await screen.findByRole('button', { name: 'Even out bank…' }),
+  );
+  expect(screen.getByText(/silent render/)).toBeVisible();
+  expect(calibration).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Even out bank' }));
+  expect(await screen.findByText(/Bank levels checked/)).toBeVisible();
+  expect(calibration).toHaveBeenCalledExactlyOnceWith(
+    { run_bank: ['a', 'b'] },
+    expect.any(AbortSignal),
+  );
+  expect(rigAudioCommand).not.toHaveBeenCalled();
 });
 
 it('keeps the slot identity, scene and fade when moving a pinned rig', async () => {

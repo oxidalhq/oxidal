@@ -479,6 +479,30 @@ LibraryGapless.play = async ({ canvasElement }) => {
   await userEvent.click(
     bank.getByRole('button', { name: 'Use Pi 5 rehearsal estimate' }),
   );
+  const prepare = bank.getByRole('button', {
+    name: 'Prepare & restart audio…',
+  });
+  await userEvent.click(prepare);
+  const match = await page.findByRole('checkbox', {
+    name: 'Even out levels before restarting',
+  });
+  await expect(match).toBeChecked();
+  await userEvent.click(match);
+  await expect(match).not.toBeChecked();
+  await userEvent.click(page.getByRole('button', { name: 'Cancel' }));
+  await userEvent.click(prepare);
+  await expect(
+    await page.findByRole('checkbox', {
+      name: 'Even out levels before restarting',
+    }),
+  ).toBeChecked();
+  await userEvent.click(
+    page.getByRole('button', { name: 'Prepare & restart' }),
+  );
+  await userEvent.click(bank.getByRole('button', { name: 'Even out bank…' }));
+  await expect(await page.findByText(/silent render/)).toBeVisible();
+  await userEvent.click(page.getByRole('button', { name: 'Even out bank' }));
+  await expect(await bank.findByText(/Bank levels checked/)).toBeVisible();
 };
 export const LibrarySetList = libraryStory('setlist', 'Set list');
 export const LibrarySongbook = libraryStory('songbook', 'Songbook');
