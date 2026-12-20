@@ -319,6 +319,8 @@ running unprotected.
 
 ## MIDI
 
+For switch diagrams and worked examples, see [Playing Oxidal with a MIDI foot controller](midi.md).
+
 Open **Settings → MIDI** to review or learn assignments.
 **Settings → MIDI → Guided setup** walks through a controller switch by switch.
 

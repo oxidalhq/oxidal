@@ -98,6 +98,8 @@ overlapping rigs will be. Listen to the transitions before a show.
 
 ### Using multiple MIDI controllers
 
+See the [two-controller example](midi.md#two-controllers) for a dedicated scene pedal and a separate rig controller.
+
 In **Settings → MIDI → Gapless Bank programs**, choose a layout for each
 enabled input. Oxidal supports up to four MIDI inputs. Two controllers can
 use the same channel and programs independently when the device reports

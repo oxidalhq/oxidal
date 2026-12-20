@@ -131,8 +131,9 @@ In Perform, **Manual** keeps the controller's rig and scene switches fixed.
 With **Auto Scene**, pick a rig on the controller and use those same switches
 for scenes. Press your chosen scene again to return to rigs.
 
-The [bank guide](docs/library.md#gapless-preset-switching) covers preparation,
-level comparisons and [MIDI assignments](docs/interface.md#gapless-bank-programs).
+The [bank guide](docs/library.md#gapless-preset-switching) covers preparation and
+level comparisons. See the [MIDI guide](docs/midi.md) for Chocolate 1 and
+MIDI Captain layouts, switch diagrams and troubleshooting.
 
 **Between scenes** — Change sounds within the current rig while you play.
 For example, switch from rhythm to lead and let the last chord ring out.
