@@ -2244,7 +2244,9 @@ function factoryLoudness(recipe: FactoryRecipe) {
     if (name === '*') byId.push(['', lufs]);
     else if (index !== -1) byId.push([`scene-${index + 1}`, lufs]);
   }
-  return byId.length ? { factory_loudness: Object.fromEntries(byId) } : {};
+  return byId.length
+    ? { factory_loudness: Object.fromEntries(byId), factory_wah_version: 2 }
+    : {};
 }
 
 /** Left and right merge gains for a path: panning only lowers one side, and

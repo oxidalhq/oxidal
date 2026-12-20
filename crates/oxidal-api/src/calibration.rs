@@ -312,6 +312,12 @@ impl Store {
             return Ok(());
         };
         let scenes = manifest.scenes().ok().flatten();
+        let plugins = manifest
+            .oxidal
+            .as_ref()
+            .map(|host| host.lv2.as_slice())
+            .unwrap_or_default();
+        let current_wah = author.get("factory_wah_version").and_then(|n| n.as_u64()) == Some(2);
         let mut calibration = self.current();
         for (scene, reading) in readings.iter().take(64) {
             // Each reading is [stereo, mono] in LUFS.
@@ -322,8 +328,12 @@ impl Store {
             else {
                 continue;
             };
-            let (key, name) = if scene.is_empty() {
-                (format!("scenes:{}", manifest.id), manifest.name.clone())
+            let (key, name, controls) = if scene.is_empty() {
+                (
+                    format!("scenes:{}", manifest.id),
+                    manifest.name.clone(),
+                    [].as_slice(),
+                )
             } else {
                 let Some(found) = scenes
                     .as_ref()
@@ -334,13 +344,18 @@ impl Store {
                 (
                     crate::boosts::key_scene(&manifest.id, scene),
                     format!("{} · {}", manifest.name, found.name),
+                    found.controls.as_slice(),
                 )
             };
+            let content = scene_content(revision, plugins, controls);
+            if content != revision && !current_wah {
+                continue;
+            }
             calibration.measured.insert(
                 key,
                 Measured {
                     name,
-                    content: measurement_content(revision, mono),
+                    content: measurement_content(&content, mono),
                     lufs: lufs as f32,
                 },
             );
@@ -1120,6 +1135,25 @@ mod tests {
             measurement_content("revision-1", true)
         );
         assert_eq!(seeded.offset(key), Some(TARGET_LUFS + 23.5));
+        let mut wet = factory.clone();
+        wet.oxidal.as_mut().unwrap().lv2.push(
+            serde_json::from_value(serde_json::json!({
+                "id":"wah","pluginUri":"urn:oxidal:plugin:wah#stereo",
+                "controls":{"mix":100},"assets":[],"requiredFeatures":[]
+            }))
+            .unwrap(),
+        );
+        store.seed_factory(&wet, "revision-2", true).unwrap();
+        assert_eq!(store.current().measured, seeded.measured);
+        wet.extensions
+            .get_mut("urn:oxidal:authoring")
+            .unwrap()
+            .insert("factory_wah_version".into(), 2.into());
+        store.seed_factory(&wet, "revision-2", true).unwrap();
+        assert_eq!(
+            store.current().measured[key].content,
+            measurement_content("revision-2:wah-2", true)
+        );
         // Someone else's preset cannot claim a loudness.
         let other = Store::load(path.with_extension("other"));
         let mine = manifest(serde_json::json!({"factory_loudness":{"":[-21.0,-23.5]}}));
