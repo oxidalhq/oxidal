@@ -207,25 +207,26 @@ pub(crate) async fn preset_id(shared: &Shared, revision: String) -> Option<Strin
 }
 
 /// Keys of what is sounding now: one engine plays at a time.
-async fn playing(shared: &Shared) -> Vec<String> {
+async fn playing(shared: &Shared) -> (Vec<String>, Option<String>) {
     let native = shared.playback.snapshot();
     if native.phase == AudioPhase::Running
         && let Some(c) = native.configured.filter(|c| !c.draft)
     {
-        return vec![key_tone3000(&c.preset_id, c.owned)];
+        return (vec![key_tone3000(&c.preset_id, c.owned)], None);
     }
     let rig = shared.rig_playback.snapshot();
     let (Some(configured), AudioPhase::Running) = (rig.configured, rig.phase) else {
-        return Vec::new();
+        return (Vec::new(), None);
     };
-    let Some(id) = preset_id(shared, configured.revision).await else {
-        return Vec::new();
+    let Some(id) = preset_id(shared, configured.revision.clone()).await else {
+        return (Vec::new(), None);
     };
     let preset = format!("scenes:{id}");
-    match rig.control.and_then(|c| c.scene) {
+    let keys = match rig.control.and_then(|c| c.scene) {
         Some(scene) => vec![preset, key_scene(&id, &scene)],
         None => vec![preset],
-    }
+    };
+    (keys, Some(configured.revision))
 }
 
 /// Before a scene change: when the coming scene needs a lower output offset
@@ -234,7 +235,7 @@ async fn playing(shared: &Shared) -> Vec<String> {
 /// either scene. `follow` settles the level after the change either way.
 /// @see docs/audio.md
 pub(crate) async fn lead(shared: &Shared, scene: &str) -> Option<HostLevels> {
-    let playing = playing(shared).await;
+    let (playing, revision) = playing(shared).await;
     let id = playing.first()?.strip_prefix("scenes:")?;
     let coming = vec![playing[0].clone(), key_scene(id, scene)];
     let current = shared.levels.current();
@@ -244,7 +245,7 @@ pub(crate) async fn lead(shared: &Shared, scene: &str) -> Option<HostLevels> {
             .calibration
             .for_playback()
             .for_output(current.mono)
-            .total(&coming))
+            .total(&coming, revision.as_deref()))
     .clamp(lo, hi);
     (desired_db < current.boost_db).then_some(HostLevels {
         boost_db: desired_db,
@@ -314,7 +315,7 @@ fn running_offset(shared: &Shared) -> Option<f32> {
 /// Applies the playing preset's and scene's boost when it differs from the
 /// output's. Called after every confirmed playback command and boost change.
 pub(crate) async fn follow(shared: &Shared) -> BoostState {
-    let playing = playing(shared).await;
+    let (playing, revision) = playing(shared).await;
     crate::guitars::follow_preset(shared, &playing).await;
     let boosts = shared.boosts.current();
     let current = shared.levels.current();
@@ -322,7 +323,7 @@ pub(crate) async fn follow(shared: &Shared) -> BoostState {
         .calibration
         .for_playback()
         .for_output(current.mono)
-        .total(&playing);
+        .total(&playing, revision.as_deref());
     let (lo, hi) = HostLevels::OFFSET_RANGE;
     let desired_db = (boosts.total(&playing) + calibrated_db).clamp(lo, hi);
     let applied_db = desired_db;

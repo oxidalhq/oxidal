@@ -106,13 +106,25 @@ impl Calibration {
         base + if lead(m) { LEAD_LIFT } else { 0.0 }
     }
     /// Offsets for what is playing: the TONE3000 preset, or the sounding scene.
-    pub fn total(&self, playing: &[String]) -> f32 {
+    pub fn total(&self, playing: &[String], revision: Option<&str>) -> f32 {
         // A scene measurement already includes its complete preset signal.
         // Never add an older whole-preset correction a second time.
         playing
             .iter()
             .rev()
-            .find_map(|key| self.offset(key))
+            .find_map(|key| {
+                if let Some(revision) = revision {
+                    if let Some(offset) = self.offset(&version_key(key, revision)) {
+                        return Some(offset);
+                    }
+                    // Never inherit an offset from a different version of this rig.
+                    let measured = self.measured.get(key)?;
+                    if measured.content.split(':').nth(2) != Some(revision) {
+                        return None;
+                    }
+                }
+                self.offset(key)
+            })
             .unwrap_or(0.0)
     }
 }
@@ -417,6 +429,30 @@ fn scene_content(
     }
 }
 
+// Manual boosts follow the preset ID. Automatic levels belong to the rendered version.
+// @see docs/audio.md
+fn version_key(key: &str, revision: &str) -> String {
+    let (preset, suffix) = key.split_at(key.find('#').unwrap_or(key.len()));
+    format!("{preset}@{revision}{suffix}")
+}
+
+fn separate_versions(items: &mut [Item]) {
+    let mut seen = BTreeSet::new();
+    let mut repeated = BTreeSet::new();
+    for item in items.iter() {
+        if matches!(item.target, Target::Scene { .. }) && !seen.insert(&item.key) {
+            repeated.insert(item.key.clone());
+        }
+    }
+    for item in items {
+        if let Target::Scene { revision, .. } = &item.target
+            && repeated.contains(&item.key)
+        {
+            item.key = version_key(&item.key, revision);
+        }
+    }
+}
+
 /// Every visible preset and scene, in library order.
 fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
     use oxidal_presets::LibraryKind;
@@ -526,6 +562,7 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
             });
         }
     }
+    separate_versions(&mut items);
     Ok(items)
 }
 
@@ -681,7 +718,7 @@ async fn run_inner(shared: &Shared, all: bool) -> Result<(), String> {
             .await
             .map_err(|_| "Calibration cleanup failed")??;
     }
-    let todo: Vec<Item> = items
+    let mut todo: Vec<Item> = items
         .into_iter()
         .filter(|item| {
             all || cached
@@ -690,6 +727,8 @@ async fn run_inner(shared: &Shared, all: bool) -> Result<(), String> {
                 .is_none_or(|m| m.content != measurement_content(&item.content, mono))
         })
         .collect();
+    // Missing linked files must not starve the local rigs on each retry.
+    todo.sort_by_key(|item| matches!(item.target, Target::Tone3000 { .. }));
     shared.calibration.update(|p| p.total = todo.len());
     if todo.is_empty() {
         return Ok(());
@@ -1077,7 +1116,7 @@ mod tests {
         assert_eq!(c.offset("crunch"), Some(0.0));
         assert_eq!(c.offset("heavy"), Some(-6.0));
         assert_eq!(c.offset("unknown"), None);
-        assert_eq!(c.total(&["heavy".into(), "missing".into()]), -6.0);
+        assert_eq!(c.total(&["heavy".into(), "missing".into()], None), -6.0);
         // Adding or removing sounds never moves the others.
         let more = measured(&[("clean", t - 6.0), ("far", t + 20.0), ("further", t + 22.0)]);
         assert_eq!(more.offset("clean"), Some(6.0));
@@ -1171,6 +1210,31 @@ mod tests {
     }
 
     #[test]
+    fn two_saved_versions_can_share_a_boost_but_have_distinct_levels() {
+        let key = "scenes:shared#lead";
+        let mut items = ["first", "second"].map(|revision| Item {
+            key: key.into(),
+            name: "Same".into(),
+            content: revision.into(),
+            target: Target::Scene {
+                revision: revision.into(),
+                scene: Some("lead".into()),
+            },
+        });
+        separate_versions(&mut items);
+        assert_ne!(items[0].key, items[1].key);
+        let c = measured(&[(&items[0].key, -20.0), (&items[1].key, -30.0)]);
+        let keys = [key.to_string()];
+        assert_eq!(c.total(&keys, Some("first")), -5.0);
+        assert_eq!(c.total(&keys, Some("second")), 5.0);
+        assert_eq!(c.total(&keys, Some("other")), 0.0);
+        let mut previous = measured(&[(key, -20.0)]);
+        previous.measured.get_mut(key).unwrap().content = measurement_content("first:wah-2", true);
+        assert_eq!(previous.total(&keys, Some("second")), 0.0);
+        assert_eq!(previous.total(&keys, Some("first")), -5.0);
+    }
+
+    #[test]
     fn coverage_distinguishes_current_stale_and_unmeasured_items() {
         let mut calibration = measured(&[("current", -20.0), ("stale", -21.0)]);
         calibration.measured.get_mut("current").unwrap().content = measurement_content("c", false);
@@ -1205,8 +1269,11 @@ mod tests {
     fn scene_correction_replaces_an_older_whole_preset_correction() {
         let t = TARGET_LUFS;
         let c = measured(&[("preset", t + 5.0), ("preset#scene", t - 5.0), ("other", t)]);
-        assert_eq!(c.total(&["preset".into(), "preset#scene".into()]), 5.0);
-        assert_eq!(c.total(&["preset".into(), "unknown".into()]), -5.0);
+        assert_eq!(
+            c.total(&["preset".into(), "preset#scene".into()], None),
+            5.0
+        );
+        assert_eq!(c.total(&["preset".into(), "unknown".into()], None), -5.0);
         assert_ne!(
             measurement_content("same", true),
             measurement_content("same", false)
