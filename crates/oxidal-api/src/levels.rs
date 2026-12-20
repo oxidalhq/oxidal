@@ -48,6 +48,14 @@ impl Levels {
     pub(crate) fn current(&self) -> HostLevels {
         self.value.read().map(|v| *v).unwrap_or_default()
     }
+    /// A new worker has no confirmed preset yet. Keep the unit settings,
+    /// but never carry over the previous sound's correction. @see docs/audio.md
+    pub(crate) fn for_start(&self) -> HostLevels {
+        HostLevels {
+            boost_db: 0.0,
+            ..self.current()
+        }
+    }
     /// A MIDI master move persists the worker's confirmed gain fields. Other
     /// level updates retain their existing full-state save behavior.
     pub(crate) fn confirm(
@@ -192,6 +200,21 @@ mod tests {
     use super::*;
     use oxidal_audio::tools::HostUtility;
 
+    #[test]
+    fn new_worker_keeps_master_but_drops_previous_tone_offset() {
+        let store = Levels::load(PathBuf::new());
+        *store.value.write().unwrap() = HostLevels {
+            boost_db: 8.0,
+            output_level_db: 9.0,
+            mono: true,
+            ..Default::default()
+        };
+        let startup = store.for_start();
+        assert_eq!(startup.boost_db, 0.0);
+        assert_eq!(startup.output_level_db, 9.0);
+        assert!(startup.mono);
+        assert_eq!(store.current().boost_db, 8.0);
+    }
     #[test]
     fn repeated_midi_master_readback_keeps_the_same_level_file() {
         use std::os::unix::fs::MetadataExt;

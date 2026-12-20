@@ -317,7 +317,7 @@ impl Owner {
         reserved: &mut Option<tokio::sync::SemaphorePermit<'static>>,
     ) -> Result<(), String> {
         // Unit levels follow the player, not the preset or the recovered session.
-        settings.stream.levels = self.levels.current();
+        settings.stream.levels = self.levels.for_start();
         settings.stream.venue = self.levels.venue();
         settings.validate()?;
         let saved_copy = if let Some(id) = &settings.library_id {

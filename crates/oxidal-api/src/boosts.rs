@@ -233,11 +233,9 @@ async fn playing(shared: &Shared) -> Vec<String> {
 /// commands, and the short moment between them is then never louder than
 /// either scene. `follow` settles the level after the change either way.
 /// @see docs/audio.md
-pub(crate) async fn lead(shared: &Shared, scene: &str) {
+pub(crate) async fn lead(shared: &Shared, scene: &str) -> Option<HostLevels> {
     let playing = playing(shared).await;
-    let Some(id) = playing.first().and_then(|key| key.strip_prefix("scenes:")) else {
-        return;
-    };
+    let id = playing.first()?.strip_prefix("scenes:")?;
     let coming = vec![playing[0].clone(), key_scene(id, scene)];
     let current = shared.levels.current();
     let (lo, hi) = HostLevels::OFFSET_RANGE;
@@ -248,13 +246,69 @@ pub(crate) async fn lead(shared: &Shared, scene: &str) {
             .for_output(current.mono)
             .total(&coming))
     .clamp(lo, hi);
-    if desired_db < current.boost_db {
-        let levels = HostLevels {
-            boost_db: desired_db,
-            ..current
-        };
-        let _ = crate::levels::apply_running(shared, levels).await;
+    (desired_db < current.boost_db).then_some(HostLevels {
+        boost_db: desired_db,
+        ..current
+    })
+}
+
+/// Startup replies can arrive while the worker is still preparing. Listen
+/// for confirmed playback, including unattended boot and hardware scene changes.
+/// @see docs/audio.md
+pub(super) fn watch_playback(shared: std::sync::Weak<Shared>) {
+    let Some(owner) = shared.upgrade() else {
+        return;
+    };
+    let mut monitor = owner.monitor.clone();
+    drop(owner);
+    tokio::spawn(async move {
+        let mut last = None;
+        while monitor.changed().await.is_ok() {
+            let key = {
+                let m = monitor.borrow_and_update();
+                m.owner_session.as_ref().map(|session| {
+                    (
+                        session.clone(),
+                        m.preset.as_ref().map(|p| p.id.clone()),
+                        m.scene_id.clone(),
+                        m.stream.as_ref().map(|s| s.levels.mono),
+                    )
+                })
+            };
+            if key == last {
+                continue;
+            }
+            let Some(owner) = shared.upgrade() else {
+                break;
+            };
+            if key.is_some() {
+                let result = follow(&owner).await;
+                // A concurrent action can refuse the worker command. Retry
+                // on the next reading, without a polling loop on the audio thread.
+                if running_offset(&owner) != Some(result.applied_db) {
+                    last = None;
+                    continue;
+                }
+            }
+            last = key;
+        }
+    });
+}
+
+fn running_offset(shared: &Shared) -> Option<f32> {
+    let native = shared.playback.snapshot();
+    if native.phase == AudioPhase::Running {
+        return native.configured.map(|s| s.stream.levels.boost_db);
     }
+    let mixed = shared.rig_playback.snapshot();
+    if mixed.phase == AudioPhase::Running {
+        return mixed.configured.map(|s| s.stream.levels.boost_db);
+    }
+    let graph = shared.graph_playback.snapshot();
+    if graph.phase == AudioPhase::Running {
+        return graph.configured.map(|s| s.stream.levels.boost_db);
+    }
+    None
 }
 
 /// Applies the playing preset's and scene's boost when it differs from the
@@ -272,7 +326,7 @@ pub(crate) async fn follow(shared: &Shared) -> BoostState {
     let (lo, hi) = HostLevels::OFFSET_RANGE;
     let desired_db = (boosts.total(&playing) + calibrated_db).clamp(lo, hi);
     let applied_db = desired_db;
-    if current.boost_db != desired_db {
+    if current.boost_db != desired_db || running_offset(shared).is_some_and(|db| db != desired_db) {
         let levels = HostLevels {
             boost_db: desired_db,
             ..current

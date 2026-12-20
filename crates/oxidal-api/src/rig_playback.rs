@@ -470,7 +470,7 @@ impl Owner {
     ) -> Result<(), String> {
         self.follow_preparation = None;
         // Unit levels follow the player, not the preset or the recovered session.
-        settings.stream.levels = self.levels.current();
+        settings.stream.levels = self.levels.for_start();
         settings.stream.venue = self.levels.venue();
         let entry = oxidal_presets::LibraryReference {
             kind: oxidal_presets::LibraryKind::Rig,
@@ -2351,6 +2351,39 @@ impl RigPlayback {
 pub(super) async fn state(State(shared): State<Arc<Shared>>) -> Json<RigAudioState> {
     Json(shared.rig_playback.snapshot())
 }
+/// The pre-fade gain change is itself a revisioned owner command. Only
+/// advance the caller's revision on that command's own receipt. Never rebase
+/// onto a fresh snapshot that could include another player's edit.
+/// @see docs/audio.md
+async fn prepare_scene(shared: &Shared, request: &mut RigAudioCommand) -> Result<bool, String> {
+    let RigAudioAction::Scene { command } = &request.action else {
+        return Ok(false);
+    };
+    let Some(levels) = crate::boosts::lead(shared, &command.scene).await else {
+        return Ok(false);
+    };
+    let state = shared.rig_playback.snapshot();
+    if !state
+        .control
+        .as_ref()
+        .is_some_and(|c| c.session == command.session && c.revision == command.expected_revision)
+    {
+        return Err("Scene control changed; refresh status".into());
+    }
+    let result = shared
+        .rig_playback
+        .dispatch(RigAudioCommand {
+            session: request.session.clone(),
+            expected_revision: request.expected_revision,
+            action: RigAudioAction::HostUtility {
+                command: oxidal_audio::tools::HostUtility::Levels { levels },
+            },
+        })
+        .await?;
+    request.expected_revision = result.revision;
+    Ok(true)
+}
+
 pub(super) async fn command(
     State(shared): State<Arc<Shared>>,
     body: Result<Json<RigAudioCommand>, JsonRejection>,
@@ -2369,12 +2402,13 @@ pub(super) async fn command(
         return crate::protect::locked(reason);
     }
     crate::blends::apply(&shared, &mut command).await;
-    if let RigAudioAction::Scene { command } = &command.action {
-        crate::boosts::lead(&shared, &command.scene).await;
-    }
+    let lowered = match prepare_scene(&shared, &mut command).await {
+        Ok(value) => value,
+        Err(e) => return failure(StatusCode::CONFLICT, &e),
+    };
     let result = shared.rig_playback.dispatch(command).await;
-    if result.is_ok() {
-        // A preset or scene change brings its own boost.
+    if result.is_ok() || lowered {
+        // Also restore the previous level if the scene was refused.
         crate::boosts::follow(&shared).await;
     }
     match result {

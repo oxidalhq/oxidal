@@ -562,6 +562,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
     });
     monitor::start(Arc::downgrade(&shared), monitor_updates);
     monitor_history::start(Arc::downgrade(&shared));
+    boosts::watch_playback(Arc::downgrade(&shared));
     midi_recall::start(Arc::downgrade(&shared), midi_event_rx);
     player::follow(Arc::downgrade(&shared));
     tempo::follow(Arc::downgrade(&shared));
