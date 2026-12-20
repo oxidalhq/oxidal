@@ -237,7 +237,28 @@ async fn playing(shared: &Shared) -> (Vec<String>, Option<String>) {
 pub(crate) async fn lead(shared: &Shared, scene: &str) -> Option<HostLevels> {
     let (playing, revision) = playing(shared).await;
     let id = playing.first()?.strip_prefix("scenes:")?;
-    let coming = vec![playing[0].clone(), key_scene(id, scene)];
+    lower_for(shared, id, revision.as_deref(), Some(scene))
+}
+
+pub(crate) async fn lead_bank(
+    shared: &Shared,
+    revision: &str,
+    scene: Option<&str>,
+) -> Option<HostLevels> {
+    let id = preset_id(shared, revision.to_owned()).await?;
+    lower_for(shared, &id, Some(revision), scene)
+}
+
+fn lower_for(
+    shared: &Shared,
+    id: &str,
+    revision: Option<&str>,
+    scene: Option<&str>,
+) -> Option<HostLevels> {
+    let mut coming = vec![format!("scenes:{id}")];
+    if let Some(scene) = scene {
+        coming.push(key_scene(id, scene));
+    }
     let current = shared.levels.current();
     let (lo, hi) = HostLevels::OFFSET_RANGE;
     let desired_db = (shared.boosts.current().total(&coming)
@@ -245,7 +266,7 @@ pub(crate) async fn lead(shared: &Shared, scene: &str) -> Option<HostLevels> {
             .calibration
             .for_playback()
             .for_output(current.mono)
-            .total(&coming, revision.as_deref()))
+            .total(&coming, revision))
     .clamp(lo, hi);
     (desired_db < current.boost_db).then_some(HostLevels {
         boost_db: desired_db,

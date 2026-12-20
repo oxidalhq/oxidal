@@ -258,22 +258,25 @@ async fn select_scene(shared: &Shared, state: &RigAudioState, id: &str) -> Resul
         .as_ref()
         .and_then(|s| s.scenes.iter().find(|row| row.id == id))
         .ok_or("This rig does not have that scene")?;
-    shared
-        .rig_playback
-        .dispatch(RigAudioCommand {
-            session: state.session.clone(),
-            expected_revision: state.revision,
-            action: RigAudioAction::Scene {
-                command: SceneCommand {
-                    session: control.session.clone(),
-                    expected_revision: control.revision,
-                    scene: id.into(),
-                    release_ms: None,
-                    native_bypass_preview: None,
-                },
+    let mut action = RigAudioCommand {
+        session: state.session.clone(),
+        expected_revision: state.revision,
+        action: RigAudioAction::Scene {
+            command: SceneCommand {
+                session: control.session.clone(),
+                expected_revision: control.revision,
+                scene: id.into(),
+                release_ms: None,
+                native_bypass_preview: None,
             },
-        })
-        .await?;
+        },
+    };
+    let lowered = crate::rig_playback::prepare_gain(shared, &mut action, None).await?;
+    let result = shared.rig_playback.dispatch(action).await;
+    if lowered || result.is_ok() {
+        crate::boosts::follow(shared).await;
+    }
+    result?;
     shared
         .rig_playback
         .confirm_occurrence(&control.source_revision, id, Some(&control.session))
@@ -318,7 +321,7 @@ pub(crate) async fn switch_bank(
         .ok_or("This Gapless Bank rig is not ready")?;
     let fade_frames =
         (config.stream.input.sample_rate * u32::from(entry.fade_ms.unwrap_or(10)) / 1000).max(2);
-    let action = RigAudioCommand {
+    let mut action = RigAudioCommand {
         session: state.session.clone(),
         expected_revision: state.revision,
         action: RigAudioAction::Switch {
@@ -330,15 +333,21 @@ pub(crate) async fn switch_bank(
             },
         },
     };
-    match &entry.scene {
+    let lowered =
+        crate::rig_playback::prepare_gain(shared, &mut action, entry.scene.as_deref()).await?;
+    let result = match &entry.scene {
         Some(scene) => {
             shared
                 .rig_playback
                 .dispatch_occurrence(action, scene.clone())
-                .await?
+                .await
         }
-        None => shared.rig_playback.dispatch(action).await?,
+        None => shared.rig_playback.dispatch(action).await,
     };
+    if lowered && result.is_err() {
+        crate::boosts::follow(shared).await;
+    }
+    result?;
     // The song and its backing media do not move when only the sound changes.
     if let Ok(mut cursor) = shared.set_position.lock()
         && let Some(last) = cursor.as_mut()

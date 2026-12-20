@@ -2417,18 +2417,32 @@ pub(super) async fn state(State(shared): State<Arc<Shared>>) -> Json<RigAudioSta
 /// advance the caller's revision on that command's own receipt. Never rebase
 /// onto a fresh snapshot that could include another player's edit.
 /// @see docs/audio.md
-async fn prepare_scene(shared: &Shared, request: &mut RigAudioCommand) -> Result<bool, String> {
-    let RigAudioAction::Scene { command } = &request.action else {
-        return Ok(false);
+pub(crate) async fn prepare_gain(
+    shared: &Shared,
+    request: &mut RigAudioCommand,
+    starting_scene: Option<&str>,
+) -> Result<bool, String> {
+    let (levels, session, revision) = match &request.action {
+        RigAudioAction::Scene { command } => (
+            crate::boosts::lead(shared, &command.scene).await,
+            &command.session,
+            command.expected_revision,
+        ),
+        RigAudioAction::Switch { command } => (
+            crate::boosts::lead_bank(shared, &command.revision, starting_scene).await,
+            &command.session,
+            command.expected_revision,
+        ),
+        _ => return Ok(false),
     };
-    let Some(levels) = crate::boosts::lead(shared, &command.scene).await else {
+    let Some(levels) = levels else {
         return Ok(false);
     };
     let state = shared.rig_playback.snapshot();
     if !state
         .control
         .as_ref()
-        .is_some_and(|c| c.session == command.session && c.revision == command.expected_revision)
+        .is_some_and(|c| &c.session == session && c.revision == revision)
     {
         return Err("Scene control changed; refresh status".into());
     }
@@ -2464,7 +2478,7 @@ pub(super) async fn command(
         return crate::protect::locked(reason);
     }
     crate::blends::apply(&shared, &mut command).await;
-    let lowered = match prepare_scene(&shared, &mut command).await {
+    let lowered = match prepare_gain(&shared, &mut command, None).await {
         Ok(value) => value,
         Err(e) => return failure(StatusCode::CONFLICT, &e),
     };
