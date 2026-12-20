@@ -1,8 +1,8 @@
 import { useSideLabels } from '../lib/rig-preferences';
+import { CompactRig } from '../patterns/compact-rig';
 import { EdgeLanes } from '../patterns/edge-lanes';
 import { rigFigures } from '../patterns/rig-figures';
 import { GUITARS } from '../screens/fixtures';
-import { Meter } from '../widgets/meter';
 import { type Block, previewLevels, sizeLabel } from './rig-model';
 import type { Tool } from './workspace-tools';
 
@@ -32,26 +32,17 @@ export function RigMonitors({
   const guitars = () => launch('Guitars');
   if (compact)
     return (
-      <div
+      <CompactRig
         className="rf-monitor-strip"
-        role="group"
-        aria-label="Signal and processing"
-      >
-        <button onClick={guitars} title="Guitar profiles">
-          <Meter size="sm" label="In" value={input} />
-        </button>
-        <button onClick={diagnostics} title="Diagnostics">
-          <span>CPU {cpu}%</span>
-          <span>DSP {dsp}%</span>
-        </button>
-        <button onClick={levels} title="Output levels">
-          <Meter
-            size="sm"
-            label={muted ? 'Muted' : 'Out'}
-            value={muted ? -60 : output}
-          />
-        </button>
-      </div>
+        input={[input]}
+        output={[output]}
+        cpu={cpu}
+        dsp={dsp}
+        muted={muted}
+        guitar={guitars}
+        levels={levels}
+        processing={diagnostics}
+      />
     );
   const tone = selected?.gear.tone;
   const creator = tone?.creator.username

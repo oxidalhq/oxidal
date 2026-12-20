@@ -2,9 +2,11 @@ import type { ReactNode } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
+import { CompactRig } from '@oxidal/design-system/patterns/compact-rig';
 import { FocusZoom } from '@oxidal/design-system/widgets/focus-zoom';
 
 import { useResource } from '../../resourceContext';
+import { requestScreen } from '../../screenNavigation';
 
 export function PhoneMeters({
   show,
@@ -12,37 +14,18 @@ export function PhoneMeters({
   show: (side: 'input' | 'output') => void;
 }) {
   const data = useResource();
-  function peak(channels?: (number | null)[] | null) {
-    const values = channels?.filter(
-      (n): n is number => n != null && Number.isFinite(n),
-    );
-    return values?.length ? Math.max(...values).toFixed(1) + ' dBFS' : '—';
-  }
-  const cpu = data?.readings.cpu;
   const dsp = data?.readings.dsp;
   return (
-    <div
+    <CompactRig
       className="focus-peaks"
-      role="group"
-      aria-label="Signal and processing"
-    >
-      <button
-        type="button"
-        aria-label="Input levels and guitar"
-        onClick={() => show('input')}
-      >
-        IN {peak(data?.levels?.input)}
-      </button>
-      <span>CPU {cpu == null ? '—' : Math.round(cpu) + '%'}</span>
-      <span>DSP {dsp == null ? '—' : Math.round(dsp.p95 * 100) + '%'}</span>
-      <button
-        type="button"
-        aria-label="Output and guitar"
-        onClick={() => show('output')}
-      >
-        OUT {peak(data?.levels?.output)}
-      </button>
-    </div>
+      input={data?.levels?.input}
+      output={data?.levels?.output}
+      cpu={data?.readings.cpu}
+      dsp={dsp ? dsp.p95 * 100 : null}
+      guitar={() => show('input')}
+      levels={() => show('output')}
+      processing={() => requestScreen({ screen: 'settings', section: 'audio' })}
+    />
   );
 }
 

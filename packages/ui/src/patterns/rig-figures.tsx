@@ -1,5 +1,6 @@
 import type { EdgeFigure } from './edge-lanes';
 const minus = (text: string) => text.replace('-', '−');
+export const rigLevel = (db: number) => minus(`${Number(db.toFixed(1))} dBFS`);
 const SIGNAL_DB = -50;
 export function rigFigures(
   input: number | null,
@@ -26,7 +27,7 @@ export function rigFigures(
   if (input != null)
     left.push({
       label: 'Input',
-      value: minus(`${Math.round(input)} dBFS`),
+      value: rigLevel(input),
       active: inputLive,
       light: inputLive ? 'on' : 'off',
       attention: input > -3,
@@ -49,7 +50,7 @@ export function rigFigures(
         ? 'Muted'
         : resource.silentOutput
           ? 'Silent'
-          : minus(`${Math.round(output)} dBFS`),
+          : rigLevel(output),
       title: resource.silentOutput
         ? 'Guitar input detected with no audible output. Check mute, the gate and path levels.'
         : undefined,

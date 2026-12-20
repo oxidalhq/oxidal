@@ -217,20 +217,7 @@
   padding: 0 12px 12px;
 }
 .focus-peaks {
-  position: absolute;
   inset: 50px 10px auto;
-  align-items: center;
-  display: flex;
-  justify-content: space-between;
-  gap: 2px;
-  font: 500 clamp(10px, 2.8vw, 12px) var(--font-mono);
-  pointer-events: none;
-}
-.focus-peaks button {
-  min-height: 44px;
-  min-width: 44px;
-  pointer-events: auto;
-  cursor: pointer;
 }
 @container (max-width:767px) {
   .focus-inspector {

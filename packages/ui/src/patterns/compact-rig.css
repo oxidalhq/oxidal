@@ -1,0 +1,22 @@
+.compact-rig {
+  position: absolute;
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  gap: 2px;
+  font: 500 clamp(10px, 2.8vw, 12px) var(--font-mono);
+  pointer-events: none;
+  background: var(--background);
+  border-radius: 10px;
+  padding: 0 4px;
+}
+.compact-rig button {
+  min-height: 44px;
+  min-width: 44px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.compact-rig button:nth-child(2) {
+  display: grid;
+  line-height: 1.4;
+}

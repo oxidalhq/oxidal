@@ -20,34 +20,7 @@
   background: var(--card);
 }
 .rf-monitor-strip {
-  position: absolute;
   inset: 109px var(--pad) auto;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  font: 500 12px var(--font-mono);
-  pointer-events: none;
-}
-.rf-monitor-strip button {
-  pointer-events: auto;
-  min-height: 44px;
-  cursor: pointer;
-}
-.rf-monitor-strip button:first-child,
-.rf-monitor-strip button:last-child {
-  width: min(31%, 154px);
-}
-.rf-monitor-strip [data-slot='meter'] {
-  gap: 3px;
-  font-size: 11px;
-}
-.rf-monitor-strip [data-slot='meter'] span {
-  font-size: inherit;
-}
-.rf-monitor-strip button:nth-child(2) {
-  display: grid;
-  line-height: 1.4;
 }
 .rf [data-endpoint] {
   pointer-events: auto;
@@ -319,11 +292,6 @@
   }
 }
 
-.rf-monitor-strip {
-  background: var(--background);
-  border-radius: 10px;
-  padding: 0 4px;
-}
 .rf:has(.rf-floating[data-count]:not([data-count='1'])) .rf-monitor-lanes {
   height: clamp(146px, 100dvh - 526px, 550px);
 }
