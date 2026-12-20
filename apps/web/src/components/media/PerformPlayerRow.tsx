@@ -64,12 +64,17 @@ export function PerformPlayerRow() {
       <span className="flex min-w-0 flex-[1_1_12rem] items-center gap-2">
         <button
           type="button"
-          className="grid min-h-touch min-w-0 flex-1 cursor-pointer justify-start rounded-md px-2 text-left focus-visible:outline-2"
+          className="flex min-h-touch min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 text-left focus-visible:outline-2"
+          title={player.track.title}
           aria-label={`Open backing player: ${player.track.title}`}
           onClick={() => media.setSheet({ kind: 'player' })}
         >
-          <MusicNote aria-hidden="true" weight="bold" />
-          <span className="text-sm font-semibold break-words">
+          <MusicNote
+            aria-hidden="true"
+            weight="bold"
+            className="size-4 shrink-0"
+          />
+          <span className="truncate text-sm font-semibold">
             {player.track.title}
           </span>
         </button>
