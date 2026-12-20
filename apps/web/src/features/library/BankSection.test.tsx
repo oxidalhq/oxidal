@@ -114,7 +114,9 @@ it('keeps the slot identity, scene and fade when moving a pinned rig', async () 
   render(<BankSection connected onOpenRig={() => {}} />);
   await user.click(await screen.findByRole('button', { name: 'Pin Rig f' }));
   await screen.findByRole('button', { name: 'Unpin Rig f' });
-  await user.click(screen.getByLabelText('Scene, fade and order for Rig f'));
+  await user.click(
+    screen.getByLabelText('Edit scene, fade and order for Rig f'),
+  );
   const lead = await screen.findByRole('option', { name: 'Lead' });
   await user.selectOptions(lead.closest('select')!, lead);
   const fade = within(lead.closest('li')!).getByRole('spinbutton');

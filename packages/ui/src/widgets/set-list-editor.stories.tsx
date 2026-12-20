@@ -55,7 +55,7 @@ FridaySet.play = async ({ canvasElement }) => {
     [
       ...canvasElement.querySelectorAll('ol[aria-label="Songs in order"] > li'),
     ].map(
-      (li) => li.querySelector('.text-md.font-semibold.truncate')?.textContent,
+      (li) => li.querySelector('[data-slot="ordered-row-name"]')?.textContent,
     );
   canvas.getByRole('button', { name: /^Move Lead boost/ }).focus();
   await userEvent.keyboard('{ArrowUp}');

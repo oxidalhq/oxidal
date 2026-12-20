@@ -224,7 +224,7 @@ test('set-list editor replays the empty set and Friday set journeys', async ({
       .getByRole('list', { name: 'Songs in order' })
       .locator('li');
     const titles = () =>
-      rows.locator('button span.truncate.font-semibold').allTextContents();
+      rows.locator('[data-slot="ordered-row-name"]').allTextContents();
     const play = editor.getByRole('button', { name: 'Play this set' });
     if (initial.entries.length === 0) {
       await expect(editor.getByText('Your set list is empty')).toBeVisible();

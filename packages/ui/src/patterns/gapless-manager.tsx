@@ -1,11 +1,23 @@
-import { ArrowDown, ArrowUp, PushPin, Trash } from '@phosphor-icons/react';
+import {
+  ArrowDown,
+  ArrowUp,
+  PencilSimple,
+  Play,
+  Plus,
+  PushPin,
+  Trash,
+} from '@phosphor-icons/react';
 import { type ComponentProps, type ReactNode, useState } from 'react';
 
+import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
+import { CollapsibleSection } from '../components/ui/collapsible';
 import { ActionRow } from '../components/ui/form-layout';
 import { Caption, Label } from '../components/ui/text';
 import { GaplessStatus } from './gapless-bank';
+import { OrderedRow } from './ordered-row';
 import { useOrderedRows } from './ordered-rows';
+import { PresetPicker } from './preset-picker';
 
 type EntryOptions = {
   pinned: boolean;
@@ -32,14 +44,22 @@ export function GaplessManager({
   disabled,
   onAction,
   onInspect,
+  picker,
   children,
 }: {
   entries: Entry[];
   disabled: boolean;
   onAction: (id: string, action: BankAction) => void;
   onInspect?: (id: string) => void;
+  picker?: {
+    presets: { id: string; name: string }[];
+    add: (ids: string[]) => Promise<boolean>;
+    error?: ReactNode;
+  };
   children?: ReactNode;
 }) {
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<string>();
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const find = query.trim().toLowerCase();
@@ -60,7 +80,10 @@ export function GaplessManager({
   const count = (state: Entry['state']) =>
     entries.filter((item) => item.state === state).length;
   return (
-    <section aria-label="Manage Gapless Bank" className="grid min-w-0 gap-3">
+    <section
+      aria-label="Manage Gapless Bank"
+      className="@container grid min-w-0 gap-3"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="font-medium tabular-nums" role="status">
           {entries.length} total · {count('playing')} playing · {count('ready')}{' '}
@@ -68,12 +91,57 @@ export function GaplessManager({
           {count('preparing') > 0 && ` · ${count('preparing')} preparing`}
           {count('failed') > 0 && ` · ${count('failed')} unavailable`}
         </div>
-        {children}
+        <div className="flex flex-wrap gap-2">
+          {picker && (
+            <Button
+              variant="outline"
+              disabled={disabled}
+              onClick={() => setAdding(true)}
+            >
+              <Plus /> Add presets
+            </Button>
+          )}
+          {children}
+        </div>
       </div>
-      <Caption>
-        Choose Add to Gapless Bank in Mine or in a sound’s details. Pin a rig to
-        prepare it first. Only ready rigs can switch without restarting audio.
-      </Caption>
+      {adding && picker && (
+        <PresetPicker
+          name="Gapless Bank"
+          destination="bank"
+          count={entries.length}
+          presets={picker.presets}
+          error={picker.error}
+          disabled={disabled}
+          onClose={() => setAdding(false)}
+          onAdd={async (ids) => {
+            if (await picker.add(ids)) {
+              setQuery('');
+              setPage(Math.floor(entries.length / pageSize));
+              setAdding(false);
+            }
+          }}
+        />
+      )}
+      <CollapsibleSection
+        title="How Gapless Bank works"
+        defaultOpen={!entries.length}
+      >
+        <ol className="m-0 grid gap-1 pl-5 text-sm text-muted-foreground">
+          <li>
+            Choose <strong className="text-foreground">Add presets</strong> to
+            select saved rigs. You can also add a rig from Mine or a sound’s
+            details.
+          </li>
+          <li>
+            Drag rigs into order. Pinned rigs prepare first. Tap a rig to set
+            its starting scene and fade.
+          </li>
+          <li>
+            Save your edits before preparing. Audio restarts briefly. Once a rig
+            is ready, you can switch without restarting audio.
+          </li>
+        </ol>
+      </CollapsibleSection>
       {(entries.length > pageSize || query) && (
         <input
           className="min-h-touch w-full rounded-lg border border-input bg-background px-3"
@@ -90,78 +158,113 @@ export function GaplessManager({
       {!matches.length && (
         <Caption>{find ? 'No matching rigs.' : 'Your bank is empty.'}</Caption>
       )}
-      <Caption id={sort.hint}>
-        {find
-          ? 'Clear search to reorder the bank.'
-          : 'Drag a handle to reorder, or focus it and press the up and down arrows.'}
-      </Caption>
-      <ol
-        {...sort.listProps}
-        className="m-0 grid min-w-0 list-none divide-y divide-border p-0"
-      >
+      <ol {...sort.listProps} className="m-0 grid min-w-0 list-none gap-2 p-0">
         {matches
           .slice(current * pageSize, (current + 1) * pageSize)
           .map(({ item, i }) => {
             const act = (action: BankAction) => onAction(item.id, action);
+            const open = editing === item.id;
+            const toggle = () => {
+              if (!open) onInspect?.(item.id);
+              setEditing(open ? undefined : item.id);
+            };
+            const scene = item.scene
+              ? (item.scenes.find((s) => s.id === item.scene)?.name ??
+                'Custom scene')
+              : 'Default scene';
+            const pin = (item.pinned ? 'Unpin ' : 'Pin ') + item.name;
             return (
-              <li
+              <OrderedRow
                 key={item.id}
-                {...sort.rowProps(i, 'grid min-w-0 gap-2 py-3')}
+                sort={sort}
+                index={i}
+                name={item.name}
+                expanded={open}
+                onEdit={toggle}
+                description={
+                  <>
+                    <span className="@lg:hidden">
+                      <GaplessStatus state={item.state} />
+                      {item.scene && <> · {scene}</>}
+                    </span>
+                    <span className="hidden @lg:inline">
+                      {item.source} · {scene} · {item.fade_ms ?? 10} ms
+                    </span>
+                  </>
+                }
+                actions={
+                  <>
+                    <Badge
+                      size="sm"
+                      className="mr-1 hidden @lg:inline-flex"
+                      tone={
+                        item.state === 'playing'
+                          ? 'live'
+                          : item.state === 'failed'
+                            ? 'warning'
+                            : 'neutral'
+                      }
+                    >
+                      <GaplessStatus state={item.state} compact />
+                    </Badge>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-pressed={item.pinned}
+                      aria-label={pin}
+                      title={pin}
+                      disabled={disabled}
+                      onClick={() =>
+                        act({
+                          kind: 'update',
+                          options: { pinned: !item.pinned },
+                        })
+                      }
+                    >
+                      <PushPin
+                        weight={item.pinned ? 'fill' : 'regular'}
+                        aria-hidden="true"
+                      />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-expanded={open}
+                      aria-label={`Edit scene, fade and order for ${item.name}`}
+                      title="Edit scene, fade and order"
+                      onClick={toggle}
+                      className="@max-lg:size-touch @max-lg:p-0"
+                    >
+                      <PencilSimple aria-hidden="true" />
+                      <span className="hidden @lg:inline">Edit</span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={disabled || item.state !== 'ready'}
+                      className="@max-lg:size-touch @max-lg:p-0"
+                      aria-label={`Switch to ${item.name}`}
+                      title={`Switch to ${item.name}`}
+                      onClick={() => act({ kind: 'recall' })}
+                    >
+                      <Play aria-hidden="true" />
+                      <span className="hidden @lg:inline">Switch</span>
+                    </Button>
+                  </>
+                }
               >
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  {sort.handle(i, item.name)}
-                  <span className="font-mono text-sm text-muted-foreground">
-                    {String(i + 1).padStart(2, '0')}
-                  </span>
-                  <div className="min-w-0 flex-[1_1_10rem] [overflow-wrap:anywhere]">
-                    <strong>{item.name}</strong>
-                    <Caption>
-                      {item.source} ·{' '}
-                      {item.scene
-                        ? (item.scenes.find((s) => s.id === item.scene)?.name ??
-                          'Custom scene')
-                        : 'Default scene'}{' '}
-                      · {item.fade_ms ?? 10} ms
+                {item.reason && (
+                  <Caption
+                    className={`col-span-2 col-start-3 min-w-0 pb-1 [overflow-wrap:anywhere] ${item.state === 'failed' ? 'text-danger-ink' : ''}`}
+                  >
+                    {item.reason}
+                  </Caption>
+                )}
+                {open && (
+                  <div className="col-span-full mt-1 ml-3 grid min-w-0 gap-3 border-t border-border py-3">
+                    <Caption className="[overflow-wrap:anywhere]">
+                      {item.name} · {item.source}
                     </Caption>
-                  </div>
-                  <GaplessStatus state={item.state} reason={item.reason} />
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    aria-pressed={item.pinned}
-                    aria-label={`${item.pinned ? 'Unpin' : 'Pin'} ${item.name}`}
-                    disabled={disabled}
-                    onClick={() =>
-                      act({ kind: 'update', options: { pinned: !item.pinned } })
-                    }
-                  >
-                    <PushPin
-                      weight={item.pinned ? 'fill' : 'regular'}
-                      aria-hidden="true"
-                    />
-                    {item.pinned ? 'Unpin' : 'Pin'}
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={disabled || item.state !== 'ready'}
-                    aria-label={`Switch to ${item.name}`}
-                    onClick={() => act({ kind: 'recall' })}
-                  >
-                    Switch
-                  </Button>
-                </div>
-                <details
-                  onToggle={(event) => {
-                    if (event.currentTarget.open) onInspect?.(item.id);
-                  }}
-                >
-                  <summary
-                    className="min-h-touch cursor-pointer py-2 text-sm font-medium"
-                    aria-label={`Scene, fade and order for ${item.name}`}
-                  >
-                    Scene, fade and order
-                  </summary>
-                  <div className="grid gap-2">
                     <ActionRow className="flex-wrap">
                       <Label className="grid min-w-0 gap-1">
                         Starting scene
@@ -258,11 +361,18 @@ export function GaplessManager({
                       <Caption>Clear search to reorder the bank.</Caption>
                     )}
                   </div>
-                </details>
-              </li>
+                )}
+              </OrderedRow>
             );
           })}
       </ol>
+      {entries.length > 0 && (
+        <Caption id={sort.hint}>
+          {find
+            ? 'Clear search to reorder the bank.'
+            : 'Drag a handle to reorder, or focus it and press the up and down arrows.'}
+        </Caption>
+      )}
       {last > 0 && (
         <ActionRow>
           <Button

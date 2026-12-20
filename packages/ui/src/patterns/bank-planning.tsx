@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { Button } from '../components/ui/button';
+import { CollapsibleSection } from '../components/ui/collapsible';
 import { Caption } from '../components/ui/text';
 /** Deliberate preparation between songs. This never starts audio by itself.
  * @see docs/capacity.md#switching-between-prepared-rigs */
@@ -41,10 +42,7 @@ export function BankPlanning({
     }
   }
   return (
-    <details className="text-sm">
-      <summary className="cursor-pointer py-2 font-medium">
-        Plan the next restart
-      </summary>
+    <CollapsibleSection title="Plan the next restart">
       <div className="grid gap-2">
         <Caption>
           Pins come first. Choose set-list order to prioritise upcoming rigs
@@ -95,6 +93,6 @@ export function BankPlanning({
         </Caption>
         <Caption role="status">{report}</Caption>
       </div>
-    </details>
+    </CollapsibleSection>
   );
 }

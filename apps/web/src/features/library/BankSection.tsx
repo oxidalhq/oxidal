@@ -27,6 +27,7 @@ import {
   readyRevisions,
   recallBankEntry,
   writeBank,
+  writeKeepReady,
 } from '../../presetChoices';
 import { readScenes } from '../../sceneFormat';
 import { confirmLeavingEdits } from '../rig/unsavedGuard';
@@ -166,6 +167,24 @@ export function BankSection({
     }
   }
 
+  async function add(ids: string[]) {
+    if (!entries || !connected || busy) return false;
+    setBusy(true);
+    setError('');
+    try {
+      const current = await readBank();
+      await writeKeepReady([...current.map((entry) => entry.revision), ...ids]);
+      setEntries(await readBank());
+      return true;
+    } catch (cause) {
+      setError(friendlyError(cause, 'add presets to Gapless Bank'));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  const members = new Set(entries?.map((e) => e.revision));
+
   async function change(id: string, action: BankAction) {
     if (!entries || !connected || busy) return;
     const index = entries.findIndex((e) => e.id === id);
@@ -237,6 +256,13 @@ export function BankSection({
       ) : (
         <>
           <GaplessManager
+            picker={{
+              presets: rigs
+                .filter((r) => !members.has(r.revision))
+                .map((r) => ({ id: r.revision, name: r.name })),
+              add,
+              error: error && <div role="alert">{error}</div>,
+            }}
             disabled={busy}
             onAction={(id, a) => void change(id, a)}
             onInspect={(id) => void inspect(id)}

@@ -13,7 +13,6 @@ import * as React from 'react';
 
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
-import { Checkbox } from '../components/ui/checkbox';
 import { CollapsibleSection } from '../components/ui/collapsible';
 import {
   DropdownMenu,
@@ -38,7 +37,9 @@ import {
 import { EmptyState } from '../components/ui/states';
 import { Caption, Label, Title } from '../components/ui/text';
 import { cn } from '../lib/cn';
+import { OrderedRow } from '../patterns/ordered-row';
 import { useOrderedRows } from '../patterns/ordered-rows';
+import { PresetPicker } from '../patterns/preset-picker';
 
 export type PresetChoice = {
   id: string;
@@ -147,8 +148,6 @@ export function SetListEditor({
 }) {
   const [adding, setAdding] = React.useState(false);
   const [editing, setEditing] = React.useState<string | null>(null);
-  const [picked, setPicked] = React.useState<string[]>([]);
-  const [query, setQuery] = React.useState('');
   const form = React.useId();
   const total = entries.length + (waiting?.length ?? 0);
   const presetOf = (id: string) => presets.find((p) => p.id === id);
@@ -156,13 +155,11 @@ export function SetListEditor({
   const nameOf = (entry: SetListEntry) =>
     entry.name ?? presetOf(entry.preset)?.name ?? 'Missing preset';
   const openAdd = () => {
-    setPicked([]);
-    setQuery('');
     setAdding(true);
   };
   const closeEdit = () => setEditing(null);
 
-  async function add() {
+  async function add(picked: string[]) {
     if (actions) {
       if (!(await actions.add(picked))) return;
     } else {
@@ -381,63 +378,49 @@ export function SetListEditor({
             return (
               <React.Fragment key={e.key}>
                 {waitingAt(index)}
-                <li
-                  {...sort.rowProps(
-                    index,
-                    'grid min-h-touch grid-cols-[auto_2rem_minmax(0,1fr)_auto] items-center gap-x-2 rounded-lg border border-border bg-card py-1.5 pr-3',
-                  )}
-                >
-                  {sort.handle(index, name)}
-                  <span className="text-center font-mono text-md font-semibold tabular-nums">
-                    {index + 1}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setEditing(e.key)}
-                    className="grid min-w-0 gap-0.5 rounded-md py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  >
-                    <span className="truncate text-md font-semibold">
-                      {name}
-                    </span>{' '}
-                    <span className="truncate text-xs text-muted-foreground">
-                      {describe(e)}
-                    </span>
-                  </button>
-                  <span className="flex items-center gap-1">
-                    <Badge size="sm" className="max-sm:hidden">
-                      {waiting
-                        ? 'Ready'
-                        : e.track && e.sheet
-                          ? 'Track and sheet'
-                          : e.track
-                            ? 'Track'
-                            : e.sheet
-                              ? 'Sheet'
-                              : 'Preset only'}
-                    </Badge>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      aria-label={`Edit ${name}`}
-                      onClick={() => setEditing(e.key)}
-                    >
-                      <PencilSimple />
-                      <span className="max-sm:sr-only">Edit</span>
-                    </Button>
-                    {onPlayFrom && (
+                <OrderedRow
+                  sort={sort}
+                  index={index}
+                  name={name}
+                  description={describe(e)}
+                  onEdit={() => setEditing(e.key)}
+                  actions={
+                    <>
+                      <Badge size="sm" className="max-sm:hidden">
+                        {waiting
+                          ? 'Ready'
+                          : e.track && e.sheet
+                            ? 'Track and sheet'
+                            : e.track
+                              ? 'Track'
+                              : e.sheet
+                                ? 'Sheet'
+                                : 'Preset only'}
+                      </Badge>
                       <Button
                         size="sm"
                         variant="outline"
-                        aria-label={`Play from ${name}`}
-                        disabled={disabled}
-                        onClick={() => onPlayFrom(e.key)}
+                        aria-label={`Edit ${name}`}
+                        onClick={() => setEditing(e.key)}
                       >
-                        <Play />
-                        <span className="max-sm:sr-only">Play</span>
+                        <PencilSimple />
+                        <span className="max-sm:sr-only">Edit</span>
                       </Button>
-                    )}
-                  </span>
-                </li>
+                      {onPlayFrom && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          aria-label={`Play from ${name}`}
+                          disabled={disabled}
+                          onClick={() => onPlayFrom(e.key)}
+                        >
+                          <Play />
+                          <span className="max-sm:sr-only">Play</span>
+                        </Button>
+                      )}
+                    </>
+                  }
+                />
               </React.Fragment>
             );
           })}
@@ -450,78 +433,18 @@ export function SetListEditor({
       </Caption>
       {!adding && !entry && error}
 
-      <Sheet open={adding} onOpenChange={setAdding}>
-        <SheetContent onOpenChange={setAdding}>
-          <SheetHeader
-            title={`Add to ${name}`}
-            description="Pick one or several; they go to the end of the set in the order you pick them."
-          />
-          <SheetBody>
-            {error}
-            <input
-              type="search"
-              aria-label="Find a preset"
-              placeholder="Find a preset…"
-              value={query}
-              onChange={(ev) => setQuery(ev.target.value)}
-              className="min-h-touch rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            />
-            <ul aria-label="Presets" className="m-0 grid list-none p-0">
-              {presets
-                .filter((p) =>
-                  p.name.toLowerCase().includes(query.toLowerCase()),
-                )
-                .map((p) => {
-                  const order = picked.indexOf(p.id);
-                  return (
-                    <li
-                      key={p.id}
-                      className="flex min-h-touch items-center gap-2 border-b border-border last:border-b-0"
-                    >
-                      <Checkbox
-                        id={`pick-${p.id}`}
-                        checked={order >= 0}
-                        onCheckedChange={(on) =>
-                          setPicked((all) =>
-                            on ? [...all, p.id] : all.filter((x) => x !== p.id),
-                          )
-                        }
-                      />
-                      <label
-                        htmlFor={`pick-${p.id}`}
-                        className="flex flex-1 items-center justify-between gap-2 py-2 text-sm font-medium"
-                      >
-                        {p.name}
-                        {order >= 0 && (
-                          <Badge size="sm" tone="selected">
-                            {entries.length + order + 1}
-                          </Badge>
-                        )}
-                      </label>
-                    </li>
-                  );
-                })}
-            </ul>
-            {!presets.length && (
-              <Caption>There are no presets available to add.</Caption>
-            )}
-          </SheetBody>
-          <SheetFooter>
-            <Button variant="outline" onClick={() => setAdding(false)}>
-              Cancel
-            </Button>
-            <Button
-              disabled={
-                disabled || !picked.length || picked.some((id) => !presetOf(id))
-              }
-              onClick={() => void add()}
-            >
-              Add {picked.length || ''} to the set
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
-
+      {adding && (
+        <PresetPicker
+          name={name}
+          destination="set"
+          count={entries.length}
+          presets={presets}
+          disabled={!!disabled}
+          error={error}
+          onClose={() => setAdding(false)}
+          onAdd={add}
+        />
+      )}
       <Sheet open={!!entry} onOpenChange={(open) => !open && setEditing(null)}>
         {entry && (
           <SheetContent onOpenChange={(open) => !open && setEditing(null)}>

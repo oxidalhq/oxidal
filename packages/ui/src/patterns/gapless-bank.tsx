@@ -31,7 +31,9 @@ export type GaplessEntry = {
 export function GaplessStatus({
   state,
   reason,
-}: Pick<GaplessEntry, 'state' | 'reason'>) {
+  compact,
+}: Pick<GaplessEntry, 'state' | 'reason'> & { compact?: boolean }) {
+  if (compact) return <>{labels[state]}</>;
   return (
     <span
       className={cn(

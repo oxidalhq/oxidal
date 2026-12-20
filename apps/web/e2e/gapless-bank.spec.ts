@@ -34,13 +34,35 @@ test('Gapless Bank manages a saved rig without starting audio', async ({
   await expect(
     bank.getByRole('button', { name: `Unpin ${name}` }),
   ).toBeVisible();
-  await bank.getByLabel(`Scene, fade and order for ${name}`).click();
+  await bank.getByLabel(`Edit scene, fade and order for ${name}`).click();
   await expect(bank.getByLabel('Fade (ms)').first()).toBeVisible();
   await expect(
     page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).resolves.toBe(true);
+  await bank
+    .getByRole('button', { name: `Remove ${name} from Gapless Bank` })
+    .click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Remove', exact: true })
+    .click();
+  await expect(bank.getByText(name, { exact: true })).toHaveCount(0);
+  const picker = page.getByRole('dialog', { name: 'Add to Gapless Bank' });
+  await bank.getByRole('button', { name: 'Add presets' }).click();
+  await picker.getByRole('searchbox').fill(name);
+  await picker.getByText(name, { exact: true }).click();
+  await picker.getByRole('button', { name: 'Cancel' }).click();
+  await expect(bank.getByText(name, { exact: true })).toHaveCount(0);
+  await bank.getByRole('button', { name: 'Add presets' }).click();
+  await expect(picker.getByRole('searchbox')).toHaveValue('');
+  await expect(picker.getByRole('checkbox', { name })).not.toBeChecked();
+  await picker.getByText(name, { exact: true }).click();
+  await picker.getByRole('button', { name: 'Add 1 to the bank' }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(bank.getByRole('button', { name: `Pin ${name}` })).toBeEnabled();
+  await bank.getByLabel(`Edit scene, fade and order for ${name}`).click();
   await bank
     .getByRole('button', { name: `Remove ${name} from Gapless Bank` })
     .click();

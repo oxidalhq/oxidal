@@ -412,6 +412,11 @@ export function Library({ section: initial = 'mine' }: { section?: string }) {
 }
 
 function BankDemo() {
+  const saved = [
+    { id: 'bright', name: 'Bright clean' },
+    { id: 'crunch', name: 'Brown Crunch' },
+    { id: 'lead', name: 'Lead boost' },
+  ];
   const [guide, setGuide] = useState(false);
   const [upcoming, setUpcoming] = useState<string[]>();
   const [entries, setEntries] = useState<
@@ -461,6 +466,23 @@ function BankDemo() {
   return (
     <>
       <GaplessManager
+        picker={{
+          presets: saved.filter((r) => !entries.some((e) => e.id === r.id)),
+          add: async (ids) => {
+            setEntries([
+              ...entries,
+              ...ids.map((id) => ({
+                id,
+                name: saved.find((r) => r.id === id)!.name,
+                source: 'Mine',
+                state: 'waiting' as const,
+                pinned: false,
+                scenes: [],
+              })),
+            ]);
+            return true;
+          },
+        }}
         entries={entries}
         disabled={false}
         onAction={(id, action) => {
