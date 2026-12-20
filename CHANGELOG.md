@@ -7,7 +7,7 @@ Oxidal is an open-source guitar and bass amp modeler and multi-effects processor
 - **TONE3000 and LV2** — Combine compatible `.t3kpreset` files, Neural Amp Modeler (NAM) captures, cabinet impulse responses and LV2 effects in one rig. At 48 kHz, compatible presets with separate amp and cabinet stages also accept effects between those stages.
 - **Parallel paths** — Import multiple presets as separate scenes or blend them in parallel. Set the level, bypass state and pedal controls for each scene.
 - **Gapless scene switching** — Within a prepared rig, Oxidal changes the mix and controls without stopping the audio stream or reloading the rig. The scene fade smooths level changes. Delay and reverb after the paths merge can continue ringing through the change. With branch sleep enabled, a sleeping path can take time to become audible.
-- **Gapless preset switching** — Use **Keep ready** to preload up to four other rigs alongside the one you’re playing. Oxidal crossfades between rigs marked **Ready** without restarting the audio stream. Loading an unprepared rig can interrupt audio.
+- **Gapless preset switching** — Organise rigs in **Gapless Bank**, pin the ones to prepare first and choose a starting scene and fade for each. Switch between prepared rigs from Edit, Perform or a MIDI controller without restarting the audio stream. Bank pads only recall rigs marked **Ready**. Loading an unprepared rig outside the bank can interrupt audio.
 
 ### Example of a two-amp rig
 

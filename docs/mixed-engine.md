@@ -14,7 +14,7 @@ Oxidal prepares the graph before playback and runs it in a supervised worker.
 - **Scenes inside a prepared rig:** a scene change adjusts path gains, bypasses
   and supported controls with sample-smoothed fades. Prepared processors stay
   running, and delay or reverb placed after the path mix can keep its tail.
-- **Prepared whole rigs:** **Keep ready** loads a small set of alternatives
+- **Prepared whole rigs:** **Gapless Bank** loads a group of alternatives
   before playback, on the same audio stream. Switching primes the incoming rig
   and crossfades to it without loading a plugin during the switch. Supported
   outgoing tails can continue until quiet.

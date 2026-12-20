@@ -32,7 +32,7 @@ or laptop, and play. Once your sounds are on the device, it works offline.
 | **TONE3000**                                | Drop a `.t3kpreset` on the canvas and play it on TONE3000's own engine. See [TONE3000](#tone3000).                |
 | **Effects**                                 | Ten built-in effects, plus LV2 effects from packs you install in Settings.                                        |
 | **Chain size**                              | No fixed limit on effects in a chain or on parallel paths. The hardware's processing power decides.               |
-| **[Gapless switching](#gapless-switching)** | Change scenes within a rig or crossfade between whole presets prepared with **Keep ready**.                       |
+| **[Gapless switching](#gapless-switching)** | Change scenes within a rig or crossfade between whole presets prepared in **Gapless Bank**.                       |
 | **Notes**                                   | Sticky notes on the canvas for reminders, lyrics or chords, saved with the preset.                                |
 | **Stage**                                   | Set lists, on-screen pads, MIDI foot control and a built-in tuner.                                                |
 | **Play along**                              | Backing tracks with loop, speed and click, and chord sheets that scroll.                                          |
@@ -119,13 +119,16 @@ See the [interface guide](docs/interface.md).
 with a different cabinet and pedal chain. Oxidal crossfades between prepared
 rigs on the same audio stream. No plugins load during the switch.
 
-1. Open **Library → Mine → Keep ready · Gapless**. Choose up to four other
-   presets to load alongside the playing rig.
+1. In **Library → Gapless Bank**, choose **Add presets**. Drag the handles
+   to reorder rigs. Pin priority rigs, choose starting scenes and set a fade. The bank
+   can hold more rigs than the device can prepare at once.
 2. Save any edits. If prompted, choose **Prepare & restart audio** before you
    play. This step briefly stops audio.
-3. Check for **Ready** beside each preset. The button counts selections.
-   Only the badge confirms a preset loaded. Recalling an unloaded preset
-   can interrupt audio.
+3. Use the **Ready** pads in Edit or Perform. Bank pads only recall loaded
+   rigs. A normal preset change outside the bank can restart audio.
+
+The [bank guide](docs/library.md#gapless-preset-switching) covers preparation,
+level comparisons and [MIDI assignments](docs/interface.md#gapless-bank-programs).
 
 **Between scenes** — Change sounds within the current rig while you play.
 For example, switch from rhythm to lead and let the last chord ring out.

@@ -267,9 +267,31 @@ Other loaded presets are shown with their state:
 | **Sleeping**   | Loaded, and using no processing time.         |
 
 For [gapless preset switching](library.md#gapless-preset-switching), open
-**Library → Mine → Keep ready · Gapless** before a show. Save any edits,
+**Library → Gapless Bank** before a show. Save any edits,
 prepare your selection and check for **Ready** beside each rig. Recalling
 an unloaded preset can restart audio.
+
+### Gapless Bank programs
+
+In **Settings → MIDI**, select a controller input and open **Gapless Bank
+programs**. Choose the input and channel that match your controller. Assign
+saved bank entries to the programs you use. Leave the profile off to keep
+normal set-list navigation. Resolve conflicting preset Program mappings
+before turning it on.
+
+For the original M-Vave Chocolate in the tested USB bank configuration,
+the display and zero-based Program Change numbers are as follows.
+
+| Display | A through D                                          | Page change                         |
+| ------- | ---------------------------------------------------- | ----------------------------------- |
+| 01      | Programs 0–3 select scenes 1–4 of the playing rig.   | Press C+D together for 02.          |
+| 02      | Programs 4–7 select your four assigned bank entries. | Press A+B together to return to 01. |
+
+The controller stays on its selected page. Perform uses the latest observed
+program to identify the page. Confirm your controller's messages first, as
+other firmware and modes may differ. Keep CC 2 and 3 free for page changes.
+Unassigned programs and unavailable destinations leave the sound alone.
+Use a custom layout for controllers with different program ranges.
 
 ## Protect
 

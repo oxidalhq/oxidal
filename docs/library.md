@@ -9,7 +9,7 @@ Each Library section has its own link, such as
 
 | Group  | Sections                                                                       |
 | ------ | ------------------------------------------------------------------------------ |
-| Sounds | Mine, Oxidal sounds, TONE3000, Set list, Tones and IRs                         |
+| Sounds | Mine, Oxidal sounds, TONE3000, Gapless Bank, Set list, Tones and IRs           |
 | Media  | Backing tracks, Stems, DI and reamps, Songbook (see [session media](media.md)) |
 
 Links from before this layout still work: `#library/presets` opens Mine,
@@ -42,14 +42,49 @@ Editing the sound of a read-only example creates a copy in Mine with
 
 ## Gapless preset switching
 
-In **Mine**, open **Keep ready · Gapless** and select up to four other
-rigs. With no custom selection, Oxidal groups adjacent rigs in fours.
-Save your edits before using **Prepare & restart audio**. If audio is
-stopped, your choices load the next time you start a rig.
+Open **Library → Gapless Bank → Add presets**. Select saved rigs in the
+order you want them. You can also use **Add to Gapless Bank** on a rig or
+**Select for bank** in Mine. A standalone TONE3000 chain
+needs a compatible saved rig for this audio path. Resolve missing models and
+plugins before rehearsal.
 
-The button counts selections. **Ready** means the rig loaded and Oxidal
-can crossfade to it on the same audio stream. **Not ready yet** means the
-device has yet to confirm it loaded. Recalling it may interrupt audio.
+Bank membership has no four-item limit. Pinning puts a rig ahead of unpinned
+rigs. Drag the handle beside a rig or focus it and press the up and down
+arrow keys. Reordering changes preparation priority within each group. A controller
+assignment follows its entry, even when you move the row. Removing the entry
+leaves the assignment unavailable until you choose another one.
+
+### Prepare before playing
+
+1. Tap a rig name or the pencil to choose a starting scene and a fade
+   from 1 to 250 ms. The
+   default fade is 10 ms. The incoming rig can take additional time to prime.
+   Delay and reverb tails depend on the outgoing rig's settings.
+2. By default, Oxidal requests up to four other rigs beside the playing one.
+   Without a custom selection it groups adjacent rigs in fours.
+3. Open **Plan the next restart** to prioritise upcoming songs within the bank.
+   Refresh the order after changing songs. Repeated songs use one prepared
+   copy of the same revision. The optional [Pi 5 estimate](capacity.md)
+   uses model counts, effect counts and buffer size at 48 kHz. Check the
+   proposed list before restarting. These options apply to this preparation
+   only. Oxidal does not load the next song in the background during playback.
+4. Save edits first. **Prepare & restart audio** interrupts the sound and
+   reloads saved rigs. Check each badge after the restart.
+
+| Badge       | What happens                                                       |
+| ----------- | ------------------------------------------------------------------ |
+| Playing     | The current rig receives live input.                               |
+| Ready       | The worker loaded this rig. Tap to crossfade.                      |
+| Waiting     | The rig is in the bank but cannot be recalled from a bank pad yet. |
+| Unavailable | Resolve the reported error before trying again.                    |
+
+Open the bank in Edit or Perform. Changing a bank pad leaves song position
+and backing playback alone. Choosing a song instead uses the song's saved
+scene and media settings. A song outside the loaded group can restart audio.
+
+The level comparison reads existing measurements for the saved versions.
+It does not measure your live input, change gain or predict how loud two
+overlapping rigs will be. Listen to the transitions before a show.
 
 ## Set list
 
