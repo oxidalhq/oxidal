@@ -1,0 +1,55 @@
+import { expect, it } from 'vitest';
+
+import { matchFigure, rigFigures } from './rig-figures';
+it('groups system and signal figures and shows normal memory use', () => {
+  const { left, right } = rigFigures(-12, -8, {
+    sceneName: 'Lead',
+    offset: 1.5,
+    readings: {
+      dsp: { p95: 0.4, peak: 0.7 },
+      cpu: 40,
+      temperature: 52,
+      ram: { used: 20, total: 100 },
+      clips: 1,
+      xruns: 3,
+    },
+  });
+  expect(left.map((f) => f.label)).toEqual([
+    'Input',
+    'DSP',
+    'CPU',
+    'Temp',
+    'RAM',
+  ]);
+  expect(right.map((f) => f.label)).toEqual([
+    'Output',
+    'Scene trim',
+    'Clips',
+    'Xruns',
+  ]);
+  expect(left.at(-1)?.attention).toBe(false);
+});
+it('distinguishes measured, corrected, unavailable and modified sounds', () => {
+  const reading = { lufs: -19.5, offset_db: 0 };
+  expect(matchFigure({ reading }).value).toBe('↑ +5.5 dB');
+  expect(matchFigure({ reading: { ...reading, offset_db: -5.5 } }).value).toBe(
+    'Matched',
+  );
+  expect(
+    matchFigure({
+      reading: { lufs: -23.5, offset_db: 0 },
+      target: -23.5,
+      factory: true,
+    }).value,
+  ).toBe('Reference');
+  expect(
+    matchFigure({ reading: { lufs: -41, offset_db: 12 }, factory: true }).value,
+  ).toBe('Review');
+  expect(matchFigure({ reading: { lufs: -29, offset_db: 0 } }).value).toBe(
+    '↓ −4.0 dB',
+  );
+  expect(matchFigure({ factory: true }).value).toBe('Unmeasured');
+  expect(matchFigure({ reading, modified: true }).value).toBe('Modified');
+  expect(matchFigure({ reading, unavailable: true }).value).toBe('Unavailable');
+  expect(matchFigure({ pending: true }).value).toBe('Pending');
+});

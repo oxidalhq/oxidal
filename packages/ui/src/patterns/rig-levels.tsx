@@ -1,3 +1,5 @@
+import { type ReactNode, useState } from 'react';
+
 import { Button } from '../components/ui/button';
 
 /** @see docs/audio.md */
@@ -114,5 +116,88 @@ export function MatchedComparisonPanel({
       )}
       {error && <p role="alert">{error}</p>}
     </section>
+  );
+}
+
+/** A live reading is only a preview. Even out remains a separate action.
+ * @see docs/audio.md#even-out
+ */
+export function RigLevelDetails({
+  reading,
+  target = -25,
+  save,
+  inspect,
+  children,
+}: {
+  reading?: { lufs: number; offset_db: number };
+  target?: number;
+  save?: () => void;
+  inspect?: () => Promise<number>;
+  children?: ReactNode;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [value, setValue] = useState<number>();
+  const [error, setError] = useState('');
+  async function check() {
+    if (!inspect || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      setValue(await inspect());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Measurement unavailable.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  const db = value ?? (reading ? reading.lufs + reading.offset_db : undefined);
+  return (
+    <>
+      <dl className="grid grid-cols-[1fr_auto] gap-x-2 gap-y-1 border-y py-2 text-xs tabular-nums">
+        <dt>{value != null ? 'Live edit preview' : 'Before manual boosts'}</dt>
+        <dd className="text-right font-mono">
+          {db == null ? '—' : db.toFixed(1) + ' LUFS'}
+        </dd>
+        <dt>Target</dt>
+        <dd className="text-right font-mono">{target.toFixed(1)} LUFS</dd>
+      </dl>
+      {value != null && (
+        <p role="status">
+          {Math.abs(value - target) <= 1
+            ? 'Within 1 dB of target'
+            : Math.abs(value - target).toFixed(1) +
+              ' dB ' +
+              (value > target ? 'above' : 'below') +
+              ' target'}
+        </p>
+      )}
+      {save && (
+        <Button variant="outline" onClick={save}>
+          Save as copy
+        </Button>
+      )}
+      {inspect && (
+        <>
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => void check()}
+          >
+            {busy
+              ? 'Measuring…'
+              : reading || value != null
+                ? 'Re-measure'
+                : 'Measure now'}
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            Measure the current sound without saving or changing volume.
+          </p>
+        </>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <fieldset className="grid min-w-0" disabled={busy}>
+        {children}
+      </fieldset>
+    </>
   );
 }

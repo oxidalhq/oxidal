@@ -1,11 +1,11 @@
 import { useSideLabels } from '../lib/rig-preferences';
 import { CompactRig } from '../patterns/compact-rig';
 import { EdgeLanes } from '../patterns/edge-lanes';
-import { rigFigures } from '../patterns/rig-figures';
-import { GUITARS } from '../screens/fixtures';
+import { matchFigure, rigFigures } from '../patterns/rig-figures';
 import { type Block, previewLevels, sizeLabel } from './rig-model';
 import type { Tool } from './workspace-tools';
 
+/** @see docs/interface.md */
 export function RigMonitors({
   muted,
   selected,
@@ -24,9 +24,21 @@ export function RigMonitors({
     sceneName: 'Lead',
     offset: 1.5,
     presetXruns: 0,
-    readings: { cpu, dsp: { p95: dsp / 100, peak: dsp / 100 }, xruns: 0 },
+    readings: {
+      cpu,
+      temperature: 52,
+      ram: { used: 38, total: 100 },
+      clips: 0,
+      dsp: { p95: dsp / 100, peak: dsp / 100 },
+      xruns: 0,
+    },
     timing: { over: false, text: `${(dsp / 50).toFixed(2)} / 2.00 ms` },
   });
+  right.splice(
+    1,
+    0,
+    matchFigure({ reading: { lufs: -19.5, offset_db: -5.5 }, factory: true }),
+  );
   const levels = () => launch('Levels');
   const diagnostics = () => launch('Diagnostics');
   const guitars = () => launch('Guitars');
@@ -70,11 +82,9 @@ export function RigMonitors({
                 : f,
             ),
             {
-              label: 'Guitar',
-              value: GUITARS[0]!.name,
-              active: true,
-              onOpen: guitars,
-              title: 'Guitar profiles',
+              label: 'Load',
+              value: '3 blocks',
+              title: 'Three TONE3000 blocks play together.',
             },
             {
               label: 'MIDI',
@@ -89,15 +99,13 @@ export function RigMonitors({
         output={{
           level: muted ? -60 : output,
           peak: muted ? null : -3.2,
-          figures: right.map((f) => ({
-            ...f,
-            onOpen: f.label === 'Output' ? levels : diagnostics,
-            title:
-              f.title ??
-              (f.label === 'Output'
-                ? 'Output level and Venue EQ'
-                : 'Processor history'),
-          })),
+          figures: right.map((f) =>
+            f.label === 'Output'
+              ? { ...f, onOpen: levels }
+              : f.label === 'Xruns'
+                ? { ...f, onOpen: diagnostics }
+                : f,
+          ),
         }}
       />
       {selected && maker && (

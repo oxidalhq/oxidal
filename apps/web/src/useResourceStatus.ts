@@ -144,6 +144,8 @@ export function useResourceStatus(
         ? Math.max(0, state.xruns - readings.baseline)
         : null,
     silentOutput: !!readings && readings.silent >= 3,
+    rigLevel: audio ? state?.rig_level : null,
+    levelScene: audio ? state?.scene_id : null,
     sceneName: audio ? state?.scene_name : null,
     offset: audio ? (state?.stream?.levels?.boost_db ?? 0) : null,
     frames: state?.stream?.input.period_frames,

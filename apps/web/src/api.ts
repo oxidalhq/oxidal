@@ -1357,6 +1357,22 @@ export type CompareCursor = Pick<
   NonNullable<RigAudioState['control']>,
   'session' | 'revision' | 'source_revision'
 >;
+/** One live mixed-rig reading, never stored or applied. @see docs/audio.md#even-out */
+export async function previewLevel({
+  session,
+  revision,
+  source_revision,
+}: CompareCursor) {
+  const response = await fetch('/api/v1/calibration/preview', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ session, revision, source_revision }),
+  });
+  const value: unknown = await presetResponse(response);
+  if (typeof value !== 'number' || !Number.isFinite(value))
+    throw new Error('No loudness reading available.');
+  return value;
+}
 export async function compareRig(cursor: CompareCursor, signal: AbortSignal) {
   const response = await fetch('/api/v1/calibration/compare', {
     method: 'POST',

@@ -159,3 +159,20 @@ it('outlines readings and reserves the panel for meter controls', () => {
       '[&>text]:[paint-order:stroke_fill]',
     );
 });
+
+it('explains a reading on hover, focus and tap, with Escape dismissal', async () => {
+  const user = userEvent.setup();
+  render(lanes());
+  const button = screen.getByRole('button', { name: 'DSP 31%' });
+  await user.hover(button);
+  expect(await screen.findByRole('tooltip')).toHaveTextContent('audio buffer');
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  await user.click(button);
+  expect(screen.getByRole('dialog', { name: 'DSP' })).toHaveTextContent(
+    'audio buffer',
+  );
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(button).toHaveFocus();
+});

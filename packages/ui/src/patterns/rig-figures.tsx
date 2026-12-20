@@ -1,7 +1,9 @@
 import type { EdgeFigure } from './edge-lanes';
 const minus = (text: string) => text.replace('-', '−');
+/** @see docs/interface.md */
 export const rigLevel = (db: number) => minus(`${Number(db.toFixed(1))} dBFS`);
 const SIGNAL_DB = -50;
+/** @see docs/interface.md */
 export function rigFigures(
   input: number | null,
   output: number | null,
@@ -9,6 +11,9 @@ export function rigFigures(
     readings: {
       dsp?: { p95: number; peak: number } | null;
       cpu?: number | null;
+      temperature?: number | null;
+      ram?: { used: number; total: number } | null;
+      clips?: number | null;
       xruns?: number | null;
     };
     sceneName?: string | null;
@@ -34,15 +39,6 @@ export function rigFigures(
     });
 
   const right: EdgeFigure[] = [];
-  if (resource.sceneName && resource.offset != null)
-    left.push({
-      label: 'Scene trim',
-      value: minus(
-        `${resource.offset > 0 ? '+' : ''}${resource.offset.toFixed(1)} dB`,
-      ),
-      title: resource.sceneName + ' · Even out and manual boosts',
-      active: signalLive,
-    });
   if (output != null)
     right.push({
       label: 'Output',
@@ -58,8 +54,17 @@ export function rigFigures(
       light: outputLive ? 'on' : 'off',
       attention: resource.muted || output > -3 || resource.silentOutput,
     });
-  if (readings.dsp)
+  if (resource.sceneName && resource.offset != null)
     right.push({
+      label: 'Scene trim',
+      value: minus(
+        `${resource.offset > 0 ? '+' : ''}${resource.offset.toFixed(1)} dB`,
+      ),
+      title: resource.sceneName + ' · Even out and manual boosts',
+      active: signalLive,
+    });
+  if (readings.dsp)
+    left.push({
       label: 'DSP',
       title: resource.timing
         ? 'Processing time (p95) / buffer deadline · ' + resource.timing.text
@@ -69,13 +74,33 @@ export function rigFigures(
       attention: readings.dsp.peak > 0.9 || resource.timing?.over,
     });
   if (readings.cpu != null)
-    right.push({
+    left.push({
       label: 'CPU',
       value: `${Math.round(readings.cpu)}%`,
       active: signalLive,
       attention: readings.cpu > 85,
     });
 
+  if (readings.temperature != null)
+    left.push({
+      label: 'Temp',
+      value: Math.round(readings.temperature) + ' °C',
+      attention: readings.temperature >= 75,
+    });
+  if (readings.ram && readings.ram.total > 0) {
+    const fraction = readings.ram.used / readings.ram.total;
+    left.push({
+      label: 'RAM',
+      value: Math.round(fraction * 100) + '%',
+      attention: fraction > 0.9,
+    });
+  }
+  if (readings.clips != null)
+    right.push({
+      label: 'Clips',
+      value: String(readings.clips),
+      attention: readings.clips > 0,
+    });
   if (readings.xruns != null)
     right.push({
       label: 'Xruns',
@@ -91,4 +116,96 @@ export function rigFigures(
     });
 
   return { left, right };
+}
+
+/** Compare the corrected reference phrase before manual boost or master volume.
+ * @see docs/audio.md#even-out
+ */
+export function matchFigure({
+  reading,
+  target = -25,
+  factory,
+  modified,
+  pending,
+  unavailable,
+}: {
+  reading?: { lufs: number; offset_db: number };
+  target?: number;
+  factory?: boolean;
+  modified?: boolean;
+  pending?: boolean;
+  unavailable?: boolean;
+}): EdgeFigure {
+  const level = (
+    value: string,
+    title: string,
+    attention = false,
+  ): EdgeFigure => ({
+    label: 'Rig level',
+    value,
+    title,
+    attention,
+    active: true,
+  });
+  if (modified)
+    return level(
+      'Modified',
+      'Live edits can change loudness. A saved reading may no longer describe this sound.',
+    );
+  if (pending)
+    return level(
+      'Pending',
+      'The saved sound is queued or being measured. Playing takes priority.',
+    );
+  if (unavailable)
+    return level(
+      'Unavailable',
+      'The device could not provide a current level reading.',
+    );
+  if (!reading)
+    return level(
+      'Unmeasured',
+      'No verified loudness reading for this saved sound and output mode.',
+    );
+  const db = reading.lufs + reading.offset_db - target;
+  const reference = minus(String(target)) + ' LUFS';
+  if (!Number.isFinite(db) || reading.lufs <= -70)
+    return level(
+      'Review',
+      'The reference phrase produced too little signal. Check the signal path.',
+      true,
+    );
+  if (target - reading.lufs > 12 && db < -1)
+    return level(
+      'Review',
+      'This sound is ' +
+        Math.abs(db).toFixed(1) +
+        ' dB below target. Even out limits boosts to 12 dB. Check the gate, linked models and signal path.',
+      true,
+    );
+  if (Math.abs(db) > 1)
+    return level(
+      (db > 0 ? '↑ +' : '↓ −') + Math.abs(db).toFixed(1) + ' dB',
+      'This sound is ' +
+        Math.abs(db).toFixed(1) +
+        ' dB ' +
+        (db > 0 ? 'above' : 'below') +
+        ' the ' +
+        reference +
+        ' target before manual boosts. Switching may change the volume.',
+      true,
+    );
+  return factory
+    ? level(
+        'Reference',
+        'This factory sound is within 1 dB of the ' +
+          reference +
+          ' target before manual boosts.',
+      )
+    : level(
+        'Matched',
+        'This sound is within 1 dB of the ' +
+          reference +
+          ' target before manual boosts.',
+      );
 }

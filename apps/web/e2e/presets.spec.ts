@@ -7583,3 +7583,116 @@ test('every main screen keeps buttons on a line the same height and on screen', 
     await check(route);
   }
 });
+
+test('rig telemetry explains processing and offers level matching without changing gain on hover', async ({
+  page,
+  request,
+}, info) => {
+  test.skip(
+    info.project.name !== 'chromium',
+    'Side labels require a desktop canvas.',
+  );
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const preset = {
+    sha256: 'a'.repeat(64),
+    name: 'Tone',
+    size_bytes: 100,
+  } as Preset;
+  const tone = (id: string): NativeDraft => ({
+    id,
+    kind: 'native',
+    name: id,
+    preset,
+    source: { kind: 'original', preset: preset.sha256 },
+  });
+  const doc = JSON.parse(
+    sceneRig('canvas', 'Personal', [tone('clean'), tone('lead')], 'prof')
+      .manifest_json,
+  );
+  doc.extensions['urn:oxidal:authoring'].draft = false;
+  await mockCanvasUnit(page, request, doc, 'clean');
+  let sequence = 0;
+  const channel = { peak_dbfs: -12, rms_dbfs: -18, clips: 0 };
+  const baseline = await (await request.get('/api/v1/monitor')).json();
+  const writes: unknown[] = [];
+  await page.route('**/api/v1/monitor', (route) =>
+    route.fulfill({
+      json: {
+        ...baseline,
+        sequence: ++sequence,
+        source: 'Mixed rig',
+        rig_phase: 'running',
+        preset: { kind: 'rig', id: 'canvas-0' },
+        scene_id: 'clean',
+        scene_name: 'clean',
+        rig_level: {
+          lufs: -19.5,
+          offset_db: 0,
+          modified: false,
+          pending: false,
+          target: -25,
+        },
+        audio_age_ms: 50,
+        xruns: 0,
+        audio: {
+          frames: sequence * 48000,
+          audio_cpu: 0,
+          input: [channel, channel],
+          output: [channel, channel],
+          process_us_p50: 300,
+          process_us_p95: 450,
+          process_us_max: 620,
+          deadline_us: 2666.67,
+          invalid_samples: 0,
+        },
+      },
+    }),
+  );
+  await page.route('**/api/v1/calibration', (route) => {
+    if (route.request().method() === 'POST')
+      writes.push(route.request().postDataJSON());
+    return route.fulfill({
+      json: {
+        target_lufs: -25,
+        entries: [],
+        progress: {
+          running: false,
+          done: 1,
+          total: 1,
+          measured: 1,
+          current: null,
+          failed: [],
+          error: null,
+        },
+      },
+    });
+  });
+  const previews: unknown[] = [];
+  await page.route('**/api/v1/calibration/preview', (route) => {
+    previews.push(route.request().postDataJSON());
+    return route.fulfill({ json: -19.5 });
+  });
+  await page.goto('/#rig');
+  const dsp = page
+    .locator('[data-side=left]')
+    .getByRole('button', { name: /^DSP / });
+  await dsp.hover();
+  await expect(page.getByRole('tooltip')).toContainText('audio buffer');
+  await page.keyboard.press('Escape');
+  const badge = page
+    .locator('[data-side=right]')
+    .getByRole('button', { name: /Rig level.*5\.5 dB/ });
+  await badge.click();
+  const panel = page.getByRole('dialog', { name: 'Rig level' });
+  await expect(panel).toContainText('above');
+  await panel.getByRole('button', { name: 'Re-measure' }).click();
+  await expect(panel.getByRole('status')).toContainText('5.5 dB above target');
+  expect(previews).toEqual([
+    { session: 'canvas', revision: 1, source_revision: 'canvas-0' },
+  ]);
+  expect(writes).toHaveLength(0);
+  await panel.getByRole('button', { name: 'Even out this preset' }).click();
+  await expect
+    .poll(() => writes)
+    .toEqual([{ action: { run_preset: { kind: 'rig', id: 'canvas-0' } } }]);
+});

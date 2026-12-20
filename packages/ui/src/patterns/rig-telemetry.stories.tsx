@@ -1,0 +1,111 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
+import { expect, userEvent, within } from 'storybook/test';
+
+import { EdgeLanes } from './edge-lanes';
+import { matchFigure, rigFigures } from './rig-figures';
+import { EvenOutPresetPanel, RigLevelDetails } from './rig-levels';
+
+function Preview({
+  hot = false,
+  scale = 1,
+  status = 'factory',
+}: {
+  hot?: boolean;
+  scale?: number;
+  status?: 'factory' | 'imported' | 'modified' | 'pending' | 'unmeasured';
+}) {
+  const { left, right } = rigFigures(-18.4, hot ? -1 : -12.4, {
+    sceneName: 'Rhythm',
+    offset: 0,
+    readings: {
+      dsp: { p95: hot ? 0.94 : 0.42, peak: hot ? 0.99 : 0.58 },
+      cpu: hot ? 91 : 31,
+      ram: { used: 38, total: 100 },
+      temperature: hot ? 79 : 52,
+      clips: hot ? 2 : 0,
+      xruns: hot ? 12 : 0,
+    },
+  });
+  left.push(
+    {
+      label: 'Load',
+      value: '3 blocks',
+      title: 'Three TONE3000 blocks play together.',
+    },
+    {
+      label: 'MIDI',
+      value: 'Chocolate',
+      light: 'on',
+      title: 'Chocolate connected.',
+    },
+  );
+  const [matched, setMatched] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const factory = status === 'factory' && !copied;
+  const modified = status === 'modified';
+  const pending = status === 'pending' && !matched;
+  const reading =
+    modified || pending || (!matched && status === 'unmeasured')
+      ? undefined
+      : {
+          lufs: hot ? -41 : -19.5,
+          offset_db: hot ? 12 : matched || status === 'factory' ? -5.5 : 0,
+        };
+  const level = matchFigure({ reading, factory, modified, pending });
+  level.details = (
+    <RigLevelDetails
+      reading={reading}
+      save={factory ? () => setCopied(true) : undefined}
+      inspect={factory ? undefined : async () => (hot ? -41 : -19.5)}
+    >
+      {!factory && !modified && (
+        <EvenOutPresetPanel
+          pending={false}
+          running={false}
+          measure={() => setMatched(true)}
+          preset={{ kind: 'rig', id: 'demo' }}
+        />
+      )}
+    </RigLevelDetails>
+  );
+  right.splice(1, 0, level);
+  return (
+    <div className="relative h-dvh bg-background text-foreground">
+      <EdgeLanes
+        input={{ level: -18.4, figures: left }}
+        output={{ level: hot ? -1 : -12.4, figures: right }}
+        playing
+        figureBackdrop
+        figuresFrom={0}
+        figureScale={scale}
+      />
+    </div>
+  );
+}
+export default {
+  title: 'Rig/Telemetry',
+  component: Preview,
+  parameters: { layout: 'fullscreen' },
+} satisfies Meta<typeof Preview>;
+type Story = StoryObj<typeof Preview>;
+export const Normal: Story = {
+  play: async ({ canvasElement }) => {
+    if (window.innerHeight <= 560) return;
+    const canvas = within(canvasElement);
+    const button = canvas.getByRole('button', { name: /Rig level Reference/ });
+    await userEvent.click(button);
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(
+      await body.findByRole('dialog', { name: 'Rig level' }),
+    ).toHaveTextContent('−25 LUFS');
+    await userEvent.keyboard('{Escape}');
+  },
+};
+export const UnderLoad: Story = { args: { hot: true } };
+export const LargeLabels: Story = { args: { scale: 1.6 } };
+
+export const Imported: Story = { args: { status: 'imported' } };
+export const Modified: Story = { args: { status: 'modified' } };
+export const Pending: Story = { args: { status: 'pending' } };
+export const Unmeasured: Story = { args: { status: 'unmeasured' } };

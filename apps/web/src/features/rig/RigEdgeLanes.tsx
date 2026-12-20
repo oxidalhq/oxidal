@@ -2,9 +2,18 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { useSideLabels } from '@oxidal/design-system/lib/rig-preferences';
 import { EdgeLanes } from '@oxidal/design-system/patterns/edge-lanes';
-import { rigFigures } from '@oxidal/design-system/patterns/rig-figures';
+import {
+  matchFigure,
+  rigFigures,
+} from '@oxidal/design-system/patterns/rig-figures';
+import { RigLevelDetails } from '@oxidal/design-system/patterns/rig-levels';
 
-import { midiDevices, type RigAudioState } from '../../api';
+import {
+  type CompareCursor,
+  midiDevices,
+  previewLevel,
+  type RigAudioState,
+} from '../../api';
 import { BoostControl } from '../../BoostControl';
 import { useBeatFigure } from '../../components/media/useMetronome';
 import { GuitarLane } from '../../GuitarSettings';
@@ -13,11 +22,13 @@ import { boostKey } from '../../presetChoices';
 import { useResource } from '../../resourceContext';
 import { requestScreen } from '../../screenNavigation';
 import { useDockParts } from '../dock/dockParts';
+import { EvenOutPreset } from './EvenOutPreset';
 import {
   type RigLoad,
+  rigLoadFor,
   rigLoadTitle,
   rigLoadValue,
-  useRigLoad,
+  useTone3000Blocks,
 } from './rigLoad';
 import type { RigViewProps } from './useMixedRigSession';
 
@@ -90,17 +101,12 @@ function useMidiMessage(midi: RigMidi | undefined) {
   return shown;
 }
 
-/**
- * The Rig's edge lanes over the chain: the IN meter with the guitar under it
- * and the input peak and foot controller beside it; the OUT meter with the
- * output level (Mono and the preset's boost) under it and output peak, DSP,
- * CPU, temperature, xruns and clips beside it. Signal and active processing
- * come forward; zero counters and normal heat stay quiet. Every figure is one
- * the device already reports; a phone has no lanes and keeps the guitar and
- * level in the panel.
+/** Input and system readings on the left, output and signal health on the right.
  * @see docs/interface.md
  */
 export function DeviceEdgeLanes({
+  blocks,
+  mixed,
   midi,
   midiPort,
   boost,
@@ -109,6 +115,14 @@ export function DeviceEdgeLanes({
   figureBackdrop,
   className,
 }: {
+  blocks?: number;
+  mixed?: {
+    cursor?: CompareCursor | null;
+    scene?: string | null;
+    factory: boolean;
+    draft: boolean;
+    save: () => void;
+  };
   /** The estimate beside DSP and CPU, shown only when the rig is heavy. */
   load?: RigLoad | null;
   /** The sounding engine's MIDI status, when it listens to a controller. */
@@ -131,10 +145,27 @@ export function DeviceEdgeLanes({
   const strips = useDockParts()?.strips;
   const beat = useBeatFigure();
   if (!resource) return null;
-  const { readings, levels, running } = resource;
+  const { levels, running } = resource;
   const input = loudest(levels?.input);
   const output = loudest(levels?.output);
   const { left, right } = rigFigures(input, output, resource);
+  if (load)
+    left.push({
+      label: 'Load',
+      value: rigLoadValue(load),
+      title: rigLoadTitle(load),
+      // It describes the rig, so it shows while trimming with audio stopped.
+      stays: true,
+      onOpen: () => requestScreen({ screen: 'settings', section: 'audio' }),
+    });
+  else if (blocks)
+    left.push({
+      label: 'Load',
+      value: blocks + (blocks === 1 ? ' block' : ' blocks'),
+      title:
+        'Estimated number of TONE3000 blocks playing together. DSP shows the measured cost.',
+      stays: true,
+    });
   // A port missing from the device list is a controller that is not
   // plugged in: say so rather than showing the raw port id.
   if (midiPort)
@@ -147,39 +178,49 @@ export function DeviceEdgeLanes({
       title: `${midiName ?? midiPort} ${midi?.connected ? 'connected' : 'not connected'}. Open Settings › MIDI`,
       onOpen: () => requestScreen({ screen: 'settings', section: 'midi' }),
     });
-  if (load)
-    right.push({
-      label: 'Load',
-      value: rigLoadValue(load),
-      title: rigLoadTitle(load),
-      // It describes the rig, so it shows while trimming with audio stopped.
-      stays: true,
-      onOpen: () => requestScreen({ screen: 'settings', section: 'audio' }),
-    });
-  if (readings.temperature != null)
-    right.push({
-      label: 'Temp',
-      value: `${Math.round(readings.temperature)} °C`,
-      attention: readings.temperature >= 75,
-      title:
-        readings.temperature >= 75
-          ? 'The device is running hot. Check airflow and cooling.'
-          : 'Device temperature',
-    });
   if (beat) right.push(beat);
-  if (readings.clips != null)
-    right.push({
-      label: 'Clips',
-      value: String(readings.clips),
-      attention: readings.clips > 0,
+  if (running && resource.preset?.kind !== 'graph') {
+    const current = resource.rigLevel;
+    const preset = resource.preset;
+    const cursor = mixed?.cursor;
+    const stale =
+      !!cursor &&
+      (cursor.source_revision !== preset?.id ||
+        (resource.levelScene ?? null) !== (mixed?.scene ?? null));
+    const modified = !!(current?.modified || mixed?.draft || !preset);
+    const reading =
+      current?.lufs == null
+        ? undefined
+        : { lufs: current.lufs, offset_db: current.offset_db };
+    const level = matchFigure({
+      reading,
+      target: current?.target,
+      factory: mixed?.factory,
+      modified,
+      pending: current?.pending,
+      unavailable: stale || !current,
     });
-  // Shown only when they need attention.
-  if (readings.ram && readings.ram.used / readings.ram.total > 0.9)
-    right.push({
-      label: 'RAM',
-      value: `${Math.round((100 * readings.ram.used) / readings.ram.total)}%`,
-      attention: true,
-    });
+    if (!stale && (cursor || preset)) {
+      level.details = (
+        <RigLevelDetails
+          key={cursor ? cursor.session + ':' + cursor.revision : preset?.id}
+          reading={modified ? undefined : reading}
+          target={current?.target}
+          save={!modified && mixed?.factory ? mixed.save : undefined}
+          inspect={
+            cursor && (!mixed?.factory || modified)
+              ? () => previewLevel(cursor)
+              : undefined
+          }
+        >
+          {!mixed?.factory && !modified && preset && (
+            <EvenOutPreset key={preset.id} />
+          )}
+        </RigLevelDetails>
+      );
+    }
+    right.splice(output == null ? 0 : 1, 0, level);
+  }
   return (
     <EdgeLanes
       figureScale={percent / 100}
@@ -216,6 +257,7 @@ export function DeviceEdgeLanes({
 /**
  * The mixed Rig's edge lanes: the device lanes with its controller and the
  * Boost of the sounding preset and scene.
+ * @see docs/interface.md
  */
 export function RigEdgeLanes({
   rig,
@@ -230,13 +272,27 @@ export function RigEdgeLanes({
 }) {
   const { matching } = rig;
   const scene = vm.soundingScene;
-  const load = useRigLoad(
-    matching,
+  const blocks = useTone3000Blocks(matching);
+  const load = rigLoadFor(
+    blocks,
     vm.state.configured?.stream?.output?.period_frames,
   );
   return (
     <DeviceEdgeLanes
       className={className}
+      mixed={{
+        cursor: vm.state.control,
+        scene: scene?.id,
+        factory:
+          matching?.manifest.extensions['urn:oxidal:authoring']?.origin ===
+          'oxidal_example',
+        draft:
+          !!vm.draft ||
+          vm.draftCount > 0 ||
+          matching?.manifest.extensions['urn:oxidal:authoring']?.draft === true,
+        save: () => rig.openSave(vm.state),
+      }}
+      blocks={blocks}
       load={load}
       figuresFrom={figuresFrom}
       figureBackdrop={figureBackdrop}

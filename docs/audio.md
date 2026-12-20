@@ -152,7 +152,36 @@ The browser posts the mixed control session, source revision and control revisio
 
 ## Even out
 
-In Rig, choose **Even out this preset** from **Boost** or the bottom bar's **Rig preferences**. On a smaller Focus screen, open **Tools**. This runs the reference phrase through the indicated saved version, including every scene of a mixed rig. Imported TONE3000 originals and saved copies are measured separately. Save and play a draft first. Unsaved changes stay out of the measurement. The device applies the new correction after the run. The background render uses processor time, so leave it until a break in playing.
+**Rig level** displays the loudness of a reference phrase, including any
+applied correction and excluding manual boosts. A positive number means
+the sound is louder than its target. **Matched** and **Reference** mean
+the difference is within 1 dB. **Review** means the phrase was silent or
+the 12 dB boost limit leaves the sound too quiet. Check linked models,
+gate thresholds and routing before adding gain.
+
+The device queues a background reading when you import a TONE3000 preset
+or save a personal rig. **Pending** includes time spent waiting for quiet
+input and processing headroom. The queue yields to active playing, high
+processor load, new xruns and Protect. It requires a running stream with
+current meters. The device stores these readings separately from playback
+corrections, keyed by the saved version, scene and output mode.
+New readings alone never change gain.
+
+On a playing mixed rig, **Measure now** or **Re-measure** renders current
+controls in a separate worker. The browser sends the owner session, source
+revision and control revision to `POST /api/v1/calibration/preview`.
+The device rejects a changed cursor and returns a single LUFS reading for
+a successful preview. Closing the popover discards that preview. Changes
+that have not reached the audio engine are excluded.
+
+In Rig, choose **Even out this preset** from **Boost** or the bottom bar's **Rig preferences**. On a smaller Focus screen, open **Tools**. This runs the reference phrase through the indicated saved version, including every scene of a mixed rig. A direct stereo copy of a measured TONE3000 chain can reuse its reading when the file and output mode match. An edited signal path needs its own measurement. Save and play a draft first. Unsaved changes stay out of the measurement. The device applies the new correction after the run. The background render uses processor time, so leave it until a break in playing.
+
+In **Library → Gapless Bank**, choose **Even out bank** to check the saved
+rigs without restarting audio. **Prepare & restart audio** checks the
+planned rigs by default, including the playing rig if it belongs to the bank.
+Uncheck **Even out levels before restarting** to skip that check. Existing
+corrections still apply. Allow time for missing readings during a break.
+A failed measurement stops automatic preparation so you can review it.
 
 Even out aims for −25 LUFS on the reference phrase before master volume.
 The lower target leaves room for picking peaks and reduces the number of

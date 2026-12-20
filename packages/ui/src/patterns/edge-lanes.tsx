@@ -9,6 +9,7 @@ import {
 import { duration, STILL, useGlowOnce } from '../lib/capsule-motion';
 import { cn } from '../lib/cn';
 import { Meter } from '../widgets/meter';
+import { EdgeReading } from './edge-reading';
 
 /**
  * The lanes along the chain's edges. The left lane is what comes in: the IN
@@ -47,6 +48,7 @@ export type EdgeFigure = {
   onOpen?: () => void;
   /** The button's tooltip. */
   title?: string;
+  details?: ReactNode;
   /** Still shown while audio is stopped: it describes the rig, not the signal. */
   stays?: boolean;
 };
@@ -315,12 +317,11 @@ export function EdgeLane({
                 />
               );
               const words = `${f.label} ${f.value}${f.attention ? ', needs attention' : ''}`;
-              return f.onOpen ? (
-                <button
+              return (
+                <EdgeReading
                   key={f.label}
-                  type="button"
-                  title={f.title}
-                  onClick={f.onOpen}
+                  item={f}
+                  side={side}
                   className={cn(
                     'pointer-events-auto rounded-lg text-left hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(pointer:coarse)]:min-h-touch',
                     figureBackdrop && 'px-1.5 py-1',
@@ -328,16 +329,7 @@ export function EdgeLane({
                 >
                   {figure}
                   <span className="sr-only">{words}</span>
-                </button>
-              ) : (
-                <span
-                  key={f.label}
-                  title={f.title}
-                  className={cn('block', figureBackdrop && 'px-1.5 py-1')}
-                >
-                  {figure}
-                  <span className="sr-only">{words}</span>
-                </span>
+                </EdgeReading>
               );
             })}
           </div>
@@ -392,7 +384,7 @@ export function EdgeLanes({
 }: {
   /** The IN lane: what comes in. */
   input: EdgeSide;
-  /** The OUT lane: processing and what goes out. */
+  /** The OUT lane: signal health and what goes out. */
   output: EdgeSide;
   stopped?: boolean;
   /** Audio is running: inactive figures sit faint while active ones stay clear. */
