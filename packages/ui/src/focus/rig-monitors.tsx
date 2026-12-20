@@ -1,4 +1,6 @@
+import { useSideLabels } from '../lib/rig-preferences';
 import { EdgeLanes } from '../patterns/edge-lanes';
+import { rigFigures } from '../patterns/rig-figures';
 import { GUITARS } from '../screens/fixtures';
 import { Meter } from '../widgets/meter';
 import { type Block, previewLevels, sizeLabel } from './rig-model';
@@ -15,8 +17,16 @@ export function RigMonitors({
   compact: boolean;
   launch: (t: Tool, id?: string) => void;
 }) {
+  const { percent } = useSideLabels();
   const { input, output, cpu, dsp } = previewLevels;
-  const db = (n: number) => String(n).replace('-', '−') + ' dBFS';
+  const { left, right } = rigFigures(input, muted ? -60 : output, {
+    muted,
+    sceneName: 'Lead',
+    offset: 1.5,
+    presetXruns: 0,
+    readings: { cpu, dsp: { p95: dsp / 100, peak: dsp / 100 }, xruns: 0 },
+    timing: { over: false, text: `${(dsp / 50).toFixed(2)} / 2.00 ms` },
+  });
   const levels = () => launch('Levels');
   const diagnostics = () => launch('Diagnostics');
   const guitars = () => launch('Guitars');
@@ -55,6 +65,7 @@ export function RigMonitors({
   return (
     <div className="rf-monitor-lanes">
       <EdgeLanes
+        figureScale={percent / 100}
         playing
         figureBackdrop
         figuresFrom={0}
@@ -62,13 +73,11 @@ export function RigMonitors({
           level: input,
           peak: -12,
           figures: [
-            {
-              label: 'Input',
-              value: db(input),
-              active: true,
-              onOpen: levels,
-              title: 'Input levels',
-            },
+            ...left.map((f) =>
+              f.label === 'Input'
+                ? { ...f, onOpen: levels, title: 'Input levels' }
+                : f,
+            ),
             {
               label: 'Guitar',
               value: GUITARS[0]!.name,
@@ -89,30 +98,15 @@ export function RigMonitors({
         output={{
           level: muted ? -60 : output,
           peak: muted ? null : -3.2,
-          figures: [
-            {
-              label: 'Output',
-              value: muted ? 'Muted' : db(output),
-              active: true,
-              attention: muted,
-              onOpen: levels,
-              title: 'Output level and Venue EQ',
-            },
-            {
-              label: 'CPU',
-              value: cpu + '%',
-              active: true,
-              onOpen: diagnostics,
-              title: 'Processor history',
-            },
-            {
-              label: 'DSP',
-              value: dsp + '%',
-              active: true,
-              onOpen: diagnostics,
-              title: 'Audio processing history',
-            },
-          ],
+          figures: right.map((f) => ({
+            ...f,
+            onOpen: f.label === 'Output' ? levels : diagnostics,
+            title:
+              f.title ??
+              (f.label === 'Output'
+                ? 'Output level and Venue EQ'
+                : 'Processor history'),
+          })),
         }}
       />
       {selected && maker && (

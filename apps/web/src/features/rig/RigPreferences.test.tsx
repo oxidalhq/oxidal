@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+
 import { RigPreferences } from './RigPreferences';
 import { confirmLeavingEdits, setUnsavedGuard } from './unsavedGuard';
 

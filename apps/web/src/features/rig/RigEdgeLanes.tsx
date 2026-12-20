@@ -1,9 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
-import {
-  type EdgeFigure,
-  EdgeLanes,
-} from '@oxidal/design-system/patterns/edge-lanes';
+import { useSideLabels } from '@oxidal/design-system/lib/rig-preferences';
+import { EdgeLanes } from '@oxidal/design-system/patterns/edge-lanes';
+import { rigFigures } from '@oxidal/design-system/patterns/rig-figures';
 
 import { midiDevices, type RigAudioState } from '../../api';
 import { BoostControl } from '../../BoostControl';
@@ -20,11 +19,8 @@ import {
   rigLoadValue,
   useRigLoad,
 } from './rigLoad';
-import { useSideLabels } from './rigPlaybackPreferences';
 import type { RigViewProps } from './useMixedRigSession';
 
-const minus = (text: string) => text.replace('-', '−');
-const SIGNAL_DB = -50;
 const loudest = (pair?: [number | null, number | null] | null) => {
   const values = (pair ?? []).flatMap((v) => (v == null ? [] : [v]));
   return values.length ? Math.max(...values) : null;
@@ -138,18 +134,7 @@ export function DeviceEdgeLanes({
   const { readings, levels, running } = resource;
   const input = loudest(levels?.input);
   const output = loudest(levels?.output);
-  const inputLive = input != null && input > SIGNAL_DB;
-  const outputLive = output != null && output > SIGNAL_DB;
-  const signalLive = inputLive || outputLive;
-  const left: EdgeFigure[] = [];
-  if (input != null)
-    left.push({
-      label: 'Input',
-      value: minus(`${Math.round(input)} dBFS`),
-      active: inputLive,
-      light: inputLive ? 'on' : 'off',
-      attention: input > -3,
-    });
+  const { left, right } = rigFigures(input, output, resource);
   // A port missing from the device list is a controller that is not
   // plugged in: say so rather than showing the raw port id.
   if (midiPort)
@@ -161,46 +146,6 @@ export function DeviceEdgeLanes({
       attention: !!midi?.error,
       title: `${midiName ?? midiPort} ${midi?.connected ? 'connected' : 'not connected'}. Open Settings › MIDI`,
       onOpen: () => requestScreen({ screen: 'settings', section: 'midi' }),
-    });
-  const right: EdgeFigure[] = [];
-  if (resource.sceneName && resource.offset != null)
-    left.push({
-      label: 'Scene trim',
-      value: minus(
-        `${resource.offset > 0 ? '+' : ''}${resource.offset.toFixed(1)} dB`,
-      ),
-      title: resource.sceneName + ' · Even out and manual boosts',
-      active: signalLive,
-    });
-  if (output != null)
-    right.push({
-      label: 'Output',
-      value: resource.silentOutput
-        ? 'Silent'
-        : minus(`${Math.round(output)} dBFS`),
-      title: resource.silentOutput
-        ? 'Guitar input detected with no audible output. Check mute, the gate and path levels.'
-        : undefined,
-      active: outputLive,
-      light: outputLive ? 'on' : 'off',
-      attention: output > -3 || resource.silentOutput,
-    });
-  if (readings.dsp)
-    right.push({
-      label: 'DSP',
-      title: resource.timing
-        ? 'Processing time (p95) / buffer deadline · ' + resource.timing.text
-        : undefined,
-      value: `${Math.round(readings.dsp.p95 * 100)}%`,
-      active: signalLive,
-      attention: readings.dsp.peak > 0.9 || resource.timing?.over,
-    });
-  if (readings.cpu != null)
-    right.push({
-      label: 'CPU',
-      value: `${Math.round(readings.cpu)}%`,
-      active: signalLive,
-      attention: readings.cpu > 85,
     });
   if (load)
     right.push({
@@ -222,19 +167,6 @@ export function DeviceEdgeLanes({
           : 'Device temperature',
     });
   if (beat) right.push(beat);
-  if (readings.xruns != null)
-    right.push({
-      label: 'Xruns',
-      value:
-        resource.presetXruns == null
-          ? String(readings.xruns)
-          : '+' + resource.presetXruns,
-      title:
-        'Since first observing this preset · ' +
-        readings.xruns +
-        ' total for this worker',
-      attention: (resource.presetXruns ?? readings.xruns) > 0,
-    });
   if (readings.clips != null)
     right.push({
       label: 'Clips',

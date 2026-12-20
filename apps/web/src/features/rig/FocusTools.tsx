@@ -40,6 +40,7 @@ import {
   SheetTrigger,
 } from '@oxidal/design-system/components/sheet';
 import { Eyebrow } from '@oxidal/design-system/components/text';
+import { useAutoDiscard } from '@oxidal/design-system/lib/rig-preferences';
 import { MetronomeButton } from '@oxidal/design-system/patterns/metronome';
 import { CaptureArtworkSetting } from '@oxidal/design-system/widgets/capture-cover';
 
@@ -55,7 +56,6 @@ import { useResource } from '../../resourceContext';
 import { PlayerTime } from '../dock/AppDock';
 import { requestTool, type ToolId } from '../dock/toolNavigation';
 import { LibrarySearch } from '../library/LibrarySearch';
-import { useAutoDiscard } from './rigPlaybackPreferences';
 import { RigPreferences, RigPreferencesButton } from './RigPreferences';
 import type { RigViewProps } from './useMixedRigSession';
 

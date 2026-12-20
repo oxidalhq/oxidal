@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { Button } from '@oxidal/design-system/components/button';
+import { EvenOutPresetPanel } from '@oxidal/design-system/patterns/rig-levels';
 
 import { calibration, type CalibrationState } from '../../api';
 import { friendlyError } from '../../lib/friendlyError';
@@ -51,29 +51,13 @@ export function EvenOutPreset() {
     }
   }
   return (
-    <section className="grid gap-2 text-sm" aria-label="Preset loudness">
-      <Button
-        variant="outline"
-        disabled={!preset || pending || running}
-        onClick={() => void measure()}
-      >
-        Even out this preset
-      </Button>
-      <p className="text-xs text-muted-foreground">
-        {preset
-          ? `Measures saved version ${preset.id.slice(0, 10)}${preset.kind === 'rig' ? ' and all its scenes' : ''}. Save first to include live edits. The output level can change when measurement finishes.`
-          : 'Save and play the preset first.'}
-      </p>
-      {job && (
-        <p role="status">
-          {job.running
-            ? `Measuring ${job.current ?? '…'} · ${job.done}/${job.total}`
-            : job.error ||
-              job.failed?.join(' · ') ||
-              `Measured ${job.measured} of ${job.total}`}
-        </p>
-      )}
-      {error && <p role="alert">{error}</p>}
-    </section>
+    <EvenOutPresetPanel
+      preset={preset}
+      pending={pending}
+      running={running}
+      measure={measure}
+      job={job}
+      error={error}
+    />
   );
 }

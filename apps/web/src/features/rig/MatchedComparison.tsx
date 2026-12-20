@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { Button } from '@oxidal/design-system/components/button';
+import { MatchedComparisonPanel } from '@oxidal/design-system/patterns/rig-levels';
 
 import { type CompareCursor, compareRig } from '../../api';
 import { friendlyError } from '../../lib/friendlyError';
@@ -109,46 +109,15 @@ export function MatchedComparison({
     }
   }
   return (
-    <section
-      aria-label="Matched comparison"
-      className="grid gap-2 rounded-md border p-2 text-xs"
-    >
-      <p>
-        Same reference phrase at matched loudness. Plays in this browser.
-        Preparing uses Pi processing time.
-      </p>
-      {data ? (
-        <div className="flex flex-wrap gap-1">
-          {['A · Saved', 'B · Edited'].map((label, i) => (
-            <Button
-              key={label}
-              size="sm"
-              variant={side === i ? 'default' : 'outline'}
-              aria-pressed={side === i}
-              onClick={() => play(i)}
-            >
-              {label}
-            </Button>
-          ))}
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={side == null}
-            onClick={stop}
-          >
-            Stop
-          </Button>
-        </div>
-      ) : (
-        <Button
-          variant="outline"
-          disabled={busy || disabled}
-          onClick={() => void prepare()}
-        >
-          {busy ? 'Preparing A/B…' : 'Prepare matched A/B'}
-        </Button>
-      )}
-      {error && <p role="alert">{error}</p>}
-    </section>
+    <MatchedComparisonPanel
+      ready={!!data}
+      side={side}
+      play={play}
+      stop={stop}
+      busy={busy}
+      disabled={disabled}
+      prepare={prepare}
+      error={error}
+    />
   );
 }

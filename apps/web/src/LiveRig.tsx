@@ -22,6 +22,7 @@ import { Caption, Title } from '@oxidal/design-system/components/text';
 import { glyphFor } from '@oxidal/design-system/lib/block-glyphs';
 import { namSizeLabel } from '@oxidal/design-system/lib/nam-size';
 import { shortValue } from '@oxidal/design-system/lib/preview';
+import { autoDiscard } from '@oxidal/design-system/lib/rig-preferences';
 import { useAllControls } from '@oxidal/design-system/lib/use-all-controls';
 import { useMedia, useVerticalRig } from '@oxidal/design-system/lib/use-media';
 import { BarSlotContext } from '@oxidal/design-system/patterns/dock-context';
@@ -76,7 +77,6 @@ import {
   laneName,
 } from './features/rig/nativeLanes';
 import { usePresetSlot } from './features/rig/PresetSlot';
-import { autoDiscard } from './features/rig/rigPlaybackPreferences';
 import { RigPresetPanel } from './features/rig/RigPresetPanel';
 import { StageControls } from './features/stage/StageControls';
 import { GearIcon } from './GearIcon';

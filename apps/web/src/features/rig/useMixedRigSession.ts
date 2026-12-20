@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { autoDiscard } from '@oxidal/design-system/lib/rig-preferences';
+
 import {
   installedLv2,
   libraryCatalog,
@@ -78,7 +80,6 @@ import {
   type RigHistory,
 } from './rigHistory';
 import { usePresetBlocks } from './rigLoad';
-import { autoDiscard } from './rigPlaybackPreferences';
 import { RigSwitchTiming } from './rigSwitchTiming';
 
 /**

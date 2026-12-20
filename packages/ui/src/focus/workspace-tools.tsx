@@ -15,6 +15,7 @@ import { SETTINGS_SECTIONS } from '../patterns/settings-sections';
 import { CaptureArtworkSetting } from '../widgets/capture-cover';
 import { Meter } from '../widgets/meter';
 import { previewLevels } from './rig-model';
+import { PreviewPreferences } from './rig-preferences.demo';
 
 const Settings = lazy(async () => ({
   default: (await import('../screens/settings')).Settings,
@@ -173,6 +174,9 @@ export function ToolSheet({
               value={query}
               onChange={(e) => search(e.target.value)}
             />
+            {'rig preferences preset switching ask auto-discard side labels size dsp cpu'.includes(
+              query.trim().toLowerCase(),
+            ) && <PreviewPreferences />}
             {'nam block artwork capture photos'.includes(
               query.trim().toLowerCase(),
             ) && <CaptureArtworkSetting />}

@@ -22,6 +22,7 @@ import './rig-overlays.css';
 import { Button } from '../components/ui/button';
 import { useConfirm } from '../components/ui/confirm';
 import { useChainCanvasControl } from '../lib/chain-canvas-control';
+import { autoDiscard } from '../lib/rig-preferences';
 import {
   blocksOf,
   insertStep,
@@ -54,6 +55,7 @@ import { catalogEffects, pluginFor } from './plugin-model';
 import { PresetOptions } from './preset-settings';
 import { nameOf } from './rig-model';
 import { RigMonitors } from './rig-monitors';
+import { PreviewPreferences } from './rig-preferences.demo';
 import { RoutingTools } from './routing-tools';
 import { sceneDelta } from './scene-delta';
 import { LeavePreset, SceneReview, Scope } from './scene-review';
@@ -291,7 +293,7 @@ function Workspace({
   }
   function choose(next: Preset) {
     if (next === preset) return close();
-    if (s.edited) return leave(next);
+    if (s.edited && !autoDiscard()) return leave(next);
     openPreset(next);
   }
   function move(id: string, at: RouteAt) {
@@ -623,7 +625,7 @@ function Workspace({
                   <CaretDown size={16} />
                 </button>
               </h1>
-              {s.edited && <PresetUnsaved />}
+              {s.edited && <PresetUnsaved reason="Working copy" />}
               <Button
                 variant="ghost"
                 size="icon"
@@ -740,6 +742,9 @@ function Workspace({
         <footer className="rf-overlay">
           {!inEditor && !perform && <FocusHint />}
           <div className="rf-row rf-paper rf-playback">
+            {wide && !show && !perform && !protect && (
+              <PreviewPreferences button />
+            )}
             {show || perform ? (
               <Transport
                 media={media}

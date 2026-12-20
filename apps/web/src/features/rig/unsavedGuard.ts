@@ -1,4 +1,4 @@
-import { autoDiscard } from './rigPlaybackPreferences';
+import { autoDiscard } from '@oxidal/design-system/lib/rig-preferences';
 
 /**
  * Asks before a Library action replaces the playing preset while it has
