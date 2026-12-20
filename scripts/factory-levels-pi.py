@@ -126,7 +126,7 @@ def run_batch(builds, references, output):
                                'peak_db': plan['peak_db'], 'seconds': plan['seconds']}
                     try:
                         result = subprocess.run(
-                            [bin_dir / 'oxidal-rig-worker', '--measure-loudness-both'],
+                            [bin_dir / 'oxidal-rig-worker', '--measure-tone' if plan.get('tone') else '--measure-loudness-both'],
                             cwd=root, env=env, input=json.dumps(payload) + '\n',
                             capture_output=True, text=True, timeout=180)
                         reply = json.loads(result.stdout) if result.returncode == 0 else {
@@ -135,6 +135,8 @@ def run_batch(builds, references, output):
                         reply = {'Err': str(error)[:300]}
                     if 'Ok' in reply:
                         # [stereo, mono fold] in LUFS.
+                        if plan.get('tone'):
+                            return {**label, **reply['Ok']}
                         return {**label, 'lufs': [round(v, 2) for v in reply['Ok']]}
                     return {**label, 'error': reply.get('Err', 'no reply')}
 

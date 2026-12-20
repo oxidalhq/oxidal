@@ -33,6 +33,28 @@ pub fn measure(root: &std::path::Path, request: Request) -> Result<f32, String> 
 /// tool records both, so a sound is right in either output mode.
 #[cfg(feature = "native")]
 pub fn measure_both(root: &std::path::Path, request: Request) -> Result<[f32; 2], String> {
+    render(root, request, None)
+}
+
+#[cfg(feature = "native")]
+mod tone;
+
+/// Offline mono comparison with the same reference as calibration.
+/// @see docs/factory-collection.md
+#[cfg(feature = "native")]
+pub fn measure_tone(root: &std::path::Path, request: Request) -> Result<serde_json::Value, String> {
+    request.stream.validate()?;
+    let mut profile = tone::Profile::new(request.stream.input.sample_rate);
+    let lufs = render(root, request, Some(&mut profile))?;
+    profile.report(lufs)
+}
+
+#[cfg(feature = "native")]
+fn render(
+    root: &std::path::Path,
+    request: Request,
+    mut profile: Option<&mut tone::Profile>,
+) -> Result<[f32; 2], String> {
     use oxidal_audio::tools::{HostLevels, HostSignal, HostUtility};
     use oxidal_tone3000::Engine;
     request.stream.validate()?;
@@ -204,6 +226,9 @@ pub fn measure_both(root: &std::path::Path, request: Request) -> Result<[f32; 2]
             }
             std::thread::sleep(pause);
             continue;
+        }
+        if let Some(meter) = &mut profile {
+            meter.feed(&left, &right);
         }
         fold_left.copy_from_slice(&left);
         fold_right.copy_from_slice(&right);

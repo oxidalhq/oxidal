@@ -35,6 +35,8 @@ import { root } from './process.mjs';
 
 const { values } = parseArgs({
   options: {
+    tone: { type: 'boolean' },
+    'readings-only': { type: 'boolean' },
     write: { type: 'boolean' },
     only: { type: 'string' },
     bin: { type: 'string', default: '/opt/oxidal/bin' },
@@ -45,9 +47,11 @@ const { values } = parseArgs({
     missing: { type: 'boolean' },
   },
 });
+if (values.tone && values.write)
+  throw new Error('Tone comparisons are read-only.');
 const host = process.env.OXIDAL_PI ?? 'oxidal-admin@oxidal.local';
 /** Keep these three equal to crates/oxidal-api/src/calibration.rs. */
-const TARGET_LUFS = -18;
+const TARGET_LUFS = -25;
 const PEAK_DB = -18;
 const SECONDS = 8;
 const levelsPath = join(root, 'apps/web/src/recipes/factoryLevels.json');
@@ -97,6 +101,7 @@ function measure() {
 
   const only = values.only ? new Set(values.only.split(',')) : null;
   const plan = {
+    tone: values.tone,
     captures: {},
     references: only || values.missing ? [] : references,
     builds: [],
@@ -223,7 +228,7 @@ for (const [key, pair] of readings) {
   const level =
     recipes.get(id)?.scenes.find((s) => s.name === scene)?.level ?? 1;
   // Only a scene has a level to trim; another sound relies on its reading.
-  if (scene === '*' || !(level > 0)) {
+  if (values['readings-only'] || scene === '*' || !(level > 0)) {
     entry.loudness = { ...entry.loudness, [scene]: pair };
     continue;
   }

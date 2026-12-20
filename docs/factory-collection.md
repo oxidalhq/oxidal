@@ -595,3 +595,15 @@ settings. Playback recognizes that exact factory signature and uses neutral
 capture settings; saved bundle bytes remain unchanged. User-authored presets are
 not corrected. Even Out invalidates measurements of these affected recipes and
 keeps their previous excessive corrections out of playback until remeasurement.
+
+## Comparing sounds
+
+Run `node scripts/factory-levels.mjs --only AR-01,AR-02 --tone --out comparison --workers 1`
+with a connected idle unit. Each scene receives the same reference phrase.
+The JSON under `.local/factory-levels` includes stereo and mono loudness,
+mono peak over RMS in dB and seven overlapping band-pass readings in dB
+relative to total mono energy. These ratios remove overall gain. They can flag
+similar frequency balance but cannot identify identical sounds or measure
+stereo width. The worker uses no guitar recording. Use `--readings-only` with
+`--from` and `--write` on ordinary level runs to refresh LUFS without changing
+the saved scene gains.
