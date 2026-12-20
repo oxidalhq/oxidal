@@ -3207,7 +3207,9 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
       exact: true,
     });
     await findSavedRig(savedLibrary, ready);
-    await ready.check();
+    // The checkbox reflects membership only after the device confirms the save.
+    await expect(ready).not.toBeChecked();
+    await ready.click();
     await expect(ready).toBeChecked();
     await expect(ready).toBeEnabled();
   }
@@ -3322,6 +3324,14 @@ test('mixed rig authoring presents confirmed controls and recalls isolated offli
         .locator('[data-slot="pan-zoom"]')
         .filter({ has: page.locator('[data-node]') })
         .first();
+      // Rotation can leave the old zoom surface in the DOM until the tree
+      // switches between its vertical list and horizontal canvas.
+      if (process.env.OXIDAL_E2E_CHAIN_VIEW !== 'map') {
+        await expect(rig.locator('.route-canvas')).toHaveAttribute(
+          'data-orientation',
+          viewport.width < 768 ? 'vertical' : 'horizontal',
+        );
+      }
       if (await canvas.isVisible()) {
         for (let step = 0; step < 10; step++) {
           const scale = await tiles
