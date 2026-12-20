@@ -3104,6 +3104,17 @@
           "const": "run_all"
         },
         {
+          "description": "Measure just this saved version, including every scene.",
+          "type": "object",
+          "properties": {
+            "run_preset": {
+              "$ref": "#/$defs/LibraryReference"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["run_preset"]
+        },
+        {
           "description": "Stop the background measurement; live playback stays unchanged.",
           "type": "string",
           "const": "cancel"

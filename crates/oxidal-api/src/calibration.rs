@@ -170,19 +170,21 @@ pub struct CalibrationCoverage {
     /// Visible items that have never been measured.
     pub unmeasured: usize,
 }
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CalibrationAction {
     /// Measure every preset and scene that is new or changed since last time.
     Run,
     /// Measure every preset and scene again.
     RunAll,
+    /// Measure just this saved version, including every scene.
+    RunPreset(oxidal_presets::LibraryReference),
     /// Stop the background measurement; live playback stays unchanged.
     Cancel,
     /// Forget every measurement: all presets play at their own level again.
     Reset,
 }
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CalibrationCommand {
     pub action: CalibrationAction,
@@ -675,8 +677,24 @@ fn stopped_after_failures() -> String {
     "Stopped after four background measurements failed. Check the listed presets; completed measurements are kept.".into()
 }
 
-async fn run(shared: Arc<Shared>, all: bool) {
-    let result = run_inner(&shared, all).await;
+fn matches_preset(target: &Target, preset: &oxidal_presets::LibraryReference) -> bool {
+    use oxidal_presets::LibraryKind;
+    match target {
+        Target::Tone3000 { id, owned } => {
+            *id == preset.id
+                && preset.kind
+                    == if *owned {
+                        LibraryKind::Owned
+                    } else {
+                        LibraryKind::Original
+                    }
+        }
+        Target::Scene { revision, .. } => preset.kind == LibraryKind::Rig && *revision == preset.id,
+    }
+}
+
+async fn run(shared: Arc<Shared>, action: CalibrationAction) {
+    let result = run_inner(&shared, action).await;
     shared.calibration.hold_playback(false);
     shared.calibration.update(|p| {
         p.running = false;
@@ -688,7 +706,7 @@ async fn run(shared: Arc<Shared>, all: bool) {
     // Apply the updated correction only after the background run finishes.
     crate::boosts::follow(&shared).await;
 }
-async fn run_inner(shared: &Shared, all: bool) -> Result<(), String> {
+async fn run_inner(shared: &Shared, action: CalibrationAction) -> Result<(), String> {
     let native = shared.playback.snapshot();
     let rig = shared.rig_playback.snapshot();
     let mut stream = rig
@@ -705,13 +723,24 @@ async fn run_inner(shared: &Shared, all: bool) -> Result<(), String> {
     // Both playback owners replace stored stream levels with current unit levels.
     // A stopped owner may still carry an older channel mode in its configuration.
     let mono = stream.levels.mono;
+    let selected = match &action {
+        CalibrationAction::RunPreset(reference) => Some(reference),
+        _ => None,
+    };
+    if selected.is_some_and(|reference| {
+        !items
+            .iter()
+            .any(|item| matches_preset(&item.target, reference))
+    }) {
+        return Err("Save this preset in the Library before evening it out".into());
+    }
     let visible: BTreeSet<&str> = items.iter().map(|item| item.key.as_str()).collect();
     let mut cached = shared.calibration.current();
     let cached_len = cached.measured.len();
     cached
         .measured
         .retain(|key, _| visible.contains(key.as_str()));
-    if cached.measured.len() != cached_len {
+    if selected.is_none() && cached.measured.len() != cached_len {
         let store = shared.calibration.clone();
         let retained = cached.clone();
         tokio::task::spawn_blocking(move || store.save(retained))
@@ -721,10 +750,14 @@ async fn run_inner(shared: &Shared, all: bool) -> Result<(), String> {
     let mut todo: Vec<Item> = items
         .into_iter()
         .filter(|item| {
-            all || cached
-                .measured
-                .get(&item.key)
-                .is_none_or(|m| m.content != measurement_content(&item.content, mono))
+            if let Some(reference) = selected {
+                return matches_preset(&item.target, reference);
+            }
+            matches!(action, CalibrationAction::RunAll)
+                || cached
+                    .measured
+                    .get(&item.key)
+                    .is_none_or(|m| m.content != measurement_content(&item.content, mono))
         })
         .collect();
     // Missing linked files must not starve the local rigs on each retry.
@@ -840,7 +873,7 @@ pub(super) async fn command(
     let _command = shared.calibration.command.lock().await;
     let running = shared.calibration.progress().running;
     match command.action {
-        CalibrationAction::Run | CalibrationAction::RunAll => {
+        CalibrationAction::Run | CalibrationAction::RunAll | CalibrationAction::RunPreset(_) => {
             if running {
                 return failure(StatusCode::CONFLICT, "Already evening out");
             }
@@ -852,8 +885,7 @@ pub(super) async fn command(
                     ..Progress::default()
                 }
             });
-            let all = matches!(command.action, CalibrationAction::RunAll);
-            tokio::spawn(run(shared.clone(), all));
+            tokio::spawn(run(shared.clone(), command.action));
         }
         CalibrationAction::Cancel => shared.calibration.cancel.store(true, Ordering::Release),
         CalibrationAction::Reset => {
@@ -880,6 +912,45 @@ pub(super) async fn command(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn one_preset_matches_exact_version_and_source() {
+        let command: CalibrationCommand =
+            serde_json::from_str(r#"{"action":{"run_preset":{"kind":"rig","id":"one"}}}"#).unwrap();
+        let CalibrationAction::RunPreset(mut preset) = command.action else {
+            panic!()
+        };
+        for scene in [None, Some("lead".to_string())] {
+            assert!(matches_preset(
+                &Target::Scene {
+                    revision: "one".into(),
+                    scene
+                },
+                &preset
+            ));
+        }
+        assert!(!matches_preset(
+            &Target::Scene {
+                revision: "two".into(),
+                scene: None
+            },
+            &preset
+        ));
+        let native = Target::Tone3000 {
+            id: "one".into(),
+            owned: false,
+        };
+        assert!(!matches_preset(&native, &preset));
+        preset.kind = oxidal_presets::LibraryKind::Original;
+        assert!(matches_preset(&native, &preset));
+        assert!(!matches_preset(
+            &Target::Tone3000 {
+                id: "one".into(),
+                owned: true
+            },
+            &preset
+        ));
+    }
+
     #[test]
     fn inventory_excludes_superseded_and_working_copies() {
         use oxidal_presets::{CatalogStore, LibraryKind, OwnedStore};

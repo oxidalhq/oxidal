@@ -7,6 +7,7 @@ import {
   PopoverTrigger,
 } from '@oxidal/design-system/components/popover';
 
+import { EvenOutPreset } from './EvenOutPreset';
 import {
   labelSizes,
   setAutoDiscard,
@@ -76,6 +77,7 @@ export function RigPreferences() {
         Input, output, DSP, CPU and other readings scale to fit the available
         height. Saved in this browser.
       </p>
+      <EvenOutPreset />
     </div>
   );
 }

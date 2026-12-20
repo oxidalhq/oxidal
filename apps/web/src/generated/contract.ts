@@ -570,7 +570,15 @@ export type BlockSettingsCommand =
       kind: 'delete';
       revision: number;
     };
-export type CalibrationAction = 'run' | 'run_all' | 'cancel' | 'reset';
+export type CalibrationAction =
+  | 'run'
+  | 'run_all'
+  | {
+      run_preset: LibraryReference;
+    }
+  | 'cancel'
+  | 'reset';
+export type LibraryKind = ('original' | 'owned' | 'graph') | 'rig';
 /**
  * The paper colour of a note.
  */
@@ -749,7 +757,6 @@ export type GraphAudioAction =
     };
 export type CaptureFault = 'disk' | 'source' | 'overflow';
 export type Framing = 'legacy' | 'current';
-export type LibraryKind = ('original' | 'owned' | 'graph') | 'rig';
 export type LibraryAction =
   | {
       kind: 'rename';
@@ -2493,6 +2500,10 @@ export interface Progress {
 export interface CalibrationCommand {
   action: CalibrationAction;
 }
+export interface LibraryReference {
+  id: string;
+  kind: LibraryKind;
+}
 export interface CalibrationCoverage {
   /**
    * Cached measurements whose content still matches the visible item.
@@ -3318,10 +3329,6 @@ export interface LibraryCatalog {
    * at most once automatically.
    */
   starter_offered?: boolean;
-}
-export interface LibraryReference {
-  id: string;
-  kind: LibraryKind;
 }
 export interface LibraryItem {
   archived: boolean;

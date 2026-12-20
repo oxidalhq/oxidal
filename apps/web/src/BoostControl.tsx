@@ -6,6 +6,7 @@ import { Caption } from '@oxidal/design-system/components/text';
 
 import { AdjustmentDialog } from './AdjustmentDialog';
 import { boosts as boostApi, type BoostState } from './api';
+import { EvenOutPreset } from './features/rig/EvenOutPreset';
 import { friendlyError } from './lib/friendlyError';
 
 const RANGE = { min: -12, max: 12, step: 0.5 };
@@ -73,6 +74,7 @@ export function BoostControl({
       </Button>
       {open && (
         <AdjustmentDialog title="Boost" onCancel={() => setOpen(false)}>
+          <EvenOutPreset />
           <div className="grid min-w-0 items-start gap-3 [&>button]:max-w-full [&>button]:justify-self-start">
             <Caption>
               Extra level for a solo preset or scene, on top of the evened-out

@@ -142,6 +142,8 @@ Device history counts frames above the ceiling before protection (`limited_frame
 
 ## Even out
 
+In Rig, choose **Even out this preset** from **Boost** or the bottom bar's **Rig preferences**. On a smaller Focus screen, open **Tools**. This runs the reference phrase through the indicated saved version, including every scene of a mixed rig. Imported TONE3000 originals and saved copies are measured separately. Save and play a draft first. Unsaved changes stay out of the measurement. The device applies the new correction after the run. The background render uses processor time, so leave it until a break in playing.
+
 Even out aims for −25 LUFS on the reference phrase before master volume.
 The lower target leaves room for picking peaks and reduces the number of
 quiet sounds that hit the boost limit.
