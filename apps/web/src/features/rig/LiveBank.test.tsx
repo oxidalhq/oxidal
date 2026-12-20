@@ -10,6 +10,7 @@ const library = [
   { revision: 'c', name: 'AC10 Stage' },
   { revision: 'd', name: 'AC09 Nested' },
 ];
+const mapped = ['id-a', 'id-b', 'id-c', 'id-d'];
 
 vi.mock('../../api', () => ({
   midiMap: async () => ({
@@ -18,7 +19,7 @@ vi.mock('../../api', () => ({
         input: 'SINCO',
         chocolate: true,
         channel: 1,
-        entries: ['id-a', 'id-b', 'id-c', 'id-d'],
+        entries: mapped,
       },
     ],
   }),
@@ -30,8 +31,29 @@ vi.mock('../../presetChoices', () => ({
 }));
 
 afterEach(() => {
+  mapped[1] = 'id-b';
   cleanup();
   localStorage.clear();
+});
+
+it('reports a removed switch without assigning the replacement rig to it', async () => {
+  mapped[1] = 'deleted';
+  render(
+    <LiveBank
+      perform
+      state={playback('a')}
+      disabled={false}
+      onRefresh={vi.fn()}
+    />,
+  );
+  expect(await screen.findByText(/Removed from bank · B/)).toBeVisible();
+  expect(screen.getByRole('link', { name: 'MIDI settings' })).toHaveAttribute(
+    'href',
+    '#settings/midi',
+  );
+  expect(
+    screen.getByRole('button', { name: 'AC10 Start Ready' }),
+  ).toBeEnabled();
 });
 
 function playback(active: string) {

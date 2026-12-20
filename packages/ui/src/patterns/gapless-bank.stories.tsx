@@ -128,6 +128,49 @@ export const Preparing: StoryObj = {
   },
 };
 
+export const NoScenes: StoryObj = {
+  render: () => (
+    <GaplessBank
+      entries={[
+        entries[0]!,
+        {
+          id: 'mesa',
+          binding: 'B',
+          name: 'Mesa Pitch Shift',
+          state: 'playing',
+        },
+        {
+          id: 'verb',
+          binding: 'C',
+          name: 'Stereo Crunch Verb',
+          state: 'ready',
+        },
+        { ...entries[1]!, binding: undefined, state: 'ready' },
+      ]}
+      controller={{
+        label: 'Chocolate 1 · 01 · Scenes',
+        scenes: [],
+        hint: 'This rig has no scenes. Press C+D for 02, then A–D for a rig.',
+      }}
+      setup="Removed from bank · D. Reassign in Gapless Bank programs."
+      onRecall={() => {}}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/This rig has no scenes/)).toBeVisible();
+    await expect(
+      canvas.queryByRole('group', { name: 'Controller scene assignments' }),
+    ).toBeNull();
+    await expect(
+      canvas.getByRole('link', { name: 'MIDI settings' }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole('button', { name: /C Stereo Crunch Verb Ready/ }),
+    ).toBeEnabled();
+  },
+};
+
 export const Empty: StoryObj = {
   render: () => <LiveBank rows={[]} />,
 };

@@ -68,7 +68,7 @@ export function LiveBank({
         ]);
         if (!active || current !== request) return;
         setEntries(bank);
-        setProfiles(mapping?.bank_profiles);
+        setProfiles(mapping ? (mapping.bank_profiles ?? []) : undefined);
         if (library)
           setNames(new Map(library.presets.map((p) => [p.revision, p.name])));
       } catch {
@@ -89,6 +89,16 @@ export function LiveBank({
   }, [state.session]);
   if (!entries.length || state.phase !== 'running') return null;
   const controller = bankController(profiles, state.control);
+  const removed = controller?.assignments.flatMap((id, i) =>
+    id && !entries.some((entry) => entry.id === id)
+      ? [String.fromCharCode(65 + i)]
+      : [],
+  );
+  const setup = removed?.length
+    ? `Removed from bank · ${removed.join(', ')}. Reassign in Gapless Bank programs.`
+    : profiles?.length === 0 && state.control?.midi?.connected
+      ? 'No bank layout saved. MIDI programs can load the Set list and clear ready rigs.'
+      : undefined;
   const loaded = new Map(state.control?.prepared?.map((p) => [p.revision, p]));
   const rows = entries.map((entry): GaplessEntry => {
     const target = loaded.get(entry.revision);
@@ -133,12 +143,13 @@ export function LiveBank({
     <div className="min-w-0">
       <GaplessBank
         entries={rows}
+        setup={perform ? setup : undefined}
         controller={
           perform && controller
             ? {
                 label: `Chocolate 1 · ${controller.page}`,
-                scenes:
-                  controller.page === '02 · Rigs' ? [] : controller.scenes,
+                scenes: controller.scenes,
+                hint: controller.hint,
               }
             : undefined
         }

@@ -25,10 +25,11 @@ test('Chocolate programs survive a reload and stay tied to the selected rig', as
     await route.fulfill({ json: map });
   });
   let removed = false;
+  const replacement = 'c'.repeat(64);
   await page.route('**/api/v1/presets/keep-ready', async (route) => {
     await route.fulfill({
       json: removed
-        ? { revisions: [] }
+        ? { revisions: [revision], entries: [{ id: replacement, revision }] }
         : { revisions: [revision], entries: [{ id, revision }] },
     });
   });
@@ -56,6 +57,15 @@ test('Chocolate programs survive a reload and stay tied to the selected rig', as
       .getByRole('combobox', { name: /A · Program 5/ })
       .locator('option:checked'),
   ).toHaveText('Removed from bank');
+  await page.getByRole('button', { name: 'Match bank order' }).click();
+  await expect(
+    page.getByRole('combobox', { name: /A · Program 5/ }),
+  ).toHaveValue(replacement);
+  expect(map.bank_profiles?.[0]?.entries[0]).toBe(id);
+  await page.getByRole('button', { name: 'Save program layout' }).click();
+  await expect
+    .poll(() => map.bank_profiles?.[0]?.entries)
+    .toEqual([replacement, null, null, null]);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,

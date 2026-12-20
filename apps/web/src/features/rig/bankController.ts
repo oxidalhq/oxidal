@@ -34,23 +34,51 @@ export function bankController(
       );
     })?.message;
   const program = last?.kind === 'program' ? last.program : null;
-  const page = !connected
-    ? 'Disconnected'
-    : program === null || program >= 8
-      ? 'Page unknown'
-      : program < 4
-        ? '01 · Scenes'
-        : '02 · Rigs';
-  const scenes = Array.from(
-    { length: 4 },
-    (_, index) =>
-      String.fromCharCode(65 + index) +
-      ' · ' +
-      (control?.scenes?.scenes[index]?.name ?? '—'),
-  );
+  const names = control?.scenes?.scenes ?? [];
+  const display = () => {
+    if (!connected) return { page: 'Disconnected' };
+    if (program === null)
+      return {
+        page: 'Page unknown',
+        hint: 'Check the pedal display. 01 selects scenes and 02 selects rigs.',
+      };
+    if (program >= 8) {
+      const page = Math.floor(program / 4) + 1;
+      return {
+        page: `${String(page).padStart(2, '0')} · Unassigned`,
+        hint: 'Press A+B until the pedal shows 02, then press A–D for a rig.',
+      };
+    }
+    if (program >= 4)
+      return {
+        page: '02 · Rigs',
+        hint: names.length
+          ? 'A+B for scenes'
+          : 'This rig has no scenes. Stay on 02 to switch rigs.',
+      };
+    return {
+      page: '01 · Scenes',
+      hint: names.length
+        ? 'C+D for rigs'
+        : 'This rig has no scenes. Press C+D for 02, then A–D for a rig.',
+    };
+  };
+  const { page, hint } = display();
+  const scenes =
+    page === '01 · Scenes' && names.length
+      ? Array.from(
+          { length: 4 },
+          (_, index) =>
+            String.fromCharCode(65 + index) +
+            ' · ' +
+            (names[index]?.name ?? 'No scene'),
+        )
+      : [];
   return {
     page,
+    hint,
     scenes,
+    assignments: profile.entries,
     binding: (entryId: string) =>
       profile.entries
         .flatMap((id, i) =>

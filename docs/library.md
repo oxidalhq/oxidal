@@ -96,6 +96,29 @@ The level comparison reads existing measurements for the saved versions.
 It does not measure your live input, change gain or predict how loud two
 overlapping rigs will be. Listen to the transitions before a show.
 
+### Playing a mixed bank with Chocolate 1
+
+Before testing footswitches, open **Settings → MIDI → Gapless Bank programs**.
+Choose **Chocolate 1 · scenes and rigs**, check A–D, then **Save program layout**.
+Without a bank layout, Program Changes can recall a Set list preset outside
+the prepared group and return bank pads to Waiting. Prepare the bank in
+Library, then open **Perform → Play**.
+
+| Pedal display | What A–D do                                                                |
+| ------------- | -------------------------------------------------------------------------- |
+| 01            | Select scenes 1–4 in the playing rig. Press C+D for rigs.                  |
+| 02            | Select prepared rigs, including rigs without scenes. Press A+B for scenes. |
+| 03 or higher  | No assignments. Press A+B until the pedal shows 02.                        |
+
+For a TONE3000 import with no scenes, stay on 02 to change rigs. A missing
+scene leaves the sound alone. After a page change, check the pedal display
+until the next Program Change tells Perform which page is active.
+
+If you replace a bank entry, open **Gapless Bank programs** and choose the
+new rig for the affected switch. **Match bank order** previews A–D in the
+current order of the first four bank entries. Review and save to apply it
+once. Later reordering keeps your assignments.
+
 ## Set list
 
 The **Set list** is the ordered list that Perform, **Previous** / **Next**, the

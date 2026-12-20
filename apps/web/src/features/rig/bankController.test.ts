@@ -43,13 +43,36 @@ function control(program: number, changed = false) {
 it('reports only a confirmed Chocolate page, with rig IDs independent of scene positions', () => {
   const result = bankController(profiles, control(0));
   expect(result?.page).toBe('01 · Scenes');
-  expect(result?.scenes).toEqual(['A · Clean', 'B · Blues', 'C · —', 'D · —']);
+  expect(result?.scenes).toEqual([
+    'A · Clean',
+    'B · Blues',
+    'C · No scene',
+    'D · No scene',
+  ]);
   expect(result?.binding('rig1')).toBe('C/D');
   expect(result?.binding('rig2')).toBe('A');
   expect(bankController(profiles, control(4))?.page).toBe('02 · Rigs');
   expect(bankController(profiles, control(4, true))?.page).toBe('Page unknown');
-  expect(bankController(profiles, control(8))?.page).toBe('Page unknown');
+  expect(bankController(profiles, control(8))?.page).toBe('03 · Unassigned');
   expect(bankController([], control(0))).toBeNull();
+});
+
+it('guides scene-free rigs back to the rig page and reports unused pages without inventing scenes', () => {
+  for (const program of [0, 3, 4, 7, 8, 15]) {
+    const result = bankController(profiles, {
+      ...control(program),
+      scenes: null,
+    });
+    expect(result?.scenes).toEqual([]);
+    expect(result?.binding('rig2')).toBe('A');
+    if (program < 4) expect(result?.hint).toContain('Press C+D');
+    else if (program < 8) expect(result?.hint).toContain('Stay on 02');
+    else expect(result?.hint).toContain('Press A+B');
+  }
+  expect(bankController(profiles, control(15))?.page).toBe('04 · Unassigned');
+  expect(bankController(profiles, control(15, true))?.page).toBe(
+    'Page unknown',
+  );
 });
 
 it('keeps the confirmed page on a rig switch and waits for fresh evidence after reconnect', () => {

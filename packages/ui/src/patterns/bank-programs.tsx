@@ -66,6 +66,10 @@ export function BankPrograms({
       profile.entries.some((id, i) => layout.entries[i] !== id)
     : !!profile;
   const invalid = first + size > 128 || first + size === 0;
+  const outOfOrder =
+    chocolate &&
+    rigs.length > 0 &&
+    layout?.entries.some((id, i) => id !== (rigs[i]?.id ?? null));
   return (
     <fieldset disabled={disabled} className="grid min-w-0 gap-3">
       <legend className="mb-1 text-sm font-semibold break-all">{name}</legend>
@@ -105,7 +109,8 @@ export function BankPrograms({
           {chocolate ? (
             <Caption>
               Page 01 · A–D select scenes 1–4. Press C+D to reach page 02 for
-              rigs. Press A+B to return. This layout reserves CC 2 and 3.
+              rigs. Press A+B to return. For rigs without scenes, stay on 02.
+              Higher pages are unassigned. This layout reserves CC 2 and 3.
             </Caption>
           ) : (
             <div className="grid grid-cols-2 gap-2">
@@ -181,6 +186,22 @@ export function BankPrograms({
             <Caption>
               Add rigs to the Gapless Bank in Library to assign them here.
             </Caption>
+          )}
+          {outOfOrder && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  setAssigned(rigs.slice(0, 4).map((rig) => rig.id))
+                }
+              >
+                Match bank order
+              </Button>
+              <Caption>
+                Preview the first four rigs on A–D. Save the layout to apply.
+              </Caption>
+            </div>
           )}
         </>
       )}

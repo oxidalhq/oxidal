@@ -45,3 +45,25 @@ export const Custom: Story = {
     },
   },
 };
+
+export const ReplacedRig: Story = {
+  args: {
+    profile: {
+      input: 'hw:SINCO,0,0',
+      channel: 1,
+      scenes: 4,
+      chocolate: true,
+      entries: ['blues', 'removed', null, null],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Match bank order' }),
+    );
+    await expect(canvas.getByLabelText(/B · Program 6/)).toHaveValue('blue');
+    await expect(
+      canvas.getByRole('button', { name: 'Save program layout' }),
+    ).toBeEnabled();
+  },
+};
