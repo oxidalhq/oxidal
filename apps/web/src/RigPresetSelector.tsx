@@ -93,6 +93,7 @@ import { PresetDetailsDialog } from './PresetDetails';
 import { PresetManagement } from './PresetManagement';
 import { detailsMatch } from './presetMetadata';
 import { useResource } from './resourceContext';
+import { requestScreen } from './screenNavigation';
 
 type Source = Choice['origin'] | 'setlist';
 /** Why a source is empty, and where its presets come from. */
@@ -611,6 +612,24 @@ export function RigPresetSelector({
             (!category || r.genres.some((genre) => genre === category)),
         )
       : [];
+  // Include catalogue hits that are not ready to play. Let Library explain
+  // which captures or packs the unit needs without changing the current rig.
+  const availableNames = new Set([
+    ...items.map((item) => item.name),
+    ...unsaved.map(builtName),
+  ]);
+  const libraryMatches =
+    found && !activeGear && presetType !== 'tone3000'
+      ? sounds.flatMap(({ recipe }) =>
+          recipe &&
+          !availableNames.has(builtName(recipe)) &&
+          !availableNames.has(recipe.name) &&
+          (!category || recipe.genres.some((genre) => genre === category)) &&
+          soundText.get(builtName(recipe))?.includes(found)
+            ? [recipe]
+            : [],
+        )
+      : [];
   // A search lists presets named with the words before those that only
   // mention them in their details, keeping the catalogue order otherwise.
   const shown = found
@@ -942,31 +961,34 @@ export function RigPresetSelector({
               {/* One height for every tab, so switching tabs never resizes the
                   chooser; the list scrolls inside it. */}
               <div className="h-[min(28rem,55dvh)] overflow-y-auto overscroll-contain">
-                {!loading && !shown.length && !unsavedShown.length && (
-                  <div className="grid justify-items-start gap-2 py-4">
-                    <p role="status">
-                      {found || category || activeGear || presetType !== 'all'
-                        ? 'No presets match.'
-                        : EMPTY[shownSource]}
-                    </p>
-                    {(found ||
-                      category ||
-                      activeGear ||
-                      presetType !== 'all') && (
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          setQuery('');
-                          setCategory('');
-                          setGear('');
-                          setPresetType('all');
-                        }}
-                      >
-                        Clear preset filters
-                      </Button>
-                    )}
-                  </div>
-                )}
+                {!loading &&
+                  !shown.length &&
+                  !unsavedShown.length &&
+                  !libraryMatches.length && (
+                    <div className="grid justify-items-start gap-2 py-4">
+                      <p role="status">
+                        {found || category || activeGear || presetType !== 'all'
+                          ? 'No presets match.'
+                          : EMPTY[shownSource]}
+                      </p>
+                      {(found ||
+                        category ||
+                        activeGear ||
+                        presetType !== 'all') && (
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            setQuery('');
+                            setCategory('');
+                            setGear('');
+                            setPresetType('all');
+                          }}
+                        >
+                          Clear preset filters
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 <ul
                   className="grid min-w-0 list-none border-t border-border p-0"
                   aria-label={
@@ -1073,6 +1095,26 @@ export function RigPresetSelector({
                         onClick={() => setRecipePreview(recipe)}
                       >
                         <Info aria-hidden="true" />
+                      </Button>
+                    </li>
+                  ))}
+                  {libraryMatches.map((recipe) => (
+                    <li key={'library:' + recipe.id}>
+                      <Button
+                        variant="ghost"
+                        className="grid h-auto w-full justify-start gap-1 p-2 text-left whitespace-normal"
+                        onClick={() => {
+                          setOpen(false);
+                          requestScreen({
+                            screen: 'oxidal',
+                            query: recipe.name,
+                          });
+                        }}
+                      >
+                        <span>{builtName(recipe)}</span>
+                        <span className="text-xs text-muted-foreground">
+                          Check requirements in Library
+                        </span>
                       </Button>
                     </li>
                   ))}

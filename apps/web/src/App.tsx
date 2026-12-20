@@ -100,6 +100,7 @@ import { EngineSettings } from './EngineSettings';
 import { FeatureBoundary } from './FeatureBoundary';
 import { PhoneMiniPlayer, PlayerTime } from './features/dock/AppDock';
 import { requestTool } from './features/dock/toolNavigation';
+import { noFilters } from './features/library/oxidal/oxidalSounds.model';
 import { PerformanceTools } from './features/library/PerformanceTools';
 import { ProtectOffDialog } from './features/stage/StageControls';
 import { useOutputMute, useProtect } from './features/stage/stageState';
@@ -109,6 +110,7 @@ import { InstalledEffects } from './InstalledEffects';
 import { friendlyError } from './lib/friendlyError';
 import { leaveScreen } from './lib/leaveGuard';
 import { publishPlayer } from './lib/playerFeed';
+import { writeSessionState } from './lib/sessionState';
 import { publishVenue } from './lib/venueFeed';
 import { LiveRig } from './LiveRig';
 import { MidiSettings } from './MidiSettings';
@@ -464,10 +466,12 @@ function InstrumentApp() {
     };
   }, [connected]);
 
-  function openSetupStep(route: FirstRunRoute) {
+  function openSetupStep(route: FirstRunRoute, query?: string) {
     leaveScreen(() => {
       if (route === 'guitars') return setView('guitars');
       if (route === 'library/oxidal') {
+        if (query)
+          writeSessionState('oxidal-sounds-filters', { ...noFilters, query });
         setView('library');
         const url = new URL(window.location.href);
         url.hash = route;
@@ -646,6 +650,8 @@ function InstrumentApp() {
   // Other screens ask for a screen by event (the chain bar, the edge lanes).
   const openScreen = useEffectEvent((target: ScreenTarget) => {
     if (target.screen === 'settings') openSettings(target.section);
+    else if (target.screen === 'oxidal')
+      openSetupStep('library/oxidal', target.query);
     else leaveScreen(() => setView(target.screen));
   });
   useEffect(() => {

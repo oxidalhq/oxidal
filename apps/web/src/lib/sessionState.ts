@@ -22,7 +22,7 @@ function read<T>(key: string, initial: T): T {
     return initial;
   }
 }
-function write(key: string, value: unknown) {
+export function writeSessionState(key: string, value: unknown) {
   try {
     sessionStorage.setItem(prefix + key, JSON.stringify(value));
   } catch {
@@ -39,7 +39,7 @@ export function useSessionState<T>(
     key === null ? initial : read(key, initial),
   );
   useEffect(() => {
-    if (key !== null) write(key, value);
+    if (key !== null) writeSessionState(key, value);
   }, [key, value]);
   return [value, setValue];
 }
@@ -62,7 +62,7 @@ export function useScrollMemory(key: string, ready: boolean) {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         if (restored.current)
-          write(`${key}:scroll`, Math.round(window.scrollY));
+          writeSessionState(`${key}:scroll`, Math.round(window.scrollY));
       });
     };
     window.addEventListener('scroll', save, { passive: true });
@@ -77,7 +77,7 @@ export function useScrollMemory(key: string, ready: boolean) {
 export type ReturnTarget = { hash: string; label: string };
 const returnKey = 'return-target';
 export function setReturnTarget(target: ReturnTarget) {
-  write(returnKey, target);
+  writeSessionState(returnKey, target);
 }
 export function readReturnTarget(): ReturnTarget | null {
   const found = read<ReturnTarget | null>(returnKey, null);

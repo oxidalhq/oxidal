@@ -1021,3 +1021,39 @@ it('lists presets named with the search words before those that only describe th
       .map((b) => b.getAttribute('aria-label')),
   ).toEqual(['Details: Amp B', 'Details: Amp A']);
 });
+
+it('finds both Steckel sounds when only one is ready and leaves playback alone', async () => {
+  library();
+  const recipe = allFactoryRecipes.find((r) => r.id === 'CR-02')!;
+  vi.mocked(unsavedReadySounds).mockResolvedValue([recipe]);
+  const select = vi.fn();
+  render(
+    <RigPresetSelector current={state} disabled={false} onSelect={select} />,
+  );
+  const picker = screen.getByRole('button', {
+    name: /^Playing preset: (?:\d+ )?Amp A(?: |$)/,
+  });
+  await waitFor(() => expect(picker).toBeEnabled());
+  fireEvent.click(picker);
+  fireEvent.change(
+    await screen.findByRole('searchbox', { name: 'Find a preset' }),
+    { target: { value: 'steckel' } },
+  );
+  expect(
+    await screen.findByRole('button', {
+      name: /Beefy Blues Stack.*saved when chosen/,
+    }),
+  ).toBeEnabled();
+  const missing = screen.getByRole('button', {
+    name: /Blue Hammer.*Check requirements/,
+  });
+  const open = vi.fn();
+  window.addEventListener('oxidal-open-screen', open, { once: true });
+  fireEvent.click(missing);
+  expect(open).toHaveBeenCalledWith(
+    expect.objectContaining({
+      detail: { screen: 'oxidal', query: 'Blue Hammer' },
+    }),
+  );
+  expect(select).not.toHaveBeenCalled();
+});
