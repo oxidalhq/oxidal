@@ -563,6 +563,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
     });
     monitor::start(Arc::downgrade(&shared), monitor_updates);
     monitor_history::start(Arc::downgrade(&shared));
+    calibration::survey::start(&shared);
     boosts::watch_playback(Arc::downgrade(&shared));
     midi_recall::start(Arc::downgrade(&shared), midi_event_rx);
     player::follow(Arc::downgrade(&shared));
@@ -694,6 +695,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
             "/calibration",
             get(calibration::state).post(calibration::command),
         )
+        .route("/calibration/preview", post(calibration::preview))
         .route("/calibration/compare", post(calibration::compare))
         .route("/calibration/coverage", get(calibration::coverage))
         .route(

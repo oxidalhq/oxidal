@@ -4119,6 +4119,10 @@ export interface Monitoring {
    * Actual saved source of the running owner; absent for unsaved drafts.
    */
   preset?: LibraryReference | null;
+  /**
+   * @see docs/audio.md#even-out
+   */
+  rig_level?: RigLevel | null;
   rig_phase: string;
   scene_id?: string | null;
   scene_name?: string | null;
@@ -4143,6 +4147,13 @@ export interface Host {
 export interface CoreLoad {
   core: number;
   percent?: number | null;
+}
+export interface RigLevel {
+  lufs?: number | null;
+  modified: boolean;
+  offset_db: number;
+  pending: boolean;
+  target: number;
 }
 export interface TempoState {
   bpm?: number | null;
@@ -4778,6 +4789,11 @@ export interface Snapshot3 {
    * Reported algorithmic and alignment delay; excludes audio devices/transport.
    */
   latency_frames: number;
+  /**
+   * Selecting another saved scene may mark a rig modified without editing its sound.
+   * @see docs/audio.md#even-out
+   */
+  matches_saved_scene?: boolean;
   midi?: Status2;
   model_change?: NodeModelChange | null;
   models?: NodeModels[];

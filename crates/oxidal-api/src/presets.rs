@@ -60,8 +60,11 @@ pub(super) async fn import(
         Ok(bytes) => bytes,
         Err(error) => return failure(error.status(), "Preset upload exceeds the 32 MiB limit"),
     };
+    let levels = shared.calibration.clone();
     job(shared, move |store| {
-        Ok((StatusCode::CREATED, Json(store.import(&bytes)?)).into_response())
+        let preset = store.import(&bytes)?;
+        levels.enqueue(oxidal_presets::LibraryKind::Original, preset.sha256.clone());
+        Ok((StatusCode::CREATED, Json(preset)).into_response())
     })
     .await
 }

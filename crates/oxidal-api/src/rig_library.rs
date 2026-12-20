@@ -818,6 +818,9 @@ pub async fn publish(
                 &oxidal_presets::MidiTemplateTargets::from_manifest(&manifest)?,
             )?;
         }
+        if !request.working && oxidal_presets::LibraryOrigin::from_manifest(&manifest)?==oxidal_presets::LibraryOrigin::Mine {
+            calibration.enqueue(oxidal_presets::LibraryKind::Rig,revision.clone());
+        }
         Ok(RigDocument { revision, manifest })
     })
     .await

@@ -9360,6 +9360,17 @@
             }
           ]
         },
+        "rig_level": {
+          "description": "@see docs/audio.md#even-out",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RigLevel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "rig_phase": {
           "type": "string"
         },
@@ -12954,6 +12965,30 @@
         "topology"
       ]
     },
+    "RigLevel": {
+      "type": "object",
+      "properties": {
+        "lufs": {
+          "type": ["number", "null"],
+          "format": "float"
+        },
+        "modified": {
+          "type": "boolean"
+        },
+        "offset_db": {
+          "type": "number",
+          "format": "float"
+        },
+        "pending": {
+          "type": "boolean"
+        },
+        "target": {
+          "type": "number",
+          "format": "float"
+        }
+      },
+      "required": ["offset_db", "pending", "modified", "target"]
+    },
     "RigNativeSource": {
       "type": "object",
       "properties": {
@@ -14351,6 +14386,10 @@
           "type": "integer",
           "format": "uint32",
           "minimum": 0
+        },
+        "matches_saved_scene": {
+          "description": "Selecting another saved scene may mark a rig modified without editing its sound.\n@see docs/audio.md#even-out",
+          "type": "boolean"
         },
         "midi": {
           "$ref": "#/$defs/Status",

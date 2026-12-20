@@ -29,6 +29,17 @@ pub fn measure(root: &std::path::Path, request: Request) -> Result<f32, String> 
     measure_both(root, request).map(|[stereo, folded]| if mono { folded } else { stereo })
 }
 
+/// Inspect the current control snapshot without saving or opening an audio device.
+/// @see docs/audio.md#even-out
+#[cfg(feature = "native")]
+pub fn measure_edit(
+    root: &std::path::Path,
+    (request, recall): (Request, crate::protocol::Recall),
+) -> Result<f32, String> {
+    let index = usize::from(request.stream.levels.mono);
+    render(root, request, None, Some(recall), None).map(|levels| levels[index])
+}
+
 /// One render read both ways: `[stereo, mono fold]` in LUFS. The factory level
 /// tool records both, so a sound is right in either output mode.
 #[cfg(feature = "native")]

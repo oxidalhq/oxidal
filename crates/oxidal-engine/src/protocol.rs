@@ -219,6 +219,10 @@ pub struct AuthoringCommand {
 pub struct Snapshot {
     /// Actual scalar values differ from the immutable source bundle.
     pub modified: bool,
+    /// Selecting another saved scene may mark a rig modified without editing its sound.
+    /// @see docs/audio.md#even-out
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub matches_saved_scene: bool,
     pub session: String,
     pub revision: u64,
     pub source_revision: String,

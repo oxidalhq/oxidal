@@ -225,6 +225,7 @@ impl Session {
         );
         let state = Snapshot {
             modified: false,
+            matches_saved_scene: false,
             session: format!(
                 "rig-{}-{}",
                 std::process::id(),
@@ -520,6 +521,22 @@ impl Session {
                 .find(|s| Some(&s.id) == state.scene.as_ref())
                 .filter(matches)
                 .or_else(|| scenes.scenes.iter().find(matches));
+            state.matches_saved_scene = selected.is_some_and(|scene| {
+                state.eq == self.initial_eq
+                    && state.models.is_empty()
+                    && state.working.is_empty()
+                    && state.controls.len() == self.initial.len()
+                    && state
+                        .controls
+                        .iter()
+                        .zip(&self.initial)
+                        .all(|(current, initial)| {
+                            current.target == initial.target
+                                && current.value as f32
+                                    == scene_value(scene, &current.target).unwrap_or(initial.value)
+                                        as f32
+                        })
+            });
             state.scene = selected.map(|s| s.id.clone());
             state.branches = scenes
                 .branches
@@ -1646,6 +1663,7 @@ mod scene_control_tests {
                 })
                 .unwrap();
             assert_eq!(session.snapshot().scene.as_deref(), Some("b"), "{key}");
+            assert!(session.snapshot().matches_saved_scene);
         }
         match prepare("urn:oxidal:scenes:6") {
             Err(error) => assert_eq!(error, UNSUPPORTED_SCENES),

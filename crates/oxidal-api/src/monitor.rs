@@ -60,6 +60,9 @@ pub struct Monitoring {
     /// Actual saved source of the running owner; absent for unsaved drafts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preset: Option<LibraryReference>,
+    /// @see docs/audio.md#even-out
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rig_level: Option<crate::calibration::survey::RigLevel>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub set_entry: Option<oxidal_presets::ResolvedOccurrence>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -361,7 +364,23 @@ pub(super) fn start(shared: Weak<Shared>, updates: watch::Sender<Monitoring>) {
                 } else {
                     (None, None, None, None)
                 };
+            let rig_level = preset.as_ref().and_then(|p| {
+                let modified = if p.kind == LibraryKind::Rig {
+                    rig.control
+                        .as_ref()
+                        .is_some_and(|c| c.modified && !c.matches_saved_scene)
+                } else {
+                    native.modified
+                };
+                shared.calibration.rig_level(
+                    p,
+                    scene_id.as_deref(),
+                    shared.levels.current().mono,
+                    modified,
+                )
+            });
             updates.send_replace(Monitoring {
+                rig_level,
                 owner_session,
                 control_revision,
                 scene_id,

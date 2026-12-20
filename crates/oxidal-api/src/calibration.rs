@@ -1,5 +1,6 @@
 //! Background reference rendering measures saved presets without changing live playback.
 mod bank;
+pub(crate) mod survey;
 use crate::{Shared, failure};
 use axum::{
     Json,
@@ -207,6 +208,8 @@ pub struct CalibrationCommand {
 pub(crate) struct Store {
     path: PathBuf,
     value: Mutex<Calibration>,
+    survey: Mutex<survey::Survey>,
+    yield_survey: tokio::sync::Notify,
     progress: Mutex<Progress>,
     playback: Mutex<Option<Calibration>>,
     command: tokio::sync::Mutex<()>,
@@ -237,9 +240,15 @@ impl Store {
                 }
             }
         }
+        let survey = std::fs::read(path.with_file_name("level-survey.json"))
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
         Self {
             path,
             value: Mutex::new(value),
+            survey: Mutex::new(survey),
+            yield_survey: tokio::sync::Notify::new(),
             progress: Mutex::new(Progress::default()),
             playback: Mutex::new(None),
             command: tokio::sync::Mutex::new(()),
@@ -640,6 +649,14 @@ async fn measure(
     target: Target,
     stream: &oxidal_audio::StreamConfig,
 ) -> Result<f32, String> {
+    measure_with_cancel(shared, target, stream, &shared.calibration.cancel).await
+}
+async fn measure_with_cancel(
+    shared: &Shared,
+    target: Target,
+    stream: &oxidal_audio::StreamConfig,
+    cancel: &AtomicBool,
+) -> Result<f32, String> {
     let _library = shared.library_access.read().await;
     let executable = shared
         .config
@@ -652,13 +669,7 @@ async fn measure(
         peak_db: INPUT_LEVEL_PEAK_DB,
         seconds: MEASURE_SECONDS,
     };
-    render(
-        executable,
-        &shared.config.preset_dir,
-        &request,
-        &shared.calibration.cancel,
-    )
-    .await
+    render(executable, &shared.config.preset_dir, &request, cancel).await
 }
 
 async fn render(
@@ -672,7 +683,7 @@ async fn render(
         root,
         serde_json::to_vec(request).map_err(|e| e.to_string())?,
         cancel,
-        false,
+        "--measure-loudness",
     )
     .await?;
     serde_json::from_slice::<Result<f32, String>>(&reply)
@@ -692,10 +703,28 @@ pub(super) async fn compare(
     State(shared): State<Arc<Shared>>,
     Json(cursor): Json<Comparison>,
 ) -> Response {
+    render_cursor(shared, cursor, false).await
+}
+
+/// Inspect a live mixed rig without changing its saved or sounding level.
+/// @see docs/audio.md#even-out
+pub(super) async fn preview(
+    State(shared): State<Arc<Shared>>,
+    Json(cursor): Json<Comparison>,
+) -> Response {
+    render_cursor(shared, cursor, true).await
+}
+async fn render_cursor(shared: Arc<Shared>, cursor: Comparison, preview: bool) -> Response {
     if let Some(reason) = shared.protect.refuse(false) {
         return crate::protect::locked(reason).into_response();
     }
-    let Ok(_command) = shared.calibration.command.try_lock() else {
+    shared.calibration.yield_survey.notify_waiters();
+    let Ok(_command) = tokio::time::timeout(
+        Duration::from_millis(500),
+        shared.calibration.command.lock(),
+    )
+    .await
+    else {
         return failure(StatusCode::CONFLICT, "Another measurement is active");
     };
     if shared.calibration.progress().running {
@@ -707,7 +736,7 @@ pub(super) async fn compare(
         snapshot.control,
         shared.config.rig_worker.as_ref(),
     ) else {
-        return failure(StatusCode::CONFLICT, "Open a saved mixed rig first");
+        return failure(StatusCode::CONFLICT, "Start a mixed rig first");
     };
     if snapshot.phase != oxidal_audio::lifecycle::AudioPhase::Running
         || control.session != cursor.session
@@ -715,7 +744,7 @@ pub(super) async fn compare(
         || control.source_revision != cursor.source_revision
         || settings.revision != cursor.source_revision
     {
-        return failure(StatusCode::CONFLICT, "Rig changed. Reopen the comparison");
+        return failure(StatusCode::CONFLICT, "Rig changed. Try again.");
     }
     let request = Request {
         target: Target::Scene {
@@ -735,10 +764,34 @@ pub(super) async fn compare(
         &shared.config.preset_dir,
         bytes,
         &AtomicBool::new(false),
-        true,
+        if preview {
+            "--measure-edit"
+        } else {
+            "--compare-rig"
+        },
     )
     .await
     {
+        Ok(data) if preview => {
+            let latest = shared.rig_playback.snapshot();
+            if latest.control.as_ref().is_none_or(|c| {
+                c.session != cursor.session
+                    || c.revision != cursor.revision
+                    || c.source_revision != cursor.source_revision
+            }) {
+                return failure(
+                    StatusCode::CONFLICT,
+                    "The rig changed during measurement. Try again.",
+                );
+            }
+            match serde_json::from_slice::<Result<f32, String>>(&data) {
+                Ok(Ok(lufs)) if lufs.is_finite() && lufs > -70. => Json(lufs).into_response(),
+                _ => failure(
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    "Could not measure this edit. Check for silent paths or missing models.",
+                ),
+            }
+        }
         Ok(data) if data.len() > 4 && (data.len() - 4).is_multiple_of(8) => (
             [
                 (header::CONTENT_TYPE, "application/octet-stream"),
@@ -759,22 +812,22 @@ async fn run_worker(
     root: &std::path::Path,
     mut bytes: Vec<u8>,
     cancel: &AtomicBool,
-    compare: bool,
+    mode: &str,
 ) -> Result<Vec<u8>, String> {
     use std::process::Stdio;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    let limit = if compare { 8 * 1024 * 1024 } else { 2048 };
+    let limit = if mode == "--compare-rig" {
+        8 * 1024 * 1024
+    } else {
+        2048
+    };
 
     bytes.push(b'\n');
     let runtime = root.join("measurement-runtime");
     std::fs::create_dir_all(&runtime).map_err(|e| e.to_string())?;
     let runtime = std::fs::canonicalize(runtime).map_err(|e| e.to_string())?;
     let mut child = tokio::process::Command::new(executable)
-        .arg(if compare {
-            "--compare-rig"
-        } else {
-            "--measure-loudness"
-        })
+        .arg(mode)
         .env("OXIDAL_QUALIFICATION_DATA", runtime)
         .env("OXIDAL_PRESET_DIR", root)
         .env("OXIDAL_BUNDLE_STORE", root.join("bundles"))
@@ -1057,6 +1110,7 @@ pub(super) async fn command(
     let Ok(Json(command)) = body else {
         return failure(StatusCode::BAD_REQUEST, "Invalid calibration command");
     };
+    shared.calibration.yield_survey.notify_waiters();
     let _command = shared.calibration.command.lock().await;
     let running = shared.calibration.progress().running;
     match command.action {
