@@ -787,3 +787,33 @@ fn inner_bypass_needs_version_five_and_a_complete_bounded_bool_set() {
         assert!(parse(&older).is_err(), "{old}");
     }
 }
+
+#[test]
+fn fast_lane_only_focuses_the_original_dry_factory_wah() {
+    let mut value = scene_controls_manifest();
+    value["extensions"]["urn:oxidal:authoring"] =
+        json!({"origin":"oxidal_example","factory_recipe":"MT-20","factory_version":1});
+    value["oxidal"]["lv2"][0]["pluginUri"] = json!("urn:oxidal:plugin:wah#stereo");
+    value["oxidal"]["lv2"][0]["controls"] = json!({"mix":0,"position":50});
+    for (i, name) in ["Chug", "Fast"].into_iter().enumerate() {
+        let scene = &mut value["extensions"][SCENES_EXTENSION]["scenes"][i];
+        scene["id"] = json!(format!("scene-{}", i + 1));
+        scene["name"] = json!(name);
+        scene["controls"] = json!([{"node":"fx","symbol":"mix","value":0},{"node":"fx","symbol":"position","value":50}]);
+    }
+    let parse = |v: &Value| Manifest::parse(&serde_json::to_vec(v).unwrap()).unwrap();
+    let m = parse(&value);
+    let played = m.playback_scenes().unwrap().unwrap();
+    assert_eq!(played.scenes[0].controls[0].value, 0.0);
+    assert_eq!(played.scenes[1].controls[0].value, 75.0);
+    assert_eq!(played.scenes[1].controls[1].value, 95.0);
+    assert_eq!(
+        m.scenes().unwrap().unwrap().scenes[1].controls[0].value,
+        0.0
+    );
+    value["extensions"][SCENES_EXTENSION]["scenes"][1]["controls"][0]["value"] = json!(10);
+    assert_eq!(
+        parse(&value).playback_scenes().unwrap().unwrap().scenes[1].controls[0].value,
+        10.0
+    );
+}

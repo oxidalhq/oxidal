@@ -511,14 +511,14 @@ export const refreshMetalRecipes: FactoryRecipe[] = [
     inspiration:
       'Fast, aggressive, mid-forward thrash metal of the 1980s: a tight, modified stack and a wild, wah-driven lead.',
     performance:
-      'Chug is the tight rhythm. Fast backs off the low end for fast tremolo picking. Lead sets the wah mid-sweep with the level lift, and Break opens the amp for a slow, heavy break.',
+      'Chug is the tight rhythm. Fast cuts lows and blends in a near-toe wah for a sharper pick attack. Lead sets the wah mid-sweep with the level lift, and Break opens the amp for a slow, heavy break.',
     before: [wah(50, 55, 75, 0), lowCutScene(80)],
     voices: [voice('Stack', nam('jmp-modded'), nam('ir-jcm900'))],
     after: [verb(BLOOM.room, 0.9, 6)],
     scenes: sends(
       1.25,
       ['Chug', 0.9, { cut: { freq: 115 } }],
-      ['Fast', 0.8, { cut: { freq: 175 } }],
+      ['Fast', 0.8, { cut: { freq: 175 }, wah: { mix: 75, position: 95 } }],
       ['Lead', 1, { wah: { mix: 100, position: 55 } }, LEAD],
       ['Break', 1, { cut: { freq: 45 } }],
     ),

@@ -168,6 +168,31 @@ impl Manifest {
                 .any(|s| s.id == entry.scene && s.name == entry.opening)
         {
             scenes.initial_scene = Some(entry.scene.clone());
+            // The original pre-amp cut alone left Fast almost identical to Chug.
+            // Only adjust the original dry wah on the installed factory example.
+            if recipe == "MT-20"
+                && let Some(wah) = self.oxidal.as_ref().and_then(|rig| {
+                    rig.lv2
+                        .iter()
+                        .find(|p| p.plugin_uri == "urn:oxidal:plugin:wah#stereo")
+                })
+                && let Some(fast) = scenes.scenes.iter_mut().find(|s| s.id == entry.scene)
+            {
+                let matches = |symbol: &str, value: f64| {
+                    fast.controls
+                        .iter()
+                        .any(|c| c.node == wah.id && c.symbol == symbol && c.value == value)
+                };
+                if matches("mix", 0.0) && matches("position", 50.0) {
+                    for control in fast.controls.iter_mut().filter(|c| c.node == wah.id) {
+                        match control.symbol.as_str() {
+                            "mix" => control.value = 75.0,
+                            "position" => control.value = 95.0,
+                            _ => (),
+                        }
+                    }
+                }
+            }
         }
         Ok(Some(scenes))
     }

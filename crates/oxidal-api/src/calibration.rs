@@ -537,7 +537,7 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
             .as_ref()
             .map(|host| host.lv2.as_slice())
             .unwrap_or_default();
-        let Some(scenes) = manifest.scenes().ok().flatten() else {
+        let Some(scenes) = manifest.playback_scenes().ok().flatten() else {
             // A preset with effects and no scenes is measured as a whole.
             items.push(Item {
                 key: format!("scenes:{}", manifest.id),
