@@ -1353,6 +1353,28 @@ const calibrationValidator = ajv.compile<CalibrationState>({
   $ref: '#/$defs/CalibrationState',
 });
 /** Even out all: state, or a run / run_all / cancel / reset command. */
+export type CompareCursor = Pick<
+  NonNullable<RigAudioState['control']>,
+  'session' | 'revision' | 'source_revision'
+>;
+export async function compareRig(cursor: CompareCursor, signal: AbortSignal) {
+  const response = await fetch('/api/v1/calibration/compare', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(cursor),
+    signal,
+  });
+  if (!response.ok) await presetResponse(response);
+  if (
+    !response.ok ||
+    !response.headers
+      .get('content-type')
+      ?.startsWith('application/octet-stream')
+  )
+    throw new Error('Comparison unavailable');
+  return response.arrayBuffer();
+}
+
 export async function calibration(
   action?: Contract['calibration_command']['action'],
   signal?: AbortSignal,

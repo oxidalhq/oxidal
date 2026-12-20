@@ -692,6 +692,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
             "/calibration",
             get(calibration::state).post(calibration::command),
         )
+        .route("/calibration/compare", post(calibration::compare))
         .route("/calibration/coverage", get(calibration::coverage))
         .route(
             "/native/defaults",

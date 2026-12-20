@@ -10,6 +10,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 | "--check-occurrence"
                 | "--measure-loudness"
                 | "--measure-tone"
+                | "--compare-rig"
                 | "--measure-loudness-both"
         )
     ) {
@@ -78,6 +79,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     if !args.is_empty() {
         // The factory level tool reads stereo and mono from one render.
         // @see scripts/factory-levels.mjs
+        if args == ["--compare-rig"] {
+            let request = serde_json::from_slice(&frame(&mut std::io::stdin().lock())?)?;
+            let data = oxidal_engine::measurement::compare(
+                model_root.as_deref().ok_or("Model store unavailable")?,
+                request,
+            )?;
+            std::io::stdout().lock().write_all(&data)?;
+            return Ok(());
+        }
         if args == ["--measure-tone"] {
             let request = serde_json::from_slice(&frame(&mut std::io::stdin().lock())?)?;
             let result = oxidal_engine::measurement::measure_tone(

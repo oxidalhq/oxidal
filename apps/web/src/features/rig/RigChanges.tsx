@@ -4,6 +4,7 @@ import { type ReactNode, useRef, useState } from 'react';
 import { Button } from '@oxidal/design-system/components/button';
 import { RigEditHistory } from '@oxidal/design-system/patterns/rig-edit-history';
 
+import { MatchedComparison } from './MatchedComparison';
 import { laneBlockId, rigBusy } from './mixedRigViewModel';
 import type { RigViewProps } from './useMixedRigSession';
 import { type RigChange, useRigChanges } from './useRigChanges';
@@ -121,6 +122,23 @@ export function useRigChangeTools({ rig, vm }: RigViewProps): RigChangeTools {
             Unsaved preset edits
           </p>
         )}
+        {control &&
+          (live.length > 0 || !!rig.copyOnEdit) &&
+          !held &&
+          !vm.draftCount &&
+          vm.state.phase === 'running' && (
+            <MatchedComparison
+              key={JSON.stringify([scope, control.revision])}
+              disabled={
+                waiting || vm.protected || !!control.scene_transitioning
+              }
+              cursor={{
+                session: control.session,
+                revision: control.revision,
+                source_revision: control.source_revision,
+              }}
+            />
+          )}
         {shown.length > 0 && (
           <ul
             aria-label="Changes list"

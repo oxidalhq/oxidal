@@ -33,11 +33,113 @@ pub fn measure(root: &std::path::Path, request: Request) -> Result<f32, String> 
 /// tool records both, so a sound is right in either output mode.
 #[cfg(feature = "native")]
 pub fn measure_both(root: &std::path::Path, request: Request) -> Result<[f32; 2], String> {
-    render(root, request, None)
+    render(root, request, None, None, None)
 }
 
 #[cfg(feature = "native")]
 mod tone;
+
+#[cfg(feature = "native")]
+pub fn compare(
+    root: &std::path::Path,
+    pair: (Request, crate::protocol::Recall),
+) -> Result<Vec<u8>, String> {
+    let (request, recall) = pair;
+    let rate = request.stream.input.sample_rate;
+    if rate > 96000 || request.seconds > 8.0 {
+        return Err("Comparison needs up to 96 kHz and eight seconds".into());
+    }
+    let mono = usize::from(request.stream.levels.mono);
+    let mut original = request.target.clone();
+    if let Target::Scene { revision, .. } = &mut original {
+        use oxidal_presets::{BundleStore, CatalogStore, LibraryKind};
+        let catalog = CatalogStore::open(root.to_owned()).map_err(|e| e.to_string())?;
+        if let Some(source) = catalog
+            .working_source(LibraryKind::Rig, revision)
+            .map_err(|e| e.to_string())?
+        {
+            if BundleStore::new(root.join("bundles"))
+                .manifest(source)
+                .is_ok()
+            {
+                *revision = source.to_owned();
+            } else {
+                original = Target::Tone3000 {
+                    id: source.to_owned(),
+                    owned: false,
+                };
+            }
+        }
+    }
+    let phrase = |target, edit| {
+        let mut samples = Vec::new();
+        let levels = render(
+            root,
+            Request {
+                target,
+                stream: request.stream.clone(),
+                peak_db: request.peak_db,
+                seconds: request.seconds,
+            },
+            None,
+            edit,
+            Some(&mut samples),
+        )?;
+        // Skip the same settling second as the loudness meter.
+        samples.drain(..(rate as usize).min(samples.len()));
+        Ok::<_, String>((levels[mono], samples))
+    };
+    let saved = phrase(original, None)?;
+    let edited = phrase(request.target, Some(recall))?;
+    matched_pcm(rate, [saved, edited])
+}
+
+/// Rate (u32 LE), then interleaved saved L/R and edited L/R (i16 LE).
+/// Attenuate only, including a common peak margin. @see docs/audio.md
+#[cfg(any(test, feature = "native"))]
+fn matched_pcm(rate: u32, pair: [(f32, Vec<[f32; 2]>); 2]) -> Result<Vec<u8>, String> {
+    let frames = pair[0].1.len();
+    if frames == 0
+        || frames != pair[1].1.len()
+        || pair.iter().any(|(db, samples)| {
+            !db.is_finite() || *db <= -70.0 || samples.iter().flatten().any(|x| !x.is_finite())
+        })
+    {
+        return Err("Cannot match these readings".into());
+    }
+    let target = pair[0].0.min(pair[1].0).min(-25.0);
+    let gains = pair
+        .each_ref()
+        .map(|(db, _)| 10f32.powf((target - db) / 20.0));
+    let mut peak = 0.8f32;
+    for ((_, samples), gain) in pair.iter().zip(gains) {
+        for x in samples.iter().flatten() {
+            peak = peak.max(x.abs() * gain);
+        }
+    }
+    let mut data = Vec::with_capacity(4 + frames * 8);
+    data.extend(rate.to_le_bytes());
+    for i in 0..frames {
+        for ((_, samples), gain) in pair.iter().zip(gains) {
+            for x in samples[i] {
+                data.extend(((x * gain * (0.8 / peak) * 32767.0).round() as i16).to_le_bytes());
+            }
+        }
+    }
+    Ok(data)
+}
+
+#[test]
+fn comparison_attenuates_louder_side_and_preserves_channels() {
+    let bytes = matched_pcm(
+        48000,
+        [(-26., vec![[0.4, -0.2]]), (-19.9794, vec![[0.8, -0.4]])],
+    )
+    .unwrap();
+    assert_eq!(&bytes[0..4], &48000u32.to_le_bytes());
+    assert_eq!(&bytes[4..8], &bytes[8..12]);
+    assert!(matched_pcm(48000, [(-70., vec![[0., 0.]]), (-20., vec![[1., 1.]])]).is_err());
+}
 
 /// Offline mono comparison with the same reference as calibration.
 /// @see docs/factory-collection.md
@@ -45,7 +147,7 @@ mod tone;
 pub fn measure_tone(root: &std::path::Path, request: Request) -> Result<serde_json::Value, String> {
     request.stream.validate()?;
     let mut profile = tone::Profile::new(request.stream.input.sample_rate);
-    let lufs = render(root, request, Some(&mut profile))?;
+    let lufs = render(root, request, Some(&mut profile), None, None)?;
     profile.report(lufs)
 }
 
@@ -54,6 +156,8 @@ fn render(
     root: &std::path::Path,
     request: Request,
     mut profile: Option<&mut tone::Profile>,
+    recall: Option<crate::protocol::Recall>,
+    mut preview: Option<&mut Vec<[f32; 2]>>,
 ) -> Result<[f32; 2], String> {
     use oxidal_audio::tools::{HostLevels, HostSignal, HostUtility};
     use oxidal_tone3000::Engine;
@@ -99,7 +203,7 @@ fn render(
             let settings = crate::protocol::StartRig {
                 revision,
                 stream: request.stream.clone(),
-                recall: None,
+                recall,
                 prepared: vec![],
                 midi: None,
             };
@@ -110,7 +214,9 @@ fn render(
                 crate::protocol::BUFFER_BUDGET,
                 Some(root),
             )?;
-            if let Some(scene) = scene {
+            if settings.recall.is_none()
+                && let Some(scene) = scene
+            {
                 rig.active_mut().prepare_initial_scene(scene)?;
             }
             Renderer::Mixed(rig)
@@ -229,6 +335,17 @@ fn render(
         }
         if let Some(meter) = &mut profile {
             meter.feed(&left, &right);
+        }
+        // The reference meter clears its output to silence after measuring.
+        // Keep only the isolated render and match the meter's channel fold.
+        if let Some(samples) = &mut preview {
+            samples.extend(left.iter().zip(&right).map(|(&l, &r)| {
+                if request.stream.levels.mono {
+                    [(l + r) * 0.5; 2]
+                } else {
+                    [l, r]
+                }
+            }));
         }
         fold_left.copy_from_slice(&left);
         fold_right.copy_from_slice(&right);
@@ -373,6 +490,36 @@ mod tests {
         };
         let quiet = render(-24.0);
         let loud = render(-18.0);
+        let comparison = compare(
+            &root,
+            (
+                Request {
+                    target: Target::Scene {
+                        revision: revision.clone(),
+                        scene: None,
+                    },
+                    stream,
+                    peak_db: -18.0,
+                    seconds: 1.0,
+                },
+                crate::protocol::Recall {
+                    source_revision: revision,
+                    values: vec![],
+                    eq: None,
+                    working: vec![],
+                    models: vec![],
+                    sleep_enabled: None,
+                },
+            ),
+        )
+        .unwrap();
+        assert!(comparison.len() >= 48000 * 8);
+        assert!(comparison[4..].iter().any(|b| *b != 0));
+        assert!(
+            comparison[4..]
+                .chunks_exact(8)
+                .all(|frame| frame[0..4] == frame[4..])
+        );
         assert!(quiet.is_finite());
         assert!((loud - quiet - 6.0).abs() < 0.1, "{quiet} -> {loud}");
         std::fs::remove_dir_all(root).unwrap();

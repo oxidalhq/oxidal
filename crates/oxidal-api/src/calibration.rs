@@ -620,15 +620,114 @@ async fn render(
     request: &Request,
     cancel: &AtomicBool,
 ) -> Result<f32, String> {
+    let reply = run_worker(
+        executable,
+        root,
+        serde_json::to_vec(request).map_err(|e| e.to_string())?,
+        cancel,
+        false,
+    )
+    .await?;
+    serde_json::from_slice::<Result<f32, String>>(&reply)
+        .map_err(|_| "Invalid measurement reply")?
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Comparison {
+    session: String,
+    revision: u64,
+    source_revision: String,
+}
+
+/// Only a cursor comes from the browser. The audio owner supplies all the settings.
+pub(super) async fn compare(
+    State(shared): State<Arc<Shared>>,
+    Json(cursor): Json<Comparison>,
+) -> Response {
+    if let Some(reason) = shared.protect.refuse(false) {
+        return crate::protect::locked(reason).into_response();
+    }
+    let Ok(_command) = shared.calibration.command.try_lock() else {
+        return failure(StatusCode::CONFLICT, "Another measurement is active");
+    };
+    if shared.calibration.progress().running {
+        return failure(StatusCode::CONFLICT, "Wait for Even out to finish");
+    }
+    let snapshot = shared.rig_playback.snapshot();
+    let (Some(settings), Some(control), Some(worker)) = (
+        snapshot.configured,
+        snapshot.control,
+        shared.config.rig_worker.as_ref(),
+    ) else {
+        return failure(StatusCode::CONFLICT, "Open a saved mixed rig first");
+    };
+    if snapshot.phase != oxidal_audio::lifecycle::AudioPhase::Running
+        || control.session != cursor.session
+        || control.revision != cursor.revision
+        || control.source_revision != cursor.source_revision
+        || settings.revision != cursor.source_revision
+    {
+        return failure(StatusCode::CONFLICT, "Rig changed. Reopen the comparison");
+    }
+    let request = Request {
+        target: Target::Scene {
+            revision: settings.revision,
+            scene: control.scene.clone(),
+        },
+        stream: settings.stream,
+        peak_db: INPUT_LEVEL_PEAK_DB,
+        seconds: MEASURE_SECONDS,
+    };
+    let Ok(bytes) = serde_json::to_vec(&(request, control.recall())) else {
+        return failure(StatusCode::INTERNAL_SERVER_ERROR, "Cannot read the edit");
+    };
+    let _library = shared.library_access.read().await;
+    match run_worker(
+        worker,
+        &shared.config.preset_dir,
+        bytes,
+        &AtomicBool::new(false),
+        true,
+    )
+    .await
+    {
+        Ok(data) if data.len() > 4 && (data.len() - 4).is_multiple_of(8) => (
+            [
+                (header::CONTENT_TYPE, "application/octet-stream"),
+                (header::CACHE_CONTROL, "no-store"),
+            ],
+            data,
+        )
+            .into_response(),
+        _ => failure(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Could not match the saved and edited sounds. Check for silent paths or missing models.",
+        ),
+    }
+}
+
+async fn run_worker(
+    executable: &std::path::Path,
+    root: &std::path::Path,
+    mut bytes: Vec<u8>,
+    cancel: &AtomicBool,
+    compare: bool,
+) -> Result<Vec<u8>, String> {
     use std::process::Stdio;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    let mut bytes = serde_json::to_vec(request).map_err(|e| e.to_string())?;
+    let limit = if compare { 8 * 1024 * 1024 } else { 2048 };
+
     bytes.push(b'\n');
     let runtime = root.join("measurement-runtime");
     std::fs::create_dir_all(&runtime).map_err(|e| e.to_string())?;
     let runtime = std::fs::canonicalize(runtime).map_err(|e| e.to_string())?;
     let mut child = tokio::process::Command::new(executable)
-        .arg("--measure-loudness")
+        .arg(if compare {
+            "--compare-rig"
+        } else {
+            "--measure-loudness"
+        })
         .env("OXIDAL_QUALIFICATION_DATA", runtime)
         .env("OXIDAL_PRESET_DIR", root)
         .env("OXIDAL_BUNDLE_STORE", root.join("bundles"))
@@ -643,7 +742,7 @@ async fn render(
         .stdout
         .take()
         .ok_or("Measurement output unavailable")?
-        .take(2049);
+        .take((limit + 1) as u64);
     let operation = async {
         input.write_all(&bytes).await.map_err(|e| e.to_string())?;
         drop(input);
@@ -653,11 +752,10 @@ async fn render(
             .await
             .map_err(|e| e.to_string())?;
         let status = child.wait().await.map_err(|e| e.to_string())?;
-        if !status.success() || reply.len() > 2048 {
+        if !status.success() || reply.len() > limit {
             return Err("Background measurement failed".into());
         }
-        serde_json::from_slice::<Result<f32, String>>(&reply)
-            .map_err(|_| "Invalid measurement reply")?
+        Ok(reply)
     };
     let result = tokio::select! {
         result = tokio::time::timeout(Duration::from_secs(120), operation) => result.unwrap_or_else(|_| Err("Background measurement timed out".into())),

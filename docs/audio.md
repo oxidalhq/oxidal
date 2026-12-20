@@ -140,6 +140,16 @@ The live ALSA path limits sample peaks after master volume to −1 dBFS. Both ch
 
 Device history counts frames above the ceiling before protection (`limited_frames_total` in CSV). Output meters measure the result. If the counter rises often, lower the master. The guard cannot repair distortion at the input or inside a pedal.
 
+## Matched comparison
+
+For a saved mixed rig with live control changes, open **Preset changes** or **Review & undo** and choose **Prepare matched A/B**. The device renders the same eight-second reference phrase twice, once through the saved scene and once through the current control snapshot. The isolated worker uses CPU while it prepares. Wait for a break in playing on a demanding rig.
+
+Choose **A · Saved** or **B · Edited** to hear the loop through the browser's output. Start with a low playback volume. Switching between the two keeps the same position. **Stop** or close the changes panel to stop playback. The comparison leaves the device's playing rig, calibration and saved sound alone. This option requires a saved mixed rig, with no outstanding scene drafts. An automatic working copy uses its original saved rig or imported TONE3000 sound as the A side.
+
+The worker measures after one settling second, respects the current mono fold and brings both versions down to the quieter reading or −25 LUFS, whichever is lower. A common peak limit preserves the difference. Silent or invalid renders are rejected. The preview excludes the venue EQ and master level.
+
+The browser posts the mixed control session, source revision and control revision to `/api/v1/calibration/compare`. The device checks them against its snapshot before preparing the clips. A successful reply contains a little-endian unsigned 32-bit sample rate followed by interleaved signed 16-bit little-endian frames in saved left, saved right, edited left, edited right order. The reply is sent with caching disabled.
+
 ## Even out
 
 In Rig, choose **Even out this preset** from **Boost** or the bottom bar's **Rig preferences**. On a smaller Focus screen, open **Tools**. This runs the reference phrase through the indicated saved version, including every scene of a mixed rig. Imported TONE3000 originals and saved copies are measured separately. Save and play a draft first. Unsaved changes stay out of the measurement. The device applies the new correction after the run. The background render uses processor time, so leave it until a break in playing.
