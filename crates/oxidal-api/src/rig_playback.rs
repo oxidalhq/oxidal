@@ -676,7 +676,12 @@ impl Owner {
         if self.model_pending() {
             return Err("Finish model preparation before applying Audio settings".into());
         }
-        if !restoring && !matches!(self.state.phase, AudioPhase::Running | AudioPhase::Stopped) {
+        if !restoring
+            && !matches!(
+                self.state.phase,
+                AudioPhase::Running | AudioPhase::Stopped | AudioPhase::Failed
+            )
+        {
             return Err("Wait for mixed audio to finish preparing before changing settings".into());
         }
         let previous = self
@@ -2444,16 +2449,20 @@ mod tests {
                 "modified":false,"session":"worker","revision":1,"source_revision":settings.revision,
                 "controls":[],"buffer_bytes":0,"latency_frames":0
             })).unwrap();
-            let reply = WorkerReply {
+            let mut reply = WorkerReply {
                 control,
                 telemetry: Default::default(),
                 processed_frames: 128,
                 error: (mode == "failed").then(|| "Candidate rejected".into()),
             };
             let executable = root.join("worker");
-            let reply = serde_json::to_string(&reply).unwrap();
-            std::fs::write(&executable, format!("#!/bin/sh\nwhile IFS= read -r request; do\nsleep 0.1\nprintf '%s\\n' '{reply}'\ndone\n")).unwrap();
-            std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).unwrap();
+            let install_worker = |reply: &WorkerReply| {
+                let reply = serde_json::to_string(reply).unwrap();
+                std::fs::write(&executable, format!("#!/bin/sh\nwhile IFS= read -r request; do\nsleep 0.1\nprintf '%s\\n' '{reply}'\ndone\n")).unwrap();
+                std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700))
+                    .unwrap();
+            };
+            install_worker(&reply);
             let (shutdown, signal) = watch::channel(false);
             let _keep = shutdown;
             let policy = Arc::new(Policy::new(root.join("presets/boot-audio.json")));
@@ -2465,7 +2474,7 @@ mod tests {
                     native_worker: None,
                     audio_worker: None,
                     graph_worker: None,
-                    rig_worker: Some(executable),
+                    rig_worker: Some(executable.clone()),
                     mapping_path: root.join("mapping"),
                     preset_dir: root.join("presets"),
                     media_dir: None,
@@ -2540,6 +2549,37 @@ mod tests {
             assert!(rig.dispatch(draft("not-a-revision")).await.is_err());
             assert_eq!(rig.snapshot().configured.unwrap().revision, "c".repeat(64));
             assert_eq!(rig.snapshot().phase, want_after(mode));
+            if mode == "failed" {
+                // Applying a larger buffer must start recovery without a retry
+                // at the buffer size that failed.
+                let s = rig.snapshot();
+                reply.error = None;
+                reply.control.source_revision = configured.revision.clone();
+                install_worker(&reply);
+                let mut stream = configured.stream;
+                stream.input.period_frames = 256;
+                stream.output.period_frames = 256;
+                let preparing = rig
+                    .dispatch(RigAudioCommand {
+                        session: s.session,
+                        expected_revision: s.revision,
+                        action: RigAudioAction::Reconfigure { stream },
+                    })
+                    .await
+                    .unwrap();
+                assert_eq!(preparing.phase, AudioPhase::Starting);
+                tokio::time::timeout(Duration::from_secs(5), async {
+                    while rig.snapshot().phase != AudioPhase::Running {
+                        tokio::time::sleep(Duration::from_millis(25)).await;
+                    }
+                })
+                .await
+                .unwrap();
+                let next = rig.snapshot().configured.unwrap();
+                assert_eq!(next.revision, configured.revision);
+                assert_eq!(next.stream.input.period_frames, 256);
+                assert_eq!(next.stream.output.period_frames, 256);
+            }
         }
         fn want_after(mode: &str) -> AudioPhase {
             if mode == "failed" {
