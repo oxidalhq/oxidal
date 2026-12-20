@@ -96,7 +96,10 @@ impl Calibration {
             .measured
             .range(prefix.clone()..)
             .take_while(|(k, _)| k.starts_with(&prefix))
-            .filter(|(_, v)| v.content == m.content && lead(v))
+            .filter(|(_, v)| {
+                v.content.trim_end_matches(WAH_VERSION) == m.content.trim_end_matches(WAH_VERSION)
+                    && lead(v)
+            })
             .map(|(_, v)| v.lufs + MAX_BOOST_DB - LEAD_LIFT)
             .fold(TARGET_LUFS, f32::min)
             .max(TARGET_LUFS - 9.0);
@@ -196,7 +199,7 @@ impl Store {
         {
             for item in items
                 .iter()
-                .filter(|item| item.content.ends_with(":factory-gain-2"))
+                .filter(|item| item.content.contains(":factory-gain-2"))
             {
                 if value.measured.get(&item.key).is_some_and(|measured| {
                     ![false, true]
@@ -372,6 +375,33 @@ struct Item {
     target: Target,
 }
 
+// The new filter has a different frequency response. Only refresh readings
+// where the wet signal is actually selected. @see docs/native-wah.md
+const WAH_VERSION: &str = ":wah-2";
+fn scene_content(
+    content: &str,
+    plugins: &[oxidal_presets::manifest::Lv2Instance],
+    controls: &[oxidal_presets::manifest::SceneControl],
+) -> String {
+    let wet = plugins.iter().any(|fx| {
+        matches!(
+            fx.plugin_uri.as_str(),
+            "urn:oxidal:plugin:wah#mono" | "urn:oxidal:plugin:wah#stereo"
+        ) && controls
+            .iter()
+            .find(|c| c.node == fx.id && c.symbol == "mix")
+            .map(|c| c.value)
+            .or_else(|| fx.controls.get("mix").copied())
+            .unwrap_or(100.0)
+            > 0.0
+    });
+    if wet {
+        format!("{content}{WAH_VERSION}")
+    } else {
+        content.into()
+    }
+}
+
 /// Every visible preset and scene, in library order.
 fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
     use oxidal_presets::LibraryKind;
@@ -451,12 +481,17 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
             .label(LibraryKind::Rig, &revision, &manifest.name)
             .map_err(text)?
             .to_owned();
+        let plugins = manifest
+            .oxidal
+            .as_ref()
+            .map(|host| host.lv2.as_slice())
+            .unwrap_or_default();
         let Some(scenes) = manifest.scenes().ok().flatten() else {
             // A preset with effects and no scenes is measured as a whole.
             items.push(Item {
                 key: format!("scenes:{}", manifest.id),
                 name: preset,
-                content: content.clone(),
+                content: scene_content(&content, plugins, &[]),
                 target: Target::Scene {
                     revision: revision.clone(),
                     scene: None,
@@ -468,7 +503,7 @@ fn inventory(root: &std::path::Path) -> Result<Vec<Item>, String> {
             items.push(Item {
                 key: crate::boosts::key_scene(&manifest.id, &scene.id),
                 name: format!("{preset} · {}", scene.name),
-                content: content.clone(),
+                content: scene_content(&content, plugins, &scene.controls),
                 target: Target::Scene {
                     revision: revision.clone(),
                     scene: Some(scene.id),
@@ -980,6 +1015,22 @@ mod tests {
         assert_eq!(store.current().measured.len(), 3);
     }
 
+    #[test]
+    fn wah_remeasurement_respects_scene_mix_and_node() {
+        use oxidal_presets::manifest::{Lv2Instance, SceneControl};
+        let fx:Lv2Instance=serde_json::from_value(serde_json::json!({"id":"fx-1","pluginUri":"urn:oxidal:plugin:wah#stereo","controls":{"mix":0},"assets":[],"requiredFeatures":[]})).unwrap();
+        let plugins = [fx];
+        let mut controls = [SceneControl {
+            node: "fx-2".into(),
+            symbol: "mix".into(),
+            value: 100.0,
+        }];
+        assert_eq!(scene_content("abc", &plugins, &controls), "abc");
+        controls[0].node = "fx-1".into();
+        assert_eq!(scene_content("abc", &plugins, &controls), "abc:wah-2");
+        controls[0].value = 0.0;
+        assert_eq!(scene_content("abc", &plugins, &controls), "abc");
+    }
     #[test]
     fn factory_lead_keeps_its_lift_when_boost_is_capped() {
         let mut c = measured(&[
