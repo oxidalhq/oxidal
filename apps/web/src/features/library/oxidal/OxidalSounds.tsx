@@ -11,11 +11,7 @@ import {
   SoundGroupBy,
 } from '@oxidal/design-system/patterns/sound-filters';
 
-import {
-  factoryEngineLabels,
-  factoryEras,
-  factoryGenres,
-} from '../../../factoryMetadata';
+import { factoryEngineLabels, factoryEras } from '../../../factoryMetadata';
 import {
   setReturnTarget,
   useScrollMemory,
@@ -30,6 +26,7 @@ import {
   complexityLabels,
   filterItems,
   type Filters,
+  genreOptions,
   groupItems,
   isPlayable,
   layoutOptions,
@@ -200,7 +197,7 @@ export function OxidalSounds({
             label: 'Genre',
             group: 'Style',
             value: filters.genre,
-            options: factoryGenres.map((g) => [g, g]),
+            options: genreOptions.map((g) => [g, g]),
           },
           {
             id: 'era',

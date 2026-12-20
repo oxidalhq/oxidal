@@ -107,10 +107,27 @@ export const engineLabel = (engine: string) =>
 export const complexityLabel = (complexity: string) =>
   (complexityLabels as Record<string, string>)[complexity] ?? complexity;
 
+// Narrow styles supplement the device's broad genre list without changing saved metadata.
+const styles = [
+  'Cumbia',
+  'Psychedelic',
+  'Bluegrass',
+  'Jazz Fusion',
+  'Alternative',
+  'Dance Rock',
+  'Emo',
+  'Power Pop',
+  'Blues Metal',
+];
+export const genreOptions = [...factoryGenres, ...styles];
+
 function recipeMeta(recipe: FactoryRecipe): SoundMeta {
   const m = factoryMetadata(recipe);
   return {
-    genres: m.genres,
+    genres: [
+      ...m.genres,
+      ...recipe.categories.filter((c) => styles.includes(c)),
+    ],
     techniques: m.techniques,
     era: m.era,
     layout: factoryLayout(recipe),

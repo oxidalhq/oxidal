@@ -153,4 +153,11 @@ export const artistSearch: Record<string, string> = {
   'AR-42': 'St. Vincent Annie Clark',
   'AR-43': 'Grateful Dead Jerry Garcia',
   'AR-44': 'Phish Trey Anastasio',
+  'ST-01': 'Los Mirlos',
+  'ST-02': 'Khun Narin Electric Phin Band',
+  'ST-03': 'Doc Watson',
+  'ST-04': 'Mark Lettieri',
+  'ST-05': 'Pixies Pat Metheny',
+  'ST-06': 'The Killers Jimmy Eat World',
+  'ST-07': 'Eric Steckel Bluesmetal',
 };

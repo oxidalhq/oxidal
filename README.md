@@ -174,7 +174,7 @@ See [backing tracks, stems and chord sheets](docs/media.md).
 
 ### Factory sounds
 
-The Library lists 324 factory rigs, including 284 with scenes. The rigs
+The Library lists 331 factory rigs, including 291 with scenes. The rigs
 contain routing and settings only. A sound that
 needs a TONE3000 capture or an effect pack says so and offers to fetch it.
 

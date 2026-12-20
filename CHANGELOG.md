@@ -23,7 +23,7 @@ Oxidal is an open-source guitar and bass amp modeler and multi-effects processor
 - **Load estimate** — Check the estimated processing cost of each path before playback. Capacity depends on the models, effects, buffer size and hardware. There is no fixed number of slots.
 - **Preset versions** — Save named versions and restore earlier settings. Editing an imported preset leaves the original file intact.
 - **TONE3000 catalogue** — Connect an account to search for captures and audition them through the current rig with **Try through my rig**.
-- **Factory collection** — The Library lists 324 factory rigs, including 284 with scenes. All-Night Atlas, for example, uses ten amp captures across eight paths. Each rig lists any third-party captures or effect packs that require a separate download.
+- **Factory collection** — The Library lists 331 factory rigs, including 291 with scenes. All-Night Atlas, for example, uses ten amp captures across eight paths. Each rig lists any third-party captures or effect packs that require a separate download.
 
 ## Oxidal pedals
 

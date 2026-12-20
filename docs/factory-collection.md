@@ -1,6 +1,6 @@
 # Oxidal sounds
 
-The factory collection: 324 rigs (284 with scenes) authored by Oxidal, in **Library → Oxidal sounds**. Each ships its chain, settings, scenes and levels. Oxidal ships no third-party captures, presets or effect packs; a sound names what it needs and installs it in one step. Oxidal's own effects are described in [Oxidal effects](native-effects.md).
+The factory collection: 331 rigs (291 with scenes) authored by Oxidal, in **Library → Oxidal sounds**. Each ships its chain, settings, scenes and levels. Oxidal ships no third-party captures, presets or effect packs; a sound names what it needs and installs it in one step. Oxidal's own effects are described in [Oxidal effects](native-effects.md).
 
 - Read-only examples: **Make my copy** puts an editable copy in **Mine**.
 - Search by name, description, style, era and how a sound is built; filter by **Genre**, **Era**, **Layout**, **Build**, **Engine**, **LV2 family**, **Complexity** and **Effect**; show only show-band sounds or sounds for tight, palm-muted high-gain rhythm (**Will It Chug**); group by genre or engine.
@@ -8,6 +8,22 @@ The factory collection: 324 rigs (284 with scenes) authored by Oxidal, in **Libr
 - **Details** shows the description, inspiration, how to play it, scenes, chain, needs and load, and **Add to set list** once ready.
 - The [factory opening scenes](../crates/oxidal-presets/factory-openings.json) put the defining sound first when playing a preset. For example, Stereo Chorus Stack starts on Chorus, Wah Cellar on Wah, and Interlace on Interlock. Wah is a fixed filter until its Position changes. Existing version 1 examples use the same openings when the original scene names and IDs match. A saved opening, a draft, or a personal copy keeps its own settings.
 - Heavy Quadrant opens on **Tight Rhythm**. **Clean Break** is still scene 1, so existing set entries can keep recalling it. The playback correction for the original factory sound uses the same scene IDs and leaves the saved bundle intact.
+
+### Four-scene sounds
+
+Use four scenes by default for new rigs. The first should demonstrate the defining sound in mono. Keep existing scene numbers stable. The Genre filter also recognises specific styles from the catalogue. Saved copies keep the broader device genres.
+
+| Sound         | Style                         | Scenes in switch order           |
+| ------------- | ----------------------------- | -------------------------------- |
+| Amazon Groove | Amazonian cumbia              | Quack, Dry, Fuzz, Echo           |
+| Parade Echo   | Thai psychedelic folk         | Parade, Drone, Pick, Spinning    |
+| Porch Run     | Bluegrass                     | Flatpick, Boom Chick, Room, Lead |
+| Low Pocket    | Baritone funk and jazz fusion | Baritone, Snap, Grind, Natural   |
+| Bare Wire     | Alternative indie and jazz    | Wire, Round, Repeat, Ripple      |
+| Corner Lights | Dance rock, emo and power pop | Arpeggio, Chords, Verse, Lead    |
+| Blue Hammer   | Blues metal                   | Thick, Blues, Brutal, Lead       |
+
+Porch Run uses effects only. Amazon Groove responds to picking strength. Low Pocket shifts a guitar down five semitones in Baritone, so start in standard tuning. For Blue Hammer, roll the guitar volume down on Thick, play double-stops on Blues, mute the low strings on Brutal and let a full-step bend ring on Lead. Only the metal head has a separate cabinet impulse. The other two paths use complete captures.
 
 ```mermaid
 flowchart LR

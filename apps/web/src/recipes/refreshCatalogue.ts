@@ -9,6 +9,7 @@ import { refreshMoreRecipes } from './refreshMore.ts';
 import { refreshRockRecipes } from './refreshRock.ts';
 import { refreshRootsRecipes } from './refreshRoots.ts';
 import { refreshSimpleRecipes } from './refreshSimple.ts';
+import { styleRecipes } from './refreshStyles.ts';
 
 /**
  * The refreshed collection, by family. Each family has its own file so rigs
@@ -28,6 +29,7 @@ export const refreshRecipes: FactoryRecipe[] = [
   ...refreshRootsRecipes,
   ...refreshArtistRecipes,
   ...refreshSimpleRecipes,
+  ...styleRecipes,
 ];
 
 /**

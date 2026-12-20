@@ -10,6 +10,7 @@ import {
   captureLimit,
   cardState,
   filterItems,
+  genreOptions,
   groupItems,
   loadAdvisory,
   missingTones,
@@ -32,6 +33,15 @@ it('finds artist-inspired factory sounds without changing their displayed names'
     ['acdc', ['Three Chords Loud']],
     ['petrucci', ['Odd Meter Suite']],
     ['pantera', ['Texas Scoop', 'Southern Grind']],
+    ['watson', ['Porch Run']],
+    ['los mirlos', ['Amazon Groove']],
+    ['khun narin', ['Parade Echo']],
+    ['lettieri', ['Low Pocket']],
+    ['pixies', ['Bare Wire']],
+    ['pat metheny', ['Bare Wire']],
+    ['the killers', ['Corner Lights']],
+    ['jimmy eat world', ['Corner Lights']],
+    ['steckel', ['Blue Hammer', 'Beefy Blues Stack']],
     ['radiohead', ['Cold Echo Clean']],
   ] as const) {
     const results = filterItems(sounds, { ...noFilters, query });
@@ -39,6 +49,42 @@ it('finds artist-inspired factory sounds without changing their displayed names'
       expect.arrayContaining([...names]),
     );
   }
+});
+
+it('filters the four-scene collection by style and keeps the artist out of the title', () => {
+  const sounds = soundItems(allFactoryRecipes, [], []);
+  for (const [genre, name] of [
+    ['Cumbia', 'Amazon Groove'],
+    ['Psychedelic', 'Parade Echo'],
+    ['Bluegrass', 'Porch Run'],
+    ['Jazz Fusion', 'Low Pocket'],
+    ['Alternative', 'Bare Wire'],
+    ['Emo', 'Corner Lights'],
+    ['Dance Rock', 'Corner Lights'],
+    ['Power Pop', 'Corner Lights'],
+    ['Blues Metal', 'Blue Hammer'],
+  ] as const) {
+    expect(genreOptions).toContain(genre);
+    const sound = filterItems(sounds, { ...noFilters, genre }).find(
+      (item) => item.name === name,
+    );
+    expect(sound?.sceneNames, name).toHaveLength(4);
+    expect(
+      filterItems(sounds, { ...noFilters, query: genre }).map((i) => i.name),
+    ).toContain(name);
+  }
+  const hammer = sounds.find((item) => item.name === 'Blue Hammer')!;
+  expect(hammer.sceneNames).toEqual(['Thick', 'Blues', 'Brutal', 'Lead']);
+  expect(hammer.recipe?.scenes.map((scene) => scene.mix)).toEqual([
+    [1, 0, 0],
+    [0, 0.7, 0],
+    [0, 0, 1],
+    [1, 0, 0],
+  ]);
+  expect(hammer.recipe?.scenes[3]?.controls?.echo?.mix).toBeGreaterThan(0);
+  expect(
+    factoryRoles(sounds.find((item) => item.name === 'Porch Run')!.recipe!),
+  ).toEqual([]);
 });
 
 /** @see docs/factory-collection.md */
