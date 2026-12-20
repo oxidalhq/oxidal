@@ -70,6 +70,52 @@ that made it.
 See [TONE3000 preset compatibility](docs/native-tone3000.md) and
 [Library](docs/library.md#tone3000-browse-try-and-keep).
 
+## Why the same NAM capture can sound different
+
+A `.nam` file captures part of a signal chain. A pedal capture might need an
+amp and cabinet after it. A full-rig capture may already include both. Even
+with the same file, the level going into the capture can change how hard
+the amp breaks up.
+
+| If you hear…                        | Check first                                                               |
+| ----------------------------------- | ------------------------------------------------------------------------- |
+| More distortion or less pick attack | Compare interface gain, guitar trim and any boost before the capture.     |
+| A harsh, fizzy top end              | Check whether an amp-only capture needs a cabinet impulse response (IR).  |
+| A dark or muffled sound             | Check for a second cabinet on a full-rig capture.                         |
+| A narrower sound or missing effects | Match mono or stereo output, parallel paths and the preset's wet/dry mix. |
+| A louder sound with similar drive   | Compare output gain, preset boosts and automatic level matching.          |
+
+**For a fair comparison**, replay the same dry guitar take through both
+systems. Use the same capture file, cabinet and routing. Match the level
+feeding the model first, then match listening volume **after** the rig.
+Use the same headphones or speakers and compare with global EQ bypassed.
+
+In Oxidal, [Measure strum](docs/audio.md) sets your guitar's input trim.
+[Even out](docs/audio.md#even-out) adjusts the finished rig's output using
+a reference phrase. It leaves the capture file and the drive into the amp
+unchanged. A complete `.t3kpreset` can include effects and routing that you
+won't hear by loading just one of its NAM files.
+
+## Consistent preset levels
+
+**Rig level** compares the current sound with a fixed guitar phrase at
+−25 LUFS before master volume. The live input and output meters still
+follow your playing. Hover over a reading or focus it with the keyboard
+to see what it means.
+
+- Oxidal factory rigs carry reference measurements. **Save as copy** lets
+  you edit a sound while keeping the factory version intact.
+- Saving a personal rig or importing a `.t3kpreset` queues a local check.
+  The reading alone leaves your volume unchanged. Choose **Even out this
+  preset** to adjust the output of the saved sound and its scenes.
+- During sound design, **Measure now** checks a playing mixed rig without
+  saving it. [Gapless Bank preparation](docs/audio.md#even-out) checks and
+  matches saved rigs by default.
+
+We test the Oxidal collection and use the nine TONE3000 factory presets
+from the v0.0.14 plugin as external references. Those nine files are not
+bundled. Their original levels vary, so each sound is measured separately.
+
 ## Where it runs
 
 Oxidal needs 64-bit Linux with ALSA, Lilv and systemd. Any device with a
