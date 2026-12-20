@@ -10,17 +10,23 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import {
   keepReady,
+  publishRig,
   recallReadyRig,
   rigAudioCommand,
   rigAudioState,
   rigDocument,
   rigLibrary,
+  rigNativeSources,
   setKeepReady,
+  voiceCaptures,
 } from '../../api';
 import { BankSection } from './BankSection';
 
 vi.mock('../../api', () => ({
   keepReady: vi.fn(),
+  publishRig: vi.fn(),
+  rigNativeSources: vi.fn(async () => []),
+  voiceCaptures: vi.fn(async () => ({ captures: [] })),
   setKeepReady: vi.fn(),
   rigAudioCommand: vi.fn(),
   recallReadyRig: vi.fn(),
@@ -66,6 +72,121 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+async function selectSource(
+  user: ReturnType<typeof userEvent.setup>,
+  name: string,
+) {
+  await user.click(screen.getByRole('combobox', { name: 'Preset source' }));
+  await user.click(await screen.findByRole('option', { name }));
+}
+
+function chain(
+  name: string,
+  key: string,
+  kind: 'owned' | 'original' = 'original',
+  embedded = 64,
+) {
+  const sha256 = key.repeat(64);
+  return {
+    source: { kind, preset: sha256 },
+    preset: {
+      name,
+      sha256,
+      size_bytes: 100,
+      block_count: 1,
+      embedded_bytes: embedded,
+      playback_available: true,
+    },
+  };
+}
+
+it('adds across sources in click order and reuses the saved copy after a failed bank write', async () => {
+  const user = userEvent.setup();
+  const mine = '1'.repeat(64),
+    factory = '2'.repeat(64),
+    converted = '3'.repeat(64);
+  const source = chain('Blues chain', '4');
+  const saved = [
+    { revision: mine, name: 'Home rig', origin: 'mine' },
+    { revision: factory, name: 'Stage rig', origin: 'oxidal_example' },
+  ];
+  vi.mocked(keepReady).mockResolvedValue({ revisions: [] });
+  vi.mocked(rigLibrary).mockResolvedValueOnce({
+    native_profile: 'test',
+    presets: saved,
+  } as never);
+  vi.mocked(rigNativeSources).mockResolvedValueOnce([source] as never);
+  vi.mocked(publishRig).mockResolvedValueOnce({ revision: converted } as never);
+  vi.mocked(setKeepReady).mockRejectedValueOnce(new Error('Storage busy.'));
+  const open = vi.fn();
+  render(<BankSection connected onOpenRig={open} />);
+  const add = await screen.findByRole('button', { name: 'Add presets' });
+  expect(rigNativeSources).not.toHaveBeenCalled();
+  await user.click(add);
+  await user.click(await screen.findByRole('checkbox', { name: 'Home rig' }));
+  await selectSource(user, 'TONE3000');
+  await user.click(
+    await screen.findByRole('checkbox', { name: /Blues chain/ }),
+  );
+  await selectSource(user, 'Oxidal');
+  await user.click(await screen.findByRole('checkbox', { name: 'Stage rig' }));
+  expect(publishRig).not.toHaveBeenCalled();
+  const catalog = {
+    presets: [
+      ...saved,
+      { revision: converted, name: 'Blues chain', origin: 'mine' },
+    ],
+  };
+  vi.mocked(rigLibrary)
+    .mockResolvedValueOnce(catalog as never)
+    .mockResolvedValueOnce(catalog as never);
+  await user.click(
+    screen.getByRole('button', { name: 'Create and add 3 to the bank' }),
+  );
+  const dialog = within(screen.getByRole('dialog'));
+  await dialog.findByText(/Storage busy.*Saved 1 rig in Mine/);
+  await user.click(dialog.getByRole('button', { name: 'Add 3 to the bank' }));
+  await screen.findByRole('button', { name: 'Pin Blues chain' });
+  expect(publishRig).toHaveBeenCalledTimes(1);
+  expect(publishRig).toHaveBeenCalledWith(
+    expect.objectContaining({ resources: { 'preset-0': source.source } }),
+  );
+  expect(vi.mocked(setKeepReady).mock.calls.at(-1)?.[0]).toEqual([
+    mine,
+    converted,
+    factory,
+  ]);
+  expect(open).not.toHaveBeenCalled();
+  expect(rigAudioCommand).not.toHaveBeenCalled();
+});
+
+it('keeps copies in Mine, excludes individual captures and explains missing files before adding', async () => {
+  const user = userEvent.setup();
+  const capture = chain('Only an amp', '4', 'owned');
+  vi.mocked(rigNativeSources).mockResolvedValueOnce([
+    capture,
+    chain('Owned chain', '5', 'owned'),
+    chain('Unresolved', '6', 'original', 0),
+  ] as never);
+  vi.mocked(voiceCaptures).mockResolvedValueOnce({
+    captures: [{ source: capture }],
+  } as never);
+  render(<BankSection connected onOpenRig={() => {}} />);
+  await user.click(await screen.findByRole('button', { name: 'Add presets' }));
+  expect(
+    await screen.findByRole('checkbox', { name: /Owned chain/ }),
+  ).toBeEnabled();
+  expect(screen.queryByText('Only an amp')).toBeNull();
+  await selectSource(user, 'TONE3000');
+  expect(screen.queryByText('Owned chain')).toBeNull();
+  expect(
+    await screen.findByRole('checkbox', { name: /Unresolved.*Missing models/ }),
+  ).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(publishRig).not.toHaveBeenCalled();
+  expect(setKeepReady).not.toHaveBeenCalled();
 });
 
 it('distinguishes duplicate saved names before selection and keeps the selection across searches', async () => {

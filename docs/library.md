@@ -42,11 +42,19 @@ Editing the sound of a read-only example creates a copy in Mine with
 
 ## Gapless preset switching
 
-Open **Library → Gapless Bank → Add presets**. Select saved rigs in the
-order you want them. You can also use **Add to Gapless Bank** on a rig or
-**Select for bank** in Mine. A standalone TONE3000 chain
-needs a compatible saved rig for this audio path. Resolve missing models and
-plugins before rehearsal.
+Open **Library → Gapless Bank → Add presets**. Choose a **Preset source**.
+
+| Source   | Available presets                                                                      |
+| -------- | -------------------------------------------------------------------------------------- |
+| Mine     | Your saved rigs and local TONE3000 copies.                                             |
+| Oxidal   | Saved factory rigs. For a sound that still needs setting up, open Oxidal sounds first. |
+| TONE3000 | Imported preset files on this device. Resolve missing captures before adding a preset. |
+
+Switch sources to mix presets in one selection. The numbers show their order in
+the bank. For standalone chains, **Create and add** saves a compatible rig in
+Mine and keeps the original file unchanged. Adding presets leaves playback
+alone. You can also use **Add to Gapless Bank** on a rig or **Select for bank**
+in Mine.
 
 Bank membership has no four-item limit. Pinning puts a rig ahead of unpinned
 rigs. Drag the handle beside a rig or focus it and press the up and down

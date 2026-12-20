@@ -431,7 +431,44 @@ LibraryGapless.play = async ({ canvasElement }) => {
   await expect(
     page.getByRole('checkbox', { name: /Brown Crunch · 9501f120.*2 scenes/ }),
   ).toBeVisible();
-  await userEvent.click(page.getByRole('button', { name: 'Cancel' }));
+  const source = page.getByRole('combobox', { name: 'Preset source' });
+  const chooseSource = async (name: string) => {
+    await userEvent.click(source);
+    await userEvent.click(await page.findByRole('option', { name }));
+  };
+  await expect(source).toHaveTextContent('Mine');
+  const search = page.getByRole('searchbox', { name: 'Find a preset' });
+  await userEvent.type(search, 'Bright');
+  await userEvent.click(page.getByRole('checkbox', { name: 'Bright clean' }));
+  await chooseSource('Oxidal');
+  await expect(search).toHaveValue('');
+  await userEvent.click(page.getByRole('checkbox', { name: /Caught Moments/ }));
+  await chooseSource('TONE3000');
+  await expect(
+    page.getByRole('checkbox', { name: /Bogner Fullstack.*missing capture/ }),
+  ).toBeDisabled();
+  await userEvent.click(
+    page.getByRole('checkbox', { name: /Ampeg Bass Drive/ }),
+  );
+  await expect(page.getByText(/1 new rig will be saved in Mine/)).toBeVisible();
+  await chooseSource('Mine');
+  await expect(
+    page.getByRole('checkbox', { name: /Bright clean/ }),
+  ).toBeChecked();
+  await userEvent.click(
+    page.getByRole('button', { name: 'Create and add 3 to the bank' }),
+  );
+  for (const [i, name] of [
+    'Bright clean',
+    'Caught Moments',
+    'Ampeg Bass Drive',
+  ].entries()) {
+    await expect(
+      await bank.findByRole('button', {
+        name: new RegExp(`Move ${name}, position ${5 + i}`),
+      }),
+    ).toBeVisible();
+  }
   await userEvent.click(
     bank.getByRole('button', { name: 'Plan the next restart' }),
   );

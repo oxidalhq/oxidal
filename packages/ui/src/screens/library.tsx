@@ -412,7 +412,9 @@ export function Library({ section: initial = 'mine' }: { section?: string }) {
 }
 
 function BankDemo() {
-  const saved = [
+  const saved: NonNullable<
+    ComponentProps<typeof GaplessManager>['picker']
+  >['presets'] = [
     { id: 'bright', name: 'Bright clean' },
     {
       id: 'crunch',
@@ -425,6 +427,27 @@ function BankDemo() {
       detail: 'Mine · 2 scenes · 2 NAM blocks · 4 effects',
     },
     { id: 'lead', name: 'Lead boost' },
+    {
+      id: 'my-drive',
+      name: 'My drive',
+      detail: 'Owned TONE3000 preset',
+      createsRig: true,
+    },
+    ...OXIDAL_SOUNDS.slice(0, 2).map(({ id, name, scenes }) => ({
+      id,
+      name,
+      detail: `${scenes.length} scenes`,
+      source: 'oxidal' as const,
+    })),
+    ...TONE3000_PRESETS.map(({ id, name, caption }, index) => ({
+      id,
+      name,
+      detail: caption,
+      source: 'tone3000' as const,
+      createsRig: true,
+      disabledReason:
+        index === 1 ? 'Download the missing capture first.' : undefined,
+    })),
   ];
   const [guide, setGuide] = useState(false);
   const [upcoming, setUpcoming] = useState<string[]>();
@@ -484,7 +507,10 @@ function BankDemo() {
               ...ids.map((id) => ({
                 id,
                 name: saved.find((r) => r.id === id)!.name,
-                source: 'Mine',
+                source:
+                  saved.find((r) => r.id === id)!.source === 'oxidal'
+                    ? 'Oxidal sounds'
+                    : 'Mine',
                 state: 'waiting' as const,
                 pinned: false,
                 scenes: [],

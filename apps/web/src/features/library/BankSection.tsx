@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import { useConfirm } from '@oxidal/design-system/components/confirm';
@@ -32,7 +32,9 @@ import {
 } from '../../presetChoices';
 import { readScenes } from '../../sceneFormat';
 import { confirmLeavingEdits } from '../rig/unsavedGuard';
+import { saveBankTone } from './addToBank';
 import { nextRigs, planBank } from './bankPlan';
+import { bankChains } from './bankSources';
 
 type Scene = { id: string; name: string };
 
@@ -48,7 +50,13 @@ function labelRigs(rigs: RigPage['presets']) {
   return new Map(
     rigs.map((rig) => {
       const duplicate = counts.get(rig.name)! > 1;
-      const source = rig.origin === 'oxidal_example' ? 'Oxidal sounds' : 'Mine';
+      const group = rig.origin === 'oxidal_example' ? 'oxidal' : rig.origin;
+      const source =
+        group === 'oxidal'
+          ? 'Oxidal sounds'
+          : group === 'tone3000'
+            ? 'TONE3000'
+            : 'Mine';
       return [
         rig.revision,
         {
@@ -59,7 +67,8 @@ function labelRigs(rigs: RigPage['presets']) {
             ? `${source} · ${rigTopologyLabel({ ...rig, scenes: rig.scenes ?? [] })}`
             : undefined,
           source,
-        },
+          group,
+        } as const,
       ];
     }),
   );
@@ -76,6 +85,33 @@ export function BankSection({
 }) {
   const [entries, setEntries] = useState<BankEntry[] | null>(null);
   const [rigs, setRigs] = useState<RigPage['presets']>([]);
+  const [profile, setProfile] = useState('');
+  const [chains, setChains] = useState<Awaited<ReturnType<typeof bankChains>>>(
+    new Map(),
+  );
+  const [chainError, setChainError] = useState('');
+  const [loadingChains, setLoadingChains] = useState(false);
+  const chainRead = useRef<AbortController | null>(null);
+  // A partial save or failed membership write must not publish a second copy on retry.
+  const [savedChains, setSavedChains] = useState(new Map<string, string>());
+  useEffect(() => () => chainRead.current?.abort(), []);
+  async function loadChains() {
+    chainRead.current?.abort();
+    const request = new AbortController();
+    chainRead.current = request;
+    setLoadingChains(true);
+    setChains(new Map());
+    setChainError('');
+    try {
+      const available = await bankChains(request.signal);
+      if (!request.signal.aborted) setChains(available);
+    } catch (cause) {
+      if (!request.signal.aborted)
+        setChainError(friendlyError(cause, 'read TONE3000 presets'));
+    } finally {
+      if (!request.signal.aborted) setLoadingChains(false);
+    }
+  }
   const [scenes, setScenes] = useState<Record<string, Scene[] | null>>({});
   const [audio, setAudio] = useState<RigAudioState | null>(null);
   const [error, setError] = useState('');
@@ -91,6 +127,7 @@ export function BankSection({
         if (!active) return;
         setEntries(bank);
         setRigs(catalog.presets);
+        setProfile(catalog.native_profile);
         // The catalog lists scene names in order, without their IDs. Resolve
         // saved targets one at a time without delaying the bank itself.
         const known = new Set(catalog.presets.map((r) => r.revision));
@@ -207,19 +244,70 @@ export function BankSection({
     if (!entries || !connected || busy) return false;
     setBusy(true);
     setError('');
+    let created = 0;
     try {
+      const revisions: string[] = [];
+      let converted = false;
+      for (const id of ids) {
+        const chain = chains.get(id);
+        if (!chain) {
+          if (!names.has(id))
+            throw new Error('Reopen the picker to refresh the presets.');
+          revisions.push(id);
+          continue;
+        }
+        converted = true;
+        let revision = savedChains.get(id);
+        if (!revision) {
+          const saved = await saveBankTone(chain.name, chain.tone, profile);
+          created++;
+          revision = saved.revision;
+          setSavedChains((previous) =>
+            new Map(previous).set(id, saved.revision),
+          );
+        }
+        revisions.push(revision);
+      }
+      if (converted) setRigs((await allRigs()).presets);
       const current = await readBank();
-      await writeKeepReady([...current.map((entry) => entry.revision), ...ids]);
+      await writeKeepReady([
+        ...current.map((entry) => entry.revision),
+        ...revisions,
+      ]);
       setEntries(await readBank());
       return true;
     } catch (cause) {
-      setError(friendlyError(cause, 'add presets to Gapless Bank'));
+      const notice = created
+        ? ` Saved ${created} ${created === 1 ? 'rig' : 'rigs'} in Mine. Retry here to reuse ${created === 1 ? 'it' : 'them'}.`
+        : '';
+      setError(friendlyError(cause, 'add presets to Gapless Bank') + notice);
       return false;
     } finally {
       setBusy(false);
     }
   }
-  const members = new Set(entries?.map((e) => e.revision));
+  const choices = useMemo(() => {
+    const members = new Set(entries?.map((e) => e.revision));
+    const saved = [...names]
+      .filter(([id]) => !members.has(id))
+      .map(([id, { name, detail, group }]) => ({
+        id,
+        name,
+        detail,
+        source: group,
+      }));
+    const localChains = [...chains.values()]
+      .filter(({ id }) => !members.has(savedChains.get(id) ?? ''))
+      .map(({ id, name, detail, disabledReason, source }) => ({
+        id,
+        name,
+        detail,
+        disabledReason,
+        source,
+        createsRig: !savedChains.has(id),
+      }));
+    return [...saved, ...localChains];
+  }, [chains, entries, names, savedChains]);
 
   async function change(id: string, action: BankAction) {
     if (!entries || !connected || busy) return;
@@ -293,9 +381,11 @@ export function BankSection({
         <>
           <GaplessManager
             picker={{
-              presets: [...names]
-                .filter(([id]) => !members.has(id))
-                .map(([id, { name, detail }]) => ({ id, name, detail })),
+              onOpen: loadChains,
+              loadingChains,
+              chainError,
+              onRetryChains: loadChains,
+              presets: choices,
               add,
               error: error && <div role="alert">{error}</div>,
             }}

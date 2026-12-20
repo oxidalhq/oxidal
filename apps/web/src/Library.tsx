@@ -36,7 +36,6 @@ import {
   type PresetDetails,
   presetDetails,
   presetLibrary,
-  publishRig,
   rigLibrary,
   rigNativeSources,
   type VersionSelection,
@@ -45,7 +44,7 @@ import { BackingTracks } from './components/media/BackingTracks';
 import { DiReamps } from './components/media/DiReamps';
 import { StemSongs } from './components/media/StemSongs';
 import type { RowAction } from './components/RowMenu';
-import { addToBank } from './features/library/addToBank';
+import { addToBank, saveBankTone } from './features/library/addToBank';
 import { BankSection } from './features/library/BankSection';
 import { CreatedPreset } from './features/library/CreatedPreset';
 import {
@@ -54,7 +53,6 @@ import {
 } from './features/library/importFile';
 import { LibrarySearch } from './features/library/LibrarySearch';
 import { MineDialogs, type MineTarget } from './features/library/MineDialogs';
-import { presetFromTone } from './features/library/newPreset';
 import { NewPresetDialog } from './features/library/NewPresetDialog';
 import { OfflineEditor } from './features/library/OfflineEditor';
 import { OxidalSounds } from './features/library/oxidal';
@@ -345,14 +343,7 @@ export function Library({
         throw new Error(
           'This chain cannot be prepared as a rig. Check that all model files are installed.',
         );
-      if (needsModelFiles(tone.preset)) throw new Error(missingModelAdvice);
-      const saved = await publishRig(
-        presetFromTone(
-          Array.from(name).slice(0, 80).join(''),
-          tone,
-          library.native_profile,
-        ),
-      );
+      const saved = await saveBankTone(name, tone, library.native_profile);
       setRefresh((v) => v + 1);
       setCopyMessage(`“${saved.manifest.name}” is saved in Mine.`);
       await addToBank(saved.revision);

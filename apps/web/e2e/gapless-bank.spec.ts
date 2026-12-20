@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 import { minePresetAction, selectWorkspaceSection } from './display';
 
@@ -74,6 +75,69 @@ test('Gapless Bank manages a saved rig without starting audio', async ({
   const after = await state();
   expect(after.session).toBe(before.session);
   expect(after.phase).toBe(before.phase);
+});
+
+test('Add presets saves an imported TONE3000 chain as a bank rig and keeps the original', async ({
+  page,
+  request,
+}) => {
+  const bytes = readFileSync(
+    new URL(
+      '../../../crates/oxidal-presets/tests/fixtures/authored-legacy.t3kpreset',
+      import.meta.url,
+    ),
+  );
+  // Keep the binary name field the same length, unique per browser run.
+  bytes.write(Date.now().toString(36).slice(-7), bytes.indexOf('Fixture'));
+  const imported = await request.post('/api/v1/presets', {
+    data: bytes,
+    headers: { 'Content-Type': 'application/octet-stream' },
+  });
+  expect(imported.ok(), await imported.text()).toBe(true);
+  const { name, sha256 } = await imported.json();
+  const url = '/api/v1/presets/keep-ready';
+  const saved = await (await request.get(url)).json();
+  await page.goto('/#library/gapless');
+  const bank = page.getByRole('region', { name: 'Manage Gapless Bank' });
+  await bank.getByRole('button', { name: 'Add presets' }).click();
+  const picker = page.getByRole('dialog', { name: 'Add to Gapless Bank' });
+  const source = picker.getByRole('combobox', { name: 'Preset source' });
+  const chain = picker.getByRole('checkbox', { name });
+  await expect(source).toHaveText('Mine');
+  await expect(chain).toHaveCount(0);
+  await source.click();
+  await page.getByRole('option', { name: 'Oxidal', exact: true }).click();
+  await expect(source).toHaveText('Oxidal');
+  await expect(chain).toHaveCount(0);
+  await source.click();
+  await page.getByRole('option', { name: 'TONE3000', exact: true }).click();
+  await expect(source).toHaveText('TONE3000');
+  await picker.getByRole('searchbox').fill(name);
+  await chain.check();
+  await expect(chain).toBeChecked();
+  await expect(
+    picker.getByText(/1 new rig will be saved in Mine/),
+  ).toBeVisible();
+  try {
+    await picker
+      .getByRole('button', { name: 'Create and add 1 to the bank' })
+      .click();
+    await expect(picker).toHaveCount(0);
+    await page.reload();
+    await expect(
+      bank.getByRole('button', { name: `Pin ${name}` }),
+    ).toBeVisible();
+    const { revisions } = await (await request.get(url)).json();
+    expect(revisions).toEqual([...saved.revisions, expect.any(String)]);
+    const rig = await request.get(`/api/v1/presets/rigs/${revisions.at(-1)}`);
+    expect((await rig.json()).manifest.resources).toEqual([
+      expect.objectContaining({ sha256 }),
+    ]);
+    const original = await request.get(`/api/v1/presets/${sha256}/original`);
+    expect(await original.body()).toEqual(bytes);
+  } finally {
+    expect((await request.post(url, { data: saved })).ok()).toBe(true);
+  }
 });
 
 test('dragging a bank handle saves the order without moving the MIDI targets', async ({

@@ -52,10 +52,12 @@ export function GaplessManager({
   disabled: boolean;
   onAction: (id: string, action: BankAction) => void;
   onInspect?: (id: string) => void;
-  picker?: {
-    presets: ComponentProps<typeof PresetPicker>['presets'];
+  picker?: Pick<
+    ComponentProps<typeof PresetPicker>,
+    'presets' | 'error' | 'loadingChains' | 'chainError' | 'onRetryChains'
+  > & {
     add: (ids: string[]) => Promise<boolean>;
-    error?: ReactNode;
+    onOpen?: () => void;
   };
   children?: ReactNode;
 }) {
@@ -97,7 +99,10 @@ export function GaplessManager({
             <Button
               variant="outline"
               disabled={disabled}
-              onClick={() => setAdding(true)}
+              onClick={() => {
+                setAdding(true);
+                picker.onOpen?.();
+              }}
             >
               <Plus /> Add presets
             </Button>
@@ -112,6 +117,9 @@ export function GaplessManager({
           count={entries.length}
           presets={picker.presets}
           error={picker.error}
+          loadingChains={picker.loadingChains}
+          chainError={picker.chainError}
+          onRetryChains={picker.onRetryChains}
           disabled={disabled}
           onClose={() => setAdding(false)}
           onAdd={async (ids) => {
@@ -130,8 +138,8 @@ export function GaplessManager({
         <ol className="m-0 grid gap-1 pl-5 text-sm text-muted-foreground">
           <li>
             Choose <strong className="text-foreground">Add presets</strong> to
-            select saved rigs. You can also add a rig from Mine or a sound’s
-            details.
+            select from Mine, Oxidal or TONE3000. You can switch sources without
+            losing your selections.
           </li>
           <li>
             Drag rigs into order. Pinned rigs prepare first. Tap a rig to set

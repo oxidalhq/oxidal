@@ -1,4 +1,21 @@
+import { publishRig } from '../../api';
+import type { RigNativeSource } from '../../generated/contract';
 import { readKeepReady, writeKeepReady } from '../../presetChoices';
+import { missingModelAdvice, needsModelFiles } from './importFile';
+import { presetFromTone } from './newPreset';
+
+/** Both Library entry points save the same independent, one-block rig.
+ * @see docs/library.md#gapless-preset-switching */
+export function saveBankTone(
+  name: string,
+  tone: RigNativeSource,
+  profile: string,
+) {
+  if (needsModelFiles(tone.preset)) throw new Error(missingModelAdvice);
+  return publishRig(
+    presetFromTone(Array.from(name).slice(0, 80).join(''), tone, profile),
+  );
+}
 
 /** Keep device order and the existing entries' settings, including pinned rigs. */
 export async function addToBank(revision: string) {

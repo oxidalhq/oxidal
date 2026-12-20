@@ -4,13 +4,29 @@ import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Checkbox } from '../components/ui/checkbox';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select';
+import {
   Sheet,
   SheetBody,
   SheetContent,
   SheetFooter,
   SheetHeader,
 } from '../components/ui/sheet';
-import { Caption } from '../components/ui/text';
+import { Caption, Label } from '../components/ui/text';
+
+type Preset = {
+  id: string;
+  name: string;
+  detail?: string;
+  source?: 'mine' | 'oxidal' | 'tone3000';
+  disabledReason?: string;
+  createsRig?: boolean;
+};
 
 /** Mounted for one selection. Cancelling clears the search and selection order. */
 export function PresetPicker({
@@ -20,22 +36,37 @@ export function PresetPicker({
   presets,
   disabled,
   error,
+  loadingChains,
+  chainError,
+  onRetryChains,
   onClose,
   onAdd,
 }: {
   name: string;
   destination: 'set' | 'bank';
   count: number;
-  presets: { id: string; name: string; detail?: string }[];
+  presets: Preset[];
   disabled: boolean;
   error?: ReactNode;
+  loadingChains?: boolean;
+  chainError?: string;
+  onRetryChains?: () => void;
   onClose: () => void;
   onAdd: (ids: string[]) => Promise<void>;
 }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [query, setQuery] = useState('');
+  const [source, setSource] = useState('mine');
+  const bank = destination === 'bank';
+  const saving = bank && disabled;
+  const showChains = bank && source !== 'oxidal';
+  const available = bank
+    ? presets.filter((p) => (p.source ?? 'mine') === source)
+    : presets;
+  const selected = picked.map((id) => presets.find((p) => p.id === id));
+  const creates = bank ? selected.filter((p) => p?.createsRig).length : 0;
   const find = query.trim().toLowerCase();
-  const matches = presets.filter(
+  const matches = available.filter(
     (preset) =>
       preset.name.toLowerCase().includes(find) ||
       preset.detail?.toLowerCase().includes(find),
@@ -44,12 +75,12 @@ export function PresetPicker({
     <Sheet
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open && !saving) onClose();
       }}
     >
       <SheetContent
         onOpenChange={(open) => {
-          if (!open) onClose();
+          if (!open && !saving) onClose();
         }}
       >
         <SheetHeader
@@ -58,6 +89,28 @@ export function PresetPicker({
         />
         <SheetBody>
           {error}
+          {bank && (
+            <div className="grid gap-1">
+              <Label as="span">Preset source</Label>
+              <Select
+                disabled={saving}
+                value={source}
+                onValueChange={(next) => {
+                  setSource(next);
+                  setQuery('');
+                }}
+              >
+                <SelectTrigger aria-label="Preset source">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="mine">Mine</SelectItem>
+                  <SelectItem value="oxidal">Oxidal</SelectItem>
+                  <SelectItem value="tone3000">TONE3000</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <input
             type="search"
             aria-label="Find a preset"
@@ -66,6 +119,31 @@ export function PresetPicker({
             onChange={(ev) => setQuery(ev.target.value)}
             className="min-h-touch rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           />
+          {showChains &&
+            (loadingChains ? (
+              <Caption role="status">Reading TONE3000 presets…</Caption>
+            ) : (
+              chainError && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Caption
+                    role="status"
+                    className="min-w-0 flex-1 [overflow-wrap:anywhere]"
+                  >
+                    {chainError}
+                  </Caption>
+                  {onRetryChains && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={disabled}
+                      onClick={onRetryChains}
+                    >
+                      Retry
+                    </Button>
+                  )}
+                </div>
+              )
+            ))}
           <ul aria-label="Presets" className="m-0 grid list-none p-0">
             {matches.map((p) => {
               const order = picked.indexOf(p.id);
@@ -77,6 +155,9 @@ export function PresetPicker({
                   <Checkbox
                     id={`pick-${p.id}`}
                     checked={order >= 0}
+                    disabled={
+                      saving || (bank && !!p.disabledReason && order < 0)
+                    }
                     onCheckedChange={(on) =>
                       setPicked((all) =>
                         on ? [...all, p.id] : all.filter((x) => x !== p.id),
@@ -94,6 +175,11 @@ export function PresetPicker({
                           {p.detail}
                         </span>
                       )}
+                      {bank && p.disabledReason && (
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          {p.disabledReason}
+                        </span>
+                      )}
                     </span>
                     {order >= 0 && (
                       <Badge size="sm" tone="selected">
@@ -105,32 +191,43 @@ export function PresetPicker({
               );
             })}
           </ul>
-          {presets.length > 0 && !matches.length && (
+          {available.length > 0 && !matches.length && (
             <Caption role="status">
               No matching presets. Try another name.
             </Caption>
           )}
-          {!presets.length && (
-            <Caption>
-              {destination === 'bank'
-                ? 'No more saved rigs to add. Create a preset in Mine or add a sound from its details.'
-                : 'There are no presets available to add.'}
-            </Caption>
-          )}
+          {!available.length &&
+            !(showChains && (loadingChains || chainError)) && (
+              <Caption>
+                {!bank
+                  ? 'There are no presets available to add.'
+                  : source === 'tone3000'
+                    ? 'No TONE3000 presets to add. Import a preset in the TONE3000 tab.'
+                    : 'No more presets to add from this source. Try another preset source.'}
+              </Caption>
+            )}
         </SheetBody>
         <SheetFooter>
-          <Button variant="outline" onClick={() => onClose()}>
+          {creates > 0 && (
+            <Caption role="status" className="w-full">
+              {creates} new {creates === 1 ? 'rig' : 'rigs'} will be saved in
+              Mine. Originals stay unchanged.
+            </Caption>
+          )}
+          <Button variant="outline" disabled={saving} onClick={() => onClose()}>
             Cancel
           </Button>
           <Button
             disabled={
               disabled ||
               !picked.length ||
-              picked.some((id) => !presets.some((p) => p.id === id))
+              selected.some((p) => !p || (bank && p.disabledReason))
             }
             onClick={() => void onAdd(picked)}
           >
-            Add {picked.length || ''} to the {destination}
+            {saving
+              ? 'Adding presets…'
+              : `${creates ? 'Create and add' : 'Add'}${picked.length ? ' ' + picked.length : ''} to the ${destination}`}
           </Button>
         </SheetFooter>
       </SheetContent>
