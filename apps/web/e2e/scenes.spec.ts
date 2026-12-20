@@ -2294,6 +2294,10 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
   const revision = await publish(request, document);
 
   try {
+    // Reproduce a populated bank even when this test runs on a fresh device.
+    await page.route('**/api/v1/presets/keep-ready', (route) =>
+      route.fulfill({ json: { revisions: [revision] } }),
+    );
     await mockRig(page, request, revision, [
       {
         target: { kind: 'lv2', node: 'fx-6', symbol: 'time' },
@@ -2562,7 +2566,11 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
         .getByRole('button')
         .first();
       await firstPad.click({ trial: true });
+      const bank = perform.getByRole('region', { name: 'Gapless Bank' });
+      const disclosure = bank.getByRole('button', { name: /Gapless Bank/ });
+      await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
       await page.setViewportSize({ width: 844, height: 390 });
+      await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
       const pads = perform.locator('[data-slot="footswitch"]');
       await expect(pads).toHaveCount(10);
       await expect
@@ -2584,6 +2592,7 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
         )
         .toBe(true);
       await page.setViewportSize(originalSize);
+      await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
     }
     const layout = perform.getByRole('combobox', {
       name: 'On-screen controller layout',

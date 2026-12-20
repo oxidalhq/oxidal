@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { useMedia } from '@oxidal/design-system/lib/use-media';
 import {
   GaplessBank,
   type GaplessEntry,
@@ -21,6 +22,27 @@ import {
   recallBankEntry,
 } from '../../presetChoices';
 import { bankControllers } from './bankController';
+
+function useBankDisclosure(preference: string, initial: boolean) {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return (localStorage.getItem(preference) ?? String(initial)) === 'true';
+    } catch {
+      return initial;
+    }
+  });
+  return {
+    collapsed,
+    onCollapsedChange(next: boolean) {
+      setCollapsed(next);
+      try {
+        localStorage.setItem(preference, String(next));
+      } catch {
+        /* Optional preference. */
+      }
+    },
+  };
+}
 
 /** Library order and membership are separate from live worker confirmation.
  * @see docs/library.md#gapless-preset-switching
@@ -45,16 +67,16 @@ export function LiveBank({
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const switching = useRef(false);
-  const preference = perform
-    ? 'oxidal.perform.bank.collapsed'
-    : 'oxidal.edit.bank.collapsed';
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return (localStorage.getItem(preference) ?? String(!perform)) === 'true';
-    } catch {
-      return !perform;
-    }
-  });
+  // Keep both rows of switches in reach when the phone rotates to landscape.
+  const short = useMedia('(max-height: 480px)');
+  const compact = useBankDisclosure(
+    'oxidal.perform.bank.short.collapsed',
+    true,
+  );
+  const standard = useBankDisclosure(
+    perform ? 'oxidal.perform.bank.collapsed' : 'oxidal.edit.bank.collapsed',
+    !perform,
+  );
   const playing = state.configured?.revision;
   useEffect(() => {
     let active = true;
@@ -251,15 +273,7 @@ export function LiveBank({
         }
         onRecall={(id) => void recall(id)}
         disabled={pending || disabled}
-        collapsed={collapsed}
-        onCollapsedChange={(next) => {
-          setCollapsed(next);
-          try {
-            localStorage.setItem(preference, String(next));
-          } catch {
-            /* Optional preference. */
-          }
-        }}
+        {...(perform && short ? compact : standard)}
       />
       {error && (
         <p role="alert" className="text-sm text-destructive">
