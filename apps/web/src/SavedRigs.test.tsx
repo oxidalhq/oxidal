@@ -191,14 +191,18 @@ it('offers a bounded custom gapless bank for factory rigs', async () => {
     />,
   );
   await waitFor(() => expect(screen.getByText('Factory 1')).toBeVisible());
-  fireEvent.click(screen.getByRole('button', { name: 'Keep ready' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Keep ready · Gapless' }));
   expect(
-    screen.getByText(/Choose up to 4 more presets to keep ready/),
+    screen.getByRole('heading', { name: 'Gapless preset switching' }),
   ).toBeVisible();
   for (let index = 1; index <= 4; index += 1) {
     fireEvent.click(screen.getByLabelText(`Keep Factory ${index} ready`));
   }
   expect(screen.getByLabelText('Keep Factory 5 ready')).toBeDisabled();
+  expect(
+    screen.getByRole('button', { name: 'Keep ready · Gapless · 4 selected' }),
+  ).toBeVisible();
+  expect(screen.getByText(/Switching to an unloaded/)).toBeVisible();
   // The choice is stored on the device, not in this browser (7.7).
   await waitFor(() =>
     expect(setKeepReady).toHaveBeenLastCalledWith(revisions.slice(0, 4)),

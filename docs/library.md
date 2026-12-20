@@ -37,10 +37,19 @@ menu holds the occasional actions:
 A saved TONE3000 chain in Mine offers Play, Details, Download, Duplicate, Add
 to / Remove from set list, Rename and Delete….
 
-**Keep ready** loads up to a few presets beside the playing one so switching
-has no gap. Editing the sound of a read-only example creates a copy in Mine
-with **Make my copy**; **Keep** retains it and **Discard** returns to the
-original.
+Editing the sound of a read-only example creates a copy in Mine with
+**Make my copy**. **Keep** retains it and **Discard** returns to the original.
+
+## Gapless preset switching
+
+In **Mine**, open **Keep ready · Gapless** and select up to four other
+rigs. With no custom selection, Oxidal groups adjacent rigs in fours.
+Save your edits before using **Prepare & restart audio**. If audio is
+stopped, your choices load the next time you start a rig.
+
+The button counts selections. **Ready** means the rig loaded and Oxidal
+can crossfade to it on the same audio stream. **Not ready yet** means the
+device has yet to confirm it loaded. Recalling it may interrupt audio.
 
 ## Set list
 

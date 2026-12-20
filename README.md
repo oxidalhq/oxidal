@@ -26,18 +26,18 @@ or laptop, and play. Once your sounds are on the device, it works offline.
 
 ## Highlights
 
-| Area           | What you get                                                                                                      |
-| -------------- | ----------------------------------------------------------------------------------------------------------------- |
-| **Rig**        | A map of your signal chain. Drag blocks to reorder them, branch into parallel paths and pin the controls you use. |
-| **TONE3000**   | Drop a `.t3kpreset` on the canvas and play it on TONE3000's own engine. See [TONE3000](#tone3000).                |
-| **Effects**    | Ten built-in effects, plus LV2 effects from packs you install in Settings.                                        |
-| **Chain size** | No fixed limit on effects in a chain or on parallel paths. The hardware's processing power decides.               |
-| **Scenes**     | Go from clean to lead inside one rig while delay and reverb tails ring out.                                       |
-| **Notes**      | Sticky notes on the canvas for reminders, lyrics or chords, saved with the preset.                                |
-| **Stage**      | Set lists, on-screen pads, MIDI foot control and a built-in tuner.                                                |
-| **Play along** | Backing tracks with loop, speed and click, and chord sheets that scroll.                                          |
-| **Stems**      | Split a song into four or six parts on the device, then mute or solo any of them.                                 |
-| **Headless**   | Set up Wi-Fi, install effects, back up and open a terminal on the device, all from the browser.                   |
+| Area                                        | What you get                                                                                                      |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| **Rig**                                     | A map of your signal chain. Drag blocks to reorder them, branch into parallel paths and pin the controls you use. |
+| **TONE3000**                                | Drop a `.t3kpreset` on the canvas and play it on TONE3000's own engine. See [TONE3000](#tone3000).                |
+| **Effects**                                 | Ten built-in effects, plus LV2 effects from packs you install in Settings.                                        |
+| **Chain size**                              | No fixed limit on effects in a chain or on parallel paths. The hardware's processing power decides.               |
+| **[Gapless switching](#gapless-switching)** | Change scenes within a rig or crossfade between whole presets prepared with **Keep ready**.                       |
+| **Notes**                                   | Sticky notes on the canvas for reminders, lyrics or chords, saved with the preset.                                |
+| **Stage**                                   | Set lists, on-screen pads, MIDI foot control and a built-in tuner.                                                |
+| **Play along**                              | Backing tracks with loop, speed and click, and chord sheets that scroll.                                          |
+| **Stems**                                   | Split a song into four or six parts on the device, then mute or solo any of them.                                 |
+| **Headless**                                | Set up Wi-Fi, install effects, back up and open a terminal on the device, all from the browser.                   |
 
 ## TONE3000
 
@@ -113,15 +113,31 @@ rig. On an e-paper screen, Focus draws without animation. The earlier
 
 See the [interface guide](docs/interface.md).
 
-### Rigs and scenes
+### Gapless switching
+
+**Between presets** — Switch from a clean amp with chorus to a high-gain rig
+with a different cabinet and pedal chain. Oxidal crossfades between prepared
+rigs on the same audio stream. No plugins load during the switch.
+
+1. Open **Library → Mine → Keep ready · Gapless**. Choose up to four other
+   presets to load alongside the playing rig.
+2. Save any edits. If prompted, choose **Prepare & restart audio** before you
+   play. This step briefly stops audio.
+3. Check for **Ready** beside each preset. The button counts selections.
+   Only the badge confirms a preset loaded. Recalling an unloaded preset
+   can interrupt audio.
+
+**Between scenes** — Change sounds within the current rig while you play.
+For example, switch from rhythm to lead and let the last chord ring out.
 
 A rig can run blocks in series, in parallel paths, or both. Each scene recalls
 its own blend of paths, bypasses and control values. Effects placed after the
 paths join keep their tails through a scene change.
 
-To change whole rigs during a show, mark them **Keep ready** in the Library.
-Oxidal loads them before you play and crossfades between them. Loading a rig
-that was not prepared can interrupt the sound.
+Gapless switching keeps the audio stream running. Spillover lets effects
+from the previous sound ring out where supported. Before a show, try the
+switches with your interface, buffer size and heaviest rigs. High DSP load
+can still cause dropouts.
 
 See [mixed rigs and scenes](docs/mixed-engine.md).
 

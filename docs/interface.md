@@ -266,9 +266,10 @@ Other loaded presets are shown with their state:
 | **Processing** | It is still rendering a transition or a tail. |
 | **Sleeping**   | Loaded, and using no processing time.         |
 
-Before a show, mark the presets you need with **Keep ready** in the Library,
-then restart audio and check that they are ready. Recalling a preset that is
-not loaded can restart audio.
+For [gapless preset switching](library.md#gapless-preset-switching), open
+**Library → Mine → Keep ready · Gapless** before a show. Save any edits,
+prepare your selection and check for **Ready** beside each rig. Recalling
+an unloaded preset can restart audio.
 
 ## Protect
 

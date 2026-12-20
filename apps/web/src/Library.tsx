@@ -985,12 +985,16 @@ export function Library({
               onChanged={() => setRefresh((v) => v + 1)}
             />
             <details className="border-y border-border py-1 text-sm [&>p]:mb-3 [&>p]:text-muted-foreground [&>summary]:flex [&>summary]:min-h-touch [&>summary]:cursor-pointer [&>summary]:items-center [&>summary]:justify-between [&>summary]:gap-3 [&>summary]:font-medium [&>summary]:after:text-lg [&>summary]:after:text-muted-foreground [&>summary]:after:content-['›'] open:[&>summary]:after:content-['−']">
-              <summary>How live switching works</summary>
+              <summary>Gapless scene and preset switching</summary>
               <p>
-                Presets with scenes or effects load in adjacent groups of four,
-                or the presets you choose with Keep ready. Switching inside that
-                group, and scene changes, have no gap. Other presets restart
-                audio briefly.
+                Scenes change the sound within one rig. To switch whole rigs,
+                open Mine and choose Keep ready. Save any edits, then use
+                Prepare &amp; restart audio if prompted.
+              </p>
+              <p>
+                Look for Ready beside each preset. Oxidal crossfades between
+                loaded rigs. Switching to an unloaded preset can interrupt
+                audio.
               </p>
             </details>
           </div>

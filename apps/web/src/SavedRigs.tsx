@@ -45,7 +45,7 @@ import { detailsMatch, presetSearchText } from './presetMetadata';
 /**
  * Portable rigs in the Library: rows look and play like every other
  * preset; one tap stops whatever is playing and opens the Rig page.
- * Keep ready loads chosen presets in the background for gapless switching.
+ * Keep ready selects the rigs to preload when audio starts.
  * @see docs/audio.md
  */
 /** The set list chip a Mine row shows; nothing for presets not in it. */
@@ -654,7 +654,8 @@ export function SavedRigs({
       title={readyLine}
       onClick={() => setChoosing((v) => !v)}
     >
-      Keep ready{prepared.length ? ` · ${prepared.length}` : ''}
+      Keep ready · Gapless
+      {prepared.length ? ` · ${prepared.length} selected` : ''}
     </Button>
   );
   return (
@@ -666,16 +667,24 @@ export function SavedRigs({
       )}
       {choosing && (
         <div className="mb-3 grid gap-2">
-          <Caption role="status">{readyLine}</Caption>
+          <Title as="h3" size="sm">
+            Gapless preset switching
+          </Title>
           <Caption>
-            Choose up to {GAPLESS_BANK_SIZE} more presets to keep ready. They
-            stay loaded, so switching between them has no gap. Without custom
-            choices, each adjacent group of {GAPLESS_BANK_SIZE} loads together.
+            Choose up to {GAPLESS_BANK_SIZE} more presets to load alongside the
+            playing rig. With none selected, Oxidal loads adjacent groups of{' '}
+            {GAPLESS_BANK_SIZE}.
           </Caption>
+          <Caption>
+            Look for <strong>Ready</strong> before switching. Oxidal crossfades
+            to a ready rig without stopping audio. Switching to an unloaded
+            preset can interrupt your sound.
+          </Caption>
+          <Caption role="status">{readyLine}</Caption>
           {running && pending && (
             <ActionRow>
               <Caption as="span">
-                Selected presets load when audio restarts.
+                Save your edits before restarting audio to load your selection.
               </Caption>
               <Button
                 variant="outline"

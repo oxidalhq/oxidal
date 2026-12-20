@@ -114,7 +114,9 @@ test('Mine sorts saved presets with owned native rows, stars an entry and rememb
       ? page.getByRole('complementary', { name: 'Preset details' })
       : rows.getByRole('button', { name: `More for ${rigName}` }),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Keep ready' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Keep ready · Gapless' }),
+  ).toBeVisible();
 
   await rigStar.click();
   await page.getByRole('button', { name: 'Favourites', exact: true }).click();
