@@ -190,3 +190,36 @@ describe('refreshed collection', () => {
       ).toBeGreaterThanOrEqual(4);
   });
 });
+
+it('drops Beefy Blues Stack one semitone before its clean and dual-amp paths', () => {
+  const rig = allFactoryRecipes.find((r) => r.id === 'CR-02')!;
+  expect(rig.before[0]).toMatchObject({
+    plugin: 'Oxidal Pitch (Stereo)',
+    controls: { semitones: -1, mix: 1 },
+  });
+  expect(rig.voices.map((v) => v.effects)).toEqual([
+    [{ native: 'match-brave' }],
+    [{ native: 'mzero-high' }],
+    [{ native: 'jp-2c' }, { native: 'ir-mesa-os' }],
+  ]);
+  expect(rig.scenes.map((s) => s.name)).toEqual([
+    'Clean',
+    'Push',
+    'Beef',
+    'Lead',
+  ]);
+  expect(rig.scenes[0]?.mix).toEqual([1, 0, 0]);
+  expect(rig.before[2]).toMatchObject({
+    key: 'attack',
+    controls: { boost1: 0, boost2: 0, f2: 2450 },
+  });
+  expect(rig.scenes[0]?.controls?.attack).toBeUndefined();
+  for (const scene of rig.scenes.slice(1)) {
+    expect(scene.controls?.attack?.boost2).toBeGreaterThan(0);
+  }
+  for (const scene of rig.scenes.slice(2)) {
+    expect(scene.mix[0]).toBe(0);
+    expect(scene.mix[1]).toBeGreaterThan(0);
+    expect(scene.mix[2]).toBeGreaterThan(0);
+  }
+});

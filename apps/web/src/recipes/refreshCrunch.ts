@@ -1,4 +1,10 @@
-import { type FactoryRecipe, nam, voice } from '../factoryRecipes.ts';
+import {
+  type FactoryRecipe,
+  fx,
+  keyed,
+  nam,
+  voice,
+} from '../factoryRecipes.ts';
 import {
   blends,
   BLOOM,
@@ -42,24 +48,65 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
   }),
   sceneRig({
     id: 'CR-02',
-    name: 'Beefy Blues Stack',
+    name: 'Beefy Blues Stack Dual',
     genres: ['Blues', 'Classic rock'],
     era: '2000s',
     showBand: true,
     description:
-      'A thick, singing medium-to-high gain stack with its own four-by-twelve and a tape echo: one amp, one cabinet and a delay, for beefy blues-rock rhythm and sustaining leads.',
+      'Half-step-down blues rock. A clean combo opens the rig. A thick stack and a tighter head with its own four-by-twelve share the heavy scenes.',
     inspiration:
-      'Huge, thick blues-rock guitar of the 2000s: a loud, hot stack with only the guitar volume control in front of it and a delay behind it.',
+      'The low mids of a high-gain blues stack paired with the sharper attack of a progressive metal rhythm tone.',
     performance:
-      'Open backs the guitar off for rhythm. Push drives the stack harder with a tighter low end for fat chords. Beef is the stack at full drive, and Lead lifts the level and adds a tape echo for solos.',
-    before: [lowCutScene(60)],
-    voices: [voice('Stack', nam('mzero-high'))],
-    after: [echo(ECHO.tape, 400, 28, 0), verb(BLOOM.room, 1.3, 12)],
+      'Start in standard tuning. Pitch drops every scene one semitone. Set it to zero for a guitar already tuned down. Clean uses the combo alone. Push opens up the stack. Push, Beef and Lead lift the upper mids before the amps for pinch harmonics. Beef adds the second amp for palm-muted riffs. Lead leans into that amp with tape echo.',
+    before: [
+      pitchFx(-1),
+      lowCutScene(65),
+      keyed(
+        'attack',
+        fx('ZamEQ2', {
+          boost1: 0,
+          bw1: 1,
+          f1: 1150,
+          boost2: 0,
+          bw2: 1.25,
+          f2: 2450,
+        }),
+      ),
+    ],
+    voices: [
+      voice('Clean', nam('match-brave')),
+      voice('Stack', nam('mzero-high')),
+      voice('Tight', nam('jp-2c'), nam('ir-mesa-os')),
+    ],
+    after: [echo(ECHO.tape, 355, 24, 0), verb(BLOOM.room, 1.1, 8)],
     scenes: blends(
-      ['Open', [0.15], 1.4],
-      ['Push', [0.45], 1.2, { cut: { freq: 110 } }],
-      ['Beef', [1], 1.05],
-      ['Lead', [1], 1.12, { echo: { mix: 24 } }],
+      ['Clean', [1, 0, 0], 1, { verb: { mix: 14 } }],
+      [
+        'Push',
+        [0, 0.56, 0],
+        1,
+        { cut: { freq: 85 }, attack: { boost1: 1, boost2: 3.5 } },
+      ],
+      [
+        'Beef',
+        [0, 1, 0.68],
+        1,
+        {
+          cut: { freq: 95 },
+          attack: { boost1: 1, boost2: 4 },
+          verb: { mix: 4 },
+        },
+      ],
+      [
+        'Lead',
+        [0, 0.75, 1],
+        1,
+        {
+          cut: { freq: 85 },
+          attack: { boost1: 2, boost2: 3.5 },
+          echo: { mix: 19 },
+        },
+      ],
     ),
   }),
   sceneRig({

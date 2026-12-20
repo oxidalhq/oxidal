@@ -208,6 +208,21 @@ async function findBrown(page: Page) {
   await expect(card).not.toHaveAttribute('data-state', 'loading');
   return card;
 }
+test('library sections: Steckel search includes both rigs before downloading', async ({
+  page,
+}) => {
+  await useClassicNavigation(page);
+  await mockUnit(page, { signedIn: false });
+  await page.goto('/#library/oxidal');
+  await page
+    .getByRole('searchbox', { name: 'Search Oxidal sounds' })
+    .fill('steckel');
+  for (const name of ['Beefy Blues Stack Dual', 'Blue Hammer']) {
+    await expect(
+      page.getByRole('article', { name, exact: true }),
+    ).toBeVisible();
+  }
+});
 test('library sections: Oxidal sounds filters and search survive a reload', async ({
   page,
 }) => {
