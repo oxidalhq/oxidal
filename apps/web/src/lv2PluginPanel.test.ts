@@ -187,3 +187,33 @@ it('keeps two groups that share a label as separate controls with separate symbo
   expect(controls.every((c) => c.group === 'Filter')).toBe(true);
   expect(controls.map((c) => c.groupId)).toEqual(['symbol:low', 'symbol:high']);
 });
+
+it('follows the pitch Step switch and keeps unrelated continuous controls precise', () => {
+  const ports = [
+    port({ symbol: 'semitones', minimum: -24, maximum: 24, default: -1.5 }),
+    port({ symbol: 'step', toggled: true, maximum: 1 }),
+    port({ symbol: 'tonality', minimum: 1000, maximum: 20000, default: 20000 }),
+  ];
+  for (const format of ['mono', 'stereo']) {
+    const pitch = plugin(ports, { uri: 'urn:oxidal:plugin:pitch#' + format });
+    const stepped = lv2PluginControls(pitch);
+    expect(find(stepped, 'semitones')).toMatchObject({
+      value: -2,
+      step: 1,
+      integer: true,
+    });
+    expect(find(stepped, 'tonality').step).toBe(100);
+    const continuous = lv2PluginControls(pitch, (s) =>
+      s === 'step' ? 0 : undefined,
+    );
+    expect(find(continuous, 'semitones')).toMatchObject({
+      value: -1.5,
+      step: 0.01,
+      integer: false,
+    });
+  }
+  expect(find(lv2PluginControls(plugin(ports)), 'semitones')).toMatchObject({
+    value: -1.5,
+    integer: false,
+  });
+});

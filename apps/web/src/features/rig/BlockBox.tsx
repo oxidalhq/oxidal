@@ -12,6 +12,7 @@ import { Switch } from '@oxidal/design-system/components/switch';
 import { glyphFor } from '@oxidal/design-system/lib/block-glyphs';
 import { cn } from '@oxidal/design-system/lib/cn';
 import { controlLabel as pluginLabel } from '@oxidal/design-system/lib/plugin';
+import { pluginStep, pluginValue } from '@oxidal/design-system/lib/plugin';
 import { useAllControls } from '@oxidal/design-system/lib/use-all-controls';
 import { DockableSheet } from '@oxidal/design-system/patterns/tool-dock';
 import {
@@ -201,10 +202,10 @@ export function BlockBox({
         return {
           id: c.symbol,
           label: pluginLabel(c),
-          value: live ? shown(live) : c.value,
+          value: live ? pluginValue(c, shown(live)) : c.value,
           min: c.min,
           max: c.max,
-          step: c.integer ? 1 : (c.max - c.min) / 1000,
+          step: pluginStep(c),
           unit: unitFor(c.symbol, c.unit),
           main: true,
         };
@@ -220,10 +221,10 @@ export function BlockBox({
             return {
               id: control.symbol,
               label: pluginLabel(control),
-              value: live ? shown(live) : control.value,
+              value: live ? pluginValue(control, shown(live)) : control.value,
               min: control.min,
               max: control.max,
-              step: control.integer ? 1 : (control.max - control.min) / 1000,
+              step: pluginStep(control),
               unit: unitFor(control.symbol, control.unit),
             };
           })
@@ -236,8 +237,10 @@ export function BlockBox({
       ? lv2.live.get(id)
       : (visibleControls.find((c) => idOf(c) === id || key(c) === id) ??
         vm.controls.find((c) => idOf(c) === id || key(c) === id));
-  const setValue = (id: string, value: number) =>
-    writeControl(targetOf(id), value);
+  const setValue = (id: string, value: number) => {
+    const control = effect && lv2.controls.find((c) => c.symbol === id);
+    writeControl(targetOf(id), control ? pluginValue(control, value) : value);
+  };
   const toggle = (next: boolean) => {
     if (!state.control || busy) return;
     if (selectedView.branch)

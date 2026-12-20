@@ -3,10 +3,12 @@ import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { Card } from '../components/ui/card';
+import { pitchControls } from '../lib/plugin';
 import { MOMENT_CONTROLS, MOMENT_PLUGIN } from './moment.fixture';
 import {
   type PluginControl,
   PluginPanel,
+  PluginSlider,
   type PluginView,
 } from './plugin-panel';
 import {
@@ -98,4 +100,72 @@ export const Bare: StoryObj = {
 export const Moment: StoryObj = {
   name: 'Moment · real plugin controls',
   render: () => <Demo plugin={MOMENT_PLUGIN} initial={MOMENT_CONTROLS} />,
+};
+
+function PitchPanel() {
+  const [raw, setRaw] = useState<PluginControl[]>([
+    { symbol: 'enabled', kind: 'toggle', min: 0, max: 1, value: 1 },
+    {
+      symbol: 'semitones',
+      kind: 'range',
+      min: -24,
+      max: 24,
+      unit: 'semi',
+      value: -1.632,
+      default: 0,
+    },
+    { symbol: 'step', kind: 'toggle', min: 0, max: 1, value: 1 },
+    {
+      symbol: 'tonality',
+      name: 'Tonality (top = off)',
+      kind: 'range',
+      min: 1000,
+      max: 20000,
+      unit: 'Hz',
+      value: 20000,
+    },
+  ]);
+  function change(symbol: string, value: number) {
+    setRaw((items) =>
+      items.map((c) => (c.symbol === symbol ? { ...c, value } : c)),
+    );
+  }
+  return (
+    <div className="max-w-[362px]">
+      <PluginPanel
+        plugin={{ name: 'Oxidal Pitch (Stereo)' }}
+        on
+        controls={pitchControls('urn:oxidal:plugin:pitch#stereo', raw)}
+        onControl={change}
+        mainCount={4}
+        renderRange={(c) => (
+          <PluginSlider control={c} onChange={(v) => change(c.symbol, v)} />
+        )}
+      />
+    </div>
+  );
+}
+
+export const Pitch: StoryObj = {
+  render: () => <PitchPanel />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const slider = canvas.getByRole('slider', { name: 'Semitones' });
+    await expect(slider).toHaveAttribute('aria-valuenow', '-2');
+    const name = canvas.getByText('Semitones');
+    const value = canvas.getByText('-2 semi');
+    await expect(name.getBoundingClientRect().right).toBeLessThan(
+      value.getBoundingClientRect().left,
+    );
+    await expect(
+      canvas.getByText('Tonality (top = off)').getBoundingClientRect().right,
+    ).toBeLessThan(canvas.getByText('20000 Hz').getBoundingClientRect().left);
+    slider.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(slider).toHaveAttribute('aria-valuenow', '-1');
+    await userEvent.click(canvas.getByRole('switch', { name: 'Step' }));
+    slider.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(slider).toHaveAttribute('aria-valuenow', '-0.99');
+  },
 };

@@ -14,6 +14,7 @@ export function Slider({
   className,
   label,
   readout,
+  hideLabel = false,
   live = false,
   orientation = 'horizontal',
   value,
@@ -22,6 +23,7 @@ export function Slider({
   ...props
 }: Omit<React.ComponentProps<typeof SliderPrimitive.Root>, 'orientation'> & {
   label: string;
+  hideLabel?: boolean;
   /** The value as text, shown beside the track. */
   readout?: React.ReactNode;
   live?: boolean;
@@ -33,13 +35,15 @@ export function Slider({
     <div
       data-slot="slider"
       className={cn(
-        vertical
-          ? 'grid h-full grid-rows-[auto_minmax(0,1fr)_auto] justify-items-center gap-1'
-          : 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0',
+        hideLabel && !vertical
+          ? 'contents'
+          : vertical
+            ? 'grid h-full grid-rows-[auto_minmax(0,1fr)_auto] justify-items-center gap-1'
+            : 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0',
         className,
       )}
     >
-      {!vertical && (
+      {!vertical && !hideLabel && (
         <span className="col-start-1 text-sm font-medium">{label}</span>
       )}
       {readout !== undefined && (

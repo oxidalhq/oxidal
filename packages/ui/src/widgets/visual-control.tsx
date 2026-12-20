@@ -286,6 +286,13 @@ export function VisualControl({
     const a = handle[axis];
     if (!a) return;
     const control = byId[a.control]!;
+    if (control.step === 1 && !a.log) {
+      onControl(
+        a.control,
+        Math.min(control.max, Math.max(control.min, control.value + sign)),
+      );
+      return;
+    }
     const unit = toUnit(control, a.log) + sign * (fine ? 0.01 : 0.05);
     onControl(a.control, fromUnit(control, unit, a.log));
   };

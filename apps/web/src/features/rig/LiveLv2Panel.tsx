@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
-import { Slider } from '@oxidal/design-system/components/slider';
-import { controlLabel } from '@oxidal/design-system/lib/plugin';
-import { PluginPanel } from '@oxidal/design-system/patterns/plugin-panel';
+import {
+  PluginPanel,
+  PluginSlider,
+} from '@oxidal/design-system/patterns/plugin-panel';
 
 import { installedLv2, type Lv2Plugin, type RigControl } from '../../api';
 import {
@@ -164,17 +165,11 @@ export function LiveLv2Panel({
           const target = live.get(control.symbol);
           const value = target ? shown(target) : control.value;
           return (
-            <Slider
-              label={controlLabel(control)}
-              value={[value]}
-              min={control.min}
-              max={control.max}
-              step={control.integer ? 1 : (control.max - control.min) / 1000}
-              readout={`${Number(value.toPrecision(5))}${control.unit ? ` ${control.unit}` : ''}`}
+            <PluginSlider
+              control={control}
+              value={value}
               disabled={vm.controlsHeld || !target}
-              onValueChange={([next]) => {
-                if (next !== undefined) onRange(target, next);
-              }}
+              onChange={(next) => onRange(target, next)}
             />
           );
         }}

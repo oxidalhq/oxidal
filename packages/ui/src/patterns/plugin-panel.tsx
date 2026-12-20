@@ -12,13 +12,47 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../components/ui/select';
+import { Slider } from '../components/ui/slider';
 import { Switch } from '../components/ui/switch';
 import { Caption } from '../components/ui/text';
 import { glyphFor } from '../lib/block-glyphs';
 import { cn } from '../lib/cn';
-import { controlLabel } from '../lib/plugin';
+import { controlLabel, pluginStep, pluginValue } from '../lib/plugin';
 import { BlockGlyph } from '../widgets/block-glyph';
 import { type BlockSource, SourceLine } from '../widgets/block-source';
+
+export function PluginSlider({
+  control,
+  value = control.value,
+  disabled,
+  onChange,
+}: {
+  control: PluginControl;
+  value?: number;
+  disabled?: boolean;
+  onChange: (value: number) => void;
+}) {
+  const current = pluginValue(control, value);
+  const text =
+    String(Number(current.toPrecision(5))) +
+    (control.unit ? ' ' + control.unit : '');
+  return (
+    <Slider
+      label={controlLabel(control)}
+      hideLabel
+      aria-valuetext={text}
+      value={[current]}
+      min={control.min}
+      max={control.max}
+      step={pluginStep(control)}
+      readout={text}
+      disabled={disabled}
+      onValueChange={([next]) => {
+        if (next !== undefined) onChange(next);
+      }}
+    />
+  );
+}
 
 /** One control of a plugin, as LV2 describes it. Only `symbol` and the range are certain. */
 export type PluginControl = {
@@ -38,6 +72,7 @@ export type PluginControl = {
   value: number;
   display?: string;
   integer?: boolean;
+  step?: number;
   /** Named values (`lv2:scalePoint`), for a choice. */
   choices?: { value: number; label: string }[];
   /** The plugin says it matters most (`pprops:displayPriority`, from LV2 Port Properties): higher shows first. */
@@ -142,7 +177,13 @@ export function PluginPanel({
     );
     const heading = (
       <span className="flex min-w-0 items-center gap-1.5 small-caps text-xs text-muted-foreground">
-        <span className={c.kind === 'toggle' ? 'leading-tight' : 'truncate'}>
+        <span
+          className={
+            c.kind === 'toggle' || renderRange
+              ? 'leading-tight break-words'
+              : 'truncate'
+          }
+        >
           {label}
         </span>
         {dot}
@@ -150,7 +191,10 @@ export function PluginPanel({
     );
     if (c.kind === 'range' && renderRange)
       return (
-        <div key={c.symbol} className="grid min-w-0 gap-1">
+        <div
+          key={c.symbol}
+          className="col-span-full grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2"
+        >
           {heading}
           {renderRange(c)}
         </div>
@@ -238,7 +282,7 @@ export function PluginPanel({
           value={c.value}
           min={c.min}
           max={c.max}
-          step={c.integer ? 1 : (c.max - c.min) / 100}
+          step={c.step ?? (c.integer ? 1 : (c.max - c.min) / 100)}
           unit={c.unit ? ` ${c.unit}` : ''}
           digits={digitsOf(c)}
           onChange={(v) => onControl(c.symbol, v)}

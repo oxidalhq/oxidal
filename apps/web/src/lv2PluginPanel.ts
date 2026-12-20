@@ -1,11 +1,12 @@
 /**
  * Turns an installed LV2 plugin record into what the shared plugin panel shows:
  * the plugin's own names, units, groups and order, with plain labels from the port
- * symbol when the plugin gives nothing. It changes labels and layout only, never a
- * value, range or control identity (plugin URI plus port symbol).
+ * symbol when the plugin gives nothing. The pitch readout follows the worker's Step rounding
+ * without rewriting the stored setting.
  *
  * @see docs/lv2.md
  */
+import { pitchControls } from '@oxidal/design-system/lib/plugin';
 import type {
   PluginControl,
   PluginView,
@@ -47,10 +48,13 @@ export function lv2PluginControls(
   plugin: Lv2Plugin,
   valueOf: (symbol: string) => number | undefined = () => undefined,
 ): PluginControl[] {
-  return plugin.ports.flatMap((port) => {
-    const control = lv2PanelControl(port, valueOf(port.symbol));
-    return control ? [control] : [];
-  });
+  return pitchControls(
+    plugin.uri,
+    plugin.ports.flatMap((port) => {
+      const control = lv2PanelControl(port, valueOf(port.symbol));
+      return control ? [control] : [];
+    }),
+  );
 }
 
 function lv2PanelControl(
@@ -99,37 +103,44 @@ export function liveLv2Controls(
       )
     : null;
   const ports = new Map(plugin?.ports.map((port) => [port.symbol, port]));
-  return [...live].flatMap(([symbol, control]) => {
-    const metadata = described?.get(symbol);
-    const port = ports.get(symbol);
-    if (port && !metadata) return [];
-    const choices =
-      metadata?.kind === 'choice'
-        ? (control.scale_points ?? metadata.choices)
-        : undefined;
-    const display = controlDisplay(control) || String(control.value);
-    const unit = metadata?.unit;
-    return [
-      {
-        ...metadata,
-        symbol,
-        name: plugin?.uri.startsWith('urn:oxidal:plugin:moment#')
-          ? control.label
-          : metadata?.name,
-        kind: control.toggle ? 'toggle' : choices?.length ? 'choice' : 'range',
-        min: control.minimum,
-        max: control.maximum,
-        default: port?.default ?? undefined,
-        value: control.value,
-        choices,
-        integer: control.integer,
-        display:
-          unit && Number.isFinite(Number(display))
-            ? `${display} ${unit}`
-            : display,
-      },
-    ];
-  });
+  return pitchControls(
+    plugin?.uri,
+    [...live].flatMap<PluginControl>(([symbol, control]) => {
+      const metadata = described?.get(symbol);
+      const port = ports.get(symbol);
+      if (port && !metadata) return [];
+      const choices =
+        metadata?.kind === 'choice'
+          ? (control.scale_points ?? metadata.choices)
+          : undefined;
+      const display = controlDisplay(control) || String(control.value);
+      const unit = metadata?.unit;
+      return [
+        {
+          ...metadata,
+          symbol,
+          name: plugin?.uri.startsWith('urn:oxidal:plugin:moment#')
+            ? control.label
+            : metadata?.name,
+          kind: control.toggle
+            ? 'toggle'
+            : choices?.length
+              ? 'choice'
+              : 'range',
+          min: control.minimum,
+          max: control.maximum,
+          default: port?.default ?? undefined,
+          value: control.value,
+          choices,
+          integer: control.integer,
+          display:
+            unit && Number.isFinite(Number(display))
+              ? `${display} ${unit}`
+              : display,
+        },
+      ];
+    }),
+  );
 }
 
 const effectLayouts = {
