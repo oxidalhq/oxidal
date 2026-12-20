@@ -153,6 +153,7 @@ quiet sounds that hit the boost limit.
 - A sound is turned down as far as it needs, and turned up by at most 12 dB.
   A reading far below the target usually means the sound hardly reacted to the
   phrase.
+- TONE3000 measurement uses the same available blocks as playback. If a file only links to a missing model, its block is omitted for this render. A preset missing all its models cannot be measured. The original stays intact.
 - It measures the saved preset and the selected scene, not unsaved edits.
 - It measures before master volume and Venue EQ, with the same Mono or Stereo
   setting as playback. Changing that setting means measuring again.

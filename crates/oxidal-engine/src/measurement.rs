@@ -63,7 +63,12 @@ pub fn measure_both(root: &std::path::Path, request: Request) -> Result<[f32; 2]
             };
             let mut engine = Engine::new(f64::from(rate), frames).map_err(|e| e.to_string())?;
             engine.load_preset(&bytes).map_err(|e| e.to_string())?;
-            engine.wait_ready().map_err(|e| e.to_string())?;
+            // Match the live worker's playable chain for linked presets.
+            // It still rejects an empty chain and never edits the source.
+            // @see docs/audio.md
+            engine
+                .wait_ready_without_missing()
+                .map_err(|e| e.to_string())?;
             Renderer::Native(engine)
         }
         Target::Scene { revision, scene } => {
