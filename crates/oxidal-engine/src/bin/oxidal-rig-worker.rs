@@ -470,11 +470,17 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if reported.elapsed() >= Duration::from_secs(2) {
                 // Evidence for dropouts: how long audio waited behind this thread.
                 let waited = shared.take_render_wait();
-                if waited > Duration::from_millis(1) {
-                    eprintln!(
-                        "Render waited up to {:.1} ms for the rig lock",
-                        waited.as_secs_f64() * 1000.0
-                    );
+                if waited.elapsed > Duration::from_millis(1) {
+                    let ms = waited.elapsed.as_secs_f64() * 1000.0;
+                    match waited.last_owner {
+                        Some((what, held)) => eprintln!(
+                            "Render waited up to {ms:.1} ms for the rig lock. Last overlapping operation: {what} ({:.1} ms total hold)",
+                            held.as_secs_f64() * 1000.0
+                        ),
+                        None => eprintln!(
+                            "Render waited up to {ms:.1} ms for the rig lock. No overlapping owner hold observed"
+                        ),
+                    }
                 }
                 reported = Instant::now();
             }

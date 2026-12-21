@@ -6,7 +6,7 @@
 //! the worker's owner thread (JUCE's message thread) does everything else.
 //! This module alone may use `unsafe`, to state that contract to the compiler.
 //! @see docs/mixed-engine.md
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 /// Set once by the rig worker before its render thread starts. Native graph
@@ -42,9 +42,44 @@ pub(crate) fn pump_port(engine: &oxidal_tone3000::Engine) -> oxidal_tone3000::Pu
 /// owner thread, which created the rig.
 #[derive(Debug)]
 pub struct SharedRig {
-    rig: std::sync::Mutex<crate::ResidentSet>,
-    /// Longest render wait for the lock since the owner last reported it, µs.
-    render_wait_us: AtomicU64,
+    rig: std::sync::Mutex<LockedRig>,
+}
+
+#[derive(Debug)]
+struct LockedRig {
+    session: crate::ResidentSet,
+    timing: LockTiming,
+}
+
+/// The last owner to release during the longest wait. Several operations
+/// or a scheduling delay can contribute to one wait.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct RenderWait {
+    pub elapsed: Duration,
+    pub last_owner: Option<(&'static str, Duration)>,
+}
+
+#[derive(Debug, Default)]
+struct LockTiming {
+    released: Option<(Instant, &'static str, Duration)>,
+    longest: RenderWait,
+}
+impl LockTiming {
+    fn record(&mut self, asked: Instant, acquired: Instant) {
+        let elapsed = acquired.duration_since(asked);
+        if elapsed > self.longest.elapsed {
+            self.longest = RenderWait {
+                elapsed,
+                last_owner: self
+                    .released
+                    .filter(|(end, _, _)| *end > asked)
+                    .map(|(_, what, held)| (what, held)),
+            };
+        }
+    }
+    fn take(&mut self) -> RenderWait {
+        std::mem::take(&mut self.longest)
+    }
 }
 // SAFETY: see the type documentation; access is serialized by the mutex and the
 // render thread is restricted to `render`.
@@ -54,15 +89,17 @@ const SLOW_HOLD: Duration = Duration::from_millis(5);
 impl SharedRig {
     pub fn new(rig: crate::ResidentSet) -> Self {
         Self {
-            rig: std::sync::Mutex::new(rig),
-            render_wait_us: AtomicU64::new(0),
+            rig: std::sync::Mutex::new(LockedRig {
+                session: rig,
+                timing: LockTiming::default(),
+            }),
         }
     }
     /// Owner-thread access for requests, MIDI, pumping and switching. `what`
     /// names the work in the log when the hold delays audio.
     pub fn lock(&self, what: &'static str) -> OwnerGuard<'_> {
         OwnerGuard {
-            guard: self.rig.lock().unwrap_or_else(|e| e.into_inner()),
+            guard: Some(self.rig.lock().unwrap_or_else(|e| e.into_inner())),
             what,
             since: Instant::now(),
         }
@@ -71,39 +108,52 @@ impl SharedRig {
     pub fn render(&self, input: &[&[f32]], output: &mut [&mut [f32]]) -> Result<(), String> {
         let asked = Instant::now();
         let mut rig = self.rig.lock().unwrap_or_else(|e| e.into_inner());
-        let waited = asked.elapsed().as_micros() as u64;
-        self.render_wait_us.fetch_max(waited, Ordering::Relaxed);
-        rig.process(input, output)
+        rig.timing.record(asked, Instant::now());
+        rig.session.process(input, output)
     }
     /// The longest render wait since the last call, then resets it (owner side).
-    pub fn take_render_wait(&self) -> Duration {
-        Duration::from_micros(self.render_wait_us.swap(0, Ordering::Relaxed))
+    pub fn take_render_wait(&self) -> RenderWait {
+        self.rig
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .timing
+            .take()
     }
     pub fn into_inner(self) -> crate::ResidentSet {
-        self.rig.into_inner().unwrap_or_else(|e| e.into_inner())
+        self.rig
+            .into_inner()
+            .unwrap_or_else(|e| e.into_inner())
+            .session
     }
 }
 /// An owner hold of the rig; a slow one is logged when it ends.
 #[derive(Debug)]
 pub struct OwnerGuard<'a> {
-    guard: std::sync::MutexGuard<'a, crate::ResidentSet>,
+    guard: Option<std::sync::MutexGuard<'a, LockedRig>>,
     what: &'static str,
     since: Instant,
 }
 impl std::ops::Deref for OwnerGuard<'_> {
     type Target = crate::ResidentSet;
     fn deref(&self) -> &Self::Target {
-        &self.guard
+        &self.guard.as_ref().expect("owner guard is live").session
     }
 }
 impl std::ops::DerefMut for OwnerGuard<'_> {
     fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.guard
+        &mut self.guard.as_mut().expect("owner guard is live").session
     }
 }
 impl Drop for OwnerGuard<'_> {
     fn drop(&mut self) {
-        let held = self.since.elapsed();
+        let Some(mut guard) = self.guard.take() else {
+            return;
+        };
+        let end = Instant::now();
+        let held = end.duration_since(self.since);
+        guard.timing.released = Some((end, self.what, held));
+        // A blocked journal must never keep audio waiting.
+        drop(guard);
         if held > SLOW_HOLD {
             eprintln!(
                 "Rig lock held {:.1} ms by {}",
@@ -375,6 +425,28 @@ impl Drop for RenderPool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn longest_wait_keeps_its_own_owner_and_ignores_unrelated_holds() {
+        let start = Instant::now();
+        let at = |us| start + Duration::from_micros(us);
+        let mut timing = LockTiming {
+            released: Some((at(4500), "status", Duration::from_micros(4450))),
+            ..LockTiming::default()
+        };
+        timing.record(at(100), at(4500));
+        timing.released = Some((at(6000), "tick", Duration::from_micros(1100)));
+        timing.record(at(4900), at(6100));
+        let peak = timing.take();
+        assert_eq!(peak.elapsed, Duration::from_micros(4400));
+        assert_eq!(
+            peak.last_owner,
+            Some(("status", Duration::from_micros(4450)))
+        );
+        assert_eq!(timing.take().elapsed, Duration::ZERO);
+        timing.record(at(6200), at(9500));
+        assert_eq!(timing.take().last_owner, None);
+    }
 
     #[test]
     fn repeated_early_and_late_completions_do_not_lose_wakes() {
