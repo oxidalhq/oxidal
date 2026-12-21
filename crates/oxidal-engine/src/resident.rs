@@ -250,10 +250,13 @@ impl ResidentSet {
         self.residents[self.active].session.healthy()
     }
     pub fn snapshot(&self) -> Snapshot {
-        let mut state = self.residents[self.active].session.snapshot();
-        state.buffer_bytes = self.buffer_bytes;
-        state.latency_frames = self.latency;
-        state.prepared = self
+        self.capture_snapshot()()
+    }
+    pub fn capture_snapshot(&self) -> impl FnOnce() -> Snapshot + use<> {
+        let finish = self.residents[self.active].session.capture_snapshot();
+        let buffer_bytes = self.buffer_bytes;
+        let latency_frames = self.latency;
+        let prepared = self
             .residents
             .iter()
             .enumerate()
@@ -269,7 +272,13 @@ impl ResidentSet {
                 tail: r.retained || r.draining,
             })
             .collect();
-        state
+        move || {
+            let mut state = finish();
+            state.buffer_bytes = buffer_bytes;
+            state.latency_frames = latency_frames;
+            state.prepared = prepared;
+            state
+        }
     }
     pub fn switch(&mut self, command: SwitchCommand) -> Result<(), String> {
         self.switch_with_scene(command, None)

@@ -345,25 +345,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let null = std::env::var("OXIDAL_RIG_QUALIFY_NULL").is_ok_and(|v| v == "1");
     #[cfg(not(feature = "qualification"))]
     let null = false;
-    fn validate_midi(
-        settings: &Option<oxidal_audio::midi::Settings>,
-        session: &ResidentSet,
-    ) -> Result<(), String> {
-        if let Some(settings) = settings {
-            session.snapshot().validate_midi(settings)?;
-        }
-        Ok(())
-    }
     if let Some(settings) = &settings.midi {
         session.snapshot().validate_restored_midi(settings)?;
     }
     let mut morph_profiles: Vec<MorphProfile> = Vec::new();
     let mut midi = oxidal_audio::midi::Connection::new(settings.midi.clone());
-    fn snapshot(session: &ResidentSet, midi: &oxidal_audio::midi::Status) -> Snapshot {
-        let mut state = session.snapshot();
-        state.midi = midi.clone();
-        state
-    }
     // Realtime handoff: a SCHED_RR render thread owns the duplex stream and only
     // processes the rig; this owner thread (JUCE's message thread, which built
     // the rig) does MIDI, JUCE pumping, switching and every request. They share
@@ -495,8 +481,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 if !rig.healthy() {
                     return Err("Rig failed before confirming startup".into());
                 }
-                let control = snapshot(&rig, &midi.status);
+                let finish = rig.capture_snapshot();
                 drop(rig);
+                let mut control = finish();
+                control.midi = midi.status.clone();
                 responses.send(WorkerReply {
                     control,
                     telemetry: latest(),
@@ -539,6 +527,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     return Err("Rig failed before confirming the preset switch".into());
                 }
                 let error = rig.take_switch_error();
+                let finish = rig.capture_snapshot();
+                drop(rig);
                 if error.is_none() {
                     midi.begin_rig_change();
                     if let Some(settings) = switch_midi.take() {
@@ -547,8 +537,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 } else {
                     switch_midi = None;
                 }
-                let control = snapshot(&rig, &midi.status);
-                drop(rig);
+                let mut control = finish();
+                control.midi = midi.status.clone();
                 responses.send(WorkerReply {
                     control,
                     telemetry: latest(),
@@ -587,6 +577,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 WorkerRequest::Model { .. } => "model",
                 WorkerRequest::Switch { .. } | WorkerRequest::RecallSwitch { .. } => "switch",
             };
+            let mut pending_midi = None;
             let mut rig = shared.lock(what);
             let error = match request {
                 WorkerRequest::Protect { on } => {
@@ -629,16 +620,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     Some(root) => rig.active_mut().authoring_command(command, root).err(),
                     None => Some("Native working store unavailable".into()),
                 },
-                WorkerRequest::Midi { settings } => match validate_midi(&settings, &rig) {
-                    Err(error) => {
-                        midi.reject_mapping();
-                        Some(error)
-                    }
-                    Ok(()) => {
-                        midi.configure(settings);
-                        None
-                    }
-                },
+                WorkerRequest::Midi { settings } => {
+                    pending_midi = Some(settings);
+                    None
+                }
                 WorkerRequest::MidiLearn { on } => {
                     midi.learn(on);
                     None
@@ -726,8 +711,30 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if !rig.healthy() {
                 return Err(error.unwrap_or_else(|| "Rig failed".into()).into());
             }
-            let control = snapshot(&rig, &midi.status);
+            let finish = rig.capture_snapshot();
             drop(rig);
+            let mut control = finish();
+            // Validate against the same captured controls we return. Building a
+            // second full snapshot under the lock can cost an audio period.
+            let error = if let Some(settings) = pending_midi {
+                match settings
+                    .as_ref()
+                    .map(|s| control.validate_midi(s))
+                    .transpose()
+                {
+                    Err(error) => {
+                        midi.reject_mapping();
+                        Some(error)
+                    }
+                    Ok(_) => {
+                        midi.configure(settings);
+                        None
+                    }
+                }
+            } else {
+                error
+            };
+            control.midi = midi.status.clone();
             responses.send(WorkerReply {
                 control,
                 telemetry: latest(),

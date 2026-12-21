@@ -22,7 +22,7 @@ const MAX_CAPTURE_DEFAULT_BYTES: usize = 128 * 1024;
 pub struct Session {
     pub(crate) graph: PreparedPorts,
     pub(crate) bundle: Bundle,
-    pub(crate) initial: Vec<Control>,
+    pub(crate) initial: std::sync::Arc<Vec<Control>>,
     pub(crate) initial_eq: Vec<NodeEq>,
     state: Snapshot,
     failed: bool,
@@ -279,7 +279,7 @@ impl Session {
         let mut result = Self {
             graph,
             bundle,
-            initial: controls,
+            initial: controls.into(),
             initial_eq: eq,
             state,
             failed: false,
@@ -381,7 +381,7 @@ impl Session {
         };
         self.prepare_initial_scene(scene)?;
         self.state.revision = 0;
-        self.initial.clone_from(&self.state.controls);
+        std::sync::Arc::make_mut(&mut self.initial).clone_from(&self.state.controls);
         Ok(())
     }
     /// An isolated candidate has never received live input. Set the endpoint
@@ -452,14 +452,43 @@ impl Session {
         fits(self)
     }
     pub fn snapshot(&self) -> Snapshot {
+        self.capture_snapshot()()
+    }
+
+    /// Capture one coherent block. The returned work owns everything needed
+    /// to compare scenes, controls and branches after releasing the render lock.
+    pub(crate) fn capture_snapshot(&self) -> impl FnOnce() -> Snapshot + use<> {
         let mut state = self.state.clone();
+        state.modified = self.is_modified();
+        state.scene_transitioning = self.graph.scene_transitioning()
+            || self.capture_fade_remaining > 0
+            || self.sleep_pending.is_some();
+        state.branch_sleep = self.graph.sleep_snapshot(
+            self.sleep_pending
+                .as_ref()
+                .and_then(sleep::Pending::requested_scene),
+            None,
+            self.sleep_message.clone(),
+        );
+        let baseline = self.initial.clone();
+        let eq_unchanged = state.eq == self.initial_eq;
+        let playing_morph = self.playing_morph();
+        move || Self::finish_snapshot(state, &baseline, eq_unchanged, playing_morph)
+    }
+
+    fn finish_snapshot(
+        mut state: Snapshot,
+        baseline: &[Control],
+        eq_unchanged: bool,
+        playing_morph: bool,
+    ) -> Snapshot {
         if !state.stomp_groups.is_empty() {
             state.stomp_scene.clone_from(&state.scene);
             for group in &mut state.stomp_groups {
                 (group.enabled, group.partial) = group.read_enabled(&state.controls);
             }
         }
-        state.modified = self.is_modified();
+
         // Each control says what the saved preset holds while it differs:
         // the value the playing scene saves, else the preset's own value.
         let scene = state.scenes.as_ref().and_then(|all| {
@@ -471,7 +500,7 @@ impl Session {
         let saved: Vec<Option<f64>> = state
             .controls
             .iter()
-            .zip(&self.initial)
+            .zip(baseline.iter())
             .map(|(current, initial)| {
                 if current.target != initial.target {
                     return None;
@@ -485,9 +514,7 @@ impl Session {
         for (current, saved) in state.controls.iter_mut().zip(saved) {
             current.saved = saved;
         }
-        state.scene_transitioning = self.graph.scene_transitioning()
-            || self.capture_fade_remaining > 0
-            || self.sleep_pending.is_some();
+
         if let Some(scenes) = &state.scenes {
             let matches = |scene: &&oxidal_presets::manifest::Scene| {
                 scene.gains.iter().all(|gain| {
@@ -530,14 +557,14 @@ impl Session {
                 .filter(matches)
                 .or_else(|| scenes.scenes.iter().find(matches));
             state.matches_saved_scene = selected.is_some_and(|scene| {
-                state.eq == self.initial_eq
+                eq_unchanged
                     && state.models.is_empty()
                     && state.working.is_empty()
-                    && state.controls.len() == self.initial.len()
+                    && state.controls.len() == baseline.len()
                     && state
                         .controls
                         .iter()
-                        .zip(&self.initial)
+                        .zip(baseline.iter())
                         .all(|(current, initial)| {
                             current.target == initial.target
                                 && current.value as f32
@@ -547,7 +574,7 @@ impl Session {
             });
             // A stomp can break the saved scene match without ending the overlay.
             // Keep the return-to-Base control reachable until it finishes.
-            state.scene = if self.playing_morph() {
+            state.scene = if playing_morph {
                 state.morph.as_ref().map(|m| m.base.clone())
             } else {
                 selected.map(|s| s.id.clone())
@@ -588,13 +615,10 @@ impl Session {
                 })
                 .collect();
         }
-        state.branch_sleep = self.graph.sleep_snapshot(
-            self.sleep_pending
-                .as_ref()
-                .and_then(sleep::Pending::requested_scene),
-            state.scene.clone(),
-            self.sleep_message.clone(),
-        );
+
+        if let Some(sleep) = &mut state.branch_sleep {
+            sleep.active_scene = state.scene.clone();
+        }
         state
     }
     pub(crate) fn is_modified(&self) -> bool {
@@ -603,7 +627,7 @@ impl Session {
                 .state
                 .controls
                 .iter()
-                .zip(&self.initial)
+                .zip(self.initial.iter())
                 .any(|(current, initial)| current.value != initial.value)
             || self.state.eq != self.initial_eq
             || !self.state.models.is_empty()
@@ -1684,6 +1708,21 @@ mod scene_control_tests {
         tap(&mut rig);
         rig.select_starting_scene("b".into()).unwrap();
         assert!(rig.snapshot().morph.is_none());
+    }
+    #[test]
+    fn captured_status_keeps_the_original_scene_after_the_rig_moves_on() {
+        use oxidal_presets::manifest::SCENES_CONTROLS_EXTENSION;
+        let mut rig = prepare(SCENES_CONTROLS_EXTENSION).unwrap();
+        rig.prepare_initial_scene("a".into()).unwrap();
+        let before = rig.snapshot();
+        let finish = rig.capture_snapshot();
+        rig.prepare_initial_scene("b".into()).unwrap();
+        assert_ne!(before.scene, rig.snapshot().scene);
+        drop(rig);
+        assert_eq!(
+            serde_json::to_value(before).unwrap(),
+            serde_json::to_value(finish()).unwrap()
+        );
     }
     #[test]
     fn morph_blends_audio_without_changing_the_saved_scene() {
