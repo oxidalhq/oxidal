@@ -12,6 +12,7 @@ import { randomUUID } from 'node:crypto';
 
 import type {
   Lv2Plugin,
+  RemovalPreview,
   RigAudioAction,
   RigAudioState,
   RigControl,
@@ -281,7 +282,15 @@ async function exerciseParallelRig(
         (await (await request.get('/api/v1/presets/rigs/' + revision)).json())
           .manifest.oxidal.recall.tails,
       ).toBe('cut');
+      // The start request arrives before the editor confirms the new rig.
+      // Wait for the reload before previewing deletion of the test presets.
       await expect.poll(() => emptyRevision).toEqual(copy.revision);
+      const preserve = spill.getByRole('button', { name: 'Preserve' });
+      await expect(preserve).toBeEnabled();
+      await expect(preserve).toHaveAttribute('aria-pressed', 'true');
+      await expect(
+        spill.getByRole('button', { name: 'Apply and reload' }),
+      ).toHaveCount(0);
       return;
     }
     if ((page.viewportSize()?.width ?? 0) >= 768) {
@@ -665,17 +674,36 @@ async function exerciseParallelRig(
     const path = '/api/v1/presets/removal';
     for (const id of [revision, emptyRevision]) {
       if (!id) continue;
-      const preview = await request.get(`${path}?kind=rig&id=${id}`);
-      expect(preview.ok(), await preview.text()).toBe(true);
-      const { token } = await preview.json();
-      const deleted = await request.post(path, {
-        data: {
-          entry_kind: 'rig',
-          id,
-          expected_preview: token,
-          delete_models: false,
-        },
-      });
+      const review = async () => {
+        const response = await request.get(`${path}?kind=rig&id=${id}`);
+        expect(response.ok(), await response.text()).toBe(true);
+        const preview: RemovalPreview = await response.json();
+        expect(preview.entry).toMatchObject({ kind: 'rig', id });
+        expect(preview.blocked).toBeFalsy();
+        return preview;
+      };
+      const remove = (token: string) =>
+        request.post(path, {
+          data: {
+            entry_kind: 'rig',
+            id,
+            expected_preview: token,
+            delete_models: false,
+          },
+        });
+      const { token, ...impact } = await review();
+      let deleted = await remove(token);
+      // A catalog write can invalidate the token even if this fixture is
+      // unchanged. Review once and fail if any part of the impact changed.
+      if (deleted.status() === 409) {
+        expect(await deleted.json()).toMatchObject({
+          code: 'conflict',
+          error: 'Deletion preview changed; review it again',
+        });
+        const { token: fresh, ...updated } = await review();
+        expect(updated).toEqual(impact);
+        deleted = await remove(fresh);
+      }
       expect(deleted.ok(), await deleted.text()).toBe(true);
     }
   }
