@@ -10,7 +10,7 @@ import {
   PushPin,
   SlidersHorizontal,
 } from '@phosphor-icons/react';
-import { type ComponentProps, useRef } from 'react';
+import { type ComponentProps, type ReactNode, useRef } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import {
@@ -36,6 +36,7 @@ import type { FocusView, Placement } from './useFocusView';
 import type { RigViewProps } from './useMixedRigSession';
 
 type FrameProps = ComponentProps<typeof ChainWorkspace> & {
+  scenes: ReactNode;
   focus: FocusView;
   workspaceWidth: number;
   session: RigViewProps;
@@ -46,6 +47,7 @@ type FrameProps = ComponentProps<typeof ChainWorkspace> & {
 // and visibility of the inspector belong to this view. See docs/interface.md.
 export function FocusWorkspace({
   focus: f,
+  scenes,
   workspaceWidth,
   session: { rig, vm },
   canvas,
@@ -65,8 +67,17 @@ export function FocusWorkspace({
   const stage = useRef<HTMLDivElement>(null);
   const narrow = workspaceWidth < 900;
   const wide = workspaceWidth >= 1320;
-  const pin = f.tab === 'block' ? f.activePin : undefined;
-  const position = pin ? f.position : (f.placements.current ?? 'bottom');
+  const scenePin = { id: 'scenes', name: 'Scenes' } as const;
+  const pins = f.scenesPinned ? [scenePin, ...f.pins] : f.pins;
+  const editingScenes = f.tab === 'scenes';
+  const pin =
+    editingScenes && f.scenesPinned
+      ? scenePin
+      : f.tab === 'block'
+        ? f.activePin
+        : undefined;
+  const position = f.placements[pin?.id ?? 'current'] ?? 'bottom';
+  const sceneKey = f.scenesPinned ? 'scenes' : 'current';
   const locked = !!f.pending || rigLocked(rig);
   const place = (id: string, next: Placement) => {
     if (next === 'right')
@@ -80,11 +91,9 @@ export function FocusWorkspace({
   const label =
     f.tab === 'block'
       ? (f.label ?? selected?.name ?? 'Block')
-      : f.tab === 'scenes'
-        ? 'Scenes'
-        : f.tab === 'input'
-          ? 'Input'
-          : 'Output';
+      : f.tab === 'input'
+        ? 'Input'
+        : 'Output';
   const showScene = vm.soundingScene?.name ?? 'Scenes';
   const open = f.tab !== null;
   const changes = edits?.showChanges && (
@@ -174,7 +183,7 @@ export function FocusWorkspace({
       )}
     </PresetActions>
   );
-  const sidePins = f.pins.filter(
+  const sidePins = pins.filter(
     (p) => p.id !== pin?.id && !f.folded.includes(p.id),
   );
   const grouped =
@@ -188,22 +197,24 @@ export function FocusWorkspace({
     ...(open ? [pin?.id ?? 'current'] : []),
   ];
   const rank = (id: string) => {
-    if (f.placements[id] === 'right') return f.pins.length + 1;
+    if (f.placements[id] === 'right') return pins.length + 1;
     return id === 'current'
-      ? f.pins.length
-      : f.pins.findIndex((item) => item.id === id);
+      ? pins.length
+      : pins.findIndex((item) => item.id === id);
   };
   order.sort((a, b) => rank(a) - rank(b));
-  const tabs = f.pins.length > 0 && (
+  const tabs = pins.length > 0 && (
     <div className="focus-pin-tabs" role="group" aria-label="Pinned controls">
-      {f.pins.map((item, i) => (
+      {pins.map((item, i) => (
         <Button
           variant="ghost"
           key={item.id}
           disabled={locked}
           aria-pressed={pin?.id === item.id}
           aria-label={'Show pinned ' + item.name}
-          onClick={() => f.select(item.id)}
+          onClick={() =>
+            item.id === 'scenes' ? f.show('scenes') : f.select(item.id)
+          }
         >
           <PushPin weight="fill" />
           {i + 1}
@@ -272,7 +283,34 @@ export function FocusWorkspace({
           }
         />
       )}
+      <FocusPanel
+        label="Scenes"
+        active={editingScenes}
+        actions={editingScenes ? actions : null}
+        open={editingScenes || otherPins.some((p) => p.id === 'scenes')}
+        phone={f.phone}
+        locked={locked}
+        pinned={f.scenesPinned}
+        placement={f.placements[sceneKey] ?? 'bottom'}
+        place={(p) => place(sceneKey, p)}
+        index={order.indexOf(sceneKey)}
+        count={count}
+        onPin={f.toggleScenesPin}
+        onClose={() => {
+          if (f.scenesPinned) f.unpin('scenes');
+          if (editingScenes) f.show(null);
+        }}
+        onFold={() =>
+          editingScenes ? foldCurrent() : f.fold([...f.folded, 'scenes'])
+        }
+        tabs={grouped && editingScenes ? tabs : null}
+      >
+        <div className="rig-dock grid min-w-0 content-start gap-3 pt-2">
+          {scenes}
+        </div>
+      </FocusPanel>
       {otherPins.map((pin) => {
+        if (!('node' in pin)) return null;
         const pinnedView = rig.viewForBlock(pin.node, pin.block);
         if (!pinnedView) return null;
         return (
@@ -304,8 +342,8 @@ export function FocusWorkspace({
       <FocusPanel
         label={label}
         active
-        actions={open ? actions : null}
-        open={open}
+        actions={open && !editingScenes ? actions : null}
+        open={open && !editingScenes}
         phone={f.phone}
         locked={locked}
         pinned={!!pin}
@@ -321,14 +359,14 @@ export function FocusWorkspace({
           f.show(null);
         }}
         onFold={foldCurrent}
-        tabs={grouped && open ? tabs : null}
+        tabs={grouped && open && !editingScenes ? tabs : null}
       >
         {typeof children === 'function'
           ? children({ phone: f.phone, barHasCompare: true })
           : children}
       </FocusPanel>
       {(!open || !grouped) &&
-        f.pins.some((p) => grouped || f.folded.includes(p.id)) && (
+        pins.some((p) => grouped || f.folded.includes(p.id)) && (
           <div className="focus-restore">{tabs}</div>
         )}
       <div className="focus-bottom">
@@ -386,7 +424,7 @@ export function FocusWorkspace({
                 >
                   Use Classic layout
                 </Button>
-                {!narrow && f.pins.length > 0 && (
+                {!narrow && pins.length > 0 && (
                   <Button
                     variant="outline"
                     aria-pressed={f.grouped}

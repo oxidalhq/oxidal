@@ -30,6 +30,7 @@ export function useFocusView({ rig, vm }: RigViewProps, phone: boolean) {
       name: string;
     }[]
   >([]);
+  const [scenesPinned, pinScenes] = useState(false);
   const [placements, setPlacements] = useState<Record<string, Placement>>({});
   const [grouped, group] = useState(false);
   const [folded, fold] = useState<string[]>([]);
@@ -43,6 +44,7 @@ export function useFocusView({ rig, vm }: RigViewProps, phone: boolean) {
     );
   });
   const unpin = (id: string) => {
+    if (id === 'scenes') pinScenes(false);
     setPlacements((prev) => {
       const next = { ...prev };
       delete next[id];
@@ -99,6 +101,7 @@ export function useFocusView({ rig, vm }: RigViewProps, phone: boolean) {
     if (previous.scope !== scope) {
       tidy();
       setSaved([]);
+      pinScenes(false);
       fold([]);
       setPlacements({});
     }
@@ -152,7 +155,21 @@ export function useFocusView({ rig, vm }: RigViewProps, phone: boolean) {
     position,
     place,
     tab,
-    show,
+    scenesPinned,
+    toggleScenesPin: () => {
+      if (scenesPinned) return unpin('scenes');
+      pinScenes(true);
+      setPlacements((prev) => ({
+        ...prev,
+        scenes: prev.current ?? 'bottom',
+        current: 'bottom',
+      }));
+    },
+    show: (next: FocusTab | null) => {
+      if (next === 'scenes')
+        fold((prev) => prev.filter((key) => key !== 'scenes'));
+      show(next);
+    },
     offsets,
     arrange,
     tidy,

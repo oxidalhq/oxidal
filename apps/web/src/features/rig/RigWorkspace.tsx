@@ -72,10 +72,12 @@ export function RigWorkspace({
   rig,
   vm,
   children,
+  scenes,
   focus = false,
   onClassic = () => {},
   onEmptyPreset,
 }: RigViewProps & {
+  scenes: ReactNode;
   focus?: boolean;
   onClassic?: () => void;
   onEmptyPreset?: () => void;
@@ -231,6 +233,7 @@ export function RigWorkspace({
       <Layout
         {...{
           focus: f,
+          scenes,
           session: { rig, vm },
           onClassic,
           workspaceWidth: width,
@@ -365,6 +368,7 @@ export function RigWorkspace({
                 back.
               </Caption>
             )}
+            {!active && scenes}
             {children(
               active ? { ...layout, focusTab: f.tab ?? 'block' } : layout,
             )}

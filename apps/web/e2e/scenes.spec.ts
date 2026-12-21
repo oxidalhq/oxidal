@@ -1859,6 +1859,53 @@ test('mixed rig authoring: copy one block into a saved scene and refuse a stale 
   }
 });
 
+test('Focus pins Scenes beside a block and restores folded scenes', async ({
+  page,
+  request,
+}) => {
+  const revision = await publish(request, echoRig('Sticky scenes'));
+  await mockRig(page, request, revision);
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/#rig');
+    const button = (name: string) =>
+      page.getByRole('button', { name, exact: true });
+    await button('Scenes · Clean').click();
+    await button('Pin Scenes').click();
+    const scenes = page.getByRole('region', { name: 'Pinned Scenes' });
+    await expect(scenes).toBeVisible();
+    await page
+      .locator('[data-block] > button')
+      .filter({ hasText: 'Echo' })
+      .first()
+      .click();
+    const block = page.getByRole('region', { name: 'Block controls' });
+    await expect(block).toBeVisible();
+    await expect(scenes).toBeVisible();
+    const left = await scenes.boundingBox();
+    const right = await block.boundingBox();
+    expect(left!.x + left!.width).toBeLessThanOrEqual(right!.x);
+    await button('Fold Scenes').click();
+    await expect(scenes).toBeHidden();
+    await button('Show pinned Scenes').click();
+    await expect(scenes).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page
+      .locator('[data-block] > button')
+      .filter({ hasText: 'Echo' })
+      .first()
+      .click();
+    await expect(block).toBeVisible();
+    await expect(scenes).toBeHidden();
+    await button('Show pinned Scenes').click();
+    await expect(block).toBeHidden();
+    await button('Unpin Scenes').click();
+    await expect(button('Pin Scenes')).toBeVisible();
+  } finally {
+    await remove(request, [revision]);
+  }
+});
+
 test('Focus reports bank order and standby readiness independently', async ({
   page,
   request,

@@ -413,6 +413,28 @@ export function MixedRig(props: {
             }}
           />
           <RigWorkspace
+            scenes={
+              <>
+                <div className="min-w-0">
+                  {!stage && bank}
+                  <SceneEditor
+                    key={
+                      props.focus
+                        ? (rig.copyOnEdit?.source ?? rig.matching?.manifest.id)
+                        : 'classic'
+                    }
+                    rig={rig}
+                    vm={vm}
+                    focus={!!props.focus}
+                  />
+                </div>
+                {/* Stomp switches follow the scenes, before the block, as
+                    Storybook's Rig orders them. */}
+                <div className="contents">
+                  <StompControls rig={rig} vm={vm} />
+                </div>
+              </>
+            }
             rig={rig}
             vm={vm}
             focus={props.focus}
@@ -423,30 +445,6 @@ export function MixedRig(props: {
           >
             {({ focusTab }) => (
               <div className="rig-dock grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3">
-                <div
-                  hidden={!!focusTab && focusTab !== 'scenes'}
-                  className="min-w-0"
-                >
-                  {!stage && bank}
-                  <SceneEditor
-                    key={
-                      focusTab
-                        ? (rig.copyOnEdit?.source ?? rig.matching?.manifest.id)
-                        : 'classic'
-                    }
-                    rig={rig}
-                    vm={vm}
-                    focus={focusTab === 'scenes'}
-                  />
-                </div>
-                {/* Stomp switches follow the scenes, before the block, as
-                    Storybook's Rig orders them. */}
-                <div
-                  className="contents"
-                  hidden={!!focusTab && focusTab !== 'scenes'}
-                >
-                  <StompControls rig={rig} vm={vm} />
-                </div>
                 <RigChoosers rig={rig} vm={vm} />
                 {/* The same block box on every screen, in the panel under the
                 chain bar (a phone too, as C2 draws it). Routing opens from
