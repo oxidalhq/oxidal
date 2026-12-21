@@ -125,7 +125,8 @@ pub fn rig(action: &RigAudioAction, phase: AudioPhase) -> bool {
         RigAudioAction::Authoring { command } => tuner(&command.action),
         RigAudioAction::HostUtility { command } => utility(command),
         RigAudioAction::Scene { command } => command.native_bypass_preview.is_none(),
-        RigAudioAction::Switch { .. }
+        RigAudioAction::Morph { .. }
+        | RigAudioAction::Switch { .. }
         | RigAudioAction::Branch { .. }
         | RigAudioAction::StompGroup { .. }
         | RigAudioAction::CopyPlaying { .. }

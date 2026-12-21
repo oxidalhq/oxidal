@@ -39,6 +39,7 @@ mod midi_map;
 mod midi_recall;
 mod monitor;
 mod monitor_history;
+mod morph;
 mod native_defaults;
 mod native_editor;
 mod native_engine;
@@ -282,6 +283,8 @@ pub struct Contract {
     pub boost_update: boosts::BoostUpdate,
     pub calibration: calibration::CalibrationState,
     pub calibration_coverage: calibration::CalibrationCoverage,
+    pub morph_profiles: Vec<oxidal_engine::protocol::MorphProfile>,
+    pub morph_update: morph::MorphUpdate,
     pub scene_blends: blends::Blends,
     pub scene_blend_update: blends::BlendUpdate,
     pub scene_draft: scene_draft::SceneDraftState,
@@ -694,6 +697,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         .route("/guitars", get(guitars::state).post(guitars::update))
         .route("/tuner", get(tuner::state).post(tuner::update))
         .route("/boosts", get(boosts::state).post(boosts::update))
+        .route("/morph", get(morph::state).post(morph::update))
         .route("/scene-blends", get(blends::state).post(blends::update))
         .route(
             "/calibration",

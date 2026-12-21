@@ -30,6 +30,7 @@ use tokio::{
 type Reply = Result<RigAudioState, String>;
 #[derive(Debug)]
 pub(super) struct RigPlayback {
+    pub(super) morphs: Arc<crate::morph::Store>,
     boot: Arc<Policy>,
     change: Arc<Change>,
     library_access: Arc<tokio::sync::RwLock<()>>,
@@ -113,6 +114,8 @@ struct Export {
     working: bool,
 }
 struct Owner {
+    morphs: Arc<crate::morph::Store>,
+    morph_sent: Option<(String, u64, u64)>,
     change: Arc<Change>,
     protect: Arc<crate::protect::Protect>,
     levels: Arc<crate::levels::Levels>,
@@ -1710,11 +1713,16 @@ impl Owner {
                 }
                 self.changed();
             }
-            RigAudioAction::Scene { command } => {
+            action @ (RigAudioAction::Scene { .. } | RigAudioAction::Morph { .. }) => {
+                let request = match action {
+                    RigAudioAction::Morph { command } => WorkerRequest::Morph { command },
+                    RigAudioAction::Scene { command } => WorkerRequest::Scene { command },
+                    _ => unreachable!(),
+                };
                 if self.state.phase != AudioPhase::Running {
                     return Err("Mixed audio is not running".into());
                 }
-                let reply = match self.exchange(&WorkerRequest::Scene { command }).await {
+                let reply = match self.exchange(&request).await {
                     Ok(r) => r,
                     Err(e) => return Err(self.fault(e).await),
                 };
@@ -1999,7 +2007,37 @@ impl Owner {
                     .control
                     .as_ref()
                     .map_or(0, |control| control.midi.events);
-                let result = match self.exchange(&WorkerRequest::Status).await {
+                // Install the mappings for all prepared rigs in one batch. The worker
+                // then handles each pedal movement without waiting for this poll.
+                let generation = self
+                    .morphs
+                    .generation
+                    .load(std::sync::atomic::Ordering::Acquire);
+                let key = (
+                    self.state
+                        .control
+                        .as_ref()
+                        .map(|c| c.session.clone())
+                        .unwrap_or_default(),
+                    generation,
+                    self.midi_map.generation(),
+                );
+                let mut request = WorkerRequest::Status;
+                if self.morph_sent.as_ref() != Some(&key)
+                    && let Ok(map) = self.midi_map.snapshot()
+                {
+                    let profiles = self.morphs.worker_profiles(&map);
+                    if !profiles.is_empty()
+                        || self
+                            .morph_sent
+                            .as_ref()
+                            .is_some_and(|old| old.1 != generation || old.2 != key.2)
+                    {
+                        request = WorkerRequest::MorphProfiles { profiles };
+                    }
+                    self.morph_sent = Some(key);
+                }
+                let result = match self.exchange(&request).await {
                     Ok(r) if r.error.is_none() => self.readback(r),
                     Ok(_) => Err("Invalid mixed status reply".into()),
                     Err(e) => Err(e),
@@ -2118,7 +2156,12 @@ impl RigPlayback {
             mpsc::channel::<OwnerMessage<RigAudioCommand, RigAudioState>>(1);
         let (forget, mut forgotten) = mpsc::channel::<crate::library_removal::Forget>(1);
         let (protection, mut protection_updates) = mpsc::channel::<crate::protect::Update>(1);
+        let morphs = Arc::new(crate::morph::Store::load(
+            config.preset_dir.join("morph.json"),
+        ));
         let mut owner = Owner {
+            morphs: morphs.clone(),
+            morph_sent: None,
             change: change.clone(),
             protect,
             levels,
@@ -2188,6 +2231,7 @@ impl RigPlayback {
             done.send_replace(true);
         });
         Ok(Self {
+            morphs,
             change,
             boot: policy,
             library_access,

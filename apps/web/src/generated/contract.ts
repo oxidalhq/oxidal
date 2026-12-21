@@ -893,6 +893,8 @@ export type TempoSource = 'tap' | 'song' | 'preset';
  * Delay repeat selected for the device's Tap tempo action.
  */
 export type TapNote = 'quarter' | 'dotted_eighth' | 'eighth' | 'eighth_triplet';
+export type MorphMode =
+  'toggle' | 'step' | 'freeze' | 'momentary' | 'expression' | 'positions';
 export type EditorAction =
   | {
       id: string;
@@ -1279,6 +1281,10 @@ export type RigAudioAction =
       kind: 'switch';
     }
   | {
+      command: MorphCommand;
+      kind: 'morph';
+    }
+  | {
       command: SceneCommand;
       kind: 'scene';
     }
@@ -1328,6 +1334,28 @@ export type RigAudioAction =
       kind: 'save_version';
       name: string;
       target: VersionTarget;
+    };
+/**
+ * Live performance gesture. @see docs/morph.md
+ */
+export type MorphGesture =
+  | {
+      kind: 'toggle';
+    }
+  | {
+      kind: 'step';
+      steps: number;
+    }
+  | {
+      kind: 'freeze';
+    }
+  | {
+      kind: 'set';
+      position: number;
+    }
+  | {
+      down: boolean;
+      kind: 'gate';
     };
 export type ModelOperation =
   | {
@@ -1604,6 +1632,8 @@ export interface Contract {
   model_removal_result: ModelRemovalResult;
   monitoring: Monitoring;
   monitoring_history: History;
+  morph_profiles: MorphProfile[];
+  morph_update: MorphUpdate;
   named_captures: NamedCaptures;
   native_command: EditorCommand;
   native_defaults: NativeDefaults;
@@ -2397,6 +2427,10 @@ export interface Status {
  * One received PC/CC message with its position in the input's event count.
  */
 export interface Observed {
+  /**
+   * Already handled by a worker performance binding. @see docs/morph.md
+   */
+  consumed?: boolean;
   /**
    * Passive learning retains this message for UI readback and suppresses dispatch.
    */
@@ -4178,6 +4212,30 @@ export interface Record {
   recorder_session: string;
   schema: number;
 }
+/**
+ * Device-local settings for a single base scene. @see docs/morph.md
+ */
+export interface MorphProfile {
+  base: string;
+  binding?: MorphBinding | null;
+  fall_ms: number;
+  mode: MorphMode;
+  revision: string;
+  rise_ms: number;
+  steps: number;
+  target: string;
+}
+export interface MorphBinding {
+  channel: number;
+  input: string;
+  number: number;
+  program: boolean;
+}
+export interface MorphUpdate {
+  base: string;
+  profile?: MorphProfile | null;
+  session: string;
+}
 export interface NamedCaptures {
   /**
    * Empty when every capture is inside the preset.
@@ -4708,6 +4766,18 @@ export interface SwitchCommand {
   revision: string;
   session: string;
 }
+/**
+ * @see docs/morph.md
+ */
+export interface MorphCommand {
+  base: string;
+  expected_revision: number;
+  fall_ms: number;
+  gesture: MorphGesture;
+  rise_ms: number;
+  session: string;
+  target: string;
+}
 export interface SceneCommand {
   expected_revision: number;
   /**
@@ -4801,6 +4871,7 @@ export interface Snapshot3 {
    * Actual scalar values differ from the immutable source bundle.
    */
   modified: boolean;
+  morph?: MorphStatus | null;
   /**
    * The complete set of warm-prepared scene5 blocks, absent on older scenes.
    */
@@ -4901,6 +4972,16 @@ export interface Status2 {
 export interface NodeModelChange {
   node: string;
   progress: ModelProgress;
+}
+/**
+ * @see docs/morph.md
+ */
+export interface MorphStatus {
+  base: string;
+  destination: number;
+  position: number;
+  rising: boolean;
+  target: string;
 }
 export interface SceneNativeBypassKey {
   block: string;

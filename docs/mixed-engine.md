@@ -9,6 +9,10 @@ Oxidal prepares the graph before playback and runs it in a supervised worker.
 | Split amp and cab | An effect between the amp and cabinet stages of a compatible tone. |
 | Scenes            | Preloaded branches with a shared output chain.                     |
 
+## Morph
+
+[Morph](morph.md) uses the playing rig’s prepared path gains and continuous LV2 scene ports. One device-side gesture moves the entire group. The audio worker measures progress in rendered frames. The browser displays the last confirmed position and can close during a footswitch ramp. Recalling a scene clears the overlay. A saved copy keeps the underlying control values.
+
 ## Spillover and scene blend
 
 For a mixed rig, open the gear labelled **Ask** or **Auto-discard** in Rig,

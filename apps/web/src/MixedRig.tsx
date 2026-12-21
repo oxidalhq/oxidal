@@ -43,6 +43,7 @@ import { GuitarPicker } from './GuitarSettings';
 import { friendlyError } from './lib/friendlyError';
 import { useDelayedFlag } from './lib/useDelayedFlag';
 import { MasterLevel } from './MasterLevel';
+import { Morph } from './Morph';
 import { PerformView } from './PerformView';
 import { boostKey, choiceKey } from './presetChoices';
 import { RecoveryNotice } from './RecoveryNotice';
@@ -241,6 +242,11 @@ export function MixedRig(props: {
         scenes={
           !!state.control?.scenes?.scenes.length && (
             <>
+              <Morph
+                state={state}
+                rig={rig}
+                disabled={waiting || performSwitching}
+              />
               <ScenePads
                 scenes={state.control.scenes.scenes}
                 active={state.control.stomp_scene ?? state.control.scene}

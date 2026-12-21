@@ -357,6 +357,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(settings) = &settings.midi {
         session.snapshot().validate_restored_midi(settings)?;
     }
+    let mut morph_profiles: Vec<MorphProfile> = Vec::new();
     let mut midi = oxidal_audio::midi::Connection::new(settings.midi.clone());
     fn snapshot(session: &ResidentSet, midi: &oxidal_audio::midi::Status) -> Snapshot {
         let mut state = session.snapshot();
@@ -503,11 +504,17 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 // Device enumeration/open on a disconnected MIDI input can
                 // take several audio periods. Only dispatching a received
                 // message needs the rig; retries must never hold its lock.
-                midi.poll(|settings, message| {
-                    shared
-                        .lock("midi message")
-                        .active_mut()
-                        .midi_message(settings, message)
+                midi.poll_routed(|port, settings, message, consumed| {
+                    let mut rig = shared.lock("midi message");
+                    let owner = rig.active_mut();
+                    if !morph_profiles.is_empty()
+                        && let Some(result) =
+                            owner.morph_midi(&morph_profiles, port, settings, message)
+                    {
+                        *consumed = true;
+                        return result;
+                    }
+                    owner.midi_message(settings, message)
                 });
             }
             if pump.elapsed() >= Duration::from_millis(10) {
@@ -564,6 +571,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 WorkerRequest::Control { .. } => "control",
                 WorkerRequest::RestorePluginDefaults { .. } => "restore plugin defaults",
                 WorkerRequest::ApplyBlockSettings { .. } => "apply block settings",
+                WorkerRequest::MorphProfiles { .. } => "morph settings",
+                WorkerRequest::Morph { .. } => "morph",
                 WorkerRequest::Scene { .. } => "scene",
                 WorkerRequest::StompGroup { .. } => "stomp group",
                 WorkerRequest::Branch { .. } => "branch",
@@ -660,6 +669,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                             .err()
                     }
                 }
+                WorkerRequest::MorphProfiles { profiles } => {
+                    morph_profiles = profiles;
+                    None
+                }
+                WorkerRequest::Morph { command } => rig.active_mut().morph(command).err(),
                 WorkerRequest::Scene { command } => rig.active_mut().select_scene(command).err(),
                 WorkerRequest::StompGroup { command } => {
                     if rig.switching() {

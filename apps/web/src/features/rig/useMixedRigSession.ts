@@ -843,9 +843,13 @@ export function useMixedRigSession({
     // Live performance commands return confirmed state without rebuilding the
     // Rig. Keeping the global busy flag for them disabled the canvas and made
     // every slider step or scene recall flash the whole screen.
-    const holdRig = !['control', 'scene', 'branch', 'stomp_group'].includes(
-      action.kind,
-    );
+    const holdRig = ![
+      'control',
+      'scene',
+      'branch',
+      'stomp_group',
+      'morph',
+    ].includes(action.kind);
     if (holdRig) setBusy(true);
     setError('');
     try {

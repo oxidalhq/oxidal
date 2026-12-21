@@ -476,6 +476,9 @@ pub struct Observed {
     /// Passive learning retains this message for UI readback and suppresses dispatch.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub learned: bool,
+    /// Already handled by a worker performance binding. @see docs/morph.md
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub consumed: bool,
     /// Equals `Status::events` after this message; consecutive messages differ by one.
     pub seq: u64,
     pub message: Message,
@@ -528,7 +531,7 @@ impl Status {
         let from = if self.events < previous { 0 } else { previous };
         self.recent
             .iter()
-            .filter(|item| item.seq > from && !item.learned)
+            .filter(|item| item.seq > from && !item.learned && !item.consumed)
             .copied()
             .collect()
     }
@@ -541,6 +544,7 @@ impl Status {
         }
         self.recent.push(Observed {
             learned: self.learning,
+            consumed: false,
             seq: self.events,
             message,
             source,
@@ -984,6 +988,14 @@ impl Connection {
     }
     #[cfg(all(target_os = "linux", feature = "alsa"))]
     pub fn poll(&mut self, mut receive: impl FnMut(&Settings, Message) -> Result<bool, String>) {
+        self.poll_routed(|_, s, m, _| receive(s, m));
+    }
+    /// A worker can reserve one observed message from global routing. @see docs/morph.md
+    #[cfg(all(target_os = "linux", feature = "alsa"))]
+    pub fn poll_routed(
+        &mut self,
+        mut receive: impl FnMut(&str, &Settings, Message, &mut bool) -> Result<bool, String>,
+    ) {
         if self.awaiting_mapping {
             return;
         }
@@ -1028,14 +1040,18 @@ impl Connection {
             }) {
                 Ok(_) => {
                     for message in messages.into_iter().flatten() {
+                        let mut consumed = false;
                         deliver(
                             &mut self.status,
                             settings,
                             source as u8,
                             message,
                             self.protected,
-                            &mut receive,
+                            |s, m| receive(endpoint, s, m, &mut consumed),
                         );
+                        if consumed && let Some(last) = self.status.recent.last_mut() {
+                            last.consumed = true;
+                        }
                     }
                 }
                 Err(error) => {
@@ -1569,6 +1585,23 @@ mod tests {
         assert!(status.unseen(status.events).is_empty());
         assert_eq!(status.recent.len(), 3);
     }
+    #[test]
+    fn a_morph_tap_stays_visible_but_cannot_also_recall_a_rig() {
+        let mut status = Status::default();
+        let tap = Message::Program {
+            channel: 1,
+            program: 8,
+        };
+        status.observe(0, tap);
+        status.recent.last_mut().unwrap().consumed = true;
+        assert_eq!(status.last, Some(tap));
+        assert!(status.unseen(0).is_empty());
+        status.observe(1, tap);
+        let events = status.unseen(0);
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].source, 1);
+    }
+
     #[test]
     fn recent_log_keeps_arrival_order_and_a_detectable_gap_when_full() {
         let mut status = Status::default();

@@ -22,6 +22,8 @@ mod lv2_state;
 mod partition;
 
 pub mod measurement;
+#[cfg(any(feature = "native", test))]
+mod morph;
 pub mod protocol;
 #[cfg(feature = "native")]
 mod session;

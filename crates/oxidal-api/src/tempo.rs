@@ -597,6 +597,7 @@ mod tests {
                 .into_iter()
                 .enumerate()
                 .map(|(index, received_ms)| oxidal_audio::midi::Observed {
+                    consumed: false,
                     learned: false,
                     seq: index as u64 + 1,
                     message,

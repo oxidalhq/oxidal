@@ -21,6 +21,7 @@ import { DockableSheet } from '@oxidal/design-system/patterns/tool-dock';
 
 import { AdjustmentDialog } from '../../AdjustmentDialog';
 import { setCommands } from '../../commandStore';
+import { Morph } from '../../Morph';
 import { SceneChange } from '../../SceneChange';
 import { startScenes } from '../../sceneEdit';
 import { readScenes } from '../../sceneFormat';
@@ -321,6 +322,11 @@ export function SceneEditor({
           onSelect={selectScene}
         />
       )}
+      <Morph
+        state={state}
+        rig={rig}
+        disabled={waiting || !matching || !vm.running}
+      />
       {menu && (
         <SceneMenu
           rig={rig}

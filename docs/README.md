@@ -6,6 +6,7 @@
 - [Build the Raspberry Pi image](../os/README.md)
 - [Set up audio and start playback](audio.md)
 - [Use the browser interface](interface.md)
+- [Play Morph with a footswitch or expression pedal](morph.md)
 - [Manage sounds, models and set lists](library.md)
 - [Check levels and audio health](monitoring.md)
 - [Use backing tracks, stems and recordings](media.md)

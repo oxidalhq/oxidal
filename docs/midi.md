@@ -52,6 +52,10 @@ On another page, the first rig press selects a rig again. If that rig has scenes
 its page takes over scene selection. Oxidal follows the MIDI messages it receives.
 A page change that sends no message becomes visible to Oxidal on the next press.
 
+## Morph without an expression pedal
+
+[Try Morph](morph.md) with a spare PC switch, or use [four fixed positions](morph.md#chocolate-1-with-four-positions) on an unused page. You can keep your existing Manual or Auto Scene layout.
+
 ## Chocolate 1
 
 Choose **Chocolate 1 · scenes and rigs**. The examples use the original

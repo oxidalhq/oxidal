@@ -2228,6 +2228,45 @@ test('mixed rig authoring: Focus waits for worker confirmation and follows a rev
   }
 });
 
+test('mixed rig authoring: Focus Morph targets the selected scene without recalling another rig', async ({
+  page,
+  request,
+}) => {
+  const first = await publish(request, echoRig('Morph test'));
+  await mockRig(page, request, first);
+  const actions: RigAudioAction[] = [];
+  await page.route('**/api/v1/morph', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/v1/rig-audio', async (route) => {
+    if (route.request().method() === 'POST')
+      actions.push(route.request().postDataJSON().action);
+    await route.fallback();
+  });
+  await page.addInitScript(() =>
+    localStorage.setItem('oxidal.rig.layout', JSON.stringify('focus')),
+  );
+  try {
+    await page.goto('/#rig');
+    await expect(page.getByTestId('active-preset')).toHaveText('Morph test');
+    await page.getByRole('button', { name: 'Scenes · Clean' }).click();
+    await page.getByRole('button', { name: 'Morph', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Morph' });
+    await dialog.getByRole('button', { name: 'Toggle', exact: true }).click();
+    await expect.poll(() => actions.length).toBe(1);
+    expect(actions[0]).toMatchObject({
+      kind: 'morph',
+      command: { base: 'clean', target: 'lead', gesture: { kind: 'toggle' } },
+    });
+    await dialog.getByRole('button', { name: 'Base', exact: true }).click();
+    await expect.poll(() => actions.length).toBe(2);
+    expect(actions[1]).toMatchObject({
+      kind: 'morph',
+      command: { gesture: { kind: 'gate', down: false } },
+    });
+  } finally {
+    await remove(request, [first]);
+  }
+});
+
 test('mixed rig authoring: Focus does not replay a rejected scene change after the same preset reopens', async ({
   page,
   request,

@@ -8,6 +8,7 @@ use super::*;
 #[derive(Debug)]
 pub(super) enum Pending {
     Scene(SceneCommand),
+    Morph(MorphCommand),
     Branch(BranchCommand),
     Control(ControlCommand),
 }
@@ -22,6 +23,7 @@ impl Pending {
 
     fn cursor(&mut self) -> &mut u64 {
         match self {
+            Self::Morph(command) => &mut command.expected_revision,
             Self::Scene(command) => &mut command.expected_revision,
             Self::Branch(command) => &mut command.expected_revision,
             Self::Control(command) => &mut command.expected_revision,
@@ -78,6 +80,7 @@ impl Session {
             return Ok(());
         };
         let result = match request {
+            Pending::Morph(command) => self.morph(command),
             Pending::Scene(command) => self.select_scene(command),
             Pending::Branch(command) => self.set_branch(command),
             Pending::Control(command) => self.apply(command),
@@ -104,6 +107,7 @@ impl Session {
     }
 
     pub fn set_branch_sleep(&mut self, command: BranchSleepCommand) -> Result<(), String> {
+        self.require_base()?;
         if self.failed || self.model_pending() {
             return Err("Rig is not ready to change sleeping branches".into());
         }

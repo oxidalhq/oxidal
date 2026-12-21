@@ -263,6 +263,8 @@ pub struct Snapshot {
     pub scene: Option<String>,
     #[serde(default)]
     pub scene_transitioning: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub morph: Option<MorphStatus>,
     #[serde(default)]
     pub branches: Vec<BranchState>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -450,6 +452,116 @@ pub struct SceneCommand {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub native_bypass_preview: Option<Vec<oxidal_presets::manifest::SceneNativeBypass>>,
 }
+/// Device-local settings for a single base scene. @see docs/morph.md
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MorphProfile {
+    pub revision: String,
+    pub base: String,
+    pub target: String,
+    pub rise_ms: u32,
+    pub fall_ms: u32,
+    pub steps: u8,
+    pub mode: MorphMode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub binding: Option<MorphBinding>,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MorphMode {
+    Toggle,
+    Step,
+    Freeze,
+    Momentary,
+    Expression,
+    Positions,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MorphBinding {
+    pub input: String,
+    pub channel: u8,
+    pub program: bool,
+    pub number: u8,
+}
+impl MorphProfile {
+    /// Only explicitly assigned inputs can own a switch. @see docs/morph.md
+    pub fn gesture(
+        &self,
+        port: &str,
+        message: oxidal_audio::midi::Message,
+    ) -> Option<MorphGesture> {
+        use MorphGesture as G;
+        use MorphMode as M;
+        use oxidal_audio::midi::Message;
+        let b = self.binding.as_ref()?;
+        if b.input != port {
+            return None;
+        }
+        let value = match message {
+            Message::Program { channel, program } if b.program && b.channel == channel => {
+                if self.mode == M::Positions {
+                    let index = program.checked_sub(b.number)?;
+                    return (index < 4).then_some(G::Set {
+                        position: f64::from(index) / 3.0,
+                    });
+                }
+                if program != b.number {
+                    return None;
+                }
+                127
+            }
+            Message::Control {
+                channel,
+                controller,
+                value,
+            } if !b.program && b.channel == channel && controller == b.number => value,
+            _ => return None,
+        };
+        match self.mode {
+            M::Expression => Some(G::Set {
+                position: f64::from(value) / 127.0,
+            }),
+            M::Momentary => Some(G::Gate { down: value >= 64 }),
+            M::Toggle if value >= 64 => Some(G::Toggle),
+            M::Freeze if value >= 64 => Some(G::Freeze),
+            M::Step if value >= 64 => Some(G::Step { steps: self.steps }),
+            _ => None,
+        }
+    }
+}
+/// Live performance gesture. @see docs/morph.md
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema, PartialEq)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum MorphGesture {
+    Toggle,
+    Step { steps: u8 },
+    Freeze,
+    Set { position: f64 },
+    Gate { down: bool },
+}
+/// @see docs/morph.md
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MorphCommand {
+    pub session: String,
+    pub expected_revision: u64,
+    pub base: String,
+    pub target: String,
+    pub rise_ms: u32,
+    pub fall_ms: u32,
+    pub gesture: MorphGesture,
+}
+/// @see docs/morph.md
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MorphStatus {
+    pub base: String,
+    pub target: String,
+    pub position: f64,
+    pub destination: f64,
+    pub rising: bool,
+}
 /// Longest blend between scenes.
 pub const MAX_RELEASE_MS: u32 = 10_000;
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -563,6 +675,9 @@ pub struct OccurrenceStart {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum WorkerRequest {
+    MorphProfiles {
+        profiles: Vec<MorphProfile>,
+    },
     Tempo {
         bpm: Option<f32>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -600,6 +715,9 @@ pub enum WorkerRequest {
         command: SwitchCommand,
         scene: String,
         midi: Option<oxidal_audio::midi::Settings>,
+    },
+    Morph {
+        command: MorphCommand,
     },
     Scene {
         command: SceneCommand,
@@ -745,6 +863,9 @@ pub enum RigAudioAction {
     },
     Switch {
         command: SwitchCommand,
+    },
+    Morph {
+        command: MorphCommand,
     },
     Scene {
         command: SceneCommand,

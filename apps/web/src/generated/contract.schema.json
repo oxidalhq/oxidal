@@ -232,6 +232,15 @@
     "monitoring_history": {
       "$ref": "#/$defs/History"
     },
+    "morph_profiles": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/MorphProfile"
+      }
+    },
+    "morph_update": {
+      "$ref": "#/$defs/MorphUpdate"
+    },
     "named_captures": {
       "$ref": "#/$defs/NamedCaptures"
     },
@@ -620,6 +629,8 @@
     "boost_update",
     "calibration",
     "calibration_coverage",
+    "morph_profiles",
+    "morph_update",
     "scene_blends",
     "scene_blend_update",
     "scene_draft",
@@ -9434,6 +9445,260 @@
         "rig_phase"
       ]
     },
+    "MorphBinding": {
+      "type": "object",
+      "properties": {
+        "channel": {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "input": {
+          "type": "string"
+        },
+        "number": {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "program": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["input", "channel", "program", "number"]
+    },
+    "MorphCommand": {
+      "description": "@see docs/morph.md",
+      "type": "object",
+      "properties": {
+        "base": {
+          "type": "string"
+        },
+        "expected_revision": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "fall_ms": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "gesture": {
+          "$ref": "#/$defs/MorphGesture"
+        },
+        "rise_ms": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "session": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "session",
+        "expected_revision",
+        "base",
+        "target",
+        "rise_ms",
+        "fall_ms",
+        "gesture"
+      ]
+    },
+    "MorphGesture": {
+      "description": "Live performance gesture. @see docs/morph.md",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "toggle"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "step"
+            },
+            "steps": {
+              "type": "integer",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "steps"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "freeze"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "set"
+            },
+            "position": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "position"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "down": {
+              "type": "boolean"
+            },
+            "kind": {
+              "type": "string",
+              "const": "gate"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "down"]
+        }
+      ]
+    },
+    "MorphMode": {
+      "type": "string",
+      "enum": [
+        "toggle",
+        "step",
+        "freeze",
+        "momentary",
+        "expression",
+        "positions"
+      ]
+    },
+    "MorphProfile": {
+      "description": "Device-local settings for a single base scene. @see docs/morph.md",
+      "type": "object",
+      "properties": {
+        "base": {
+          "type": "string"
+        },
+        "binding": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MorphBinding"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fall_ms": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "mode": {
+          "$ref": "#/$defs/MorphMode"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "rise_ms": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "steps": {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "base",
+        "target",
+        "rise_ms",
+        "fall_ms",
+        "steps",
+        "mode"
+      ]
+    },
+    "MorphStatus": {
+      "description": "@see docs/morph.md",
+      "type": "object",
+      "properties": {
+        "base": {
+          "type": "string"
+        },
+        "destination": {
+          "type": "number",
+          "format": "double"
+        },
+        "position": {
+          "type": "number",
+          "format": "double"
+        },
+        "rising": {
+          "type": "boolean"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["base", "target", "position", "destination", "rising"]
+    },
+    "MorphUpdate": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "type": "string"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MorphProfile"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["session", "base"]
+    },
     "NamInfo": {
       "type": "object",
       "properties": {
@@ -10026,6 +10291,10 @@
       "description": "One received PC/CC message with its position in the input's event count.",
       "type": "object",
       "properties": {
+        "consumed": {
+          "description": "Already handled by a worker performance binding. @see docs/morph.md",
+          "type": "boolean"
+        },
         "learned": {
           "description": "Passive learning retains this message for UI readback and suppresses dispatch.",
           "type": "boolean"
@@ -12576,6 +12845,20 @@
           "type": "object",
           "properties": {
             "command": {
+              "$ref": "#/$defs/MorphCommand"
+            },
+            "kind": {
+              "type": "string",
+              "const": "morph"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "command"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
               "$ref": "#/$defs/SceneCommand"
             },
             "kind": {
@@ -14424,6 +14707,16 @@
         "modified": {
           "description": "Actual scalar values differ from the immutable source bundle.",
           "type": "boolean"
+        },
+        "morph": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MorphStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "native_bypass_armed": {
           "description": "The complete set of warm-prepared scene5 blocks, absent on older scenes.",

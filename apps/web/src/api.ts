@@ -1293,6 +1293,33 @@ export async function boosts(
   return body;
 }
 
+const morphValidator = ajv.compile<Contract['morph_profiles']>({
+  $defs: schema.$defs,
+  type: 'array',
+  items: { $ref: '#/$defs/MorphProfile' },
+});
+/** @see docs/morph.md */
+export async function morphProfiles(
+  update?: Contract['morph_update'],
+  signal?: AbortSignal,
+) {
+  const body = await presetResponse(
+    await fetch(
+      '/api/v1/morph',
+      update
+        ? {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(update),
+            signal,
+          }
+        : { signal },
+    ),
+  );
+  if (!morphValidator(body)) throw new Error('Incompatible Morph settings');
+  return body;
+}
+
 export type SceneBlends = Contract['scene_blends'];
 const blendsValidator = ajv.compile<SceneBlends>({
   $defs: schema.$defs,

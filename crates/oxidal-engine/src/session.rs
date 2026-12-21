@@ -11,6 +11,7 @@ use std::collections::BTreeSet;
 pub(crate) mod authoring;
 mod capture_scenes;
 pub(crate) mod models;
+mod morph;
 mod native_scenes;
 mod sleep;
 
@@ -32,6 +33,7 @@ pub struct Session {
     rate: f64,
     /// Scene control ramps started; read the plugins back once they end.
     scene_readback: bool,
+    motion: crate::morph::Motion,
     initial_sleep_enabled: Option<bool>,
     sleep_pending: Option<sleep::Pending>,
     sleep_message: Option<String>,
@@ -266,6 +268,7 @@ impl Session {
             scenes,
             scene: None,
             scene_transitioning: false,
+            morph: None,
             branches: Vec::new(),
             stomp_groups,
             stomp_scene: None,
@@ -287,6 +290,7 @@ impl Session {
             authoring_histories,
             rate,
             scene_readback: false,
+            motion: Default::default(),
             initial_sleep_enabled,
             sleep_pending: None,
             sleep_message: None,
@@ -541,7 +545,13 @@ impl Session {
                                         as f32
                         })
             });
-            state.scene = selected.map(|s| s.id.clone());
+            // A stomp can break the saved scene match without ending the overlay.
+            // Keep the return-to-Base control reachable until it finishes.
+            state.scene = if self.playing_morph() {
+                state.morph.as_ref().map(|m| m.base.clone())
+            } else {
+                selected.map(|s| s.id.clone())
+            };
             state.branches = scenes
                 .branches
                 .iter()
@@ -628,6 +638,9 @@ impl Session {
         if result.is_err() {
             self.failed = true;
         } else {
+            if let Some(m) = &mut self.state.morph {
+                self.motion.advance(m, self.graph.frames());
+            }
             self.capture_fade_remaining = self
                 .capture_fade_remaining
                 .saturating_sub(self.graph.frames());
@@ -696,6 +709,7 @@ impl Session {
     }
 
     fn apply_control(&mut self, command: ControlCommand, with_sleep: bool) -> Result<(), String> {
+        self.require_base()?;
         if self.measurement_pending() || self.gesture_pending() {
             return Err("Cancel measurement before editing".into());
         }
@@ -780,6 +794,7 @@ impl Session {
         command: oxidal_lv2::protocol::PluginDefaultsCommand,
         settings: Option<(&str, &std::collections::BTreeMap<String, f32>)>,
     ) -> Result<(), String> {
+        self.require_base()?;
         if !self.matches_cursor(&command.session, command.expected_revision) {
             return Err("rig_control_conflict; refresh status".into());
         }
@@ -940,12 +955,14 @@ impl Session {
             control.value = f64::from(u8::from(bypass.value));
             control.display = if bypass.value { "On" } else { "Off" }.into();
         }
+        self.state.morph = None;
         self.state.scene = Some(command.scene);
         Ok(())
     }
     /// Branch controls change only their declared selector inputs. Other ready
     /// branches and shared downstream processors retain their current state.
     pub fn set_branch(&mut self, command: BranchCommand) -> Result<(), String> {
+        self.require_base()?;
         if self.failed || self.model_pending() {
             return Err("Rig is not ready for branch control".into());
         }
@@ -1609,6 +1626,104 @@ mod scene_control_tests {
             .map_err(|e| e.to_string())?;
         let world = World::bundle(oxidal_lv2::qualification_bundle()).unwrap();
         Session::new(bundle, &world, 48000.0, 64, 1 << 20)
+    }
+    #[test]
+    fn repeated_program_taps_freeze_and_return_without_global_recall() {
+        use oxidal_audio::midi::{Message, Settings};
+        use oxidal_presets::manifest::SCENES_CONTROLS_EXTENSION;
+        let mut rig = prepare(SCENES_CONTROLS_EXTENSION).unwrap();
+        rig.prepare_initial_scene("a".into()).unwrap();
+        let settings: Settings =
+            serde_json::from_value(json!({"input":"hw:1,0,0","channel":1,"bindings":[]})).unwrap();
+        let profiles = [MorphProfile {
+            revision: rig.snapshot().source_revision,
+            base: "a".into(),
+            target: "b".into(),
+            rise_ms: 100,
+            fall_ms: 100,
+            steps: 4,
+            mode: MorphMode::Freeze,
+            binding: Some(MorphBinding {
+                input: settings.input.clone(),
+                channel: 1,
+                program: true,
+                number: 8,
+            }),
+        }];
+        let msg = Message::Program {
+            channel: 1,
+            program: 8,
+        };
+        assert!(
+            rig.morph_midi(&profiles, "hw:2,0,0", &settings, msg)
+                .is_none()
+        );
+        let tap = |r: &mut Session| {
+            assert_eq!(
+                r.morph_midi(&profiles, &settings.input, &settings, msg),
+                Some(Ok(true))
+            )
+        };
+        let render = |r: &mut Session| {
+            for _ in 0..30 {
+                r.process(
+                    &[&[0.25; 64], &[0.0; 64]],
+                    &mut [&mut [0.0; 64], &mut [0.0; 64]],
+                )
+                .unwrap();
+            }
+        };
+        tap(&mut rig);
+        render(&mut rig);
+        tap(&mut rig);
+        render(&mut rig);
+        assert_eq!(rig.snapshot().morph.unwrap().position, 0.4);
+        tap(&mut rig);
+        render(&mut rig);
+        assert_eq!(rig.snapshot().morph.unwrap().position, 0.0);
+        tap(&mut rig);
+        rig.select_starting_scene("b".into()).unwrap();
+        assert!(rig.snapshot().morph.is_none());
+    }
+    #[test]
+    fn morph_blends_audio_without_changing_the_saved_scene() {
+        use oxidal_presets::manifest::SCENES_CONTROLS_EXTENSION;
+        let mut rig = prepare(SCENES_CONTROLS_EXTENSION).unwrap();
+        rig.prepare_initial_scene("a".into()).unwrap();
+        let base = rig.snapshot();
+        let command = |position| MorphCommand {
+            session: base.session.clone(),
+            expected_revision: base.revision,
+            base: "a".into(),
+            target: "b".into(),
+            rise_ms: 1000,
+            fall_ms: 1000,
+            gesture: MorphGesture::Set { position },
+        };
+        assert!(rig.morph(command(1.1)).is_err());
+        rig.morph(command(0.5)).unwrap();
+        assert!(rig.morph(command(0.0)).is_err());
+        let mut l = [0.0; 64];
+        let mut r = [0.0; 64];
+        for _ in 0..20 {
+            rig.process(&[&[0.25; 64], &[0.0; 64]], &mut [&mut l, &mut r])
+                .unwrap();
+        }
+        let live = rig.snapshot();
+        assert_eq!(live.morph.unwrap().position, 0.5);
+        assert_eq!(live.scene, base.scene);
+        assert_eq!(live.modified, base.modified);
+        assert!((l[63] - 0.25).abs() < 0.0001, "{}", l[63]);
+        rig.morph(MorphCommand {
+            expected_revision: live.revision,
+            ..command(0.0)
+        })
+        .unwrap();
+        for _ in 0..20 {
+            rig.process(&[&[0.25; 64], &[0.0; 64]], &mut [&mut l, &mut r])
+                .unwrap();
+        }
+        assert!((l[63] - 0.125).abs() < 0.0001, "{}", l[63]);
     }
     #[test]
     fn saved_default_startup_loads_but_partial_or_wrong_revision_recall_is_rejected() {

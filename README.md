@@ -172,6 +172,10 @@ rig. On an e-paper screen, Focus draws without animation. The earlier
 
 See the [interface guide](docs/interface.md).
 
+### Morph with a footswitch
+
+Move between two scenes’ path levels and smooth LV2 settings. Tap once to start, tap again to hold the mix, then tap to reverse. [See the Morph guide](docs/morph.md) for timing diagrams, an example four-switch page and expression control.
+
 ### Gapless switching
 
 #### Gapless scene switching
