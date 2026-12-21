@@ -758,7 +758,7 @@ function InstrumentApp() {
         resourceConnected={resource.connected}
         resourceLabel={resource.label}
         status={statusMode}
-        bar={focus ? 'focus' : 'capsule'}
+        bar={focus || setupOpen ? 'focus' : 'capsule'}
         capsule={{
           status: {
             word: health.word,
@@ -1244,8 +1244,7 @@ function InstrumentApp() {
                     </Suspense>
                   </FeatureBoundary>
                 ) : settingsSection === 'essentials' && setupOpen ? (
-                  // The first-run welcome stands on its own under the capsule
-                  // (C2), which already carries the wordmark.
+                  // Keep setup full-page while sharing Focus navigation and Mute.
                   <FirstRun
                     wordmark={false}
                     onStep={(route) => {
@@ -1270,60 +1269,46 @@ function InstrumentApp() {
                         leaveScreen(() => setSettingsSection(section.id));
                     }}
                   >
-                    {settingsSection === 'essentials' &&
-                      (setupOpen ? (
-                        <FirstRun
-                          onStep={(route) => {
-                            setSetupOpen(false);
-                            openSetupStep(route);
-                          }}
-                          onDone={() => {
-                            setSetupOpen(false);
-                            setView('rig');
-                          }}
-                        />
-                      ) : (
-                        <>
-                          <Suspense
-                            fallback={
-                              <Loading label="Reading device checks…" />
-                            }
+                    {settingsSection === 'essentials' && (
+                      <>
+                        <Suspense
+                          fallback={<Loading label="Reading device checks…" />}
+                        >
+                          <SoundCheck
+                            connected={connected}
+                            displayMode={displayMode}
+                            onGuitars={() => setView('guitars')}
+                            onLibrary={() => setView('library')}
+                            onAudioSetup={() => setSettingsSection('audio')}
+                            beforePlay={{
+                              storage: storage?.available
+                                ? (storage.current ?? null)
+                                : null,
+                              onStorage: () =>
+                                setSettingsSection('maintenance'),
+                              onLevels: () => setView('monitor'),
+                            }}
+                          />
+                        </Suspense>
+                        <SettingGroup title="Setup">
+                          <SettingRow
+                            label="Setup guide"
+                            caption="Step through audio, guitar, controller and network again."
                           >
-                            <SoundCheck
-                              connected={connected}
-                              displayMode={displayMode}
-                              onGuitars={() => setView('guitars')}
-                              onLibrary={() => setView('library')}
-                              onAudioSetup={() => setSettingsSection('audio')}
-                              beforePlay={{
-                                storage: storage?.available
-                                  ? (storage.current ?? null)
-                                  : null,
-                                onStorage: () =>
-                                  setSettingsSection('maintenance'),
-                                onLevels: () => setView('monitor'),
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                window.location.hash =
+                                  'settings/essentials/setup';
                               }}
-                            />
-                          </Suspense>
-                          <SettingGroup title="Setup">
-                            <SettingRow
-                              label="Setup guide"
-                              caption="Step through audio, guitar, controller and network again."
                             >
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  window.location.hash =
-                                    'settings/essentials/setup';
-                                }}
-                              >
-                                Open setup guide
-                              </Button>
-                            </SettingRow>
-                          </SettingGroup>
-                        </>
-                      ))}
+                              Open setup guide
+                            </Button>
+                          </SettingRow>
+                        </SettingGroup>
+                      </>
+                    )}
                     {settingsSection === 'display' && (
                       <>
                         <SettingGroup title="Mixed rig layout">

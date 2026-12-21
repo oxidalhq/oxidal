@@ -2,41 +2,50 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { Check } from '@phosphor-icons/react';
+import {
+  ArrowRight,
+  CaretRight,
+  Check,
+  Footprints,
+  Guitar,
+  MusicNotes,
+  Waveform,
+  WifiHigh,
+} from '@phosphor-icons/react';
 
 import { Button } from '../components/ui/button';
-import { Caption, Eyebrow, Title } from '../components/ui/text';
+import { Caption, Eyebrow } from '../components/ui/text';
 import { cn } from '../lib/cn';
 
 const STEPS = [
   {
     title: 'Put Oxidal on your Wi-Fi',
-    why: 'Choose how to reach this device. Network settings show its current addresses, hotspot and certificate setup.',
-    where: 'Settings › Network',
+    icon: WifiHigh,
+    why: 'Join a network or use the built-in hotspot.',
     route: 'settings/connections',
   },
   {
     title: 'Connect your audio interface',
-    why: 'Choose the interface and let Oxidal find a buffer that plays without dropouts.',
-    where: 'Settings › Audio',
+    icon: Waveform,
+    why: 'Choose your inputs, outputs and buffer size.',
     route: 'settings/audio',
   },
   {
     title: 'Set your input level',
-    why: 'Choose your guitar, then check its input level while playing your loudest chord.',
-    where: 'Guitars › Input level',
+    icon: Guitar,
+    why: 'Play your loudest chord and check for clipping.',
     route: 'guitars',
   },
   {
     title: 'Pair your foot controller',
-    why: 'Press each switch so Oxidal learns it. Skip this if you have none.',
-    where: 'Settings › MIDI',
+    icon: Footprints,
+    why: 'Assign MIDI switches to rigs and scenes.',
     route: 'settings/midi',
   },
   {
     title: 'Get a tone',
-    why: 'Try a finished Oxidal sound, or get a capture from TONE3000.',
-    where: 'Library › Oxidal sounds or TONE3000',
+    icon: MusicNotes,
+    why: 'Try an Oxidal preset or load a TONE3000 capture.',
     route: 'library/oxidal',
   },
 ] as const;
@@ -56,124 +65,136 @@ export function FirstRun({
   wordmark = true,
 }: {
   onDone?: () => void;
-  /** A step's "Do it": where to take the player, such as "Settings › MIDI". */
+  /** Destination of the selected setup step. */
   onStep?: (route: FirstRunRoute) => void;
-  /** Steps already done; the first one not done is the next step. */
+  /** Only show completion when the host has confirmed it. */
   done?: readonly FirstRunRoute[];
   /** Leave out where the page header already shows it. */
   wordmark?: boolean;
 }) {
-  const next = STEPS.find((step) => !done.includes(step.route));
-  const count = STEPS.filter((step) => done.includes(step.route)).length;
   return (
-    <div className="mx-auto grid max-w-2xl gap-6 px-page py-8 max-md:py-5">
-      <div className="grid gap-3">
+    <div className="mx-auto grid w-full max-w-6xl items-center gap-7 px-1 py-8 sm:px-page lg:min-h-[calc(100svh-8rem)] lg:grid-cols-[4fr_5fr] lg:gap-16">
+      <div className="grid min-w-0 justify-items-start gap-4">
         {wordmark && (
           <img
             src="/brand/wordmark.svg"
             alt="Oxidal"
-            className="h-6 w-auto justify-self-start"
+            className="mb-3 h-6 w-auto [[data-display=stage]_&]:invert"
           />
         )}
-        <div className="grid gap-1">
-          <Title size="lg">Welcome. Let's get you playing.</Title>
-          <Caption>
-            Five steps, about five minutes. Skip any of them; each lives in its
-            own place too.
-          </Caption>
-        </div>
+        <Eyebrow className="text-brand">Welcome to Oxidal</Eyebrow>
+        <h1 className="m-0 font-serif text-[clamp(2.4rem,4vw,3.75rem)] leading-[1.05] font-semibold tracking-tight text-balance">
+          Set up your rig.
+        </h1>
+        <p className="m-0 max-w-sm text-base leading-relaxed text-muted-foreground">
+          Choose what you need, or go straight to the rig. You can return to
+          this guide in Settings under Before you play.
+        </p>
+        <Button className="mt-1 gap-4 px-5" onClick={onDone}>
+          Go to Rig <ArrowRight aria-hidden="true" />
+        </Button>
+        <Pedalboard />
       </div>
-      <section aria-labelledby="steps-title" className="grid gap-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <Eyebrow id="steps-title">Five steps to your first sound</Eyebrow>
-          <span className="font-mono text-sm text-muted-foreground tabular-nums">
-            {count} of {STEPS.length} done
-          </span>
-        </div>
-        <span
-          aria-hidden="true"
-          className="block h-1 overflow-hidden rounded-full bg-border"
-        >
-          <span
-            className="block h-full bg-foreground transition-[width] duration-[var(--duration-base)]"
-            style={{ width: `${(count / STEPS.length) * 100}%` }}
-          />
-        </span>
-        <ol className="m-0 grid list-none divide-y divide-border p-0">
-          {STEPS.map((step, i) => {
-            const finished = done.includes(step.route);
-            const current = next?.route === step.route;
+      <section aria-labelledby="steps-title" className="grid min-w-0 gap-3">
+        <Eyebrow id="steps-title">Setup guide</Eyebrow>
+        <ol className="m-0 grid list-none divide-y divide-border overflow-hidden rounded-xl border border-border bg-raised p-0">
+          {STEPS.map(({ title, why, icon: Icon, route }) => {
+            const finished = done.includes(route);
             return (
-              <li
-                key={step.title}
-                data-state={finished ? 'done' : current ? 'next' : 'to-do'}
-                aria-current={current ? 'step' : undefined}
-                className={cn(
-                  'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3',
-                  current && '-mx-3 rounded-lg bg-accent px-3',
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'grid size-7 place-items-center rounded-full font-mono text-sm font-semibold',
-                    finished
-                      ? 'bg-foreground text-background'
-                      : current
-                        ? 'border-2 border-foreground'
-                        : 'border border-border text-muted-foreground',
-                  )}
+              <li key={route}>
+                <button
+                  type="button"
+                  onClick={() => onStep?.(route)}
+                  className="group grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-4 text-left hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:gap-4 sm:p-5"
                 >
-                  {finished ? <Check className="size-4" /> : i + 1}
-                </span>
-                <span className="grid gap-0.5">
-                  <span className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold">
-                    {step.title}
-                    {finished && (
-                      <span className="small-caps text-xs font-medium text-muted-foreground">
-                        Done
-                      </span>
+                  <span
+                    className={cn(
+                      'grid size-10 place-items-center rounded-lg border border-border bg-background group-hover:text-brand sm:size-12',
+                      finished && 'text-brand',
                     )}
-                    {current && (
-                      <span className="small-caps text-xs font-medium text-muted-foreground">
-                        Next
-                      </span>
+                  >
+                    {finished ? (
+                      <Check aria-hidden="true" className="size-6" />
+                    ) : (
+                      <Icon aria-hidden="true" className="size-6" />
                     )}
                   </span>
-                  {!finished && (
-                    <Caption as="span" className="text-xs">
-                      {step.why}
+                  <span className="grid gap-1">
+                    <span className="text-base leading-tight font-semibold">
+                      <span className="sr-only">Open: </span>
+                      {title}
+                    </span>
+                    <Caption as="span">
+                      {finished ? 'Completed. ' : ''}
+                      {why}
                     </Caption>
-                  )}
-                  <span className="small-caps text-2xs text-muted-foreground">
-                    {step.where}
                   </span>
-                </span>
-                <Button
-                  size="sm"
-                  variant={current ? 'default' : 'ghost'}
-                  aria-label={`Open: ${step.title}`}
-                  onClick={() => onStep?.(step.route)}
-                >
-                  Open
-                </Button>
+                  <CaretRight
+                    className="size-4 text-muted-foreground group-hover:text-brand"
+                    aria-hidden="true"
+                  />
+                </button>
               </li>
             );
           })}
         </ol>
       </section>
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Caption as="span" className="mr-auto text-xs">
-          You can come back to these from Settings › Before you play.
-        </Caption>
-        <Button
-          size="sm"
-          variant={next ? 'outline' : 'default'}
-          onClick={onDone}
-        >
-          Go to Rig
-        </Button>
-      </div>
     </div>
+  );
+}
+
+function Pedalboard() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 380 128"
+      className="mt-4 hidden w-full max-w-sm lg:block"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+    >
+      <path
+        d="M0 70H36 M108 70C129 70 119 106 141 106S151 70 172 70 M244 70C264 70 250 30 271 30S276 70 292 70 M364 70H380"
+        strokeLinecap="round"
+      />
+      {[36, 172, 292].map((x, i) => (
+        <g key={x} transform={`translate(${x} ${[10, 19, 7][i]})`}>
+          <rect width="72" height="99" y="4" rx="8" fill="currentColor" />
+          <rect
+            width="72"
+            height="99"
+            rx="8"
+            className={i === 1 ? 'fill-brand' : 'fill-raised'}
+          />
+          <g
+            stroke="currentColor"
+            className={i === 1 ? 'text-brand-foreground' : ''}
+          >
+            {[16, 36, 56].map((cx, j) => (
+              <g
+                key={cx}
+                transform={`translate(${cx} 18) rotate(${(j - i) * 40})`}
+              >
+                <circle r="6" />
+                <path d="M0 0V-6" />
+              </g>
+            ))}
+            <path
+              d={
+                [
+                  'M17 47H27L32 37L40 54L45 47H55',
+                  'M16 46Q21 32 26 46T36 46T46 46T56 46',
+                  'M18 50V40H28V50H38V40H48V50H56',
+                ][i]
+              }
+              strokeLinejoin="round"
+            />
+            <circle cx="36" cy="78" r="9" />
+            <circle cx="36" cy="78" r="5" />
+            <circle cx="57" cy="78" r="2" fill="currentColor" />
+          </g>
+        </g>
+      ))}
+    </svg>
   );
 }

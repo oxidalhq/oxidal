@@ -12,8 +12,18 @@ test('first run opens setup and every step reaches its working destination', asy
   await page.goto('/');
   await expect(page).toHaveURL(/#settings\/essentials\/setup$/);
   await expect(
-    page.getByRole('heading', { name: "Welcome. Let's get you playing." }),
+    page.getByRole('heading', { name: 'Set up your rig.' }),
   ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Mute', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main menu' })).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByRole('button', { name: 'Go to Rig' }),
+  ).toBeInViewport();
+  await expect(page.locator('[data-slot=focus-navigation]')).toBeVisible();
   await page.screenshot({
     path: info.outputPath('first-run.png'),
     fullPage: true,
@@ -27,9 +37,7 @@ test('first run opens setup and every step reaches its working destination', asy
   ] as const;
   for (const [title, url, destination] of steps) {
     await page.goto('/#settings/essentials/setup');
-    await page
-      .getByRole('button', { name: `Open: ${title}`, exact: true })
-      .click();
+    await page.getByRole('button', { name: `Open: ${title}` }).click();
     await expect(page).toHaveURL(url);
     if (destination === 'Oxidal sounds')
       await expectWorkspaceSection(page, 'Library', destination);
@@ -51,7 +59,7 @@ test('first run preserves an explicit library link on a new browser', async ({
   await page.goto('/#library/oxidal');
   await expect(page).toHaveURL(/#library\/oxidal$/);
   await expect(
-    page.getByRole('heading', { name: "Welcome. Let's get you playing." }),
+    page.getByRole('heading', { name: 'Set up your rig.' }),
   ).toHaveCount(0);
 });
 
@@ -68,6 +76,6 @@ test('returning player sees current checks and can reopen the setup guide', asyn
   await page.goto('/#settings/essentials');
   await page.getByRole('button', { name: 'Open setup guide' }).click();
   await expect(
-    page.getByRole('heading', { name: "Welcome. Let's get you playing." }),
+    page.getByRole('heading', { name: 'Set up your rig.' }),
   ).toBeVisible();
 });

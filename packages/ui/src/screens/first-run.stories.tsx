@@ -10,7 +10,7 @@ import { FirstRun } from '../patterns/first-run';
 /** The first time Oxidal opens: five steps, Wi-Fi first. */
 const meta: Meta = {
   id: 'screens-first-run',
-  title: 'Classic/Screens/First run',
+  title: 'Focus/Screens/First run',
   parameters: { layout: 'fullscreen' },
 };
 export default meta;
@@ -18,12 +18,21 @@ export default meta;
 export const FiveSteps: StoryObj<typeof FirstRun> = {
   name: 'Five steps to a first sound',
   args: { onStep: fn(), onDone: fn() },
-  render: (args) => <FirstRun {...args} />,
+  render: (args) => (
+    <main className="px-page">
+      <FirstRun {...args} />
+    </main>
+  ),
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Put Oxidal on your Wi-Fi')).toBeVisible();
+    await expect(
+      canvas.getByRole('heading', { name: 'Set up your rig.' }),
+    ).toBeVisible();
+    await expect(
+      canvas.getAllByRole('button', { name: /^Open:/ }),
+    ).toHaveLength(5);
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Open: Put Oxidal on your Wi-Fi' }),
+      canvas.getByRole('button', { name: /^Open: Put Oxidal on your Wi-Fi/ }),
     );
     await expect(args.onStep).toHaveBeenCalledWith('settings/connections');
     await userEvent.click(canvas.getByRole('button', { name: 'Go to Rig' }));
