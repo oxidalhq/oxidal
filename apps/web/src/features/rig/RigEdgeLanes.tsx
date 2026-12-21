@@ -154,6 +154,7 @@ export function DeviceEdgeLanes({
   blocks?: number;
   mixed?: {
     context: Parameters<typeof rigContextFigures>[0];
+    activeScene?: Parameters<typeof rigFigures>[2]['activeScene'];
     cursor?: CompareCursor | null;
     scene?: string | null;
     factory: boolean;
@@ -186,7 +187,10 @@ export function DeviceEdgeLanes({
   const { levels, running } = resource;
   const input = loudest(levels?.input);
   const output = loudest(levels?.output);
-  const { left, right } = rigFigures(input, output, resource);
+  const { left, right } = rigFigures(input, output, {
+    ...resource,
+    activeScene: mixed?.activeScene,
+  });
   if (load)
     left.push({
       label: 'Load',
@@ -323,10 +327,12 @@ export function DeviceEdgeLanes({
 export function RigEdgeLanes({
   rig,
   vm,
+  onScenes,
   figuresFrom,
   figureBackdrop,
   className,
 }: RigViewProps & {
+  onScenes?: () => void;
   figuresFrom?: number;
   figureBackdrop?: boolean;
   className?: string;
@@ -364,6 +370,15 @@ export function RigEdgeLanes({
         },
         cursor: vm.state.control,
         scene: scene?.id,
+        activeScene:
+          scene && vm.running
+            ? {
+                position: vm.sceneList.indexOf(scene) + 1,
+                total: vm.sceneList.length,
+                name: scene.name,
+                open: onScenes,
+              }
+            : undefined,
         factory:
           matching?.manifest.extensions['urn:oxidal:authoring']?.origin ===
           'oxidal_example',

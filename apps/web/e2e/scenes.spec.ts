@@ -1884,6 +1884,18 @@ test('Focus reports bank order and standby readiness independently', async ({
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/#rig');
+    const scene = page.getByRole('button', { name: 'Scenes 1 of 2 – Clean' });
+    await expect(scene).toBeVisible();
+    await page
+      .locator('[data-block] > button')
+      .filter({ hasText: 'Echo' })
+      .first()
+      .click();
+    await expect(
+      page.getByRole('region', { name: 'Block controls' }),
+    ).toBeVisible();
+    await expect(scene).toBeVisible();
+    await page.getByRole('button', { name: 'Fold controls' }).click();
     const loaded = page.getByRole('button', { name: /2 loaded/ });
     await loaded.click();
     await expect(

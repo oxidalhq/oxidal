@@ -215,6 +215,7 @@ export function RigWorkspace({
       )}
       {!phone && (
         <RigEdgeLanes
+          onScenes={active ? () => f.show('scenes') : undefined}
           className={active ? 'focus-edges' : undefined}
           figureBackdrop={active}
           rig={rig}

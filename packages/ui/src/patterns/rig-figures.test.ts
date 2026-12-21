@@ -88,3 +88,16 @@ it('keeps bank position separate from worker readiness and preset source', () =>
     'Oxidal · LV2',
   );
 });
+
+it('shows the sounding scene independently of trim and keeps the full name in its hint', () => {
+  const name = 'Brutal with a long delay and wide reverb';
+  const figures = (position: number) =>
+    rigFigures(null, null, {
+      readings: {},
+      activeScene: { position, total: 4, name },
+    }).right;
+  expect(figures(0)).toEqual([]);
+  expect(figures(5)).toEqual([]);
+  expect(figures(3)[0]?.value).toMatch(/^3 of 4 – Brutal.*…$/);
+  expect(figures(3)[0]?.title).toContain(name);
+});

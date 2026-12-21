@@ -21,6 +21,12 @@ export function rigFigures(
       xruns?: number | null;
     };
     sceneName?: string | null;
+    activeScene?: {
+      position: number;
+      total: number;
+      name: string;
+      open?: () => void;
+    };
     offset?: number | null;
     timing?: { text: string; over: boolean } | null;
     presetXruns?: number | null;
@@ -58,6 +64,25 @@ export function rigFigures(
       light: outputLive ? 'on' : 'off',
       attention: resource.muted || output > -3 || resource.silentOutput,
     });
+  const scene = resource.activeScene;
+  if (scene && scene.position > 0 && scene.position <= scene.total) {
+    const prefix = `${scene.position} of ${scene.total} – `;
+    const name = Array.from(scene.name);
+    const limit = Math.max(4, 20 - prefix.length);
+    right.push({
+      label: 'Scenes',
+      value:
+        prefix +
+        (name.length > limit
+          ? name.slice(0, limit - 1).join('') + '…'
+          : scene.name),
+      title:
+        `Playing scene ${scene.position} of ${scene.total} · ${scene.name}` +
+        (scene.open ? '. Open Scenes.' : ''),
+      active: true,
+      onOpen: scene.open,
+    });
+  }
   if (resource.sceneName && resource.offset != null)
     right.push({
       label: 'Scene trim',

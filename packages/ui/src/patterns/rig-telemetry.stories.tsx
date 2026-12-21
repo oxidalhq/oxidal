@@ -20,7 +20,8 @@ function Preview({
   status?: 'factory' | 'imported' | 'modified' | 'pending' | 'unmeasured';
 }) {
   const { left, right } = rigFigures(-18.4, hot ? -1 : -12.4, {
-    sceneName: 'Rhythm',
+    sceneName: 'Brutal',
+    activeScene: { position: 1, total: 4, name: 'Brutal' },
     offset: 0,
     readings: {
       dsp: { p95: hot ? 0.94 : 0.42, peak: hot ? 0.99 : 0.58 },
@@ -117,6 +118,9 @@ export const Normal: Story = {
     ).toBeVisible();
     await expect(
       canvas.getByRole('button', { name: 'Source Oxidal · Hybrid' }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole('button', { name: 'Scenes 1 of 4 – Brutal' }),
     ).toBeVisible();
     const button = canvas.getByRole('button', { name: /Rig level Reference/ });
     await userEvent.click(button);
