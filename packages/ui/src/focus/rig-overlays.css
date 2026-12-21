@@ -11,7 +11,7 @@
   padding: 0;
 }
 .rf-monitor-lanes [role='group'] {
-  gap: clamp(4px, 2dvh, 24px);
+  gap: clamp(4px, (100dvh - 754px) / 6, 24px);
 }
 .rf-monitor-lanes button {
   min-height: 44px;

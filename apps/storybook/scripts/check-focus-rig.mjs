@@ -284,6 +284,10 @@ export async function checkFocusRig(browser, origin) {
   await button('Routing').click();
   await button('Move left').click();
   await gap('Compressor', 'LittleFly').waitFor();
+  // The zoom test left the first card under the interactive meter labels.
+  // Fit the entire chain before testing pointer access to every editor.
+  await fit.click();
+  await waitForZoom(card('gate'));
   for (const [id, label] of [
     ['gate', 'Graph · Threshold'],
     ['comp', 'Graph · Threshold'],

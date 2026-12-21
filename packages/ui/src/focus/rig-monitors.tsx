@@ -79,7 +79,7 @@ export function RigMonitors({
             ...left.map((f) =>
               f.label === 'Input'
                 ? { ...f, onOpen: levels, title: 'Input levels' }
-                : f,
+                : { ...f, onOpen: diagnostics },
             ),
             {
               label: 'Load',
