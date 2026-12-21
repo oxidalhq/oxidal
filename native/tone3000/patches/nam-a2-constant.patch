@@ -1,0 +1,81 @@
+# SPDX-FileCopyrightText: 2026 TONE3000
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: MIT
+# Keep the upstream notice in LICENSE-NAM-A2-ENGINE.
+--- a/adapters/nam-core/a2_engine_dsp.cpp
++++ b/adapters/nam-core/a2_engine_dsp.cpp
+@@ -2,4 +2,7 @@
+ 
+ #include <algorithm>
++#include <bit>
++#include <cmath>
++#include <cstdint>
+ #include <stdexcept>
+ #include <string>
+@@ -74,5 +77,5 @@
+     {
+       const int n = std::min(num_frames - done, Engine::kMaxFrames);
+-      _process(input[0] + done, output[0] + done, n);
++      _render(input[0] + done, output[0] + done, n);
+       done += n;
+     }
+@@ -82,5 +85,5 @@
+ 
+ #ifdef A2_ENGINE_PREWARM_CONSTANT
+-  void prewarm() override { Engine::prewarm_constant(_instance.get(), 0.0f); }
++  void prewarm() override { prewarm(nullptr, nullptr); }
+ 
+   // Virtuals of DSP from NeuralAmpModelerCore 0.6.1; with an earlier core
+@@ -88,4 +91,5 @@
+   virtual void prewarm(const NAM_SAMPLE* constantInput, NAM_SAMPLE* constantOutput = nullptr)
+   {
++    _constantFrames = 0;
+     const float input = constantInput == nullptr ? 0.0f : static_cast<float>(constantInput[0]);
+     const float output = Engine::prewarm_constant(_instance.get(), input);
+@@ -98,4 +102,46 @@
+ 
+ private:
++  // Oxidal: A2 has finite history. After its entire receptive field has
++  // seen one exact input, verify a complete steady output block before
++  // reusing that value. Keep the model at this fixed point until input
++  // changes. No gate or time limit on the downstream effects.
++  void _render(const NAM_SAMPLE* input, NAM_SAMPLE* output, const int n)
++  {
++    const auto bits = [](NAM_SAMPLE x) { return std::bit_cast<std::uint32_t>(static_cast<float>(x)); };
++    const auto value = bits(input[0]);
++    if (!std::isfinite(static_cast<float>(input[0]))
++        || !std::all_of(input + 1, input + n, [&](NAM_SAMPLE x) { return bits(x) == value; }))
++    {
++      _constantFrames = 0;
++      _process(input, output, n);
++      return;
++    }
++    if (value != _inputBits)
++    {
++      _inputBits = value;
++      _constantFrames = 0;
++    }
++    if (_constantFrames > Engine::kPrewarmSamples)
++    {
++      std::fill_n(output, n, _steady);
++      return;
++    }
++    _process(input, output, n);
++    if (_constantFrames < Engine::kPrewarmSamples)
++    {
++      _constantFrames = std::min(Engine::kPrewarmSamples, _constantFrames + n);
++      return;
++    }
++    if (n >= 2 && std::isfinite(output[0])
++        && std::all_of(output + 1, output + n, [&](NAM_SAMPLE x) { return bits(x) == bits(output[0]); }))
++    {
++      _steady = output[0];
++      ++_constantFrames;
++    }
++  }
++  std::uint32_t _inputBits = 0;
++  int _constantFrames = 0;
++  NAM_SAMPLE _steady = 0;
++
+   // The engine works in float: in place when NAM_SAMPLE is float, through a
+   // copy when it is double.

@@ -69,6 +69,13 @@ recorded release tag does not name.
   `GET /api/v1/native/engine`. On a development unit, `OXIDAL_A2_ENGINE=core`
   in the worker's environment keeps A2 captures on NeuralAmpModelerCore for
   comparison; Settings then says so.
+- **Settled A2 inputs.** When a rig receives silence during a switch, the
+  SIMD adapter can reuse a settled output, including any DC offset. It first
+  runs at least 6,347 identical input samples and checks a full processing
+  block for identical output. A single changed input resumes processing for
+  that entire block. Delay, reverb and cabinet processing continue. The
+  native build compares the patched adapter with both original SIMD engines
+  through settling, very small signals, irregular block sizes and resets.
 - **Routing.** TONE3000 0.0.14 rigs have four lanes in signal order: blocks
   before the split, the Left and Right chains, and blocks after the merge.
   Oxidal reads, draws, edits and saves all four. Oxidal's own lane codes are 0

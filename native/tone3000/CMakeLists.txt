@@ -76,6 +76,10 @@ set_target_properties(oxidal_tone3000 PROPERTIES CXX_VISIBILITY_PRESET hidden VI
 
 include(CTest)
 if(BUILD_TESTING)
+  add_executable(a2_constant_test tests/A2Constant.cpp)
+  target_link_libraries(a2_constant_test PRIVATE NAM)
+  add_test(NAME a2-constant-equivalence COMMAND a2_constant_test
+    "${TONE3000_SOURCE}/test/files/a2-amp-test.nam")
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
   execute_process(COMMAND "${Python3_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/convolution_reference.py"

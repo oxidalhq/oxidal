@@ -113,6 +113,14 @@
       "before": "85a79d42acf2ef6aaabeb39c04410ef28ea0f39d944aba80b570f544b4aaa72f",
       "after": "1782cb686c2dcc71fbc6756e0c56223c0f5d678cea50d2519df94c27ab6d6533",
       "patch_sha256": "dfea29cc843524e8bd761fd05733c55fc09418b72761aab198f830ce81e3b4a1"
+    },
+    {
+      "namespace": "a2",
+      "path": "adapters/nam-core/a2_engine_dsp.cpp",
+      "patch": "nam-a2-constant.patch",
+      "before": "8e56b2beec43df30f9bbcb2dd401de76739eb76e5028e98b4321a1f3fafe09fa",
+      "after": "7f7185b1b996e96e998ffad707d12eab9053d918e139a5d122faa44656ced985",
+      "patch_sha256": "26f1f5d66110eb563e01f4cbad1769a29da9fb3c138d62ed98f407bf20da9f52"
     }
   ],
   "addons": [

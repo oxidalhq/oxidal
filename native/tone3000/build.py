@@ -22,7 +22,8 @@ ROOT = HERE.parent.parent
 BASE = ROOT / '.local' / 'tone3000'
 SOURCE = BASE / 'source'
 PINS = json.loads((HERE / 'sources.json').read_text())
-REPOSITORIES = {'tone3000': SOURCE, 'juce': SOURCE / 'libs/juce', 'audiodsp': SOURCE / 'plugin/AudioDSPTools'}
+REPOSITORIES = {'tone3000': SOURCE, 'juce': SOURCE / 'libs/juce', 'audiodsp': SOURCE / 'plugin/AudioDSPTools',
+                'a2': SOURCE / 'plugin/nam-a2-engine'}
 
 
 def run(*args, cwd=None):
@@ -171,8 +172,8 @@ def main():
     options = ['-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0'] if system == 'Darwin' else []
     run('cmake', '-S', str(HERE), '-B', str(build),
         f'-DTONE3000_SOURCE={source}', '-DCMAKE_BUILD_TYPE=Release', '-DBUILD_TESTING=ON', *options)
-    run('cmake', '--build', str(build), '--target', 'oxidal_tone3000', 'convolution_schedule_test', '-j', '4')
-    run('ctest', '--test-dir', str(build), '--output-on-failure', '-R', 'convolution-schedule')
+    run('cmake', '--build', str(build), '--target', 'oxidal_tone3000', 'convolution_schedule_test', 'a2_constant_test', '-j', '4')
+    run('ctest', '--test-dir', str(build), '--output-on-failure', '-R', 'convolution-schedule|a2-constant')
     library = build / ('liboxidal_tone3000.so' if system == 'Linux' else 'liboxidal_tone3000.dylib')
     (build / 'qualification-build.json').write_text(json.dumps({
         'host_os': system,
