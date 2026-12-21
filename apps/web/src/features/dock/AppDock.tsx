@@ -51,7 +51,7 @@ import {
 } from '../../components/media/sessionMedia';
 import { LiveStemsPanel } from '../../components/media/StemMixer';
 import { VenueEq } from '../../components/media/VenueEq';
-import { TunerTool } from '../../GlobalTuner';
+import { TunerRailNote, TunerTool } from '../../GlobalTuner';
 import { formatTime } from '../../lib/playerClock';
 import { requestTuner } from '../../tunerNavigation';
 import { LinkedSheet } from '../library/LinkedSheet';
@@ -205,6 +205,13 @@ export function AppDock({
           {
             id: 'library' as const,
             title: 'Library',
+            indicator: (
+              <span
+                className="rail-unsaved absolute top-1 right-1 hidden size-1.5 rounded-full bg-brand"
+                title="Unsaved preset changes"
+                aria-hidden="true"
+              />
+            ),
             icon: <Stack />,
             content: library,
           },
@@ -213,6 +220,7 @@ export function AppDock({
     {
       id: 'tuner',
       title: 'Tuner',
+      indicator: <TunerRailNote />,
       icon: <Waveform />,
       content: <TunerTool stage={stage} onStart={requestTuner} />,
     },

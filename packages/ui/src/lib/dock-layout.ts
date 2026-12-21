@@ -138,6 +138,28 @@ export function moveTool(
   return { ...layout, zones, floating };
 }
 
+/** Dropping on a folded tab keeps the destination folded and its selection intact. */
+export function reorderFolded(
+  layout: DockLayout,
+  id: string,
+  to: ZoneId,
+  target: string,
+) {
+  const zone = layout.zones[to];
+  const index = zone.tools.indexOf(target);
+  if (
+    index < 0 ||
+    id === target ||
+    !zone.collapsed ||
+    placeOf(layout, id) === 'closed'
+  )
+    return layout;
+  const tools = zone.tools.filter((t) => t !== id);
+  tools.splice(index, 0, id);
+  const next = moveTool(layout, id, to);
+  return { ...next, zones: { ...next.zones, [to]: { ...zone, tools } } };
+}
+
 export function setZone(
   layout: DockLayout,
   id: ZoneId,

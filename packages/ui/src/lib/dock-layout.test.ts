@@ -12,6 +12,7 @@ import {
   moveTool,
   openTools,
   placeOf,
+  reorderFolded,
   showTool,
   sideRoom,
   useDockLayout,
@@ -28,6 +29,24 @@ afterEach(() => {
 });
 
 describe('dock layout', () => {
+  it('reorders folded tools without opening or changing the selected tab', () => {
+    const base = layoutOf(
+      { left: ['sheet', 'notes'], right: ['stems'] },
+      { left: { collapsed: true }, right: { collapsed: true } },
+    );
+    const swapped = reorderFolded(base, 'sheet', 'left', 'notes');
+    expect(swapped.zones.left).toEqual({
+      ...base.zones.left,
+      tools: ['notes', 'sheet'],
+    });
+    const moved = reorderFolded(swapped, 'sheet', 'right', 'stems');
+    expect(moved.zones.right).toEqual({
+      ...base.zones.right,
+      tools: ['sheet', 'stems'],
+    });
+    expect(moved.zones.left.tools).toEqual(['notes']);
+    expect(reorderFolded(moved, 'unknown', 'right', 'stems')).toBe(moved);
+  });
   it('moves a tool between zones and shows it where it lands', () => {
     const next = moveTool(MULTI, 'notes', 'bottom');
     expect(next.zones.left.tools).toEqual(['sheet']);

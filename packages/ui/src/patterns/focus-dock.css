@@ -106,27 +106,12 @@
   }
 }
 
-/* Keep both meters centred about the rig even with a single folded tool.
-   Allow for the icon target, two borders and a narrow outer margin. */
-[data-slot='dock-zones']:has(.focus-side-strip) {
-  --folded-inset: calc(var(--spacing-control-xs) + 6px);
-  @media (pointer: coarse) {
-    --folded-inset: calc(var(--spacing-touch) + 6px);
-  }
-  & .focus-rig [data-slot='edge-lanes'] {
-    inset-inline: var(--folded-inset);
-    & [data-slot='edge-lane'] {
-      padding-inline: 0;
-    }
-  }
-}
-
 /* Leave the meter strip and a gap clear on both sides, including
    the opposite meter when the user stretches a panel across the canvas. */
 [data-slot='dock-zones']:has(
   .focus-rig [data-slot='edge-lanes'] [data-slot='meter']
 ) {
-  --dock-edge: calc(var(--folded-inset, 0.5rem) + 1.75rem);
+  --dock-edge: 2.25rem;
   &
     [data-slot='dock-zone'][data-glass]:is(
       [data-zone='left'],
@@ -161,4 +146,95 @@
       transition: none;
     }
   }
+}
+
+[data-slot='dock-zones'] {
+  & .focus-side-strip {
+    border-radius: 0.5rem;
+    &[data-zone='left'] {
+      left: var(--dock-edge, 0.5rem);
+    }
+    &[data-zone='right'] {
+      right: var(--dock-edge, 0.5rem);
+    }
+    & button[draggable='true'] {
+      height: auto;
+      min-height: var(--spacing-control-xs);
+      flex-direction: column;
+      gap: 0.45rem;
+      padding-block: 0.6rem;
+      @media (pointer: coarse) {
+        min-height: var(--spacing-touch);
+      }
+      &:hover {
+        background: var(--accent);
+        color: var(--foreground);
+      }
+    }
+    & .rail-label {
+      writing-mode: vertical-rl;
+      font-size: 0.75rem;
+      line-height: 1;
+      font-weight: 600;
+    }
+    &[data-zone='left'] .rail-label {
+      transform: rotate(180deg);
+    }
+    & [data-current]::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 22%;
+      height: 56%;
+      width: 2px;
+      border-radius: 1px;
+      background: var(--primary);
+    }
+    &[data-zone='right'] [data-current]::after {
+      left: auto;
+      right: 0;
+    }
+    @media (max-height: 36rem) {
+      & .rail-label {
+        display: none;
+      }
+    }
+    @media (max-height: 54rem) {
+      &[data-crowded] .rail-label {
+        display: none;
+      }
+    }
+  }
+  &[data-dragging] .focus-side-strip {
+    z-index: 45;
+  }
+  &:has(.focus-side-strip[data-zone='left'])
+    [data-slot='edge-lane'][data-side='left']
+    [role='group'] {
+    margin-left: var(--spacing-touch);
+  }
+  &:has(.focus-side-strip[data-zone='right'])
+    [data-slot='edge-lane'][data-side='right']
+    [role='group'] {
+    margin-right: var(--spacing-touch);
+  }
+  &:has([data-zen-toggle][aria-pressed='true']) {
+    &
+      :is(
+        [data-slot='dock-zone'],
+        [data-slot='dock-strip'],
+        [data-slot='dock-float'],
+        .focus-inspector,
+        .focus-restore,
+        .focus-dock
+      ),
+    & .focus-bottom > :not(:has([data-zen-toggle])),
+    & .focus-bottom .focus-strip > :not([data-zen-toggle], [data-zen-scenes]) {
+      display: none !important;
+    }
+  }
+}
+
+body:has([data-slot='preset-unsaved']) .focus-side-strip .rail-unsaved {
+  display: block;
 }

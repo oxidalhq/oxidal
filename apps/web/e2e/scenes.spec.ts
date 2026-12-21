@@ -3217,3 +3217,47 @@ test('mixed rig authoring: Focus compare scenes leaves the playing scene unchang
     await remove(request, [first]);
   }
 });
+
+test('mixed rig authoring: Focus rails and Zen restore the folded library', async ({
+  page,
+  request,
+}) => {
+  const first = await publish(request, echoRig('Rails test'));
+  try {
+    await mockRig(page, request, first);
+    await page.addInitScript(() =>
+      localStorage.setItem('oxidal.rig.layout', JSON.stringify('focus')),
+    );
+    await page.goto('/#rig');
+    await expect(page.getByTestId('active-preset')).toHaveText('Rails test');
+    const button = (name: string) =>
+      page.getByRole('button', { name, exact: true });
+    const zen = button('Zen mode');
+    const desktop = page.viewportSize()!.width >= 1024;
+    if (desktop) {
+      await button('Library').click();
+      await button('Minimise the left dock').click();
+      await expect(button('Open Library')).toBeVisible();
+    }
+    await zen.click();
+    await expect(zen).toHaveAttribute('aria-pressed', 'true');
+    await expect(button('Open Library')).toBeHidden();
+    await expect(
+      page.getByRole('button', { name: /^Scenes( · |$)/ }),
+    ).toBeVisible();
+    await expect(page.locator('.focus-inspector:visible')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(zen).toHaveAttribute('aria-pressed', 'false');
+    if (desktop) {
+      await button('Open Library').click();
+      const section = page.getByRole('combobox', { name: 'Library section' });
+      await expect(section).toBeVisible();
+      await page.keyboard.press('Shift+z');
+      await expect(section).toBeHidden();
+      await zen.click();
+      await expect(section).toBeVisible();
+    }
+  } finally {
+    await remove(request, [first]);
+  }
+});

@@ -357,6 +357,7 @@ export function FocusWorkspace({
           <FocusTools rig={rig} />
         </div>
         <FocusCanvasTools
+          onScenes={open ? () => f.show('scenes') : undefined}
           phone={f.phone}
           map={map}
           tidy={f.tidy}

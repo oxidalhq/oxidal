@@ -8,6 +8,7 @@ import {
   CaretLineRight,
   CaretLineUp,
   Check,
+  CornersIn,
   CornersOut,
   DotsThree,
   Eye,
@@ -55,6 +56,7 @@ import {
   fitLayout,
   type FloatingTool,
   moveTool,
+  reorderFolded,
   setZone,
   type Zone,
   ZONE_SIZE,
@@ -86,6 +88,7 @@ export type DockTool = {
   content: ReactNode | ((where: { wide: boolean }) => ReactNode);
   /** Work that carries on when folded or closed, in words: "Slow Burn is playing". */
   running?: string;
+  indicator?: ReactNode;
 };
 
 const DRAG_TYPE = 'text/x-oxidal-tool';
@@ -116,12 +119,13 @@ type Act = {
   /** Milliseconds before a dock left alone rests; absent, docks never rest. */
   restAfter?: number;
   /** Open an auto-hiding zone for now, optionally on one tool, or let it fold. */
-  peek: (id: ZoneId | null, tool?: string) => void;
+  peek: (id: ZoneId | null, tool?: string, hover?: boolean) => void;
   /** Fold a peeking zone after a short grace, unless the pointer returns. */
   leave: (id: ZoneId) => void;
   peeking: ZoneId | null;
   move: (id: string, to: DockTarget, at?: { x: number; y: number }) => void;
   zone: (id: ZoneId, change: Partial<Zone>) => void;
+  reorder: (id: string, to: ZoneId, target: string) => void;
   drag: (id: string | null) => void;
   tool: (id: string) => DockTool | undefined;
 };
@@ -291,7 +295,8 @@ function Grip({
       aria-valuenow={size}
       aria-valuemin={min}
       aria-valuemax={max}
-      title="Drag to resize"
+      title="Drag to resize. Double-click or press Home to reset."
+      onDoubleClick={() => onSize(clamp(ZONE_SIZE[zoneId].initial))}
       onPointerDown={(e: ReactPointerEvent<HTMLDivElement>) => {
         drag.current = { at: across ? e.clientX : e.clientY, size };
         e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -303,6 +308,11 @@ function Grip({
       }}
       onLostPointerCapture={() => (drag.current = null)}
       onKeyDown={(e) => {
+        if (e.key === 'Home') {
+          e.preventDefault();
+          onSize(clamp(ZONE_SIZE[zoneId].initial));
+          return;
+        }
         const by = across
           ? { ArrowRight: 24 * sign, ArrowLeft: -24 * sign }[e.key]
           : { ArrowUp: 24, ArrowDown: -24 }[e.key];
@@ -350,6 +360,7 @@ function Strip({
   across: boolean;
   className?: string;
 }) {
+  const rail = act.focus && !across;
   const open = (
     <Button
       key="open"
@@ -374,7 +385,65 @@ function Strip({
         key={id}
         variant="ghost"
         size="icon-xs"
-        title={tool.title}
+        title={[
+          tool.title,
+          tool.running,
+          rail ? 'Drag to move or use Alt + ↑ / ↓ to reorder' : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        data-current={(rail && zone.active === id) || undefined}
+        onPointerEnter={
+          rail && zone.autoHide
+            ? (e) => {
+                if (e.pointerType === 'mouse') act.peek(zoneId, id, true);
+              }
+            : undefined
+        }
+        draggable={rail}
+        onDragStart={
+          rail
+            ? (e) => {
+                e.dataTransfer.setData(DRAG_TYPE, id);
+                e.dataTransfer.effectAllowed = 'move';
+                act.drag(id);
+              }
+            : undefined
+        }
+        onDragEnd={rail ? () => act.drag(null) : undefined}
+        onDragOver={
+          rail
+            ? (e) => {
+                if (e.dataTransfer.types.includes(DRAG_TYPE))
+                  e.preventDefault();
+              }
+            : undefined
+        }
+        onDrop={
+          rail
+            ? (e) => {
+                const from = e.dataTransfer.getData(DRAG_TYPE);
+                if (!from) return;
+                e.stopPropagation();
+                e.preventDefault();
+                act.reorder(from, zoneId, id);
+              }
+            : undefined
+        }
+        onKeyDown={
+          rail
+            ? (e) => {
+                if (!e.altKey || !['ArrowUp', 'ArrowDown'].includes(e.key))
+                  return;
+                e.preventDefault();
+                const target =
+                  zone.tools[
+                    zone.tools.indexOf(id) + (e.key === 'ArrowUp' ? -1 : 1)
+                  ];
+                if (target) act.reorder(id, zoneId, target);
+              }
+            : undefined
+        }
         aria-label={`Open ${tool.title}${tool.running ? `. ${tool.running}` : ''}`}
         onClick={() =>
           zone.autoHide
@@ -384,6 +453,12 @@ function Strip({
         className="relative [@media(pointer:coarse)]:size-touch"
       >
         {tool.icon}
+        {rail && (
+          <>
+            <span className="rail-label">{tool.title}</span>
+            {tool.indicator}
+          </>
+        )}
         {tool.running && (
           <span
             aria-hidden="true"
@@ -400,8 +475,10 @@ function Strip({
       aria-label={`${ZONE_NAMES[zoneId]}, folded`}
       aria-orientation={across ? 'horizontal' : 'vertical'}
       data-slot="dock-strip"
+      data-crowded={(rail && tools.length > 3) || undefined}
       data-zone={zoneId}
       data-auto-hide={zone.autoHide || undefined}
+      onPointerLeave={zone.autoHide ? () => act.leave(zoneId) : undefined}
       // An auto-hiding dock opens when the pointer rests on its strip.
       onPointerEnter={(e) => {
         if (zone.autoHide && e.pointerType === 'mouse') act.peek(zoneId);
@@ -909,10 +986,15 @@ export function DockZones({
   const [peeking, setPeeking] = useState<ZoneId | null>(null);
   // One timer for opening and folding, kept across renders.
   const [peekTimer] = useState(() => new Timer());
+  const [preview, setPreview] = useState<string>();
+  useLayoutEffect(() => () => peekTimer.clear(), [peekTimer]);
   const fitted = fitLayout(layout, bothSides);
   const shown =
     peeking && fitted.zones[peeking].autoHide
-      ? setZone(fitted, peeking, { collapsed: false })
+      ? setZone(fitted, peeking, {
+          collapsed: false,
+          active: preview ?? fitted.zones[peeking].active,
+        })
       : fitted;
   const root = useRef<HTMLDivElement>(null);
   // Restoring the bottom strip removes the clicked button. Give focus
@@ -966,9 +1048,10 @@ export function DockZones({
     focus,
     restAfter: restAfter ?? undefined,
     peeking,
-    peek: (id, tool) => {
+    peek: (id, tool, hover) => {
+      if (dragging) return;
       peekTimer.clear();
-      if (tool && id) onLayout(setZone(layout, id, { active: tool }));
+      if (!hover && tool && id) onLayout(setZone(layout, id, { active: tool }));
       if (id === null || id === peeking) {
         setPeeking(id);
         return;
@@ -976,10 +1059,11 @@ export function DockZones({
       // A short pause first, so passing the edge does not flash it open;
       // then it folds again unless the pointer or focus moves into it.
       const open = () => {
+        setPreview(hover ? tool : undefined);
         setPeeking(id);
         fold(id, 1200);
       };
-      if (tool) open();
+      if (tool && !hover) open();
       else peekTimer.start(open, 150);
     },
     leave: (id) => fold(id, 500),
@@ -994,6 +1078,12 @@ export function DockZones({
     zone: (id, change) => {
       // With room for one side zone, the right zone shows the left zone's
       // tools too, so a change to it applies to both.
+      if (peeking === id && preview) {
+        if (change.active || change.autoHide === false) {
+          change = { active: preview, ...change };
+          setPreview(undefined);
+        }
+      }
       let next = setZone(layout, id, change);
       if (!bothSides && id === 'right' && layout.zones.left.tools.length) {
         const rest = { ...change };
@@ -1002,7 +1092,14 @@ export function DockZones({
       }
       onLayout(next);
     },
-    drag: setDragging,
+    reorder: (id, to, target) => {
+      setDragging(null);
+      onLayout(reorderFolded(layout, id, to, target));
+    },
+    drag: (id) => {
+      if (id) peekTimer.clear();
+      setDragging(id);
+    },
     tool: (id) => tools.find((t) => t.id === id),
   };
   const zone = (id: ZoneId) => {
@@ -1092,6 +1189,16 @@ export function DockZones({
     <div
       ref={root}
       data-slot="dock-zones"
+      data-dragging={dragging || undefined}
+      onPointerDownCapture={(e) => {
+        if (
+          peeking &&
+          e.target instanceof Element &&
+          e.target.closest('.focus-rig') &&
+          !e.target.closest('[data-slot="dock-zone"]')
+        )
+          act.peek(null);
+      }}
       data-single-side={(focus && singleSide) || undefined}
       style={
         focus && singleSide
@@ -1228,5 +1335,72 @@ export function DockSheet({
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** Keep the mounted panels and their drafts while the player clears the canvas. */
+export function ZenButton({ onScenes }: { onScenes?: () => void }) {
+  const [active, setActive] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        e.defaultPrevented ||
+        e.repeat ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.isComposing ||
+        !button.current?.getClientRects().length
+      )
+        return;
+      if (
+        document.querySelector(
+          '[role="dialog"],[role="menu"],[role="listbox"]',
+        ) ||
+        (e.target instanceof HTMLElement &&
+          (e.target.isContentEditable ||
+            e.target.closest('input,textarea,select')))
+      )
+        return;
+      if (e.shiftKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        setActive((v) => !v);
+      } else if (active && e.key === 'Escape') {
+        e.preventDefault();
+        setActive(false);
+      }
+    }
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  }, [active]);
+  return (
+    <>
+      {active && onScenes && (
+        <Button
+          variant="ghost"
+          data-zen-scenes=""
+          onClick={() => {
+            setActive(false);
+            onScenes();
+          }}
+        >
+          Scenes
+        </Button>
+      )}
+      <Button
+        ref={button}
+        variant="ghost"
+        size="icon"
+        data-zen-toggle=""
+        aria-pressed={active}
+        aria-label="Zen mode"
+        aria-keyshortcuts="Shift+Z"
+        title={active ? 'Exit Zen mode (Esc)' : 'Zen mode (Shift + Z)'}
+        onClick={() => setActive(!active)}
+      >
+        {active ? <CornersIn /> : <CornersOut />}
+      </Button>
+    </>
   );
 }

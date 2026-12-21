@@ -21,6 +21,7 @@ export function PresetUnsaved({ reason }: { reason?: string } = {}) {
   return (
     <span
       role="status"
+      data-slot="preset-unsaved"
       aria-label="Unsaved preset changes"
       title={reason ?? 'Unsaved preset changes'}
       className="inline-flex shrink-0 items-center gap-1 px-1 text-xs font-medium text-brand"

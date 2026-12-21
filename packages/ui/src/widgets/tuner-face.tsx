@@ -9,6 +9,14 @@ import { TunerStrobe } from './tuner-strobe';
 
 const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 
+export function TunerNote({ note }: { note: number }) {
+  return <>{tunerNoteName(note)}</>;
+}
+
+function tunerNoteName(note: number) {
+  return NAMES[((note % 12) + 12) % 12];
+}
+
 /** Within this many cents the note counts as in tune. */
 const LOCK = 3;
 
@@ -54,7 +62,7 @@ export function TunerFace({
 }) {
   const heard = note !== null;
   const inTune = heard && Math.abs(cents) <= (precision ? 1 : LOCK);
-  const name = heard ? NAMES[((note % 12) + 12) % 12] : '—';
+  const name = heard ? tunerNoteName(note) : '—';
   const octave = heard ? Math.floor(note / 12) - 1 : '';
   const position = 50 + Math.max(-50, Math.min(50, cents));
   const ink = day

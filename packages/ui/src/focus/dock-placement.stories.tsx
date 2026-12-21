@@ -12,7 +12,7 @@ import { ActionRow } from '../components/ui/form-layout';
 import { Caption } from '../components/ui/text';
 import { closeTool, layoutOf, placeOf, showTool } from '../lib/dock-layout';
 import { DockPlayer } from '../patterns/dock-player';
-import { type DockTool, DockZones } from '../patterns/dock-zones';
+import { type DockTool, DockZones, ZenButton } from '../patterns/dock-zones';
 import { EdgeLanes } from '../patterns/edge-lanes';
 import { FocusNavigation } from '../patterns/focus-navigation';
 import { LibraryList } from '../patterns/library-list';
@@ -146,6 +146,7 @@ function FocusDockExample({
                   {title}
                 </Button>
               ))}
+              <ZenButton />
             </div>
             <main
               className="focus-rig [container-type:size] relative flex-1 bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-[size:20px_20px]"
@@ -411,12 +412,27 @@ export const FoldedEdges: StoryObj = {
       canvas
         .getByRole('toolbar', { name: side + ' dock, folded' })
         .getBoundingClientRect();
-    const lane = (side: string) =>
-      canvasElement
-        .querySelector(`[data-slot="edge-lane"][data-side="${side}"]`)!
-        .getBoundingClientRect();
-    await expect(strip('Left').right).toBeLessThan(lane('left').left);
-    await expect(strip('Right').left).toBeGreaterThan(lane('right').right);
+    const meter = (name: string) =>
+      canvas.getByRole('meter', { name }).getBoundingClientRect();
+    const start = meter('In').left;
+    const library = canvas.getByRole('button', { name: 'Open Library' });
+    library.focus();
+    await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
+    await expect(
+      canvas
+        .getByRole('button', { name: 'Open Set list' })
+        .getBoundingClientRect().top,
+    ).toBeLessThan(library.getBoundingClientRect().top);
+    await userEvent.keyboard('{Alt>}{ArrowUp}{/Alt}');
+    await expect(strip('Left').left).toBeGreaterThan(meter('In').right);
+    await expect(strip('Right').right).toBeLessThan(meter('Out').left);
+    const zen = canvas.getByRole('button', { name: 'Zen mode' });
+    await userEvent.click(zen);
+    await expect(
+      canvas.queryByRole('toolbar', { name: 'Left dock, folded' }),
+    ).toBeNull();
+    await expect(meter('In').left).toBe(start);
+    await userEvent.click(zen);
     const bounds = canvas.getByRole('main').getBoundingClientRect();
     const balanced = async () => {
       const input = canvas
@@ -425,6 +441,7 @@ export const FoldedEdges: StoryObj = {
       const output = canvas
         .getByRole('meter', { name: 'Out' })
         .getBoundingClientRect();
+      await expect(input.left).toBe(start);
       await expect(input.left - bounds.left).toBeCloseTo(
         bounds.right - output.right,
         0,

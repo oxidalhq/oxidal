@@ -26,7 +26,7 @@ import {
   SegmentedControl,
 } from '@oxidal/design-system/components/segmented';
 import { StateNotice } from '@oxidal/design-system/components/states';
-import { TunerFace } from '@oxidal/design-system/widgets/tuner-face';
+import { TunerFace, TunerNote } from '@oxidal/design-system/widgets/tuner-face';
 
 import { AdjustmentDialog } from './AdjustmentDialog';
 import { tuner, type TunerState } from './api';
@@ -242,6 +242,15 @@ export function TunerProvider({
   return (
     <TunerContext.Provider value={owner}>{children}</TunerContext.Provider>
   );
+}
+
+export function TunerRailNote() {
+  const owner = useContext(TunerContext);
+  return owner?.listening && owner.pitch ? (
+    <span className="font-mono text-xs text-primary">
+      <TunerNote note={owner.pitch.note} />
+    </span>
+  ) : null;
 }
 
 export function TunerTool({
