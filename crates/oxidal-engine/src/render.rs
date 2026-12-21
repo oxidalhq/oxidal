@@ -49,6 +49,103 @@ pub struct SharedRig {
 struct LockedRig {
     session: crate::ResidentSet,
     timing: LockTiming,
+    late: LateBlocks,
+}
+
+/// First late live render in a reporting interval. All storage is reserved
+/// before PCM opens. The owner formats the result after releasing the lock.
+#[derive(Debug, Clone)]
+pub struct LateBlocks {
+    budget: Duration,
+    count: u64,
+    frame: u64,
+    elapsed: Duration,
+    wait: Duration,
+    roles: Vec<(usize, &'static str, [u8; 8])>,
+}
+impl LateBlocks {
+    pub fn new(session: &crate::ResidentSet) -> Self {
+        let (budget, slots) = session.render_budget();
+        Self::with_slots(budget, slots)
+    }
+
+    fn with_slots(budget: Duration, slots: usize) -> Self {
+        Self {
+            budget,
+            count: 0,
+            frame: 0,
+            elapsed: Duration::ZERO,
+            wait: Duration::ZERO,
+            roles: Vec::with_capacity(slots),
+        }
+    }
+
+    fn begin(&mut self, roles: impl Iterator<Item = (usize, &'static str)>) {
+        if self.count == 0 {
+            self.roles.clear();
+            for (index, role) in roles {
+                self.roles.push((index, role, [0; 8]));
+            }
+        }
+    }
+
+    fn end(
+        &mut self,
+        frame: u64,
+        elapsed: Duration,
+        wait: Duration,
+        revision: impl Fn(usize) -> [u8; 8],
+    ) {
+        if elapsed < self.budget {
+            return;
+        }
+        if self.count == 0 {
+            self.frame = frame;
+            self.elapsed = elapsed;
+            self.wait = wait;
+            for (index, _, prefix) in &mut self.roles {
+                *prefix = revision(*index);
+            }
+        }
+        self.count = self.count.saturating_add(1);
+    }
+
+    pub fn has_misses(&self) -> bool {
+        self.count != 0
+    }
+
+    fn drain_into(&mut self, report: &mut Self) {
+        report.count = self.count;
+        if self.count > 0 {
+            report.budget = self.budget;
+            report.frame = self.frame;
+            report.elapsed = self.elapsed;
+            report.wait = self.wait;
+            report.roles.clone_from(&self.roles);
+        }
+        self.count = 0;
+    }
+}
+impl std::fmt::Display for LateBlocks {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} late rig blocks. First at frame {} took {} us ({} us waiting for lock, {} us budget)",
+            self.count,
+            self.frame,
+            self.elapsed.as_micros(),
+            self.wait.as_micros(),
+            self.budget.as_micros()
+        )?;
+        for (_, role, prefix) in &self.roles {
+            write!(
+                f,
+                " · {role} {}",
+                std::str::from_utf8(prefix).unwrap_or("unknown")
+            )?;
+        }
+        Ok(())
+    }
 }
 
 /// The last owner to release during the longest wait. Several operations
@@ -90,6 +187,7 @@ impl SharedRig {
     pub fn new(rig: crate::ResidentSet) -> Self {
         Self {
             rig: std::sync::Mutex::new(LockedRig {
+                late: LateBlocks::new(&rig),
                 session: rig,
                 timing: LockTiming::default(),
             }),
@@ -111,13 +209,37 @@ impl SharedRig {
         rig.timing.record(asked, Instant::now());
         rig.session.process(input, output)
     }
-    /// The longest render wait since the last call, then resets it (owner side).
-    pub fn take_render_wait(&self) -> RenderWait {
-        self.rig
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .timing
-            .take()
+    /// Only live PCM callbacks count. Startup warm-up uses render instead.
+    pub fn render_live(
+        &self,
+        frame: u64,
+        input: &[&[f32]],
+        output: &mut [&mut [f32]],
+    ) -> Result<(), String> {
+        let asked = Instant::now();
+        let mut rig = self.rig.lock().unwrap_or_else(|e| e.into_inner());
+        let acquired = Instant::now();
+        let LockedRig {
+            session,
+            timing,
+            late,
+        } = &mut *rig;
+        timing.record(asked, acquired);
+        late.begin(session.render_roles());
+        let result = session.process(input, output);
+        late.end(
+            frame,
+            asked.elapsed(),
+            acquired.duration_since(asked),
+            |i| session.revision_prefix(i),
+        );
+        result
+    }
+    /// Collect the first late block and the independent longest lock wait.
+    pub fn take_render_report(&self, report: &mut LateBlocks) -> RenderWait {
+        let mut rig = self.rig.lock().unwrap_or_else(|e| e.into_inner());
+        rig.late.drain_into(report);
+        rig.timing.take()
     }
     pub fn into_inner(self) -> crate::ResidentSet {
         self.rig
@@ -425,6 +547,38 @@ impl Drop for RenderPool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn late_blocks_keep_first_overlap_and_reset_without_growing() {
+        let us = Duration::from_micros;
+        let mut live = LateBlocks::with_slots(us(100), 3);
+        let mut report = LateBlocks::with_slots(us(100), 3);
+        let storage = live.roles.as_ptr();
+        live.begin([(0, "active")].into_iter());
+        live.end(0, us(99), us(0), |_| panic!("early"));
+        live.begin([(1, "active"), (2, "tail"), (0, "crossfade")].into_iter());
+        live.end(64, us(100), us(12), |i| [b'a' + i as u8; 8]);
+        live.begin([(0, "active")].into_iter());
+        live.end(128, us(400), us(44), |_| panic!("later miss"));
+        live.drain_into(&mut report);
+        assert!(
+            report
+                .to_string()
+                .contains("2 late rig blocks. First at frame 64 took 100 us (12 us waiting")
+        );
+        assert!(
+            report
+                .to_string()
+                .ends_with("active bbbbbbbb · tail cccccccc · crossfade aaaaaaaa")
+        );
+        live.drain_into(&mut report);
+        assert!(!report.has_misses());
+        live.begin([(0, "active")].into_iter());
+        live.end(192, us(110), us(1), |_| *b"12345678");
+        live.drain_into(&mut report);
+        assert_eq!(report.roles.len(), 1);
+        assert_eq!(live.roles.as_ptr(), storage);
+    }
 
     #[test]
     fn longest_wait_keeps_its_own_owner_and_ignores_unrelated_holds() {

@@ -240,6 +240,48 @@ impl ResidentSet {
         }
     }
 
+    pub(crate) fn render_budget(&self) -> (std::time::Duration, usize) {
+        (
+            std::time::Duration::from_secs_f64(self.frames as f64 / self.rate as f64),
+            self.residents.len(),
+        )
+    }
+
+    // Read before process: a fade or a tail can finish within this block.
+    pub(crate) fn render_roles(&self) -> impl Iterator<Item = (usize, &'static str)> + '_ {
+        self.residents.iter().enumerate().filter_map(|(i, r)| {
+            let role = if i == self.active {
+                "active"
+            } else if let Some(t) = self.transition.as_ref().filter(|t| t.target == i) {
+                if t.starting_scene.is_some() {
+                    "priming"
+                } else if t.preserve {
+                    "spillover"
+                } else {
+                    "crossfade"
+                }
+            } else if r.retained {
+                "tail"
+            } else if r.draining {
+                "draining"
+            } else {
+                return None;
+            };
+            Some((i, role))
+        })
+    }
+
+    pub(crate) fn revision_prefix(&self, index: usize) -> [u8; 8] {
+        let mut prefix = [b'-'; 8];
+        for (byte, source) in prefix
+            .iter_mut()
+            .zip(self.residents[index].session.source_revision().bytes())
+        {
+            *byte = source;
+        }
+        prefix
+    }
+
     pub fn active_mut(&mut self) -> &mut Session {
         &mut self.residents[self.active].session
     }

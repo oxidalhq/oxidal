@@ -48,6 +48,19 @@ outcome or time range and export the matching records.
 - [Device history](../crates/oxidal-api/src/monitor_history.rs)
 - [Control audit](../crates/oxidal-api/src/audit.rs)
 
+## Troubleshooting a crackle during a bank switch
+
+At 48 kHz a 64-frame block has about 1.33 ms to finish. A delayed block can use up some buffer headroom without causing an xrun. Check both counters.
+
+When the rig worker misses that budget, it writes a summary to the worker log at most once every two seconds. The first late block in each interval includes its starting frame, elapsed time, time waiting for the rig lock and the first eight characters of each participating preset revision.
+
+- **Active** is the rig you were playing at the start of the block.
+- **Priming**, **crossfade** or **spillover** identifies an incoming rig and how it joins the signal.
+- A **tail** still contributes sound. A **draining** rig processes silence to clear its internal history without adding its output.
+- Ready rigs at rest are omitted. No audio samples are logged.
+
+The elapsed time includes the lock wait. For example, a long wait points to contention with another operation. A short wait with several tails points to processing or scheduling pressure. The device meter also covers work outside the rig, so its late-block count can be higher.
+
 ## Rig health in Focus
 
 **Device health** counts xruns since audio started. Switching prepared rigs can keep that audio session running. The **Xruns** label on the rig shows the increase since this browser started observing that preset. If two xruns occur on Blue Hammer and you switch to Mesa, Device health can show 2 while Mesa shows +0. Check the incident times in Rig health before attributing a dropout to a particular scene.

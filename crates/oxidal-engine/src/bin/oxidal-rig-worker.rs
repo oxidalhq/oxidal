@@ -354,6 +354,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     // processes the rig; this owner thread (JUCE's message thread, which built
     // the rig) does MIDI, JUCE pumping, switching and every request. They share
     // the rig under a short lock.
+    let mut late = oxidal_engine::render::LateBlocks::new(&session);
     let shared = oxidal_engine::render::SharedRig::new(session);
     let frames = std::sync::atomic::AtomicU64::new(0);
     let ready = AtomicBool::new(false);
@@ -402,7 +403,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     let step = stream.step(|l, r| {
                         left.copy_from_slice(l);
                         right.copy_from_slice(r);
-                        shared.render(&[&left, &right], &mut [l, r])
+                        shared.render_live(
+                            frames.load(Ordering::Relaxed),
+                            &[&left, &right],
+                            &mut [l, r],
+                        )
                     })?;
                     if step == Step::Processed {
                         let total =
@@ -455,7 +460,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         while !stop.load(Ordering::Acquire) {
             if reported.elapsed() >= Duration::from_secs(2) {
                 // Evidence for dropouts: how long audio waited behind this thread.
-                let waited = shared.take_render_wait();
+                let waited = shared.take_render_report(&mut late);
+                if late.has_misses() {
+                    eprintln!("{late}");
+                }
                 if waited.elapsed > Duration::from_millis(1) {
                     let ms = waited.elapsed.as_secs_f64() * 1000.0;
                     match waited.last_owner {
