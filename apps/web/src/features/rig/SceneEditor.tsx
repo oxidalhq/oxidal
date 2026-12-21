@@ -55,6 +55,7 @@ export function SceneEditor({
   const [said, say] = useState({ text: '', preset: '' });
   const notice = said.preset === preset ? said.text : '';
   const setNotice = (text: string) => say({ text, preset });
+  const sceneOptions = useRef<HTMLButtonElement>(null);
   const [compare, setCompare] = useState(false);
   const [gridOpen, setGridOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -258,6 +259,7 @@ export function SceneEditor({
                 <Button
                   variant="ghost"
                   size="icon-sm"
+                  ref={sceneOptions}
                   aria-label="Scene options"
                   title="Edit scenes, scene settings and how scenes change"
                 >
@@ -345,6 +347,7 @@ export function SceneEditor({
             scenes={state.control.scenes.scenes}
             active={state.control.scene}
             controls={state.control.controls}
+            returnFocus={() => sceneOptions.current}
             close={() => setCompare(false)}
           />
         )}

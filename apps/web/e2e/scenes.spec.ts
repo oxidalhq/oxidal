@@ -3172,6 +3172,14 @@ test('mixed rig authoring: Focus compare scenes leaves the playing scene unchang
   try {
     await page.goto('/#rig');
     await expect(page.getByTestId('active-preset')).toHaveText('Compare test');
+    const desktop = page.viewportSize()!.width >= 1024;
+    if (desktop) {
+      await page.setViewportSize({ width: 1420, height: 900 });
+      await page.getByRole('button', { name: 'Library', exact: true }).click();
+      await expect(
+        page.getByRole('combobox', { name: 'Library section' }),
+      ).toBeVisible();
+    }
     await page.getByRole('button', { name: 'Scenes · Clean' }).click();
     await page
       .getByRole('button', { name: 'Scene options', exact: true })
@@ -3186,6 +3194,16 @@ test('mixed rig authoring: Focus compare scenes leaves the playing scene unchang
     ).toContainText('Clean');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+    await expect(
+      page.getByRole('button', { name: 'Scene options', exact: true }),
+    ).toBeFocused();
+    if (desktop) {
+      await page
+        .getByRole('button', { name: 'Morph', exact: true })
+        .click({ timeout: 3000 });
+      await expect(page.getByRole('dialog', { name: 'Morph' })).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
     await expect(
       page.getByRole('button', { name: 'Scenes · Clean' }),
     ).toBeAttached();

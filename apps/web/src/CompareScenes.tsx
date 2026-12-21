@@ -18,12 +18,14 @@ export function CompareScenes({
   rig,
   controls = [],
   active,
+  returnFocus,
   close,
 }: {
   scenes: Scene[];
   rig?: RigDocument | null;
   controls?: Control[];
   active?: string | null;
+  returnFocus?: () => HTMLElement | null;
   close: () => void;
 }) {
   const [ids, choose] = useState(() => [active, undefined]);
@@ -38,6 +40,7 @@ export function CompareScenes({
     <AdjustmentDialog
       title="Compare scenes"
       description="Choosing scenes here leaves the playing sound alone."
+      returnFocus={returnFocus}
       onCancel={close}
       sideSheet
     >
