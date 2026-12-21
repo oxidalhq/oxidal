@@ -61,13 +61,13 @@ fn settings(revisions: &[String]) -> StartRig {
         },
     }
 }
-fn switch(rig: &mut ResidentSet, revision: &str) {
+fn switch(rig: &mut ResidentSet, revision: &str, fade_frames: u32) {
     let state = rig.snapshot();
     rig.switch(SwitchCommand {
         session: state.session,
         expected_revision: state.revision,
         revision: revision.into(),
-        fade_frames: 17,
+        fade_frames,
     })
     .unwrap();
 }
@@ -93,10 +93,13 @@ fn five_parallel_residents_match_serial_pcm_through_mixed_recalls() {
         ResidentSet::new(&store, &world, &settings(&revisions), 32 * 1024 * 1024).unwrap();
     let mut cursor = 0;
     for block in 0..10_000 {
-        if block % 3 == 2 {
+        // Include both sub-block fades and the 10 ms bank default, crossing
+        // callback boundaries while previous returns are still rendering.
+        let (every, fade) = if block < 5000 { (3, 17) } else { (9, 480) };
+        if block % every == every - 1 && !serial.switching() {
             cursor = (cursor + 1) % revisions.len();
-            switch(&mut serial, &revisions[cursor]);
-            switch(&mut parallel, &revisions[cursor]);
+            switch(&mut serial, &revisions[cursor], fade);
+            switch(&mut parallel, &revisions[cursor], fade);
         }
         let input: Vec<f32> = (0..64)
             .map(|i| {

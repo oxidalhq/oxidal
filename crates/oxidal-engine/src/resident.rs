@@ -385,12 +385,22 @@ impl ResidentSet {
             }
             return Err("Invalid resident process block".into());
         }
-        // Render the incoming graph first. If it rejects its first block, the
-        // old graph still receives unchanged input in this same callback.
+        // Only fading the outgoing send depends on successful candidate
+        // rendering. A cut crossfades the outputs, so the old graph receives
+        // full input even if its replacement fails on this very block.
         let target = self.transition.as_ref().map(|t| t.target);
-        if let Some(index) = target {
+        let candidate_first = self
+            .transition
+            .as_ref()
+            .filter(|t| self.pool.is_none() || (t.preserve && t.starting_scene.is_none()))
+            .map(|t| t.target);
+        if let Some(index) = candidate_first {
             self.prepare_input(index, input);
             self.render_batch(Some(index), None)?;
+        } else {
+            self.render_returns(input, None)?;
+        }
+        if let Some(index) = target {
             if let Some(error) = &self.residents[index].error {
                 self.switch_error = Some(format!("Prepared alternative failed: {error}"));
                 self.transition = None;
@@ -404,15 +414,11 @@ impl ResidentSet {
                 }
             }
         }
-        // Candidate validation above preserves same-block failure fallback.
-        // The remaining independent graphs can overlap without changing the
-        // deterministic return-summing order or dropping any tail work.
-        for index in 0..self.residents.len() {
-            if Some(index) != target {
-                self.prepare_input(index, input);
-            }
+        if candidate_first.is_some() {
+            // On failure the transition is already cancelled. Feed the
+            // previous graph unchanged and never run the candidate twice.
+            self.render_returns(input, candidate_first)?;
         }
-        self.render_batch(None, target)?;
         let quiet_limit = u64::from(self.rate) * TAIL_SILENCE_SECONDS;
         for resident in &mut self.residents {
             resident.observe_tail(quiet_limit);
@@ -501,6 +507,20 @@ impl ResidentSet {
             *out_right = right;
         }
         Ok(())
+    }
+    fn render_returns(&mut self, input: &[&[f32]], skip: Option<usize>) -> Result<(), String> {
+        let target = self.transition.as_ref().map(|t| t.target);
+        for index in 0..self.residents.len() {
+            if Some(index) != skip
+                && (index == self.active
+                    || Some(index) == target
+                    || self.residents[index].retained
+                    || self.residents[index].draining)
+            {
+                self.prepare_input(index, input);
+            }
+        }
+        self.render_batch(None, skip)
     }
     fn prepare_input(&mut self, index: usize, input: &[&[f32]]) {
         let resident = &mut self.residents[index];
