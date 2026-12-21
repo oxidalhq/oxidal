@@ -54,8 +54,7 @@ impl Session {
         None
     }
     pub(super) fn playing_morph(&self) -> bool {
-        self.state
-            .morph
+        self.morph_status
             .as_ref()
             .is_some_and(|m| m.destination != 0.0 || m.position != 0.0)
     }
@@ -88,7 +87,7 @@ impl Session {
             .checked_add(1)
             .ok_or("Rig revision exhausted")?;
         let current = if self.playing_morph() {
-            self.state.morph.as_ref().map(|m| m.base.clone())
+            self.morph_status.as_ref().map(|m| m.base.clone())
         } else {
             self.state.scene.clone().or_else(|| self.snapshot().scene)
         };
@@ -96,7 +95,7 @@ impl Session {
             return Err("Select a base scene and a different Morph target".into());
         }
         let mut status = if self.playing_morph() {
-            let active = self.state.morph.as_ref().unwrap();
+            let active = self.morph_status.as_ref().unwrap();
             if active.target != command.target || active.base != command.base {
                 return Err("Return Morph to Base before changing targets".into());
             }
@@ -167,8 +166,8 @@ impl Session {
             return Err(e);
         }
         self.motion = motion;
-        self.state.morph = Some(status);
-        self.state.revision = next;
+        self.morph_status = Some(status);
+        Arc::make_mut(&mut self.state).revision = next;
         Ok(())
     }
 }

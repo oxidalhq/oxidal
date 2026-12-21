@@ -28,32 +28,32 @@ impl Session {
             let Some(receipt) = history.working_receipt() else {
                 continue;
             };
-            let working = self
-                .state
+            let working = Arc::make_mut(&mut self.state)
                 .working
                 .iter_mut()
                 .find(|entry| entry.node == *node);
             match working {
                 Some(entry) if entry.receipt == receipt => continue,
                 Some(entry) => entry.receipt = receipt.to_owned(),
-                None => self.state.working.push(NodeWorking {
+                None => Arc::make_mut(&mut self.state).working.push(NodeWorking {
                     node: node.clone(),
                     receipt: receipt.to_owned(),
                 }),
             }
-            if let Some(authoring) = self
-                .state
+            if let Some(authoring) = Arc::make_mut(&mut self.state)
                 .authoring
                 .iter_mut()
                 .find(|entry| entry.node == *node)
             {
                 authoring.status.working = Some(receipt.to_owned());
             }
-            self.state.models.retain(|entry| entry.node != *node);
+            Arc::make_mut(&mut self.state)
+                .models
+                .retain(|entry| entry.node != *node);
             changed = true;
         }
         if changed {
-            self.state.revision = self
+            Arc::make_mut(&mut self.state).revision = self
                 .state
                 .revision
                 .checked_add(1)
@@ -133,8 +133,7 @@ impl Session {
         if let Some(utility) = tuner_command
             && let Some(tools) = owner.lightweight_tuner_command(engine, utility)?
         {
-            let row = self
-                .state
+            let row = Arc::make_mut(&mut self.state)
                 .authoring
                 .iter_mut()
                 .find(|row| row.node == command.node)
@@ -168,28 +167,28 @@ impl Session {
                 .working
                 .clone()
                 .ok_or("Missing authored native working state")?;
-            if let Some(row) = self
-                .state
+            if let Some(row) = Arc::make_mut(&mut self.state)
                 .working
                 .iter_mut()
                 .find(|r| r.node == command.node)
             {
                 row.receipt = receipt;
             } else {
-                self.state.working.push(NodeWorking {
+                Arc::make_mut(&mut self.state).working.push(NodeWorking {
                     node: command.node.clone(),
                     receipt,
                 });
             }
-            self.state.models.retain(|row| row.node != command.node);
-            self.state.model_change = None;
+            Arc::make_mut(&mut self.state)
+                .models
+                .retain(|row| row.node != command.node);
+            Arc::make_mut(&mut self.state).model_change = None;
         }
         if let Err(error) = self.refresh_model_node(&command.node) {
             self.failed = true;
             return Err(error);
         }
-        if let Some(row) = self
-            .state
+        if let Some(row) = Arc::make_mut(&mut self.state)
             .authoring
             .iter_mut()
             .find(|r| r.node == command.node)
@@ -197,7 +196,7 @@ impl Session {
             row.status = status;
         }
         if !utility_poll || mutating {
-            self.state.revision = self
+            Arc::make_mut(&mut self.state).revision = self
                 .state
                 .revision
                 .checked_add(1)

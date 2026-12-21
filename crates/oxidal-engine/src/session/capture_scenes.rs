@@ -134,8 +134,7 @@ impl Session {
                     .find(|c| c.target == value.parameter)
                     .filter(|c| c.value == value.value as f32)
                     .ok_or("Native scene control readback differs")?;
-                let control = self
-                    .state
+                let control = Arc::make_mut(&mut self.state)
                     .controls
                     .iter_mut()
                     .find(|c| matches_control(c, value))

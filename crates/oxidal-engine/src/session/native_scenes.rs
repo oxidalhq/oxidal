@@ -141,7 +141,7 @@ impl Session {
     }
 
     fn publish_native_scene_value(&mut self, index: usize, parameter: SceneParameter, value: f32) {
-        let control = &mut self.state.controls[index];
+        let control = &mut Arc::make_mut(&mut self.state).controls[index];
         control.value = f64::from(value);
         control.display = parameter.display(value);
     }

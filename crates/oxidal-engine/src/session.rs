@@ -8,6 +8,7 @@ use crate::{PreparedPorts, Processor, ports::PreparationBudget, protocol::*};
 use oxidal_lv2::{ControlError, World};
 use oxidal_presets::{Bundle, manifest::NodeKind};
 use std::collections::BTreeSet;
+use std::sync::Arc;
 pub(crate) mod authoring;
 mod capture_scenes;
 pub(crate) mod models;
@@ -24,7 +25,11 @@ pub struct Session {
     pub(crate) bundle: Bundle,
     pub(crate) initial: std::sync::Arc<Vec<Control>>,
     pub(crate) initial_eq: Vec<NodeEq>,
-    state: Snapshot,
+    // The owner edits this between blocks. A status request can hold the
+    // same immutable controls while it builds a reply outside the PCM lock.
+    state: Arc<Snapshot>,
+    // Only the small, advancing morph status changes on the audio thread.
+    morph_status: Option<MorphStatus>,
     failed: bool,
     replay_token: u64,
     model_task: oxidal_tone3000::model_preparation::Models,
@@ -281,7 +286,8 @@ impl Session {
             bundle,
             initial: controls.into(),
             initial_eq: eq,
-            state,
+            state: Arc::new(state),
+            morph_status: None,
             failed: false,
             replay_token: 0,
             model_task: Default::default(),
@@ -301,7 +307,7 @@ impl Session {
         // sleep at once instead of draining for seconds while they render.
         result.graph.settle_sleep_cold();
         if !result.state.stomp_groups.is_empty() && result.state.scene.is_none() {
-            result.state.scene = result.snapshot().scene;
+            Arc::make_mut(&mut result.state).scene = result.snapshot().scene;
         }
         if !result.reply_fits()? {
             return Err("Rig controls exceed IPC byte budget".into());
@@ -380,7 +386,7 @@ impl Session {
             return Ok(());
         };
         self.prepare_initial_scene(scene)?;
-        self.state.revision = 0;
+        Arc::make_mut(&mut self.state).revision = 0;
         std::sync::Arc::make_mut(&mut self.initial).clone_from(&self.state.controls);
         Ok(())
     }
@@ -444,11 +450,11 @@ impl Session {
         if fits(self)? {
             return Ok(true);
         }
-        self.state.native_bypass_defaults = None;
+        Arc::make_mut(&mut self.state).native_bypass_defaults = None;
         if fits(self)? {
             return Ok(true);
         }
-        self.state.capture_defaults.clear();
+        Arc::make_mut(&mut self.state).capture_defaults.clear();
         fits(self)
     }
     pub fn snapshot(&self) -> Snapshot {
@@ -458,12 +464,13 @@ impl Session {
     /// Capture one coherent block. The returned work owns everything needed
     /// to compare scenes, controls and branches after releasing the render lock.
     pub(crate) fn capture_snapshot(&self) -> impl FnOnce() -> Snapshot + use<> {
-        let mut state = self.state.clone();
-        state.modified = self.is_modified();
-        state.scene_transitioning = self.graph.scene_transitioning()
+        let captured = Arc::clone(&self.state);
+        let morph = self.morph_status.clone();
+        let modified = self.is_modified();
+        let transitioning = self.graph.scene_transitioning()
             || self.capture_fade_remaining > 0
             || self.sleep_pending.is_some();
-        state.branch_sleep = self.graph.sleep_snapshot(
+        let branch_sleep = self.graph.sleep_snapshot(
             self.sleep_pending
                 .as_ref()
                 .and_then(sleep::Pending::requested_scene),
@@ -471,9 +478,16 @@ impl Session {
             self.sleep_message.clone(),
         );
         let baseline = self.initial.clone();
-        let eq_unchanged = state.eq == self.initial_eq;
+        let eq_unchanged = captured.eq == self.initial_eq;
         let playing_morph = self.playing_morph();
-        move || Self::finish_snapshot(state, &baseline, eq_unchanged, playing_morph)
+        move || {
+            let mut state = Arc::unwrap_or_clone(captured);
+            state.modified = modified;
+            state.scene_transitioning = transitioning;
+            state.branch_sleep = branch_sleep;
+            state.morph = morph;
+            Self::finish_snapshot(state, &baseline, eq_unchanged, playing_morph)
+        }
     }
 
     fn finish_snapshot(
@@ -662,7 +676,7 @@ impl Session {
         if result.is_err() {
             self.failed = true;
         } else {
-            if let Some(m) = &mut self.state.morph {
+            if let Some(m) = &mut self.morph_status {
                 self.motion.advance(m, self.graph.frames());
             }
             self.capture_fade_remaining = self
@@ -783,13 +797,13 @@ impl Session {
                 .ok_or("Rig has no scenes")?
                 .fade_ms;
             self.apply_mix(&[gain], fade, fade, false)?;
-            self.state.scene = None;
+            Arc::make_mut(&mut self.state).scene = None;
             return Ok(());
         }
         if let Some((node, block)) = self.armed_edit(&command.target) {
             let (node, block) = (node.to_owned(), block.to_owned());
             self.set_native_bypass(index, &node, &block, command.value as f32)?;
-            self.state.revision = revision;
+            Arc::make_mut(&mut self.state).revision = revision;
             return Ok(());
         }
         let result = self.set(index, command.value);
@@ -804,7 +818,7 @@ impl Session {
             }
             return Err(reason.to_string());
         }
-        self.state.revision = revision;
+        Arc::make_mut(&mut self.state).revision = revision;
         Ok(())
     }
     pub fn restore_plugin_defaults(
@@ -866,10 +880,11 @@ impl Session {
             return Err(error.to_string());
         }
         for (index, value, display) in confirmed {
-            self.state.controls[index].value = value;
-            self.state.controls[index].display = display;
+            let control = &mut Arc::make_mut(&mut self.state).controls[index];
+            control.value = value;
+            control.display = display;
         }
-        self.state.revision = revision;
+        Arc::make_mut(&mut self.state).revision = revision;
         Ok(())
     }
     /// Select a validated scene on the already running graph. All targets are
@@ -970,8 +985,7 @@ impl Session {
         }
         self.graph.scene_bypass(&bypass, self.fade_frames(fade_ms));
         for bypass in bypass {
-            let control = self
-                .state
+            let control = Arc::make_mut(&mut self.state)
                 .controls
                 .iter_mut()
                 .find(|c| matches!(&c.target, Target::Bypass { node } if *node == bypass.node))
@@ -979,8 +993,8 @@ impl Session {
             control.value = f64::from(u8::from(bypass.value));
             control.display = if bypass.value { "On" } else { "Off" }.into();
         }
-        self.state.morph = None;
-        self.state.scene = Some(command.scene);
+        self.morph_status = None;
+        Arc::make_mut(&mut self.state).scene = Some(command.scene);
         Ok(())
     }
     /// Branch controls change only their declared selector inputs. Other ready
@@ -1015,7 +1029,7 @@ impl Session {
             return Ok(());
         }
         self.apply_mix(&gains, fade_ms, fade_ms, false)?;
-        self.state.scene = None;
+        Arc::make_mut(&mut self.state).scene = None;
         Ok(())
     }
     /// Toggle all declared warm bypass targets together and keep other values.
@@ -1072,10 +1086,11 @@ impl Session {
             .ok_or("Rig revision exhausted")?;
         self.graph.scene_bypass(&targets, fade);
         for index in controls {
-            self.state.controls[index].value = f64::from(u8::from(bypass));
-            self.state.controls[index].display = if bypass { "On" } else { "Off" }.into();
+            Arc::make_mut(&mut self.state).controls[index].value = f64::from(u8::from(bypass));
+            Arc::make_mut(&mut self.state).controls[index].display =
+                if bypass { "On" } else { "Off" }.into();
         }
-        self.state.revision = revision;
+        Arc::make_mut(&mut self.state).revision = revision;
         Ok(())
     }
     /// Shared hardware/test dispatch: MIDI never owns a second copy of mix state.
@@ -1177,8 +1192,7 @@ impl Session {
                 node: gain.node.clone(),
                 port: usize::from(gain.port),
             };
-            let control = self
-                .state
+            let control = Arc::make_mut(&mut self.state)
                 .controls
                 .iter_mut()
                 .find(|c| c.target == target)
@@ -1186,7 +1200,7 @@ impl Session {
             control.value = f64::from(gain.value as f32);
             control.display = format!("{:.3}", control.value);
         }
-        self.state.revision = revision;
+        Arc::make_mut(&mut self.state).revision = revision;
         Ok(())
     }
     /// Starts the host ramps of a scene's plugin controls (over the preset's
@@ -1217,8 +1231,7 @@ impl Session {
                 _ => None,
             }
             .ok_or("Missing LV2 port")?;
-            let c = self
-                .state
+            let c = Arc::make_mut(&mut self.state)
                 .controls
                 .iter_mut()
                 .find(|c| {
@@ -1258,7 +1271,7 @@ impl Session {
                 .ok_or("Missing LV2 port")?;
             let actual = p.value(port.index)?;
             let display = port.display(actual);
-            if let Some(c) = self.state.controls.iter_mut().find(|c| {
+            if let Some(c) = Arc::make_mut(&mut self.state).controls.iter_mut().find(|c| {
                 matches!(&c.target, Target::Lv2 { node: n, symbol: s } if *n == node && *s == symbol)
             }) {
                 c.value = f64::from(actual);
@@ -1314,8 +1327,8 @@ impl Session {
         })();
         match result {
             Ok(blocks) => {
-                self.state.eq[index].blocks = blocks;
-                self.state.revision = revision;
+                Arc::make_mut(&mut self.state).eq[index].blocks = blocks;
+                Arc::make_mut(&mut self.state).revision = revision;
                 Ok(())
             }
             Err(error) => {
@@ -1334,7 +1347,7 @@ impl Session {
                 .map_err(|e| e.to_string())?;
             let read = p.live_controls().map_err(|e| e.to_string())?;
             let mut count = 0;
-            for c in &mut self.state.controls {
+            for c in &mut Arc::make_mut(&mut self.state).controls {
                 if let Target::Native {
                     node: n,
                     parameter: par,
@@ -1363,7 +1376,7 @@ impl Session {
             .scenes
             .as_ref()
             .map_or(0, |s| self.fade_frames(s.fade_ms));
-        let c = &mut self.state.controls[index];
+        let c = &mut Arc::make_mut(&mut self.state).controls[index];
         match &c.target {
             Target::Native { .. } => unreachable!("handled above"),
             Target::StompGroup { .. } => return Err("Stomp groups are not scalar controls".into()),
@@ -1539,7 +1552,7 @@ impl Session {
                     return Err(error.to_string());
                 }
             }
-            self.state.eq = eq.clone();
+            Arc::make_mut(&mut self.state).eq = eq.clone();
         }
         self.graph.finish_preparation()
     }
@@ -1698,7 +1711,16 @@ mod scene_control_tests {
             }
         };
         tap(&mut rig);
+        let finish = rig.capture_snapshot();
+        let shared = Arc::as_ptr(&rig.state);
+        assert_eq!(Arc::strong_count(&rig.state), 2);
         render(&mut rig);
+        assert_eq!(
+            shared,
+            Arc::as_ptr(&rig.state),
+            "audio must not copy controls"
+        );
+        assert_eq!(finish().morph.unwrap().position, 0.0);
         tap(&mut rig);
         render(&mut rig);
         assert_eq!(rig.snapshot().morph.unwrap().position, 0.4);
@@ -1832,7 +1854,13 @@ mod scene_control_tests {
     fn a_refused_scene_bypass_leaves_mix_controls_and_revision_unchanged() {
         let mut session = prepare(SCENES_BYPASS_EXTENSION).unwrap();
         let before = session.snapshot();
-        session.state.scenes.as_mut().unwrap().scenes[1].bypass[0].node = "gone".into();
+        Arc::make_mut(&mut session.state)
+            .scenes
+            .as_mut()
+            .unwrap()
+            .scenes[1]
+            .bypass[0]
+            .node = "gone".into();
         let error = session
             .select_scene(SceneCommand {
                 session: before.session.clone(),
@@ -1864,8 +1892,12 @@ mod scene_control_tests {
             json!([{"node":"fx","symbol":"feedback","value":0.1}]),
             json!([{"node":"fx","symbol":"gain","value":1.0},{"node":"fx","symbol":"gain","value":1.0}]),
         ] {
-            session.state.scenes.as_mut().unwrap().scenes[1].controls =
-                serde_json::from_value(change).unwrap();
+            Arc::make_mut(&mut session.state)
+                .scenes
+                .as_mut()
+                .unwrap()
+                .scenes[1]
+                .controls = serde_json::from_value(change).unwrap();
             assert!(
                 session
                     .select_scene(SceneCommand {

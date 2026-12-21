@@ -43,7 +43,7 @@ impl Session {
             self.graph.cancel_sleep_prime();
             self.sleep_pending = None;
             self.sleep_message = Some("Protect cancelled the pending scene preview".into());
-            self.state.revision = revision;
+            Arc::make_mut(&mut self.state).revision = revision;
         }
         Ok(())
     }
@@ -65,7 +65,7 @@ impl Session {
         self.sleep_message = None;
         self.sleep_pending = None;
         if priming {
-            self.state.revision = next;
+            Arc::make_mut(&mut self.state).revision = next;
             *request.cursor() = next;
             self.sleep_pending = Some(request);
         }
@@ -97,7 +97,7 @@ impl Session {
                     "Sleeping scene could not be activated".into()
                 },
             );
-            self.state.revision = self
+            Arc::make_mut(&mut self.state).revision = self
                 .state
                 .revision
                 .checked_add(1)
@@ -129,7 +129,7 @@ impl Session {
             .set_sleep_enabled(command.enabled, self.fade_frames(fade_ms))?;
         self.sleep_pending = None;
         self.sleep_message = None;
-        self.state.revision = next;
+        Arc::make_mut(&mut self.state).revision = next;
         Ok(())
     }
 }

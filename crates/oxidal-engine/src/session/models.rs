@@ -95,7 +95,7 @@ impl Session {
                 prospective.push(assignment.clone());
             }
             if !valid_models(&prospective)
-                || serde_json::to_vec(&self.state)
+                || serde_json::to_vec(self.state.as_ref())
                     .map_err(|e| e.to_string())?
                     .len()
                     + 32768
@@ -151,10 +151,14 @@ impl Session {
             match owner.record_external(engine, before) {
                 Ok(status) => {
                     let receipt = status.working.ok_or("Missing model history receipt")?;
-                    if let Some(row) = self.state.working.iter_mut().find(|r| r.node == node) {
+                    if let Some(row) = Arc::make_mut(&mut self.state)
+                        .working
+                        .iter_mut()
+                        .find(|r| r.node == node)
+                    {
                         row.receipt = receipt;
                     } else {
-                        self.state.working.push(NodeWorking {
+                        Arc::make_mut(&mut self.state).working.push(NodeWorking {
                             node: node.into(),
                             receipt,
                         });
@@ -180,7 +184,11 @@ impl Session {
             && change.progress.phase == ModelPhase::Applied
         {
             let assignment = change.progress.assignment.clone();
-            if let Some(row) = self.state.models.iter_mut().find(|r| r.node == node) {
+            if let Some(row) = Arc::make_mut(&mut self.state)
+                .models
+                .iter_mut()
+                .find(|r| r.node == node)
+            {
                 if let Some(old) = row
                     .assignments
                     .iter_mut()
@@ -191,7 +199,7 @@ impl Session {
                     row.assignments.push(assignment);
                 }
             } else {
-                self.state.models.push(NodeModels {
+                Arc::make_mut(&mut self.state).models.push(NodeModels {
                     node: node.into(),
                     assignments: vec![assignment],
                 });
@@ -201,8 +209,8 @@ impl Session {
                 return Err(error);
             }
         }
-        self.state.model_change = next;
-        self.state.revision = self
+        Arc::make_mut(&mut self.state).model_change = next;
+        Arc::make_mut(&mut self.state).revision = self
             .state
             .revision
             .checked_add(1)
@@ -255,19 +263,24 @@ impl Session {
             .position(matches)
             .ok_or("Missing native controls")?;
         let end = self.state.controls.iter().rposition(matches).unwrap() + 1;
-        self.state.controls.splice(start..end, controls);
+        Arc::make_mut(&mut self.state)
+            .controls
+            .splice(start..end, controls);
         if let Some(status) = status
-            && let Some(row) = self.state.authoring.iter_mut().find(|r| r.node == node)
+            && let Some(row) = Arc::make_mut(&mut self.state)
+                .authoring
+                .iter_mut()
+                .find(|r| r.node == node)
         {
             row.status = status;
         }
-        self.state
+        Arc::make_mut(&mut self.state)
             .eq
             .iter_mut()
             .find(|e| e.node == node)
             .ok_or("Missing native EQ")?
             .blocks = eq;
-        self.state
+        Arc::make_mut(&mut self.state)
             .slots
             .iter_mut()
             .find(|s| s.node == node)
@@ -334,7 +347,7 @@ impl Session {
                 .map_err(|e| e.to_string())?;
             self.refresh_model_node(&row.node)?;
         }
-        self.state.models = recall.models.clone();
+        Arc::make_mut(&mut self.state).models = recall.models.clone();
         self.model_root = Some(root.into());
         let mut scalar = recall.clone();
         scalar.models.clear();
