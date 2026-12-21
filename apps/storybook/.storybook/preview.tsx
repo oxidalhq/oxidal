@@ -1,7 +1,7 @@
 import type { Preview } from '@storybook/react-vite';
 import { createElement, useEffect } from 'react';
 
-import '@oxidal/design-system/styles/index.css';
+import '../../web/src/styles.css';
 
 /** The four display modes the product ships; the toolbar switches them. */
 const DISPLAYS = ['default', 'stage', 'sunlight', 'epaper'] as const;

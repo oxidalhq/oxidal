@@ -1,4 +1,5 @@
 @import '@oxidal/design-system/styles/index.css';
+@source './';
 @source '../../../packages/ui/src';
 
 /* A change is being applied or a preset is starting: the pointer says so and

@@ -5,6 +5,8 @@ import { playwright } from '@vitest/browser-playwright';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
+import webPackage from '../web/package.json' with { type: 'json' };
+
 const storybook = fileURLToPath(new URL('./.storybook', import.meta.url));
 
 /**
@@ -12,6 +14,7 @@ const storybook = fileURLToPath(new URL('./.storybook', import.meta.url));
  * (if any) runs as an interaction test and axe checks it (a11y: 'error').
  */
 export default defineConfig({
+  define: { __OXIDAL_VERSION__: JSON.stringify(webPackage.version) },
   plugins: [react(), tailwindcss()],
   test: {
     projects: [
