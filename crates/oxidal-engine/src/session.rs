@@ -408,7 +408,7 @@ impl Session {
         self.graph.finish_preparation()?;
         self.capture_fade_remaining = 0;
         self.scene_readback = false;
-        if self.snapshot().scene.as_deref() != Some(scene.as_str()) {
+        if self.live_scene() != Some(scene.as_str()) {
             return Err("Could not confirm the starting scene".into());
         }
         Ok(())
@@ -435,7 +435,7 @@ impl Session {
         {
             return Ok(false);
         }
-        if self.snapshot().scene.as_deref() != Some(scene) {
+        if self.live_scene() != Some(scene) {
             return Err("Could not confirm the starting scene".into());
         }
         Ok(true)
@@ -490,6 +490,76 @@ impl Session {
         }
     }
 
+    // MIDI reads the same scene and branch decisions as the UI, without
+    // building the status reply or copying every control under the rig lock.
+    fn selected_scene(state: &Snapshot) -> Option<&oxidal_presets::manifest::Scene> {
+        let scenes = state.scenes.as_ref()?;
+        let matches = |scene: &&oxidal_presets::manifest::Scene| {
+            scene.gains.iter().all(|gain| {
+                state.controls.iter().any(|c| {
+                    matches!(&c.target, Target::Merge { node, port }
+                            if *node == gain.node && *port == usize::from(gain.port))
+                        && c.value == f64::from(gain.value as f32)
+                })
+            }) && scene.controls.iter().all(|control| {
+                state.controls.iter().any(|c| {
+                    matches!(&c.target, Target::Lv2 { node, symbol }
+                            if *node == control.node && *symbol == control.symbol)
+                        && c.value == f64::from(control.value as f32)
+                })
+            }) && scene.bypass.iter().all(|bypass| {
+                state.controls.iter().any(|c| {
+                    matches!(&c.target, Target::Bypass { node } if *node == bypass.node)
+                        && c.value == f64::from(u8::from(bypass.value))
+                })
+            }) && scene.native_controls.iter().all(|value| {
+                state.controls.iter().any(|c| {
+                    capture_scenes::matches_control(c, value)
+                        && c.value == f64::from(value.value as f32)
+                })
+            }) && scene.native_bypass.iter().all(|target| {
+                let key = native_scenes::enabled_target(&target.node, &target.block);
+                state
+                    .controls
+                    .iter()
+                    .any(|row| row.target == key && (row.value == 0.0) == target.value)
+            })
+        };
+        scenes
+            .scenes
+            .iter()
+            .find(|s| Some(&s.id) == state.scene.as_ref())
+            .filter(matches)
+            .or_else(|| scenes.scenes.iter().find(matches))
+    }
+
+    fn live_scene(&self) -> Option<&str> {
+        if self.playing_morph() {
+            self.morph_status.as_ref().map(|m| m.base.as_str())
+        } else {
+            Self::selected_scene(&self.state).map(|s| s.id.as_str())
+        }
+    }
+
+    fn branch_levels(state: &Snapshot, branch: &oxidal_presets::manifest::Scene) -> (bool, bool) {
+        let mut enabled = false;
+        let mut full = true;
+        for gain in &branch.gains {
+            let current = state
+                .controls
+                .iter()
+                .find(|c| {
+                    matches!(&c.target, Target::Merge { node, port }
+                    if *node == gain.node && *port == usize::from(gain.port))
+                })
+                .expect("prepared branch gain")
+                .value;
+            enabled |= current != 0.0;
+            full &= current == f64::from(gain.value as f32);
+        }
+        (enabled, enabled && !full)
+    }
+
     fn finish_snapshot(
         mut state: Snapshot,
         baseline: &[Control],
@@ -530,47 +600,8 @@ impl Session {
         }
 
         if let Some(scenes) = &state.scenes {
-            let matches = |scene: &&oxidal_presets::manifest::Scene| {
-                scene.gains.iter().all(|gain| {
-                    state.controls.iter().any(|c| {
-                        c.target
-                            == (Target::Merge {
-                                node: gain.node.clone(),
-                                port: usize::from(gain.port),
-                            })
-                            && c.value == f64::from(gain.value as f32)
-                    })
-                }) && scene.controls.iter().all(|control| {
-                    state.controls.iter().any(|c| {
-                        matches!(&c.target, Target::Lv2 { node, symbol }
-                            if *node == control.node && *symbol == control.symbol)
-                            && c.value == f64::from(control.value as f32)
-                    })
-                }) && scene.bypass.iter().all(|bypass| {
-                    state.controls.iter().any(|c| {
-                        matches!(&c.target, Target::Bypass { node } if *node == bypass.node)
-                            && c.value == f64::from(u8::from(bypass.value))
-                    })
-                }) && scene.native_controls.iter().all(|value| {
-                    state.controls.iter().any(|c| {
-                        capture_scenes::matches_control(c, value)
-                            && c.value == f64::from(value.value as f32)
-                    })
-                }) && scene.native_bypass.iter().all(|target| {
-                    let key = native_scenes::enabled_target(&target.node, &target.block);
-                    state
-                        .controls
-                        .iter()
-                        .any(|row| row.target == key && (row.value == 0.0) == target.value)
-                })
-            };
-            let selected = scenes
-                .scenes
-                .iter()
-                .find(|s| Some(&s.id) == state.scene.as_ref())
-                .filter(matches)
-                .or_else(|| scenes.scenes.iter().find(matches));
-            state.matches_saved_scene = selected.is_some_and(|scene| {
+            let selected = Self::selected_scene(&state);
+            let matches_saved_scene = selected.is_some_and(|scene| {
                 eq_unchanged
                     && state.models.is_empty()
                     && state.working.is_empty()
@@ -593,38 +624,17 @@ impl Session {
             } else {
                 selected.map(|s| s.id.clone())
             };
+            state.matches_saved_scene = matches_saved_scene;
             state.branches = scenes
                 .branches
                 .iter()
                 .map(|branch| {
-                    let values: Vec<_> = branch
-                        .gains
-                        .iter()
-                        .map(|gain| {
-                            state
-                                .controls
-                                .iter()
-                                .find(|c| {
-                                    c.target
-                                        == (Target::Merge {
-                                            node: gain.node.clone(),
-                                            port: usize::from(gain.port),
-                                        })
-                                })
-                                .unwrap()
-                                .value
-                        })
-                        .collect();
-                    let enabled = values.iter().any(|v| *v != 0.0);
-                    let full = values
-                        .iter()
-                        .zip(&branch.gains)
-                        .all(|(value, gain)| *value == f64::from(gain.value as f32));
+                    let (enabled, partial) = Self::branch_levels(&state, branch);
                     BranchState {
                         id: branch.id.clone(),
                         name: branch.name.clone(),
                         enabled,
-                        partial: enabled && !full,
+                        partial,
                     }
                 })
                 .collect();
@@ -1101,13 +1111,13 @@ impl Session {
         message: oxidal_audio::midi::Message,
     ) -> Result<bool, String> {
         if let Some(scene) = settings.scene(message) {
-            let cursor = self.snapshot();
-            if cursor.scene.as_deref() != Some(scene)
-                || (!cursor.stomp_groups.is_empty() && cursor.stomp_scene.as_deref() != Some(scene))
+            if self.live_scene() != Some(scene)
+                || (!self.state.stomp_groups.is_empty()
+                    && self.state.scene.as_deref() != Some(scene))
             {
                 self.select_scene(SceneCommand {
-                    session: cursor.session,
-                    expected_revision: cursor.revision,
+                    session: self.state.session.clone(),
+                    expected_revision: self.state.revision,
                     scene: scene.into(),
                     release_ms: None,
                     native_bypass_preview: None,
@@ -1116,17 +1126,18 @@ impl Session {
             return Ok(true);
         }
         if let Some((binding, target)) = settings.branch(message) {
-            let cursor = self.snapshot();
-            let branch = cursor
-                .branches
-                .iter()
-                .find(|b| b.id == binding.branch)
+            let branch = self
+                .state
+                .scenes
+                .as_ref()
+                .and_then(|s| s.branches.iter().find(|b| b.id == binding.branch))
                 .ok_or("MIDI branch is unavailable")?;
-            let enabled = target.unwrap_or(!branch.enabled);
-            if enabled != branch.enabled || branch.partial {
+            let (current, partial) = Self::branch_levels(&self.state, branch);
+            let enabled = target.unwrap_or(!current);
+            if enabled != current || partial {
                 self.set_branch(BranchCommand {
-                    session: cursor.session,
-                    expected_revision: cursor.revision,
+                    session: self.state.session.clone(),
+                    expected_revision: self.state.revision,
                     branch: binding.branch.clone(),
                     enabled,
                 })?;
@@ -1731,6 +1742,30 @@ mod scene_control_tests {
         rig.select_starting_scene("b".into()).unwrap();
         assert!(rig.snapshot().morph.is_none());
     }
+    #[test]
+    fn midi_uses_the_playing_scene_while_an_earlier_status_is_pending() {
+        use oxidal_audio::midi::{Message, Settings};
+        use oxidal_presets::manifest::SCENES_CONTROLS_EXTENSION;
+        let mut rig = prepare(SCENES_CONTROLS_EXTENSION).unwrap();
+        rig.prepare_initial_scene("a".into()).unwrap();
+        let finish = rig.capture_snapshot();
+        let settings: Settings = serde_json::from_value(json!({
+            "input":"hw:1,0,0", "channel":1,
+            "bindings":[{"scene":"b","program":9,"controller":null}]
+        }))
+        .unwrap();
+        let press = Message::Program {
+            channel: 1,
+            program: 9,
+        };
+        assert!(rig.midi_message(&settings, press).unwrap());
+        let switched = rig.snapshot();
+        assert_eq!(switched.scene.as_deref(), Some("b"));
+        assert!(rig.midi_message(&settings, press).unwrap());
+        assert_eq!(rig.snapshot().revision, switched.revision);
+        assert_eq!(finish().scene.as_deref(), Some("a"));
+    }
+
     #[test]
     fn captured_status_keeps_the_original_scene_after_the_rig_moves_on() {
         use oxidal_presets::manifest::SCENES_CONTROLS_EXTENSION;

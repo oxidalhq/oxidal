@@ -34,7 +34,11 @@ impl Session {
             let Some(gesture) = profile.gesture(port, message) else {
                 continue;
             };
-            let base = self.state.scene.clone().or_else(|| self.snapshot().scene);
+            let base = self
+                .state
+                .scene
+                .clone()
+                .or_else(|| self.live_scene().map(str::to_owned));
             if base.as_ref() != Some(&profile.base) {
                 continue;
             }
@@ -89,7 +93,10 @@ impl Session {
         let current = if self.playing_morph() {
             self.morph_status.as_ref().map(|m| m.base.clone())
         } else {
-            self.state.scene.clone().or_else(|| self.snapshot().scene)
+            self.state
+                .scene
+                .clone()
+                .or_else(|| self.live_scene().map(str::to_owned))
         };
         if current.as_ref() != Some(&command.base) || command.base == command.target {
             return Err("Select a base scene and a different Morph target".into());
