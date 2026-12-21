@@ -229,10 +229,30 @@ export const FocusPlacements: StoryObj = {
     await userEvent.keyboard('{ArrowRight}');
     await expect(floating.getBoundingClientRect().width).toBeGreaterThan(width);
     await move('Library', /^Dock bottom/);
-    const bottom = await canvas.findByRole('region', { name: 'Bottom dock' });
+    const originalDock = await canvas.findByRole('region', {
+      name: 'Bottom dock',
+    });
     await expect(
-      within(bottom).getByRole('tab', { name: 'Library' }),
+      within(originalDock).getByRole('tab', { name: 'Library' }),
     ).toBeVisible();
+    await userEvent.click(
+      within(originalDock).getByRole('button', {
+        name: 'Minimise the bottom dock',
+      }),
+    );
+    const bottomStrip = await canvas.findByRole('toolbar', {
+      name: 'Bottom dock, folded',
+    });
+    const restore = within(bottomStrip).getByRole('button', {
+      name: 'Open Library',
+    });
+    await expect(within(restore).getByText('Library')).toBeVisible();
+    const box = bottomStrip.getBoundingClientRect();
+    const main = canvas.getByRole('main').getBoundingClientRect();
+    await expect(box.left - main.left).toBeCloseTo(main.right - box.right, 0);
+    await userEvent.click(restore);
+    const bottom = await canvas.findByRole('region', { name: 'Bottom dock' });
+    await expect(bottom).toBeVisible();
     await open('Set list');
     await move('Set list', /^Float/);
     await open('Player');

@@ -453,7 +453,7 @@ function Strip({
         className="relative [@media(pointer:coarse)]:size-touch"
       >
         {tool.icon}
-        {rail && (
+        {(rail || (act.focus && zoneId === 'bottom')) && (
           <>
             <span className="rail-label">{tool.title}</span>
             {tool.indicator}
@@ -1114,7 +1114,7 @@ export function DockZones({
           zone={z}
           act={act}
           across
-          className="mx-2 mb-0.5 self-start"
+          className={focus ? 'focus-bottom-strip' : 'mx-2 mb-0.5 self-start'}
         />
       ) : null;
     return (
