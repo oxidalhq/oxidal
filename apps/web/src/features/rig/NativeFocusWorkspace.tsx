@@ -3,6 +3,7 @@ import { type ComponentProps, type ReactNode, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
+import { focusDensity } from '@oxidal/design-system/lib/focus-layout';
 import { FocusCanvasMenu } from '@oxidal/design-system/patterns/focus-canvas-menu';
 import { PresetActions } from '@oxidal/design-system/patterns/rig-edit-history';
 import { FocusHint } from '@oxidal/design-system/widgets/focus-zoom';
@@ -99,6 +100,7 @@ export function NativeFocusWorkspace({
     <section
       aria-label="Focus rig"
       className="focus-rig"
+      {...focusDensity(canvas.zoom)}
       data-open={!!tab}
       onKeyDown={(e) => {
         if (

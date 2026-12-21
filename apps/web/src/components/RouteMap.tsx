@@ -1,4 +1,4 @@
-import { GitFork, GitMerge, Plus, PushPin } from '@phosphor-icons/react';
+import { GitFork, GitMerge, Plus } from '@phosphor-icons/react';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
@@ -7,11 +7,12 @@ import {
   focusGraph,
   type Offsets,
 } from '@oxidal/design-system/lib/focus-graph';
+import { focusDesktopCard } from '@oxidal/design-system/lib/focus-layout';
 import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
 import type { CanvasNoteData } from '@oxidal/design-system/widgets/canvas-note';
 import { ChainCanvas } from '@oxidal/design-system/widgets/chain-canvas';
+import { FocusCard } from '@oxidal/design-system/widgets/focus-card';
 import { SilentBranchesToggle } from '@oxidal/design-system/widgets/silent-branches-toggle';
-import { UnsavedBlock } from '@oxidal/design-system/widgets/unsaved-block';
 
 import { focusCardWidth, focusFrame } from '../features/rig/focusFrame';
 import { edgeKey, routeGraph } from '../features/rig/routeGraph';
@@ -104,7 +105,9 @@ export function RouteMap(
           {
             ...graph,
             gap: lanes.length ? 100 : 80,
-            cardSize: { width: focusCardWidth(f), height: 114 },
+            cardSize: f.phone
+              ? { width: focusCardWidth(f), height: 114 }
+              : focusDesktopCard,
             nodes: graph.nodes.map((n) => ({ ...n, col: col[n.id]! })),
           },
           f.offsets,
@@ -202,42 +205,16 @@ export function RouteMap(
                   if (!t) return undefined;
                   const pin = f.pins.findIndex((item) => item.id === n.id);
                   return (
-                    <>
-                      {t.cover ?? (
-                        <>
-                          <span className="flex w-full items-center justify-between gap-2">
-                            <span className="focus-symbol" aria-hidden="true">
-                              {t.face}
-                            </span>
-                            {pin >= 0 && (
-                              <span
-                                className="ml-auto inline-flex items-center gap-1 text-xs"
-                                aria-label={'Pinned ' + (pin + 1)}
-                              >
-                                <PushPin weight="fill" />
-                                {pin + 1}
-                              </span>
-                            )}
-                            <small className="truncate font-mono uppercase">
-                              {t.on ? t.caption : 'Bypass'}
-                            </small>
-                          </span>
-                          <strong className="max-w-full truncate text-lg">
-                            {t.label}
-                          </strong>
-                          <span className="max-w-full truncate font-mono text-xs">
-                            {t.preview ?? (t.on ? '' : t.caption)}
-                          </span>
-                        </>
-                      )}
-                      {t.cover && pin >= 0 && (
-                        <span className="absolute top-2 right-2 inline-flex items-center gap-1 text-xs">
-                          <PushPin weight="fill" />
-                          {pin + 1}
-                        </span>
-                      )}
-                      {t.unsaved && <UnsavedBlock />}
-                    </>
+                    <FocusCard
+                      name={t.label}
+                      category={t.caption}
+                      enabled={t.on}
+                      icon={t.face}
+                      pin={pin}
+                      unsaved={t.unsaved}
+                      cover={t.cover}
+                      summary={t.preview ?? (t.on ? '' : t.caption)}
+                    />
                   );
                 }
               : undefined

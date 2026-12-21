@@ -136,41 +136,11 @@
   border: none;
   background: transparent;
 }
-.rf-graph :is([data-block] > button, [data-slot='chain-block']) {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  text-align: center;
-  width: var(--rf-card-width, 168px);
-  height: 114px;
-  border-radius: calc(1.5 * var(--radius-pad));
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 16px;
-  background: var(--card);
-  box-shadow: 0 3px 0 var(--border);
-  border-color: var(--border);
-}
-.rf-graph strong {
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 1.1;
-}
-.rf-graph :is([data-block] > button, [data-slot='chain-block']):hover {
-  border-color: var(--foreground);
-}
-.rf-graph
-  :is([data-block] > button, [data-slot='chain-block'])[aria-pressed='true'],
 .rf dialog > button[aria-pressed='true'],
 .rf-pins button[aria-pressed='true'] {
   color: var(--background);
   background: var(--foreground);
   border-color: var(--foreground);
-}
-.rf-graph
-  :is([data-block] > button, [data-slot='chain-block'])[aria-pressed='true'] {
-  box-shadow: 0 3px 0 var(--brand);
 }
 .rf-floating {
   --width: min(760px, calc(100% - 2 * var(--pad)));
@@ -516,44 +486,6 @@
   stroke-width: 2.8;
   stroke-dasharray: 10 10;
 }
-.rf[data-overview='true']
-  .rf-graph
-  :is([data-block] > button, [data-slot='chain-block']) {
-  border-radius: calc(2.25 * var(--radius-pad));
-  height: var(--rf-card-height, 136px);
-  padding: 8px;
-  gap: 4px;
-  justify-content: center;
-}
-.rf[data-overview='true'] .rf-graph strong {
-  font-size: 26px;
-  line-height: 1;
-  white-space: normal;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-.rf[data-overview='true'] .rf-graph .rf-maker {
-  font-size: 18px;
-}
-.rf[data-overview='true'] .rf-graph small {
-  font-size: 19px;
-}
-.rf[data-small='true']
-  .rf-graph
-  :is([data-block] > button, [data-slot='chain-block']) {
-  height: var(--rf-card-height, 148px);
-  padding: 4px;
-  gap: 5px;
-}
-.rf[data-small='true'] .rf-graph strong {
-  font-size: 27px;
-}
-.rf[data-small='true'] .rf-graph small {
-  font-size: 24px;
-}
-.rf[data-small='true'] .rf-graph .rf-maker {
-  font-size: 22px;
-}
 .rf-phone-path {
   position: absolute;
   inset-inline: var(--pad);
@@ -622,25 +554,6 @@
   width: auto;
   filter: none;
 }
-.rf-graph
-  :is([data-block] > button, [data-slot='chain-block']):has(.rf-tone-mark) {
-  padding: 6px 10px;
-  gap: 2px;
-}
-.rf-graph
-  :is([data-block] > button, [data-slot='chain-block']):has(.rf-tone-mark)
-  strong {
-  font-size: 20px;
-}
-.rf[data-overview='true'] .rf-graph .rf-tone-mark img {
-  height: 20px;
-}
-.rf[data-overview='true']
-  .rf-graph
-  :is([data-block] > button, [data-slot='chain-block']):has(.rf-tone-mark)
-  strong {
-  font-size: 26px;
-}
 .rf .rf-tone-info {
   flex: 1 1 0%;
   white-space: normal;
@@ -676,28 +589,6 @@
   position: absolute;
   inset: 0;
 }
-.rf-graph :is([data-block] > button, [data-slot='chain-block']) {
-  border-radius: max(var(--radius-pad), 11px);
-  white-space: normal;
-  line-height: 1.1;
-}
-.rf-graph
-  :is([data-block] > button, [data-slot='chain-block']):has(
-    [data-linked='true']
-  ) {
-  outline: 3px solid var(--brand);
-  outline-offset: 4px;
-}
-.rf-graph
-  :is([data-block] > button, [data-slot='chain-block']):has(
-    [data-bypassed='true']
-  ) {
-  border: 2px dashed var(--wire);
-}
-.rf-graph [data-block] strong {
-  overflow-wrap: anywhere;
-  max-width: calc(var(--rf-card-width, 168px) - 18px);
-}
 .rf-path [data-slot='chain-plus'] button {
   background: var(--background);
   color: var(--muted-foreground);
@@ -711,17 +602,6 @@
 }
 .rf-path [data-junction]:not(:disabled) {
   pointer-events: auto;
-}
-.rf-graph :is([data-block] > button, [data-slot='chain-block']):focus-visible {
-  outline: 3px solid var(--brand);
-}
-.rf-graph
-  :is([data-block] > button, [data-slot='chain-block'])
-  img:not([data-slot='capture-cover'] > img) {
-  object-fit: contain;
-}
-.rf-graph :is([data-block] > button, [data-slot='chain-block']) [data-linked] {
-  flex-shrink: 0;
 }
 .rf-preset {
   margin-left: -10px;
@@ -958,12 +838,6 @@
 .rf .rf-graph .rf-path [data-flow] {
   opacity: 0.9 !important;
 }
-.rf-graph [data-linked] {
-  line-height: 1;
-}
-.rf-graph [data-block] small {
-  letter-spacing: 0.05em;
-}
 @container (min-width:540px) {
   .rf-panel .rf-tracks {
     grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
@@ -1182,42 +1056,6 @@
 .rf .rf-floating [data-slot='native-eq-graph'] {
   min-width: 0;
   max-width: 100%;
-}
-
-@media (min-width: 680px) and (min-height: 561px) {
-  .rf .rf-graph :is([data-block] > button, [data-slot='chain-block']) {
-    height: var(--rf-card-height, 136px);
-    padding: 12px 16px;
-    justify-content: space-between;
-  }
-  .rf
-    .rf-graph
-    :is([data-block] > button, [data-slot='chain-block']):has(.rf-tone-mark) {
-    padding-block: 9px;
-  }
-  .rf .rf-graph [data-block] strong,
-  .rf
-    .rf-graph
-    :is([data-block] > button, [data-slot='chain-block']):has(.rf-tone-mark)
-    strong {
-    font-size: 24px;
-  }
-  .rf .rf-graph [data-block] small,
-  .rf .rf-graph [data-block] .rf-maker {
-    font-size: 17px;
-  }
-  .rf-graph [data-orientation='horizontal'] [data-drop^='gap:'] {
-    width: 36px;
-    height: 36px;
-    margin-inline: 4px;
-  }
-  .rf-graph [data-orientation='horizontal'] [data-drop^='gap:'] svg {
-    width: 18px;
-    height: 18px;
-  }
-  .rf .rf-graph [data-block] .rf-tone-mark img {
-    height: 20px;
-  }
 }
 
 /* Floating dialogs, menus, popovers and lists share the panels' 12px corners.

@@ -484,40 +484,6 @@
 }
 
 /* Keep the full source mark inside the block, independent of the inspector. */
-.rf .rf-graph [data-block] .rf-tone-mark {
-  padding: 3px 5px;
-}
-.rf .rf-graph [data-block] .rf-tone-mark img {
-  height: 12px;
-}
-.rf .rf-graph [data-block] .rf-identity {
-  max-width: 100%;
-  gap: 2px;
-}
-.rf .rf-graph [data-block] .rf-identity :is(strong, .rf-maker),
-.rf-block-summary {
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.rf-block-summary {
-  font: 500 15px/1.2 var(--font-mono);
-}
-.rf-graph [data-block] .rf-identity {
-  flex-shrink: 0;
-}
-.rf[data-overview='true'] .rf-block-summary {
-  display: none;
-}
-@media (max-width: 679px), (max-height: 560px) {
-  .rf .rf-graph [data-block] .rf-tone-mark img {
-    height: 11px;
-  }
-  .rf-block-summary {
-    display: none;
-  }
-}
 .rf-artwork {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

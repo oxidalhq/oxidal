@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Caption } from '@oxidal/design-system/components/text';
 import { useChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
+import { focusMeterInset } from '@oxidal/design-system/lib/focus-layout';
 import { notePoint } from '@oxidal/design-system/lib/note-space';
 import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
 import { useRemembered } from '@oxidal/design-system/lib/use-remembered';
@@ -104,7 +105,13 @@ export function RigWorkspace({
   const [measure, width] = useWidth();
   // Clear the side readings (“○ Not connected”, “TEMP 61 °C”) so Fit never
   // puts IN or OUT under them.
-  const insetSide = phone ? 0 : width >= FIGURES_FROM ? 196 : 56;
+  const insetSide = phone
+    ? 0
+    : width >= FIGURES_FROM
+      ? focus
+        ? focusMeterInset
+        : 196
+      : 56;
   const { matching, copyOnEdit, edit, picker, openSave } = rig;
   const { selected, state, fullRoute, editable, sceneMixRouting, running } = vm;
   const waiting = rigBusy(vm, rig);

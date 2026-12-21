@@ -1,7 +1,9 @@
+import { focusDesktopCard } from '@oxidal/design-system/lib/focus-layout';
+
 import type { FocusMap } from './useFocusView';
 
 export function focusCardWidth(focus: FocusMap) {
-  return focus.phone ? 180 : 224;
+  return focus.phone ? 180 : focusDesktopCard.width;
 }
 
 // Fit around the floating controls. Panning still uses the full canvas.

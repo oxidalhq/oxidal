@@ -1,4 +1,4 @@
-import { GitFork, GitMerge, PushPin } from '@phosphor-icons/react';
+import { GitFork, GitMerge } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 
 import { glyphForBlock } from '../lib/block-glyphs';
@@ -10,8 +10,7 @@ import { sceneColour } from '../lib/scene-colours';
 import type { CanvasNoteData } from '../widgets/canvas-note';
 import { ToneBlock } from '../widgets/capture-cover';
 import { ChainCanvas } from '../widgets/chain-canvas';
-import { UnsavedBlock } from '../widgets/unsaved-block';
-import { GearIdentity } from './gear-identity';
+import { FocusCard } from '../widgets/focus-card';
 import { moveTarget } from './path-edit';
 import {
   type Block,
@@ -164,57 +163,37 @@ export function BlockFace({
 }) {
   const pin = pins.indexOf(b.id);
   const tone = b.gear.tone;
-  if (tone)
-    return (
-      <>
-        {b.unsaved && <UnsavedBlock />}
-        {pin >= 0 && (
-          <span className="absolute top-2 right-2 inline-flex items-center gap-1 text-xs">
-            <PushPin weight="fill" aria-label="Pinned" />
-            {pin + 1}
-          </span>
-        )}
-        <ToneBlock
-          label={nameOf(b)}
-          src={tone.image}
-          fallback={<b.slot.icon />}
-          enabled={b.enabled}
-          namSize={b.namSize === undefined ? undefined : sizeLabel(b.namSize)}
-          format={[tone.gear, tone.format ?? b.slot.type]
-            .filter(Boolean)
-            .join(' · ')}
-          by={
-            tone.creator.username
-              ? '@' + tone.creator.username
-              : tone.creator.name
-          }
-        />
-      </>
-    );
   return (
-    <>
-      {b.unsaved && <UnsavedBlock />}
-
-      <span
-        className="flex w-full items-center justify-between"
-        data-preview={b.preview ? true : undefined}
-        data-linked={inspect === b.id}
-        data-bypassed={!b.enabled}
-      >
-        <b.slot.icon className="size-6!" />
-        {pin >= 0 && (
-          <span className="mr-2 ml-auto inline-flex items-center gap-1">
-            <PushPin weight="fill" aria-label="Pinned" />
-            {pin + 1}
-          </span>
-        )}
-        <small>{b.enabled ? b.slot.type : 'Bypass'}</small>
-      </span>
-
-      <GearIdentity gear={{ ...b.gear, name: nameOf(b) }} compact />
-      <span aria-hidden="true" className="rf-block-summary">
-        {b.preview ?? blockSummary(b)}
-      </span>
-    </>
+    <FocusCard
+      name={nameOf(b)}
+      enabled={b.enabled}
+      pin={pin}
+      unsaved={b.unsaved}
+      category={b.slot.type}
+      icon={<b.slot.icon className="size-6!" />}
+      maker={b.gear.maker}
+      summary={b.preview ?? blockSummary(b)}
+      preview={!!b.preview}
+      linked={inspect === b.id}
+      cover={
+        tone && (
+          <ToneBlock
+            label={nameOf(b)}
+            src={tone.image}
+            fallback={<b.slot.icon />}
+            enabled={b.enabled}
+            namSize={b.namSize === undefined ? undefined : sizeLabel(b.namSize)}
+            format={[tone.gear, tone.format ?? b.slot.type]
+              .filter(Boolean)
+              .join(' · ')}
+            by={
+              tone.creator.username
+                ? '@' + tone.creator.username
+                : tone.creator.name
+            }
+          />
+        )
+      }
+    />
   );
 }

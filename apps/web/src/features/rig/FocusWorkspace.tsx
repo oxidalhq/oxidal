@@ -14,6 +14,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@oxidal/design-system/components/popover';
+import { focusDensity } from '@oxidal/design-system/lib/focus-layout';
 import type { ChainWorkspace } from '@oxidal/design-system/patterns/chain-workspace';
 import { FocusLoading } from '@oxidal/design-system/patterns/focus-loading';
 import { PresetActions } from '@oxidal/design-system/patterns/rig-edit-history';
@@ -221,6 +222,7 @@ export function FocusWorkspace({
       ref={stage}
       aria-label="Focus rig"
       className="focus-rig"
+      {...focusDensity(canvas.zoom)}
       data-open={open}
       onKeyDown={(e) => {
         if (

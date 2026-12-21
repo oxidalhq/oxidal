@@ -22,6 +22,11 @@ import './rig-overlays.css';
 import { Button } from '../components/ui/button';
 import { useConfirm } from '../components/ui/confirm';
 import { useChainCanvasControl } from '../lib/chain-canvas-control';
+import {
+  focusDensity,
+  focusDesktopCard,
+  focusMeterInset,
+} from '../lib/focus-layout';
 import { autoDiscard } from '../lib/rig-preferences';
 import {
   blocksOf,
@@ -347,9 +352,9 @@ function Workspace({
   const switchView = () => setView({ tree: !tree, zoom: canvas.zoom });
   const frame = {
     zoom,
-    cardSize: compact ? undefined : { width: 224, height: 136 },
+    cardSize: compact ? undefined : focusDesktopCard,
     right: short && open ? Math.min(440, window.innerWidth * 0.56) : 0,
-    side: compact ? 0 : 126 + dockInset,
+    side: compact ? 0 : focusMeterInset + dockInset,
     bottom: short
       ? 74
       : preset.id === 'nested' && !open
@@ -468,8 +473,7 @@ function Workspace({
       className="rf"
       aria-label="Rig preview"
       data-show={show}
-      data-overview={canvas.zoom < 0.68}
-      data-small={canvas.zoom < 0.39}
+      {...focusDensity(canvas.zoom)}
       data-chart={showChart}
       data-performing={perform}
       data-short={short}
