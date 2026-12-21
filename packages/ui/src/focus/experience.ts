@@ -593,10 +593,6 @@ export const journeys = [
       'Can you change the display or inspect CPU load without restarting audio?',
     classic: [
       {
-        label: 'First run',
-        id: 'screens-first-run--five-steps',
-      },
-      {
         label: 'No audio',
         id: 'screens-rig-stage-library--rig-no-audio',
       },
@@ -630,6 +626,10 @@ export const journeys = [
       },
     ],
     focus: [
+      {
+        label: 'First run',
+        id: 'screens-first-run--five-steps',
+      },
       { label: 'Settings in Rig', id: 'focus-experience-workspace--live-show' },
     ],
     shared: [
