@@ -1,6 +1,27 @@
+<!--
+SPDX-FileCopyrightText: 2026 Richard Sentino
+SPDX-License-Identifier: AGPL-3.0-only
+Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+-->
+
 # AGENTS.md — Oxidal
 
 These are the repository instructions for coding agents.
+
+## SPDX for new files
+
+Every new file must have SPDX copyright and licence information. For original Oxidal code by Richard Sentino, use this header with the applicable year and the file's comment syntax.
+
+```ts
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+```
+
+- Keep shebangs, interpreter directives and required metadata first.
+- For JSON, binary assets and other formats without comments, put the same three lines without comment markers in a sibling `<filename>.license` file. The sidecar itself needs no further sidecar.
+- For generated files, update the generator or use a sidecar. Preserve upstream files and notices. Use their actual authors and licences when adding missing metadata.
+- Check new files before committing, including files written with coding agents.
 
 ## Writing
 

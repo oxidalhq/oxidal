@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 Richard Sentino
+SPDX-License-Identifier: AGPL-3.0-only
+Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+-->
+
 <p align="center">
   <img src="apps/web/public/brand/wordmark.svg" alt="Oxidal" width="360">
 </p>
@@ -387,7 +393,14 @@ pnpm check
 
 See the [development guide](docs/development.md) for the other checks, the
 [architecture](docs/architecture.md) and the [documentation index](docs/README.md).
-Oxidal is developed with [AgenticFlowX](https://agenticflowx.github.io/).
+
+### Agent-assisted development
+
+Richard Sentino plans the live workflows, designs the controls and tests Oxidal with a guitar, a Raspberry Pi 5 and a Hotone Jogg. Coding agents help with implementation, tests, review and documentation through [AgenticFlowX](https://agenticflowx.github.io/).
+
+The [MIDI guide](docs/midi.md) is one example of how that work comes together. Automated tests can check which scene a footswitch selects. Playing through the change reveals whether the volume jumps or the audio crackles.
+
+If you use an agent to adapt Oxidal, ask it to preserve the copyright and licence notices. Review the [licence](LICENSE) and [third-party terms](THIRD_PARTY.md) before sharing your changes.
 
 ## Project
 
