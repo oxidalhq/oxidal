@@ -3,7 +3,7 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 //! Check that converting the pinned TONE3000 factory presets to stereo bank
-//! rigs preserves their measured level. @see docs/audio.md#even-out
+//! rigs preserves level, tone and dynamics. @see docs/audio.md#even-out
 use super::*;
 use oxidal_presets::{Bundle, BundleStore, Store};
 use serde_json::json;
@@ -24,40 +24,50 @@ fn factory_bank_level_parity() {
         period_frames: 256,
         periods: 3,
     };
-    let levels = |target| {
-        measure_both(
-            &root,
-            Request {
-                target,
-                peak_db: -18.0,
-                seconds: 8.0,
-                stream: oxidal_audio::StreamConfig {
-                    hear_yourself: false,
-                    levels: Default::default(),
-                    input: probe(oxidal_audio::Direction::Capture),
-                    output: probe(oxidal_audio::Direction::Playback),
-                    input_map: [0, 0],
-                    output_map: [0, 1],
-                    venue: None,
+    #[derive(serde::Deserialize)]
+    struct Reading {
+        lufs: [f32; 2],
+        hz: [u32; 7],
+        bands_db: [f64; 7],
+        crest_db: f64,
+    }
+    let read = |target| -> Reading {
+        serde_json::from_value(
+            measure_tone(
+                &root,
+                Request {
+                    target,
+                    peak_db: -18.0,
+                    seconds: 8.0,
+                    stream: oxidal_audio::StreamConfig {
+                        hear_yourself: false,
+                        levels: Default::default(),
+                        input: probe(oxidal_audio::Direction::Capture),
+                        output: probe(oxidal_audio::Direction::Playback),
+                        input_map: [0, 0],
+                        output_map: [0, 1],
+                        venue: None,
+                    },
                 },
-            },
+            )
+            .unwrap(),
         )
         .unwrap()
     };
     for name in [
+        "Mesa Pitch Shift",
         "Ampeg Bass Drive",
         "Bogner Fullstack",
         "Dual Orange Merge",
         "Dumble Spread",
         "Marshall Bluesbreaker",
         "Matchless Crunch",
-        "Mesa Pitch Shift",
         "Stereo Crunch Verb",
         "Stereo Fuzz",
     ] {
         let bytes = std::fs::read(dir.join(format!("{name}.t3kpreset"))).unwrap();
         let id = Store::new(root.clone()).import(&bytes).unwrap().sha256;
-        let original = levels(Target::Tone3000 {
+        let original = read(Target::Tone3000 {
             id: id.clone(),
             owned: false,
         });
@@ -86,18 +96,28 @@ fn factory_bank_level_parity() {
         let revision = BundleStore::new(root.join("bundles"))
             .save(&bundle)
             .unwrap();
-        let copy = levels(Target::Scene {
+        let copy = read(Target::Scene {
             revision,
             scene: None,
         });
-        println!("{name} stereo/mono {original:?} -> {copy:?}");
+        println!("{name} stereo/mono {:?} -> {:?}", original.lufs, copy.lufs);
         // Modulated delays and reverbs can vary between independent renders.
-        for (before, after) in original.into_iter().zip(copy) {
+        for (before, after) in original.lufs.into_iter().zip(copy.lufs) {
             assert!(
                 before > -70.0 && (before - after).abs() < 1.0,
                 "{name}: {before} vs {after}"
             );
         }
+        // Equal loudness alone can hide a changed cabinet or lost transients.
+        assert_eq!(original.hz, copy.hz);
+        let changes =
+            std::array::from_fn::<_, 7, _>(|i| (original.bands_db[i] - copy.bands_db[i]).abs());
+        let crest = (original.crest_db - copy.crest_db).abs();
+        println!("{name} absolute band differences {changes:.3?}, crest {crest:.3} dB");
+        for (hz, change) in original.hz.into_iter().zip(changes) {
+            assert!(change < 1.0, "{name}: {hz} Hz band changed by {change} dB");
+        }
+        assert!(crest < 2.0, "{name}: crest factor changed by {crest} dB");
     }
     std::fs::remove_dir_all(root).unwrap();
 }
