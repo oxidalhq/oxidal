@@ -183,6 +183,38 @@ fn validate_text(title: &str, source: &str) -> Result<(), SheetError> {
     Ok(())
 }
 
+fn validate_cues(cues: &[super::SectionCue]) -> Result<(), SheetError> {
+    if serde_json::to_vec(cues)
+        .map_err(|_| SheetError::Unavailable)?
+        .len()
+        > MAX_SOURCE
+    {
+        return Err(SheetError::TooLarge);
+    }
+    let mut ranges = BTreeSet::new();
+    for cue in cues {
+        if !valid_id(&cue.asset)
+            || valid_title(&cue.name).is_err()
+            || cue
+                .scene
+                .as_deref()
+                .is_some_and(|s| valid_title(s).is_err())
+            || cue.rate == 0
+            || cue.frames > 9_007_199_254_740_991
+            || cue.a >= cue.frames
+            || cue.b.is_some_and(|b| {
+                b > cue.frames || b.saturating_sub(cue.a) < u64::from(cue.rate.div_ceil(4))
+            })
+            || !ranges.insert((&cue.asset, cue.rate, cue.frames, cue.a, cue.b))
+        {
+            return Err(SheetError::Invalid(
+                "Check the section name, track and timing. Each cue needs a different marker or loop of at least 0.25 seconds.",
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn validate_contents(
     schema: u32,
     sheets: &[SheetDocument],
@@ -197,6 +229,7 @@ fn validate_contents(
     let mut ids = HashSet::new();
     for sheet in sheets {
         validate_text(&sheet.title, &sheet.source)?;
+        validate_cues(&sheet.section_cues)?;
         if !valid_id(&sheet.id) || !valid_id(&sheet.revision) || !ids.insert(sheet.id.as_str()) {
             return Err(SheetError::Invalid(
                 "Invalid or duplicate chord sheet identity",
@@ -296,7 +329,10 @@ impl Registry {
         }
         let title = request.title;
         validate_text(&title, &request.source)?;
+        let section_cues = request.section_cues.unwrap_or_default();
+        validate_cues(&section_cues)?;
         let sheet = SheetDocument {
+            section_cues,
             id: new_id(),
             revision: new_id(),
             title,
@@ -326,6 +362,10 @@ impl Registry {
         }
         let title = request.title;
         validate_text(&title, &request.source)?;
+        if let Some(cues) = request.section_cues {
+            validate_cues(&cues)?;
+            sheet.section_cues = cues;
+        }
         sheet.title = title;
         sheet.format = request.format;
         sheet.source = request.source;
@@ -550,6 +590,7 @@ mod tests {
         let mut registry = Registry::load(store).unwrap();
         let sheet = registry
             .create(SheetWrite {
+                section_cues: None,
                 expected: registry.revision.clone(),
                 title: "Original".into(),
                 format: SheetFormat::Chordpro,
@@ -571,6 +612,7 @@ mod tests {
             .update(
                 &id,
                 SheetWrite {
+                    section_cues: None,
                     expected,
                     title: "Updated".into(),
                     format: SheetFormat::Text,
@@ -631,6 +673,7 @@ mod tests {
             .update(
                 &id,
                 SheetWrite {
+                    section_cues: None,
                     expected,
                     title: "Updated".into(),
                     format: SheetFormat::Text,

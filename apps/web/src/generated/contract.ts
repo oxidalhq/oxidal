@@ -5376,8 +5376,22 @@ export interface SheetDocument {
   format: SheetFormat;
   id: string;
   revision: string;
+  section_cues?: SectionCue[];
   source: string;
   title: string;
+}
+/**
+ * A saved source-frame marker. Scene names are reminders only.
+ * @see docs/media.md
+ */
+export interface SectionCue {
+  a: number;
+  asset: string;
+  b?: number | null;
+  frames: number;
+  name: string;
+  rate: number;
+  scene?: string | null;
 }
 export interface SheetDelete {
   expected: string;
@@ -5443,6 +5457,10 @@ export interface SheetRestored {
 export interface SheetWrite {
   expected: string;
   format: SheetFormat;
+  /**
+   * Omit for a text edit. An empty list explicitly clears the cues.
+   */
+  section_cues?: SectionCue[] | null;
   source: string;
   title: string;
 }

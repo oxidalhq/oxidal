@@ -34,7 +34,7 @@ const MAX_SOURCE: usize = 64 * 1024;
 pub(super) const MAX_REGISTRY: usize = 4 * 1024 * 1024;
 const MAX_SHEETS: usize = 128;
 const MAX_LINKS: usize = 512;
-const WRITE_BODY_LIMIT: usize = MAX_SOURCE * 6 + 4096;
+const WRITE_BODY_LIMIT: usize = MAX_SOURCE * 12 + 4096;
 const RESTORE_BODY_LIMIT: usize = MAX_REGISTRY + 4096;
 pub(super) const FILE_NAME: &str = "chord-sheets.json";
 
@@ -73,6 +73,24 @@ pub struct SheetDocument {
     pub title: String,
     pub format: SheetFormat,
     pub source: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub section_cues: Vec<SectionCue>,
+}
+
+/// A saved source-frame marker. Scene names are reminders only.
+/// @see docs/media.md
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SectionCue {
+    pub asset: String,
+    pub rate: u32,
+    pub frames: u64,
+    pub name: String,
+    pub a: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub b: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scene: Option<String>,
 }
 
 impl SheetDocument {
@@ -101,6 +119,9 @@ pub struct SheetWrite {
     pub title: String,
     pub format: SheetFormat,
     pub source: String,
+    /// Omit for a text edit. An empty list explicitly clears the cues.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub section_cues: Option<Vec<SectionCue>>,
 }
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]

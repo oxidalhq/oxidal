@@ -523,3 +523,68 @@ async fn sheet_http_rejects_invalid_input_and_no_space_without_creating_registry
     .await;
     assert!(!fixture.media("chord-sheets.json").exists());
 }
+
+#[tokio::test]
+async fn section_cues_survive_text_edits_restart_and_backup_without_changing_source() {
+    let fixture = Fixture::new();
+    let app = fixture.router();
+    let saved = create(&app, "", "{soc}\nHook\n{eoc}").await;
+    let sheet = &saved["sheet"];
+    let path = format!("{SHEETS}/{}", sheet["id"].as_str().unwrap());
+    let cue = json!({"asset":TRACK,"rate":48000,"frames":96000,"a":24000,"b":48000,"name":"Chorus","scene":"Lead"});
+    let write = |cues: Value| json!({"title":"Harbour","format":"chordpro","source":sheet["source"],"expected":sheet["revision"],"section_cues":cues});
+    for (key, value) in [
+        ("rate", json!(0)),
+        ("a", json!(96000)),
+        ("b", json!(96001)),
+        ("b", json!(24001)),
+        ("asset", json!("../song")),
+        ("name", json!(" ")),
+    ] {
+        let mut bad = cue.clone();
+        bad[key] = value;
+        json_response(
+            http(&app, "PATCH", &path, Some(write(json!([bad])))).await,
+            StatusCode::BAD_REQUEST,
+        )
+        .await;
+    }
+    json_response(
+        http(&app, "PATCH", &path, Some(write(json!([cue, cue])))).await,
+        StatusCode::BAD_REQUEST,
+    )
+    .await;
+    let ok = json_response(
+        http(&app, "PATCH", &path, Some(write(json!([cue])))).await,
+        StatusCode::OK,
+    )
+    .await;
+    json_response(
+        http(&app, "PATCH", &path, Some(write(json!([])))).await,
+        StatusCode::CONFLICT,
+    )
+    .await;
+    let edit = json!({"title":"Harbour","format":"chordpro","source":"New lyrics","expected":ok["sheet"]["revision"]});
+    json_response(http(&app, "PATCH", &path, Some(edit)).await, StatusCode::OK).await;
+    let archive = json_response(
+        http(&fixture.router(), "GET", &format!("{SHEETS}/backup"), None).await,
+        StatusCode::OK,
+    )
+    .await;
+    let dest = Fixture::new();
+    let restored = dest.router();
+    json_response(
+        http(
+            &restored,
+            "POST",
+            &format!("{SHEETS}/restore"),
+            Some(json!({"archive":archive,"expected":""})),
+        )
+        .await,
+        StatusCode::OK,
+    )
+    .await;
+    let doc = json_response(http(&restored, "GET", &path, None).await, StatusCode::OK).await;
+    assert_eq!(doc["source"], "New lyrics");
+    assert_eq!(doc["section_cues"], json!([cue]));
+}

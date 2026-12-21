@@ -13904,6 +13904,43 @@
       "type": "string",
       "enum": ["rig", "set_list"]
     },
+    "SectionCue": {
+      "description": "A saved source-frame marker. Scene names are reminders only.\n@see docs/media.md",
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "asset": {
+          "type": "string"
+        },
+        "b": {
+          "type": ["integer", "null"],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "frames": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        },
+        "rate": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "scene": {
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false,
+      "required": ["asset", "rate", "frames", "name", "a"]
+    },
     "SelectTempoSource": {
       "type": "string",
       "enum": ["song", "preset"]
@@ -14056,6 +14093,12 @@
         },
         "revision": {
           "type": "string"
+        },
+        "section_cues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SectionCue"
+          }
         },
         "source": {
           "type": "string"
@@ -14317,6 +14360,13 @@
         },
         "format": {
           "$ref": "#/$defs/SheetFormat"
+        },
+        "section_cues": {
+          "description": "Omit for a text edit. An empty list explicitly clears the cues.",
+          "type": ["array", "null"],
+          "items": {
+            "$ref": "#/$defs/SectionCue"
+          }
         },
         "source": {
           "type": "string"
