@@ -25,7 +25,7 @@ const LINE: usize = 2400;
 /// The phrase repeats every eight seconds.
 const LOOP_SECONDS: f64 = 8.0;
 /// Skip the first second: amps, compressors and delays settle.
-const SETTLE_SECONDS: f64 = 1.0;
+pub const SETTLE_SECONDS: f64 = 1.0;
 /// Loudness is collected in 100 ms pieces; four make one 400 ms gating block.
 const PIECE_SECONDS: f64 = 0.1;
 /// Two minutes of pieces, allocated once.

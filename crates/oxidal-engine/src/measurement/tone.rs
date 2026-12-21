@@ -46,6 +46,7 @@ pub(super) struct Profile {
     energy: f64,
     peak: f64,
     count: u64,
+    settling: usize,
 }
 
 impl Profile {
@@ -55,11 +56,15 @@ impl Profile {
             energy: 0.0,
             peak: 0.0,
             count: 0,
+            settling: (oxidal_audio::reference::SETTLE_SECONDS * f64::from(rate)) as usize,
         }
     }
 
     pub(super) fn feed(&mut self, left: &[f32], right: &[f32]) {
-        for (&l, &r) in left.iter().zip(right) {
+        // Use the loudness meter's window even when it starts mid-block.
+        let skip = self.settling.min(left.len()).min(right.len());
+        self.settling -= skip;
+        for (&l, &r) in left[skip..].iter().zip(&right[skip..]) {
             let x = (f64::from(l) + f64::from(r)) * 0.5;
             self.peak = self.peak.max(x.abs());
             self.energy += x * x;
@@ -85,7 +90,7 @@ impl Profile {
 
 #[test]
 fn gain_independent_profile_locates_a_sine_and_rejects_mono_cancellation() {
-    let samples: Vec<_> = (0..48000)
+    let samples: Vec<_> = (0..96000)
         .map(|i| (TAU * f64::from(i) / 48.0).sin() as f32)
         .collect();
     let read = |gain| {
@@ -100,4 +105,16 @@ fn gain_independent_profile_locates_a_sine_and_rejects_mono_cancellation() {
     assert!((a["crest_db"].as_f64().unwrap() - 3.01).abs() < 0.01);
     assert!(a["bands_db"][3].as_f64().unwrap().abs() < 0.01);
     assert!(a["bands_db"][2].as_f64().unwrap() < -6.0);
+}
+
+#[test]
+fn profile_excludes_startup_peaks_even_across_a_partial_block() {
+    let mut meter = Profile::new(48000);
+    let startup = vec![1.0; 47999];
+    meter.feed(&startup, &startup);
+    assert!(meter.report([-20.0; 2]).is_err());
+    meter.feed(&[1.0, 0.125, -0.125], &[1.0, 0.125, -0.125]);
+    assert_eq!(meter.count, 2);
+    assert_eq!(meter.peak, 0.125);
+    assert_eq!(meter.report([-20.0; 2]).unwrap()["crest_db"], 0.0);
 }
