@@ -5,6 +5,7 @@
 import {
   ArrowDown,
   ArrowUp,
+  ListBullets,
   Minus,
   Pause,
   Play,
@@ -15,6 +16,12 @@ import * as React from 'react';
 
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
+import {
+  Popover,
+  PopoverClose,
+  PopoverContent,
+  PopoverTrigger,
+} from '../components/ui/popover';
 import { Caption, Eyebrow, Readout, Title } from '../components/ui/text';
 import { Toggle } from '../components/ui/toggle';
 import { cn } from '../lib/cn';
@@ -53,7 +60,11 @@ function Line({ line, chords }: { line: SongLine; chords: boolean }) {
       return <div aria-hidden="true" className="h-[0.8em]" />;
     case 'section':
       return (
-        <Eyebrow as="h3" className="m-0 mt-[0.6em] text-[0.7em]">
+        <Eyebrow
+          as="h3"
+          tabIndex={-1}
+          className="m-0 mt-[0.6em] text-[0.7em] outline-none focus:text-brand"
+        >
           {line.text}
         </Eyebrow>
       );
@@ -132,6 +143,14 @@ export function SheetViewer({
   className?: string;
 }) {
   const scroller = React.useRef<HTMLDivElement>(null);
+  const destination = React.useRef<number | null>(null);
+  const sections = React.useMemo(
+    () =>
+      song.lines.flatMap((line) =>
+        line.kind === 'section' ? [line.text] : [],
+      ),
+    [song.lines],
+  );
   const initialPosition = React.useRef(initialScroll);
   React.useLayoutEffect(() => {
     const element = scroller.current;
@@ -296,6 +315,81 @@ export function SheetViewer({
             <TextAa className="scale-125" />
           </Button>
         </div>
+        {sections.length > 0 && (
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setScrolling(false)}
+              >
+                <ListBullets />
+                Sections
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              aria-label="Song sections"
+              className="grid max-h-[min(24rem,var(--radix-popover-content-available-height))] gap-1 overflow-y-auto p-1.5"
+              onCloseAutoFocus={(e) => {
+                const index = destination.current;
+                destination.current = null;
+                const reader = scroller.current;
+                if (!reader || index === null) return;
+                const target =
+                  index < 0 ? reader : reader.querySelectorAll('h3')[index];
+                if (!target) return;
+                e.preventDefault();
+                setScrolling(false);
+                reader.scrollTop =
+                  index < 0
+                    ? 0
+                    : Math.max(
+                        0,
+                        reader.scrollTop +
+                          target.getBoundingClientRect().top -
+                          reader.getBoundingClientRect().top -
+                          12,
+                      );
+                reader.scrollIntoView?.({
+                  block: 'nearest',
+                  inline: 'nearest',
+                });
+                target.focus({ preventScroll: true });
+              }}
+            >
+              <PopoverClose asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="justify-start"
+                  onClick={() => {
+                    destination.current = -1;
+                  }}
+                >
+                  <ArrowUp />
+                  Top of song
+                </Button>
+              </PopoverClose>
+              {sections.map((name, index) => (
+                <PopoverClose asChild key={index}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-auto min-h-touch justify-start text-left whitespace-normal"
+                    onClick={() => {
+                      destination.current = index;
+                    }}
+                  >
+                    <span className="w-6 shrink-0 font-mono text-xs text-muted-foreground">
+                      {index + 1}
+                    </span>
+                    <span className="min-w-0 wrap-anywhere">{name}</span>
+                  </Button>
+                </PopoverClose>
+              ))}
+            </PopoverContent>
+          </Popover>
+        )}
         {chords && (
           <Toggle
             size="sm"

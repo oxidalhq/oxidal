@@ -347,6 +347,24 @@ at 48 kHz. A drag sends at most 20 previews a second. Source:
 
 Open **Library → Songbook** to import, write, link and export sheets.
 
+### Write and jump to sections
+
+1. Choose **New song** or **Edit**. Select lines of lyrics to group them, or leave the selection empty to add a section at the end.
+2. Choose **Add section**, pick a name such as **Chorus** or type your own, then choose **Insert section**. The editor keeps complete lines and puts the cursor inside the section.
+3. **Save** the song. Open **Sections** in the reader and choose a numbered entry. Repeated choruses appear separately in song order. **Top of song** returns to the beginning.
+
+The same menu appears in linked chord sheets and Perform. Opening it pauses auto-scroll. Jumping moves the words only. Audio, tempo and rig selection stay unchanged.
+
+| Format     | Example heading                                               |
+| ---------- | ------------------------------------------------------------- |
+| ChordPro   | `{start_of_chorus: Chorus}` with a matching `{end_of_chorus}` |
+| Markdown   | `## Chorus`                                                   |
+| Plain text | `[Chorus]`                                                    |
+
+Existing headings work without editing the sheet. For a custom ChordPro label such as Solo, the editor uses a named verse. Close any open ChordPro section before inserting another.
+
+### Linking and reading
+
 - A sheet can be ChordPro, Markdown or plain text.
 - Link a sheet to a preset or a backing track. The playing preset's link takes
   priority over the cued track's link.

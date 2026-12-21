@@ -223,3 +223,41 @@ test('opening and moving the player, tuner and venue tools leaves the device con
   }
   expect(writes).toEqual([]);
 });
+
+test('songbook sections survive saving and jump to the second chorus and back to the beginning', async ({
+  page,
+  request,
+}, info) => {
+  await request.post('/api/v1/protect', { data: { on: false } });
+  const title = 'Sections-' + info.project.name + '-' + Date.now();
+  await page.goto('/#library/songbook');
+  await page.getByRole('button', { name: 'New song', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Title', exact: true }).fill(title);
+  const words = page.getByRole('textbox', { name: 'Words and chords' });
+  await words.fill(
+    '{soc}\nFirst hook\n{eoc}\n' + '[Am]Verse line\n'.repeat(45),
+  );
+  await page.getByRole('button', { name: 'Add section', exact: true }).click();
+  await page.getByRole('button', { name: 'Chorus', exact: true }).click();
+  await page.getByRole('button', { name: 'Insert section' }).click();
+  await expect(words).toBeFocused();
+  await page.keyboard.insertText('Last hook');
+  await expect(words).toHaveValue(
+    /\{start_of_chorus: Chorus\}\nLast hook\n\{end_of_chorus\}$/,
+  );
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(words).toHaveCount(0);
+  await page.reload();
+  const menu = page.getByRole('button', { name: 'Sections', exact: true });
+  await menu.click();
+  await page.getByRole('button', { name: '2 Chorus', exact: true }).click();
+  const target = page
+    .getByRole('heading', { name: 'Chorus', exact: true })
+    .last();
+  await expect(target).toBeFocused();
+  await expect(target).toBeInViewport();
+  await expect(page.getByText('Last hook')).toBeInViewport();
+  await menu.click();
+  await page.getByRole('button', { name: 'Top of song' }).click();
+  await expect(page.getByText('First hook')).toBeInViewport();
+});

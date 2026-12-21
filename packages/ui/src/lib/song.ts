@@ -61,9 +61,9 @@ export function formatOf(fileName: string): SongFormat {
 
 function sectionName(directive: string, value: string) {
   if (value) return value;
-  if (/chorus/.test(directive)) return 'Chorus';
-  if (/bridge/.test(directive)) return 'Bridge';
-  if (/tab/.test(directive)) return 'Tab';
+  if (directive === 'soc' || /chorus/.test(directive)) return 'Chorus';
+  if (directive === 'sob' || /bridge/.test(directive)) return 'Bridge';
+  if (directive === 'sot' || /tab/.test(directive)) return 'Tab';
   return 'Verse';
 }
 
@@ -85,7 +85,7 @@ function parseChordPro(source: string): Song {
         song.tempo = Number.parseFloat(value) || undefined;
       else if (name === 'capo')
         song.capo = Number.parseInt(value, 10) || undefined;
-      else if (/^(start_of_|so)/.test(name))
+      else if (/^(start_of_|so[cbvt]$)/.test(name))
         song.lines.push({ kind: 'section', text: sectionName(name, value) });
       else if (
         ['comment', 'c', 'comment_italic', 'ci', 'highlight'].includes(name)

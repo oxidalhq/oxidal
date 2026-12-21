@@ -5,6 +5,7 @@
 import { expect, it } from 'vitest';
 
 import { formatOf, hasChords, isChordLine, parseSong } from './song';
+import { insertSection } from './song-sections';
 
 it('keeps every plain-text lyric when the Library supplies the title', () => {
   const song = parseSong(
@@ -114,4 +115,53 @@ it('tells chord lines from words and formats from file names', () => {
   expect(formatOf('notes.md')).toBe('markdown');
   expect(formatOf('lyrics.txt')).toBe('text');
   expect(hasChords(parseSong('just words', 'text'))).toBe(false);
+});
+
+it.each(['chordpro', 'markdown', 'text'] as const)(
+  'writes readable %s headings and leaves the caret ready for lyrics',
+  (format) => {
+    const added = insertSection('Intro words', format, 'Chorus', 3, 3);
+    if ('error' in added) throw Error(added.error);
+    const body =
+      added.source.slice(0, added.caret) +
+      'New words' +
+      added.source.slice(added.caret);
+    const lyric = (text: string) =>
+      format === 'chordpro'
+        ? { kind: 'lyric', parts: [{ text }] }
+        : { kind: 'text', text };
+    expect(parseSong(body, format, 'Song').lines).toEqual([
+      lyric('Intro words'),
+      { kind: 'section', text: 'Chorus' },
+      lyric('New words'),
+    ]);
+  },
+);
+it('wraps full selected lines and preserves CRLF and untouched source', () => {
+  const result = insertSection(
+    'Top\r\nFirst\r\nSecond\r\nLast',
+    'chordpro',
+    'Bridge',
+    6,
+    17,
+  );
+  expect(result.source).toBe(
+    'Top\r\n{start_of_bridge: Bridge}\r\nFirst\r\nSecond\r\n{end_of_bridge}\r\nLast',
+  );
+  expect(insertSection('\ufeffFirst\nLast', 'text', 'Part', 0, 2).source).toBe(
+    '\ufeff[Part]\nFirst\nLast',
+  );
+});
+it('avoids nested ChordPro blocks and invalid names', () => {
+  expect(
+    insertSection('{soc}\nHook\n{eoc}', 'chordpro', 'New', 6, 9).error,
+  ).toBeTruthy();
+  expect(insertSection('', 'text', 'Bad]name', 0, 0).error).toBeTruthy();
+  expect(
+    parseSong('{soc}\n{eoc}\n{sob}\n{eob}\n{songwriter: writer}', 'chordpro')
+      .lines,
+  ).toEqual([
+    { kind: 'section', text: 'Chorus' },
+    { kind: 'section', text: 'Bridge' },
+  ]);
 });

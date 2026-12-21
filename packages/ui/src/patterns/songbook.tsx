@@ -11,7 +11,14 @@ import {
   Plus,
   Trash,
 } from '@phosphor-icons/react';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { Button } from '../components/ui/button';
 import { Segment, SegmentedControl } from '../components/ui/segmented';
@@ -28,6 +35,7 @@ import { parseSong, type Song, type SongFormat } from '../lib/song';
 import { useMedia } from '../lib/use-media';
 import { SheetViewer, type SubscribeSheetMidi } from '../widgets/sheet-viewer';
 import { LibraryList } from './library-list';
+import { SongSectionEditor } from './song-section-editor';
 
 export type SongbookItem = { id: string; title: string; caption?: string };
 export type SheetDraft = { title: string; source: string; format: SongFormat };
@@ -143,7 +151,7 @@ export function Songbook({
           'grid min-w-0 scroll-mt-4 grid-rows-[auto_minmax(0,1fr)] gap-2',
           // Room for a sheet only once one is open.
           song && 'min-h-[32rem]',
-          wide && 'h-[calc(100dvh-14rem)]',
+          wide ? 'h-[calc(100dvh-14rem)]' : song && 'h-[85dvh]',
         )}
       >
         {song ? (
@@ -224,6 +232,8 @@ export function SongbookEditor({
   error?: ReactNode;
   onSave: () => void;
 }) {
+  const wordsId = useId();
+  const editor = useRef<HTMLTextAreaElement>(null);
   const song = useMemo(
     () => parseSong(value.source, value.format, value.title),
     [value],
@@ -263,9 +273,22 @@ export function SongbookEditor({
             <Segment value="markdown">Markdown</Segment>
             <Segment value="text">Text</Segment>
           </SegmentedControl>
-          <label className="grid gap-1">
-            <span className="text-sm font-medium">Words and chords</span>
+          <div className="grid gap-1">
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <label htmlFor={wordsId} className="text-sm font-medium">
+                Words and chords
+              </label>
+              <SongSectionEditor
+                editor={editor}
+                source={value.source}
+                format={value.format}
+                disabled={busy}
+                change={(source) => onChange({ ...value, source })}
+              />
+            </div>
             <textarea
+              ref={editor}
+              id={wordsId}
               value={value.source}
               disabled={busy}
               onChange={(e) => onChange({ ...value, source: e.target.value })}
@@ -273,7 +296,7 @@ export function SongbookEditor({
               rows={14}
               className="min-h-48 rounded-lg border border-input bg-background p-3 font-mono text-sm leading-relaxed outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             />
-          </label>
+          </div>
           <div className="hidden md:grid">
             <Eyebrow className="mb-1">Preview</Eyebrow>
             <SheetViewer song={song} size={1} className="h-72" />

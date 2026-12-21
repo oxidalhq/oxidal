@@ -102,3 +102,27 @@ Conflict.play = async ({ canvasElement }) => {
   await expect(words).toHaveValue('My retained words');
   await userEvent.click(page.getByRole('button', { name: 'Cancel' }));
 };
+
+export const Sections: StoryObj = {
+  render: () => <Demo />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(page.getByRole('button', { name: 'Edit' }));
+    const words = page.getByRole('textbox', {
+      name: 'Words and chords',
+    }) as HTMLTextAreaElement;
+    words.focus();
+    words.setSelectionRange(words.value.indexOf('[G]'), words.value.length);
+    await userEvent.click(page.getByRole('button', { name: 'Add section' }));
+    await userEvent.click(page.getByRole('button', { name: 'Chorus' }));
+    await userEvent.click(page.getByRole('button', { name: 'Insert section' }));
+    await expect(words.value).toContain('{start_of_chorus: Chorus}\n[G]Carry');
+    await userEvent.click(page.getByRole('button', { name: 'Save' }));
+    await userEvent.click(
+      await page.findByRole('button', { name: 'Sections' }),
+    );
+    await expect(
+      await page.findByRole('button', { name: '1 Chorus' }),
+    ).toBeVisible();
+  },
+};
