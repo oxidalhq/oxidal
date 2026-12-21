@@ -412,6 +412,12 @@ what happens to a sustained note, I play through the switch on a Raspberry Pi 5
 with a Hotone Jogg. A crackle, a cut-off delay or a jump in volume can send me
 back to the design even when the test passes.
 
+### Commercial work and collaboration
+
+I’m open to paid work and collaborations around Oxidal. If you’re building
+audio hardware, developing effects or exploring a new use for Oxidal,
+I’d love to hear about it. [Find me on GitHub](https://github.com/rixrix).
+
 ### Reusing Oxidal code
 
 If you use an agent to adapt Oxidal, ask it to preserve the copyright and licence notices. Review the [licence](LICENSE) and [third-party terms](THIRD_PARTY.md) before sharing your changes.
