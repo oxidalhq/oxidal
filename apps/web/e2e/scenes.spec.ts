@@ -3198,6 +3198,12 @@ test('mixed rig authoring: Focus compare scenes leaves the playing scene unchang
       page.getByRole('button', { name: 'Scene options', exact: true }),
     ).toBeFocused();
     if (desktop) {
+      const library = page.locator('[data-slot="dock-zone"][data-zone="left"]');
+      const editor = page.locator('.focus-inspector:visible');
+      const dock = await library.boundingBox();
+      expect((await editor.boundingBox())!.x).toBeGreaterThanOrEqual(
+        dock!.x + dock!.width,
+      );
       await page
         .getByRole('button', { name: 'Morph', exact: true })
         .click({ timeout: 3000 });

@@ -28,6 +28,34 @@
   max-height: calc(100% - 72px);
 }
 
+/* Leave the side controls clickable beside a single anchored editor.
+   On a crowded canvas preserve a usable editor width and allow overlap. */
+@container (min-width: 900px) and (min-height: 401px) {
+  [data-slot='dock-zones'][data-single-side]
+    .focus-rig
+    > .focus-inspector[data-place='bottom'][data-multiple='false'] {
+    --left-gap: max(
+      90px,
+      var(--focus-left-width, 0px) + var(--dock-edge, 8px) + 12px
+    );
+    --right-gap: max(
+      90px,
+      var(--focus-right-width, 0px) + var(--dock-edge, 8px) + 12px
+    );
+    --panel-width: clamp(
+      420px,
+      100% - var(--left-gap) - var(--right-gap),
+      780px
+    );
+    width: var(--panel-width);
+    left: clamp(
+      50px + var(--panel-width) / 2,
+      50% + (var(--left-gap) - var(--right-gap)) / 2,
+      100% - 50px - var(--panel-width) / 2
+    );
+  }
+}
+
 /* The side tools overlay the editor. Focusing the exposed part of an
    editor brings it forward without moving the controls or changing zoom. */
 [data-slot='dock-zones']:has([data-glass]:not([hidden])) .focus-rig {

@@ -19,6 +19,7 @@ import {
   X,
 } from '@phosphor-icons/react';
 import {
+  type CSSProperties,
   type DragEvent,
   type FocusEvent,
   type PointerEvent as ReactPointerEvent,
@@ -451,6 +452,10 @@ function PaneHeader({
   );
 }
 
+function zoneSize(zone: Zone, limit?: number) {
+  return limit ? Math.min(zone.focusWidth ?? zone.size, limit) : zone.size;
+}
+
 function ZonePanel({
   zoneId,
   zone,
@@ -470,9 +475,7 @@ function ZonePanel({
 }) {
   const bottom = zoneId === 'bottom';
   const limit = bottom ? undefined : act.sideLimit;
-  const size = limit
-    ? Math.min(zone.focusWidth ?? zone.size, limit)
-    : zone.size;
+  const size = zoneSize(zone, limit);
   const tools = zone.tools.flatMap((id) => act.tool(id) ?? []);
   const rest = useRest<HTMLElement>(
     !!act.restAfter && !zone.awake && !over && !zone.collapsed,
@@ -1029,6 +1032,17 @@ export function DockZones({
       />
     );
   };
+  const sideWidth = (id: 'left' | 'right') => {
+    const z = shown.zones[id];
+    return z.collapsed || !z.tools.some((t) => act.tool(t))
+      ? '0px'
+      : zoneSize(z, sideLimit) + 'px';
+  };
+  // Two opposing docks can overlap. Keep the editor fixed while the user
+  // resizes either one and let focus decide which panel is on top.
+  const leftWidth = sideWidth('left');
+  const rightWidth = sideWidth('right');
+  const singleSide = (leftWidth === '0px') !== (rightWidth === '0px');
   const glass = (id: 'left' | 'right') =>
     focus || (shown.zones[id].glass && !shown.zones[id].collapsed);
   const floating = (
@@ -1078,6 +1092,15 @@ export function DockZones({
     <div
       ref={root}
       data-slot="dock-zones"
+      data-single-side={(focus && singleSide) || undefined}
+      style={
+        focus && singleSide
+          ? ({
+              '--focus-left-width': leftWidth,
+              '--focus-right-width': rightWidth,
+            } as CSSProperties)
+          : undefined
+      }
       className={cn('relative flex h-full min-h-0', className)}
     >
       {!glass('left') && !shown.zones.left.collapsed && zone('left')}
