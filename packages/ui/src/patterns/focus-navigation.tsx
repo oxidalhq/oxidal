@@ -126,7 +126,7 @@ export function FocusNavigation({
       <div className="focus-nav-group pointer-events-auto flex shrink-0 items-center gap-0.5 md:gap-1 lg:justify-self-end md:pointer-fine:px-1 max-md:[&_button]:min-h-11 max-md:[&_button]:min-w-11">
         <span ref={actions} className="flex items-center" />
         {!compact && (
-          <div className="[&_[data-slot=health-status]]:h-11 [&_[data-slot=health-status]]:min-w-11 [&_[data-slot=health-status]]:justify-center max-xl:[&_[data-slot=health-word]]:sr-only [&_[data-tone=good]_[data-slot=health-word]]:sr-only">
+          <div className="[&_[data-slot=health-status]]:h-touch [&_[data-slot=health-status]]:min-w-touch [&_[data-slot=health-status]]:justify-center max-xl:[&_[data-slot=health-word]]:sr-only [&_[data-tone=good]_[data-slot=health-word]]:sr-only">
             {health}
           </div>
         )}
