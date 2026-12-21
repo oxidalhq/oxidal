@@ -1774,7 +1774,24 @@
     },
     "EXT-05": {
       "loudness": {
-        "*": [-21.7, -22.84]
+        "Clean Break": [-25.08, -25.28],
+        "Hot Crunch": [-25.21, -25.45],
+        "Tight Rhythm": [-25.2, -26.34],
+        "Modern Rhythm": [-25.12, -26.27],
+        "Wide Rhythm": [-24.83, -25.91],
+        "Breakdown": [-24.9, -25.93],
+        "Lead": [-24.83, -25.52],
+        "Airy Break": [-24.94, -25.87]
+      },
+      "trim": {
+        "Clean Break": -4.5,
+        "Hot Crunch": -2.5,
+        "Tight Rhythm": -3.5,
+        "Modern Rhythm": -3,
+        "Wide Rhythm": -3,
+        "Breakdown": -3,
+        "Lead": -7,
+        "Airy Break": -5
       }
     },
     "EXT-06": {

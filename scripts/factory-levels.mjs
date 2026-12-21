@@ -75,9 +75,12 @@ function ssh(command, input) {
 const api = (path) =>
   JSON.parse(ssh(`curl -sf 'http://127.0.0.1:3210/api/v1/${path}'`));
 
-const recordedIds = new Set(
-  Object.keys(JSON.parse(readFileSync(levelsPath, 'utf8')).levels),
-);
+const recorded = JSON.parse(readFileSync(levelsPath, 'utf8'));
+function hasReadings(recipe) {
+  const readings = recorded.levels[recipe.id]?.loudness ?? {};
+  if (!recipe.scenes.length) return Object.hasOwn(readings, '*');
+  return recipe.scenes.every((scene) => Object.hasOwn(readings, scene.name));
+}
 
 function measure() {
   const captures = Object.fromEntries(
@@ -119,7 +122,7 @@ function measure() {
   const wanted = {};
   for (const recipe of allFactoryRecipes) {
     if (only && !only.has(recipe.id)) continue;
-    if (values.missing && recordedIds.has(recipe.id)) continue;
+    if (values.missing && hasReadings(recipe)) continue;
     const bindings = {};
     const missing = [];
     for (const role of factoryRoles(recipe)) {
@@ -220,7 +223,6 @@ for (const row of rows) {
   if (row.lufs === undefined) failed.push(row);
   else readings.set(`${row.id}\n${row.scene}`, row.lufs);
 }
-const recorded = JSON.parse(readFileSync(levelsPath, 'utf8'));
 const next = structuredClone(recorded.levels);
 const recipes = new Map(allFactoryRecipes.map((recipe) => [recipe.id, recipe]));
 /** What a trim adds to a scene in dB: scene gains stop at 4 (+12 dB). */
@@ -232,6 +234,8 @@ for (const [key, pair] of readings) {
   const error = TARGET_LUFS - pair[0];
   worst = Math.max(worst, Math.abs(error));
   const entry = (next[id] ??= {});
+  // A whole-rig reading cannot stand in for a newly added scene.
+  if (scene !== '*' && entry.loudness) delete entry.loudness['*'];
   const level =
     recipes.get(id)?.scenes.find((s) => s.name === scene)?.level ?? 1;
   // Only a scene has a level to trim; another sound relies on its reading.

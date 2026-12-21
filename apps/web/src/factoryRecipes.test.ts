@@ -541,11 +541,13 @@ it('opens Heavy Quadrant on the boosted path and preserves its scene IDs', () =>
   const merges = m.oxidal.graph.nodes.filter((node: { id: string }) =>
     node.id.startsWith('merge-r1-'),
   );
+  const trim = factoryLevels.levels['EXT-05'].trim['Tight Rhythm'];
+  const gain = 10 ** (trim / 20);
   expect(
     merges.map((node: { inputGains: number[] }) => node.inputGains),
   ).toEqual([
-    [0, 0.8, 0, 0, 0],
-    [0, expect.closeTo(0.24), 0, 0, 0],
+    [0, expect.closeTo(0.8 * gain), 0, 0, 0],
+    [0, expect.closeTo(0.24 * gain), 0, 0, 0],
   ]);
   expect(() => build({ ...recipe, openingScene: 'Missing scene' })).toThrow(
     'choose an opening scene from the recipe',
@@ -785,6 +787,9 @@ it('records measured levels only for sounds and scenes that exist, within what a
     const recipe = byId.get(id);
     expect(recipe, id).toBeDefined();
     const names = new Set(recipe!.scenes.map((scene) => scene.name));
+    expect(Object.keys(level.loudness ?? {}).sort(), id).toEqual(
+      names.size ? [...names].sort() : ['*'],
+    );
     for (const [scene, trim] of Object.entries(level.trim ?? {})) {
       expect(names.has(scene), `${id} ${scene}`).toBe(true);
       expect(Math.abs(trim), `${id} ${scene}`).toBeLessThanOrEqual(24);
