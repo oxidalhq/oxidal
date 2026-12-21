@@ -6,6 +6,7 @@ import { expect, it } from 'vitest';
 
 import type { MonitoringHistory } from './api';
 import { historyCsv, historyPoints } from './historyData';
+import { rigHealth } from './sessionHealth';
 type Sample = MonitoringHistory['records'][number];
 function sample(elapsed: number, xruns: number): Sample {
   return {
@@ -121,4 +122,62 @@ it('separates scene switches from xrun deltas and exports both channels', () => 
   expect(csv).toContain('"scene-2","Lead"');
   expect(csv).toContain('input_right_rms_dbfs');
   expect(csv).toContain('deadline_misses_total');
+});
+
+const rig = { kind: 'rig', id: 'blue' } as const;
+function reading(ms: number, count: number, scene = 'clean') {
+  const r = sample(ms, count);
+  r.readings.preset = rig;
+  r.readings.scene_id = scene;
+  return r;
+}
+it('separates switch intervals and groups repeated scenes without counting time away', () => {
+  const rows = [
+    reading(0, 2),
+    reading(5000, 3),
+    reading(7000, 6, 'lead'),
+    reading(11000, 6, 'lead'),
+    reading(12000, 7),
+    reading(13000, 7),
+    reading(14000, 7),
+  ];
+  rows[4]!.readings.preset = { kind: 'owned', id: 'blue' };
+  rows[3]!.readings.audio!.output[1].clips = 2;
+  const result = rigHealth(rows, rig);
+  expect(result.total).toMatchObject({
+    ms: 10000,
+    xruns: 1,
+    clips: 2,
+    dsp: 20,
+    cpu: 25,
+    input: -10,
+    output: -1,
+  });
+  expect(result.scenes.map((s) => s.ms)).toEqual([6000, 4000]);
+  expect(result.switches).toBe(4);
+  expect(result.events).toHaveLength(4);
+});
+it('does not infer a clean interval across restarts, gaps or stale samples', () => {
+  const rows = [
+    reading(0, 0),
+    reading(5000, 5),
+    reading(6000, 6),
+    reading(7000, 7),
+    reading(8000, 8),
+    reading(9000, 9),
+    reading(30000, 10),
+  ];
+  rows[0]!.recorder_session = 'older';
+  rows[1]!.audio_session = 'other';
+  rows[2]!.readings.audio!.frames = 100;
+  rows[4]!.readings.audio_age_ms = 3000;
+  expect(rigHealth(rows, rig)).toMatchObject({
+    samples: 5,
+    total: { ms: 0, xruns: null, clips: null },
+    switches: null,
+    events: [],
+  });
+  expect(
+    rigHealth([reading(0, 5), reading(1000, 0)], rig).total.xruns,
+  ).toBeNull();
 });

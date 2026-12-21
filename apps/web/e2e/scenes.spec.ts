@@ -3114,3 +3114,48 @@ test('mixed rig authoring: Focus keeps the next insertion clear of the first edi
     await remove(request, [...new Set([playing(), revision])]);
   }
 });
+
+test('mixed rig authoring: Focus rig health opens on demand without leaving the rig', async ({
+  page,
+  request,
+}) => {
+  const first = await publish(request, echoRig('Health test'));
+  await mockRig(page, request, first);
+  await page.addInitScript(() =>
+    localStorage.setItem('oxidal.rig.layout', JSON.stringify('focus')),
+  );
+  let reads = 0;
+  await page.route('**/api/v1/monitor/history', (route) => {
+    reads++;
+    return route.fulfill({
+      json: {
+        records: [],
+        interval_seconds: 5,
+        storage_limit_bytes: 500000000,
+        skipped_records: 0,
+        dropped_samples: 0,
+        storage_error: false,
+      },
+    });
+  });
+  try {
+    await page.goto('/#rig');
+    await expect(page.getByTestId('active-preset')).toHaveText('Health test');
+    const health = page.locator('[data-slot=health-status]');
+    if (!(await health.isVisible()))
+      await page
+        .getByRole('button', { name: 'Preset actions', exact: true })
+        .click();
+    await health.click();
+    expect(reads).toBe(0);
+    await page.getByRole('button', { name: 'Rig health', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Rig health' });
+    await expect(dialog).toBeVisible();
+    await expect.poll(() => reads).toBeGreaterThan(0);
+    await dialog.getByRole('button', { name: 'Close rig health' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId('active-preset')).toHaveText('Health test');
+  } finally {
+    await remove(request, [first]);
+  }
+});

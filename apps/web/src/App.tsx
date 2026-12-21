@@ -122,6 +122,7 @@ import { refreshMonitorFeed } from './monitorFeed';
 import { NativeDefaults } from './NativeDefaults';
 import { NetworkSettings } from './NetworkSettings';
 import { ResourceContext } from './resourceContext';
+import { RigHealth } from './RigHealth';
 import { OPEN_SCREEN_EVENT, type ScreenTarget } from './screenNavigation';
 import { publishSheetMidi } from './sheetMidi';
 import { SignalChain } from './SignalChain';
@@ -253,6 +254,7 @@ function InstrumentApp() {
       return 'default';
     }
   });
+  const [report, setReport] = useState(false);
   const [statusMode, setStatusMode] = useState<'simple' | 'detailed'>(() => {
     try {
       // Simple (as C2: the light only on a problem) unless chosen.
@@ -739,6 +741,9 @@ function InstrumentApp() {
   return (
     <ResourceContext.Provider value={resource}>
       <AppShell
+        onRigHealth={
+          focus && view === 'rig' ? () => setReport(true) : undefined
+        }
         destination={view === 'monitor' ? 'levels' : view}
         onNavigate={navigate}
         onSearch={() => setSearchOpen(true)}
@@ -1765,6 +1770,13 @@ function InstrumentApp() {
           <MediaSheets />
         </PerformanceTools>
       </AppShell>
+      {report && (
+        <RigHealth
+          preset={resource.preset}
+          name={headerName}
+          close={() => setReport(false)}
+        />
+      )}
     </ResourceContext.Provider>
   );
 }

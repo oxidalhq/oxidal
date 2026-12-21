@@ -47,3 +47,18 @@ outcome or time range and export the matching records.
 - [Live monitoring](../crates/oxidal-api/src/monitor.rs)
 - [Device history](../crates/oxidal-api/src/monitor_history.rs)
 - [Control audit](../crates/oxidal-api/src/audit.rs)
+
+## Rig health in Focus
+
+Click the health dot beside Mute, then **Rig health**. On a phone, open **Preset actions (…)** first. Hover over the dot for the current status or over a meter for help with that reading.
+
+The report takes a snapshot of recent device history. Choose **Refresh** after playing another passage. Opening the report leaves audio and scene selection alone.
+
+| Question                                     | What to check                                                                                                                   |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Did the crackle happen around a change?      | **Across a switch** counts new xruns between two readings with different scenes or presets. Either side could have contributed. |
+| Which scene needed the most processing time? | Compare the highest **DSP p95** values. Each is the share of an audio period used by the 95th percentile processing time.       |
+| Is a scene clipping?                         | Check output clips and peaks. Peaks in dBFS show headroom. Use **Even out** for perceived loudness.                             |
+| How much did I play?                         | Observed time includes silence while the rig ran. A dash means there was too little data to compare.                            |
+
+Oxidal groups the latest recorder session's available readings by preset and scene ID, including repeat visits and live adjustments. It reads up to 720 records. Samples at least three seconds old are ignored. Time and incident counts skip audio restarts and gaps longer than 15 seconds. Fast changes between samples may go unrecorded. **Export device history** downloads all retained monitoring data, including other rigs.

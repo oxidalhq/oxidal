@@ -3,10 +3,12 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 import { ArrowRight } from '@phosphor-icons/react';
+import { useRef } from 'react';
 
 import { Button } from '../components/ui/button';
 import {
   Popover,
+  PopoverClose,
   PopoverContent,
   PopoverTrigger,
 } from '../components/ui/popover';
@@ -104,14 +106,17 @@ export function HealthStatus({
   readings,
   state = 'live',
   onDetails,
+  onRigHealth,
   className,
 }: {
   readings: ResourceReadings;
   state?: ResourceState;
   /** Opens Levels › Device details. */
+  onRigHealth?: () => void;
   onDetails?: () => void;
   className?: string;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
   const health = healthOf(readings, state);
   const off = state !== 'live';
   const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -122,7 +127,13 @@ export function HealthStatus({
       <PopoverTrigger asChild>
         <button
           type="button"
+          ref={trigger}
           data-slot="health-status"
+          title={
+            onRigHealth
+              ? health.word + ' · Rig health and session report'
+              : undefined
+          }
           data-tone={health.tone}
           className={cn(
             'inline-flex h-control items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-semibold hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(pointer:coarse)]:min-h-touch',
@@ -141,7 +152,7 @@ export function HealthStatus({
       <PopoverContent
         aria-label="Device health"
         className={cn(
-          'grid gap-4 p-4',
+          'grid max-h-[var(--radix-popover-content-available-height)] gap-4 overflow-y-auto p-4',
           off
             ? 'w-96'
             : 'w-[44rem] md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] md:gap-6',
@@ -192,6 +203,21 @@ export function HealthStatus({
                 Counted since the preset started.
               </Caption>
             </div>
+          )}
+          {onRigHealth && (
+            <PopoverClose asChild>
+              <Button
+                size="sm"
+                onClick={() => {
+                  trigger.current
+                    ?.closest<HTMLElement>('[popover]:popover-open')
+                    ?.hidePopover();
+                  onRigHealth();
+                }}
+              >
+                Rig health <ArrowRight />
+              </Button>
+            </PopoverClose>
           )}
           {onDetails && (
             <Button

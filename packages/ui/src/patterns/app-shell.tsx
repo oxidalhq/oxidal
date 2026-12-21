@@ -117,6 +117,7 @@ export function AppShell({
   nowPlaying,
   bottomBar,
   readings,
+  onRigHealth,
   resourceState = 'live',
   resourceConnected = resourceState !== 'disconnected',
   resourceLabel,
@@ -135,6 +136,7 @@ export function AppShell({
   /** Persistent tools above the phone navigation, using the same reserved area. */
   bottomBar?: React.ReactNode;
   readings: ResourceReadings;
+  onRigHealth?: () => void;
   resourceState?: ResourceState;
   resourceConnected?: boolean;
   resourceLabel?: string;
@@ -224,6 +226,7 @@ export function AppShell({
         </span>
       )}
       <HealthStatus
+        onRigHealth={onRigHealth}
         readings={readings}
         state={resourceState}
         onDetails={() => onNavigate('levels')}
