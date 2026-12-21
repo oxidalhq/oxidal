@@ -303,6 +303,13 @@ export function EdgeLane({
             // A very short window has no room for them beside the header and
             // editors; the meters and the IN and OUT controls stay.
             className="flex flex-col justify-center gap-4 [@media(max-height:560px)]:hidden"
+            style={
+              shown.length > 7
+                ? {
+                    rowGap: `clamp(0px, (100% - ${shown.length * (40 * figureScale + (figureBackdrop ? 8 : 0))}px) / ${shown.length - 1}, 1rem)`,
+                  }
+                : undefined
+            }
           >
             {shown.map((f, i) => {
               const figure = (

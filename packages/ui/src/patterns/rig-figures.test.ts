@@ -4,7 +4,7 @@
 
 import { expect, it } from 'vitest';
 
-import { matchFigure, rigFigures } from './rig-figures';
+import { matchFigure, rigContextFigures, rigFigures } from './rig-figures';
 it('groups system and signal figures and shows normal memory use', () => {
   const { left, right } = rigFigures(-12, -8, {
     sceneName: 'Lead',
@@ -56,4 +56,35 @@ it('distinguishes measured, corrected, unavailable and modified sounds', () => {
   expect(matchFigure({ reading, modified: true }).value).toBe('Modified');
   expect(matchFigure({ reading, unavailable: true }).value).toBe('Unavailable');
   expect(matchFigure({ pending: true }).value).toBe('Pending');
+});
+
+it('keeps bank position separate from worker readiness and preset source', () => {
+  const bank = ['a', 'b', 'c', 'd', 'e'];
+  const prepared = [
+    { revision: 'a' },
+    { revision: 'c', error: 'Unavailable' },
+    { revision: 'e' },
+    { revision: 'outside' },
+  ];
+  const [slot, source] = rigContextFigures({
+    revision: 'e',
+    bank,
+    prepared,
+    source: 'Mine',
+    native: true,
+    lv2: true,
+  });
+  expect(slot?.value).toBe('5 of 5');
+  expect(slot?.title).toContain('1 ready');
+  expect(source?.value).toBe('Mine · Hybrid');
+  expect(
+    rigContextFigures({ bank, revision: 'other', prepared })[0]?.value,
+  ).toBe('Outside · 5');
+  expect(rigContextFigures({ bank: [] })[0]?.value).toBe('Empty');
+  expect(
+    rigContextFigures({ source: 'TONE3000', native: true }).map((f) => f.value),
+  ).toEqual(['TONE3000']);
+  expect(rigContextFigures({ source: 'Oxidal', lv2: true })[0]?.value).toBe(
+    'Oxidal · LV2',
+  );
 });

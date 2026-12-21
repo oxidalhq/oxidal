@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { EdgeLanes } from './edge-lanes';
-import { matchFigure, rigFigures } from './rig-figures';
+import { matchFigure, rigContextFigures, rigFigures } from './rig-figures';
 import { EvenOutPresetPanel, RigLevelDetails } from './rig-levels';
 
 function Preview({
@@ -43,6 +43,21 @@ function Preview({
       light: 'on',
       title: 'Chocolate connected.',
     },
+  );
+  left.push(
+    ...rigContextFigures({
+      source:
+        status === 'factory'
+          ? 'Oxidal'
+          : status === 'imported'
+            ? 'TONE3000'
+            : 'Mine',
+      native: true,
+      lv2: status !== 'imported',
+      revision: 'b',
+      bank: ['a', 'b', 'c', 'd'],
+      prepared: [{ revision: 'a' }, { revision: 'c' }, { revision: 'd' }],
+    }),
   );
   const [matched, setMatched] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -97,6 +112,12 @@ export const Normal: Story = {
   play: async ({ canvasElement }) => {
     if (window.innerHeight <= 560) return;
     const canvas = within(canvasElement);
+    await expect(
+      canvas.getByRole('button', { name: 'Gapless Bank 2 of 4' }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole('button', { name: 'Source Oxidal · Hybrid' }),
+    ).toBeVisible();
     const button = canvas.getByRole('button', { name: /Rig level Reference/ });
     await userEvent.click(button);
     const body = within(canvasElement.ownerDocument.body);

@@ -8,12 +8,14 @@ import { useSideLabels } from '@oxidal/design-system/lib/rig-preferences';
 import { EdgeLanes } from '@oxidal/design-system/patterns/edge-lanes';
 import {
   matchFigure,
+  rigContextFigures,
   rigFigures,
 } from '@oxidal/design-system/patterns/rig-figures';
 import { RigLevelDetails } from '@oxidal/design-system/patterns/rig-levels';
 
 import {
   type CompareCursor,
+  keepReady,
   midiDevices,
   previewLevel,
   type RigAudioState,
@@ -105,6 +107,36 @@ function useMidiMessage(midi: RigMidi | undefined) {
   return shown;
 }
 
+// Read the device order without importing browser picks or changing the bank.
+function useBankOrder(session?: string) {
+  const [order, setOrder] = useState<string[]>();
+  useEffect(() => {
+    let request = 0;
+    function refresh() {
+      const current = ++request;
+      void keepReady()
+        .then((bank) => {
+          if (current === request)
+            setOrder(
+              bank.entries?.map((entry) => entry.revision) ?? bank.revisions,
+            );
+        })
+        .catch(() => {
+          if (current === request) setOrder(undefined);
+        });
+    }
+    refresh();
+    window.addEventListener('oxidal-bank-change', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      request++;
+      window.removeEventListener('oxidal-bank-change', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [session]);
+  return order;
+}
+
 /** Input and system readings on the left, output and signal health on the right.
  * @see docs/interface.md
  */
@@ -121,6 +153,7 @@ export function DeviceEdgeLanes({
 }: {
   blocks?: number;
   mixed?: {
+    context: Parameters<typeof rigContextFigures>[0];
     cursor?: CompareCursor | null;
     scene?: string | null;
     factory: boolean;
@@ -148,6 +181,7 @@ export function DeviceEdgeLanes({
   // and the output level, never over a meter (as in Storybook's Rig).
   const strips = useDockParts()?.strips;
   const beat = useBeatFigure();
+  const bank = useBankOrder(mixed?.cursor?.session);
   if (!resource) return null;
   const { levels, running } = resource;
   const input = loudest(levels?.input);
@@ -182,6 +216,19 @@ export function DeviceEdgeLanes({
       title: `${midiName ?? midiPort} ${midi?.connected ? 'connected' : 'not connected'}. Open Settings › MIDI`,
       onOpen: () => requestScreen({ screen: 'settings', section: 'midi' }),
     });
+  if (running) {
+    const kind = resource.preset?.kind;
+    const context =
+      mixed?.context ??
+      (kind === 'graph'
+        ? { source: 'Mine' as const, lv2: true }
+        : kind === 'owned'
+          ? { source: 'Mine' as const, native: true }
+          : kind === 'original'
+            ? { source: 'TONE3000' as const, native: true }
+            : undefined);
+    if (context) left.push(...rigContextFigures({ ...context, bank }));
+  }
   if (beat) right.push(beat);
   if (running && resource.preset?.kind !== 'graph') {
     const current = resource.rigLevel;
@@ -275,6 +322,11 @@ export function RigEdgeLanes({
   className?: string;
 }) {
   const { matching } = rig;
+  const internal =
+    matching?.manifest.extensions['urn:oxidal:authoring']?.internal_nodes;
+  const nodes = matching?.manifest.oxidal?.graph.nodes.filter(
+    (node) => !Array.isArray(internal) || !internal.includes(node.id),
+  );
   const scene = vm.soundingScene;
   const blocks = useTone3000Blocks(matching);
   const load = rigLoadFor(
@@ -285,6 +337,21 @@ export function RigEdgeLanes({
     <DeviceEdgeLanes
       className={className}
       mixed={{
+        context: {
+          revision: vm.state.configured?.revision,
+          prepared: vm.state.control?.prepared,
+          source: !matching
+            ? undefined
+            : rig.copyOnEdit?.copy === matching.revision
+              ? 'Mine'
+              : rig.sourceOrigin === 'oxidal_example'
+                ? 'Oxidal'
+                : rig.sourceOrigin === 'tone3000'
+                  ? 'TONE3000'
+                  : 'Mine',
+          native: nodes?.some((node) => node.kind === 'tone3000'),
+          lv2: nodes?.some((node) => node.kind === 'lv2'),
+        },
         cursor: vm.state.control,
         scene: scene?.id,
         factory:

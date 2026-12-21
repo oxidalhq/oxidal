@@ -1853,6 +1853,58 @@ test('mixed rig authoring: copy one block into a saved scene and refuse a stale 
   }
 });
 
+test('Focus reports bank order and standby readiness independently', async ({
+  page,
+  request,
+}) => {
+  const revision = await publish(request, echoRig('Bank meter'));
+  const other = await publish(request, echoRig('Standby meter'));
+  await mockRig(
+    page,
+    request,
+    revision,
+    [],
+    [{ revision: other, name: 'Standby meter' }],
+  );
+  const monitor = await (await request.get('/api/v1/monitor')).json();
+  await page.route('**/api/v1/monitor', (route) =>
+    route.fulfill({
+      json: {
+        ...monitor,
+        source: 'Mixed rig',
+        rig_phase: 'running',
+        preset: { kind: 'rig', id: revision },
+      },
+    }),
+  );
+  const revisions = [other, revision];
+  await page.route('**/api/v1/presets/keep-ready', (route) =>
+    route.fulfill({ json: { revisions } }),
+  );
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/#rig');
+    const slot = page.getByRole('button', { name: 'Gapless Bank 2 of 2' });
+    await slot.click();
+    await expect(
+      page.getByRole('dialog', { name: 'Gapless Bank' }),
+    ).toContainText('1 ready');
+    await page.keyboard.press('Escape');
+    revisions.pop();
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('oxidal-bank-change')),
+    );
+    await expect(
+      page.getByRole('button', { name: 'Gapless Bank Outside · 1' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Source Mine · LV2' }),
+    ).toBeVisible();
+  } finally {
+    await remove(request, [revision, other]);
+  }
+});
+
 test('Focus keeps the Classic empty heading out of an audio restart', async ({
   page,
   request,

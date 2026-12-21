@@ -122,6 +122,70 @@ export function rigFigures(
   return { left, right };
 }
 
+/** The bank order belongs to the Library. Only the worker can confirm standby rigs. */
+export function rigContextFigures({
+  source,
+  native,
+  lv2,
+  bank,
+  revision,
+  prepared,
+}: {
+  source?: 'Mine' | 'Oxidal' | 'TONE3000';
+  native?: boolean;
+  lv2?: boolean;
+  bank?: readonly string[];
+  revision?: string;
+  prepared?: readonly { revision: string; error?: string | null }[];
+}): EdgeFigure[] {
+  const figures: EdgeFigure[] = [];
+  if (bank) {
+    const index = revision ? bank.indexOf(revision) : -1;
+    const ready = new Set(
+      prepared?.filter((p) => !p.error).map((p) => p.revision),
+    );
+    const count = bank.filter((id) => id !== revision && ready.has(id)).length;
+    const position =
+      index >= 0
+        ? `${index + 1} of ${bank.length}`
+        : `Outside · ${bank.length}`;
+    figures.push({
+      label: 'Gapless Bank',
+      value: bank.length ? position : 'Empty',
+      title: !bank.length
+        ? 'Add presets in Library › Gapless Bank.'
+        : (index >= 0
+            ? `Playing slot ${index + 1} of ${bank.length}.`
+            : `This rig is outside the bank of ${bank.length} presets.`) +
+          ` ${count} ready to switch. The playing rig is counted separately.`,
+    });
+  }
+  if (source) {
+    const type = native && lv2 ? 'Hybrid' : native ? 'T3K' : lv2 ? 'LV2' : '';
+    figures.push({
+      label: 'Source',
+      value:
+        source === 'TONE3000' && type === 'T3K'
+          ? source
+          : [source, type].filter(Boolean).join(' · '),
+      title:
+        (source === 'Mine'
+          ? 'Your own rig or working copy.'
+          : source === 'Oxidal'
+            ? 'Oxidal factory preset.'
+            : 'TONE3000 preset.') +
+        (type === 'Hybrid'
+          ? ' Hybrid combines TONE3000 and LV2 blocks.'
+          : native
+            ? ' TONE3000 blocks only.'
+            : lv2
+              ? ' LV2 effects only.'
+              : ''),
+    });
+  }
+  return figures;
+}
+
 /** Compare the corrected reference phrase before manual boost or master volume.
  * @see docs/audio.md#even-out
  */
