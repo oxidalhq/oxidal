@@ -15,6 +15,7 @@ import { Caption, Eyebrow } from '@oxidal/design-system/components/text';
 
 import { AdjustmentDialog } from '../../AdjustmentDialog';
 import { type MediaAsset, originalPath, updateAsset } from '../../api';
+import { LiveSections } from '../../features/library/LinkedSheet';
 import { deviceSentence } from '../../lib/friendlyError';
 import { formatDb, formatTime } from '../../lib/playerClock';
 import { PerformanceTempo } from './PerformanceTempo';
@@ -641,6 +642,7 @@ export function BackingPanelBody({
               disabled={shown === 'unavailable'}
             />
             <CompactTransport />
+            <LiveSections />
             {notice && (
               <Caption role="status" className="text-xs">
                 {notice}

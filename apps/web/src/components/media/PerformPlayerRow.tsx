@@ -7,6 +7,7 @@ import { MusicNote } from '@phosphor-icons/react';
 import { Button } from '@oxidal/design-system/components/button';
 import { Caption } from '@oxidal/design-system/components/text';
 
+import { LiveSections } from '../../features/library/LinkedSheet';
 import { formatTime } from '../../lib/playerClock';
 import { usePlayerPosition, useSessionMedia } from './sessionMedia';
 import { StateChip } from './StateChip';
@@ -89,6 +90,7 @@ export function PerformPlayerRow() {
         {muted && <strong>Output muted</strong>}
       </span>
       <CompactTransport next />
+      <LiveSections />
       {shown === 'unavailable' && (
         <Button
           variant="outline"

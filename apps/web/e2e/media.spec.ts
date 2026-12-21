@@ -742,10 +742,13 @@ test('saved section cues restore exact source frames at reduced speed without ch
     )
       writes.push(r.url());
   });
-  const openCues = async () => {
+  const showPlayer = async () => {
     const full = page.getByRole('button', { name: 'Open full player' });
     if (!(await full.isVisible())) await openTool(page, 'Player');
-    await full.click();
+    return full;
+  };
+  const openCues = async () => {
+    await (await showPlayer()).click();
     return page.getByRole('dialog', { name: 'Backing player' });
   };
   const tool = await openCues();
@@ -766,6 +769,17 @@ test('saved section cues restore exact source frames at reduced speed without ch
   await command('set_practice_range', { range: null });
   await command('seek_to', { frame: 0 });
   await page.reload();
+  await showPlayer();
+  const strip = page.getByRole('button', { name: /Section cues.*Next · Solo/ });
+  await strip.click();
+  await page
+    .getByRole('dialog', { name: 'Jump to section' })
+    .getByRole('button', { name: 'Cue' })
+    .click();
+  await expect.poll(async () => (await read()).frame).toBe(range.a);
+  await expect(
+    page.getByRole('button', { name: /Now · Solo \/ Lead/ }),
+  ).toBeVisible();
   const reopened = await openCues();
   await reopened.getByText('Section cues', { exact: true }).click();
   await expect(reopened.getByText('Scene · Lead')).toBeVisible();

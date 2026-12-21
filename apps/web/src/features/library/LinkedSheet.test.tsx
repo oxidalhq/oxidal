@@ -17,12 +17,13 @@ import {
   type SheetDocument,
   type SheetLinks,
 } from '../../api';
-import { LinkedSheet, LinkedSheetProvider } from './LinkedSheet';
+import { LinkedSheet, LinkedSheetProvider,LiveSections } from './LinkedSheet';
 import { resolveSheet, SHEETS_CHANGED } from './sheetResolution';
 
 const live = vi.hoisted(() => ({
   preset: { kind: 'rig' as const, id: 'a'.repeat(64) },
   track: 'track-one',
+  send: vi.fn(),
   occurrence: null as {
     entry: { id: string; settings: { own_media: boolean; sheet?: string } };
   } | null,
@@ -35,7 +36,12 @@ vi.mock('../../monitorFeed', () => ({
   }),
 }));
 vi.mock('../../components/media/sessionMedia', () => ({
-  useSessionMedia: () => ({ player: { track: { id: live.track } } }),
+  usePlayerPosition: () => ({ at: 1 }),
+  useSessionMedia: () => ({
+    tracks: [],
+    send: live.send,
+    player: { track: { id: live.track, rate: 48000, frames: 192000 } },
+  }),
 }));
 const sheet = (id: string, title: string): SheetDocument => ({
   id,
@@ -66,6 +72,7 @@ const links = (): SheetLinks => ({
 });
 beforeEach(() => {
   vi.clearAllMocks();
+  live.track = 'track-one';
   localStorage.clear();
   live.preset.id = 'a'.repeat(64);
   live.occurrence = null;
@@ -173,4 +180,40 @@ it('respects an explicitly empty sheet on a repeated set entry in Stage and the 
   await waitFor(() =>
     expect(screen.getAllByRole('heading', { name: 'Second' })).toHaveLength(2),
   );
+});
+
+it('uses track cues alongside preset lyrics and clears them on a track change', async () => {
+  vi.mocked(chordSheet).mockImplementation(async (id) => ({
+    ...sheet(id, id),
+    section_cues:
+      id === 'track-song'
+        ? [
+            {
+              asset: live.track,
+              rate: 48000,
+              frames: 192000,
+              a: 24000,
+              b: 96000,
+              name: 'Solo',
+              scene: 'Lead',
+            },
+          ]
+        : [],
+  }));
+  const view = () => (
+    <LinkedSheetProvider connected>
+      <LiveSections />
+    </LinkedSheetProvider>
+  );
+  const { rerender } = render(view());
+  const trigger = await screen.findByRole('button', { name: /Now · Solo/ });
+  fireEvent.click(trigger);
+  fireEvent.click(await screen.findByRole('button', { name: 'Loop' }));
+  expect(live.send).toHaveBeenCalledWith(
+    { kind: 'set_practice_range', range: { a: 24000, b: 96000 } },
+    'track-one',
+  );
+  live.track = 'unlinked';
+  rerender(view());
+  expect(screen.queryByRole('button', { name: /Now · Solo/ })).toBeNull();
 });

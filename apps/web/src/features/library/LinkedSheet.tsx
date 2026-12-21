@@ -24,7 +24,12 @@ import {
   type SheetLinks,
 } from '../../api';
 import { useCommands } from '../../commandStore';
-import { useSessionMedia } from '../../components/media/sessionMedia';
+import { CueStrip } from '../../components/media/CueStrip';
+import {
+  mixSourceOf,
+  usePlayerPosition,
+  useSessionMedia,
+} from '../../components/media/sessionMedia';
 import { friendlyError } from '../../lib/friendlyError';
 import { useMonitorFeed } from '../../monitorFeed';
 import { subscribeSheetMidi } from '../../sheetMidi';
@@ -33,6 +38,7 @@ import { resolveSheet, SHEETS_CHANGED } from './sheetResolution';
 type Reading = { document: SheetDocument; source: string };
 type SharedSheet = {
   reading?: Reading;
+  links?: SheetLinks;
   source: string;
   sheet?: string;
   loading: boolean;
@@ -204,6 +210,7 @@ export function LinkedSheetProvider({
     <LinkedSheetContext.Provider
       value={{
         reading,
+        links: connected && !linkError ? links : undefined,
         source,
         sheet,
         loading: !!sheet && loading,
@@ -325,5 +332,71 @@ export function LinkedSheet({ stage = false }: { stage?: boolean }) {
         />
       )}
     </section>
+  );
+}
+
+/** Track timings follow the backing audio even when the displayed words come from a preset. @see docs/media.md */
+export function LiveSections() {
+  const shared = useContext(LinkedSheetContext);
+  const { player, tracks, pending, send, shown } = useSessionMedia();
+  const { at } = usePlayerPosition();
+  const track = player?.track;
+  const asset = tracks.find((t) => t.id === track?.id);
+  const original = player?.stems?.source ?? (asset && mixSourceOf(asset));
+  const links = shared?.links;
+  const link =
+    resolveSheet(links?.links ?? [], null, track?.id) ??
+    resolveSheet(links?.links ?? [], null, original);
+  const id = link?.available ? link.sheet : undefined;
+  const revision = links?.registry_revision;
+  const fromReader = !!id && shared?.sheet === id;
+  const [extra, setExtra] = useState<{
+    revision?: string;
+    document: SheetDocument;
+  }>();
+  useEffect(() => {
+    if (!id || fromReader) return;
+    let active = true;
+    void chordSheet(id).then(
+      (document) => {
+        if (active) setExtra({ revision, document });
+      },
+      () => {
+        if (active) setExtra(undefined);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [id, fromReader, revision]);
+  if (
+    !track ||
+    !id ||
+    link?.target.kind !== 'track' ||
+    shown === 'unavailable' ||
+    shown === 'empty'
+  )
+    return null;
+  const readerDoc =
+    shared && !shared.error && shared.reading?.source === shared.source
+      ? shared.reading.document
+      : undefined;
+  const trackDoc = extra?.revision === revision ? extra?.document : undefined;
+  const doc = fromReader ? readerDoc : trackDoc;
+  if (doc?.id !== id || !doc.section_cues?.length) return null;
+  return (
+    <CueStrip
+      key={track.id + doc.revision}
+      cues={doc.section_cues}
+      track={track}
+      frame={Math.round(at * track.rate)}
+      source={link.target.asset}
+      pending={pending}
+      active={player.range}
+      seek={(frame) => void send({ kind: 'seek_to', frame }, track.id)}
+      loop={(range) =>
+        void send({ kind: 'set_practice_range', range }, track.id)
+      }
+    />
   );
 }
