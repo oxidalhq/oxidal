@@ -3159,3 +3159,37 @@ test('mixed rig authoring: Focus rig health opens on demand without leaving the 
     await remove(request, [first]);
   }
 });
+
+test('mixed rig authoring: Focus compare scenes leaves the playing scene unchanged', async ({
+  page,
+  request,
+}) => {
+  const first = await publish(request, echoRig('Compare test'));
+  await mockRig(page, request, first);
+  await page.addInitScript(() =>
+    localStorage.setItem('oxidal.rig.layout', JSON.stringify('focus')),
+  );
+  try {
+    await page.goto('/#rig');
+    await expect(page.getByTestId('active-preset')).toHaveText('Compare test');
+    await page.getByRole('button', { name: 'Scenes · Clean' }).click();
+    await page
+      .getByRole('button', { name: 'Scene options', exact: true })
+      .click();
+    await page.getByRole('button', { name: 'Compare scenes' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Compare scenes' });
+    await expect(dialog.getByText('1 difference')).toBeVisible();
+    await dialog.getByRole('combobox', { name: 'First scene' }).click();
+    await page.getByRole('option', { name: 'Lead' }).click();
+    await expect(
+      dialog.getByRole('combobox', { name: 'Second scene' }),
+    ).toContainText('Clean');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(
+      page.getByRole('button', { name: 'Scenes · Clean' }),
+    ).toBeAttached();
+  } finally {
+    await remove(request, [first]);
+  }
+});

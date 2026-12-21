@@ -116,6 +116,9 @@ moment.
 
 ### Scenes, saving and history
 
+- **Compare settings** — Open **Scenes → Scene options (…) → Compare scenes** on a rig with two or more scenes. Pick a pair to see which path gains, effect controls and bypass settings differ. The playing scene stays selected. The comparison uses the loaded scene definitions and excludes pending edits.
+- **Compare playback** — In Focus, click the health dot beside Mute and choose [Rig health](monitoring.md#rig-health-in-focus). On phones, find the dot under **Preset actions (…)**. Check the recorded output peaks, DSP load and xruns for scenes you played.
+
 | What you see              | Meaning                                                       |
 | ------------------------- | ------------------------------------------------------------- |
 | **Scene ·** and a name    | The scene that is playing. Press it to switch or edit scenes. |

@@ -21,6 +21,7 @@ import { DockableSheet } from '@oxidal/design-system/patterns/tool-dock';
 
 import { AdjustmentDialog } from '../../AdjustmentDialog';
 import { setCommands } from '../../commandStore';
+import { CompareScenes } from '../../CompareScenes';
 import { Morph } from '../../Morph';
 import { SceneChange } from '../../SceneChange';
 import { startScenes } from '../../sceneEdit';
@@ -54,6 +55,7 @@ export function SceneEditor({
   const [said, say] = useState({ text: '', preset: '' });
   const notice = said.preset === preset ? said.text : '';
   const setNotice = (text: string) => say({ text, preset });
+  const [compare, setCompare] = useState(false);
   const [gridOpen, setGridOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -277,6 +279,18 @@ export function SceneEditor({
                 >
                   Edit scenes
                 </Button>
+                {state.control.scenes.scenes.length > 1 && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setOptionsOpen(false);
+                      setCompare(true);
+                    }}
+                  >
+                    Compare scenes
+                  </Button>
+                )}
                 {editingScene && (
                   <Button
                     size="sm"
@@ -322,6 +336,18 @@ export function SceneEditor({
           onSelect={selectScene}
         />
       )}
+      {compare &&
+        state.control?.scenes &&
+        state.control.scenes.scenes.length > 1 && (
+          <CompareScenes
+            rig={matching}
+            key={session}
+            scenes={state.control.scenes.scenes}
+            active={state.control.scene}
+            controls={state.control.controls}
+            close={() => setCompare(false)}
+          />
+        )}
       <Morph
         state={state}
         rig={rig}

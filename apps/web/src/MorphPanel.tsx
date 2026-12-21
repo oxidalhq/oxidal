@@ -5,16 +5,10 @@
 import { useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@oxidal/design-system/components/select';
 import { Slider } from '@oxidal/design-system/components/slider';
 import { Caption } from '@oxidal/design-system/components/text';
 
+import { ControlChoice as Choice } from './ControlChoice';
 import type {
   MorphGesture,
   MorphMode,
@@ -43,38 +37,6 @@ const modes: Record<MorphMode, [string, string]> = {
   ],
 };
 type Scene = { id: string; name: string };
-function Choice({
-  label,
-  value,
-  items,
-  change,
-  disabled,
-}: {
-  label: string;
-  value: string;
-  items: [string, string][];
-  change: (id: string) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <div className="grid min-w-0 gap-1">
-      <Caption>{label}</Caption>
-      <Select disabled={disabled} value={value} onValueChange={change}>
-        <SelectTrigger aria-label={label}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {items.map(([id, name]) => (
-            <SelectItem key={id} value={id}>
-              {name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
-
 type PanelProps = {
   scenes: Scene[];
   profile: MorphProfile;
