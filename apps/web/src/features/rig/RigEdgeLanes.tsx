@@ -219,7 +219,7 @@ export function DeviceEdgeLanes({
   const output = loudest(levels?.output);
   const { left, right } = rigFigures(input, output, {
     ...resource,
-    activeScene: mixed?.activeScene,
+    activeScene: mixed ? mixed.activeScene : running ? 0 : undefined,
     autoScene: running ? autoScene : undefined,
   });
   if (load)
@@ -409,7 +409,9 @@ export function RigEdgeLanes({
                 name: scene.name,
                 open: onScenes,
               }
-            : undefined,
+            : matching && !vm.sceneList.length
+              ? 0
+              : undefined,
         factory:
           matching?.manifest.extensions['urn:oxidal:authoring']?.origin ===
           'oxidal_example',

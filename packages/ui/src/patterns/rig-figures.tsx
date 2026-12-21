@@ -22,12 +22,15 @@ export function rigFigures(
     };
     sceneName?: string | null;
     autoScene?: { value: string; title: string };
-    activeScene?: {
-      position: number;
-      total: number;
-      name: string;
-      open?: () => void;
-    };
+    /** Zero means the rig has no scenes. Omit while its scene list is unknown. */
+    activeScene?:
+      | 0
+      | {
+          position: number;
+          total: number;
+          name: string;
+          open?: () => void;
+        };
     offset?: number | null;
     timing?: { text: string; over: boolean } | null;
     presetXruns?: number | null;
@@ -66,7 +69,13 @@ export function rigFigures(
       attention: resource.muted || output > -3 || resource.silentOutput,
     });
   const scene = resource.activeScene;
-  if (scene && scene.position > 0 && scene.position <= scene.total) {
+  if (scene === 0) {
+    right.push({
+      label: 'Scenes',
+      value: '0',
+      title: 'This rig has no scenes.',
+    });
+  } else if (scene && scene.position > 0 && scene.position <= scene.total) {
     const prefix = `${scene.position} of ${scene.total} – `;
     const name = Array.from(scene.name);
     const limit = Math.max(4, 20 - prefix.length);

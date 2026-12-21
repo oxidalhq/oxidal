@@ -20,12 +20,13 @@ function Preview({
   status?: 'factory' | 'imported' | 'modified' | 'pending' | 'unmeasured';
 }) {
   const { left, right } = rigFigures(-18.4, hot ? -1 : -12.4, {
-    sceneName: 'Brutal',
+    sceneName: status === 'imported' ? undefined : 'Brutal',
     autoScene: {
       value: 'A again → Rigs',
       title: 'Chocolate 1 · 01 · Scenes. Press A again for rigs.',
     },
-    activeScene: { position: 1, total: 4, name: 'Brutal' },
+    activeScene:
+      status === 'imported' ? 0 : { position: 1, total: 4, name: 'Brutal' },
     offset: 0,
     readings: {
       dsp: { p95: hot ? 0.94 : 0.42, peak: hot ? 0.99 : 0.58 },
@@ -141,7 +142,15 @@ export const Normal: Story = {
 export const UnderLoad: Story = { args: { hot: true } };
 export const LargeLabels: Story = { args: { scale: 1.6 } };
 
-export const Imported: Story = { args: { status: 'imported' } };
+export const Imported: Story = {
+  args: { status: 'imported' },
+  play: async ({ canvasElement }) => {
+    if (window.innerHeight <= 560) return;
+    await expect(
+      within(canvasElement).getByRole('button', { name: 'Scenes 0' }),
+    ).toBeVisible();
+  },
+};
 export const Modified: Story = { args: { status: 'modified' } };
 export const Pending: Story = { args: { status: 'pending' } };
 export const Unmeasured: Story = { args: { status: 'unmeasured' } };

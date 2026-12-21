@@ -101,3 +101,18 @@ it('shows the sounding scene independently of trim and keeps the full name in it
   expect(figures(3)[0]?.value).toMatch(/^3 of 4 – Brutal.*…$/);
   expect(figures(3)[0]?.title).toContain(name);
 });
+
+it('keeps zero scenes above Auto Scene and leaves an unknown count blank', () => {
+  const resource = {
+    readings: {},
+    autoScene: { value: 'Rigs', title: 'Pick a rig' },
+  };
+  const { right } = rigFigures(null, null, { ...resource, activeScene: 0 });
+  expect(right.map(({ label, value }) => [label, value])).toEqual([
+    ['Scenes', '0'],
+    ['Auto Scene', 'Rigs'],
+  ]);
+  expect(
+    rigFigures(null, null, resource).right.map((item) => item.label),
+  ).toEqual(['Auto Scene']);
+});
