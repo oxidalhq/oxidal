@@ -22,6 +22,9 @@ Oxidal is an open-source guitar and bass amp modeler and multi-effects processor
 ## Rig editor and preset library
 
 - **Focus canvas** — Arrange blocks, pin controls and add notes to the rig. Edit the chain with audio stopped, including when a rig exceeds the device’s processing capacity.
+- **Compare scenes** — Check path levels, control values and bypass changes between two scenes while the current scene keeps playing.
+- **Morph** — Move between two scenes’ path levels and smooth LV2 settings. Tap a footswitch to start, hold the mix with a second tap and reverse with a third.
+- **Rig health** — Open the status dot beside Mute in Focus to check the running rig.
 - **Load estimate** — Check the estimated processing cost of each path before playback. Capacity depends on the models, effects, buffer size and hardware. There is no fixed number of slots.
 - **Preset versions** — Save named versions and restore earlier settings. Editing an imported preset leaves the original file intact.
 - **TONE3000 catalogue** — Connect an account to search for captures and audition them through the current rig with **Try through my rig**.
@@ -62,7 +65,8 @@ The ARM64 bundle includes the **LittleFly** overdrive. Ten optional LV2 packs ar
 
 - **Oxidal Splitter** — The ARM64 bundle includes the runner and ONNX Runtime. Four- and six-stem separation requires [compatible model files](https://github.com/oxidalhq/oxidal/blob/v1.0.0/docs/media.md#splitter-runtime) licensed for your use. Model weights are excluded. Importing existing stems works without them. Mute, solo and adjust individual levels during playback. Save multiple mixes per song and export individual stems as WAV files.
 - **Backing tracks** — Seek on the waveform, set A/B loops and adjust speed from 0.5× to 1.5× without changing pitch. Detect tempo, correct the downbeat and set the click level independently. MIDI controls include pause, track selection and ten-second jumps.
-- **Songbook** — Import ChordPro, Markdown or plain text. Display scrolling chord sheets beside the rig and link them to set list entries.
+- **Songbook** — Import ChordPro, Markdown or plain text. Display scrolling chord sheets beside the rig and link them to set list entries. Insert sections and jump to individual verses or repeated choruses.
+- **Section cues** — Save timestamps and A–B loops with a linked backing track. See the current and next sections in Focus and Perform. Cue a section or loop a passage without switching the rig. Scene names are reminders.
 - **DI recording and reamping** — Record the dry instrument while monitoring the full rig. Replay the same take through different presets or scenes. Reamps exclude the backing track and can include up to ten seconds of delay and reverb tails.
 
 ### Metronome

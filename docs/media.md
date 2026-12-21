@@ -92,6 +92,8 @@ In **Library → Songbook**, open a song and choose **Link to…** to link the b
 | Adjust timing                   | **Edit → Use playhead** replaces a loop with a marker. **Use A–B** replaces the saved timing with the current selection.                               |
 | Stop repeating                  | **End loop** leaves the cue saved. **Remove** deletes the saved cue after confirmation and leaves playback alone.                                      |
 
+In the compact **Player** in Focus or the transport in **Perform**, open the section strip to see the saved times for this track. Choose **Cue** to jump, **Loop** to repeat a range or **End loop** to release it. To add or change timings, open the full player. The strip stays hidden when no saved timing matches the track.
+
 For example, mark the start of the chorus and save the solo as a loop. Slow the song to 75% and select **Loop** on the solo. The same notes repeat because Oxidal saves the start and end as frames of the original track.
 
 - **Now** and **Next** show the section and scene reminder. A marker lasts until the next cue. A loop ends at B. Overlapping ranges stay selectable, with no automatic choice between them.

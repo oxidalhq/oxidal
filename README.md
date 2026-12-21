@@ -172,6 +172,10 @@ rig. On an e-paper screen, Focus draws without animation. The earlier
 
 See the [interface guide](docs/interface.md).
 
+Use [Compare scenes](docs/interface.md#scenes-saving-and-history) to see which path levels,
+controls and bypass settings change before you switch. Open [Rig health](docs/monitoring.md#rig-health-in-focus)
+from the status dot beside Mute to check the running rig.
+
 ### Morph with a footswitch
 
 Move between two scenes’ path levels and smooth LV2 settings. Tap once to start, tap again to hold the mix, then tap to reverse. [See the Morph guide](docs/morph.md) for timing diagrams, an example four-switch page and expression control.
@@ -297,7 +301,11 @@ so you can mute the guitar and play the part yourself. The splitter needs model
 files that you supply.
 
 **Library → Songbook** imports and edits ChordPro, Markdown and plain-text
-chord sheets.
+chord sheets. Jump to a verse or pick a specific chorus from **Sections**.
+Link a backing track and [save timestamps and A–B loops](docs/media.md#save-a-timestamp-or-loop).
+In Focus and Perform, the player shows the current and next sections.
+**Cue** jumps to a section and **Loop** repeats a passage. Scene names are reminders.
+You choose when to switch sounds.
 
 See [backing tracks, stems and chord sheets](docs/media.md).
 
