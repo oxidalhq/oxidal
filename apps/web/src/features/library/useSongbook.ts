@@ -128,6 +128,14 @@ export function useSongbook(connected: boolean) {
       active = false;
     };
   }, [refresh]);
+  useEffect(() => {
+    const changed = (event: Event) => {
+      if (event instanceof CustomEvent && event.detail === 'section-cues')
+        void refresh().catch(() => {});
+    };
+    window.addEventListener(SHEETS_CHANGED, changed);
+    return () => window.removeEventListener(SHEETS_CHANGED, changed);
+  }, [refresh]);
   const selectedRevision = page?.sheets.find(
     (sheet) => sheet.id === selected,
   )?.revision;

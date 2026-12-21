@@ -691,3 +691,121 @@ test('Focus track selection returns to the expanded dock', async ({
     page.getByRole('button', { name: 'Compact player' }),
   ).toBeVisible();
 });
+
+test('saved section cues restore exact source frames at reduced speed without changing the rig', async ({
+  page,
+  request,
+}) => {
+  await useClassicNavigation(page);
+  await importFixture(page);
+  const asset = (await (await request.get('/api/v1/media')).json()).assets[0]
+    .id;
+  const sheets = '/api/v1/media/sheets';
+  const registry = await (await request.get(sheets)).json();
+  const created = await (
+    await request.post(sheets, {
+      data: {
+        expected: registry.registry_revision,
+        title: 'Rehearsal',
+        format: 'markdown',
+        source: '## Solo\nHold the note',
+      },
+    })
+  ).json();
+  const link = await request.put(sheets + '/links', {
+    data: {
+      expected: created.registry_revision,
+      target: { kind: 'track', asset },
+      sheet: created.sheet.id,
+    },
+  });
+  expect(link.ok(), await link.text()).toBe(true);
+  async function command(kind: string, fields: Record<string, unknown>) {
+    const response = await request.post('/api/v1/player/commands', {
+      data: {
+        requestId: crypto.randomUUID(),
+        origin: 'api',
+        command: { kind, ...fields },
+      },
+    });
+    expect(response.ok(), await response.text()).toBe(true);
+  }
+  await command('cue', { asset });
+  const range = { a: 1223, b: 15555 };
+  await command('set_practice_range', { range });
+  await command('set_speed', { percent: 75 });
+  const writes: string[] = [];
+  page.on('request', (r) => {
+    if (
+      r.method() === 'POST' &&
+      /\/(rig-audio|player\/commands)$/.test(r.url())
+    )
+      writes.push(r.url());
+  });
+  const openCues = async () => {
+    const full = page.getByRole('button', { name: 'Open full player' });
+    if (!(await full.isVisible())) await openTool(page, 'Player');
+    await full.click();
+    return page.getByRole('dialog', { name: 'Backing player' });
+  };
+  const tool = await openCues();
+  await tool.getByText('Section cues', { exact: true }).click();
+  await tool.getByRole('button', { name: 'Save A–B' }).click();
+  await tool.getByRole('button', { name: '1 · Solo' }).click();
+  await tool.getByLabel('Scene reminder (optional)').fill('Lead');
+  await tool.getByRole('button', { name: 'Save cue', exact: true }).click();
+  await expect(tool.getByText('Section cues saved.')).toBeVisible();
+  expect(writes).toEqual([]);
+  const read = async () => (await request.get('/api/v1/player')).json();
+  const saved = await (
+    await request.get(sheets + '/' + created.sheet.id)
+  ).json();
+  expect(saved.section_cues).toMatchObject([
+    { asset, name: 'Solo', scene: 'Lead', ...range },
+  ]);
+  await command('set_practice_range', { range: null });
+  await command('seek_to', { frame: 0 });
+  await page.reload();
+  const reopened = await openCues();
+  await reopened.getByText('Section cues', { exact: true }).click();
+  await expect(reopened.getByText('Scene · Lead')).toBeVisible();
+  await reopened.getByRole('button', { name: 'Cue', exact: true }).click();
+  await expect.poll(async () => (await read()).frame).toBe(range.a);
+  await reopened.getByRole('button', { name: 'Loop', exact: true }).click();
+  await expect
+    .poll(read)
+    .toMatchObject({ speedPercent: 75, range, track: { id: asset } });
+  const cueRow = reopened.getByRole('group', { name: /^Solo ·/ });
+  await cueRow.getByRole('button', { name: 'Edit' }).click();
+  await reopened.getByLabel('Section name').fill('Last solo');
+  await reopened.getByRole('button', { name: 'Save cue' }).click();
+  const last = reopened.getByRole('group', { name: /^Last solo ·/ });
+  await expect(last).toBeVisible();
+  await last.getByRole('button', { name: 'Remove' }).click();
+  await last.getByRole('button', { name: 'Remove cue' }).click();
+  await expect(last).toHaveCount(0);
+  await reopened.getByRole('button', { name: 'Mark here' }).click();
+  await reopened.getByLabel('Section name').fill('Intro');
+  const path = sheets + '/' + created.sheet.id;
+  const latest = await (await request.get(path)).json();
+  expect(latest.section_cues ?? []).toEqual([]);
+  const concurrent = await request.patch(path, {
+    data: {
+      expected: latest.revision,
+      title: latest.title,
+      format: latest.format,
+      source: '## Updated lyrics',
+    },
+  });
+  expect(concurrent.ok()).toBe(true);
+  await reopened.getByRole('button', { name: 'Save cue' }).click();
+  await expect(
+    reopened.getByRole('alert').filter({ hasText: 'Reload cues' }),
+  ).toBeVisible();
+  await expect(reopened.getByLabel('Section name')).toHaveValue('Intro');
+  expect((await (await request.get(path)).json()).source).toEqual(
+    '## Updated lyrics',
+  );
+  expect((await read()).range).toEqual(range);
+  expect(writes.filter((url) => url.endsWith('/rig-audio'))).toEqual([]);
+});

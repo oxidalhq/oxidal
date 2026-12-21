@@ -79,7 +79,28 @@ Open the **Practice** section and choose
 - The click follows the output routing, including Mute.
 - A song with uncertain beats can use a tempo and first beat you enter.
 
-How it works:
+#### Save a timestamp or loop
+
+In **Library → Songbook**, open a song and choose **Link to…** to link the backing track. Cue that track and open **Full player → Practice → Section cues**. This uses the track’s link even if the playing preset has a different chord sheet.
+
+| To                              | Action                                                                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Remember a change while playing | Press **Mark here**. The position is captured immediately, so you can take your time naming it.                                                        |
+| Rehearse a passage              | Choose A and B on the waveform or with **Set A** and **Set B**, at least 0.25 seconds apart. Press **Save A–B**.                                       |
+| Identify the sound              | Pick a song heading or enter a section name. Optionally enter a scene reminder such as **Lead**, then **Save cue**.                                    |
+| Return to a passage             | **Cue** seeks to its start. A paused track stays paused. **Loop** applies the saved range. If already inside the range, playback continues from there. |
+| Adjust timing                   | **Edit → Use playhead** replaces a loop with a marker. **Use A–B** replaces the saved timing with the current selection.                               |
+| Stop repeating                  | **End loop** leaves the cue saved. **Remove** deletes the saved cue after confirmation and leaves playback alone.                                      |
+
+For example, mark the start of the chorus and save the solo as a loop. Slow the song to 75% and select **Loop** on the solo. The same notes repeat because Oxidal saves the start and end as frames of the original track.
+
+- **Now** and **Next** show the section and scene reminder. A marker lasts until the next cue. A loop ends at B. Overlapping ranges stay selectable, with no automatic choice between them.
+- Scene reminders are text. They never load a preset, switch scenes or send MIDI. Each cue keeps the name you saved, even if you later rename a heading.
+- A saved stem mix can use its source track’s link if the mix has none. The sample rate and frame count must match. A different track with the same title cannot inherit the timings.
+- Cues are saved on the device with the linked song and included in Songbook backups. A text or ChordPro download contains the original sheet only. Protect allows recall and blocks edits.
+- If another browser saves the song first, the Player keeps your draft and refuses the stale update. Copy any notes you need before **Reload cues**, which discards the draft.
+
+#### Practice timing
 
 - Tempo and beats are estimated offline from a 10 ms energy envelope, using
   autocorrelation and a dynamic-programming beat tracker

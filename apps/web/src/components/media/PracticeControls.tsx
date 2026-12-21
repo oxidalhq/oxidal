@@ -24,6 +24,7 @@ import { type PracticeTiming, practiceTiming, sendTempo } from '../../api';
 import type { PlayerCommand } from '../../generated/contract';
 import { deviceSentence } from '../../lib/friendlyError';
 import { clock } from '../../lib/playerClock';
+import { PracticeSections } from './PracticeSections';
 import { usePlayerPosition, useProtect, useSessionMedia } from './sessionMedia';
 
 type ClickCommand = Extract<PlayerCommand, { kind: 'set_click' }>['click'];
@@ -386,6 +387,19 @@ export function PracticeControls() {
         )}
       </div>
 
+      <PracticeSections
+        track={track}
+        frame={atFrame}
+        selection={shown}
+        protectedMode={protect}
+        onLoop={(range) => {
+          void send({ kind: 'set_practice_range', range }, track.id).then(
+            (applied) => {
+              if (applied) setLocal(range ?? active);
+            },
+          );
+        }}
+      />
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span className="min-w-[4.5rem] text-sm font-semibold">Speed</span>
         <SegmentedControl
