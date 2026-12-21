@@ -21,6 +21,10 @@ function Preview({
 }) {
   const { left, right } = rigFigures(-18.4, hot ? -1 : -12.4, {
     sceneName: 'Brutal',
+    autoScene: {
+      value: 'A again → Rigs',
+      title: 'Chocolate 1 · 01 · Scenes. Press A again for rigs.',
+    },
     activeScene: { position: 1, total: 4, name: 'Brutal' },
     offset: 0,
     readings: {
@@ -121,6 +125,9 @@ export const Normal: Story = {
     ).toBeVisible();
     await expect(
       canvas.getByRole('button', { name: 'Scenes 1 of 4 – Brutal' }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole('button', { name: 'Auto Scene A again → Rigs' }),
     ).toBeVisible();
     const button = canvas.getByRole('button', { name: /Rig level Reference/ });
     await userEvent.click(button);

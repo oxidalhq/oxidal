@@ -172,6 +172,14 @@ export function bankControllers(
         name: multiple ? `Input ${source + 1} · ${device}` : device,
         page,
         hint,
+        autoScene:
+          !connected || !profile.auto_scene || !roles || !profile.entries.length
+            ? undefined
+            : !role
+              ? 'Rigs'
+              : role.selected == null
+                ? 'Pick a scene'
+                : `${sceneSwitch(role.selected)} again → Rigs`,
         label,
         scenes,
         rigLabel,

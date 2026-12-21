@@ -543,6 +543,12 @@ async function mockRig(
     restart: () => {
       state = { ...state, phase: 'starting', control: null };
     },
+    connectController: (input: string) => {
+      Object.assign(state.control, {
+        midi: { connected: true, events: 0, input_ports: [input] },
+      });
+      return state.control.session;
+    },
     changeCursor: () => {
       state.control = {
         ...state.control,
@@ -1859,7 +1865,7 @@ test('Focus reports bank order and standby readiness independently', async ({
 }) => {
   const revision = await publish(request, echoRig('Bank meter'));
   const other = await publish(request, echoRig('Standby meter'));
-  await mockRig(
+  const playing = await mockRig(
     page,
     request,
     revision,
@@ -1867,10 +1873,12 @@ test('Focus reports bank order and standby readiness independently', async ({
     [{ revision: other, name: 'Standby meter' }],
   );
   const monitor = await (await request.get('/api/v1/monitor')).json();
+  let sequence = monitor.sequence;
   await page.route('**/api/v1/monitor', (route) =>
     route.fulfill({
       json: {
         ...monitor,
+        sequence: ++sequence,
         source: 'Mixed rig',
         rig_phase: 'running',
         preset: { kind: 'rig', id: revision },
@@ -1878,6 +1886,39 @@ test('Focus reports bank order and standby readiness independently', async ({
     }),
   );
   const revisions = [other, revision];
+  const input = 'SINCO';
+  const session = playing.connectController(input);
+  const map = await (await request.get('/api/v1/midi/map')).json();
+  await page.route('**/api/v1/midi/map', (route) =>
+    route.fulfill({
+      json: {
+        ...map,
+        input,
+        bank_profiles: [
+          {
+            input,
+            channel: 1,
+            chocolate: true,
+            auto_scene: true,
+            scenes: 0,
+            entries: revisions,
+          },
+        ],
+      },
+    }),
+  );
+  const role = {
+    input,
+    rig_session: session,
+    map_revision: map.revision,
+    page_start: 0,
+    selected: 0,
+  };
+  await page.route('**/api/v1/midi/action', (route) =>
+    route.fulfill({
+      json: { seq: 1, ok: true, message: '', auto_scenes: [role] },
+    }),
+  );
   await page.route('**/api/v1/presets/keep-ready', (route) =>
     route.fulfill({ json: { revisions } }),
   );
@@ -1895,6 +1936,24 @@ test('Focus reports bank order and standby readiness independently', async ({
       page.getByRole('region', { name: 'Block controls' }),
     ).toBeVisible();
     await expect(scene).toBeVisible();
+    await page.evaluate(
+      (role) =>
+        window.dispatchEvent(
+          new CustomEvent('oxidal-bank-roles', { detail: [role] }),
+        ),
+      role,
+    );
+    await expect(
+      page.getByRole('button', { name: 'Auto Scene A again → Rigs' }),
+    ).toBeVisible();
+    await page.evaluate(() =>
+      window.dispatchEvent(
+        new CustomEvent('oxidal-bank-roles', { detail: [] }),
+      ),
+    );
+    await expect(
+      page.getByRole('button', { name: 'Auto Scene Rigs' }),
+    ).toBeVisible();
     await page.getByRole('button', { name: 'Fold controls' }).click();
     const loaded = page.getByRole('button', { name: /2 loaded/ });
     await loaded.click();

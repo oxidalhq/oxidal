@@ -11,8 +11,6 @@ import {
 } from '@oxidal/design-system/patterns/gapless-bank';
 
 import {
-  type MidiAction,
-  midiAction,
   type MidiMap,
   midiMap,
   type RigAudioState,
@@ -25,7 +23,7 @@ import {
   readBank,
   recallBankEntry,
 } from '../../presetChoices';
-import { bankControllers } from './bankController';
+import { useBankControllers } from './useBankControllers';
 
 function useBankDisclosure(preference: string, initial: boolean) {
   const [collapsed, setCollapsed] = useState(() => {
@@ -65,7 +63,7 @@ export function LiveBank({
   const [entries, setEntries] = useState<BankEntry[]>([]);
   const [mapping, setMapping] = useState<MidiMap>();
   const profiles = mapping ? (mapping.bank_profiles ?? []) : undefined;
-  const [roles, setRoles] = useState<MidiAction['auto_scenes']>();
+  const controllers = useBankControllers(mapping, state.control);
   const [savingMode, setSavingMode] = useState(false);
   const [names, setNames] = useState(new Map<string, string>());
   const [error, setError] = useState('');
@@ -119,26 +117,6 @@ export function LiveBank({
       window.removeEventListener('focus', refresh);
     };
   }, [state.session]);
-  useEffect(() => {
-    if (!mapping?.bank_profiles?.some((p) => p.auto_scene)) return;
-    let initial = true;
-    const receive = (event: Event) => {
-      initial = false;
-      setRoles((event as CustomEvent<MidiAction['auto_scenes']>).detail);
-    };
-    window.addEventListener('oxidal-bank-roles', receive);
-    void midiAction()
-      .then((action) => {
-        if (initial) setRoles(action.auto_scenes);
-      })
-      .catch(() => {
-        if (initial) setRoles(undefined);
-      });
-    return () => {
-      initial = false;
-      window.removeEventListener('oxidal-bank-roles', receive);
-    };
-  }, [mapping]);
   async function saveMode(input: string, automatic: boolean) {
     if (!mapping || disabled || savingMode) return;
     setSavingMode(true);
@@ -175,11 +153,6 @@ export function LiveBank({
     }
   }
   if (!entries.length || state.phase !== 'running') return null;
-  const controllers = bankControllers(
-    profiles,
-    state.control,
-    roles?.filter((role) => role.map_revision === mapping?.revision),
-  );
   const midi = state.control?.midi;
   const ports = midi?.input_ports ?? [];
   const tag = (source: number, text: string) =>

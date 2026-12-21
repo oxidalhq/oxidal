@@ -21,6 +21,7 @@ export function rigFigures(
       xruns?: number | null;
     };
     sceneName?: string | null;
+    autoScene?: { value: string; title: string };
     activeScene?: {
       position: number;
       total: number;
@@ -83,6 +84,8 @@ export function rigFigures(
       onOpen: scene.open,
     });
   }
+  if (resource.autoScene)
+    right.push({ label: 'Auto Scene', ...resource.autoScene, active: true });
   if (resource.sceneName && resource.offset != null)
     right.push({
       label: 'Scene trim',

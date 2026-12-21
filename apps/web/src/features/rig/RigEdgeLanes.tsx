@@ -14,9 +14,10 @@ import {
 import { RigLevelDetails } from '@oxidal/design-system/patterns/rig-levels';
 
 import {
-  type CompareCursor,
   keepReady,
   midiDevices,
+  type MidiMap,
+  midiMap,
   previewLevel,
   type RigAudioState,
 } from '../../api';
@@ -36,6 +37,7 @@ import {
   rigLoadValue,
   useTone3000Blocks,
 } from './rigLoad';
+import { useBankControllers } from './useBankControllers';
 import type { RigViewProps } from './useMixedRigSession';
 
 const loudest = (pair?: [number | null, number | null] | null) => {
@@ -108,12 +110,25 @@ function useMidiMessage(midi: RigMidi | undefined) {
 }
 
 // Read the device order without importing browser picks or changing the bank.
-function useBankOrder(session?: string) {
+function useBankStatus(control?: RigAudioState['control']) {
+  const session = control?.session;
+  const mapped = !!control?.midi?.input_ports?.length;
+  const [mapping, setMapping] = useState<MidiMap>();
+  const controllers = useBankControllers(mapped ? mapping : undefined, control);
   const [order, setOrder] = useState<string[]>();
   useEffect(() => {
     let request = 0;
     function refresh() {
       const current = ++request;
+      if (mapped) {
+        void midiMap()
+          .then((map) => {
+            if (current === request) setMapping(map);
+          })
+          .catch(() => {
+            if (current === request) setMapping(undefined);
+          });
+      }
       void keepReady()
         .then((bank) => {
           if (current === request)
@@ -133,8 +148,23 @@ function useBankOrder(session?: string) {
       window.removeEventListener('oxidal-bank-change', refresh);
       window.removeEventListener('focus', refresh);
     };
-  }, [session]);
-  return order;
+  }, [session, mapped]);
+  const automatic = controllers.filter((c) => c.autoScene);
+  const active = automatic.find((c) => c.autoScene !== 'Rigs') ?? automatic[0];
+  return {
+    bank: order,
+    autoScene: active?.autoScene
+      ? {
+          value:
+            controllers.length > 1
+              ? `${active.source + 1}·${active.autoScene}`
+              : active.autoScene,
+          title: automatic
+            .map((c) => [c.label, c.hint].filter(Boolean).join('. '))
+            .join(' · '),
+        }
+      : undefined,
+  };
 }
 
 /** Input and system readings on the left, output and signal health on the right.
@@ -155,7 +185,7 @@ export function DeviceEdgeLanes({
   mixed?: {
     context: Parameters<typeof rigContextFigures>[0];
     activeScene?: Parameters<typeof rigFigures>[2]['activeScene'];
-    cursor?: CompareCursor | null;
+    cursor?: RigAudioState['control'];
     scene?: string | null;
     factory: boolean;
     draft: boolean;
@@ -182,7 +212,7 @@ export function DeviceEdgeLanes({
   // and the output level, never over a meter (as in Storybook's Rig).
   const strips = useDockParts()?.strips;
   const beat = useBeatFigure();
-  const bank = useBankOrder(mixed?.cursor?.session);
+  const { bank, autoScene } = useBankStatus(mixed?.cursor);
   if (!resource) return null;
   const { levels, running } = resource;
   const input = loudest(levels?.input);
@@ -190,6 +220,7 @@ export function DeviceEdgeLanes({
   const { left, right } = rigFigures(input, output, {
     ...resource,
     activeScene: mixed?.activeScene,
+    autoScene: running ? autoScene : undefined,
   });
   if (load)
     left.push({

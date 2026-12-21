@@ -189,6 +189,13 @@ it('uses confirmed Auto Scene roles on the same page and releases stale ones', (
   expect(scenes?.binding('one')).toBe('01·A');
   expect(scenes?.scenes).toEqual(['A · Clean', 'B · Blues']);
   expect(scenes?.hint).toBe('Press B again for rigs.');
+  expect(scenes?.autoScene).toBe('B again → Rigs');
+  expect(bankController(multi, state, [])?.autoScene).toBe('Rigs');
+  expect(
+    bankController(multi, state, [{ ...role, selected: null }])?.autoScene,
+  ).toBe('Pick a scene');
+  expect(bankController(multi, state)?.autoScene).toBeUndefined();
+  expect(bankController(profiles, state, [role])?.autoScene).toBeUndefined();
   expect(
     bankController(multi, { ...state, session: 'other' }, [role])?.page,
   ).toBe('02 · Rigs');
@@ -197,6 +204,9 @@ it('uses confirmed Auto Scene roles on the same page and releases stale ones', (
   );
   expect(bankController(multi, control(0))?.page).toBe('01 · Rigs');
   const custom = [{ ...multi[0]!, chocolate: false, scenes: 1, page_size: 3 }];
+  expect(bankController(custom, state, [role])?.autoScene).toBe(
+    'P6 again → Rigs',
+  );
   expect(bankController(custom, state, [role])?.scenes).toEqual([
     'P5 · Clean',
     'P6 · Blues',
