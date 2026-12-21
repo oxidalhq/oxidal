@@ -184,7 +184,9 @@ export function ToneBlock({
             compact
             className="h-3 w-auto max-w-full justify-self-start"
           />
-          <strong className="truncate text-sm leading-tight">{label}</strong>
+          <span className="truncate text-xl leading-tight font-semibold tracking-tight">
+            {label}
+          </span>
           <span className="truncate text-xs">{details}</span>
           {namSize && (
             <span

@@ -17,7 +17,8 @@ export default meta;
 
 export const LongName: StoryObj<typeof meta> = {
   args: {
-    label: '1997 Match Brave 2×12 · Bright input · Volume eight',
+    label:
+      '1966 Marshall 1962 Bluesbreaker (JTM45) with G12 Alnico - CRUNCH - A2',
     format: 'Full rig (amp + cab)',
     by: '@jane.capture',
     enabled: true,
@@ -26,16 +27,29 @@ export const LongName: StoryObj<typeof meta> = {
   },
   decorators: [
     (Story) => (
-      <div
-        style={{ width: 224, height: 114 }}
-        className="flex items-center rounded-xl border border-border bg-card p-4 text-card-foreground"
-      >
-        <Story />
+      <div className="focus-rig" data-overview="true">
+        <div className="focus-stage" style={{ width: 224 }}>
+          <div data-block="amp">
+            <button type="button" style={{ width: 224 }}>
+              <Story />
+            </button>
+          </div>
+        </div>
       </div>
     ),
   ],
   play: async ({ canvas, args }) => {
     const name = canvas.getByText(args.label);
+    const card = canvas.getByRole('button').getBoundingClientRect();
+    for (const row of [
+      name,
+      canvas.getByRole('img'),
+      canvas.getByText('NAM · Lite'),
+    ]) {
+      const bounds = row.getBoundingClientRect();
+      await expect(bounds.top).toBeGreaterThanOrEqual(card.top);
+      await expect(bounds.bottom).toBeLessThanOrEqual(card.bottom);
+    }
     await expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
     await expect(getComputedStyle(name).textOverflow).toBe('ellipsis');
     await expect(name.closest('[title]')?.getAttribute('title')).toContain(
