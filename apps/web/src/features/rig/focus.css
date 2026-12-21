@@ -42,7 +42,7 @@
   inset-block: calc(4rem + 64px) calc(68px + var(--spacing-page));
 }
 .focus-stage {
-  --rf-card-width: var(--focus-card-width, 224px);
+  --rf-card-width: 224px;
   --rf-card-height: 136px;
 }
 @media (max-width: 679px), (max-height: 560px) {

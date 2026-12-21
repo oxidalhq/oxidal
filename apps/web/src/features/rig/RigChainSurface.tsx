@@ -520,7 +520,7 @@ export function ChainDrawing({
         className="p-4"
         style={
           focus
-            ? { ['--focus-card-width' as string]: focusCardWidth(focus) + 'px' }
+            ? { ['--rf-card-width' as string]: focusCardWidth(focus) + 'px' }
             : undefined
         }
       >
