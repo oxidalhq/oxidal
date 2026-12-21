@@ -478,10 +478,13 @@ function InstrumentApp() {
     };
   }, [connected]);
 
-  function openSetupStep(route: FirstRunRoute, query?: string) {
+  function openSetupStep(
+    route: FirstRunRoute | 'library/gapless',
+    query?: string,
+  ) {
     leaveScreen(() => {
       if (route === 'guitars') return setView('guitars');
-      if (route === 'library/oxidal') {
+      if (route === 'library/oxidal' || route === 'library/gapless') {
         if (query)
           writeSessionState('oxidal-sounds-filters', { ...noFilters, query });
         setView('library');
@@ -662,6 +665,7 @@ function InstrumentApp() {
   // Other screens ask for a screen by event (the chain bar, the edge lanes).
   const openScreen = useEffectEvent((target: ScreenTarget) => {
     if (target.screen === 'settings') openSettings(target.section);
+    else if (target.screen === 'gapless') openSetupStep('library/gapless');
     else if (target.screen === 'oxidal')
       openSetupStep('library/oxidal', target.query);
     else leaveScreen(() => setView(target.screen));

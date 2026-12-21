@@ -227,7 +227,17 @@ export function DeviceEdgeLanes({
           : kind === 'original'
             ? { source: 'TONE3000' as const, native: true }
             : undefined);
-    if (context) left.push(...rigContextFigures({ ...context, bank }));
+    if (context) {
+      const figures = rigContextFigures({ ...context, bank });
+      const slot = figures.find((item) => item.label === 'Gapless Bank');
+      if (slot) {
+        slot.details = (
+          <p>Switch to a ready rig or prepare the bank in Library.</p>
+        );
+        slot.onOpen = () => requestScreen({ screen: 'gapless' });
+      }
+      left.push(...figures);
+    }
   }
   if (beat) right.push(beat);
   if (running && resource.preset?.kind !== 'graph') {

@@ -7,6 +7,7 @@ export const OPEN_SCREEN_EVENT = 'oxidal-open-screen';
 /** A screen another screen can send the player to, such as Settings › Audio. */
 export type ScreenTarget =
   | { screen: 'oxidal'; query: string }
+  | { screen: 'gapless' }
   | { screen: 'guitars' }
   | { screen: 'settings'; section: 'audio' | 'midi' };
 

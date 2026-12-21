@@ -355,6 +355,7 @@ export function FocusWorkspace({
             <span>{open ? 'Fold' : 'Controls'}</span>
           </Button>
           <FocusTools rig={rig} />
+          {!narrow && barTrail}
         </div>
         <FocusCanvasTools
           onScenes={open ? () => f.show('scenes') : undefined}
@@ -398,7 +399,7 @@ export function FocusWorkspace({
                 )}
                 {changes}
                 <SplitControls rig={rig} vm={vm} />
-                {barTrail}
+                {narrow && barTrail}
                 {barCentre}
               </PopoverContent>
             </Popover>

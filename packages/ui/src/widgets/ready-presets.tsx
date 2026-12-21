@@ -74,8 +74,9 @@ export function ReadyPresets({
           <header className="grid gap-0.5">
             <h3 className="m-0 text-sm font-semibold">Loaded presets</h3>
             <p className="m-0 text-xs text-muted-foreground">
-              Switch instantly, without restarting audio. These are presets, not
-              scenes.
+              Includes the playing rig and loaded alternatives, even outside
+              your Gapless Bank. Select a ready rig to switch without restarting
+              audio.
             </p>
           </header>
           <ul className="m-0 grid list-none p-0" role="list">

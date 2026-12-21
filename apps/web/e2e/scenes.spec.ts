@@ -1884,6 +1884,12 @@ test('Focus reports bank order and standby readiness independently', async ({
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/#rig');
+    const loaded = page.getByRole('button', { name: /2 loaded/ });
+    await loaded.click();
+    await expect(
+      page.getByRole('dialog', { name: 'Loaded presets' }),
+    ).toContainText('Standby meter');
+    await page.keyboard.press('Escape');
     const slot = page.getByRole('button', { name: 'Gapless Bank 2 of 2' });
     await slot.click();
     await expect(
@@ -1899,6 +1905,14 @@ test('Focus reports bank order and standby readiness independently', async ({
     ).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Source Mine · LV2' }),
+    ).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Gapless Bank Outside · 1' })
+      .click();
+    await page.getByRole('button', { name: 'Open Gapless Bank' }).click();
+    await expect(page).toHaveURL(/#library\/gapless$/);
+    await expect(
+      page.getByRole('region', { name: 'Manage Gapless Bank' }),
     ).toBeVisible();
   } finally {
     await remove(request, [revision, other]);
