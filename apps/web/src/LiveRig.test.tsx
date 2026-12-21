@@ -33,6 +33,7 @@ vi.mock('./features/stage/StageControls', () => ({
   StageControls: () => null,
 }));
 vi.mock('./api', () => ({
+  keepReady: vi.fn(async () => ({ revisions: [] })),
   // The edge lanes ask for the controller's name.
   midiDevices: vi.fn(async () => ({ inputs: [], outputs: [] })),
   presetArtwork: vi.fn(),

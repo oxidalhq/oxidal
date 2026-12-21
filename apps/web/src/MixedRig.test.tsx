@@ -45,6 +45,7 @@ vi.mock('./features/stage/StageControls', () => ({
   StageControls: () => null,
 }));
 vi.mock('./api', () => ({
+  keepReady: vi.fn(async () => ({ revisions: [] })),
   rigAudioState: vi.fn(),
   rigAudioCommand: vi.fn(),
   rigDocument: vi.fn(),
@@ -325,7 +326,10 @@ it('keeps gapless-ready presets on the chain bar, distinct from scenes', async (
   const list = within(
     await screen.findByRole('dialog', { name: 'Loaded presets' }),
   );
-  expect(list.getByText(/These are presets, not scenes/)).toBeVisible();
+  expect(list.getAllByRole('listitem')).toHaveLength(2);
+  expect(
+    list.getByRole('button', { name: /Test rig/, current: true }),
+  ).toBeDisabled();
   expect(list.getByRole('button', { name: /Other rig/ })).toBeEnabled();
 });
 
