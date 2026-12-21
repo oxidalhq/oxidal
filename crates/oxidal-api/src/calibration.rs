@@ -85,9 +85,11 @@ impl Calibration {
     // Existing factory measurements store the scene label in the display name.
     // Never infer a role for a standalone capture or an unrelated preset.
     fn scene_target(&self, key: &str, m: &Measured) -> f32 {
-        let Some((preset, _)) = key.split_once('#') else {
-            return TARGET_LUFS;
-        };
+        // A saved opening without a selected scene has the bare preset key.
+        // It must follow the same accompaniment target as its scenes.
+        let (preset, scene) = key
+            .split_once('#')
+            .map_or((key, false), |(id, _)| (id, true));
         if !preset.starts_with("scenes:") || !m.name.starts_with("Oxidal · ") {
             return TARGET_LUFS;
         }
@@ -109,7 +111,7 @@ impl Calibration {
             .map(|(_, v)| v.lufs + MAX_BOOST_DB - LEAD_LIFT)
             .fold(TARGET_LUFS, f32::min)
             .max(TARGET_LUFS - 9.0);
-        base + if lead(m) { LEAD_LIFT } else { 0.0 }
+        base + if scene && lead(m) { LEAD_LIFT } else { 0.0 }
     }
     /// Offsets for what is playing: the TONE3000 preset, or the sounding scene.
     pub fn total(&self, playing: &[String], revision: Option<&str>) -> f32 {
@@ -1425,6 +1427,33 @@ mod tests {
         assert_eq!(c.offset("scenes:a#2"), Some(MAX_BOOST_DB));
         c.measured.get_mut("scenes:a#2").unwrap().content = "obsolete".into();
         assert_eq!(c.offset("scenes:a#1"), Some(-4.0));
+    }
+    #[test]
+    fn unselected_factory_opening_matches_its_first_scene_and_respects_revision() {
+        let mut c = measured(&[
+            ("scenes:a@v1", -21.251896),
+            ("scenes:a@v1#sub", -21.251896),
+            ("scenes:a@v1#lead", -44.26474),
+            ("scenes:a@v2", -21.251896),
+        ]);
+        for (key, m) in &mut c.measured {
+            m.name = if key.ends_with("#lead") {
+                "Oxidal · Example · Lead"
+            } else {
+                "Oxidal · Example"
+            }
+            .into();
+        }
+        let opening = ["scenes:a".to_string()];
+        let selected = ["scenes:a".to_string(), "scenes:a#sub".to_string()];
+        assert_eq!(c.total(&opening, Some("v1")), -12.5);
+        assert_eq!(
+            c.total(&opening, Some("v1")),
+            c.total(&selected, Some("v1"))
+        );
+        assert_eq!(c.total(&opening, Some("v2")), -3.5);
+        c.measured.get_mut("scenes:a@v1").unwrap().name = "My version".into();
+        assert_eq!(c.total(&opening, Some("v1")), -3.5);
     }
     #[test]
     fn every_sound_is_evened_out_to_the_fixed_target() {

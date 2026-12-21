@@ -187,7 +187,7 @@ Even out aims for −25 LUFS on the reference phrase before master volume.
 The lower target leaves room for picking peaks and reduces the number of
 quiet sounds that hit the boost limit.
 
-- In scenes named Lead or Solo in presets starting with “Oxidal · ”, the target is 1.5 LU higher. If the boost limit prevents that lift, the other scenes of the same measured revision come down by up to 9 LU. Renamed presets and custom scene labels use the common target.
+- In scenes named Lead or Solo in presets starting with “Oxidal · ”, the target is 1.5 LU higher. If the boost limit prevents that lift, the other scenes of the same measured revision come down by up to 9 LU. This includes the saved opening sound when no scene is selected. Renamed presets and custom scene labels use the common target.
 - Measurements follow the saved revision. If two visible versions share a preset and scene ID, Even out keeps separate readings. The manual preset and scene boosts still follow the shared ID.
 - The correction applies after the rig, preserving the drive into amps and pedals. Manual boosts still apply.
 - Factory sounds carry reference measurements. Run Even out by hand for presets you
