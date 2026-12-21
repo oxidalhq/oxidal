@@ -396,10 +396,15 @@ See the [development guide](docs/development.md) for the other checks, the
 
 ### How Oxidal is built
 
-I’m Richard Sentino, the author of Oxidal. I use AI coding agents through
-[AgenticFlowX](https://agenticflowx.github.io/) to help write and review code,
-build tests and maintain the documentation. I lead the research, design the
-[architecture](docs/architecture.md) and decide what’s ready to release.
+I’m Richard Sentino, the author of Oxidal. I also created
+[AgenticFlowX](https://agenticflowx.github.io/) (AFX), a spec-driven development
+framework I use for personal projects, open-source software and systems
+running in production.
+
+I lead the research, design the [architecture](docs/architecture.md) and
+decide what’s ready to release. I use AFX to describe how a feature
+should work and how I’ll test it. AI coding agents use those specifications
+to help write and review code, build tests and maintain the documentation.
 
 Much of that work happens with a guitar in my hands. Take [MIDI switching](docs/midi.md).
 An automated test can tell me that a footswitch recalled the right rig. To hear
