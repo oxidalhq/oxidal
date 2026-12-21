@@ -862,7 +862,10 @@ function InstrumentApp() {
             )}
             <div
               hidden={
-                focus && checkingRig && !audioRunning && !developmentSimulator
+                focus &&
+                !audioRunning &&
+                !developmentSimulator &&
+                (checkingRig || mixedPresent === true)
               }
               aria-hidden={
                 (view === 'rig' &&
@@ -875,7 +878,8 @@ function InstrumentApp() {
                 view === 'monitor' ||
                 view === 'guitars'
                   ? 'contents'
-                  : view === 'rig' && audioRunning
+                  : view === 'rig' &&
+                      (audioRunning || (focus && !developmentSimulator))
                     ? 'sr-only'
                     : 'page-heading'
               }

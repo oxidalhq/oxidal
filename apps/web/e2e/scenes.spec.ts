@@ -540,6 +540,9 @@ async function mockRig(
     await route.fulfill({ json: state });
   });
   return Object.assign(() => state.configured.revision as string, {
+    restart: () => {
+      state = { ...state, phase: 'starting', control: null };
+    },
     changeCursor: () => {
       state.control = {
         ...state.control,
@@ -1847,6 +1850,38 @@ test('mixed rig authoring: copy one block into a saved scene and refuse a stale 
     expect(writes).toEqual([]);
   } finally {
     await remove(request, await current(request, [name, staleName]));
+  }
+});
+
+test('Focus keeps the Classic empty heading out of an audio restart', async ({
+  page,
+  request,
+}) => {
+  const revision = await publish(request, echoRig('Restart test'));
+  const playing = await mockRig(page, request, revision);
+  try {
+    await page.goto('/#rig');
+    const title = page.getByTestId('active-preset');
+    await expect(title).toHaveText('Restart test');
+    playing.restart();
+    await expect(page.locator('.rig-editor')).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+    await expect(title).toBeHidden();
+    await expect(
+      page
+        .getByText('No preset playing', { exact: true })
+        .filter({ visible: true }),
+    ).toHaveCount(0);
+    await playing.recall(revision);
+    await expect(title).toHaveText('Restart test');
+    await expect(page.locator('.rig-editor')).not.toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+  } finally {
+    await remove(request, [revision]);
   }
 });
 
