@@ -200,7 +200,8 @@ export function HealthStatus({
                 ))}
               </dl>
               <Caption className="text-2xs">
-                Counted since the preset started.
+                Dropouts count xruns since audio started, including earlier
+                rigs. Clips include inputs and outputs.
               </Caption>
             </div>
           )}

@@ -50,6 +50,8 @@ outcome or time range and export the matching records.
 
 ## Rig health in Focus
 
+**Device health** counts xruns since audio started. Switching prepared rigs can keep that audio session running. The **Xruns** label on the rig shows the increase since this browser started observing that preset. If two xruns occur on Blue Hammer and you switch to Mesa, Device health can show 2 while Mesa shows +0. Check the incident times in Rig health before attributing a dropout to a particular scene.
+
 Click the health dot beside Mute, then **Rig health**. On a phone, open **Preset actions (…)** first. Hover over the dot for the current status or over a meter for help with that reading.
 
 The report takes a snapshot of recent device history. Choose **Refresh** after playing another passage. Opening the report leaves audio and scene selection alone.

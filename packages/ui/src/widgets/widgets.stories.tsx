@@ -219,6 +219,9 @@ export const Health: StoryObj = {
     ).toBeVisible();
     await expect(readout.getAllByText('Dropouts').length).toBeGreaterThan(0);
     await expect(readout.getByText('3')).toBeVisible();
+    await expect(
+      readout.getByText(/xruns since audio started, including earlier rigs/),
+    ).toBeVisible();
   },
 };
 
