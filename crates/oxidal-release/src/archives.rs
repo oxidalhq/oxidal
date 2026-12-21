@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Assemble the two platform workflow downloads for the current source commit.
 use sha2::{Digest, Sha256};
 use std::{fs, path::Path, process::Command};

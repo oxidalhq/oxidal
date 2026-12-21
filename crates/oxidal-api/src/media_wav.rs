@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! WAV download headers and PCM24 encoding for session media.
 
 pub(crate) fn header(frames: u64, channels: u16, rate: u32) -> Option<[u8; 44]> {

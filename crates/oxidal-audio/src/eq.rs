@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Shared confirmed native EQ state for playback, recovery and export.
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

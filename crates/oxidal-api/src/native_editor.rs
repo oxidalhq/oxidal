@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Serialized process IPC keeps JUCE and all native file/loader work outside the HTTP runtime.
 use crate::{Config, Shared, failure};
 use axum::{

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 /**
  * One row per stem: Mute, Solo, level and an optional WAV download. Used by
  * the stem editor and by the backing player while stems play live, where

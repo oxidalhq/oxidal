@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Repeatable HTTP -> isolated LV2 worker -> ALSA-null integration. No hardware required.
 use oxidal_api::{Config, router_with_shutdown};
 use reqwest::Client;

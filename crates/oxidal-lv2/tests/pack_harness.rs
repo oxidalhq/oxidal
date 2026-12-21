@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 #![cfg(all(target_os = "linux", feature = "native"))]
 //! Actual child-process probes of the maintained LV2 fixture.
 //! @see docs/lv2.md

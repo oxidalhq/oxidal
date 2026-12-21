@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! What each mode is meant to do, measured from its output: rates and
 //! divisions, tremolo depth, the harmonic tremolo's steady level, vibrato
 //! pitch, all-pass phasing, flanger comb and through-zero null, chorus voice

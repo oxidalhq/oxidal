@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Immutable graph snapshots. Plugin code remains installed separately; opaque
 //! plugin state/assets are not represented by this initial document version.
 use crate::{Error, Result};

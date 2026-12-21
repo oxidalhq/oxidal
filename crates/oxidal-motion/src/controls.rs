@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! The control layout of Oxidal Motion and how raw port values become
 //! settings. `lv2/motion.ttl` lists the same controls in the same order; a
 //! test compares the two.

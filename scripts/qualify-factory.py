@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 """Real-device factory smoke/scene qualification. See docs/factory-collection.md.
 Replaces the playing rig temporarily; a built-in riff is measured with output muted.
 Restores the supplied owner snapshot on every normal/error exit. Never writes boot state.

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! The Spring mode: two springs, each a loop of a delay and a long chain of
 //! stretched all-pass filters, after the structure of Välimäki, Parker and
 //! Abel, "Parametric Spring Reverberation Effect" (J. Audio Eng. Soc., 2010).

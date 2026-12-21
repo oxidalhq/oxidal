@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Small parts the reverb engines share: control interpolation, delay taps
 //! that crossfade when their length changes, the diffusing all-pass, the
 //! absorption filter and the settings every engine reads.

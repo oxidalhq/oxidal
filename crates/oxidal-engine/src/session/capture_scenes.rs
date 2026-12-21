@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Capture control changes run on the native owner, before the next audio block.
 use super::*;
 use oxidal_presets::manifest::{MAX_SCENE_CONTROLS, SceneNativeControl};

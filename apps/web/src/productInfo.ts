@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 /** Where the source, releases and licence live, and who wrote Oxidal. */
 export const REPOSITORY = 'https://github.com/oxidalhq/oxidal';
 export const AUTHOR = 'Richard Sentino';

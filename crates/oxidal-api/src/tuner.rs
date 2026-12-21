@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Oxidal's input tuner over HTTP. It listens to the raw input of whichever
 //! audio owner is running, so it works under every preset. With nothing
 //! playing it opens the interface itself: a silent pass-through session that

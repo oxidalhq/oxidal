@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 /**
  * The signal route as the engine stores it (`apps/web/src/rigRoute.ts`): a
  * list of steps where a step is a block or a split. A split fans the signal

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 """Install asset-free examples once through the local daemon; never starts audio.
 
 The image carries no third-party effect packs: the player installs those. An

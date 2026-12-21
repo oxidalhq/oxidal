@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Oxidal Sustain: Oxidal's own sustainer, as an LV2 effect.
 //!
 //! With On switched on, every single note keeps sounding at a steady level

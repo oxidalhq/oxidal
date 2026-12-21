@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 """Real helper/NetworkManager boundary in an explicitly opted-in disposable Linux host.
 
 Requires a running system bus and NetworkManager, root, and OXIDAL_DEVICE_BINARY.

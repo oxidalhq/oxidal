@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Which engine runs A2 captures, read once per daemon start from the native
 //! worker. Display only. See docs/native-tone3000.md.
 use crate::{Shared, failure};

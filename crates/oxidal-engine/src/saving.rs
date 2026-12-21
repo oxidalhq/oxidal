@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Isolated export only: reconstruct confirmed scalar state, never serialize the
 //! playing native instance. No audio device is opened by this path.
 use crate::{Processor, Session, protocol::*};

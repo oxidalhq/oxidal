@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 """Check the indexed product tree and reachable history for private workspace material.
 
 This focused boundary/credential check supplements human review; it is not a

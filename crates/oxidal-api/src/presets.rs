@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Preset library HTTP boundary. Blocking parsing/storage never runs on async/audio threads.
 //! @see docs/architecture.md
 use crate::{Shared, failure};

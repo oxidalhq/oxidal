@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Session media store: one directory per asset under a root kept apart from
 //! presets (`OXIDAL_MEDIA_DIR`, default `.local/media`). Assets appear only by
 //! an atomic rename after their data and manifest are on disk; anything that

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Stereo sample-peak guard after the master, before ALSA. @see docs/audio.md
 const CEILING: f32 = 0.8912509; // -1 dBFS
 

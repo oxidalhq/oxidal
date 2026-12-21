@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 /**
  * Mode-aware option names for Oxidal's own effects. An LV2 option list is
  * fixed, so Motion's Shape can only declare A, B and C; what each one is

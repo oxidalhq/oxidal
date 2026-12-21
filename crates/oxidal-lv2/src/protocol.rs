@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Bounded process protocol and daemon lifecycle contract; native libraries stay out of the daemon.
 use oxidal_audio::{StreamConfig, lifecycle::AudioPhase};
 use oxidal_control::{Command, MappingFile, Snapshot};

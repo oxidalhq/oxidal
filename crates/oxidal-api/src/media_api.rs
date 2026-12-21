@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Media HTTP surface: list and delete assets, and chunked resumable uploads.
 //! An upload is created with its name and size, then filled with `PUT`
 //! chunks of at most 8 MiB at the confirmed offset, so it stays far below the

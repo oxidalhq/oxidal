@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Linux NetworkManager adapter. Only fixed binaries/arguments and owned keyfiles.
 //! A checkpoint and durable journal restore the old link after timeout or helper restart.
 use crate::{AccessPoint, Command, Interface, NetworkState, Pending, SavedNetwork};

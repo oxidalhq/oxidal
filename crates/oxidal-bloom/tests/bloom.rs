@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Behaviour of the whole effect, driven through the `Plugin` trait as a host
 //! drives it. Long versions of the two slowest checks are marked `ignore`;
 //! run them with `cargo test --release -p oxidal-bloom -- --ignored`.

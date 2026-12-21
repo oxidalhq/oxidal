@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Write-only, stored ZIP archives for known-size WAV files.
 //! Format: PKWARE APPNOTE 6.3.10, sections 4.3 and 4.5.3.
 

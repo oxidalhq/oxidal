@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Download a TONE3000 capture on the player's request and turn it into a usable
 //! one-model native preset, in an isolated worker. Nothing here plays audio or
 //! changes the sounding rig. The device remembers which owned preset holds each

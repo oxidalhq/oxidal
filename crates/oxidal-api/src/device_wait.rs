@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Starts audio once its interface is connected: after startup playback found
 //! no interface, or after a playing session lost it (for example an unplugged
 //! or late-powered USB interface). Presence is checked by enumeration only, so

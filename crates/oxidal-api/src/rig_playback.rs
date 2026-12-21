@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Actor-owned mixed worker. Accepted operations outlive the requesting HTTP connection.
 use crate::audio_boot::{Choice, Policy, Role};
 use crate::audio_change::{

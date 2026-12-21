@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Relative band energy and crest factor of the offline mono fold.
 //! @see docs/factory-collection.md
 use std::f64::consts::{SQRT_2, TAU};

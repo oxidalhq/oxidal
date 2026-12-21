@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Persistent PTY sessions. Output has a bounded replay window, never a command cutoff.
 use portable_pty::{CommandBuilder, MasterPty, PtySize, native_pty_system};
 use schemars::JsonSchema;

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 use oxidal_presets::{Framing, inspect, layout};
 const CURRENT: &[u8] = include_bytes!("fixtures/authored-current.t3kpreset");
 const LEGACY: &[u8] = include_bytes!("fixtures/authored-legacy.t3kpreset");

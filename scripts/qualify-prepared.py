@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 """Exercise a prepared set with a muted reference riff and frequent telemetry.
 See docs/factory-collection.md. Restores the supplied rig on normal/error exit unless another rig has taken over.
 No boot settings, preset content or unit levels are written.

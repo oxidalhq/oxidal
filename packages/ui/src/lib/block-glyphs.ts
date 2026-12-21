@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 /**
  * Oxidal block glyphs (task 3.20): objects for captured gear, signal shapes for
  * processing. 24px grid, 1.5px square-capped stroke, no fills; colour lives on the LED.

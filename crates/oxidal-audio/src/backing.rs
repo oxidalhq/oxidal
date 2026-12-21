@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Backing-track playback inside an audio worker. A reader thread streams a
 //! play-ready float32 render from the media store into a preallocated ring;
 //! the audio thread pops it, fades, applies the player gain and mixes it at the

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Single native owner with bounded transactions. No live audio thread is used by this offline editor.
 use crate::{Engine, State, protocol::*};
 use oxidal_presets::{BundleStore, OFFLINE_DRAFT_DIR, OwnedStore, Store, manifest::ResourceKind};

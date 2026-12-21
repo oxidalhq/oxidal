@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 /**
  * Stem mix drafts: roles, starting-point mixes and the editor's undo history.
  * The device renders the saved recipe; nothing here touches audio.

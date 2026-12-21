@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 fn main() {
     println!("cargo:rerun-if-env-changed=OXIDAL_TONE3000_LIB_DIR");
     println!("cargo:rerun-if-env-changed=OXIDAL_TONE3000_RELOCATABLE");

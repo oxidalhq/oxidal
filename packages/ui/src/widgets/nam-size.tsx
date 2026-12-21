@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 import { Segment, SegmentedControl } from '../components/ui/segmented';
 import { cn } from '../lib/cn';
 import { namSizeLabel } from '../lib/nam-size';

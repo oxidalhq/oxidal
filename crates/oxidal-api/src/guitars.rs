@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Guitar profiles: one input trim and noise gate per instrument, so every
 //! guitar reaches the rig at the same level and only as quiet as it can.
 //! The trim is a plain number; measuring a strum only suggests it. Unit-wide, never stored in presets.

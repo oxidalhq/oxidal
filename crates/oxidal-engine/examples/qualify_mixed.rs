@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Actual native A2 + installed LV2 composition, part of the Linux native gate.
 #[path = "qualify_mixed/capture_scenes.rs"]
 mod capture_scenes;

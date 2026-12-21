@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 import scalarLayouts from '../../../crates/oxidal-lv2/scalar-state.json' with { type: 'json' };
 import type { Lv2Plugin, RigDocument } from './api';
 import type {

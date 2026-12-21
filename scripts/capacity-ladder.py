@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 """Resident-count capacity ladder (Sprint 06, 6.1/6.3). Run on the device.
 
 Climbs a ladder of prepared resident sets (most native instances first) at each

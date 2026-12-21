@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 /**
  * Factory amp voices. A voice is Oxidal's own name for a sound; it points at the
  * TONE3000 tone and model a player downloads on first use. Only numeric ids are

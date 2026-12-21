@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 cmake_minimum_required(VERSION 3.22)
 project(OxidalHoldLV2 VERSION 1.0.0 LANGUAGES CXX)
 include(CTest)

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 #![cfg(feature = "native")]
 //! A negative merge gain inverts that path's polarity (Sprint 07 7.26), and
 //! different left/right gains pan it. Host routing only; no plugins.

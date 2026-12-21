@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! The Plate mode: a figure-of-eight tank of two all-passes and two delays
 //! per half, after Dattorro, "Effect Design, Part 1: Reverberator and Other
 //! Filters" (J. Audio Eng. Soc., 1997). Lengths, all-pass gains and output

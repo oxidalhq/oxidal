@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Systemd's normal shutdown transaction stops the daemon and reaps its workers.
 //! No forced shutdown, shell interpolation or caller-selected unit is admitted.
 use crate::PowerAction;

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Portable IPC types. Native libraries remain in the child process.
 use oxidal_audio::StreamConfig;
 use oxidal_lv2::protocol::PluginDefaultsCommand;

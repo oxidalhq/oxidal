@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Times one 96-frame block of Oxidal Moment in every pairing of loop mode and
 //! wet mode: stereo plugin, 48 kHz, full Clock, with a caught loop overdubbing
 //! and every part at work. Prints one line per pairing.

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Portable document declarations. Parsing does not authorize a backend, execute a
 //! plugin, resolve resource files, or change the playing rig.
 //! @see docs/presets/format.md

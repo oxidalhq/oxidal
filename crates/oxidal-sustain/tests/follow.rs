@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Following the fretting hand: bends and vibrato made while the Driver
 //! carries the note are followed for as long as the string still moves,
 //! loud or faint, and the last pitch is held once it has sunk into the noise.

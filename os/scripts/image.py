@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 """Build a disposable Pi image from the pinned base and verified ARM64 bundle.
 
 Only regular image files are accepted; this command never opens a block device.

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Tone pictures for the model browser, fetched once through the unit and kept
 //! on it, so the browser shows them offline and never talks to image hosts.
 //! @see docs/tone3000-account.md

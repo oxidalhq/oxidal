@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! One DSP owner with confirmed controls and guarded whole-native authoring.
 use crate::loading::NativeRecovery;
 use crate::{PreparedPorts, Processor, ports::PreparationBudget, protocol::*};

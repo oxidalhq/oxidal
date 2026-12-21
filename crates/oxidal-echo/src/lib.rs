@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Oxidal Echo: Oxidal's own delay, as an LV2 effect.
 //!
 //! Eight kinds of echo behind one Mode control (Digital, Tape, Heads, Bucket,

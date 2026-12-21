@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 """Prepare hash-checked native dependencies and build the offline adapter.
 
 This is build tooling, not a separate test harness. Rust qualification runs via

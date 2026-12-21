@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Saved guarded amp/cab derivation, with actual LV2 between stages and offline
 //! independent recall. Extends native:check; no separate runner or factory copies.
 use oxidal_engine::{Session, protocol::*, save_revision};

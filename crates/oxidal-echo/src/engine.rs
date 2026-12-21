@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! The echo engine: one delay memory per channel, the voice that plays it,
 //! Mix, Hold, the crossfade between modes and the stereo spread.
 //! @see docs/native-echo.md

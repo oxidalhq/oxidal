@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 /**
  * Which saved presets need an effect pack, from the LV2 plugin URIs each
  * preset lists (7.17). Prefixes follow the curated packs' published URIs.

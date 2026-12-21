@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 /** The paper colours a note can take; quiet enough to sit beside the chain. */
 export const NOTE_TONES = ['paper', 'sage', 'rose', 'sky'] as const;
 export type NoteTone = (typeof NOTE_TONES)[number];

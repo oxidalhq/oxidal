@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Immutable owned snapshots, published atomically with source details beside the native bytes.
 use crate::{Error, Inspection, MAX_FILE_BYTES, Result, Store, inspect};
 use schemars::JsonSchema;

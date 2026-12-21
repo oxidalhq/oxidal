@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Deliberate loudness offsets: a few dB more for a solo preset or scene.
 //! Kept on the unit beside the levels, keyed by what is playing, so originals
 //! stay untouched and calibration never changes them. The daemon applies the

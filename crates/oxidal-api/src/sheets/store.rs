@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 use super::{
     FILE_NAME, MAX_LINKS, MAX_REGISTRY, MAX_SHEETS, MAX_SOURCE, SheetArchive, SheetDelete,
     SheetDocument, SheetLink, SheetLinkUpdate, SheetRestore, SheetTarget, SheetWrite,

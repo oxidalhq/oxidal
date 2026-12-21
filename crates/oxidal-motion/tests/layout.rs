@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! The control table in the code and the port list in `lv2/motion.ttl` must
 //! describe the same ports, for both plugins.
 //! @see docs/native-motion.md

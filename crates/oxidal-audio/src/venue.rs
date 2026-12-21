@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Venue EQ output stage: high-pass, low shelf, three bells, high shelf,
 //! low-pass and output trim on the main outputs, applied once after the
 //! session mix and before mono fold, so it corrects the room without touching

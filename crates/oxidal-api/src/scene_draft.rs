@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! The unsaved scene draft of the playing preset (7.7), held by the daemon so
 //! every browser and device sees the same one. It is bound to the audio
 //! session that made it: a restart or another preset leaves it behind and the

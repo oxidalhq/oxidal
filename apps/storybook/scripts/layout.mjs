@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 // Layout check over the built Storybook: Focus and existing Classic screens and patterns
 // at the widths the owner plays from, failing when the page or an element
 // runs off the side of the screen. (Accessibility and interactions are

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! What the sustainer must do for a player: hold a note, follow a bend,
 //! release on a mute, move to the next note, land on a harmonic, hold a chord
 //! and not be fooled by an octave-wrong reading.

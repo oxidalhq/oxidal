@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Keep ready: the presets the player chose to keep loaded for gapless
 //! switching, stored on the device so every browser sees the same choice
 //! (Sprint 07 7.7). Ready itself is only ever reported by the audio worker.

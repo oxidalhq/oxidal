@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Offline rehearsal checks read the same saved references and device policy as recall.
 use crate::{Shared, midi_recall, plugins, presets, set_order};
 use axum::{

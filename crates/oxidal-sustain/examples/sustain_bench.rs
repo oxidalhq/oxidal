@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Times one 96-frame block of the stereo plugin at 48 kHz in every mode,
 //! on a guitar-like signal: single plucked notes and a strummed chord every
 //! two seconds, with a little noise.

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 /**
  * Player-facing names for the lanes of a native TONE3000 rig, and the label
  * suffix the device writes on block controls. Oxidal lane codes are its own:

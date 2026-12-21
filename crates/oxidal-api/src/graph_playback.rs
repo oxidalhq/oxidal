@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Actor-owned graph worker. HTTP lifetimes never own PCM or in-flight commands.
 use crate::audio_boot::{Choice, Policy, Role};
 use crate::audio_change::{

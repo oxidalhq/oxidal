@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 import { factoryPackFor } from '../factoryPacks.ts';
 import { type FactoryRecipe, nam, recipeEffects } from '../factoryRecipes.ts';
 import type { FactoryVoiceId } from '../factoryVoices.ts';

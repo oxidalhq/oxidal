@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Repeatable offline qualification, invoked by pnpm native:check on the main thread.
 use oxidal_tone3000::Engine;
 use serde_json::Value;

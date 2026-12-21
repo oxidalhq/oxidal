@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Realtime scheduling for audio workers, matching PiPedal's proven setup:
 //! SCHED_RR priority 90 for the audio thread and locked memory, so ordinary
 //! processes and page faults cannot delay a block. Needs `LimitRTPRIO` and

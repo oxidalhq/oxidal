@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! HTTP bridge remains unprivileged. Only the allowlisted Unix helper can change networking.
 use crate::{Shared, failure};
 use axum::{

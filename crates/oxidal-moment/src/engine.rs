@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Joins the two halves: the Clock around them, Route between them, and
 //! Balance, Direct and Mix after them.
 //! @see docs/native-moment.md

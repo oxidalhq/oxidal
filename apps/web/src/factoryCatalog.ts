@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 import openings from '../../../crates/oxidal-presets/factory-openings.json' with { type: 'json' };
 import type { FactoryEra, FactoryGenre } from './factoryMetadata.ts';
 import { type FactoryRecipe, factoryRecipes } from './factoryRecipes.ts';

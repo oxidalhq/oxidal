@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Actual mixed worker lifecycle and immutable revision export, maintained by native:check.
 use oxidal_engine::{Session, protocol::*};
 use oxidal_lv2::World;

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Immutable local native checkpoints and bounded structural authoring history.
 //! No browser-provided path or opaque native payload crosses this boundary.
 use crate::{Engine, State};

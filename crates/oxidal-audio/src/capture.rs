@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! DI recording and reamping inside an audio worker. A helper thread owns all
 //! file work: it opens a DI render and keeps a ring full for the input source,
 //! and drains capture rings (the raw input R0 for Record DI, the rig output W0

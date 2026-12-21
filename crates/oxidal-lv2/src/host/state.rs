@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Owner-only state capture/restore. No raw URIDs or ambient paths are persisted.
 use super::{Plugin, error, ox_lv2_unmap, text};
 use serde::{Deserialize, Serialize};

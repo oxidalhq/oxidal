@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Informational WAV headers, independent of playback admission.
 //! Reads bounded chunk headers and skips sample data; never infers from a filename.
 use std::io::{Read, Seek, SeekFrom};

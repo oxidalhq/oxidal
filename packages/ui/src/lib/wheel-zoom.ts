@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 /** Return a zoom multiplier, or null to pan. Keep pinch and Classic shortcuts. */
 export function wheelZoom(event: WheelEvent, freePan: boolean) {
   if (event.ctrlKey || event.metaKey) return Math.exp(-event.deltaY * 0.01);

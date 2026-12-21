@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Immutable expanded bundles in the application's private storage root.
 //! Integrity/structural inspection is not native/LV2 playback qualification.
 use crate::{

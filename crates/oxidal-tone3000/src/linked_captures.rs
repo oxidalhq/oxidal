@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! TONE3000 presets that name a capture without containing it.
 //!
 //! A preset made for TONE3000's own plugin can hold, for a block, only the

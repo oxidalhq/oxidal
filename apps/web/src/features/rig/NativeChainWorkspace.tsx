@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 /**
  * The C2 Rig workspace for a TONE3000-only preset (the native engine) or an
  * effects-only preset (the LV2 graph engine): the same chain map or tree,

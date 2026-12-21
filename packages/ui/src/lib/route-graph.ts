@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 import type { GlyphKey } from './block-glyphs';
 import type { ChainGraph, GraphEdge, GraphNode } from './chain-graph';
 import { branchName, isSplit, type ListPath, type Step } from './route';

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! What each mode of Oxidal Echo is meant to do: repeats on time, tape that
 //! glides, a bucket brigade that darkens, backwards windows, ducking, ping
 //! pong and Hold.

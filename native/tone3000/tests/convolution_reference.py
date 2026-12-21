@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 """Extract the pinned upstream and reviewed engines for exact scheduling comparison.
 
 Generated headers remain build artifacts; no second vendored implementation is kept.

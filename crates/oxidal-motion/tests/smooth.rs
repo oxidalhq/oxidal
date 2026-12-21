@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Nothing clicks: every continuous control can be swept or thrown from one
 //! end to the other while audio runs, and Mode and Shape can change at any
 //! moment, without a sample-to-sample step beyond what the effect makes when

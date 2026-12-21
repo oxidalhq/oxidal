@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Oxidal Motion: Oxidal's own modulation effect, as an LV2 effect.
 //!
 //! Nine effects behind one Mode control: chorus, flanger, phaser, vibe,

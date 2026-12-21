@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Oxidal sounds that sit in the set list before they can play.
 //!
 //! A starter sound whose TONE3000 tones are not on the unit, or whose effect

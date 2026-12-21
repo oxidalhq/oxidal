@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! The rules every Oxidal effect keeps: silence stays silent, output stays
 //! bounded, block size does not matter, Off is exactly the input, controls
 //! never click, every rate works, and the control table matches the TTL.

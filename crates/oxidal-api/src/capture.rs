@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Record DI and reamp jobs. One job at a time, owned by the daemon so a
 //! closed browser never stops or duplicates it; reconnecting shows the same
 //! job. A reamp runs through the rig that is playing now and locks it: recall,

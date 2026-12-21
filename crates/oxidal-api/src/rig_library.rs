@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Portable authoring publishes immutable declarations and verified local resources.
 //! It never starts a plugin, stops PCM or labels a document runtime-compatible.
 use crate::{Shared, failure};

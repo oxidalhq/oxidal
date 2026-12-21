@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Real HTTP/process regression. Native qualification uses ALSA null, never a physical output.
 use oxidal_api::{Config, router_with_shutdown};
 use serde_json::{Value, json};

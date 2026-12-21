@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 /**
  * Library › TONE3000: the shared TONE3000 browser (Storybook's
  * `ModelBrowser` with `only="tone3000"`) on the device's real catalogue.

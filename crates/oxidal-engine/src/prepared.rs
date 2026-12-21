@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 use oxidal_graph::{BlockKind, PreparedRouting, Rig};
 use oxidal_lv2::Plugin;
 use oxidal_tone3000::{Engine, ProcessingRole};

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Isolated, non-PCM creation of a one-model native preset from a staged model.
 //! The model must already be in the verified audition store; nothing here touches
 //! the network, an audio device or the sounding rig.

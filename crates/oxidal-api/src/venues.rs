@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Venue EQ profiles: built-in starting points and user profiles for the main
 //! outputs, one active profile, bypass, and an owned preview. Every change is
 //! revision-checked, so two clients cannot silently overwrite each other.

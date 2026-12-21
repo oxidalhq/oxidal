@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Oxidal Bloom: Oxidal's own reverb, as an LV2 effect.
 //!
 //! Eight modes behind one Mode control: Room, Hall, Plate, Spring, Cloud,

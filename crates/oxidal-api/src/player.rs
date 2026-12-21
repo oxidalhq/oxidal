@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Backing player service: the one authoritative transport for the backing
 //! track. Every entry point (UI, MIDI, API) sends the same `PlayerCommand`
 //! here. The daemon owns the state; the audio worker plays what it is told and

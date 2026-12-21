@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 import { Switch } from '../components/ui/switch';
 import { Caption } from '../components/ui/text';
 import { cn } from '../lib/cn';

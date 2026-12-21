@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 import type { PluginControl } from '../patterns/plugin-panel';
 
 /** "fx_mix" → "Fx mix": the label for a plugin control that has no name of its own. */

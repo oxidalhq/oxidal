@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! The Nonlinear mode: a burst of echoes whose levels follow a drawn shape
 //! instead of a natural decay. One long delay line is read at many
 //! irregularly spaced taps; the shape (gate, reverse, swell) sets each tap's

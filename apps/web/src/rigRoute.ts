@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 import type { Lv2Plugin, RigDocument } from './api';
 import type { RigPublish } from './generated/contract';
 import { chainRoute, type IdStep, routePaths, routeSpot } from './rigChain';

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Persisted native payload plus explicit scalar split/merge and installed mono
 //! LV2 processors. This is an offline core qualification, not a live Save flow.
 use oxidal_engine::{PreparedPorts, Processor};

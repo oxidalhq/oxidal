@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Check that converting the pinned TONE3000 factory presets to stereo bank
 //! rigs preserves their measured level. @see docs/audio.md#even-out
 use super::*;

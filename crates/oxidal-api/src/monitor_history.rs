@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Bounded appliance history. Filesystem work never runs in a worker or meter sampler.
 use crate::{Shared, monitor::Monitoring};
 use axum::{Json, extract::State, http::header, response::IntoResponse};

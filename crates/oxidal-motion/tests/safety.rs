@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! What must hold in every mode at every setting: silence stays silent,
 //! output stays finite and bounded, the block size does not matter, Mix at
 //! zero is the untouched input, and no control value can break the effect.

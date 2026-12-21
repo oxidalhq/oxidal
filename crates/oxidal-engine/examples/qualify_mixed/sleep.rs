@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Software wake comparison with pinned A2/LSTM and a real shared LV2 process.
 use oxidal_engine::{ResidentSet, Session, protocol::*, render::SharedRig};
 use oxidal_lv2::World;

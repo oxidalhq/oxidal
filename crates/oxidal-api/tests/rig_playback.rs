@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Maintained native:check path: actual mixed HTTP/worker/null-ALSA lifecycle.
 use oxidal_api::{Config, router_with_shutdown};
 use oxidal_presets::BundleStore;

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 /**
  * Master level fader taper: the lower quarter covers −60 to −30 dB, the rest
  * −30 to +12 dB, so the playing range around 0 dB gets most of the travel.

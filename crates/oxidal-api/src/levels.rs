@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Unit-wide gain staging: guitar input trim and master output level.
 //! Kept apart from presets so every rig, engine and restart uses the same levels.
 use crate::{Shared, failure};

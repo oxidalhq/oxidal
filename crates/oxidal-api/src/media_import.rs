@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Backing-track import: probe, decode, resample and measure an uploaded WAV
 //! or MP3 into a play-ready float32 render, then finalize it as an asset. Runs
 //! on one low-priority background thread, one file at a time, never in the

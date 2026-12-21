@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Session media rings: fixed-capacity, lock-free single-producer /
 //! single-consumer sample rings between a non-realtime reader or writer thread
 //! and the audio callback. Capacity is allocated once at construction; push

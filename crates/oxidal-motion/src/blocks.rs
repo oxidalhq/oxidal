@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Small pieces the modulation engine is built from: a straight-line ramp, a
 //! first-order low-pass and all-pass whose coefficient may move every sample,
 //! the oscillator shapes and the feedback guard.

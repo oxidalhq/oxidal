@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 // Keep Storybook independent of the web build. Use the app's catalog snapshot
 // and fill in display names and units from the shipped Oxidal port declarations.
 import { readFile, writeFile } from 'node:fs/promises';

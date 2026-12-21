@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Calibration reference: a built-in guitar phrase played into a rig in place of
 //! the live input, and a loudness meter on the rig's output. Every preset hears
 //! the same phrase at the same level, so their measured loudness can be evened

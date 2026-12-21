@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Reusable parameter settings for the offline editor. The Library backup
 //! includes this file. Recalling settings never runs or publishes a rig.
 use crate::{Shared, failure, media, rig_library};

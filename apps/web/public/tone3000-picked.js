@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 /* global window, document, URLSearchParams, BroadcastChannel, setTimeout */
 // TONE3000's Select page returns here with the picked tone's number, or
 // canceled=true when its window was closed. Pass that to the Oxidal tab that

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! How a preset with scenes changes scene. By default the incoming scene opens
 //! at the preset's own short fade and the outgoing one stops getting guitar,
 //! so its delay and reverb tails ring out (trails). A blend instead keeps the

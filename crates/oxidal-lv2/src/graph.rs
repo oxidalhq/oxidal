@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Prepared, single-owner DSP graph. Preparation and commands are non-real-time operations.
 use crate::{Binding, Plugin, Port, World};
 use oxidal_control::{Command, Control, Parameter, Snapshot};

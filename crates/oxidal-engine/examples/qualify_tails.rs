@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
 //! Signal comparison using the installed factory reverb and Hold on the target CPU.
 //! No PCM device is opened. @see docs/factory-collection.md
 use oxidal_engine::{
