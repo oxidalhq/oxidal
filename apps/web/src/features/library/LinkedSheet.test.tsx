@@ -17,7 +17,7 @@ import {
   type SheetDocument,
   type SheetLinks,
 } from '../../api';
-import { LinkedSheet, LinkedSheetProvider,LiveSections } from './LinkedSheet';
+import { LinkedSheet, LinkedSheetProvider, LiveSections } from './LinkedSheet';
 import { resolveSheet, SHEETS_CHANGED } from './sheetResolution';
 
 const live = vi.hoisted(() => ({
@@ -211,6 +211,12 @@ it('uses track cues alongside preset lyrics and clears them on a track change', 
   fireEvent.click(await screen.findByRole('button', { name: 'Loop' }));
   expect(live.send).toHaveBeenCalledWith(
     { kind: 'set_practice_range', range: { a: 24000, b: 96000 } },
+    'track-one',
+  );
+  fireEvent.click(trigger);
+  fireEvent.click(await screen.findByRole('button', { name: 'Cue' }));
+  expect(live.send).toHaveBeenLastCalledWith(
+    { kind: 'seek_to', frame: 24000 },
     'track-one',
   );
   live.track = 'unlinked';
