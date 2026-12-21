@@ -69,11 +69,11 @@ export function FocusCard({
             <small className="truncate font-mono uppercase">
               {enabled ? category : 'Bypass'}
             </small>
-          </span>
+          </span>{' '}
           <span className="rf-identity">
             <strong>{name}</strong>
             {maker && <span className="rf-maker">{maker}</span>}
-          </span>
+          </span>{' '}
           <span aria-hidden="true" className="rf-block-summary">
             {summary}
           </span>

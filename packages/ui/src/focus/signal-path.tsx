@@ -140,7 +140,15 @@ export function SignalPath({
           const target = moveTarget(route, id, dir);
           if (target) move(id, target);
         }}
-        card={(id) => ({ on: blocks.get(id)?.enabled })}
+        card={(id) => {
+          const block = blocks.get(id);
+          return block
+            ? {
+                on: block.enabled,
+                preview: block.preview ?? blockSummary(block),
+              }
+            : undefined;
+        }}
         nodeContent={(n) => {
           const b = blocks.get(n.id);
           if (!b) {

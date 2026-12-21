@@ -1596,15 +1596,20 @@ export function ChainCanvas({
                   freePan && cap && !endpoint(n) && !canPositionJunction(n)
                 }
                 aria-description={
-                  endpoint(n)
-                    ? 'Drag horizontally or use Alt and an arrow key to stretch the rig. Select to open levels.'
-                    : canPositionJunction(n)
-                      ? 'Drag or use Alt and an arrow key to position this junction.'
-                      : onPosition && canMove(n)
-                        ? 'Drag the card to position it. Drag the six dots or use Alt and an arrow key to change signal order.'
-                        : onPosition && !disabled && n.kind === 'block'
-                          ? 'Drag the card to position it.'
-                          : undefined
+                  [
+                    custom && info?.preview,
+                    endpoint(n)
+                      ? 'Drag horizontally or use Alt and an arrow key to stretch the rig. Select to open levels.'
+                      : canPositionJunction(n)
+                        ? 'Drag or use Alt and an arrow key to position this junction.'
+                        : onPosition && canMove(n)
+                          ? 'Drag the card to position it. Drag the six dots or use Alt and an arrow key to change signal order.'
+                          : onPosition && !disabled && n.kind === 'block'
+                            ? 'Drag the card to position it.'
+                            : undefined,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || undefined
                 }
                 onPointerDown={(e) => startMove(e, n)}
                 onKeyDown={(e) => {

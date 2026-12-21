@@ -168,7 +168,11 @@ function show(focus = false) {
 it('keeps a native preset on the Focus canvas through folding and reopening the editor', async () => {
   show(true);
   const canvas = await screen.findByRole('region', { name: 'Focus rig' });
-  const amp = within(canvas).getByRole('button', { name: /Amp.*0 dB/i });
+  const amp = within(canvas).getByRole('button', {
+    name: 'TONE3000 · Model Amp',
+  });
+  expect(amp).toHaveTextContent('0 dB');
+  expect(amp.getAttribute('aria-description')).toContain('0 dB');
   fireEvent.click(amp);
   expect(screen.getByRole('button', { name: 'Change Amp…' })).toBeVisible();
   fireEvent.click(
