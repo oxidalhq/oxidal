@@ -1983,14 +1983,12 @@ test('mixed rig authoring: Focus uses the playing rig and keeps layout gestures 
   const blocked = new Promise<void>((resolve) => {
     resume = resolve;
   });
-  await page.route(
-    '**/api/v1/rig-audio',
-    async (route) => {
-      await blocked;
-      await route.fallback();
-    },
-    { times: 1 },
-  );
+  // More than one reader can ask for the rig at startup. Hold every
+  // response until the loading screen has been measured.
+  await page.route('**/api/v1/rig-audio', async (route) => {
+    await blocked;
+    await route.fallback();
+  });
   try {
     try {
       await page.goto('/#rig');
