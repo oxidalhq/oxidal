@@ -10,6 +10,7 @@ import {
 
 import { Button } from '../components/ui/button';
 import { Caption } from '../components/ui/text';
+import { matchesRigPreferences } from '../lib/rig-preferences';
 import { LIBRARY_SECTIONS } from '../patterns/library-sections';
 import { SETTINGS_SECTIONS } from '../patterns/settings-sections';
 import { CaptureArtworkSetting } from '../widgets/capture-cover';
@@ -174,9 +175,7 @@ export function ToolSheet({
               value={query}
               onChange={(e) => search(e.target.value)}
             />
-            {'rig preferences preset switching ask auto-discard side labels size dsp cpu'.includes(
-              query.trim().toLowerCase(),
-            ) && <PreviewPreferences />}
+            {matchesRigPreferences(query) && <PreviewPreferences />}
             {'nam block artwork capture photos'.includes(
               query.trim().toLowerCase(),
             ) && <CaptureArtworkSetting />}

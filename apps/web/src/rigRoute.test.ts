@@ -330,6 +330,16 @@ it('sets one path level and keeps it through build and reopen', () => {
   expect(reopen(next)[0]).toMatchObject({ gains: [1, 1, 0.4] });
 });
 
+it('retains rig spillover when adding a pedal without scenes', () => {
+  const original = doc(buildRoute('p', 'x', [fx('a')], 'prof'));
+  original.manifest.oxidal!.recall.tails = 'preserve';
+  const edited = keepScenes(
+    original,
+    buildRoute('p', 'x', [fx('a'), fx('b')], 'prof'),
+  );
+  expect(doc(edited).manifest.oxidal!.recall.tails).toBe('preserve');
+});
+
 it('keeps scene levels through a routing change and maps new paths (C9)', () => {
   const route: Route = [split('s', [[fx('a')], [fx('b')]])];
   const document = doc(buildRoute('p', 'x', route, 'prof'));

@@ -40,7 +40,10 @@ import {
   SheetTrigger,
 } from '@oxidal/design-system/components/sheet';
 import { Eyebrow } from '@oxidal/design-system/components/text';
-import { useAutoDiscard } from '@oxidal/design-system/lib/rig-preferences';
+import {
+  matchesRigPreferences,
+  useAutoDiscard,
+} from '@oxidal/design-system/lib/rig-preferences';
 import { MetronomeButton } from '@oxidal/design-system/patterns/metronome';
 import { CaptureArtworkSetting } from '@oxidal/design-system/widgets/capture-cover';
 
@@ -126,10 +129,7 @@ function ToolsList({
     }))
     .filter((g) => g.items.length);
   const artwork = 'nam block artwork capture photos'.includes(match);
-  const preferences =
-    'rig preferences preset switching ask auto-discard side labels size dsp cpu'.includes(
-      match,
-    );
+  const preferences = matchesRigPreferences(match);
   if (!visible.length && !artwork && !preferences)
     return (
       <p role="status" className="text-sm text-muted-foreground">

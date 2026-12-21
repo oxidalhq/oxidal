@@ -8,6 +8,8 @@ Oxidal is an open-source guitar and bass amp modeler and multi-effects processor
 - **Parallel paths** — Import multiple presets as separate scenes or blend them in parallel. Set the level, bypass state and pedal controls for each scene.
 - **Gapless scene switching** — Within a prepared rig, Oxidal changes the mix and controls without stopping the audio stream or reloading the rig. The scene fade smooths level changes. Delay and reverb after the paths merge can continue ringing through the change. With branch sleep enabled, a sleeping path can take time to become audible.
 - **Gapless preset switching** — Organise rigs in **Gapless Bank**, pin the ones to prepare first and choose a starting scene and fade for each. Switch between prepared rigs from Edit, Perform or a MIDI controller without restarting the audio stream. Bank pads only recall rigs marked **Ready**. Loading an unprepared rig outside the bank can interrupt audio.
+- **Rig spillover** — Choose Preserve in Rig preferences to let delay and reverb ring over the next prepared rig. Choose Cut to end the outgoing sound with the crossfade. Long tails use additional DSP.
+- **Scene blend** — Fade the previous scene out over 0.5–10 seconds while the next scene starts. Oxidal remembers the blend time per preset.
 
 ### Example of a two-amp rig
 

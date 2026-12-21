@@ -7,6 +7,7 @@ import {
 import {
   RigPreferences,
   RigPreferencesButton,
+  RigSpillover,
 } from '../patterns/rig-preferences';
 import { previewLevels } from './rig-model';
 
@@ -18,6 +19,7 @@ export function PreviewPreferences({
   compare?: boolean;
 }) {
   const Container = button ? RigPreferencesButton : RigPreferences;
+  const [preserve, setPreserve] = useState(false);
   const [measured, measure] = useState(false);
   const [ready, prepare] = useState(false);
   const [side, select] = useState<number>();
@@ -35,6 +37,7 @@ export function PreviewPreferences({
         silentOutput: false,
       }}
     >
+      <RigSpillover preserve={preserve} apply={setPreserve} />
       <EvenOutPresetPanel
         preset={{ kind: 'rig', id: 'fc22ae7829' }}
         pending={false}

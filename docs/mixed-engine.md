@@ -9,6 +9,25 @@ Oxidal prepares the graph before playback and runs it in a supervised worker.
 | Split amp and cab | An effect between the amp and cabinet stages of a compatible tone. |
 | Scenes            | Preloaded branches with a shared output chain.                     |
 
+## Spillover and scene blend
+
+For a mixed rig, open the gear labelled **Ask** or **Auto-discard** in Rig,
+or find **Rig spillover** in **Tools**. Set the policy on the outgoing rig.
+**Preserve** fades its guitar input and mixes the remaining return until quiet.
+**Cut** fades the whole output. A long tail can add processing load and
+temporarily prevent a different starting scene on that rig.
+
+**Apply and reload** interrupts playback to edit a working copy. Save it,
+then check that the saved revision is in the prepared bank. Factory originals
+stay unchanged. Reloading an unprepared rig or restarting audio loses tails.
+
+For changes inside one preset, open the scene row **⋯ → Scene change**.
+The normal choice is **Trails** or **Cut**, depending on the scene routing.
+**Blend** extends the outgoing fade from 0.5 to 10 seconds. The device
+remembers the time per preset. Returning to the normal choice turns Blend
+off. This does not change the rig spillover setting or the bank fade time.
+For shared ambience, keep delay and reverb active after the scene paths join.
+
 ## Three ways a sound changes
 
 - **Scenes inside a prepared rig:** a scene change adjusts path gains, bypasses

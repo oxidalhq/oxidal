@@ -19,7 +19,8 @@ or laptop, and play. Once your sounds are on the device, it works offline.
 
 Switch from rhythm to lead with **gapless scene switching**, or crossfade
 to a completely different amp, cabinet and pedal chain with **gapless rig
-switching**. Both keep the audio stream running.
+switching**. Both keep the audio stream running. Use [spillover and scene
+blend](#spillover-and-scene-blend) to control how the previous sound ends.
 
 > [!IMPORTANT]
 > **Tested hardware** — Raspberry Pi 5 (8 GB) with a Hotone Jogg USB audio
@@ -30,19 +31,20 @@ switching**. Both keep the audio stream running.
 
 ## Highlights
 
-| Area                                                    | What you get                                                                                                      |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| **Rig**                                                 | A map of your signal chain. Drag blocks to reorder them, branch into parallel paths and pin the controls you use. |
-| **TONE3000**                                            | Drop a `.t3kpreset` on the canvas and play it on TONE3000's own engine. See [TONE3000](#tone3000).                |
-| **[Gapless scene switching](#gapless-scene-switching)** | Change paths, pedal states and settings within the playing rig. No bank required.                                 |
-| **[Gapless rig switching](#gapless-rig-switching)**     | Crossfade between complete rigs prepared in the Gapless Bank.                                                     |
-| **Effects**                                             | Ten built-in effects, plus LV2 effects from packs you install in Settings.                                        |
-| **Chain size**                                          | No fixed limit on effects in a chain or on parallel paths. The hardware's processing power decides.               |
-| **Notes**                                               | Sticky notes on the canvas for reminders, lyrics or chords, saved with the preset.                                |
-| **Stage**                                               | Set lists, on-screen pads, MIDI foot control and a built-in tuner.                                                |
-| **Play along**                                          | Backing tracks with loop, speed and click, and chord sheets that scroll.                                          |
-| **Stems**                                               | Split a song into four or six parts on the device, then mute or solo any of them.                                 |
-| **Headless**                                            | Set up Wi-Fi, install effects, back up and open a terminal on the device, all from the browser.                   |
+| Area                                                        | What you get                                                                                                      |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| **Rig**                                                     | A map of your signal chain. Drag blocks to reorder them, branch into parallel paths and pin the controls you use. |
+| **TONE3000**                                                | Drop a `.t3kpreset` on the canvas and play it on TONE3000's own engine. See [TONE3000](#tone3000).                |
+| **[Gapless scene switching](#gapless-scene-switching)**     | Change paths, pedal states and settings within the playing rig. No bank required.                                 |
+| **[Gapless rig switching](#gapless-rig-switching)**         | Crossfade between complete rigs prepared in the Gapless Bank.                                                     |
+| **[Spillover and scene blend](#spillover-and-scene-blend)** | Let echoes ring across prepared rigs or fade a scene out over 0.5–10 seconds.                                     |
+| **Effects**                                                 | Ten built-in effects, plus LV2 effects from packs you install in Settings.                                        |
+| **Chain size**                                              | No fixed limit on effects in a chain or on parallel paths. The hardware's processing power decides.               |
+| **Notes**                                                   | Sticky notes on the canvas for reminders, lyrics or chords, saved with the preset.                                |
+| **Stage**                                                   | Set lists, on-screen pads, MIDI foot control and a built-in tuner.                                                |
+| **Play along**                                              | Backing tracks with loop, speed and click, and chord sheets that scroll.                                          |
+| **Stems**                                                   | Split a song into four or six parts on the device, then mute or solo any of them.                                 |
+| **Headless**                                                | Set up Wi-Fi, install effects, back up and open a terminal on the device, all from the browser.                   |
 
 ## TONE3000
 
@@ -198,6 +200,23 @@ for Raspberry Pi 5 measurements.
 3. In **Edit** or **Perform**, choose a **Ready** pad. Loading a preset
    outside the prepared group can interrupt playback.
 
+#### Spillover and scene blend
+
+Play a chord through a delay, then switch to a dry rhythm sound. **Gapless**
+means the audio stream keeps running. **Spillover** determines whether you
+still hear the repeats.
+
+| What you want                  | Where to set it                                                                               | What you hear                                                            |
+| ------------------------------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Echoes over the next rig       | On the rig you are leaving, open **Rig preferences → Rig spillover** and choose **Preserve**. | New notes go to the next prepared rig. The old delay and reverb decay.   |
+| A clean break between rigs     | Choose **Cut**.                                                                               | The outgoing sound ends with the bank crossfade.                         |
+| A gradual change within a song | In the scene row, open **⋯ → Scene change → Blend**.                                          | The previous scene fades out over 0.5–10 seconds as the next one starts. |
+
+Changing rig spillover reloads a working copy. Save the edit and prepare
+the saved version in Gapless Bank. A shared delay or reverb after the
+scene paths meet can keep ringing across scene changes. Keeping tails
+alive uses extra DSP. [Transition settings and limits](docs/mixed-engine.md#spillover-and-scene-blend).
+
 #### Four switches, four rigs, 16 sounds
 
 With four prepared rigs and four scenes in each, you can reach all 16 sounds
@@ -218,9 +237,8 @@ Press **D** for Blue Hammer, then **C** for Brutal. Press **C** again to
 return to rig selection while Brutal keeps playing. Now **A** recalls Beefy
 Blues. In **Manual** mode, rig and scene switches keep their own assignments.
 
-> **Gapless switching** keeps the stream running. **Spillover** lets delay
-> and reverb tails continue where supported. High DSP load can still cause
-> dropouts. Try your heaviest rigs at your usual buffer size before a show.
+> Try your heaviest rigs at your usual buffer size before a show. Watch DSP
+> and xruns while switching rapidly with long delays or reverbs.
 
 [Prepare a bank](docs/library.md#gapless-preset-switching) ·
 [Set up a Chocolate 1 or MIDI Captain](docs/midi.md) ·

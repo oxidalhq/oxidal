@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { SpilloverContext } from './spillover';
 import { BlockContext, useBlockQueue } from './useBlockControls';
 import type { RigViewProps } from './useMixedRigSession';
 export function BlockControls({
@@ -8,6 +9,8 @@ export function BlockControls({
 }: RigViewProps & { children: ReactNode }) {
   const controls = useBlockQueue(props);
   return (
-    <BlockContext.Provider value={controls}>{children}</BlockContext.Provider>
+    <SpilloverContext.Provider value={props}>
+      <BlockContext.Provider value={controls}>{children}</BlockContext.Provider>
+    </SpilloverContext.Provider>
   );
 }

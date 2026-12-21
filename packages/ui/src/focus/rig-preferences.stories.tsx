@@ -132,3 +132,19 @@ export const DisconnectedMidi: StoryObj<typeof meta> = {
     );
   },
 };
+
+export const Spillover: StoryObj<typeof meta> = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const button = (name: string) => canvas.getByRole('button', { name });
+    await userEvent.click(button('Preserve'));
+    await userEvent.click(button('Cancel'));
+    await expect(button('Cut')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(button('Preserve'));
+    await userEvent.click(button('Apply and reload'));
+    await expect(button('Preserve')).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      canvas.queryByText('Apply and reload'),
+    ).not.toBeInTheDocument();
+  },
+};

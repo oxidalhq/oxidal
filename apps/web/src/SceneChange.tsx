@@ -97,12 +97,16 @@ export function SceneChange({
               <Segment value="blend">Blend</Segment>
             </SegmentedControl>
             <Caption>
+              Blend fades the previous scene over 0.5–10 seconds. For switches
+              between rigs, use Rig preferences → Rig spillover.
+            </Caption>
+            <Caption>
               {blend
                 ? trails
                   ? 'The outgoing guitar feed fades while the new scene starts. Its echoes and reverb continue ringing.'
                   : 'The outgoing scene, including its echoes and reverb, fades out while the new one starts.'
                 : trails
-                  ? 'The outgoing scene stops getting your guitar; its echoes and reverb ring out over the new scene.'
+                  ? 'The outgoing scene stops getting your guitar. Its echoes and reverb ring out over the new scene.'
                   : 'This preset selects branch outputs, so outgoing echoes and reverb stop with the scene. Blend makes that change gradual.'}
             </Caption>
             {blend > 0 && (

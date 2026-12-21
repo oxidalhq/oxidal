@@ -53,3 +53,10 @@ export function useSideLabels() {
     ? { name: 'Custom', percent }
     : { name: 'Default', percent: 100 };
 }
+
+/** @see docs/interface.md */
+export function matchesRigPreferences(query: string) {
+  return 'rig preferences preset switching rig spillover preserve cut delay reverb tails ask auto-discard side labels size dsp cpu'.includes(
+    query.trim().toLowerCase(),
+  );
+}

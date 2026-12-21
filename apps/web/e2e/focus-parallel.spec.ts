@@ -1,4 +1,9 @@
-import { expect, test } from '@playwright/test';
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
 import type {
@@ -59,9 +64,24 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
   page,
   request,
 }) => {
+  await exerciseParallelRig(page, request, 'controls');
+});
+
+test('mixed rig authoring: applying spillover reloads a working copy and preserves the original', async ({
+  page,
+  request,
+}) => {
+  await exerciseParallelRig(page, request, 'spillover');
+});
+
+async function exerciseParallelRig(
+  page: Page,
+  request: APIRequestContext,
+  scenario: 'controls' | 'spillover',
+) {
   test.setTimeout(150000);
   page.setDefaultTimeout(20000);
-  const name = 'Parallel Echoes';
+  const name = scenario === 'controls' ? 'Parallel Echoes' : 'Spillover Echoes';
   const echoes = [
     {
       ...lv2Effect(echo),
@@ -225,6 +245,41 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
     await expect(echoA).toBeVisible();
     await expect(echoB).toBeVisible();
 
+    if (scenario === 'spillover') {
+      await button('Tools').click();
+      const tools = page.getByRole('dialog', { name: 'Tools', exact: true });
+      await tools
+        .getByRole('searchbox', { name: 'Find a tool' })
+        .fill('spillover');
+      const spill = tools.getByRole('group', { name: 'Rig spillover' });
+      await spill.getByRole('button', { name: 'Preserve' }).click();
+      await expect(
+        spill.getByRole('button', { name: 'Apply and reload' }),
+      ).toBeVisible();
+      await spill.getByRole('button', { name: 'Cancel' }).click();
+      await expect(spill.getByRole('button', { name: 'Cut' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await spill.getByRole('button', { name: 'Preserve' }).click();
+      const saved = page.waitForResponse(
+        (r) =>
+          r.url().endsWith('/api/v1/presets/rigs') &&
+          r.request().method() === 'POST',
+      );
+      await spill.getByRole('button', { name: 'Apply and reload' }).click();
+      const response = await saved;
+      expect(response.ok(), await response.text()).toBeTruthy();
+      const copy = await response.json();
+      expect(copy.revision).not.toEqual(revision);
+      expect(copy.manifest.oxidal.recall.tails).toBe('preserve');
+      expect(
+        (await (await request.get('/api/v1/presets/rigs/' + revision)).json())
+          .manifest.oxidal.recall.tails,
+      ).toBe('cut');
+      await expect.poll(() => emptyRevision).toEqual(copy.revision);
+      return;
+    }
     if ((page.viewportSize()?.width ?? 0) >= 768) {
       const wasTree = await button('Map').isVisible();
       if (wasTree) await button('Map').click();
@@ -620,4 +675,4 @@ test('mixed rig authoring: Focus pins an Echo and edits each parallel path indep
       expect(deleted.ok(), await deleted.text()).toBe(true);
     }
   }
-});
+}

@@ -72,7 +72,7 @@ measurement before playing. It uses processor time and can cause dropouts.
 1. Tap a rig name or the pencil to choose a starting scene and a fade
    from 1 to 250 ms. The
    default fade is 10 ms. The incoming rig can take additional time to prime.
-   Delay and reverb tails depend on the outgoing rig's settings.
+   Set [Rig spillover](mixed-engine.md#spillover-and-scene-blend) on the outgoing rig to preserve its delay and reverb tails.
 2. By default, Oxidal requests up to four other rigs beside the playing one.
    Without a custom selection it groups adjacent rigs in fours.
 3. Open **Plan the next restart** to prioritise upcoming songs within the bank.

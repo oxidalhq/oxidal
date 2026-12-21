@@ -1,5 +1,5 @@
 import { GearSix } from '@phosphor-icons/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { Button } from '../components/ui/button';
 import {
@@ -132,7 +132,7 @@ export function RigPreferencesButton(props: PreferencesProps) {
           aria-label={
             discard ? 'Auto-discard · Rig preferences' : 'Ask · Rig preferences'
           }
-          title="Preset switching and side labels"
+          title="Preset switching, spillover and side labels"
           className={discard ? 'text-brand' : ''}
         >
           <GearSix />
@@ -147,5 +147,78 @@ export function RigPreferencesButton(props: PreferencesProps) {
         <RigPreferences {...props} />
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** @see docs/mixed-engine.md#spillover-and-scene-blend */
+export function RigSpillover({
+  preserve,
+  blocked,
+  apply,
+}: {
+  preserve: boolean;
+  blocked?: string;
+  apply: (preserve: boolean) => void;
+}) {
+  const [pending, setPending] = useState(false);
+  const selected = pending ? !preserve : preserve;
+  return (
+    <fieldset className="grid gap-2 border-t border-border pt-3">
+      <legend className="pr-2 font-medium">Rig spillover</legend>
+      <p className="text-xs text-muted-foreground">
+        When leaving this rig for another prepared rig in Gapless Bank
+      </p>
+      <div className="flex gap-1">
+        {['Cut', 'Preserve'].map((label, index) => (
+          <Button
+            key={label}
+            className="flex-1"
+            variant={selected === !!index ? 'default' : 'outline'}
+            aria-pressed={selected === !!index}
+            disabled={!!blocked}
+            onClick={() => setPending(preserve !== !!index)}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      <p className="text-xs">
+        {selected
+          ? 'Delay and reverb ring out over the next rig. Long tails use extra DSP.'
+          : 'The previous sound ends with the bank crossfade.'}
+      </p>
+      {blocked ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          {blocked}
+        </p>
+      ) : (
+        pending && (
+          <>
+            <p className="text-xs" role="status">
+              Audio restarts briefly. Save the working copy and prepare it in
+              the bank to use this change.
+            </p>
+            <div className="flex flex-wrap gap-1">
+              <Button
+                size="sm"
+                onClick={() => {
+                  setPending(false);
+                  apply(selected);
+                }}
+              >
+                Apply and reload
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setPending(false)}
+              >
+                Cancel
+              </Button>
+            </div>
+          </>
+        )
+      )}
+    </fieldset>
   );
 }

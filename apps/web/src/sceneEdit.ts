@@ -1161,12 +1161,16 @@ export function keepScenes(
     branches?: unknown[];
     scenes?: SceneDef[];
   }>(document.manifest);
-  if (!before) return request;
+  const manifest = JSON.parse(request.manifest_json) as Manifest;
+  // Rebuilding a route starts with the new-rig defaults. Keep the outgoing
+  // bank policy even on rigs without scenes.
+  if (manifest.oxidal && document.manifest.oxidal?.recall)
+    manifest.oxidal.recall = document.manifest.oxidal.recall;
+  if (!before) return { ...request, manifest_json: JSON.stringify(manifest) };
   if (before.branches?.length)
     throw new Error(
       'Each scene of this preset has its own path. Change a path inside its scene.',
     );
-  const manifest = JSON.parse(request.manifest_json) as Manifest;
   const nodes = manifest.oxidal?.graph.nodes ?? [];
   const inputs = nodes.flatMap((node) =>
     node.kind === 'merge' && node.inputGains

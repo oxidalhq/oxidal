@@ -28,6 +28,7 @@ restart audio.
 Open the gear marked **Ask** on the bottom bar, or **Tools** on a smaller Focus screen. The browser remembers both settings.
 
 - **Ask** keeps the normal confirmation when opening another preset would discard edits. **Auto-discard** skips that confirmation when switching presets, including unsaved working copies. Selecting it does not change the playing rig. Choose **Ask** again before editing sounds you want to keep. Creating an empty preset and manually discarding changes still require confirmation.
+- **[Rig spillover](mixed-engine.md#spillover-and-scene-blend)** sets whether echoes and reverb continue when leaving this rig for another prepared rig. For transitions within the rig, use **⋯ → Scene change → Blend** in the scene row.
 - **Rig telemetry** groups input, DSP, CPU, temperature, RAM, load and MIDI on the left. Output, [Rig level](audio.md#even-out), scene trim, clips and xruns appear on the right. Hover or use keyboard focus for a short explanation. Tap a reading for details. Escape closes the popover.
 - **Side labels** scales the readings beside both meters, including DSP and CPU. Default, Medium, Large and XL request 100%, 125%, 150% and 175%. Custom ranges from 100% to 200%. The labels scale down to fit the height of the chain. Phones keep the compact meter layout.
 
