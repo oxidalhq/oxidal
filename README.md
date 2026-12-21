@@ -394,11 +394,20 @@ pnpm check
 See the [development guide](docs/development.md) for the other checks, the
 [architecture](docs/architecture.md) and the [documentation index](docs/README.md).
 
-### Agent-assisted development
+### How Oxidal is built
 
-Richard Sentino plans the live workflows, designs the controls and tests Oxidal with a guitar, a Raspberry Pi 5 and a Hotone Jogg. Coding agents help with implementation, tests, review and documentation through [AgenticFlowX](https://agenticflowx.github.io/).
+I’m Richard Sentino, the author of Oxidal. I use AI coding agents through
+[AgenticFlowX](https://agenticflowx.github.io/) to help write and review code,
+build tests and maintain the documentation. I lead the research, design the
+[architecture](docs/architecture.md) and decide what’s ready to release.
 
-The [MIDI guide](docs/midi.md) is one example of how that work comes together. Automated tests can check which scene a footswitch selects. Playing through the change reveals whether the volume jumps or the audio crackles.
+Much of that work happens with a guitar in my hands. Take [MIDI switching](docs/midi.md).
+An automated test can tell me that a footswitch recalled the right rig. To hear
+what happens to a sustained note, I play through the switch on a Raspberry Pi 5
+with a Hotone Jogg. A crackle, a cut-off delay or a jump in volume can send me
+back to the design even when the test passes.
+
+### Reusing Oxidal code
 
 If you use an agent to adapt Oxidal, ask it to preserve the copyright and licence notices. Review the [licence](LICENSE) and [third-party terms](THIRD_PARTY.md) before sharing your changes.
 
