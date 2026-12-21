@@ -224,6 +224,29 @@ impl Delay {
         samples.resize(frames, 0.0);
         Ok(Self { samples, cursor: 0 })
     }
+    /// Advance a whole channel without checking the ring boundary per sample.
+    pub(crate) fn align_block(&mut self, mut block: &mut [f32]) {
+        if self.samples.is_empty() {
+            return;
+        }
+        if self.samples.len() < 16 {
+            for sample in block {
+                *sample = self.next(*sample);
+            }
+            return;
+        }
+        while !block.is_empty() {
+            let len = block.len().min(self.samples.len() - self.cursor);
+            let (chunk, rest) = block.split_at_mut(len);
+            chunk.swap_with_slice(&mut self.samples[self.cursor..self.cursor + len]);
+            self.cursor += len;
+            if self.cursor == self.samples.len() {
+                self.cursor = 0;
+            }
+            block = rest;
+        }
+    }
+
     pub(crate) fn next(&mut self, input: f32) -> f32 {
         if self.samples.is_empty() {
             return input;
@@ -1605,7 +1628,27 @@ impl PreparedPorts {
 }
 #[cfg(test)]
 mod tests {
-    use super::ControlRamp;
+    use super::{ControlRamp, Delay};
+
+    #[test]
+    fn block_alignment_matches_sample_delay_across_wraps() {
+        for latency in [0, 1, 15, 16, 17, 63, 64, 65, 129, 1440] {
+            let mut reference = Delay::new(latency, &mut 0, usize::MAX).unwrap();
+            let mut delay = Delay::new(latency, &mut 0, usize::MAX).unwrap();
+            let mut sample = -3000.0f32;
+            for frames in [64, 96, 128, 192, 256, 17, 1].into_iter().cycle().take(70) {
+                let mut actual: Vec<_> = (0..frames)
+                    .map(|_| {
+                        sample += 1.0;
+                        sample
+                    })
+                    .collect();
+                let expected: Vec<_> = actual.iter().map(|&v| reference.next(v)).collect();
+                delay.align_block(&mut actual);
+                assert_eq!(actual, expected, "latency {latency}, frames {frames}");
+            }
+        }
+    }
 
     fn ramp(minimum: f32, maximum: f32, logarithmic: bool) -> ControlRamp {
         ControlRamp {

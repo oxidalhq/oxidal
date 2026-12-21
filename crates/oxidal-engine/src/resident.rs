@@ -46,10 +46,8 @@ impl Resident {
             self.error = Some(error);
             return;
         }
-        for i in 0..self.left.len() {
-            self.left[i] = self.delay[0].next(self.left[i]);
-            self.right[i] = self.delay[1].next(self.right[i]);
-        }
+        self.delay[0].align_block(&mut self.left);
+        self.delay[1].align_block(&mut self.right);
     }
 
     fn observe_tail(&mut self, quiet_limit: u64) {
@@ -471,6 +469,23 @@ impl ResidentSet {
             }
             return Err(error.clone());
         }
+        // Between fades the return set is constant for this entire block.
+        // Keep the same addition order while skipping dormant rigs once per block.
+        if self.transition.is_none() {
+            let active = &self.residents[self.active];
+            output[0].copy_from_slice(&active.left);
+            output[1].copy_from_slice(&active.right);
+            for (index, r) in self.residents.iter().enumerate() {
+                if index != self.active && r.retained && r.error.is_none() {
+                    for (channel, tail) in output.iter_mut().zip([&r.left, &r.right]) {
+                        for (out, sample) in channel.iter_mut().zip(tail) {
+                            *out += *sample;
+                        }
+                    }
+                }
+            }
+            return Ok(());
+        }
         let (left_output, right_output) = output.split_at_mut(1);
         for (i, (out_left, out_right)) in left_output[0]
             .iter_mut()
@@ -568,6 +583,16 @@ impl ResidentSet {
         let resident = &mut self.residents[index];
         let audible =
             index == self.active || self.transition.as_ref().is_some_and(|t| t.target == index);
+        if self.transition.is_none() {
+            for (dest, source) in resident.input.iter_mut().zip(input) {
+                if audible {
+                    dest.copy_from_slice(source);
+                } else {
+                    dest.fill(0.0);
+                }
+            }
+            return;
+        }
         for (i, (&left, &right)) in input[0].iter().zip(input[1]).enumerate() {
             let gain = match &self.transition {
                 Some(t) if t.starting_scene.is_none() && (t.preserve || t.retained_target) => {
