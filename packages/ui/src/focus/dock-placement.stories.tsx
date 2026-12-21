@@ -415,6 +415,27 @@ export const FoldedEdges: StoryObj = {
     const meter = (name: string) =>
       canvas.getByRole('meter', { name }).getBoundingClientRect();
     const start = meter('In').left;
+    const offsets = () =>
+      ['Input', 'Processing and output'].map((name, i) => {
+        const box = canvas
+          .queryByRole('group', { name })
+          ?.getBoundingClientRect();
+        if (!box) return null;
+        return i === 0
+          ? box.left - meter('In').right
+          : meter('Out').left - box.right;
+      });
+    const initial = offsets();
+    if (
+      canvas.getByRole('main').clientWidth >= 800 &&
+      window.innerHeight > 560
+    ) {
+      await expect(initial[0]).not.toBeNull();
+      await expect(initial[0]).toBeCloseTo(initial[1]!, 0);
+      await expect(initial[0]).toBeGreaterThan(
+        strip('Left').right - meter('In').right,
+      );
+    }
     const library = canvas.getByRole('button', { name: 'Open Library' });
     library.focus();
     await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
@@ -432,6 +453,7 @@ export const FoldedEdges: StoryObj = {
       canvas.queryByRole('toolbar', { name: 'Left dock, folded' }),
     ).toBeNull();
     await expect(meter('In').left).toBe(start);
+    await expect(offsets()).toEqual(initial);
     await userEvent.click(zen);
     const bounds = canvas.getByRole('main').getBoundingClientRect();
     const balanced = async () => {
@@ -442,6 +464,7 @@ export const FoldedEdges: StoryObj = {
         .getByRole('meter', { name: 'Out' })
         .getBoundingClientRect();
       await expect(input.left).toBe(start);
+      await expect(offsets()).toEqual(initial);
       await expect(input.left - bounds.left).toBeCloseTo(
         bounds.right - output.right,
         0,
@@ -457,6 +480,7 @@ export const FoldedEdges: StoryObj = {
       await userEvent.click(
         canvas.getByRole('button', { name: 'Minimise the ' + side + ' dock' }),
       );
+      await balanced();
     }
   },
 };

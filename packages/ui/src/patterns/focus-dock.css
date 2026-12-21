@@ -149,7 +149,21 @@
 }
 
 [data-slot='dock-zones'] {
+  /* Both meter lanes reserve one tab, even with no tools on either side.
+     The tab and its slot share the same width, including both borders. */
+  --focus-rail-width: calc(var(--spacing-control-xs) + 2px);
+  @media (pointer: coarse) {
+    --focus-rail-width: calc(var(--spacing-touch) + 2px);
+  }
+  & .focus-rig [data-slot='edge-lane'] > [data-meter-row] {
+    column-gap: var(--focus-rail-width);
+    @media (width < 60rem) {
+      /* The compact meter column is 0.75rem narrower. */
+      column-gap: calc(var(--focus-rail-width) + 0.75rem);
+    }
+  }
   & .focus-side-strip {
+    width: var(--focus-rail-width);
     border-radius: 0.5rem;
     &[data-zone='left'] {
       left: var(--dock-edge, 0.5rem);
@@ -207,16 +221,6 @@
   }
   &[data-dragging] .focus-side-strip {
     z-index: 45;
-  }
-  &:has(.focus-side-strip[data-zone='left'])
-    [data-slot='edge-lane'][data-side='left']
-    [role='group'] {
-    margin-left: var(--spacing-touch);
-  }
-  &:has(.focus-side-strip[data-zone='right'])
-    [data-slot='edge-lane'][data-side='right']
-    [role='group'] {
-    margin-right: var(--spacing-touch);
   }
   &:has([data-zen-toggle][aria-pressed='true']) {
     &
