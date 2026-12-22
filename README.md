@@ -319,21 +319,23 @@ See [Oxidal sounds](docs/factory-collection.md).
 
 ## Performance on Raspberry Pi 5
 
-Amp captures use most of the processing time. These figures were measured on
-one Raspberry Pi 5 with a Hotone Jogg interface at 48 kHz.
+**At 128 frames, a four-rig Gapless Bank completed 720 commands in six minutes with zero late blocks and zero xruns.** We switched between Beefy Blues Stack Dual, Mesa Pitch Shift, Stereo Crunch Verb and Blue Hammer.
 
-At 96 frames (2 ms per buffer), one rig ran seven A2 Lite captures or five
-A2 Full captures together. A separate switching test at 256 frames covered
-15 lightweight captures across 14 prepared rigs. Only the selected rig played.
+At 48 kHz the engine has **1.33 ms per block at 64 frames** and **2.67 ms at 128**. The same combined test at 64 frames hit five playback xruns after 94 seconds. For this bank, start at 128 frames.
 
-A2 Lite and A2 Full are two sizes of NAM capture. Full costs more processing
-time. An effect costs far less than a capture: 32 effects after one amp ran
-cleanly at 64 frames.
+| What we tested                                     | Frames | Result                                                          | Late blocks | Xruns |
+| -------------------------------------------------- | -----: | --------------------------------------------------------------- | ----------: | ----: |
+| Rig switches, scenes and Morph together            |    128 | 120 recalls, 160 scene changes and 440 Morph commands           |           0 |     0 |
+| Gapless Bank with two Oxidal and two TONE3000 rigs |     64 | 120 recalls covering all 12 directions                          |          24 |     0 |
+| Scene switching and blends                         |     64 | 96 changes across five rigs with up to eight scenes each        |           1 |     0 |
+| Morph on its own                                   |     64 | 90 commands across five rigs                                    |           0 |     0 |
+| 22 effects-only rigs prepared                      |     64 | One pass through the bank                                       |           9 |     0 |
+| Rig spillover                                      |    256 | 36 recalls with Preserve and 36 with Cut                        |           0 |     0 |
+| Four parallel TONE3000 chains                      |    256 | Eight NAM and three IR blocks playing together for 61.6 seconds |           0 |     0 |
 
-Oxidal sets no fixed limit on captures or parallel paths. The device's
-processor is the limit, and the Library warns before you load a rig that is
-likely to exceed it. Round-trip latency through the interface has not been
-measured yet.
+- **Factory sounds.** We checked 138 installed revisions covering 655 saved scenes. Including retries, 129 completed a short test at 64 frames without xruns. Of those, 75 also had no late blocks.
+- **Parallel paths.** Adding a fifth chain caused xruns at startup. A separate 96-frame test ran seven A2 Lite or five A2 Full captures together.
+- **Test setup.** Raspberry Pi 5 (8 GB), Hotone Jogg, 48 kHz, four periods, looping reference riff and muted output. Guitar-to-speaker latency and audible clicks still need a physical check.
 
 To hear a large rig, try the ten **Extreme** rigs in the Library. All-Night
 Atlas runs ten captures across eight parallel voices and carries its echo and
