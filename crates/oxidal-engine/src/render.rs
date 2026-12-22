@@ -18,6 +18,13 @@ pub fn enable_render_thread() {
 pub(crate) fn render_thread_enabled() -> bool {
     REMOTE_RENDER.load(Ordering::Acquire)
 }
+/// Offline worker processes only: the same helpers as live playback, left at
+/// the owner's priority so they do not inherit live audio scheduling.
+static BACKGROUND_RENDER: AtomicBool = AtomicBool::new(false);
+pub(crate) fn enable_background_render() {
+    BACKGROUND_RENDER.store(true, Ordering::Release);
+    enable_render_thread();
+}
 
 /// Render-only handle on a native engine owned by the same graph node.
 pub(crate) fn audio_port(engine: &oxidal_tone3000::Engine) -> oxidal_tone3000::AudioPort {
@@ -436,7 +443,9 @@ impl RenderPool {
             let thread = std::thread::Builder::new()
                 .name(format!("{name}-{}", index + 1))
                 .spawn(move || {
-                    oxidal_audio::realtime::enter();
+                    if !BACKGROUND_RENDER.load(Ordering::Acquire) {
+                        oxidal_audio::realtime::enter();
+                    }
                     loop {
                         while worker.state.load(Ordering::Acquire) != READY {
                             if worker.quit.load(Ordering::Acquire) {

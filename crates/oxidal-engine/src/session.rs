@@ -19,6 +19,13 @@ mod sleep;
 pub(crate) const MAX_CAPTURE_DEFAULTS: usize = 512;
 const MAX_CAPTURE_DEFAULT_BYTES: usize = 128 * 1024;
 
+/// What one session starts with, besides its immutable bundle.
+#[derive(Clone, Copy)]
+pub(crate) struct StartChoices<'a> {
+    pub(crate) recall: Option<&'a Recall>,
+    pub(crate) processing: Option<&'a oxidal_presets::manifest::RigProcessing>,
+}
+
 #[derive(Debug)]
 pub struct Session {
     pub(crate) graph: PreparedPorts,
@@ -73,6 +80,7 @@ impl Session {
             NativeRecovery {
                 working,
                 models: &[],
+                processing: None,
             },
         )
     }
@@ -323,6 +331,28 @@ impl Session {
         model_root: Option<&std::path::Path>,
         recall: Option<&Recall>,
     ) -> Result<Self, String> {
+        let choices = StartChoices {
+            recall,
+            processing: None,
+        };
+        Self::new_from_choices(bundle, world, rate, frames, budget, model_root, choices)
+    }
+    pub(crate) fn new_from_choices(
+        bundle: Bundle,
+        world: &World,
+        rate: f64,
+        frames: usize,
+        budget: PreparationBudget,
+        model_root: Option<&std::path::Path>,
+        StartChoices { recall, processing }: StartChoices<'_>,
+    ) -> Result<Self, String> {
+        // Restoring these replaces the captures after their processing is set,
+        // so the temporary choices would be lost without notice.
+        if processing.is_some()
+            && recall.is_some_and(|r| !r.working.is_empty() || !r.models.is_empty())
+        {
+            return Err("Save the changed captures before trying other processing".into());
+        }
         let rows = recall.map_or(&[][..], |r| r.working.as_slice());
         let working = match model_root {
             Some(root) => Some((root, rows)),
@@ -349,7 +379,11 @@ impl Session {
             rate,
             frames,
             budget,
-            NativeRecovery { working, models },
+            NativeRecovery {
+                working,
+                models,
+                processing,
+            },
         )?;
         // Native checkpoints were already applied during preparation. A
         // checkpoint-only startup uses the prepared values for every control.

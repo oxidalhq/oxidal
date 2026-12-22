@@ -112,6 +112,21 @@ impl ResidentSet {
         budget: usize,
         model_root: Option<&std::path::Path>,
     ) -> Result<Self, String> {
+        Self::new_with_processing(store, world, settings, budget, model_root, None)
+    }
+    /// Offline trials of one rig: `processing` replaces its saved choices in
+    /// memory. The stored bundle keeps its own.
+    pub(crate) fn new_with_processing(
+        store: &BundleStore,
+        world: &World,
+        settings: &StartRig,
+        budget: usize,
+        model_root: Option<&std::path::Path>,
+        processing: Option<&oxidal_presets::manifest::RigProcessing>,
+    ) -> Result<Self, String> {
+        if processing.is_some() && !settings.prepared.is_empty() {
+            return Err("Temporary processing applies to a single rig".into());
+        }
         settings.validate()?;
         let frames = settings.stream.input.period_frames as usize;
         let rate = settings.stream.input.sample_rate;
@@ -143,7 +158,7 @@ impl ResidentSet {
                 .oxidal
                 .as_ref()
                 .is_some_and(|host| host.recall.tails == Tails::Preserve);
-            let session = Session::new_from_recall(
+            let session = Session::new_from_choices(
                 bundle,
                 world,
                 f64::from(rate),
@@ -153,7 +168,10 @@ impl ResidentSet {
                     warm: warm_remaining,
                 },
                 model_root,
-                choice.recall.as_ref(),
+                crate::session::StartChoices {
+                    recall: choice.recall.as_ref(),
+                    processing,
+                },
             )?;
             warm_remaining -= session.graph.warm_bytes();
             if session.channels() != (2, 2) {

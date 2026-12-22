@@ -7,7 +7,10 @@ use crate::{PreparedPorts, Processor, ports::PreparationBudget};
 use oxidal_lv2::{Plugin, PluginInfo, World};
 use oxidal_presets::{
     Bundle,
-    manifest::{Lv2Instance, NodeKind, ProcessingRole, SceneNativeControl},
+    manifest::{
+        Lv2Instance, Manifest, NodeKind, PROCESSING_EXTENSION, ProcessingRole, RigProcessing,
+        SceneNativeControl,
+    },
 };
 use oxidal_tone3000::{Engine, InputMode};
 
@@ -22,6 +25,8 @@ type PreparedSource = (
 pub(crate) struct NativeRecovery<'a> {
     pub(crate) working: Option<(&'a std::path::Path, &'a [crate::protocol::NodeWorking])>,
     pub(crate) models: &'a [crate::protocol::NodeModels],
+    /// Temporary choices used in place of the saved ones, never written back.
+    pub(crate) processing: Option<&'a RigProcessing>,
 }
 
 impl PreparedPorts {
@@ -54,6 +59,7 @@ impl PreparedPorts {
             NativeRecovery {
                 working,
                 models: &[],
+                processing: None,
             },
             false,
         )
@@ -119,7 +125,10 @@ impl PreparedPorts {
                 return Err("Extracted stages require paired state restoration".into());
             }
         }
-        let processing = manifest.rig_processing().map_err(|e| e.to_string())?;
+        let processing = match recovery.processing {
+            Some(choice) => temporary_processing(manifest, choice)?,
+            None => manifest.rig_processing().map_err(|e| e.to_string())?,
+        };
         let native_settings = manifest
             .playback_native_settings()
             .map_err(|e| e.to_string())?;
@@ -335,6 +344,22 @@ impl PreparedPorts {
     }
 }
 
+/// Hold temporary choices to the saved format's rules, on a copy in memory.
+fn temporary_processing(
+    manifest: &Manifest,
+    choice: &RigProcessing,
+) -> Result<RigProcessing, String> {
+    let serde_json::Value::Object(value) =
+        serde_json::to_value(choice).map_err(|e| e.to_string())?
+    else {
+        return Err("Invalid temporary processing".into());
+    };
+    let mut copy = manifest.clone();
+    copy.extensions.insert(PROCESSING_EXTENSION.into(), value);
+    copy.required_extensions.push(PROCESSING_EXTENSION.into());
+    copy.rig_processing().map_err(|e| e.to_string())
+}
+
 fn saved_bypass(
     engine: &mut Engine,
     node: &str,
@@ -428,6 +453,31 @@ pub(crate) fn control_values(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn temporary_processing_is_checked_and_leaves_the_manifest_alone() {
+        let manifest = Manifest::parse(include_bytes!(
+            "../../../docs/presets/examples/mixed-delay.json"
+        ))
+        .unwrap();
+        let before = manifest.clone();
+        let id = manifest.tone3000.instances[0].id.clone();
+        let choice = |value| serde_json::from_value::<RigProcessing>(value).unwrap();
+        let lite = choice(json!({"enabled":true,"nam_size":0.0,
+            "instances":{id.clone():{"oversampling":2}}}));
+        let prepared = temporary_processing(&manifest, &lite).unwrap();
+        assert_eq!(
+            prepared.resolve(&id, Some(1.0)),
+            (Some(0.0), Some(0.0), None)
+        );
+        for bad in [
+            json!({"enabled":true,"oversampling":3}),
+            json!({"enabled":true,"instances":{"unknown":{"oversampling":2}}}),
+        ] {
+            assert!(temporary_processing(&manifest, &choice(bad)).is_err());
+        }
+        assert_eq!(manifest, before);
+    }
 
     #[test]
     fn legacy_pitch_is_fully_wet_and_other_missing_controls_are_rejected() {
