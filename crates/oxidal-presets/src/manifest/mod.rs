@@ -12,6 +12,7 @@ pub use scenes::{
     SceneControl, SceneGain, SceneNativeBypass, SceneNativeBypassKey, SceneNativeControl, Scenes,
     UNSUPPORTED_SCENES,
 };
+pub mod optimise;
 mod processing;
 pub use processing::{InstanceProcessing, PROCESSING_EXTENSION, RigProcessing};
 mod sleep;

@@ -5,12 +5,13 @@
 //! Reversible processing choices. @see docs/performance.md
 use super::{Manifest, ProcessingRole};
 use crate::{Error, Result};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub const PROCESSING_EXTENSION: &str = "urn:oxidal:processing:1";
 
-#[derive(Debug, Default, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RigProcessing {
     pub enabled: bool,
@@ -25,7 +26,7 @@ pub struct RigProcessing {
     pub instances: BTreeMap<String, InstanceProcessing>,
 }
 
-#[derive(Debug, Default, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct InstanceProcessing {
     #[serde(skip_serializing_if = "Option::is_none")]
