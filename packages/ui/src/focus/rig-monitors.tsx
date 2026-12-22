@@ -6,6 +6,7 @@ import { useSideLabels } from '../lib/rig-preferences';
 import { CompactRig } from '../patterns/compact-rig';
 import { EdgeLanes } from '../patterns/edge-lanes';
 import { matchFigure, rigFigures } from '../patterns/rig-figures';
+import { usePerformancePreview } from '../patterns/rig-performance.demo';
 import { type Block, previewLevels, sizeLabel } from './rig-model';
 import type { Tool } from './workspace-tools';
 
@@ -45,6 +46,8 @@ export function RigMonitors({
   );
   const levels = () => launch('Levels');
   const diagnostics = () => launch('Diagnostics');
+  const performance = usePerformancePreview(96, diagnostics);
+  right.splice(2, 0, ...performance.figures);
   const guitars = () => launch('Guitars');
   if (compact)
     return (
@@ -71,6 +74,7 @@ export function RigMonitors({
       : (selected?.mode ?? tone?.format ?? selected?.category);
   return (
     <div className="rf-monitor-lanes">
+      {performance.sheet}
       <EdgeLanes
         figureScale={percent / 100}
         playing

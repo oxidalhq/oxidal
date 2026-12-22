@@ -16,6 +16,23 @@ Oxidal’s factory defaults for new captures are **Full A2, 8× oversampling and
 | Oversampling                | TONE3000 engine or the rig’s native controls | Apply the change before measuring.                                                       |
 | Input calibration           | Interface and capture settings               | Keep this fixed while comparing sounds. It changes how hard the guitar drives the model. |
 
+## Try a different setting on one rig
+
+Open **Processing** or **Buffer** on the right of a mixed rig. On smaller screens, open **Tools** and search for **Rig performance**.
+
+1. Turn on **Override rig settings**. Choose **Lite** and **2×** to try a large parallel rig at lower processing cost.
+2. Expand an amp you want to keep at **Full** and select its size. The other adjustable models still follow the rig. A preset with several blocks shares one oversampling rate.
+3. Choose **Apply to rig** between songs. It reloads a working copy and briefly interrupts playback. Use **Undo** to go back. Save a copy if you like the result.
+4. To compare later, switch the override off and apply again. Oxidal remembers your choices. **Clear overrides** removes the processing choices and keeps your buffer target. Choose **Session** to clear the target.
+
+**Copy defaults to rig** copies the device’s current A2 size and oversampling into the draft. Individual choices still take priority. Multi-core stays a device setting. If the device has oversampling off, select a rate manually instead.
+
+**Target buffer** records a preference. To change the active buffer, open **Audio settings**. All rigs in a Gapless Bank use the same audio session. At 48 kHz, 64 frames give the processor 1.33 ms per period. The interface and any effects that add delay also contribute to what you hear.
+
+For a standalone TONE3000 preset, the readings open **Audio settings**. Per-rig overrides belong to Oxidal rigs.
+
+**Mixed** means the loaded blocks use different settings. Fixed-size models stay unchanged. An A2 model can map several requested sizes to one internal step. The readout shows the worker’s request. Check the busiest scene change, Morph and any ringing tails before relying on a setup live.
+
 ## One capture at 48 kHz
 
 The next two tables show the **highest observed p95 in microseconds per block**. At each reading, 95% of recent blocks finished within that time. Lower is better. Compare a value with the budget for its column. For example, 514 µs takes about 39% of a 64-frame block. Processor time and [guitar-to-speaker latency](audio.md#buffer-times) are different measurements.
@@ -95,7 +112,7 @@ With five presets the peak reached 1,314 µs. Leave extra room for switching, ta
 
 ## Factory scene checks
 
-**Check the active A2 size.** On this Pi, Heavy Quadrant was described as Lite but started eight Full blocks at 2×. The factory recipe sets the oversampling budget. A capture can retain its own saved size.
+**Check the active A2 size.** On this Pi, Heavy Quadrant was described as Lite but started eight Full blocks at 2×. These measurements used earlier installed rigs. Newly built factory rigs that specify A2 Lite or Full apply that size to adjustable captures during preparation. Existing versions keep their settings. To try the correction on an installed Heavy Quadrant, choose Lite and 2× in Rig performance.
 
 We tested six installed revisions at 64 frames with four periods. We then made temporary copies using the same captures, graph and scenes with **Lite 2×** explicitly selected. Each copy visited all eight scenes twice, with 250 ms and 750 ms releases. All 96 scene changes completed with **zero late blocks, xruns or invalid samples**.
 

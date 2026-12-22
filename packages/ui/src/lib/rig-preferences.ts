@@ -60,7 +60,7 @@ export function useSideLabels() {
 
 /** @see docs/interface.md */
 export function matchesRigPreferences(query: string) {
-  return 'rig preferences preset switching rig spillover preserve cut delay reverb tails ask auto-discard side labels size dsp cpu'.includes(
+  return 'rig preferences rig performance processing buffer oversampling a2 size preset switching rig spillover preserve cut delay reverb tails ask auto-discard side labels size dsp cpu'.includes(
     query.trim().toLowerCase(),
   );
 }

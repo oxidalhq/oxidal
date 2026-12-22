@@ -9,6 +9,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { EdgeLanes } from './edge-lanes';
 import { matchFigure, rigContextFigures, rigFigures } from './rig-figures';
 import { EvenOutPresetPanel, RigLevelDetails } from './rig-levels';
+import { usePerformancePreview } from './rig-performance.demo';
 
 function Preview({
   hot = false,
@@ -94,9 +95,11 @@ function Preview({
       )}
     </RigLevelDetails>
   );
-  right.splice(1, 0, level);
+  const performance = usePerformancePreview(64);
+  right.splice(1, 0, level, ...performance.figures);
   return (
     <div className="relative h-dvh bg-background text-foreground">
+      {performance.sheet}
       <EdgeLanes
         input={{ level: -18.4, figures: left }}
         output={{ level: hot ? -1 : -12.4, figures: right }}
@@ -148,6 +151,29 @@ export const Imported: Story = {
     if (window.innerHeight <= 560) return;
     await expect(
       within(canvasElement).getByRole('button', { name: 'Scenes 0' }),
+    ).toBeVisible();
+  },
+};
+export const Performance: Story = {
+  play: async ({ canvasElement }) => {
+    if (window.innerHeight <= 560) return;
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Processing Mixed · 2×' }),
+    );
+    const sheet = within(
+      await body.findByRole('dialog', { name: 'Rig performance' }),
+    );
+    await expect(sheet.getByText(/1.33 ms per period/)).toBeVisible();
+    await userEvent.click(
+      sheet.getByRole('switch', { name: 'Override rig settings' }),
+    );
+    await userEvent.click(sheet.getByRole('combobox', { name: 'Rig A2 size' }));
+    await userEvent.click(await body.findByRole('option', { name: 'Lite' }));
+    await userEvent.click(sheet.getByRole('button', { name: 'Apply to rig' }));
+    await expect(
+      await canvas.findByRole('button', { name: 'Processing Lite · 2×' }),
     ).toBeVisible();
   },
 };

@@ -152,6 +152,7 @@ export function useResourceStatus(
     levelScene: audio ? state?.scene_id : null,
     sceneName: audio ? state?.scene_name : null,
     offset: audio ? (state?.stream?.levels?.boost_db ?? 0) : null,
+    stream: state?.stream?.input,
     frames: state?.stream?.input.period_frames,
     levels,
     tempo,

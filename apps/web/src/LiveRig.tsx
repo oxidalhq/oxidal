@@ -1915,6 +1915,7 @@ export function LiveRig({
               : lane.blocks.slice(0, 1),
           }))}
           running={state.phase === 'running'}
+          nativeStatus={state.phase === 'running' ? state.authoring : undefined}
           selected={selectedBlock ?? undefined}
           onSelect={selectNativeBlock}
           onSlot={(id) => {

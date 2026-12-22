@@ -4,6 +4,7 @@
 
 import { useContext } from 'react';
 
+import { Button } from '@oxidal/design-system/components/button';
 import {
   RigPreferences as Panel,
   RigPreferencesButton as Trigger,
@@ -14,7 +15,24 @@ import { useResource } from '../../resourceContext';
 import { EvenOutPreset } from './EvenOutPreset';
 import { rigBusy } from './mixedRigViewModel';
 import { SpilloverContext, spilloverEdit } from './spillover';
+import type { RigViewProps } from './useMixedRigSession';
+import { usePerformanceEditor } from './usePerformanceEditor';
 
+function Performance(props: RigViewProps) {
+  const performance = usePerformanceEditor(props);
+  return (
+    <>
+      <Button
+        variant="outline"
+        disabled={!performance.open}
+        onClick={performance.open}
+      >
+        Rig performance
+      </Button>
+      {performance.sheet}
+    </>
+  );
+}
 function Spillover() {
   const context = useContext(SpilloverContext);
   if (!context) return null;
@@ -32,17 +50,20 @@ function Spillover() {
           ? 'Wait for the rig to finish loading.'
           : undefined;
   return (
-    <RigSpillover
-      key={opened.revision}
-      preserve={recall.tails === 'preserve'}
-      blocked={blocked}
-      apply={(preserve) =>
-        void rig.rebuild(
-          ({ opened, name }) => spilloverEdit(opened, name, preserve),
-          { discoverPlugins: false, keepLiveSound: true },
-        )
-      }
-    />
+    <>
+      <Performance {...context} />
+      <RigSpillover
+        key={opened.revision}
+        preserve={recall.tails === 'preserve'}
+        blocked={blocked}
+        apply={(preserve) =>
+          void rig.rebuild(
+            ({ opened, name }) => spilloverEdit(opened, name, preserve),
+            { discoverPlugins: false, keepLiveSound: true },
+          )
+        }
+      />
+    </>
   );
 }
 

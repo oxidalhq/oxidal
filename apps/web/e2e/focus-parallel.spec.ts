@@ -79,14 +79,26 @@ test('mixed rig authoring: applying spillover reloads a working copy and preserv
   await exerciseParallelRig(page, request, 'spillover');
 });
 
+test('mixed rig authoring: a buffer target stays with the copy and leaves the active stream alone', async ({
+  page,
+  request,
+}) => {
+  await exerciseParallelRig(page, request, 'performance');
+});
+
 async function exerciseParallelRig(
   page: Page,
   request: APIRequestContext,
-  scenario: 'controls' | 'spillover',
+  scenario: 'controls' | 'spillover' | 'performance',
 ) {
   test.setTimeout(150000);
   page.setDefaultTimeout(20000);
-  const name = scenario === 'controls' ? 'Parallel Echoes' : 'Spillover Echoes';
+  const name =
+    scenario === 'controls'
+      ? 'Parallel Echoes'
+      : scenario === 'performance'
+        ? 'Performance Echoes'
+        : 'Spillover Echoes';
   const echoes = [
     {
       ...lv2Effect(echo),
@@ -250,6 +262,57 @@ async function exerciseParallelRig(
     await expect(echoA).toBeVisible();
     await expect(echoB).toBeVisible();
 
+    if (scenario === 'performance') {
+      await button('Tools').click();
+      const tools = page.getByRole('dialog', { name: 'Tools', exact: true });
+      await tools
+        .getByRole('searchbox', { name: 'Find a tool' })
+        .fill('buffer');
+      const open = tools.getByRole('button', {
+        name: 'Rig performance',
+        exact: true,
+      });
+      await open.click();
+      const sheet = page.getByRole('dialog', {
+        name: 'Rig performance',
+        exact: true,
+      });
+      await expect(sheet.getByText(/128 frames ×/)).toBeVisible();
+      await expect(sheet.getByRole('switch')).toHaveCount(0);
+      const target = sheet.getByRole('combobox', { name: 'Target buffer' });
+      await target.click();
+      await page
+        .getByRole('option', { name: '64 frames', exact: true })
+        .click();
+      await sheet.getByRole('button', { name: 'Cancel' }).click();
+      await open.click();
+      await expect(target).toHaveText('Session');
+      await target.click();
+      await page
+        .getByRole('option', { name: '64 frames', exact: true })
+        .click();
+      const saved = page.waitForResponse(
+        (r) =>
+          r.url().endsWith('/api/v1/presets/rigs') &&
+          r.request().method() === 'POST',
+      );
+      await sheet.getByRole('button', { name: 'Apply to rig' }).click();
+      const response = await saved;
+      expect(response.ok()).toBeTruthy();
+      const copy = await response.json();
+      expect(copy.manifest.extensions['urn:oxidal:processing:1']).toEqual({
+        enabled: false,
+        target_frames: 64,
+      });
+      expect(
+        (await (await request.get('/api/v1/presets/rigs/' + revision)).json())
+          .manifest.extensions['urn:oxidal:processing:1'],
+      ).toBeUndefined();
+      await expect.poll(() => emptyRevision).toEqual(copy.revision);
+      const start = writes.find((action) => action.kind === 'start');
+      expect(start?.settings.stream.input.period_frames).toBe(128);
+      return;
+    }
     if (scenario === 'spillover') {
       await button('Tools').click();
       const tools = page.getByRole('dialog', { name: 'Tools', exact: true });

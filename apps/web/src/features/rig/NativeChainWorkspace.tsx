@@ -80,6 +80,7 @@ export function NativeChainWorkspace({
   focus,
   lanes,
   running,
+  nativeStatus,
   selected,
   onSelect,
   onSlot,
@@ -106,6 +107,7 @@ export function NativeChainWorkspace({
   selected?: string;
   /** Audio is running: the map's lines show the sound flowing. */
   running?: boolean;
+  nativeStatus?: AudioState['authoring'];
   onSelect: (id: string) => void;
   /** An empty slot was tapped. */
   onSlot?: (id: string) => void;
@@ -253,6 +255,7 @@ export function NativeChainWorkspace({
             />
             {!phone && (
               <DeviceEdgeLanes
+                nativeStatus={nativeStatus}
                 className="focus-edges"
                 figureBackdrop
                 figuresFrom={FIGURES_FROM}
@@ -312,6 +315,7 @@ export function NativeChainWorkspace({
           )}
           {!phone && (
             <DeviceEdgeLanes
+              nativeStatus={nativeStatus}
               figuresFrom={FIGURES_FROM}
               midi={midi}
               midiPort={midiPort}

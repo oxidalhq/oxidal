@@ -12,8 +12,10 @@ import {
   rigFigures,
 } from '@oxidal/design-system/patterns/rig-figures';
 import { RigLevelDetails } from '@oxidal/design-system/patterns/rig-levels';
+import { processingFigures } from '@oxidal/design-system/patterns/rig-processing';
 
 import {
+  type AudioState,
   keepReady,
   midiDevices,
   type MidiMap,
@@ -39,6 +41,7 @@ import {
 } from './rigLoad';
 import { useBankControllers } from './useBankControllers';
 import type { RigViewProps } from './useMixedRigSession';
+import { usePerformanceEditor } from './usePerformanceEditor';
 
 const loudest = (pair?: [number | null, number | null] | null) => {
   const values = (pair ?? []).flatMap((v) => (v == null ? [] : [v]));
@@ -172,6 +175,7 @@ function useBankStatus(control?: RigAudioState['control']) {
  */
 export function DeviceEdgeLanes({
   blocks,
+  nativeStatus,
   mixed,
   midi,
   midiPort,
@@ -182,10 +186,13 @@ export function DeviceEdgeLanes({
   className,
 }: {
   blocks?: number;
+  nativeStatus?: AudioState['authoring'];
   mixed?: {
     context: Parameters<typeof rigContextFigures>[0];
     activeScene?: Parameters<typeof rigFigures>[2]['activeScene'];
     cursor?: RigAudioState['control'];
+    instanceCount: number;
+    openProcessing?: () => void;
     scene?: string | null;
     factory: boolean;
     draft: boolean;
@@ -222,6 +229,19 @@ export function DeviceEdgeLanes({
     activeScene: mixed ? mixed.activeScene : running ? 0 : undefined,
     autoScene: running ? autoScene : undefined,
   });
+  const processing = processingFigures(
+    {
+      running,
+      stream: resource.stream,
+      instances: nativeStatus
+        ? [nativeStatus]
+        : mixed?.cursor?.authoring?.map((row) => row.status),
+      expected: mixed?.instanceCount,
+    },
+    mixed?.openProcessing ??
+      (() => requestScreen({ screen: 'settings', section: 'audio' })),
+  );
+  right.splice(output == null ? 0 : 1, 0, ...processing);
   if (load)
     left.push({
       label: 'Load',
@@ -380,73 +400,80 @@ export function RigEdgeLanes({
     blocks,
     vm.state.configured?.stream?.output?.period_frames,
   );
+  const performance = usePerformanceEditor({ rig, vm });
   return (
-    <DeviceEdgeLanes
-      className={className}
-      mixed={{
-        context: {
-          revision: vm.state.configured?.revision,
-          prepared: vm.state.control?.prepared,
-          source: !matching
-            ? undefined
-            : rig.copyOnEdit?.copy === matching.revision
-              ? 'Mine'
-              : rig.sourceOrigin === 'oxidal_example'
-                ? 'Oxidal'
-                : rig.sourceOrigin === 'tone3000'
-                  ? 'TONE3000'
-                  : 'Mine',
-          native: nodes?.some((node) => node.kind === 'tone3000'),
-          lv2: nodes?.some((node) => node.kind === 'lv2'),
-        },
-        cursor: vm.state.control,
-        scene: scene?.id,
-        activeScene:
-          scene && vm.running
-            ? {
-                position: vm.sceneList.indexOf(scene) + 1,
-                total: vm.sceneList.length,
-                name: scene.name,
-                open: onScenes,
-              }
-            : matching && !vm.sceneList.length
-              ? 0
-              : undefined,
-        factory:
-          matching?.manifest.extensions['urn:oxidal:authoring']?.origin ===
-          'oxidal_example',
-        draft:
-          !!vm.draft ||
-          vm.draftCount > 0 ||
-          matching?.manifest.extensions['urn:oxidal:authoring']?.draft === true,
-        save: () => rig.openSave(vm.state),
-      }}
-      blocks={blocks}
-      load={load}
-      figuresFrom={figuresFrom}
-      figureBackdrop={figureBackdrop}
-      midi={vm.state.control?.midi}
-      midiPort={vm.state.configured?.midi?.input || undefined}
-      boost={
-        matching ? (
-          <BoostControl
-            targets={[
-              {
-                key: boostKey.scenes(matching.manifest.id),
-                label: matching.manifest.name,
-              },
-              ...(scene
-                ? [
-                    {
-                      key: boostKey.scene(matching.manifest.id, scene.id),
-                      label: `Scene · ${scene.name}`,
-                    },
-                  ]
-                : []),
-            ]}
-          />
-        ) : undefined
-      }
-    />
+    <>
+      {performance.sheet}
+      <DeviceEdgeLanes
+        className={className}
+        mixed={{
+          context: {
+            revision: vm.state.configured?.revision,
+            prepared: vm.state.control?.prepared,
+            source: !matching
+              ? undefined
+              : rig.copyOnEdit?.copy === matching.revision
+                ? 'Mine'
+                : rig.sourceOrigin === 'oxidal_example'
+                  ? 'Oxidal'
+                  : rig.sourceOrigin === 'tone3000'
+                    ? 'TONE3000'
+                    : 'Mine',
+            native: nodes?.some((node) => node.kind === 'tone3000'),
+            lv2: nodes?.some((node) => node.kind === 'lv2'),
+          },
+          openProcessing: vm.running ? performance.open : undefined,
+          cursor: vm.state.control,
+          instanceCount: matching?.manifest.tone3000.instances.length ?? 0,
+          scene: scene?.id,
+          activeScene:
+            scene && vm.running
+              ? {
+                  position: vm.sceneList.indexOf(scene) + 1,
+                  total: vm.sceneList.length,
+                  name: scene.name,
+                  open: onScenes,
+                }
+              : matching && !vm.sceneList.length
+                ? 0
+                : undefined,
+          factory:
+            matching?.manifest.extensions['urn:oxidal:authoring']?.origin ===
+            'oxidal_example',
+          draft:
+            !!vm.draft ||
+            vm.draftCount > 0 ||
+            matching?.manifest.extensions['urn:oxidal:authoring']?.draft ===
+              true,
+          save: () => rig.openSave(vm.state),
+        }}
+        blocks={blocks}
+        load={load}
+        figuresFrom={figuresFrom}
+        figureBackdrop={figureBackdrop}
+        midi={vm.state.control?.midi}
+        midiPort={vm.state.configured?.midi?.input || undefined}
+        boost={
+          matching ? (
+            <BoostControl
+              targets={[
+                {
+                  key: boostKey.scenes(matching.manifest.id),
+                  label: matching.manifest.name,
+                },
+                ...(scene
+                  ? [
+                      {
+                        key: boostKey.scene(matching.manifest.id, scene.id),
+                        label: `Scene · ${scene.name}`,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          ) : undefined
+        }
+      />
+    </>
   );
 }
