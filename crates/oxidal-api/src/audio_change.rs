@@ -221,6 +221,82 @@ pub(super) async fn enqueue<C, S>(
     }
 }
 
+/// How long a confirmed recall may wait for the owner's queue slot.
+pub(super) const RECALL_ADMISSION: Duration = Duration::from_millis(100);
+
+/// Admits a confirmed recall behind an update that already holds the slot, such
+/// as the tempo follower. Only admission is bounded: a refused recall was never
+/// sent, and the owner still checks the original session and revision.
+pub(super) async fn enqueue_within<C, S>(
+    commands: &tokio::sync::mpsc::Sender<OwnerMessage<C, S>>,
+    message: OwnerMessage<C, S>,
+    wait: Duration,
+) -> Result<(), String> {
+    tokio::time::timeout(wait, commands.reserve())
+        .await
+        .map_err(|_| "Audio owner is busy")?
+        .map_err(|_| "Audio owner stopped")?
+        .send(message);
+    Ok(())
+}
+
+#[tokio::test]
+async fn recall_waits_for_queued_tempo_but_never_arrives_after_a_refusal() {
+    let (tx, mut rx) = tokio::sync::mpsc::channel::<OwnerMessage<&str, ()>>(1);
+    let message = |request| (request, oneshot::channel().0, None);
+    let recall = || {
+        message(OwnerRequest::Occurrence {
+            action: "next",
+            scene: "b".into(),
+        })
+    };
+    enqueue(
+        &tx,
+        message(OwnerRequest::Tempo {
+            worker_session: "new".into(),
+            bpm: Some(120.0),
+            tap_note: None,
+        }),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        enqueue(&tx, message(OwnerRequest::Action("ordinary")))
+            .await
+            .unwrap_err(),
+        "Audio owner is busy"
+    );
+    {
+        let pending = enqueue_within(&tx, recall(), Duration::from_secs(30));
+        tokio::pin!(pending);
+        tokio::select! {
+            biased;
+            result = &mut pending => panic!("recall did not wait: {result:?}"),
+            first = rx.recv() => assert!(matches!(first.unwrap().0, OwnerRequest::Tempo { .. })),
+        }
+        pending.await.unwrap();
+    }
+    assert!(
+        matches!(rx.try_recv().unwrap().0, OwnerRequest::Occurrence { action: "next", scene } if scene == "b")
+    );
+
+    enqueue(&tx, message(OwnerRequest::Action("ordinary")))
+        .await
+        .unwrap();
+    assert_eq!(
+        enqueue_within(&tx, recall(), Duration::from_millis(1))
+            .await
+            .unwrap_err(),
+        "Audio owner is busy"
+    );
+    assert!(matches!(
+        rx.try_recv().unwrap().0,
+        OwnerRequest::Action("ordinary")
+    ));
+    assert!(rx.try_recv().is_err());
+    assert_eq!(tx.capacity(), 1);
+}
+
 #[tokio::test]
 async fn tempo_waits_for_a_queue_slot_while_ordinary_actions_stay_nonblocking() {
     let (tx, mut rx) = tokio::sync::mpsc::channel::<OwnerMessage<(), ()>>(1);

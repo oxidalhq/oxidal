@@ -276,7 +276,7 @@ async fn select_scene(shared: &Shared, state: &RigAudioState, id: &str) -> Resul
         },
     };
     let lowered = crate::rig_playback::prepare_gain(shared, &mut action, None).await?;
-    let result = shared.rig_playback.dispatch(action).await;
+    let result = shared.rig_playback.dispatch_recall(action).await;
     if lowered || result.is_ok() {
         crate::boosts::follow(shared).await;
     }
@@ -346,7 +346,7 @@ pub(crate) async fn switch_bank(
                 .dispatch_occurrence(action, scene.clone())
                 .await
         }
-        None => shared.rig_playback.dispatch(action).await,
+        None => shared.rig_playback.dispatch_recall(action).await,
     };
     if lowered && result.is_err() {
         crate::boosts::follow(shared).await;

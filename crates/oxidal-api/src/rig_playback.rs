@@ -2272,14 +2272,29 @@ impl RigPlayback {
         state
     }
     pub(crate) async fn dispatch(&self, command: RigAudioCommand) -> Reply {
-        let access = if matches!(command.action, RigAudioAction::Stop)
+        let access = self.action_access(&command).await;
+        self.send(OwnerRequest::Action(command), access).await
+    }
+
+    /// A step of a confirmed recall. Unlike `dispatch`, it waits briefly for
+    /// the owner's queue slot instead of failing behind a background update.
+    pub(super) async fn dispatch_recall(&self, command: RigAudioCommand) -> Reply {
+        let access = self.action_access(&command).await;
+        self.send_recall(OwnerRequest::Action(command), access)
+            .await
+    }
+
+    async fn action_access(
+        &self,
+        command: &RigAudioCommand,
+    ) -> Option<tokio::sync::OwnedRwLockReadGuard<()>> {
+        if matches!(command.action, RigAudioAction::Stop)
             && self.change.allows_stop(AudioChangeOwner::Mixed)
         {
             None
         } else {
             Some(self.library_access.clone().read_owned().await)
-        };
-        self.send(OwnerRequest::Action(command), access).await
+        }
     }
 
     pub(super) async fn check_occurrence(&self, request: &OccurrenceStart) -> Result<(), String> {
@@ -2359,7 +2374,7 @@ impl RigPlayback {
         scene: String,
     ) -> Reply {
         let access = self.library_access.clone().read_owned().await;
-        self.send(OwnerRequest::Occurrence { action, scene }, Some(access))
+        self.send_recall(OwnerRequest::Occurrence { action, scene }, Some(access))
             .await
     }
 
@@ -2453,6 +2468,26 @@ impl RigPlayback {
         let (response, received) = oneshot::channel();
         let message = (request, response, access);
         crate::audio_change::enqueue(&self.commands, message).await?;
+        self.receipt(received).await
+    }
+
+    async fn send_recall(
+        &self,
+        request: OwnerRequest<RigAudioCommand>,
+        access: Option<tokio::sync::OwnedRwLockReadGuard<()>>,
+    ) -> Reply {
+        let (response, received) = oneshot::channel();
+        let message = (request, response, access);
+        crate::audio_change::enqueue_within(
+            &self.commands,
+            message,
+            crate::audio_change::RECALL_ADMISSION,
+        )
+        .await?;
+        self.receipt(received).await
+    }
+
+    async fn receipt(&self, received: oneshot::Receiver<Reply>) -> Reply {
         let mut state = received.await.map_err(|_| "Audio owner stopped")??;
         state.start_on_boot = self.boot.enabled(Role::Mixed);
         Ok(state)
@@ -2496,7 +2531,7 @@ pub(crate) async fn prepare_gain(
     }
     let result = shared
         .rig_playback
-        .dispatch(RigAudioCommand {
+        .dispatch_recall(RigAudioCommand {
             session: request.session.clone(),
             expected_revision: request.expected_revision,
             action: RigAudioAction::HostUtility {

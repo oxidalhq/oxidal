@@ -524,7 +524,7 @@ async fn stop_mixed(shared: &Shared) -> Result<(), String> {
     if state.phase == AudioPhase::Running {
         shared
             .rig_playback
-            .dispatch(RigAudioCommand {
+            .dispatch_recall(RigAudioCommand {
                 session: state.session,
                 expected_revision: state.revision,
                 action: RigAudioAction::Stop,
@@ -817,7 +817,7 @@ async fn recall_target(
                         let control_session = control.session.clone();
                         shared
                             .rig_playback
-                            .dispatch(RigAudioCommand {
+                            .dispatch_recall(RigAudioCommand {
                                 session: state.session,
                                 expected_revision: state.revision,
                                 action: RigAudioAction::Scene {
@@ -858,7 +858,7 @@ async fn recall_target(
                             .dispatch_occurrence(action, scene.into())
                             .await?;
                     } else {
-                        shared.rig_playback.dispatch(action).await?;
+                        shared.rig_playback.dispatch_recall(action).await?;
                     }
                 }
                 RecallPolicy::Loads => {
@@ -920,7 +920,7 @@ async fn recall_target(
                             .confirm_occurrence(&target.id, scene, None)
                             .await?;
                     } else {
-                        shared.rig_playback.dispatch(action).await?;
+                        shared.rig_playback.dispatch_recall(action).await?;
                     }
                 }
             }
