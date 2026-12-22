@@ -19,6 +19,12 @@ How much you can play depends on the rigs and how you switch between them. These
 - If xruns rise, increase the buffer or reduce the number of active paths.
 - To keep a small buffer, [let silent branches sleep](#scenes-with-sleeping-branches). Try **Cut** if you can do without the previous rig’s echo or reverb.
 
+## NAM settings at 64 frames
+
+At **Lite 2× with multi-core on**, 14 parallel single-NAM paths completed two 61-second runs without a late block or xrun. We used five different captures, repeating them across paths. Five complete TONE3000 presets in parallel also passed a 61-second run. These were steady playback tests with explicit model and oversampling settings.
+
+See [the Full and Lite tables](performance.md) for the same capture at six buffer sizes, and [the parallel tests](performance.md#parallel-paths-at-64-frames) for the exact chains. The bank tests below include switching and tails.
+
 ## Pi burn-in
 
 | Frames | Time available per block | Four periods |
@@ -98,7 +104,7 @@ These times include the HTTP response, which can arrive before a fade finishes. 
 
 ### Simultaneous TONE3000 paths
 
-**Four complete presets played together for a minute at 256 frames.** Their eight NAM and three IR blocks left little room for more effects. Adding a fifth preset caused xruns during startup.
+**Four complete presets played together for a minute at 256 frames using their original settings.** Their eight NAM and three IR blocks left little room for more effects. Adding a fifth preset caused xruns during startup.
 
 | Playing together       | Frames | Measured time | Late blocks | Xruns | Highest sampled DSP p95 |
 | ---------------------- | -----: | ------------: | ----------: | ----: | ----------------------: |

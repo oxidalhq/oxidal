@@ -319,6 +319,8 @@ See [Oxidal sounds](docs/factory-collection.md).
 
 ## Performance on Raspberry Pi 5
 
+**At 64 frames, 14 parallel NAM paths ran at Lite 2× with zero late blocks or xruns in two 61-second trials.** The same test with 15 paths missed three deadlines.
+
 **At 128 frames, a four-rig Gapless Bank completed 720 commands in six minutes with zero late blocks and zero xruns.** We switched between Beefy Blues Stack Dual, Mesa Pitch Shift, Stereo Crunch Verb and Blue Hammer.
 
 At 48 kHz the engine has **1.33 ms per block at 64 frames** and **2.67 ms at 128**. The same combined test at 64 frames hit five playback xruns after 94 seconds. For this bank, start at 128 frames.
@@ -331,17 +333,20 @@ At 48 kHz the engine has **1.33 ms per block at 64 frames** and **2.67 ms at 128
 | Morph on its own                                   |     64 | 90 commands across five rigs                                    |           0 |     0 |
 | 22 effects-only rigs prepared                      |     64 | One pass through the bank                                       |           9 |     0 |
 | Rig spillover                                      |    256 | 36 recalls with Preserve and 36 with Cut                        |           0 |     0 |
+| 14 parallel NAM paths, Lite 2×                     |     64 | Five distinct captures reused across 14 paths, two 61 s runs    |           0 |     0 |
+| Five parallel TONE3000 chains, Lite 2×             |     64 | 11 NAM blocks, 61 s                                             |           0 |     0 |
 | Four parallel TONE3000 chains                      |    256 | Eight NAM and three IR blocks playing together for 61.6 seconds |           0 |     0 |
 
 - **Factory sounds.** We checked 138 installed revisions covering 655 saved scenes. Including retries, 129 completed a short test at 64 frames without xruns. Of those, 75 also had no late blocks.
-- **Parallel paths.** Adding a fifth chain caused xruns at startup. A separate 96-frame test ran seven A2 Lite or five A2 Full captures together.
+- **Parallel paths.** The fifth complete chain caused startup xruns with the original settings at 256 frames. With all 11 NAM blocks set to **Lite 2×**, the five chains ran together at **64 frames** for 61 seconds with zero late blocks and zero xruns. This measured steady playback.
 - **Test setup.** Raspberry Pi 5 (8 GB), Hotone Jogg, 48 kHz, four periods, looping reference riff and muted output. Guitar-to-speaker latency and audible clicks still need a physical check.
 
-To hear a large rig, try the ten **Extreme** rigs in the Library. All-Night
-Atlas runs ten captures across eight parallel voices and carries its echo and
-reverb tails from scene to scene.
+Check the loaded A2 size before trying an **Extreme** rig at 64 frames. Six
+[temporary Lite 2× copies](docs/performance.md#factory-scene-checks) completed
+96 scene changes without a late block or xrun. The installed copies had
+startup xruns or missed deadlines.
 
-See the [capacity measurements](docs/capacity.md).
+See [Full vs Lite, oversampling and multi-core results](docs/performance.md) and [switching and capacity measurements](docs/capacity.md).
 
 ## How it works
 

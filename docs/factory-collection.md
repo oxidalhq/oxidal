@@ -612,6 +612,14 @@ Earlier effects recipes and utility rigs.
   equipment, and no sound is an exact match to a recording.
 - Your capture, guitar, level and monitoring all change the result.
 
+## Processing settings
+
+New NAM blocks default to Full A2 with 8× oversampling. A factory recipe can choose lighter settings. When the recipe sets a processing budget, one or two native instances use 4× and three or more use 2×. The capture source determines the saved A2 size.
+
+**Check the loaded blocks before playing a show.** An A2 Lite label in the catalogue can disagree with the model size saved in a capture. On the test Pi, Heavy Quadrant listed Lite but loaded eight Full blocks. Changing device defaults leaves those saved blocks alone.
+
+See [the factory scene tests](performance.md#factory-scene-checks) and [the matched tone comparison](performance.md#comparing-the-sound).
+
 ## Native capture levels
 
 Factory recipes that chain captures use the native reference loudness of −18 dB

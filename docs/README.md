@@ -10,6 +10,7 @@
 - [Manage sounds, models and set lists](library.md)
 - [Check levels and audio health](monitoring.md)
 - [Use backing tracks, stems and recordings](media.md)
+- [Choose NAM size, oversampling and buffer size](performance.md)
 - [Check Raspberry Pi capacity](capacity.md)
 
 ## Sounds and plugins

@@ -58,10 +58,12 @@ running again. **Stop** cancels the retry.
 
 ### Buffer times
 
-The settings dialog separates calculated times from measurements.
+A 64-sample buffer in a host usually means 64 samples per channel, or **64 frames** in Oxidal. Each frame holds one sample from each channel. At 48 kHz a new block of 64 frames arrives every 1.33 ms, even in stereo.
 
-- One-way buffer time is period frames × periods ÷ sample rate.
-- It does not include converter or USB delay.
+Four periods hold 256 frames (5.33 ms) in each direction. More periods can absorb a short delay. The steady processing budget remains 1.33 ms per block.
+
+- [See which buffers worked on the Pi and Hotone Jogg](performance.md#small-buffers-and-usb).
+- One-way buffer time is period frames × periods ÷ sample rate. It excludes converter and USB delay.
 - To measure the whole path, connect an output to an input on the interface
   and measure the round trip.
 - Recovered xruns, missed deadlines and invalid samples are reported for the
