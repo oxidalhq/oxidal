@@ -295,6 +295,9 @@ fn save_with_assets(
         );
         let status = owner.snapshot(engine)?;
         let instance_settings = oxidal_presets::manifest::NativeSettings {
+            // An edited preset carries the current per-block sizes in its payload.
+            // Reapplying a factory size would overwrite the player's choices.
+            nam_size: None,
             input_mode: status.layout.input_mode,
             parameters: status
                 .settings

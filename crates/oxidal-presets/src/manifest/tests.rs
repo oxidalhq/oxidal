@@ -363,6 +363,28 @@ fn native_instance_settings_require_explicit_support_and_complete_valid_controls
         parsed.native_settings().unwrap().unwrap().instances[&id].input_mode,
         oxidal_audio::structure::InputMode::Left
     );
+    assert_eq!(
+        parsed
+            .playback_native_settings()
+            .unwrap()
+            .unwrap()
+            .instances[&id]
+            .nam_size,
+        None
+    );
+    for size in [0.0, 0.5, 1.0] {
+        let mut recipe = value.clone();
+        recipe["extensions"][NATIVE_SETTINGS_EXTENSION]["instances"][&id]["nam_size"] = json!(size);
+        let parsed = Manifest::parse(&serde_json::to_vec(&recipe).unwrap()).unwrap();
+        let scoped = parsed.playback_native_settings().unwrap().unwrap();
+        assert_eq!(scoped.instances[&id].nam_size, Some(size));
+        assert_eq!(scoped.instances[&id].parameters["osFactor"], 0.5);
+    }
+    for bad in [json!(-0.1), json!(1.1), json!("Lite")] {
+        let mut invalid = value.clone();
+        invalid["extensions"][NATIVE_SETTINGS_EXTENSION]["instances"][&id]["nam_size"] = bad;
+        assert!(Manifest::parse(&serde_json::to_vec(&invalid).unwrap()).is_err());
+    }
     for (key, bad) in [
         ("osEnabled", json!(0.5)),
         ("osFactor", json!(2.0)),

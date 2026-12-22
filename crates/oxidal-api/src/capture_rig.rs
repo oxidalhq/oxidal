@@ -701,6 +701,7 @@ fn make_bundle(
     // These one-capture branches start with a fixed 1× native processing
     // setup, independent of the machine defaults for a standalone preset.
     let settings = NativeSettings {
+        nam_size: None,
         input_mode: oxidal_audio::structure::InputMode::Stereo,
         parameters: BTreeMap::from([
             ("osEnabled".into(), 0.0),

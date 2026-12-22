@@ -3141,6 +3141,28 @@ fn qualify_device_defaults() -> Result<(), Box<dyn Error>> {
             .abs()
             < 1e-5
     );
+    // Two rigs sharing a preset can request different sizes without
+    // changing its saved size or mutating the other engine.
+    for size in [0.0, 1.0, 0.0] {
+        recalled.prepare_nam_size(size)?;
+        let read_size = |engine: &mut Engine| {
+            engine
+                .block_controls()
+                .unwrap()
+                .into_iter()
+                .find(|p| p.parameter == "slimSize")
+                .unwrap()
+                .value
+        };
+        assert!((read_size(&mut recalled) - f64::from(size)).abs() < 1e-5);
+        assert!((read_size(&mut engine) - old_size).abs() < 1e-5);
+        let bytes = recalled.save_preset("Size check")?;
+        let mut reopened = Engine::new(48000.0, 128)?;
+        reopened.load_preset(&bytes)?;
+        reopened.wait_ready()?;
+        assert!((read_size(&mut reopened) - f64::from(size)).abs() < 1e-5);
+    }
+    assert!(recalled.prepare_nam_size(f32::NAN).is_err());
     println!(
         "native defaults: actual NAM default, existing model preservation, multi-core readback, calibration and state recall passed"
     );

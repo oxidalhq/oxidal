@@ -354,6 +354,9 @@ pub const NATIVE_SETTINGS_EXTENSION: &str = "urn:oxidal:native-settings:1";
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct NativeSettings {
+    /// Initial size for adjustable NAM blocks. Omit to use the embedded sizes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nam_size: Option<f32>,
     pub input_mode: oxidal_audio::structure::InputMode,
     pub parameters: BTreeMap<String, f32>,
 }
@@ -368,7 +371,8 @@ impl NativeSettings {
         "targetLoudness",
     ];
     pub fn valid(&self) -> bool {
-        self.parameters.len() == Self::IDS.len()
+        self.nam_size.is_none_or(|v| (0.0..=1.0).contains(&v))
+            && self.parameters.len() == Self::IDS.len()
             && Self::IDS.iter().all(|id| {
                 self.parameters.get(*id).is_some_and(|v| {
                     v.is_finite()

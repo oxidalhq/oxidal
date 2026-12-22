@@ -205,7 +205,14 @@ it('builds portable scene instruments and complex serial chains from installed m
       expect(Object.keys(settings.instances)).toHaveLength(engines);
       for (const value of Object.values(settings.instances) as {
         parameters: Record<string, number>;
+        nam_size?: number;
       }[]) {
+        const size = recipe.engine.endsWith('-lite')
+          ? 0
+          : recipe.engine.endsWith('-full')
+            ? 1
+            : undefined;
+        expect(value.nam_size, recipe.name).toBe(size);
         expect(value.parameters.targetLoudness).toBe(0.7);
         expect(value.parameters.calibrateInput).toBe(0);
         expect(value.parameters.inputCalibrationLevel).toBe(0.6);
@@ -460,6 +467,18 @@ it('builds every factory preset and verifies the effect controls its scenes set'
     );
     const valid = validate(m);
     expect(valid, `${recipe.id} ${JSON.stringify(validate.errors)}`).toBe(true);
+    const instances = m.extensions['urn:oxidal:native-settings:1']?.instances;
+    for (const { id } of m.tone3000.instances) {
+      const expected = {
+        'tone3000-a2-lite': 0,
+        'hybrid-a2-lite': 0,
+        'tone3000-a2-full': 1,
+        'hybrid-a2-full': 1,
+        hybrid: undefined,
+        lv2: undefined,
+      }[recipe.engine];
+      expect(instances[id].nam_size, recipe.id).toBe(expected);
+    }
     if (!recipe.scenes.some((scene) => scene.controls)) continue;
     recipesWithSettings += 1;
     type Control = { node: string; symbol: string; value: number };
@@ -534,6 +553,15 @@ it('opens Heavy Quadrant on the boosted path and preserves its scene IDs', () =>
     );
   const m = JSON.parse(build(recipe).manifest_json);
   expect(validate(m), JSON.stringify(validate.errors)).toBe(true);
+  const settings = Object.values(
+    m.extensions['urn:oxidal:native-settings:1'].instances,
+  );
+  expect(settings).toHaveLength(8);
+  for (const instance of settings)
+    expect(instance).toMatchObject({
+      nam_size: 0,
+      parameters: { osEnabled: 1, osFactor: 0 },
+    });
   const { initial_scene, scenes } = m.extensions['urn:oxidal:scenes:4'];
   expect(initial_scene).toBe('scene-3');
   expect(scenes[0]).toMatchObject({ id: 'scene-1', name: 'Clean Break' });

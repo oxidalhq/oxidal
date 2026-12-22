@@ -1222,6 +1222,42 @@ impl Engine {
         let rows = self.json(|p, b, n, w| unsafe { oxidal_t3k_block_controls(p, b, n, w) })?;
         serde_json::from_value(rows).map_err(|e| NativeError(e.to_string()))
     }
+    /// Apply a rig's size to a ready, isolated engine before working edits
+    /// are restored. The adapter exposes slimSize only for adjustable models.
+    pub fn prepare_nam_size(&mut self, size: f32) -> Result<()> {
+        if !(0.0..=1.0).contains(&size) {
+            return Err(NativeError("Invalid NAM size".into()));
+        }
+        let controls = self.block_controls()?;
+        let mut changed = false;
+        let matches = |value: f64| (value - f64::from(size)).abs() < 1e-5;
+        for control in &controls {
+            if control.staged && control.parameter == "slimSize" && !matches(control.value) {
+                self.set_block(&control.block_id, "slimSize", size)?;
+                changed = true;
+            }
+        }
+        if changed {
+            self.wait_ready()?;
+            // The adapter reports the request, not the model's internal tier.
+            let actual = self.block_controls()?;
+            for expected in controls
+                .iter()
+                .filter(|p| p.staged && p.parameter == "slimSize")
+            {
+                if !actual
+                    .iter()
+                    .any(|p| p.id == expected.id && matches(p.value))
+                {
+                    return Err(NativeError(
+                        "NAM size request did not survive preparation".into(),
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub fn set_block(&mut self, id: &str, parameter: &str, value: f32) -> Result<()> {
         let id = string(id)?;
         let parameter = string(parameter)?;

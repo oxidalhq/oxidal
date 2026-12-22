@@ -226,6 +226,11 @@ impl PreparedPorts {
                 engine
                     .wait_ready()
                     .map_err(|e| format!("Native instance {}: {e}", native.id))?;
+                if let Some(size) = settings.nam_size {
+                    engine
+                        .prepare_nam_size(size)
+                        .map_err(|e| format!("Native instance {}: {e}", native.id))?;
+                }
                 let catalog: Vec<oxidal_tone3000::protocol::Parameter> =
                     serde_json::from_value(engine.catalog().map_err(|e| e.to_string())?)
                         .map_err(|e| e.to_string())?;

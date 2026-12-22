@@ -178,12 +178,20 @@ export type FactoryRecipe = {
  * internal sample-rate multiplier so every resident scene meets its deadline. */
 function applyNativeBudget(
   manifest: RigDocument['manifest'],
+  engine: FactoryEngine,
   defaults?: NativeDefaultSettings,
 ) {
   const instances = manifest.tone3000.instances;
   // One capture is pinned too: a factory sound's drive and measured level
   // must not depend on the unit's own calibration default.
-  if (!defaults || instances.length < 1) return;
+  // A reused preset can have a different saved size from this recipe.
+  // Leave unlabelled rigs alone, including the sizes of user-selected tones.
+  const size = engine.endsWith('-lite')
+    ? 0
+    : engine.endsWith('-full')
+      ? 1
+      : undefined;
+  if ((!defaults && size === undefined) || instances.length < 1) return;
   // Three voices plus shared effects can pass steady playback at 4× yet miss a
   // deadline while exporting. Keep enough headroom for live save operations.
   const factor = instances.length >= 3 ? 0 : 0.5;
@@ -202,7 +210,7 @@ function applyNativeBudget(
     instances: Object.fromEntries(
       instances.map((instance) => [
         instance.id,
-        { input_mode: 'stereo', parameters },
+        { input_mode: 'stereo', parameters, nam_size: size },
       ]),
     ),
   };
@@ -2362,7 +2370,7 @@ function buildRouted(
   );
   const manifest: RigDocument['manifest'] = JSON.parse(result.manifest_json);
   manifest.oxidal!.recall.tails = 'preserve';
-  applyNativeBudget(manifest, defaults);
+  applyNativeBudget(manifest, recipe.engine, defaults);
   const outer = (recipe.route ?? []).find(isRoutedSplit);
   if (recipe.scenes.length && outer) {
     if (recipe.scenes.some((scene) => scene.mix.length !== outer.paths.length))
@@ -2510,7 +2518,7 @@ export function buildFactoryRecipe(
     const result = rig.finish(rig.chain(chain, rig.input));
     const manifest: RigDocument['manifest'] = JSON.parse(result.manifest_json);
     manifest.oxidal!.recall.tails = 'preserve';
-    applyNativeBudget(manifest, defaults);
+    applyNativeBudget(manifest, recipe.engine, defaults);
     Object.assign(manifest.extensions['urn:oxidal:authoring']!, {
       origin: 'oxidal_example',
       factory_recipe: recipe.id,
@@ -2589,7 +2597,7 @@ export function buildFactoryRecipe(
   const result = rig.finish([output[0]!, output[1]!]);
   const manifest: RigDocument['manifest'] = JSON.parse(result.manifest_json);
   manifest.oxidal!.recall.tails = 'preserve';
-  applyNativeBudget(manifest, defaults);
+  applyNativeBudget(manifest, recipe.engine, defaults);
   manifest.requiredExtensions.push('urn:oxidal:gain:1', 'urn:oxidal:scenes:1');
   manifest.extensions['urn:oxidal:gain:1'] = {};
   manifest.extensions['urn:oxidal:scenes:1'] = {
