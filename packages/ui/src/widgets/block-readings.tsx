@@ -37,12 +37,7 @@ export function BlockReadings({
               : 'gap-0.5',
           )}
         >
-          <span
-            className={cn(
-              'truncate opacity-75',
-              !compact && 'text-center text-xs',
-            )}
-          >
+          <span className={cn('truncate', !compact && 'text-center text-xs')}>
             {reading.label}
           </span>
           <span

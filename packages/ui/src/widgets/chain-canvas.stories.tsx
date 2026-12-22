@@ -25,6 +25,7 @@ import { FocusCanvasMenu } from '../patterns/focus-canvas-menu';
 import { BlockGlyph } from './block-glyph';
 import { type CanvasNoteData } from './canvas-note';
 import { newNoteId } from './canvas-note-state';
+import { ChainBlock } from './chain';
 import { ChainCanvas } from './chain-canvas';
 import { SERIAL } from './chain-canvas.fixtures';
 import { FocusCard } from './focus-card';
@@ -82,6 +83,40 @@ function Editable({ start }: { start: ChainGraph }) {
 
 /** A plain chain. It fits and stays still; edit it with the + and by dragging. */
 export const Serial: Story = { render: () => <Editable start={SERIAL} /> };
+
+/** A bypassed block already uses the muted text colour. Check its small labels in Night. */
+export const BypassedReadings: Story = {
+  render: () => (
+    <div
+      className="display-sample bg-background p-4 text-foreground"
+      data-display="stage"
+    >
+      <ChainBlock
+        block={{
+          id: 'amp',
+          label: 'Amp',
+          kind: 'amp',
+          on: false,
+          caption: 'Amplifier',
+          readings: [
+            {
+              symbol: 'gain',
+              label: 'Amps gain (dB)',
+              value: '6.021',
+              varies: false,
+            },
+          ],
+        }}
+        onSelect={() => undefined}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement);
+    await expect(card.getByText('Amps gain (dB)')).toBeVisible();
+    await expect(card.getByText('6.021')).toBeVisible();
+  },
+};
 
 /**
  * A block whose model is still loading is tagged Loading and pulses gently (it

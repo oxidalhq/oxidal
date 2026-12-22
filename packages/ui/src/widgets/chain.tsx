@@ -7,7 +7,7 @@ import * as React from 'react';
 
 import { Led } from '../components/ui/badge';
 import { glyphForBlock } from '../lib/block-glyphs';
-import type { BlockReading } from '../lib/block-readings';
+import { type BlockReading, readingSummary } from '../lib/block-readings';
 import { cn } from '../lib/cn';
 import { BlockGlyph } from './block-glyph';
 import { BlockReadings } from './block-readings';
@@ -122,7 +122,7 @@ export function ChainBlock({
       aria-label={[
         block.label,
         block.caption ?? block.kind,
-        block.preview,
+        block.readings?.length ? readingSummary(block.readings) : block.preview,
         !block.on && 'Off',
         block.unsaved && 'Unsaved',
         block.load === 'loading' && 'Loading',
