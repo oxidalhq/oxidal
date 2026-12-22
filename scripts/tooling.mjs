@@ -3,7 +3,13 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync } from 'node:fs';
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 
@@ -301,6 +307,35 @@ if (mode === 'bootstrap') {
         'qualification',
       ],
       { env },
+    );
+    // The long-echo test needs the built Echo effect as an LV2 bundle.
+    const echoBundle = join(env.OXIDAL_QUALIFICATION_DATA, 'oxidal-echo.lv2');
+    mkdirSync(echoBundle, { recursive: true });
+    copyFileSync(
+      join(targetDir, 'debug/liboxidal_echo.so'),
+      join(echoBundle, 'oxidal_echo.so'),
+    );
+    for (const file of ['manifest.ttl', 'echo.ttl'])
+      copyFileSync(
+        join(root, 'crates/oxidal-echo/lv2', file),
+        join(echoBundle, file),
+      );
+    run(
+      'cargo',
+      [
+        'test',
+        '--locked',
+        '-p',
+        'oxidal-engine',
+        '--features',
+        'qualification',
+        '--test',
+        'tails',
+        'a_long_echo',
+        '--',
+        '--ignored',
+      ],
+      { env: { ...env, OXIDAL_ECHO_LV2_BUNDLE: echoBundle } },
     );
     // Reuse the authored embedded fixture and isolated data root from the native
     // qualifier; no downloaded test scripts or extra provider credentials.

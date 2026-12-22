@@ -1034,6 +1034,7 @@ dependencies = [
  "oxidal-audio",
  "oxidal-control",
  "oxidal-device",
+ "oxidal-dsp",
  "oxidal-graph",
  "schemars",
  "serde",

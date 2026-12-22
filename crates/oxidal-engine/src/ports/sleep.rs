@@ -15,7 +15,9 @@ use oxidal_presets::manifest::{MAX_SLEEP_BRANCHES, SceneGain, SleepBranches};
 const SILENCE: f32 = 2.0e-7;
 /// Constant offset still counted as silence: -100 dBFS, far below hearing.
 const OFFSET_LIMIT: f32 = 1.0e-5;
-const SETTLE_SECONDS: u64 = 2;
+const SETTLE_SECONDS: f32 = 2.0;
+/// Added to an echo's own gap, so a repeat has begun before the wait ends.
+const ECHO_GAP_MARGIN_SECONDS: f32 = 0.5;
 /// Silence run through a model that starts asleep, so its first wake matches a
 /// model that has been running. The offline wake comparison needs about 3,000
 /// frames before the difference falls under 1e-4; this leaves a wide margin.
@@ -30,6 +32,14 @@ pub(crate) fn is_still(block: &[f32]) -> bool {
             (low.min(s), high.max(s))
         });
     high - low < SILENCE && low.abs().max(high.abs()) < OFFSET_LIMIT
+}
+
+/// How long a tail must stay still before it has ended. `echo_gap` is the
+/// longest gap between repeats, in seconds, or zero for a tail nobody hears.
+/// Whole outgoing rigs use the same wait in `resident.rs`.
+pub(crate) fn settle_frames(rate: f64, echo_gap: f32) -> u64 {
+    let seconds = SETTLE_SECONDS.max(echo_gap + ECHO_GAP_MARGIN_SECONDS);
+    (f64::from(seconds) * rate.ceil()).ceil() as u64
 }
 
 #[derive(Debug)]
@@ -146,7 +156,7 @@ impl Sleep {
             prime_frames: latency
                 .checked_add(frames as u32)
                 .ok_or("Sleeping branch prime overflow")?,
-            quiet_frames: (rate.ceil() as u64) * SETTLE_SECONDS,
+            quiet_frames: settle_frames(rate, 0.0),
             admitted,
             shared,
         };

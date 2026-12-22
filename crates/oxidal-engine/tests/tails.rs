@@ -274,3 +274,96 @@ fn a_held_sound_keeps_its_tail_even_when_very_quiet() {
     // A held level well above any capture's offset.
     assert!(still_rendering_after_switch("level", true, [1.0e-4; 64]));
 }
+
+/// Every repeat of a preserved echo must arrive, however long the gap between
+/// repeats. The second case takes its time from the device tempo.
+#[test]
+#[ignore = "requires the actual built stereo Echo LV2 bundle"]
+fn a_long_echo_keeps_every_repeat_after_switching_away() {
+    const URI: &str = "urn:oxidal:plugin:echo#stereo";
+    let bundle = std::env::var_os("OXIDAL_ECHO_LV2_BUNDLE").expect("Echo test bundle");
+    let world = World::bundle(std::path::Path::new(&bundle)).unwrap();
+    let defaults: BTreeMap<String, f64> = world
+        .plugins(48000.0)
+        .unwrap()
+        .into_iter()
+        .find(|p| p.uri == URI)
+        .unwrap()
+        .ports
+        .into_iter()
+        .filter(|p| p.input && p.control)
+        .map(|p| (p.symbol, f64::from(p.default.unwrap())))
+        .collect();
+    // Milliseconds, or one bar of four quarter notes at 60 BPM.
+    for (name, changes, tempo) in [
+        ("time", [("time", 2500.0), ("sync", 0.0)], None),
+        ("tempo", [("division", 2.0), ("sync", 1.0)], Some(60.0)),
+    ] {
+        let root = std::env::temp_dir().join(format!("oxidal-echo-{name}-{}", std::process::id()));
+        let store = BundleStore::new(root.clone());
+        let mut manifest = echo("Long echo", true).manifest().clone();
+        let effect = &mut manifest.oxidal.as_mut().unwrap().lv2[0];
+        effect.plugin_uri = URI.into();
+        effect.controls = defaults.clone();
+        effect.controls.insert("mix".into(), 100.0);
+        effect.controls.insert("feedback".into(), 60.0);
+        for (symbol, value) in changes {
+            effect.controls.insert(symbol.into(), value);
+        }
+        let long =
+            Bundle::from_parts(serde_json::to_vec(&manifest).unwrap(), BTreeMap::new()).unwrap();
+        // The next rig has no effects, so only the outgoing echo is heard.
+        manifest.name = "Incoming".into();
+        let rig = manifest.oxidal.as_mut().unwrap();
+        rig.lv2.clear();
+        rig.graph.nodes.retain(|node| node.id != "fx");
+        rig.graph.edges.retain(|edge| edge.from.node == "in");
+        for edge in &mut rig.graph.edges {
+            edge.to.node = "out".into();
+        }
+        let plain =
+            Bundle::from_parts(serde_json::to_vec(&manifest).unwrap(), BTreeMap::new()).unwrap();
+        let a = store.save(&long).unwrap();
+        let b = store.save(&plain).unwrap();
+        let chosen = settings(&[a.clone(), b.clone()]);
+        let mut rig = ResidentSet::new(&store, &world, &chosen, 1 << 24).unwrap();
+        // The same echo, never switched away from.
+        let mut reference = ResidentSet::new(&store, &world, &settings(&[a]), 1 << 24).unwrap();
+        rig.set_host_tempo(tempo, None);
+        reference.set_host_tempo(tempo, None);
+        let mut loudest = [0.0f32; 2];
+        for block in 0..9000 {
+            if block == 150 {
+                switch(&mut rig, &b);
+            }
+            let input: [f32; 64] = std::array::from_fn(|i| {
+                if block < 75 {
+                    0.2 * ((block * 64 + i) as f32 * 0.03).sin()
+                } else {
+                    0.0
+                }
+            });
+            let (mut l, mut r, mut e, mut er) = ([0.0; 64], [0.0; 64], [0.0; 64], [0.0; 64]);
+            rig.process(&[&input, &input], &mut [&mut l, &mut r])
+                .unwrap();
+            reference
+                .process(&[&input, &input], &mut [&mut e, &mut er])
+                .unwrap();
+            if block > 200 {
+                for i in 0..64 {
+                    assert!(
+                        (l[i] - e[i]).abs() < 1e-6,
+                        "{name}: repeat lost at block {block}: {} vs {}",
+                        l[i],
+                        e[i]
+                    );
+                }
+                let half = usize::from(block > 5000);
+                loudest[half] = e.iter().fold(loudest[half], |peak, v| peak.max(v.abs()));
+            }
+        }
+        // Both halves of the wait really contained a repeat.
+        assert!(loudest.iter().all(|peak| *peak > 1e-3), "{loudest:?}");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}

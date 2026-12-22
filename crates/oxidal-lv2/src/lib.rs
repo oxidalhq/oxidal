@@ -747,6 +747,53 @@ pub fn tempo_link_control(uri: &str) -> Option<(&'static str, f32)> {
     }
 }
 
+/// Seconds between repeats of the shipped Echo, which are silent when a short
+/// note is delayed. None for any other effect. `control` reads the value in use,
+/// including a tempo set by the device. Echo itself stops at four seconds.
+pub fn echo_gap_seconds(uri: &str, control: impl Fn(&str) -> Option<f32>) -> Option<f32> {
+    if !matches!(
+        uri,
+        "urn:oxidal:plugin:echo#mono" | "urn:oxidal:plugin:echo#stereo"
+    ) {
+        return None;
+    }
+    let seconds = if control("sync")? >= 0.5 {
+        let division = control("division")?.round() as usize;
+        oxidal_dsp::TEMPO_DIVISIONS.get(division)?.1 * 60.0 / control("bpm")?
+    } else {
+        control("time")? * 0.001
+    };
+    seconds.is_finite().then(|| seconds.clamp(0.0, 4.0))
+}
+
+#[cfg(test)]
+mod echo_gap_tests {
+    use super::echo_gap_seconds;
+
+    #[test]
+    fn echo_gap_follows_time_or_tempo_and_ignores_other_effects() {
+        let read = |uri: &str, sync: f32, division: f32, bpm: f32| {
+            echo_gap_seconds(uri, |symbol| match symbol {
+                "sync" => Some(sync),
+                "division" => Some(division),
+                "bpm" => Some(bpm),
+                "time" => Some(2500.0),
+                _ => None,
+            })
+        };
+        let echo = "urn:oxidal:plugin:echo#stereo";
+        assert_eq!(read(echo, 0.0, 6.0, 120.0), Some(2.5));
+        assert_eq!(read(echo, 1.0, 6.0, 120.0), Some(0.5));
+        assert_eq!(read(echo, 1.0, 2.0, 80.0), Some(3.0));
+        // Four bars at 40 BPM is 24 seconds; Echo limits it to four.
+        assert_eq!(read(echo, 1.0, 0.0, 40.0), Some(4.0));
+        assert_eq!(
+            read("urn:oxidal:plugin:bloom#stereo", 0.0, 6.0, 120.0),
+            None
+        );
+    }
+}
+
 /// Delay repeat selected for the device's Tap tempo action.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]

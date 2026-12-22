@@ -897,6 +897,19 @@ impl Plugin {
         }
     }
 
+    /// Seconds between this effect's repeats, at the tempo it plays now.
+    pub fn echo_gap_seconds(&self) -> Option<f32> {
+        crate::echo_gap_seconds(&self.info.uri, |symbol| {
+            let port = self.info.ports.iter().find(|p| p.symbol == symbol)?;
+            self.host_tempo
+                .iter()
+                .flatten()
+                .find(|(index, _)| *index == port.index)
+                .map(|(_, value)| *value)
+                .or_else(|| self.value(port.index).ok())
+        })
+    }
+
     fn begin_host_tempo(&mut self) -> [Option<(u32, [f32; 2])>; 2] {
         self.host_tempo.map(|setting| {
             let (port, value) = setting?;

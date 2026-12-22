@@ -17,6 +17,7 @@ serde_json.workspace = true
 schemars.workspace = true
 oxidal-audio = { path = "../oxidal-audio", version = "1.0.0" }
 oxidal-control.workspace = true
+oxidal-dsp.workspace = true
 oxidal-graph.workspace = true
 oxidal-device = { path = "../oxidal-device", version = "1.0.0", optional = true }
 tokio = { workspace = true, optional = true }

@@ -13,7 +13,7 @@ use oxidal_tone3000::ProcessingRole as NativeRole;
 use std::collections::{BTreeMap, VecDeque};
 #[path = "ports/sleep.rs"]
 mod sleep;
-pub(crate) use sleep::is_still;
+pub(crate) use sleep::{is_still, settle_frames};
 
 #[derive(Debug)]
 struct PortNode {
@@ -926,6 +926,11 @@ impl PreparedPorts {
         }
     }
 
+    /// The longest gap between repeats of any Echo in this rig, in seconds.
+    pub(crate) fn longest_echo_gap(&self) -> f32 {
+        longest_echo_gap(&self.nodes)
+    }
+
     pub fn latency_frames(&self) -> u32 {
         self.latency_frames
     }
@@ -1627,6 +1632,17 @@ impl PreparedPorts {
             .map(|sleep| sleep.snapshot(requested_scene, active_scene, message))
     }
 }
+
+fn longest_echo_gap<'a>(nodes: impl IntoIterator<Item = &'a PortNode>) -> f32 {
+    nodes
+        .into_iter()
+        .filter_map(|node| match &node.processor {
+            Some(Processor::Lv2(plugin)) => plugin.echo_gap_seconds(),
+            _ => None,
+        })
+        .fold(0.0, f32::max)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{ControlRamp, Delay};

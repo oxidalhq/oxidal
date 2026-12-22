@@ -6,14 +6,11 @@
 //! destruction happen before/after streaming; switching never loads a plugin.
 use crate::{
     Session,
-    ports::{Delay, PreparationBudget, is_still},
+    ports::{Delay, PreparationBudget, is_still, settle_frames},
     protocol::*,
 };
 use oxidal_lv2::World;
 use oxidal_presets::{BundleStore, manifest::Tails};
-
-/// A return must stay still this long before it can stop rendering.
-const TAIL_SILENCE_SECONDS: u64 = 2;
 
 #[derive(Debug)]
 pub(crate) struct Resident {
@@ -27,6 +24,7 @@ pub(crate) struct Resident {
     retained: bool,
     draining: bool,
     quiet_frames: u64,
+    quiet_limit: u64,
     error: Option<String>,
 }
 impl Resident {
@@ -47,18 +45,30 @@ impl Resident {
         self.delay[1].align_block(&mut self.right);
     }
 
-    /// Stops a tail once it has stayed still for the wait. A capture can rest
+    /// How long this rig must stay quiet before it stops, as set by its echo
+    /// times now. Runs with the controls, never in the audio callback. A Cut
+    /// tail is not heard, so two seconds is always enough.
+    fn set_quiet_limit(&mut self, rate: u32) {
+        let gap = if self.preserve {
+            self.session.graph.longest_echo_gap()
+        } else {
+            0.0
+        };
+        self.quiet_limit = settle_frames(f64::from(rate), gap);
+    }
+
+    /// Stops a tail once it has stayed still for its wait. A capture can rest
     /// on a tiny constant offset, so stillness is judged as it is for a
     /// sleeping branch. An endless Hold or feedback path keeps moving, or holds
     /// a level far above such an offset, and is never stopped.
-    fn observe_tail(&mut self, quiet_limit: u64) {
+    fn observe_tail(&mut self) {
         if !(self.retained || self.draining) || self.error.is_some() {
             self.quiet_frames = 0;
             return;
         }
         if is_still(&self.left) && is_still(&self.right) {
             self.quiet_frames = self.quiet_frames.saturating_add(self.left.len() as u64);
-            if self.quiet_frames >= quiet_limit {
+            if self.quiet_frames >= self.quiet_limit {
                 self.retained = false;
                 self.draining = false;
                 self.left.fill(0.0);
@@ -189,8 +199,13 @@ impl ResidentSet {
                 retained: false,
                 draining: false,
                 quiet_frames: 0,
+                quiet_limit: 0,
                 error: None,
             });
+            residents
+                .last_mut()
+                .expect("just added")
+                .set_quiet_limit(rate);
         }
         let latency = residents
             .iter()
@@ -249,6 +264,7 @@ impl ResidentSet {
     pub fn set_host_tempo(&mut self, bpm: Option<f32>, tap_note: Option<oxidal_lv2::TapNote>) {
         for resident in &mut self.residents {
             resident.session.graph.set_host_tempo(bpm, tap_note);
+            resident.set_quiet_limit(self.rate);
         }
     }
 
@@ -410,6 +426,8 @@ impl ResidentSet {
             }
         }
         self.residents[target].quiet_frames = 0;
+        // The player may have changed the echo since this rig was prepared.
+        self.residents[self.active].set_quiet_limit(self.rate);
         self.switch_error = None;
         // Feed the candidate current input before blending. Both output paths
         // already have the same fixed host delay, including the active path.
@@ -473,9 +491,8 @@ impl ResidentSet {
             // previous graph unchanged and never run the candidate twice.
             self.render_returns(input, candidate_first)?;
         }
-        let quiet_limit = u64::from(self.rate) * TAIL_SILENCE_SECONDS;
         for resident in &mut self.residents {
-            resident.observe_tail(quiet_limit);
+            resident.observe_tail();
         }
         if let Some(error) = &self.residents[self.active].error {
             for port in output.iter_mut() {
