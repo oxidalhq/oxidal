@@ -924,6 +924,9 @@ impl PreparedPorts {
                 plugin.set_host_tempo(bpm, tap_note);
             }
         }
+        if let Some(sleep) = &mut self.sleep {
+            sleep.follow_echoes(&self.nodes);
+        }
     }
 
     /// The longest gap between repeats of any Echo in this rig, in seconds.
@@ -1040,6 +1043,7 @@ impl PreparedPorts {
     ) -> Result<(), String> {
         self.check_scene_gains(values, frames, release)?;
         if let Some(sleep) = &mut self.sleep {
+            sleep.follow_echoes(&self.nodes);
             sleep.activate(&mut self.nodes, values, frames, release, trails)?;
         }
         for value in values {

@@ -23,6 +23,7 @@ temporarily prevent a different starting scene on that rig.
 
 An outgoing rig stops after two quiet seconds. With **Preserve**, a rig using
 Oxidal Echo waits half a second longer than its echo time when that is more.
+A sleeping scene branch follows the same rule while its tail is heard.
 Other delay plugins with gaps over two seconds can still lose their repeats.
 
 **Apply and reload** interrupts playback to edit a working copy. Save it,

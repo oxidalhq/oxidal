@@ -436,6 +436,66 @@ fn trails_drain_finite_tails_and_keep_endless_tails_in_the_running_count() {
     }
 }
 
+/// A branch must not sleep between the repeats of its own echo. The reference
+/// is the same rig, left on the scene that owns the echo.
+#[test]
+#[ignore = "requires the actual built Echo LV2 bundle"]
+fn a_long_echo_keeps_every_repeat_after_its_scene_is_left() {
+    const URI: &str = "urn:oxidal:plugin:echo#mono";
+    let bundle = std::env::var_os("OXIDAL_ECHO_LV2_BUNDLE").expect("Echo test bundle");
+    let world = World::bundle(std::path::Path::new(&bundle)).unwrap();
+    let plugins = world.plugins(RATE).unwrap();
+    let echo = plugins.iter().find(|p| p.uri == URI).unwrap();
+    let mut value = fixture();
+    for (index, effect) in value["oxidal"]["lv2"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .enumerate()
+    {
+        effect["pluginUri"] = json!(URI);
+        effect["controls"] = echo
+            .ports
+            .iter()
+            .filter(|p| p.input && p.control)
+            .map(|p| (p.symbol.clone(), json!(p.default.unwrap())))
+            .collect::<serde_json::Map<_, _>>()
+            .into();
+        let first = index == 0;
+        effect["controls"]["sync"] = json!(0);
+        effect["controls"]["feedback"] = json!(if first { 60 } else { 0 });
+        effect["controls"]["mix"] = json!(if first { 100 } else { 0 });
+        effect["controls"]["time"] = json!(if first { 2500 } else { 20 });
+    }
+    let bundle = parse(value).unwrap();
+    let new = || Session::new(bundle.clone(), &world, RATE, FRAMES, BUDGET).unwrap();
+    let (mut left, mut stayed) = (new(), new());
+    let mut loudest = 0.0f32;
+    for block in 0..9000 {
+        if block == 150 {
+            select(&mut left, "s2", None).unwrap();
+        }
+        let input = if block < 75 { 0.2 } else { 0.0 };
+        let (a, b) = (render(&mut left, input), render(&mut stayed, input));
+        if block > 200 {
+            for (a, b) in a.iter().zip(b) {
+                assert!((a - b).abs() < 1e-6, "repeat lost at block {block}");
+                loudest = loudest.max(b.abs());
+            }
+        }
+    }
+    assert!(loudest > 0.05, "the echo was never heard: {loudest}");
+    // A scene left with a blend is silent afterwards, so it need not wait.
+    let mut blended = new();
+    for block in 0..2200 {
+        let _ = render(&mut blended, if block < 75 { 0.2 } else { 0.0 });
+        if block == 150 {
+            select(&mut blended, "s2", Some(50)).unwrap();
+        }
+    }
+    assert_eq!(branch(&blended, "b0"), BranchSleepPhase::Asleep);
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn null_worker_confirms_pending_active_and_protected_recall() {

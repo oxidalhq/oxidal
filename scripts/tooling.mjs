@@ -308,7 +308,7 @@ if (mode === 'bootstrap') {
       ],
       { env },
     );
-    // The long-echo test needs the built Echo effect as an LV2 bundle.
+    // The long-echo tests need the built Echo effect as an LV2 bundle.
     const echoBundle = join(env.OXIDAL_QUALIFICATION_DATA, 'oxidal-echo.lv2');
     mkdirSync(echoBundle, { recursive: true });
     copyFileSync(
@@ -331,6 +331,8 @@ if (mode === 'bootstrap') {
         'qualification',
         '--test',
         'tails',
+        '--test',
+        'sleeping_branches',
         'a_long_echo',
         '--',
         '--ignored',

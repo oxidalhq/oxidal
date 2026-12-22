@@ -59,6 +59,8 @@ struct Branch {
     phase: Phase,
     prime: u32,
     quiet: u64,
+    /// The wait while this branch's tail is heard, from its echo times.
+    echo_settle: u64,
     blend: bool,
     send_fade: u32,
 }
@@ -76,7 +78,7 @@ pub(super) struct Sleep {
     owners: Vec<Option<usize>>,
     sends: Vec<bool>,
     prime_frames: u32,
-    quiet_frames: u64,
+    rate: f64,
     admitted: usize,
     shared: usize,
 }
@@ -138,6 +140,7 @@ impl Sleep {
                 phase: Phase::Playing,
                 prime: 0,
                 quiet: 0,
+                echo_settle: settle_frames(rate, 0.0),
                 blend: false,
                 send_fade: 0,
             });
@@ -156,12 +159,25 @@ impl Sleep {
             prime_frames: latency
                 .checked_add(frames as u32)
                 .ok_or("Sleeping branch prime overflow")?,
-            quiet_frames: settle_frames(rate, 0.0),
+            rate,
             admitted,
             shared,
         };
         plan.reset(nodes);
         Ok(plan)
+    }
+
+    /// Follows the echo times in use now. Runs with the controls, never in the
+    /// audio callback.
+    pub(super) fn follow_echoes(&mut self, nodes: &[PortNode]) {
+        for (index, branch) in self.branches.iter_mut().enumerate() {
+            let owned = nodes
+                .iter()
+                .zip(&self.owners)
+                .filter(|(_, owner)| **owner == Some(index))
+                .map(|(node, _)| node);
+            branch.echo_settle = settle_frames(self.rate, longest_echo_gap(owned));
+        }
     }
 
     pub(super) fn reset(&mut self, nodes: &[PortNode]) {
@@ -486,7 +502,16 @@ impl Sleep {
                     } else {
                         branch.quiet = 0;
                     }
-                    if branch.quiet >= self.quiet_frames + u64::from(self.prime_frames) {
+                    let heard = branch
+                        .returns
+                        .iter()
+                        .any(|out| nodes[out.node].gains[out.port].current != 0.0);
+                    let settle = if heard {
+                        branch.echo_settle
+                    } else {
+                        settle_frames(self.rate, 0.0)
+                    };
+                    if branch.quiet >= settle + u64::from(self.prime_frames) {
                         for out in &branch.returns {
                             nodes[out.node].gains[out.port].set(0.0, 0);
                         }
