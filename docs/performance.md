@@ -127,6 +127,12 @@ We tested six installed revisions at 64 frames with four periods. We then made t
 
 Startup xruns stopped the test before the scene sequence. Late block counts cover the sequence after warm-up. The two Clean Constellation revisions share a name. The tests used separate libraries and fresh workers. These results describe the tested copies and do not change saved factory presets.
 
+### Repeat with the rig override
+
+On worker `2435d744`, the same six rigs completed another 96 scene changes at 64 frames. We also started Heavy Quadrant with Full saved underneath a Lite 2× rig override and switched scenes 16 times. All 112 changes completed with zero late blocks, xruns or invalid samples. Across these tests, the highest rolling p95 was 665 µs and the peak was 1,016 µs.
+
+We checked the requested sizes and rates before and after switching. These were temporary copies with an idle guitar input. This checks preparation and switching. It cannot tell you how the two settings sound.
+
 ## Small buffers and USB
 
 The Hotone Jogg accepted **48 frames** at 48 kHz with four periods. ALSA rejected **16 and 32** at 2, 3, 4 and 8 periods before playback. Changing the model or oversampling cannot resolve that error.

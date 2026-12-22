@@ -321,12 +321,13 @@ See [Oxidal sounds](docs/factory-collection.md).
 
 **At 64 frames, 14 parallel NAM paths ran at Lite 2× with zero late blocks or xruns in two 61-second trials.** The same test with 15 paths missed three deadlines.
 
-**At 128 frames, a four-rig Gapless Bank completed 720 commands in six minutes with zero late blocks and zero xruns.** We switched between Beefy Blues Stack Dual, Mesa Pitch Shift, Stereo Crunch Verb and Blue Hammer.
+**A four-rig Gapless Bank completed 720 commands at both 64 and 128 frames with zero late blocks or xruns.** We switched between Beefy Blues Stack Dual, Mesa Pitch Shift, Stereo Crunch Verb and Blue Hammer.
 
-At 48 kHz the engine has **1.33 ms per block at 64 frames** and **2.67 ms at 128**. The same combined test at 64 frames hit five playback xruns after 94 seconds. For this bank, start at 128 frames.
+At 48 kHz the engine has **1.33 ms per block at 64 frames** and **2.67 ms at 128**. An earlier 64-frame run hit five xruns after 94 seconds. Start at 128 frames for a show and [test your own bank at 64](docs/capacity.md#repeat-with-the-updated-worker) in rehearsal.
 
 | What we tested                                     | Frames | Result                                                          | Late blocks | Xruns |
 | -------------------------------------------------- | -----: | --------------------------------------------------------------- | ----------: | ----: |
+| Rig switches, scenes and Morph together            |     64 | 120 recalls, 160 scene changes and 440 Morph commands in 367 s  |           0 |     0 |
 | Rig switches, scenes and Morph together            |    128 | 120 recalls, 160 scene changes and 440 Morph commands           |           0 |     0 |
 | Gapless Bank with two Oxidal and two TONE3000 rigs |     64 | 120 recalls covering all 12 directions                          |          24 |     0 |
 | Scene switching and blends                         |     64 | 96 changes across five rigs with up to eight scenes each        |           1 |     0 |
@@ -339,7 +340,7 @@ At 48 kHz the engine has **1.33 ms per block at 64 frames** and **2.67 ms at 128
 
 - **Factory sounds.** We checked 138 installed revisions covering 655 saved scenes. Including retries, 129 completed a short test at 64 frames without xruns. Of those, 75 also had no late blocks.
 - **Parallel paths.** The fifth complete chain caused startup xruns with the original settings at 256 frames. With all 11 NAM blocks set to **Lite 2×**, the five chains ran together at **64 frames** for 61 seconds with zero late blocks and zero xruns. This measured steady playback.
-- **Test setup.** Raspberry Pi 5 (8 GB), Hotone Jogg, 48 kHz, four periods, looping reference riff and muted output. Guitar-to-speaker latency and audible clicks still need a physical check.
+- **Test setup.** Raspberry Pi 5 (8 GB), Hotone Jogg, 48 kHz, four periods, looping reference riff and output muted or turned down. Guitar-to-speaker latency and audible clicks still need a physical check.
 
 Check the loaded A2 size before trying an **Extreme** rig at 64 frames. Six
 [temporary Lite 2× copies](docs/performance.md#factory-scene-checks) completed

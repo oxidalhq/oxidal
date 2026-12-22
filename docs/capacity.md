@@ -37,14 +37,14 @@ A **late block** took longer to process than one period. Extra periods can absor
 
 **How we tested**
 
-- We ran [build 9fce98a2](https://github.com/oxidalhq/oxidal/commit/9fce98a2) with four periods per stream and muted the output.
+- The original trials used [build 9fce98a2](https://github.com/oxidalhq/oxidal/commit/9fce98a2) with four periods per stream and muted the output.
 - The built-in guitar phrase replaced the live input and repeated at −18 dB peak. We measured the rig before the session mix, master and output limiter.
 - We checked the selected rig, scene or Morph position after commands. The tables count changes after warm-up and list startup failures separately.
 - Live instrument input, backing tracks, physical footswitches and listening for clicks need separate tests.
 
 ### Switching rigs, changing scenes and using Morph together
 
-**Start at 128 frames for this four-rig bank.** Beefy Blues Stack Dual, Mesa Pitch Shift, Stereo Crunch Verb and Blue Hammer completed 20 circuits in just over six minutes. The 64-frame run stopped during the sixth circuit.
+**Start at 128 frames for this four-rig bank.** In the original trial, Beefy Blues Stack Dual, Mesa Pitch Shift, Stereo Crunch Verb and Blue Hammer completed 20 circuits in just over six minutes. The 64-frame run stopped during the sixth circuit.
 
 | Frames | Duration | Rig recalls | Scene changes | Morph commands | Late blocks | Xruns |
 | -----: | -------: | ----------: | ------------: | -------------: | ----------: | ----: |
@@ -57,6 +57,18 @@ A **late block** took longer to process than one period. Extra periods can absor
 - **Timing** at 128 frames peaked at 1.91 ms for the rolling 95th percentile. The worker used 989 MiB at the start and end. The highest CPU temperature sampled was 70.5 °C.
 
 At 64 frames, all five playback xruns occurred in the same second. The last command sent was a Morph position change. The counters alone cannot identify the cause.
+
+#### Repeat with the updated worker
+
+We repeated the same 20 circuits on worker `2435d744`. Each run included 120 rig recalls, 160 scene changes and 440 Morph commands. We checked each change through the audio API. Output was set to −60 dB.
+
+| Frames | Input                        | Duration | Highest rolling p95 |     Peak | Late blocks | Xruns |
+| -----: | ---------------------------- | -------: | ------------------: | -------: | ----------: | ----: |
+|     64 | Guitar phrase at −18 dB peak | 366.64 s |              749 µs | 1,132 µs |           0 |     0 |
+|     64 | Idle interface               | 326.86 s |              782 µs | 1,093 µs |           0 |     0 |
+|    128 | Idle interface               | 383.66 s |            1,168 µs | 1,594 µs |           0 |     0 |
+
+The 64-frame run with the phrase stayed within its 1,333 µs budget. One clean repeat with a signal leaves the earlier dropout unexplained. Try 64 frames in rehearsal with your busiest changes before using it live.
 
 ### Oxidal factory sweep
 
