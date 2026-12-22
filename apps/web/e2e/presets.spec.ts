@@ -76,11 +76,19 @@ const fixtures = new URL(
 );
 
 async function chooseSelectValue(page: Page, trigger: Locator, value: string) {
-  await trigger.click();
-  await page
+  const option = page
     .getByRole('option')
-    .and(page.locator(`[data-value=${JSON.stringify(value)}]`))
-    .click();
+    .and(page.locator(`[data-value=${JSON.stringify(value)}]`));
+  // On touch layouts, a mouse hovering over the scroll arrow can move the
+  // last option between pointer down and pointer up. Use a real tap there.
+  if (test.info().project.use.hasTouch) {
+    await trigger.tap();
+    await option.tap();
+  } else {
+    await trigger.click();
+    await option.click();
+  }
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
 }
 
 /** Mock provider transport only; assets and workers remain real. */
