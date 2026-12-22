@@ -232,32 +232,32 @@ Publication applies the plan only when explicitly requested, and writes a new
 immutable revision. The preview checks routing. Plugin compatibility and
 buffer admission are checked when the revised rig prepares to play.
 
-Trails fades the outgoing branch's sends and leaves its old return level for
-the tail. Blend keeps its input until the selected return fade finishes,
-then closes the sends. A branch stays Draining until its sends have reached
-zero and its processor output moves by less than 2e-7 full scale within each
-block, at a level below 1e-5 full scale, for two seconds plus the prepared delay.
-A small constant offset, such as the one the TONE3000 DC filter leaves, counts
-as quiet; a held level does not. A continuous feedback tail keeps occupying a running
-slot. An Asleep branch skips its audio processing and retains its processors
-and memory.
+| Stage        | What happens to the branch                                                                                                 |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| **Trails**   | Sends fade out. The return keeps its previous level so the tail can ring.                                                  |
+| **Blend**    | Input continues until the return fade finishes, then the sends close.                                                      |
+| **Draining** | The processor keeps running until its sends reach zero and the output stays quiet for two seconds plus the prepared delay. |
+| **Asleep**   | Processing stops. Processors and memory stay loaded.                                                                       |
 
-- A scene request primes any asleep branch with live input for the prepared graph delay plus one period.
-- The old scene remains active until this completes.
-- A later request can replace a pending request.
-- If a branch fails during preparation, the old scene keeps playing and the failed branch must be prepared again.
-- The device reports requested and active scene IDs separately.
-- Turning branch sleep off prepares muted branches before any new return uses them.
-- Save and working recovery retain the confirmed enable setting.
-- A rig that starts with branch sleep on, whether from its saved setting, a Retry or a buffer change, starts with the branches its first scene does not use already Asleep. None of them renders, so a tight buffer is not asked to carry every branch while they drain. Each native model in those branches is first run through 8,192 frames of silence on the owner thread, as a branch that drained would have been, so the first wake matches a branch that has been running (a model that has never run differs from one that has by about 0.08 for the first 30 ms or so). A model already bound to the render thread is left alone.
+Quiet output stays below 1e-5 full scale and moves by less than 2e-7 within each block. A small constant offset from the TONE3000 DC filter can count as quiet. A held level or continuous feedback tail keeps the branch running.
 
-The worker counts active, priming and draining branches against the same
-all-running graph bound it uses when branch sleep is off. Those counts
-describe scheduled processors. [Capacity](capacity.md) records one Pi
-measurement: nine TONE3000 presets as scenes took about a fifth of the
-processing of all nine playing. Memory stays loaded either way. Other rigs and
-devices need their own measurement before admitting larger rigs on the
-strength of branch sleep.
+**When you change scenes**
+
+1. The old scene plays while Oxidal primes the sleeping branch with live input for the prepared graph delay plus one period.
+2. The device reports requested and active scene IDs separately. A later request can replace a pending one.
+3. If preparation fails, the old scene keeps playing. The failed branch needs another preparation attempt.
+
+Turning sleep off prepares muted branches before a new return uses them. Save and working recovery retain the confirmed setting.
+
+**At startup, retry or a buffer change**
+
+Unused branches start asleep, avoiding the cost of draining all branches together. The owner thread first runs each sleeping native model through 8,192 frames of silence. Models already bound to the render thread are left alone.
+
+This warm-up brings the first wake close to a continuously running model. Without it, the difference reached about 0.08 for the first 30 ms. See the [first-wake comparison](capacity.md#switching-to-a-sleeping-scene).
+
+**Processing limits**
+
+The worker counts active, priming and draining branches against the same limit as when every branch runs. On one Pi, [nine presets used as scenes](capacity.md#scenes-with-sleeping-branches) took about a fifth of the processing time of all nine playing together. Test other rigs and devices before relying on sleep to run larger rigs.
 
 ## Changes since saved
 

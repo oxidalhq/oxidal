@@ -170,24 +170,26 @@ get its captures from TONE3000, then play it again.
 
 ### Adding several presets to an empty rig
 
-Choose or drop two or more `.t3kpreset` files on an empty rig. After they are
-imported, pick how they play. **Parallel paths** plays them all together, at
-equal levels. **Scenes** plays one at a time, and each scene takes its preset's
-name. Scenes that are not playing are silent but keep using processing time
-until you prepare sleeping branches in the scene editor. If the blocks that play
-at once pass what this device carries at your audio buffer, one line says so;
-adding is never held back.
+Choose or drop two or more `.t3kpreset` files on an empty rig. After import, choose how they play.
+
+| Mode               | What you hear                                             | Processing load                                                                                                                 |
+| ------------------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Parallel paths** | All presets together at equal levels.                     | Every path runs.                                                                                                                |
+| **Scenes**         | One preset at a time. Each scene takes the preset’s name. | Silent paths keep running until you [prepare sleeping branches](capacity.md#scenes-with-sleeping-branches) in the scene editor. |
+
+If the active blocks exceed the guide for your buffer size, Oxidal shows a warning. You can still add the presets.
 
 ### While audio is stopped
 
-A stopped rig, or one that stopped after a fault, keeps its preset open. The
-chain stays editable: add, remove, move, replace and split blocks. The device
-keeps the result as a draft. **Resume audio** or **Retry audio** plays the
-draft, and Save keeps it. Block settings, power switches and path levels need
-audio, so they wait until it plays. The blocks and settings inside a TONE3000
-preset can also be changed without playing: Library › Edit without playing. The device refuses a draft while Protect is
-on. When a heavy rig has stopped the audio, the recovery panel adds one line
-saying what the rig asks of the device.
+The preset stays open, even after an audio fault. If a heavy rig stopped playback, check the recovery panel for its processing load.
+
+| To                                                              | Do this                                                                                    |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Change the chain                                                | Add, remove, move, replace or split blocks. Oxidal keeps a draft unless **Protect** is on. |
+| Edit a TONE3000 preset’s internal blocks and settings           | Open **Library → Edit without playing**.                                                   |
+| Hear the draft                                                  | Choose **Resume audio** or **Retry audio**.                                                |
+| Adjust block settings, power switches or path levels in the rig | Start audio first.                                                                         |
+| Keep the draft                                                  | Choose **Save**.                                                                           |
 
 ### Library, tools and docks
 
@@ -292,14 +294,15 @@ For the original M-Vave Chocolate in the tested USB bank configuration,
 | 01      | Programs 0–3 select scenes 1–4 of the playing rig.   | Press C+D together for 02.          |
 | 02      | Programs 4–7 select your four assigned bank entries. | Press A+B together to return to 01. |
 
-The controller stays on its selected page. Perform uses the latest observed
-program to identify the page. Confirm your controller's messages first, as
-other firmware and modes may differ. Keep CC 2 and 3 free for page changes.
-Unassigned programs and unavailable destinations leave the sound alone.
-**Auto Scene** puts rigs 1–4 on page 01 and 5–8 on page 02 if assigned.
-Select a rig with scenes from the pedal, then use that page's switches for
-scenes. Press the last selected scene again to return to rigs. See the
-[worked example](library.md#playing-a-mixed-bank-with-chocolate-1).
+**Auto Scene** starts with rigs 1–4 on page 01 and 5–8 on page 02 if assigned.
+
+1. Use the pedal to select a rig with scenes.
+2. Press a switch on the same page to choose a scene.
+3. Press the last selected scene again to return to rig selection.
+
+The controller stays on its selected page. Perform infers that page from the latest program it received. Unassigned programs and unavailable destinations leave the sound unchanged.
+
+Check your firmware and mode against the [worked example](library.md#playing-a-mixed-bank-with-chocolate-1). Keep CC 2 and 3 free for page changes.
 
 Use a custom layout for other program ranges. Set **Rig switches per page**
 to the number of consecutive rig programs your controller sends per page.

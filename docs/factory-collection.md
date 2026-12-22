@@ -23,7 +23,20 @@ Use four scenes by default for new rigs. The first should demonstrate the defini
 | Corner Lights     | Dance rock, emo and power pop | Arpeggio, Chords, Verse, Lead    |
 | Blue Hammer · Wah | Blues metal                   | Thick, Blues, Brutal, Lead       |
 
-Porch Run uses effects only. Amazon Groove responds to picking strength. Low Pocket shifts a guitar down five semitones in Baritone, so start in standard tuning. Blue Hammer · Wah drops a semitone before the amps. Lead adds a 58% wah blend. Roll the guitar volume down on Thick, play double-stops on Blues, mute the low strings on Brutal and let a full-step bend ring on Lead. Only the metal head has a separate cabinet impulse. The other two paths use complete captures.
+**Playing tips**
+
+- **Porch Run** uses effects only.
+- **Amazon Groove** responds to picking strength.
+- **Low Pocket** shifts the guitar down five semitones in Baritone. Start in standard tuning.
+
+**Blue Hammer · Wah** drops the pitch one semitone before the amps. Only the metal head uses a separate cabinet impulse. The other two paths use complete captures.
+
+| Scene  | Try this                                             |
+| ------ | ---------------------------------------------------- |
+| Thick  | Roll down the guitar volume.                         |
+| Blues  | Play double-stops.                                   |
+| Brutal | Mute the low strings.                                |
+| Lead   | Let a full-step bend ring through the 58% wah blend. |
 
 ```mermaid
 flowchart LR
@@ -615,12 +628,20 @@ keeps their previous excessive corrections out of playback until remeasurement.
 
 ## Comparing sounds
 
-Run `node scripts/factory-levels.mjs --only AR-01,AR-02 --tone --out comparison --workers 1`
-with a connected idle unit. Each scene receives the same reference phrase.
-The JSON under `.local/factory-levels` includes stereo and mono loudness,
-mono peak over RMS in dB and seven overlapping band-pass readings in dB
-relative to total mono energy. These ratios remove overall gain. They can flag
-similar frequency balance but cannot identify identical sounds or measure
-stereo width. The worker uses no guitar recording. Use `--readings-only` with
-`--from` and `--write` on ordinary level runs to refresh LUFS without changing
-the saved scene gains.
+With an idle device connected, run the following example. Each scene receives the same reference phrase. No guitar recording is needed.
+
+```sh
+node scripts/factory-levels.mjs --only AR-01,AR-02 --tone --out comparison --workers 1
+```
+
+The JSON files in `.local/factory-levels` include three kinds of readings.
+
+| Reading                           | What it tells you                                                       |
+| --------------------------------- | ----------------------------------------------------------------------- |
+| Stereo and mono loudness          | How the level changes when the channels are summed.                     |
+| Mono peak over RMS (dB)           | How far peaks rise above the average signal level.                      |
+| Seven overlapping frequency bands | How much energy each band carries relative to total mono energy, in dB. |
+
+The band readings remove overall gain. Similar readings suggest a similar frequency balance. They cannot establish that two sounds are identical or tell you their stereo width.
+
+On an ordinary level run, combine `--readings-only`, `--from` and `--write` to refresh LUFS without changing saved scene gains.

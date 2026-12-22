@@ -142,66 +142,83 @@ Device history counts frames above the ceiling before protection (`limited_frame
 
 ## Matched comparison
 
-For a saved mixed rig with live control changes, open **Preset changes** or **Review & undo** and choose **Prepare matched A/B**. The device renders the same eight-second reference phrase twice, once through the saved scene and once through the current control snapshot. The isolated worker uses CPU while it prepares. Wait for a break in playing on a demanding rig.
+Compare a saved mixed rig with your live edits using the same eight-second phrase. Finish any scene drafts first. Preparing the clips uses CPU, so take a break from playing if the rig is demanding.
 
-Choose **A · Saved** or **B · Edited** to hear the loop through the browser's output. Start with a low playback volume. Switching between the two keeps the same position. **Stop** or close the changes panel to stop playback. The comparison leaves the device's playing rig, calibration and saved sound alone. This option requires a saved mixed rig, with no outstanding scene drafts. An automatic working copy uses its original saved rig or imported TONE3000 sound as the A side.
+1. Open **Preset changes** or **Review & undo** and choose **Prepare matched A/B**.
+2. Turn the browser volume down. Choose **A · Saved** for the saved scene or **B · Edited** for the current controls.
+3. Switch between A and B. The loop keeps its position.
+4. Choose **Stop** or close the changes panel.
 
-The worker measures after one settling second, respects the current mono fold and brings both versions down to the quieter reading or −25 LUFS, whichever is lower. A common peak limit preserves the difference. Silent or invalid renders are rejected. The preview excludes the venue EQ and master level.
+The comparison leaves the playing rig, calibration and saved sound unchanged. For an automatic working copy, A uses the original saved rig or imported TONE3000 sound.
 
-The browser posts the mixed control session, source revision and control revision to `/api/v1/calibration/compare`. The device checks them against its snapshot before preparing the clips. A successful reply contains a little-endian unsigned 32-bit sample rate followed by interleaved signed 16-bit little-endian frames in saved left, saved right, edited left, edited right order. The reply is sent with caching disabled.
+**How the levels match**
+
+- After one second of settling, the worker measures both versions using the current mono setting. Venue EQ and master volume are excluded.
+- The target is the quieter reading or −25 LUFS, whichever is lower. Both clips share a peak limit to preserve their relative levels.
+- The worker rejects silent or invalid renders.
+
+<details>
+<summary>Browser request and audio format</summary>
+
+The browser sends the mixed control session, source revision and control revision to `POST /api/v1/calibration/compare`. The device checks them against its snapshot before preparing the clips.
+
+The response disables caching and uses this format.
+
+- The sample rate as a little-endian unsigned 32-bit integer.
+- Interleaved signed 16-bit little-endian samples in this order — saved left, saved right, edited left, edited right.
+
+</details>
 
 ## Even out
 
-**Rig level** displays the loudness of a reference phrase, including any
-applied correction and excluding manual boosts. A positive number means
-the sound is louder than its target. **Matched** and **Reference** mean
-the difference is within 1 dB. **Review** means the phrase was silent or
-the 12 dB boost limit leaves the sound too quiet. Check linked models,
-gate thresholds and routing before adding gain.
+**Rig level** compares the reference phrase to the target. The reading includes any correction and excludes manual boosts. Taking a reading alone never changes gain.
 
-The device queues a background reading when you import a TONE3000 preset
-or save a personal rig. **Pending** includes time spent waiting for quiet
-input and processing headroom. The queue yields to active playing, high
-processor load, new xruns and Protect. It requires a running stream with
-current meters. The device stores these readings separately from playback
-corrections, keyed by the saved version, scene and output mode.
-New readings alone never change gain.
+| Reading                      | Meaning                                                                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Positive difference          | The sound is louder than the target.                                                                                                 |
+| **Matched** or **Reference** | Within 1 dB of the target.                                                                                                           |
+| **Pending**                  | The device needs a running stream, current meters, quiet input and enough processing time.                                           |
+| **Review**                   | The phrase was silent or the sound is still too quiet after the 12 dB boost limit. Check linked models, gate thresholds and routing. |
 
-On a playing mixed rig, **Measure now** or **Re-measure** renders current
-controls in a separate worker. The browser sends the owner session, source
-revision and control revision to `POST /api/v1/calibration/preview`.
-The device rejects a changed cursor and returns a single LUFS reading for
-a successful preview. Closing the popover discards that preview. Changes
-that have not reached the audio engine are excluded.
+### Check a sound without applying a correction
 
-In Rig, choose **Even out this preset** from **Boost** or the bottom bar's **Rig preferences**. On a smaller Focus screen, open **Tools**. This runs the reference phrase through the indicated saved version, including every scene of a mixed rig. A direct stereo copy of a measured TONE3000 chain can reuse its reading when the file and output mode match. An edited signal path needs its own measurement. Save and play a draft first. Unsaved changes stay out of the measurement. The device applies the new correction after the run. The background render uses processor time, so leave it until a break in playing.
+Importing a TONE3000 preset or saving a personal rig queues a background reading. The queue yields to playing, high CPU load, new xruns and **Protect**. The device stores readings separately from corrections by saved version, scene and output mode.
 
-In **Library → Gapless Bank**, choose **Even out bank** to check the saved
-rigs without restarting audio. **Prepare & restart audio** checks the
-planned rigs by default, including the playing rig if it belongs to the bank.
-Uncheck **Even out levels before restarting** to skip that check. Existing
-corrections still apply. Allow time for missing readings during a break.
-A failed measurement stops automatic preparation so you can review it.
+On a playing mixed rig, choose **Measure now** or **Re-measure** to preview the current controls. The preview excludes changes still waiting to reach the engine. Closing the popover discards it.
 
-Even out aims for −25 LUFS on the reference phrase before master volume.
-The lower target leaves room for picking peaks and reduces the number of
-quiet sounds that hit the boost limit.
+The browser sends the owner session, source revision and control revision to `POST /api/v1/calibration/preview`. The device rejects stale requests. A successful preview returns one LUFS reading from a separate worker.
 
-- In scenes named Lead or Solo in presets starting with “Oxidal · ”, the target is 1.5 LU higher. If the boost limit prevents that lift, the other scenes of the same measured revision come down by up to 9 LU. This includes the saved opening sound when no scene is selected. Renamed presets and custom scene labels use the common target.
-- Measurements follow the saved revision. If two visible versions share a preset and scene ID, Even out keeps separate readings. The manual preset and scene boosts still follow the shared ID.
-- The correction applies after the rig, preserving the drive into amps and pedals. Manual boosts still apply.
-- Factory sounds carry reference measurements. Run Even out by hand for presets you
-  make or change.
-- A sound is turned down as far as it needs, and turned up by at most 12 dB.
-  A reading far below the target usually means the sound hardly reacted to the
-  phrase.
-- TONE3000 measurement uses the same available blocks as playback. If a file only links to a missing model, its block is omitted for this render. A preset missing all its models cannot be measured. The original stays intact.
-- It measures the saved preset and the selected scene, not unsaved edits.
-- It measures before master volume and Venue EQ, with the same Mono or Stereo
-  setting as playback. Changing that setting means measuring again.
-- A scene's correction replaces an older whole-preset measurement.
-- The chart shows the predicted result of the stored corrections. It is not a
-  second measurement.
+### Even out a saved preset
+
+1. Save and play any draft first. Unsaved edits stay out of the measurement.
+2. Choose **Even out this preset** from **Boost** or **Rig preferences** in the bottom bar. On a smaller Focus screen, open **Tools**.
+3. Allow a break in playing. The device runs the reference phrase through the saved version, including every scene of a mixed rig, then applies the correction.
+
+Factory sounds include reference measurements. A direct stereo copy of a measured TONE3000 chain can reuse its reading if the file and output mode match. Measure again after editing the signal path or changing between Mono and Stereo.
+
+### Even out the Gapless Bank
+
+In **Library → Gapless Bank**, allow time for missing readings during a break.
+
+| Action                                      | Result                                                                                                                                  |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| **Even out bank**                           | Checks saved rigs without restarting audio.                                                                                             |
+| **Prepare & restart audio**                 | Checks planned rigs by default, including the playing rig if it belongs to the bank. A failed measurement stops preparation for review. |
+| Clear **Even out levels before restarting** | Skips the automatic check. Existing corrections still apply.                                                                            |
+
+### How corrections work
+
+Even out targets **−25 LUFS** on the reference phrase. This leaves room for picking peaks and reduces the number of quiet sounds that hit the boost limit.
+
+- **Signal path.** Correction follows the rig, preserving the drive into amps and pedals. The device measures before master volume and Venue EQ using the current Mono or Stereo setting.
+- **Boost limit.** Attenuation can go as far as needed. Boost stops at 12 dB. A very low reading usually means the phrase produced little sound.
+- **Versions.** Each saved version has separate readings. Manual preset and scene boosts still apply and follow the shared ID. A scene correction replaces an older whole-preset measurement.
+- **Missing models.** TONE3000 uses the blocks available for playback. The render skips missing models and leaves the original file intact. A preset with no available models cannot be measured.
+- **Chart.** The chart predicts the result from stored corrections without rendering a second time.
+
+**Lead and Solo.** For presets beginning with “Oxidal · ”, scenes named Lead or Solo target an extra 1.5 LU. Renamed presets and custom scene names use the common target.
+
+If the boost limit prevents that lift, the device turns down other scenes from the same measured version by up to 9 LU. This includes the saved opening sound when no scene is selected.
 
 ### How it measures
 

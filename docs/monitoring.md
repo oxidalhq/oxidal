@@ -22,20 +22,27 @@ never loads a preset or changes playback.
 
 ## Recorded device history
 
-The local recorder keeps up to 500 MB in 100 rotating files of 5 MB each. It takes a reading about every five seconds and adds readings when it observes a change of preset, scene, audio owner, xrun count, deadline misses or clipped samples. Rapid changes between worker reports can be combined. The JSON export includes dropped and skipped record counts. The dashboard and CSV use the most recent 720 readings. Download the full JSON history before older sessions rotate out.
+The recorder saves device readings every five seconds or so. It also records changes to the preset, scene, audio owner, xruns, deadline misses and clipped samples. Rapid changes between reports can appear together. Scene names stay in local metadata. No instrument audio is recorded.
 
-Use preset ID, scene ID, control revision and elapsed time to group readings. Treat a falling frame counter or a new owner as a new run. DSP percentage is the 95th percentile processing time divided by one period. A late block may fit in the buffers without an ALSA xrun. The CSV keeps these counters separate and includes channel peaks, RMS levels, clips, master gain and the current tone offset. Scene names are local metadata. No instrument audio is recorded.
+| Where             | What you get                                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Device            | Up to 500 MB in 100 rotating files of 5 MB each.                                                                          |
+| Dashboard and CSV | The latest 720 readings.                                                                                                  |
+| JSON export       | The full retained history, including counts of dropped and skipped records. Download it before older sessions rotate out. |
 
-- Use recorded history to look back at device load and audio health.
-- Freeze pauses the displayed history while live resource status continues updating.
-- E-paper mode uses a slower refresh and skips chart animation.
-- On Linux, per-core CPU load is measured between successive operating-system samples.
-- Select a CPU number in recorded history to follow its load.
-- Audio thread CPU shows where the active render thread last reported from.
-- The scheduler may move it between readings.
-- Missing or stale audio leaves that reading unavailable.
-- CSV exports append the observed audio CPU and the load of each reported CPU.
-- Earlier device records leave the new readings blank.
+### Reading a session
+
+- Group readings by preset ID, scene ID, control revision and elapsed time. A new audio owner or a falling frame count marks a new run.
+- **DSP** shows the 95th percentile processing time as a percentage of one period. Buffers can absorb a late block without an ALSA xrun, so the CSV tracks both counters.
+- Check channel peaks, RMS levels, clips, master gain and the current tone offset in the CSV.
+
+### Following CPU load
+
+Select a CPU number in recorded history to follow its load. Linux measures each core between successive system samples. **Freeze** pauses the chart while live status continues updating. E-paper mode refreshes more slowly and skips animation.
+
+**Audio thread CPU** shows the last core reported by the active render thread. The scheduler can move the thread between readings. Missing or stale audio leaves this field blank.
+
+The CSV includes the observed audio CPU and each reported core’s load. Older records leave these fields blank.
 
 ## Control request audit
 

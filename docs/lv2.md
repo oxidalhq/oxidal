@@ -206,15 +206,20 @@ day: GxEchoCat (a three-head tape echo), GxTubeDelay, GxTubeTremelo and
 GxSustainer. Calf Rotary Speaker and Pulsator and Dragonfly Plate and Room also
 ran, but have event ports and wait for a review of their exact scalar layouts.
 
-The fixture also adds these ZamAudio and DISTRHO Ports effects, run on the Pi on
-2026-11-14 with the packs installed: ZamVerb, ZamGrains, ZamTube, ZamAutoSat,
-ZamEQ2, ZamGEQ31, ZaMultiCompX2, MVerb, MaGigaverb, MaFreeverb, 3 Band EQ, Ping
-Pong Pan, Cycle Shifter and Soul Force. All are scalar-only with no added
-latency. Left out: ZaMaximX2 (480 frames of latency, 10 ms at 48 kHz), ZamDelay
-(an Atom input for host tempo, which needs its own review like GxDigitalDelay),
-ProM and glBars (meters), and ZamHeadX2 and ZamPhono (headphone and phono
-utilities). No gate qualifies yet: ZamGate and ZamGateX2 are rejected for their
-sidechain inputs.
+On 2026-11-14 we also ran ZamAudio and DISTRHO Ports effects on the Pi with the packs installed. The following effects use scalar controls only and add no latency.
+
+| Pack          | Included in the factory fixture                                                    |
+| ------------- | ---------------------------------------------------------------------------------- |
+| ZamAudio      | ZamVerb, ZamGrains, ZamTube, ZamAutoSat, ZamEQ2, ZamGEQ31, ZaMultiCompX2           |
+| DISTRHO Ports | MVerb, MaGigaverb, MaFreeverb, 3 Band EQ, Ping Pong Pan, Cycle Shifter, Soul Force |
+
+| Left out of the fixture | Reason                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| ZaMaximX2               | Adds 480 frames of latency (10 ms at 48 kHz).                                  |
+| ZamDelay                | The Atom input for host tempo needs a separate review, as with GxDigitalDelay. |
+| ZamGate and ZamGateX2   | Their sidechain inputs are unsupported. Neither gate qualifies.                |
+| ProM and glBars         | Meters.                                                                        |
+| ZamHeadX2 and ZamPhono  | Headphone and phono utilities.                                                 |
 
 ## Controls in the browser
 
