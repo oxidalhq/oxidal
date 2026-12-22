@@ -30,7 +30,7 @@ jobs:
           fetch-depth: 0
           submodules: false
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         continue-on-error: true
         with:
           node-version-file: .node-version
@@ -41,7 +41,7 @@ jobs:
         run: test "$(node --version)" = "v$(cat .node-version)"
       - name: Retry pinned Node installation
         if: steps.node_check.outcome == 'failure'
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
       - name: Verify Node before installing tools
