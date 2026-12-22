@@ -4,10 +4,13 @@
 
 import { useEffect, useState } from 'react';
 
+import type { BlockReading } from '@oxidal/design-system/lib/block-readings';
+import { controlLabel } from '@oxidal/design-system/lib/plugin';
 import type { PluginControl } from '@oxidal/design-system/patterns/plugin-panel';
 
 import { installedLv2, type Lv2Plugin, type RigControl } from '../../api';
 import { liveLv2Controls, quickEffectLayout } from '../../lv2PluginPanel';
+import type { NewScene, SceneControl } from '../../sceneEdit';
 import type { RigViewProps } from './useMixedRigSession';
 
 /**
@@ -87,7 +90,7 @@ export function effectControls(
 }
 
 /** A main value as the chain card and block box show it: "2.0 s". */
-export function shortValue(c: PluginControl) {
+function shortValue(c: PluginControl) {
   if (c.kind === 'choice')
     return (
       c.choices?.find((x) => x.value === c.value)?.label ?? String(c.value)
@@ -96,6 +99,41 @@ export function shortValue(c: PluginControl) {
   const size = Math.abs(c.value);
   const digits = c.integer || size >= 100 ? 0 : size > 0 && size < 1 ? 2 : 1;
   return `${c.value.toFixed(digits)}${c.unit ? ` ${c.unit}` : ''}`;
+}
+
+/** Compare saved and drafted snapshots, but always show the live setting.
+ * Editing a knob or moving Morph must never be masked by a saved value. */
+export function effectReadings(
+  node: string,
+  effect: ReturnType<typeof effectControls>,
+  scenes: readonly Pick<NewScene, 'id' | 'controls'>[],
+  saved: Record<string, number> = {},
+  drafts?: Record<string, SceneControl[]>,
+  colour?: string,
+): BlockReading[] {
+  const snapshots = scenes.map((scene) => {
+    const settings = new Map<string, number>();
+    for (const group of [scene.controls, drafts?.[scene.id]]) {
+      for (const row of group ?? []) {
+        if (row.node === node) settings.set(row.symbol, row.value);
+      }
+    }
+    return settings;
+  });
+  const ordered = [...new Set([...effect.main, ...effect.controls])];
+  const varying = ordered.filter(({ symbol, default: fallback }) => {
+    const baseline = saved[symbol] ?? fallback;
+    const first = snapshots[0]?.get(symbol) ?? baseline;
+    return snapshots.some((scene) => (scene.get(symbol) ?? baseline) !== first);
+  });
+  return [...new Set([...varying, ...ordered])].slice(0, 2).map((c) => ({
+    symbol: c.symbol,
+    label: controlLabel(c),
+    value:
+      c.kind !== 'choice' && c.display && !c.unit ? c.display : shortValue(c),
+    varies: varying.includes(c),
+    sceneColour: varying.includes(c) ? colour : undefined,
+  }));
 }
 
 /** The selected LV2 effect's controls. */

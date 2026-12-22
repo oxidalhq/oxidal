@@ -217,6 +217,7 @@ export function RouteMap(
                       pin={pin}
                       unsaved={t.unsaved}
                       cover={t.cover}
+                      readings={t.readings}
                       summary={t.preview ?? (t.on ? '' : t.caption)}
                     />
                   );
@@ -249,6 +250,7 @@ export function RouteMap(
             return {
               caption: t.caption,
               preview: t.preview,
+              readings: t.readings,
               kind: t.kind,
               on: t.on,
               load: t.load,

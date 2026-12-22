@@ -79,6 +79,14 @@ its wires stay in place until you drop.
 
 Select a capture or effect to open its controls.
 
+On the Rig canvas, a pedal can show up to two live settings. Settings that differ
+between scenes appear first. An underline in the active scene’s colour marks
+each value that changes.
+
+For example, switch from Clean to Lead on a shared delay. If **Time** changes
+from 375 ms to 610 ms and **Feedback** stays at 42%, only the time value is underlined.
+Hover over a reading for its full label and value. Zoom in if the overview hides the readings.
+
 | Control               | What it does                                                         |
 | --------------------- | -------------------------------------------------------------------- |
 | **Graph**, **Values** | On a narrow panel, switch between the drawing and the main controls. |

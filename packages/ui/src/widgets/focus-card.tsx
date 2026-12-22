@@ -5,6 +5,8 @@
 import { PushPin } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 
+import type { BlockReading } from '../lib/block-readings';
+import { BlockReadings } from './block-readings';
 import { UnsavedBlock } from './unsaved-block';
 
 /** Shared contents for Focus signal-path cards. @see docs/interface.md */
@@ -15,6 +17,7 @@ export function FocusCard({
   icon,
   cover,
   summary,
+  readings,
   maker,
   pin,
   unsaved,
@@ -27,6 +30,7 @@ export function FocusCard({
   icon: ReactNode;
   cover?: ReactNode;
   summary?: ReactNode;
+  readings?: BlockReading[];
   maker?: string;
   pin: number;
   unsaved?: boolean;
@@ -75,7 +79,7 @@ export function FocusCard({
             {maker && <span className="rf-maker">{maker}</span>}
           </span>{' '}
           <span aria-hidden="true" className="rf-block-summary">
-            {summary}
+            {readings?.length ? <BlockReadings readings={readings} /> : summary}
           </span>
         </>
       )}

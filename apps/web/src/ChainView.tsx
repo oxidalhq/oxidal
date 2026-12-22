@@ -263,6 +263,7 @@ export function RigTile({
         label: block.label,
         caption: block.caption,
         preview: block.preview,
+        readings: block.readings,
         kind: block.kind === 'other' ? 'lv2' : block.kind,
         on: block.on,
         icon: block.face,

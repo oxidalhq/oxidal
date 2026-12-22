@@ -7,8 +7,10 @@ import * as React from 'react';
 
 import { Led } from '../components/ui/badge';
 import { glyphForBlock } from '../lib/block-glyphs';
+import type { BlockReading } from '../lib/block-readings';
 import { cn } from '../lib/cn';
 import { BlockGlyph } from './block-glyph';
+import { BlockReadings } from './block-readings';
 
 export type BlockKind = 'amp' | 'cab' | 'pedal' | 'time' | 'mod' | 'lv2';
 
@@ -26,6 +28,7 @@ export type ChainBlockModel = {
   cover?: React.ReactNode;
   /** One line of the main values, as in "380 ms · 35%". */
   preview?: string;
+  readings?: BlockReading[];
 };
 
 export type ChainLaneModel = {
@@ -217,15 +220,19 @@ export function ChainBlock({
                 {block.caption ?? block.kind}
               </span>{' '}
             </span>{' '}
-            {block.preview && (
-              <span
-                className={cn(
-                  'truncate font-mono text-xs tabular-nums',
-                  selected ? 'text-background/80' : 'text-foreground/80',
-                )}
-              >
-                {block.preview}
-              </span>
+            {block.readings?.length ? (
+              <BlockReadings readings={block.readings} compact />
+            ) : (
+              block.preview && (
+                <span
+                  className={cn(
+                    'truncate font-mono text-xs tabular-nums',
+                    selected ? 'text-background/80' : 'text-foreground/80',
+                  )}
+                >
+                  {block.preview}
+                </span>
+              )
             )}
           </span>
         </>

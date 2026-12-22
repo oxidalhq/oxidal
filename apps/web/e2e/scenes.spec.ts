@@ -402,6 +402,7 @@ async function mockRig(
       }[];
       scenes: {
         id: string;
+        controls?: { node: string; symbol: string; value: number }[];
         gains: { node: string; port: number; value: number }[];
       }[];
     },
@@ -520,11 +521,29 @@ async function mockRig(
         };
       } else if (action.kind === 'scene' && state.control.scenes) {
         testingWet = false;
+        const layout: Parameters<typeof branchStates>[0] = state.control.scenes;
+        const overrides = layout.scenes.find(
+          (scene) => scene.id === action.command.scene,
+        )?.controls;
         state = {
           ...state,
           control: {
             ...state.control,
             scene: action.command.scene,
+            controls: state.control.controls.map((control: RigControl) => {
+              const { target } = control;
+              if (target.kind !== 'lv2') return control;
+              const change = overrides?.find(
+                (c) => c.node === target.node && c.symbol === target.symbol,
+              );
+              return change
+                ? {
+                    ...control,
+                    value: change.value,
+                    display: String(change.value),
+                  }
+                : control;
+            }),
             branches: branchStates(state.control.scenes, action.command.scene),
             revision: state.control.revision + 1,
             ...(state.control.stomp_groups
@@ -1856,6 +1875,87 @@ test('mixed rig authoring: copy one block into a saved scene and refuse a stale 
     expect(writes).toEqual([]);
   } finally {
     await remove(request, await current(request, [name, staleName]));
+  }
+});
+
+test('mixed rig authoring: a shared Echo card follows the active scene', async ({
+  page,
+  request,
+}) => {
+  const document = echoRig('Shared Echo');
+  const layout = document.extensions['urn:oxidal:scenes:1'];
+  writeScenes(document as RigDocument['manifest'], {
+    ...layout,
+    scenes: layout.scenes.map((scene, index) => ({
+      ...scene,
+      controls: [{ node: 'echo', symbol: 'time', value: index ? 610 : 375 }],
+    })),
+  });
+  const revision = await publish(request, document);
+  try {
+    await mockRig(page, request, revision, [
+      {
+        target: { kind: 'lv2', node: 'echo', symbol: 'time' },
+        label: 'Time',
+        value: 375,
+        minimum: 20,
+        maximum: 4000,
+        toggle: false,
+        integer: true,
+        logarithmic: false,
+        display: '375',
+      },
+      {
+        target: { kind: 'lv2', node: 'echo', symbol: 'feedback' },
+        label: 'Feedback',
+        value: 42,
+        minimum: 0,
+        maximum: 100,
+        toggle: false,
+        integer: true,
+        logarithmic: false,
+        display: '42',
+      },
+    ]);
+    await page.addInitScript(() => {
+      localStorage.setItem('oxidal.rig.layout', JSON.stringify('focus'));
+      localStorage.setItem('oxidal.rig.chain-view.2', JSON.stringify('map'));
+    });
+    await page.goto('/#rig');
+    const focus = page.getByRole('region', { name: 'Focus rig' });
+    const echo = focus
+      .locator('[data-block] > button')
+      .filter({ hasText: 'Echo' });
+    const time = echo.locator(
+      '[data-slot="block-reading"][data-symbol="time"]',
+    );
+    const feedback = echo.locator(
+      '[data-slot="block-reading"][data-symbol="feedback"]',
+    );
+    await expect(time).toBeVisible();
+    await expect(feedback).toBeVisible();
+    await expect(time).toHaveAttribute('data-varies', 'true');
+    await expect(feedback).not.toHaveAttribute('data-varies', 'true');
+    await expect(time).toContainText(/Time.*375/i);
+    const underline = time.locator('[data-slot="scene-underline"]');
+    await expect(underline).toHaveCSS('text-decoration-line', 'underline');
+    await expect(feedback.locator('[data-slot="scene-underline"]')).toHaveCount(
+      0,
+    );
+    const colour = () =>
+      underline.evaluate((el) => getComputedStyle(el).textDecorationColor);
+    const cleanColour = await colour();
+    await focus.getByRole('button', { name: 'Scenes · Clean' }).click();
+    await page.getByRole('button', { name: 'Scene 2: Lead' }).click();
+    await expect(time).toContainText(/Time.*610/i);
+    await expect.poll(colour).not.toBe(cleanColour);
+    await expect(feedback).toContainText('42');
+    await page.getByRole('button', { name: 'Scene 1: Clean' }).click();
+    await expect(echo).toContainText(/Time.*375/i);
+    await expect(echo).not.toContainText('610');
+    await expect.poll(colour).toBe(cleanColour);
+  } finally {
+    await remove(request, [revision]);
   }
 });
 

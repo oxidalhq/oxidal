@@ -2,24 +2,33 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { NotePencil } from '@phosphor-icons/react';
+import { GitFork, GitMerge, NotePencil } from '@phosphor-icons/react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useRef, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { Button } from '../components/ui/button';
+import { type BlockReading, readingSummary } from '../lib/block-readings';
 import {
   branchBlock,
   type ChainGraph,
   insertBlock,
   moveBlock,
 } from '../lib/chain-graph';
+import { focusGraph } from '../lib/focus-graph';
+import { focusDesktopCard } from '../lib/focus-layout';
 import { notePoint } from '../lib/note-space';
+import { routeGraph } from '../lib/route-graph';
+import { sceneColour } from '../lib/scene-colours';
+import { useVerticalRig } from '../lib/use-media';
 import { FocusCanvasMenu } from '../patterns/focus-canvas-menu';
+import { BlockGlyph } from './block-glyph';
 import { type CanvasNoteData } from './canvas-note';
 import { newNoteId } from './canvas-note-state';
 import { ChainCanvas } from './chain-canvas';
 import { SERIAL } from './chain-canvas.fixtures';
+import { FocusCard } from './focus-card';
+import { ScenePads } from './scene-pad';
 
 /**
  * The chain drawn as a map. Try: drag to pan, ⌘-scroll or pinch to zoom, click
@@ -331,5 +340,262 @@ export const CanvasNotes: Story = {
       }),
     );
     await expect(await canvas.findAllByRole('note')).toHaveLength(6);
+  },
+};
+
+const scenes = [
+  { id: 'clean', name: 'Clean', phase: '-3.0 dB', delay: '0.32', wet: '12' },
+  { id: 'push', name: 'Push', phase: '-1.0 dB', delay: '0.25', wet: '18' },
+  { id: 'lead', name: 'Lead', phase: '2.0 dB', delay: '0.54', wet: '24' },
+  { id: 'wash', name: 'Wash', phase: '-6.0 dB', delay: '0.75', wet: '64' },
+];
+const phaser = {
+  id: 'phaser',
+  label: 'CS Phaser 1 with LFO',
+  glyph: 'phaser',
+} as const;
+const chorus = { id: 'chorus', label: 'CS Chorus 2', glyph: 'chorus' } as const;
+const delay = { id: 'delay', label: 'MDA DubDelay', glyph: 'delay' } as const;
+const reverb = {
+  id: 'reverb',
+  label: 'GxReverb-Stereo',
+  glyph: 'reverb',
+} as const;
+const { graph: route } = routeGraph<
+  typeof phaser | typeof chorus | typeof delay | typeof reverb
+>(
+  [
+    { id: 'parallel', split: true, branches: [[], [phaser], [chorus]] },
+    delay,
+    reverb,
+  ],
+  (effect) => effect.glyph,
+  true,
+);
+
+const { graph } = focusGraph(
+  { ...route, gap: 100, cardSize: focusDesktopCard },
+  {},
+);
+const { graph: phoneGraph } = focusGraph(
+  {
+    ...routeGraph([delay], (effect) => effect.glyph, true).graph,
+    gap: 100,
+    cardSize: focusDesktopCard,
+  },
+  {},
+);
+
+function ReadoutDemo() {
+  const phone = useVerticalRig();
+  const [active, change] = useState('clean');
+  const [selected, select] = useState<string | null>(null);
+  const current = scenes.findIndex((s) => s.id === active);
+  const scene = scenes[current]!;
+  const colour = sceneColour(current);
+  const readings: Record<string, BlockReading[]> = {
+    phaser: [
+      {
+        symbol: 'in_gain',
+        label: 'Input gain',
+        value: scene.phase,
+        varies: true,
+        sceneColour: colour,
+      },
+      { symbol: 'sections', label: 'Sections', value: '4', varies: false },
+    ],
+    chorus: [
+      { symbol: 'delay', label: 'Delay', value: '12.0 ms', varies: false },
+      {
+        symbol: 'mod_freq_1',
+        label: 'Mod rate',
+        value: '0.23 Hz',
+        varies: false,
+      },
+    ],
+    delay: [
+      {
+        symbol: 'delay',
+        label: 'Delay',
+        value: scene.delay,
+        varies: true,
+        sceneColour: colour,
+      },
+      { symbol: 'feedback', label: 'Feedback', value: '0.45', varies: false },
+    ],
+    reverb: [
+      {
+        symbol: 'dry_wet',
+        label: 'Dry / wet',
+        value: scene.wet,
+        varies: true,
+        sceneColour: colour,
+      },
+      { symbol: 'lfo', label: 'LFO', value: '0.2', varies: false },
+    ],
+  };
+  return (
+    <div className="focus-rig flex h-screen flex-col">
+      <div
+        className="focus-stage min-h-0 flex-1 [&_[data-block]]:h-auto"
+        style={
+          {
+            '--rf-card-width': focusDesktopCard.width + 'px',
+          } as React.CSSProperties
+        }
+      >
+        <ChainCanvas
+          graph={phone ? phoneGraph : graph}
+          frame={{ right: 0, bottom: 0, zoom: phone ? 1 : undefined }}
+          selected={selected}
+          onSelect={select}
+          freePan
+          toolbar="none"
+          card={(id) =>
+            readings[id] ? { preview: readingSummary(readings[id]) } : undefined
+          }
+          nodeContent={(node) =>
+            node.junction ? (
+              <>
+                <span className="sr-only">
+                  {node.junction === 'split'
+                    ? 'Split junction'
+                    : 'Merge junction'}
+                </span>
+                {node.junction === 'split' ? (
+                  <GitFork size={28} />
+                ) : (
+                  <GitMerge size={28} />
+                )}
+              </>
+            ) : node.glyph ? (
+              <FocusCard
+                name={node.name}
+                category={node.glyph}
+                pin={-1}
+                icon={<BlockGlyph glyph={node.glyph} />}
+                enabled
+                readings={readings[node.id]}
+              />
+            ) : undefined
+          }
+        />
+      </div>
+      <div className="mx-auto w-full max-w-xl space-y-3 p-4 text-center">
+        <p className="text-sm text-muted-foreground">
+          An underline marks values that change between scenes.
+        </p>
+        <ScenePads scenes={scenes} active={active} onSelect={change} />
+      </div>
+    </div>
+  );
+}
+
+/** The same effect can have a different setting in each scene. */
+export const SceneReadouts: Story = {
+  render: () => <ReadoutDemo />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const delay = canvas.getByTitle('Delay 0.32 (varies by scene)');
+    await expect(delay).toBeVisible();
+    const colour = () =>
+      delay.querySelector<HTMLElement>('[data-slot="scene-underline"]')?.style
+        .textDecorationColor;
+    await expect(colour()).toBe(sceneColour(0));
+    await userEvent.click(canvas.getByRole('button', { name: /Lead/ }));
+    await expect(delay).toHaveTextContent('0.54');
+    await expect(colour()).toBe(sceneColour(2));
+    await expect(canvas.getByTitle('Feedback 0.45')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: /Clean/ }));
+    await expect(delay).toHaveTextContent('0.32');
+  },
+};
+
+const markers = [
+  ['Underline', ''],
+  ['Plain', '[&_[data-slot=scene-underline]]:no-underline'],
+  [
+    'Dot',
+    '[&_[data-slot=scene-underline]]:no-underline [&_[data-varies]>span:first-child]:before:mr-1 [&_[data-varies]>span:first-child]:before:inline-block [&_[data-varies]>span:first-child]:before:size-[7px] [&_[data-varies]>span:first-child]:before:rounded-full [&_[data-varies]>span:first-child]:before:bg-(--marker-colour)',
+  ],
+  [
+    'Coloured value',
+    '[&_[data-slot=scene-underline]]:no-underline [&_[data-slot=scene-underline]]:text-[color:color-mix(in_srgb,var(--marker-colour)_60%,currentColor)] [&_[data-slot=scene-underline]]:font-semibold',
+  ],
+] as const;
+
+function MarkerComparison() {
+  const [active, change] = useState('clean');
+  const [selected, select] = useState(false);
+  const index = scenes.findIndex((s) => s.id === active);
+  const colour = sceneColour(index);
+  const readings: BlockReading[] = [
+    {
+      symbol: 'delay',
+      label: 'Delay',
+      value: scenes[index]!.delay,
+      varies: true,
+      sceneColour: colour,
+    },
+    { symbol: 'feedback', label: 'Feedback', value: '0.45', varies: false },
+  ];
+  return (
+    <div
+      className="focus-rig flex min-h-screen items-center justify-center p-5 text-center"
+      style={
+        {
+          '--marker-colour': colour,
+          '--rf-card-width': focusDesktopCard.width + 'px',
+        } as React.CSSProperties
+      }
+    >
+      <div className="space-y-8">
+        <header className="space-y-2">
+          <h2 className="text-xl font-semibold">Scene markers</h2>
+          <p className="text-sm text-muted-foreground">
+            Switch scenes to change Delay. Select any card to check contrast.
+          </p>
+        </header>
+        <div className="focus-stage grid justify-center gap-5 sm:grid-cols-2 xl:grid-cols-4">
+          {markers.map(([name, style]) => (
+            <div key={name} className="flex flex-col items-center gap-3">
+              <span className="text-sm font-medium">{name}</span>
+              <button
+                type="button"
+                data-slot="chain-block"
+                aria-description={readingSummary(readings)}
+                aria-pressed={selected}
+                className={'relative border ' + style}
+                onClick={() => select(!selected)}
+              >
+                <span className="sr-only">{name}</span>
+                <FocusCard
+                  enabled
+                  pin={-1}
+                  name={delay.label}
+                  category="Delay"
+                  icon={<BlockGlyph glyph="delay" />}
+                  readings={readings}
+                />
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="mx-auto max-w-xl">
+          <ScenePads scenes={scenes} active={active} onSelect={change} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export const SceneMarkers: Story = {
+  render: () => <MarkerComparison />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: /Lead/ }));
+    await expect(canvas.getAllByText('0.54')).toHaveLength(4);
+    await expect(canvas.getAllByText('0.45')).toHaveLength(4);
+    await userEvent.click(canvas.getByRole('button', { name: /Clean/ }));
   },
 };

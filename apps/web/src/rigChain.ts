@@ -5,6 +5,7 @@
 import type { ReactNode } from 'react';
 
 import { glyphFor, glyphs } from '@oxidal/design-system/lib/block-glyphs';
+import type { BlockReading } from '@oxidal/design-system/lib/block-readings';
 
 /**
  * Engine-neutral chain view model shared by native, hybrid and LV2 rigs.
@@ -19,6 +20,7 @@ export interface RigBlockVM {
   label: string;
   caption?: string;
   preview?: string;
+  readings?: BlockReading[];
   kind: BlockKind;
   on: boolean;
   /** Model artwork or gear glyph drawn inside the tile face. */

@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Button } from '@oxidal/design-system/components/button';
 import { ActionRow } from '@oxidal/design-system/components/form-layout';
 import { Caption } from '@oxidal/design-system/components/text';
+import { readingSummary } from '@oxidal/design-system/lib/block-readings';
 import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
 import { namSizeLabel } from '@oxidal/design-system/lib/nam-size';
 import { sceneColour } from '@oxidal/design-system/lib/scene-colours';
@@ -37,7 +38,11 @@ import {
 } from './nativeRouteDrawing';
 import { RigChainSurfaceChooser } from './RigChainSurfaceChooser';
 import type { FocusMap, FocusView } from './useFocusView';
-import { effectControls, shortValue, useLv2Catalog } from './useLv2Controls';
+import {
+  effectControls,
+  effectReadings,
+  useLv2Catalog,
+} from './useLv2Controls';
 import type { RigViewProps } from './useMixedRigSession';
 
 const KIND_LABEL = {
@@ -177,6 +182,7 @@ export function RigChainSurface({
     vm.state.control?.scenes?.scenes.findIndex(
       (s) => s.id === vm.state.control?.scene,
     ) ?? -1;
+  const colour = sceneIndex >= 0 ? sceneColour(sceneIndex) : undefined;
   const map = view === 'map' && !epaper;
   // A stereo TONE3000 chain draws as its two lanes, Left and Right, as the
   // TONE3000-only Rig draws it; the split is for drawing only. A routed
@@ -323,10 +329,11 @@ export function RigChainSurface({
             // main values; they differ only in how the lines are drawn.
             const card = !epaper;
             const host = rig.matching?.manifest.oxidal;
-            const uri =
+            const pedal =
               card && n.kind === 'lv2'
-                ? host?.lv2.find((p) => p.id === n.instance)?.pluginUri
+                ? host?.lv2.find((p) => p.id === n.instance)
                 : undefined;
+            const uri = pedal?.pluginUri;
             const fx = uri
               ? effectControls(
                   plugins,
@@ -335,12 +342,18 @@ export function RigChainSurface({
                   vm.state.control?.controls ?? [],
                 )
               : undefined;
-            const values = fx?.main
-              .slice(0, 2)
-              .map((c) =>
-                focus && !c.unit && c.display ? c.display : shortValue(c),
-              )
-              .join(' · ');
+            const readings =
+              fx &&
+              effectReadings(
+                n.id,
+                fx,
+                [...vm.sceneList, ...vm.addedScenes],
+                pedal?.controls,
+                rig.sceneUpdates?.session === vm.state.control?.session
+                  ? rig.sceneUpdates?.controls
+                  : undefined,
+                colour,
+              );
             const settings =
               focus && n.kind === 'tone3000'
                 ? vm.state.control?.authoring?.find((row) => row.node === n.id)
@@ -370,14 +383,15 @@ export function RigChainSurface({
                 ...(card
                   ? {
                       caption: b.caption ?? fx?.category ?? KIND_LABEL[b.kind],
-                      preview:
-                        values || (namSize ? 'NAM · ' + namSize : undefined),
+                      readings,
+                      preview: readings?.length
+                        ? readingSummary(readings)
+                        : namSize
+                          ? 'NAM · ' + namSize
+                          : undefined,
                     }
                   : {}),
-                tint:
-                  sceneIndex >= 0 && b.on && audible.has(b.id)
-                    ? sceneColour(sceneIndex)
-                    : undefined,
+                tint: b.on && audible.has(b.id) ? colour : undefined,
               };
             });
           }}

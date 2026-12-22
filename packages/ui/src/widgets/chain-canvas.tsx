@@ -30,6 +30,7 @@ import { List, ListRow } from '../components/ui/list-row';
 import { Switch } from '../components/ui/switch';
 import { Eyebrow } from '../components/ui/text';
 import type { GlyphKey } from '../lib/block-glyphs';
+import type { BlockReading } from '../lib/block-readings';
 import type { ChainCanvasControl } from '../lib/chain-canvas-control';
 import {
   CARD_W,
@@ -54,6 +55,7 @@ import { useMedia } from '../lib/use-media';
 import { useRemembered } from '../lib/use-remembered';
 import { wheelZoom } from '../lib/wheel-zoom';
 import { BlockGlyph } from './block-glyph';
+import { BlockReadings } from './block-readings';
 import { CanvasNote, type CanvasNoteData } from './canvas-note';
 import { DragGrip } from './chain';
 
@@ -189,6 +191,7 @@ export type CanvasCard = {
   caption?: string;
   /** One line of the main values, such as "380 ms · 35 %". */
   preview?: string;
+  readings?: BlockReading[];
   /** Colours the small light on the card. */
   kind?: 'amp' | 'cab' | 'pedal' | 'time' | 'mod' | 'lv2' | 'other';
   on?: boolean;
@@ -1801,7 +1804,7 @@ export function ChainCanvas({
                         {/* Spaces between the lines (a grid draws none) keep the
                           visible words matching the block's spoken name. */}
                         {info?.caption && ' '}
-                        {info?.caption && (
+                        {info?.caption && !info.readings?.length && (
                           <span
                             className={cn(
                               'truncate small-caps text-xs',
@@ -1814,15 +1817,21 @@ export function ChainCanvas({
                           </span>
                         )}
                         {info?.preview && ' '}
-                        {info?.preview && (
-                          <span
-                            className={cn(
-                              'truncate font-mono text-xs tabular-nums',
-                              sel ? 'text-background/80' : 'text-foreground/80',
-                            )}
-                          >
-                            {info.preview}
-                          </span>
+                        {info?.readings?.length ? (
+                          <BlockReadings readings={info.readings} compact />
+                        ) : (
+                          info?.preview && (
+                            <span
+                              className={cn(
+                                'truncate font-mono text-xs tabular-nums',
+                                sel
+                                  ? 'text-background/80'
+                                  : 'text-foreground/80',
+                              )}
+                            >
+                              {info.preview}
+                            </span>
+                          )
                         )}
                       </span>
                       {(!on || info?.unsaved || info?.load) && ' '}

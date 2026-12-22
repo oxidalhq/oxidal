@@ -215,6 +215,10 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.rf-block-summary:has([data-slot='block-readings']) {
+  width: 100%;
+  flex-shrink: 0;
+}
 .rf-block-summary {
   font: 500 15px/1.2 var(--font-mono);
 }
@@ -232,8 +236,13 @@
     img {
     height: 11px;
   }
-  .rf-block-summary {
+  .rf-block-summary:not(:has([data-slot='block-readings'])) {
     display: none;
+  }
+  :is(.rf-graph, .focus-stage)
+    [data-block]
+    > button:has([data-slot='block-readings']) {
+    padding: 8px 12px;
   }
 }
 .focus-symbol {
