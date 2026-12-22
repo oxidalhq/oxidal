@@ -1097,6 +1097,11 @@ export function removeInSceneMixRoute(
       },
     );
   }
+  if (!keptInstance) {
+    const exceptions = manifest.extensions['urn:oxidal:processing:1']
+      ?.instances as Record<string, unknown> | undefined;
+    if (exceptions) delete exceptions[instance];
+  }
   const settingsKey = 'urn:oxidal:native-settings:1';
   const nativeSettings = manifest.extensions[settingsKey]?.instances as
     Record<string, unknown> | undefined;

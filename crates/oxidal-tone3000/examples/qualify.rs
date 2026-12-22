@@ -3163,6 +3163,21 @@ fn qualify_device_defaults() -> Result<(), Box<dyn Error>> {
         assert!((read_size(&mut reopened) - f64::from(size)).abs() < 1e-5);
     }
     assert!(recalled.prepare_nam_size(f32::NAN).is_err());
+    let block = recalled
+        .block_controls()?
+        .into_iter()
+        .find(|p| p.parameter == "slimSize")
+        .unwrap();
+    let mut locks = std::collections::BTreeMap::from([(block.block_id.clone(), 1.0)]);
+    recalled.prepare_block_sizes(Some(0.0), Some(&locks))?;
+    assert!(
+        recalled
+            .block_controls()?
+            .iter()
+            .any(|p| p.id == block.id && p.value == 1.0)
+    );
+    locks.insert("removed".into(), 0.0);
+    assert!(recalled.prepare_block_sizes(None, Some(&locks)).is_err());
     println!(
         "native defaults: actual NAM default, existing model preservation, multi-core readback, calibration and state recall passed"
     );

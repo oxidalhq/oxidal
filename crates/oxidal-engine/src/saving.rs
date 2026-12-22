@@ -4,6 +4,7 @@
 
 //! Isolated export only: reconstruct confirmed scalar state, never serialize the
 //! playing native instance. No audio device is opened by this path.
+mod processing;
 use crate::{Processor, Session, protocol::*};
 use oxidal_lv2::World;
 use oxidal_presets::{
@@ -130,6 +131,7 @@ fn save_with_assets(
     )?;
     let confirmed = session.snapshot();
     let mut manifest = original.manifest().clone();
+    let mut processing = manifest.rig_processing().map_err(|e| e.to_string())?;
     manifest.name = request.name.clone();
     if let Some(enabled) = request.recall.sleep_enabled
         && let Some(extension) = manifest
@@ -294,7 +296,7 @@ fn save_with_assets(
             None,
         );
         let status = owner.snapshot(engine)?;
-        let instance_settings = oxidal_presets::manifest::NativeSettings {
+        let mut instance_settings = oxidal_presets::manifest::NativeSettings {
             // An edited preset carries the current per-block sizes in its payload.
             // Reapplying a factory size would overwrite the player's choices.
             nam_size: None,
@@ -311,6 +313,15 @@ fn save_with_assets(
         if !instance_settings.valid() {
             return Err("Cannot capture native instance settings".into());
         }
+        processing::separate(
+            &original,
+            native,
+            &mut processing,
+            &mut instance_settings,
+            engine,
+            rate,
+            frames,
+        )?;
         let extension = manifest
             .extensions
             .entry(oxidal_presets::manifest::NATIVE_SETTINGS_EXTENSION.into())
@@ -393,6 +404,17 @@ fn save_with_assets(
             bytes,
             ResourceKind::Tone3000Preset,
         )?;
+    }
+    if processing.enabled {
+        let serde_json::Value::Object(settings) =
+            serde_json::to_value(&processing).map_err(|e| e.to_string())?
+        else {
+            return Err("Invalid rig processing settings".into());
+        };
+        manifest.extensions.insert(
+            oxidal_presets::manifest::PROCESSING_EXTENSION.into(),
+            settings,
+        );
     }
     let mut captured_states = BTreeMap::new();
     for plugin in &host.lv2 {

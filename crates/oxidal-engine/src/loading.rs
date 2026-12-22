@@ -119,6 +119,7 @@ impl PreparedPorts {
                 return Err("Extracted stages require paired state restoration".into());
             }
         }
+        let processing = manifest.rig_processing().map_err(|e| e.to_string())?;
         let native_settings = manifest
             .playback_native_settings()
             .map_err(|e| e.to_string())?;
@@ -191,12 +192,19 @@ impl PreparedPorts {
             let settings = native_settings
                 .as_ref()
                 .and_then(|settings| settings.instances.get(&native.id));
-            if let Some(settings) = settings {
+            let (size, factor, blocks) =
+                processing.resolve(&native.id, settings.and_then(|s| s.nam_size));
+            let mut parameters = settings.map(|s| s.parameters.clone()).unwrap_or_default();
+            if let Some(factor) = factor {
+                parameters.insert("osFactor".into(), factor);
+                parameters.insert("osEnabled".into(), 1.0);
+            }
+            if !parameters.is_empty() {
                 // Fix the processing domain before loading embedded models,
                 // so background preparation starts with the saved rate.
                 for id in ["osFactor", "osEnabled"] {
                     engine
-                        .set_normalized(id, settings.parameters[id])
+                        .set_normalized(id, parameters[id])
                         .map_err(|e| e.to_string())?;
                 }
                 engine.pump().map_err(|e| e.to_string())?;
@@ -218,7 +226,9 @@ impl PreparedPorts {
                 engine
                     .set_input_mode(settings.input_mode)
                     .map_err(|e| e.to_string())?;
-                for (id, value) in &settings.parameters {
+            }
+            if !parameters.is_empty() || size.is_some() || blocks.is_some() {
+                for (id, value) in &parameters {
                     engine
                         .set_normalized(id, *value)
                         .map_err(|e| e.to_string())?;
@@ -226,15 +236,15 @@ impl PreparedPorts {
                 engine
                     .wait_ready()
                     .map_err(|e| format!("Native instance {}: {e}", native.id))?;
-                if let Some(size) = settings.nam_size {
+                if size.is_some() || blocks.is_some() {
                     engine
-                        .prepare_nam_size(size)
+                        .prepare_block_sizes(size, blocks)
                         .map_err(|e| format!("Native instance {}: {e}", native.id))?;
                 }
                 let catalog: Vec<oxidal_tone3000::protocol::Parameter> =
                     serde_json::from_value(engine.catalog().map_err(|e| e.to_string())?)
                         .map_err(|e| e.to_string())?;
-                if settings.parameters.iter().any(|(id, value)| {
+                if parameters.iter().any(|(id, value)| {
                     !catalog
                         .iter()
                         .any(|p| p.id == *id && (p.normalized - *value as f64).abs() < 1e-5)

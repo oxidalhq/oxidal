@@ -12,6 +12,8 @@ pub use scenes::{
     SceneControl, SceneGain, SceneNativeBypass, SceneNativeBypassKey, SceneNativeControl, Scenes,
     UNSUPPORTED_SCENES,
 };
+mod processing;
+pub use processing::{InstanceProcessing, PROCESSING_EXTENSION, RigProcessing};
 mod sleep;
 pub use sleep::{
     MAX_SLEEP_BRANCHES, RigSleepPlan, SLEEP_BRANCHES_EXTENSION, SleepBranch, SleepBranches,
@@ -104,6 +106,7 @@ impl Manifest {
         self.stomp_groups()?;
         self.sleep_branches()?;
         self.native_settings()?;
+        self.rig_processing()?;
         crate::LibraryOrigin::from_manifest(self)?;
         Ok(())
     }
@@ -127,6 +130,7 @@ impl Manifest {
                 && key != SCENES_INNER_BYPASS_EXTENSION
                 && key != STOMP_GROUPS_EXTENSION
                 && key != SLEEP_BRANCHES_EXTENSION
+                && key != PROCESSING_EXTENSION
                 && key != NATIVE_SETTINGS_EXTENSION
                 && key != GAIN_EXTENSION
         }) {

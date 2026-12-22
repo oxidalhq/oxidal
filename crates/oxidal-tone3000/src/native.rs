@@ -1228,11 +1228,37 @@ impl Engine {
         if !(0.0..=1.0).contains(&size) {
             return Err(NativeError("Invalid NAM size".into()));
         }
+        self.prepare_block_sizes(Some(size), None)
+    }
+
+    /// Apply only to loaded, adjustable blocks. An explicit selection must
+    /// still identify an adjustable block in this specific instance.
+    pub fn prepare_block_sizes(
+        &mut self,
+        size: Option<f32>,
+        blocks: Option<&std::collections::BTreeMap<String, f32>>,
+    ) -> Result<()> {
         let controls = self.block_controls()?;
+        if blocks.is_some_and(|map| {
+            map.keys().any(|id| {
+                !controls
+                    .iter()
+                    .any(|p| p.staged && p.parameter == "slimSize" && &p.block_id == id)
+            })
+        }) {
+            return Err(NativeError(
+                "A selected model size is no longer available".into(),
+            ));
+        }
+        let request = |id: &str| blocks.and_then(|map| map.get(id)).copied().or(size);
         let mut changed = false;
-        let matches = |value: f64| (value - f64::from(size)).abs() < 1e-5;
+        let matches = |value: f64, size: f32| (value - f64::from(size)).abs() < 1e-5;
         for control in &controls {
-            if control.staged && control.parameter == "slimSize" && !matches(control.value) {
+            if control.staged
+                && control.parameter == "slimSize"
+                && let Some(size) = request(&control.block_id)
+                && !matches(control.value, size)
+            {
                 self.set_block(&control.block_id, "slimSize", size)?;
                 changed = true;
             }
@@ -1245,9 +1271,10 @@ impl Engine {
                 .iter()
                 .filter(|p| p.staged && p.parameter == "slimSize")
             {
-                if !actual
-                    .iter()
-                    .any(|p| p.id == expected.id && matches(p.value))
+                if let Some(size) = request(&expected.block_id)
+                    && !actual
+                        .iter()
+                        .any(|p| p.id == expected.id && matches(p.value, size))
                 {
                     return Err(NativeError(
                         "NAM size request did not survive preparation".into(),
