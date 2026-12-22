@@ -709,14 +709,12 @@ impl Owner {
     // The device owns the stream and rollback even if the browser disconnects.
     // @see docs/library.md#gapless-preset-switching
     async fn prepare_bank(&mut self, revisions: Vec<String>) -> Result<(), String> {
+        let control = self.state.control.as_ref();
         if self.state.phase != AudioPhase::Running
-            || self
-                .state
-                .control
-                .as_ref()
+            || control
                 .is_none_or(|c| c.scene_transitioning || c.prepared.iter().any(|p| p.rendering))
         {
-            return Err("Wait for the current rig and its transitions to finish preparing".into());
+            return Err(bank_wait(control));
         }
         self.check_trial_admission()?;
         if self
@@ -2577,9 +2575,39 @@ pub(super) async fn command(
     }
 }
 
+/// Why the bank cannot be prepared yet. A rig that is only ringing out is named,
+/// because a held effect on it can last until the player turns it off.
+fn bank_wait(control: Option<&oxidal_engine::protocol::Snapshot>) -> String {
+    match control.and_then(|c| c.prepared.iter().find(|p| p.tail)) {
+        Some(rig) => format!(
+            "{} is still ringing. Wait for it to end, then try again. If Hold or Freeze is on, play that rig and turn it off first.",
+            rig.name
+        ),
+        None => "Wait for the current rig and its transitions to finish preparing".into(),
+    }
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    #[test]
+    fn a_ringing_rig_is_named_when_the_bank_must_wait() {
+        let control = |tail: bool| -> oxidal_engine::protocol::Snapshot {
+            serde_json::from_value(serde_json::json!({
+                "modified":false,"session":"worker","revision":1,"source_revision":"b",
+                "controls":[],"buffer_bytes":0,"latency_frames":0,
+                "prepared":[
+                    {"revision":"a","name":"Quiet rig","modified":false,"error":null},
+                    {"revision":"c","name":"Held pad","modified":false,"error":null,
+                     "rendering":true,"tail":tail}]
+            }))
+            .unwrap()
+        };
+        assert!(bank_wait(Some(&control(true))).starts_with("Held pad is still ringing."));
+        let switching = bank_wait(Some(&control(false)));
+        assert!(!switching.contains("Held pad"), "{switching}");
+        assert_eq!(bank_wait(None), switching);
+    }
     #[cfg(not(all(target_os = "linux", feature = "alsa")))]
     use crate::device_wait::TEST_DEVICE_MISSING;
     use std::os::unix::fs::PermissionsExt;

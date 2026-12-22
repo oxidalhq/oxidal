@@ -25,6 +25,7 @@ An outgoing rig stops after two quiet seconds. With **Preserve**, a rig using
 Oxidal Echo waits half a second longer than its echo time when that is more.
 A sleeping scene branch follows the same rule while its tail is heard.
 Other delay plugins with gaps over two seconds can still lose their repeats.
+**Prepare Bank** waits for tails to end and names the rig that is still ringing.
 
 **Apply and reload** interrupts playback to edit a working copy. Save it,
 then check that the saved revision is in the prepared bank. Factory originals
