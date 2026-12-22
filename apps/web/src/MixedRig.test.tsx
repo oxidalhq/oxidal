@@ -18,6 +18,7 @@ import { resetNotices, useNotices } from '@oxidal/design-system/notices';
 
 import {
   installedLv2,
+  keepReady,
   libraryCatalog,
   type Lv2Plugin,
   publishRig,
@@ -37,6 +38,7 @@ import { playScenes } from './presetChoices';
 import { chainLanes } from './rigChain';
 import { lv2Effect, serialRig } from './rigDraft';
 import { buildRoute } from './rigRoute';
+import { OPEN_SCREEN_EVENT } from './screenNavigation';
 // Mute/Protect have their own tests; the Rig header only places them.
 // Phone layout is switched per test; most tests use the wide layout.
 let narrow = false;
@@ -331,6 +333,57 @@ it('keeps gapless-ready presets on the chain bar, distinct from scenes', async (
     list.getByRole('button', { name: /Test rig/, current: true }),
   ).toBeDisabled();
   expect(list.getByRole('button', { name: /Other rig/ })).toBeEnabled();
+});
+it('keeps loaded presets in bank order with their slots and opens the bank', async () => {
+  vi.mocked(keepReady).mockResolvedValue({
+    revisions: ['first', 'not-loaded', 'rig'],
+  });
+  const alternative = (revision: string, name: string) => ({
+    revision,
+    name,
+    modified: false,
+    error: null,
+  });
+  setup('mine', [
+    alternative('extra', 'Extra rig'),
+    alternative('first', 'First rig'),
+  ]);
+  fireEvent.click(await screen.findByRole('button', { name: /3 loaded/ }));
+  const list = within(
+    await screen.findByRole('dialog', { name: 'Loaded presets' }),
+  );
+  const rows = () =>
+    list.getAllByRole('listitem').map((row) => row.textContent);
+  await waitFor(() =>
+    expect(rows()).toEqual([
+      expect.stringMatching(/^Slot 1 First rig/),
+      expect.stringMatching(/^Slot 3 Test rig.*Playing$/),
+      expect.stringMatching(/^ ?Extra rig.*Outside bank/),
+    ]),
+  );
+
+  vi.mocked(keepReady).mockResolvedValue({ revisions: ['rig', 'first'] });
+  fireEvent(window, new Event('oxidal-bank-change'));
+  await waitFor(() =>
+    expect(rows().slice(0, 2)).toEqual([
+      expect.stringMatching(/^Slot 1 Test rig/),
+      expect.stringMatching(/^Slot 2 First rig/),
+    ]),
+  );
+
+  vi.mocked(keepReady).mockRejectedValue(new Error('Offline'));
+  fireEvent(window, new Event('oxidal-bank-change'));
+  await waitFor(() => expect(rows().join()).not.toMatch(/Slot|Outside bank/));
+
+  const opened = vi.fn();
+  window.addEventListener(OPEN_SCREEN_EVENT, opened);
+  fireEvent.click(list.getByRole('button', { name: 'Open Gapless Bank' }));
+  window.removeEventListener(OPEN_SCREEN_EVENT, opened);
+  expect(opened).toHaveBeenCalledOnce();
+  expect(opened.mock.calls[0]![0].detail).toEqual({ screen: 'gapless' });
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Loaded presets' })).toBeNull(),
+  );
 });
 
 it('shares exact block scene drafts and retains the local draft after a stale write', async () => {

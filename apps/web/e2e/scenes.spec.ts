@@ -2017,8 +2017,19 @@ test('Focus reports bank order and standby readiness independently', async ({
     request,
     revision,
     [],
-    [{ revision: other, name: 'Standby meter' }],
+    [
+      { revision: other, name: 'Standby meter' },
+      { revision, name: 'Bank meter' },
+    ],
   );
+  await page.route('**/api/v1/rig-audio', async (route) => {
+    if (route.request().method() === 'POST') {
+      const { action } = route.request().postDataJSON();
+      if (action.kind === 'switch')
+        await playing.recall(action.command.revision);
+    }
+    await route.fallback();
+  });
   const monitor = await (await request.get('/api/v1/monitor')).json();
   let sequence = monitor.sequence;
   await page.route('**/api/v1/monitor', (route) =>
@@ -2028,7 +2039,7 @@ test('Focus reports bank order and standby readiness independently', async ({
         sequence: ++sequence,
         source: 'Mixed rig',
         rig_phase: 'running',
-        preset: { kind: 'rig', id: revision },
+        preset: { kind: 'rig', id: playing() },
       },
     }),
   );
@@ -2103,10 +2114,13 @@ test('Focus reports bank order and standby readiness independently', async ({
     ).toBeVisible();
     await page.getByRole('button', { name: 'Fold controls' }).click();
     const loaded = page.getByRole('button', { name: /2 loaded/ });
+    const list = page.getByRole('dialog', { name: 'Loaded presets' });
+    const rows = list.getByRole('listitem');
     await loaded.click();
-    await expect(
-      page.getByRole('dialog', { name: 'Loaded presets' }),
-    ).toContainText('Standby meter');
+    await expect(rows).toHaveText([
+      /Slot 1\s+Standby meter\s+Ready/,
+      /Slot 2\s+Bank meter\s+Playing/,
+    ]);
     await page.keyboard.press('Escape');
     const slot = page.getByRole('button', { name: 'Gapless Bank 2 of 2' });
     await slot.click();
@@ -2132,6 +2146,34 @@ test('Focus reports bank order and standby readiness independently', async ({
     await expect(
       page.getByRole('region', { name: 'Manage Gapless Bank' }),
     ).toBeVisible();
+
+    // The loaded presets follow the same order, and a switch moves no row.
+    await page.goto('/#rig');
+    await loaded.click();
+    await expect(rows).toHaveText([
+      /Slot 1\s+Standby meter\s+Ready/,
+      /Bank meter\s+Outside bank\s+Playing/,
+    ]);
+    await expect(rows.last()).not.toContainText('Slot');
+    revisions.splice(0, 1, revision, other);
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('oxidal-bank-change')),
+    );
+    await expect(rows).toHaveText([
+      /Slot 1\s+Bank meter\s+Playing/,
+      /Slot 2\s+Standby meter\s+Ready/,
+    ]);
+    await list.getByRole('button', { name: /Standby meter/ }).click();
+    await expect(rows).toHaveText([
+      /Slot 1\s+Bank meter\s+Ready/,
+      /Slot 2\s+Standby meter\s+Playing/,
+    ]);
+    await expect(
+      page.getByRole('button', { name: 'Gapless Bank 2 of 2' }),
+    ).toBeVisible();
+    await list.getByRole('button', { name: 'Open Gapless Bank' }).click();
+    await expect(list).toBeHidden();
+    await expect(page).toHaveURL(/#library\/gapless$/);
   } finally {
     await remove(request, [revision, other]);
   }

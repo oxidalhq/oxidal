@@ -16,7 +16,6 @@ import { processingFigures } from '@oxidal/design-system/patterns/rig-processing
 
 import {
   type AudioState,
-  keepReady,
   midiDevices,
   type MidiMap,
   midiMap,
@@ -39,7 +38,7 @@ import {
   rigLoadValue,
   useTone3000Blocks,
 } from './rigLoad';
-import { useBankControllers } from './useBankControllers';
+import { useBankControllers, useBankOrder } from './useBankControllers';
 import type { RigViewProps } from './useMixedRigSession';
 import { usePerformanceEditor } from './usePerformanceEditor';
 
@@ -112,35 +111,22 @@ function useMidiMessage(midi: RigMidi | undefined) {
   return shown;
 }
 
-// Read the device order without importing browser picks or changing the bank.
-function useBankStatus(control?: RigAudioState['control']) {
+function useAutoScene(control?: RigAudioState['control']) {
   const session = control?.session;
   const mapped = !!control?.midi?.input_ports?.length;
   const [mapping, setMapping] = useState<MidiMap>();
   const controllers = useBankControllers(mapped ? mapping : undefined, control);
-  const [order, setOrder] = useState<string[]>();
   useEffect(() => {
+    if (!mapped) return;
     let request = 0;
     function refresh() {
       const current = ++request;
-      if (mapped) {
-        void midiMap()
-          .then((map) => {
-            if (current === request) setMapping(map);
-          })
-          .catch(() => {
-            if (current === request) setMapping(undefined);
-          });
-      }
-      void keepReady()
-        .then((bank) => {
-          if (current === request)
-            setOrder(
-              bank.entries?.map((entry) => entry.revision) ?? bank.revisions,
-            );
+      void midiMap()
+        .then((map) => {
+          if (current === request) setMapping(map);
         })
         .catch(() => {
-          if (current === request) setOrder(undefined);
+          if (current === request) setMapping(undefined);
         });
     }
     refresh();
@@ -154,20 +140,17 @@ function useBankStatus(control?: RigAudioState['control']) {
   }, [session, mapped]);
   const automatic = controllers.filter((c) => c.autoScene);
   const active = automatic.find((c) => c.autoScene !== 'Rigs') ?? automatic[0];
-  return {
-    bank: order,
-    autoScene: active?.autoScene
-      ? {
-          value:
-            controllers.length > 1
-              ? `${active.source + 1}·${active.autoScene}`
-              : active.autoScene,
-          title: automatic
-            .map((c) => [c.label, c.hint].filter(Boolean).join('. '))
-            .join(' · '),
-        }
-      : undefined,
-  };
+  return active?.autoScene
+    ? {
+        value:
+          controllers.length > 1
+            ? `${active.source + 1}·${active.autoScene}`
+            : active.autoScene,
+        title: automatic
+          .map((c) => [c.label, c.hint].filter(Boolean).join('. '))
+          .join(' · '),
+      }
+    : undefined;
 }
 
 /** Input and system readings on the left, output and signal health on the right.
@@ -188,6 +171,8 @@ export function DeviceEdgeLanes({
   blocks?: number;
   nativeStatus?: AudioState['authoring'];
   mixed?: {
+    /** The bank order its workspace already reads; undefined while unknown. */
+    bank: readonly string[] | undefined;
     context: Parameters<typeof rigContextFigures>[0];
     activeScene?: Parameters<typeof rigFigures>[2]['activeScene'];
     cursor?: RigAudioState['control'];
@@ -219,7 +204,9 @@ export function DeviceEdgeLanes({
   // and the output level, never over a meter (as in Storybook's Rig).
   const strips = useDockParts()?.strips;
   const beat = useBeatFigure();
-  const { bank, autoScene } = useBankStatus(mixed?.cursor);
+  const autoScene = useAutoScene(mixed?.cursor);
+  const ownBank = useBankOrder(undefined, !mixed);
+  const bank = mixed ? mixed.bank : ownBank;
   if (!resource) return null;
   const { levels, running } = resource;
   const input = loudest(levels?.input);
@@ -378,11 +365,13 @@ export function DeviceEdgeLanes({
 export function RigEdgeLanes({
   rig,
   vm,
+  bank,
   onScenes,
   figuresFrom,
   figureBackdrop,
   className,
 }: RigViewProps & {
+  bank: readonly string[] | undefined;
   onScenes?: () => void;
   figuresFrom?: number;
   figureBackdrop?: boolean;
@@ -407,6 +396,7 @@ export function RigEdgeLanes({
       <DeviceEdgeLanes
         className={className}
         mixed={{
+          bank,
           context: {
             revision: vm.state.configured?.revision,
             prepared: vm.state.control?.prepared,

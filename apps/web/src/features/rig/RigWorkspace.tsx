@@ -35,6 +35,7 @@ import { useRigChangeTools } from './RigChanges';
 import { RigEdgeLanes } from './RigEdgeLanes';
 import { RigFileDrop } from './RigFileDrop';
 import { RigPreferencesButton } from './RigPreferences';
+import { useBankOrder } from './useBankControllers';
 import { useCanvasNotes } from './useCanvasNotes';
 import { type FocusTab, useFocusView } from './useFocusView';
 import type { RigViewProps } from './useMixedRigSession';
@@ -59,6 +60,17 @@ function useWidth() {
   return [setEl, width] as const;
 }
 
+type RigWorkspaceProps = RigViewProps & {
+  scenes: ReactNode;
+  focus?: boolean;
+  onClassic?: () => void;
+  onEmptyPreset?: () => void;
+  /** The panel under the bar: scenes, the selected block and the rest. */
+  children: (
+    layout: ChainWorkspaceLayout & { focusTab?: FocusTab },
+  ) => ReactNode;
+};
+
 /**
  * The Rig's work area: the chain, the chain bar as the divider, and the
  * panel under it. The bar holds Map or Tree and the map's tools, + Add after
@@ -76,16 +88,8 @@ export function RigWorkspace({
   focus = false,
   onClassic = () => {},
   onEmptyPreset,
-}: RigViewProps & {
-  scenes: ReactNode;
-  focus?: boolean;
-  onClassic?: () => void;
-  onEmptyPreset?: () => void;
-  /** The panel under the bar: scenes, the selected block and the rest. */
-  children: (
-    layout: ChainWorkspaceLayout & { focusTab?: FocusTab },
-  ) => ReactNode;
-}) {
+}: RigWorkspaceProps) {
+  const bank = useBankOrder(vm.state.control?.session);
   const canvas = useChainCanvasControl();
   const [classicView, setClassicView] = useChainView();
   const [focusView, setFocusView] = useState<'map' | 'tree'>('map');
@@ -121,6 +125,8 @@ export function RigWorkspace({
   const { matching, copyOnEdit, edit, picker, openSave } = rig;
   const { selected, state, fullRoute, editable, sceneMixRouting, running } = vm;
   const waiting = rigBusy(vm, rig);
+  // The same revision the edge lanes place in the Gapless Bank.
+  const playing = state.configured?.revision;
   // The Delete key removes a block; this offers it back for a few seconds.
   useNotice(
     'rig-removed',
@@ -222,6 +228,7 @@ export function RigWorkspace({
           figureBackdrop={active}
           rig={rig}
           vm={vm}
+          bank={bank}
           figuresFrom={FIGURES_FROM}
         />
       )}
@@ -326,22 +333,28 @@ export function RigWorkspace({
         barTrail={
           <ReadyPresets
             disabled={waiting}
+            bank={bank}
+            onOpenBank={() => requestScreen({ screen: 'gapless' })}
             onSwitch={(revision) => void rig.switchPrepared(revision)}
             presets={[
               {
-                id: 'playing',
+                id: playing ?? 'playing',
                 name: matching?.manifest.name ?? 'Current preset',
                 state: 'playing',
               },
-              ...(state.control?.prepared ?? []).map((p) => ({
-                id: p.revision,
-                name: p.name,
-                state: p.rendering
-                  ? ('processing' as const)
-                  : ('sleeping' as const),
-                note: p.error ? undefined : p.modified ? 'Modified' : undefined,
-                unavailable: !!p.error,
-              })),
+              // While a switch settles, the worker can still list the rig
+              // that is now playing among its alternatives.
+              ...(state.control?.prepared ?? [])
+                .filter((p) => p.revision !== playing)
+                .map((p) => ({
+                  id: p.revision,
+                  name: p.name,
+                  state: p.rendering
+                    ? ('processing' as const)
+                    : ('sleeping' as const),
+                  note: !p.error && p.modified ? 'Modified' : undefined,
+                  unavailable: !!p.error,
+                })),
             ]}
           />
         }

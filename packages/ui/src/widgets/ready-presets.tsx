@@ -7,6 +7,7 @@ import { CaretDown, Lightning } from '@phosphor-icons/react';
 import { Button } from '../components/ui/button';
 import {
   Popover,
+  PopoverClose,
   PopoverContent,
   PopoverTrigger,
 } from '../components/ui/popover';
@@ -38,18 +39,34 @@ const STATE_WORDS: Record<ReadyPreset['state'], string> = {
  * the one you hear, a pulsing one while a tail rings out, an empty one when
  * it sleeps) and switches on a press, without restarting audio. Presets, not
  * scenes. Always in view, whatever the panel below is showing.
+ *
+ * With `bank`, rows keep their Gapless Bank slot number and order whichever
+ * one plays, and presets outside the bank come last without a number.
  * @see docs/interface.md
  */
 export function ReadyPresets({
   presets,
+  bank,
   disabled = false,
   onSwitch,
+  onOpenBank,
 }: {
   presets: ReadyPreset[];
+  /** Every bank slot's preset id in order, loaded or not. Leave out while unknown. */
+  bank?: readonly string[];
+  /** Holds switching only; the bank can still be opened. */
   disabled?: boolean;
   onSwitch: (id: string) => void;
+  onOpenBank: () => void;
 }) {
   if (presets.length < 2) return null;
+  const rows = presets.map((preset) => ({
+    ...preset,
+    slot: (bank?.indexOf(preset.id) ?? -1) + 1,
+  }));
+  const numbered = rows.some((row) => row.slot > 0);
+  const outside = (bank?.length ?? 0) + 1;
+  rows.sort((a, b) => (a.slot || outside) - (b.slot || outside));
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -68,64 +85,89 @@ export function ReadyPresets({
       <PopoverContent
         align="center"
         aria-label="Loaded presets"
-        className="w-80 max-w-[calc(100vw-2rem)]"
+        className="flex max-h-[min(32rem,var(--radix-popover-content-available-height))] w-96 max-w-[calc(100vw-2rem)] flex-col gap-2"
       >
-        <div className="grid gap-2">
-          <header className="grid gap-0.5">
-            <h3 className="m-0 text-sm font-semibold">Loaded presets</h3>
-            <p className="m-0 text-xs text-muted-foreground">
-              Includes the playing rig and loaded alternatives, even outside
-              your Gapless Bank. Select a ready rig to switch without restarting
-              audio.
-            </p>
-          </header>
-          <ul className="m-0 grid list-none p-0" role="list">
-            {presets.map((preset) => {
-              const playing = preset.state === 'playing';
-              return (
-                <li key={preset.id}>
-                  <button
-                    type="button"
-                    disabled={disabled || playing || preset.unavailable}
-                    aria-current={playing || undefined}
-                    onClick={() => onSwitch(preset.id)}
-                    className="grid min-h-touch w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-md px-2 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:hover:bg-transparent [&:disabled:not([aria-current])]:opacity-50"
-                  >
+        <header className="grid shrink-0 gap-0.5">
+          <h3 className="m-0 text-sm font-semibold">Loaded presets</h3>
+          <p className="m-0 text-xs text-muted-foreground">
+            Select a ready rig to switch without restarting audio.
+            {numbered && ' Numbers are Gapless Bank slots.'}
+          </p>
+        </header>
+        <ul
+          className="m-0 min-h-0 flex-1 list-none overflow-y-auto overscroll-contain p-0"
+          role="list"
+          // With every row disabled, the keyboard still needs to scroll.
+          tabIndex={disabled ? 0 : undefined}
+        >
+          {rows.map((preset) => {
+            const playing = preset.state === 'playing';
+            const note = [preset.note, bank && !preset.slot && 'Outside bank']
+              .filter(Boolean)
+              .join(' · ');
+            return (
+              <li key={preset.id}>
+                <button
+                  type="button"
+                  title={preset.name}
+                  disabled={disabled || playing || preset.unavailable}
+                  aria-current={playing || undefined}
+                  onClick={() => onSwitch(preset.id)}
+                  className="relative flex min-h-touch w-full items-center gap-3 rounded-md px-2 py-1 text-left hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:hover:bg-transparent [&:disabled:not([aria-current])]:opacity-50"
+                >
+                  {numbered && (
+                    <span className="min-w-5 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+                      {preset.slot > 0 && (
+                        <>
+                          <span className="sr-only">Slot </span>
+                          {preset.slot}
+                        </>
+                      )}
+                    </span>
+                  )}{' '}
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'size-2.5 shrink-0 rounded-full border border-brand',
+                      playing && 'bg-brand',
+                      preset.state === 'processing' &&
+                        'bg-brand/50 motion-safe:animate-pulse',
+                    )}
+                  />
+                  <span className="grid min-w-0 flex-1">
                     <span
-                      aria-hidden="true"
                       className={cn(
-                        'size-2.5 rounded-full border border-brand',
-                        playing && 'bg-brand',
-                        preset.state === 'processing' &&
-                          'bg-brand/50 motion-safe:animate-pulse',
+                        'line-clamp-2 text-sm [overflow-wrap:anywhere]',
+                        playing && 'font-semibold',
                       )}
-                    />
-                    <span className="grid min-w-0">
-                      <span
-                        className={cn(
-                          'truncate text-sm',
-                          playing && 'font-semibold',
-                        )}
-                      >
-                        {preset.name}
+                    >
+                      {preset.name}
+                    </span>{' '}
+                    {note && (
+                      <span className="text-xs text-muted-foreground">
+                        {note}
                       </span>
-                      {preset.note && (
-                        <span className="truncate text-xs text-muted-foreground">
-                          {preset.note}
-                        </span>
-                      )}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {preset.unavailable
-                        ? 'Unavailable'
-                        : STATE_WORDS[preset.state]}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+                    )}
+                  </span>{' '}
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {preset.unavailable
+                      ? 'Unavailable'
+                      : STATE_WORDS[preset.state]}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <PopoverClose asChild>
+          <Button
+            variant="outline"
+            className="w-full shrink-0"
+            onClick={onOpenBank}
+          >
+            Open Gapless Bank
+          </Button>
+        </PopoverClose>
       </PopoverContent>
     </Popover>
   );

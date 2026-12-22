@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 
 import {
+  keepReady,
   type MidiAction,
   midiAction,
   type MidiMap,
@@ -43,4 +44,38 @@ export function useBankControllers(
     control,
     roles?.filter((role) => role.map_revision === mapping?.revision),
   );
+}
+
+/**
+ * The device's Gapless Bank order, read without importing browser picks or
+ * changing the bank. Undefined while it is unknown.
+ */
+export function useBankOrder(session?: string, enabled = true) {
+  const [order, setOrder] = useState<string[]>();
+  useEffect(() => {
+    if (!enabled) return;
+    let request = 0;
+    function refresh() {
+      const current = ++request;
+      void keepReady()
+        .then((bank) => {
+          if (current === request)
+            setOrder(
+              bank.entries?.map((entry) => entry.revision) ?? bank.revisions,
+            );
+        })
+        .catch(() => {
+          if (current === request) setOrder(undefined);
+        });
+    }
+    refresh();
+    window.addEventListener('oxidal-bank-change', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      request++;
+      window.removeEventListener('oxidal-bank-change', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [session, enabled]);
+  return order;
 }
