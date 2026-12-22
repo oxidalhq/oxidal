@@ -2,14 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import {
   type ProcessingChoice,
   RigPerformance,
+  type ScreenRequest,
 } from '@oxidal/design-system/patterns/rig-performance';
 
-import { type NativeDefaults, nativeDefaults } from '../../api';
+import {
+  type NativeDefaults,
+  nativeDefaults,
+  screenPerformance,
+} from '../../api';
 import { requestScreen } from '../../screenNavigation';
 import { rigBusy } from './mixedRigViewModel';
 import {
@@ -45,6 +50,37 @@ export function RigPerformanceEditor({
       active = false;
     };
   }, [needsDefaults]);
+  const control = vm.state.control;
+  const session = control?.session;
+  const revision = control?.revision;
+  const source = control?.source_revision;
+  const scenes = control?.scenes?.scenes;
+  const screen = useCallback(
+    async (request: ScreenRequest, signal: AbortSignal) => {
+      if (!session || revision == null || !source)
+        throw new Error('Start the rig before testing.');
+      const result = await screenPerformance(
+        { ...request, session, revision, source_revision: source },
+        signal,
+      );
+      return {
+        ...result,
+        processing: result.processing as ProcessingChoice,
+        rows: result.rows.map((row) => ({
+          ...row,
+          scene:
+            row.revision === source
+              ? (scenes?.find(({ id }) => id === row.scene)?.name ??
+                row.scene ??
+                null)
+              : (row.scene ?? null),
+          from: row.from ?? null,
+          lufs: row.lufs ?? null,
+        })),
+      };
+    },
+    [session, revision, source, scenes],
+  );
   if (!matching) return null;
   const blocked = vm.protected
     ? 'Turn off Protect to change rig performance.'
@@ -60,6 +96,17 @@ export function RigPerformanceEditor({
     <RigPerformance
       key={matching.revision}
       defaults={defaults}
+      screen={control ? screen : undefined}
+      screenRevision={JSON.stringify([
+        session,
+        revision,
+        source,
+        vm.state.configured?.stream,
+      ])}
+      bankNames={Object.fromEntries([
+        [matching.revision, matching.manifest.name],
+        ...(control?.prepared ?? []).map((item) => [item.revision, item.name]),
+      ])}
       initial={
         (matching.manifest.extensions[processingKey] as
           ProcessingChoice | undefined) ?? { enabled: false }

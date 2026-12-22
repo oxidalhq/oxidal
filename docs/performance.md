@@ -33,6 +33,24 @@ For a standalone TONE3000 preset, the readings open **Audio settings**. Per-rig 
 
 **Mixed** means the loaded blocks use different settings. Fixed-size models stay unchanged. An A2 model can map several requested sizes to one internal step. The readout shows the worker’s request. Check the busiest scene change, Morph and any ringing tails before relying on a setup live.
 
+## Test a rig or bank before rehearsal
+
+Open **Rig performance → Optimise** between songs. The test uses a separate worker on the Pi. It plays a reference phrase internally and leaves your audio settings alone. It shares CPU time with live playback, so you may hear dropouts if you play during a test.
+
+| To check                             | Steps                                                                                                                        |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| Will this rig fit at 64 frames?      | Choose 64 in **Audio settings** first. Confirm the session is running at 64. Open **Optimise** and choose **Test this rig**. |
+| Can I keep my favourite amp at Full? | Give that block its own size before testing. Use **Keep A2 size** to preserve sizes across the rig.                          |
+| Which switch is expensive?           | Play a member of a prepared Gapless Bank, then choose **Test bank**. Open **Scenes and transitions** to compare the rows.    |
+
+**Test this rig** measures the saved sound first. It visits each scene and returns to the starting scene. If the current settings miss the target, Oxidal tries lower oversampling, then Lite on adjustable models. It respects your locks and existing block choices. Use **Preview in draft** to inspect an alternative, then **Apply to rig** to hear it. Cancel leaves the original settings in place.
+
+**Test bank** follows the saved order in both directions, starting from the playing rig. It checks neighbouring switches, including the return to the first rig. It does not change any bank entries.
+
+**Passed offline** means each row had more than 20% headroom at p95, no late blocks or invalid samples, a measurable signal and a peak below 0 dBFS. The level readings come from the rig before preset boost and master output. Use them to find large differences, then compare at playing volume.
+
+The test never opens the USB device. To check live xruns, play the busiest changes, use Morph, let long tails ring and watch **Xruns** on the right.
+
 ## One capture at 48 kHz
 
 The next two tables show the **highest observed p95 in microseconds per block**. At each reading, 95% of recent blocks finished within that time. Lower is better. Compare a value with the budget for its column. For example, 514 µs takes about 39% of a 64-frame block. Processor time and [guitar-to-speaker latency](audio.md#buffer-times) are different measurements.

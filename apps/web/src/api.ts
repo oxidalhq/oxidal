@@ -1404,6 +1404,29 @@ export async function previewLevel({
     throw new Error('No loudness reading available.');
   return value;
 }
+const performanceValidator = ajv.compile<Contract['performance_result']>({
+  $defs: schema.$defs,
+  ...schema.properties.performance_result,
+});
+
+/** The device reconstructs the proposed settings from the saved revision. */
+export async function screenPerformance(
+  request: Contract['performance_screen'],
+  signal: AbortSignal,
+) {
+  const body = await presetResponse(
+    await fetch('/api/v1/calibration/performance', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+      signal,
+    }),
+  );
+  if (!performanceValidator(body) || body.candidate !== request.candidate)
+    throw new Error('The device returned an incompatible performance result.');
+  return body;
+}
+
 export async function compareRig(cursor: CompareCursor, signal: AbortSignal) {
   const response = await fetch('/api/v1/calibration/compare', {
     method: 'POST',

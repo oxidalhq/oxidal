@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Button } from '../components/ui/button';
 import {
@@ -21,6 +21,7 @@ import {
 } from '../components/ui/sheet';
 import { Switch } from '../components/ui/switch';
 import { BUFFER_SIZES } from '../lib/buffer-sizes';
+import { RigOptimise } from './rig-optimise';
 
 export type ProcessingChoice = {
   enabled: boolean;
@@ -37,6 +38,32 @@ export type ProcessingInstance = {
   name: string;
   rate?: string;
   blocks: { id: string; name: string; size: number }[];
+};
+/** One offline test. Candidate 0 is the saved rig; the rest are alternatives. */
+export type ScreenRequest = {
+  kind: 'rig' | 'bank';
+  strategy: 'preserve_tone' | 'balanced' | 'low_latency';
+  locks: { size: boolean; rate: boolean; buffer: boolean };
+  target_frames: number;
+  candidate: number;
+};
+export type ScreenResult = {
+  candidate: number;
+  /** How many candidates there are, counting the saved rig. */
+  total: number;
+  processing: ProcessingChoice;
+  rows: {
+    revision: string;
+    scene: string | null;
+    from: string | null;
+    blocks: number;
+    p95_us: number;
+    peak_us: number;
+    late: number;
+    invalid: number;
+    peak_dbfs: number;
+    lufs: number | null;
+  }[];
 };
 const sizes = [
   [0, 'Lite'],
@@ -95,6 +122,9 @@ export function RigPerformance({
   apply,
   close,
   audio,
+  screen,
+  screenRevision,
+  bankNames,
 }: {
   initial: ProcessingChoice;
   defaults?: {
@@ -112,8 +142,42 @@ export function RigPerformance({
   apply: (choice: ProcessingChoice) => void;
   close: () => void;
   audio: () => void;
+  /** Tests one candidate offline. Without it, Optimise is hidden. */
+  screen?: (
+    request: ScreenRequest,
+    signal: AbortSignal,
+  ) => Promise<ScreenResult>;
+  screenRevision?: string;
+  /** Rig names by revision, for bank results. */
+  bankNames?: Record<string, string>;
 }) {
   const [draft, set] = useState(initial);
+  const [test, setTest] = useState<AbortController | null>(null);
+  // Offline results only hold for the rig and stream they were measured on.
+  const basis = JSON.stringify([
+    screenRevision,
+    blocked,
+    bankNames,
+    initial,
+    instances,
+    stream && [stream.period_frames, stream.periods, stream.sample_rate],
+  ]);
+  const [tested, setTested] = useState({ basis, previewed: false });
+  if (tested.basis !== basis) {
+    setTested({ basis, previewed: false });
+    setTest(null);
+    if (tested.previewed) set(initial);
+  }
+  useEffect(() => () => test?.abort(), [test]);
+  const running = !!test;
+  const stop = () => {
+    test?.abort();
+    setTest(null);
+  };
+  const dismiss = () => {
+    stop();
+    close();
+  };
   const count = instances.reduce((sum, row) => sum + row.blocks.length, 0);
   const dirty = JSON.stringify(initial) !== JSON.stringify(draft);
   const enabled = draft.enabled;
@@ -163,12 +227,12 @@ export function RigPerformance({
     <Sheet
       open
       onOpenChange={(open) => {
-        if (!open) close();
+        if (!open) dismiss();
       }}
     >
       <SheetContent
         onOpenChange={(open) => {
-          if (!open) close();
+          if (!open) dismiss();
         }}
       >
         <SheetHeader
@@ -179,7 +243,14 @@ export function RigPerformance({
           <section className="grid gap-2 border-b border-border pb-4">
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold">Audio session</span>
-              <Button size="sm" variant="outline" onClick={audio}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  stop();
+                  audio();
+                }}
+              >
                 Audio settings
               </Button>
             </div>
@@ -197,7 +268,10 @@ export function RigPerformance({
                   ' ms per period'
                 : 'Audio stopped'}
             </div>
-            <div className="flex items-center justify-between">
+            <fieldset
+              disabled={running}
+              className="flex min-w-0 items-center justify-between disabled:[&_button]:pointer-events-none"
+            >
               Target buffer
               <Choice
                 label="Target buffer"
@@ -206,7 +280,7 @@ export function RigPerformance({
                 inherit="Session"
                 change={(target_frames) => set({ ...draft, target_frames })}
               />
-            </div>
+            </fieldset>
             <p className="text-muted-foreground">
               {target && target !== stream?.period_frames
                 ? 'Use Audio settings to check this size on your interface. '
@@ -214,8 +288,29 @@ export function RigPerformance({
               The target is a reminder. All rigs share the active buffer.
             </p>
           </section>
+          {screen && (
+            <RigOptimise
+              basis={basis}
+              screen={screen}
+              saved={initial}
+              draft={draft}
+              stream={stream}
+              blocked={blocked}
+              bankNames={bankNames}
+              test={test}
+              setTest={setTest}
+              cancel={stop}
+              preview={(processing) => {
+                set({ ...processing, target_frames: target });
+                setTested({ basis, previewed: true });
+              }}
+            />
+          )}
           {!!instances.length && (
-            <>
+            <fieldset
+              disabled={running}
+              className="grid min-w-0 gap-4 disabled:[&_button]:pointer-events-none"
+            >
               {defaults ? (
                 <section className="grid gap-2 border-b border-border pb-3">
                   <h3 className="font-semibold">Device defaults</h3>
@@ -386,7 +481,7 @@ export function RigPerformance({
                   );
                 })}
               </section>
-            </>
+            </fieldset>
           )}
           {blocked && <p role="status">{blocked}</p>}
           {!blocked && dirty && (
@@ -399,14 +494,18 @@ export function RigPerformance({
         <SheetFooter>
           <Button
             variant="ghost"
+            disabled={running}
             onClick={() => set({ enabled: false, target_frames: target })}
           >
             Clear overrides
           </Button>
-          <Button variant="outline" onClick={close}>
+          <Button variant="outline" onClick={dismiss}>
             Cancel
           </Button>
-          <Button disabled={!!blocked || !dirty} onClick={() => apply(draft)}>
+          <Button
+            disabled={!!blocked || !dirty || running}
+            onClick={() => apply(draft)}
+          >
             Apply to rig
           </Button>
         </SheetFooter>

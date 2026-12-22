@@ -280,10 +280,65 @@ async function exerciseParallelRig(
       await expect(sheet.getByText(/128 frames ×/)).toBeVisible();
       await expect(sheet.getByRole('switch')).toHaveCount(0);
       const target = sheet.getByRole('combobox', { name: 'Target buffer' });
+      const checks: unknown[] = [];
+      await page.route('**/api/v1/calibration/performance', (route) => {
+        const body = route.request().postDataJSON();
+        checks.push(body);
+        if (body.kind === 'bank')
+          return route.fulfill({
+            status: 409,
+            json: { error: 'Prepare the bank first.' },
+          });
+        return route.fulfill({
+          json: {
+            candidate: 0,
+            total: 1,
+            processing: { enabled: false },
+            rows: [
+              {
+                revision,
+                scene: null,
+                from: null,
+                blocks: 1200,
+                p95_us: 540,
+                peak_us: 1120,
+                late: 0,
+                invalid: 0,
+                peak_dbfs: -6,
+                lufs: -23.5,
+              },
+            ],
+          },
+        });
+      });
+      await sheet
+        .getByRole('button', { name: 'Optimise', exact: true })
+        .click();
+      const testRig = sheet.getByRole('button', { name: 'Test this rig' });
+      await testRig.click();
+      await expect(
+        sheet.getByText(/Current settings passed offline/),
+      ).toBeVisible();
+      expect(checks[0]).toMatchObject({
+        session: state.control!.session,
+        revision: 1,
+        source_revision: revision,
+        target_frames: 128,
+        kind: 'rig',
+        candidate: 0,
+        locks: { buffer: true },
+      });
+      await sheet.getByRole('button', { name: 'Test bank' }).click();
+      await expect(
+        sheet.getByText('The test stopped. Nothing changed.'),
+      ).toBeVisible();
+      expect(checks).toHaveLength(2);
+      expect(writes).toHaveLength(0);
       await target.click();
       await page
         .getByRole('option', { name: '64 frames', exact: true })
         .click();
+      await expect(testRig).toBeDisabled();
       await sheet.getByRole('button', { name: 'Cancel' }).click();
       await open.click();
       await expect(target).toHaveText('Session');
