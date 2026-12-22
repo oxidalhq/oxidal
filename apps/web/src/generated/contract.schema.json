@@ -265,6 +265,12 @@
     "occurrence_edit": {
       "$ref": "#/$defs/OccurrenceEdit"
     },
+    "performance_result": {
+      "$ref": "#/$defs/PerformanceResult"
+    },
+    "performance_screen": {
+      "$ref": "#/$defs/PerformanceScreen"
+    },
     "player_order": {
       "$ref": "#/$defs/PlayerOrder"
     },
@@ -557,6 +563,8 @@
     "protect_state",
     "keep_ready",
     "bank_recall",
+    "performance_screen",
+    "performance_result",
     "startup_state",
     "startup_update",
     "model_removal_preview",
@@ -7084,6 +7092,25 @@
         "playback_available"
       ]
     },
+    "InstanceProcessing": {
+      "type": "object",
+      "properties": {
+        "blocks": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "format": "float"
+          }
+        },
+        "oversampling": {
+          "type": ["integer", "null"],
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
     "Interface": {
       "type": "object",
       "properties": {
@@ -10420,6 +10447,44 @@
         "controls"
       ]
     },
+    "OptimiseLocks": {
+      "description": "Settings that the plan must leave alone across the whole rig.",
+      "type": "object",
+      "properties": {
+        "buffer": {
+          "type": "boolean",
+          "default": false
+        },
+        "rate": {
+          "type": "boolean",
+          "default": false
+        },
+        "size": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "OptimiseStrategy": {
+      "oneOf": [
+        {
+          "description": "Keep every tone setting and only try larger buffers.",
+          "type": "string",
+          "const": "preserve_tone"
+        },
+        {
+          "description": "Lower rates first, then weigh a larger buffer against Lite.",
+          "type": "string",
+          "const": "balanced"
+        },
+        {
+          "description": "Stay at the target buffer.",
+          "type": "string",
+          "const": "low_latency"
+        }
+      ]
+    },
     "Options": {
       "type": "object",
       "properties": {
@@ -10738,6 +10803,157 @@
       },
       "additionalProperties": false,
       "required": ["transaction", "seconds_remaining", "phase"]
+    },
+    "PerformanceKind": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": ["rig"]
+        },
+        {
+          "description": "The saved Gapless Bank, starting from the playing rig.",
+          "type": "string",
+          "const": "bank"
+        }
+      ]
+    },
+    "PerformanceResult": {
+      "type": "object",
+      "properties": {
+        "candidate": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "processing": {
+          "description": "The tested choice. A bank test reports the playing rig's saved choice.",
+          "$ref": "#/$defs/RigProcessing"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PerformanceRow"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["candidate", "total", "processing", "rows"]
+    },
+    "PerformanceRow": {
+      "description": "One sound, measured from the request that selected it. The timing and peak\ninclude the transition. The loudness starts after the sound has settled.",
+      "type": "object",
+      "properties": {
+        "blocks": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "from": {
+          "description": "The previous rig revision, when this row is a rig switch.",
+          "type": ["string", "null"]
+        },
+        "invalid": {
+          "description": "Output samples that were not finite.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "late": {
+          "description": "Blocks that took at least one period to process.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "lufs": {
+          "description": "Gated loudness of the settled sound. None when it stays silent.",
+          "type": ["number", "null"],
+          "format": "float"
+        },
+        "p95_us": {
+          "type": "number",
+          "format": "double"
+        },
+        "peak_dbfs": {
+          "description": "Rig output before preset boost and master level, floored at -120.",
+          "type": "number",
+          "format": "float"
+        },
+        "peak_us": {
+          "type": "number",
+          "format": "double"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "scene": {
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "blocks",
+        "p95_us",
+        "peak_us",
+        "late",
+        "invalid",
+        "peak_dbfs"
+      ]
+    },
+    "PerformanceScreen": {
+      "description": "A cursor and a choice of trial. The device works out the trial's settings.",
+      "type": "object",
+      "properties": {
+        "candidate": {
+          "description": "Index into the device's plan. Index 0 always exists when a test is possible.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "kind": {
+          "$ref": "#/$defs/PerformanceKind"
+        },
+        "locks": {
+          "$ref": "#/$defs/OptimiseLocks"
+        },
+        "revision": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "session": {
+          "description": "Session and revision of the rig's control state, not of the audio owner.",
+          "type": "string"
+        },
+        "source_revision": {
+          "type": "string"
+        },
+        "strategy": {
+          "$ref": "#/$defs/OptimiseStrategy"
+        },
+        "target_frames": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "session",
+        "revision",
+        "source_revision",
+        "kind",
+        "strategy",
+        "locks",
+        "target_frames",
+        "candidate"
+      ]
     },
     "Phase": {
       "type": "string",
@@ -13303,6 +13519,39 @@
       },
       "additionalProperties": false,
       "required": ["presets", "native_profile"]
+    },
+    "RigProcessing": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "instances": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/InstanceProcessing"
+          }
+        },
+        "nam_size": {
+          "type": ["number", "null"],
+          "format": "float"
+        },
+        "oversampling": {
+          "type": ["integer", "null"],
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "target_frames": {
+          "description": "A preference only. Playback must always use the negotiated stream.",
+          "type": ["integer", "null"],
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["enabled"]
     },
     "RigPublish": {
       "type": "object",

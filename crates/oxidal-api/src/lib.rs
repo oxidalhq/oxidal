@@ -211,6 +211,8 @@ pub struct Contract {
     pub protect_state: protect::ProtectState,
     pub keep_ready: oxidal_presets::KeepReady,
     pub bank_recall: keep_ready::BankRecall,
+    pub performance_screen: calibration::performance::Screen,
+    pub performance_result: calibration::performance::ResultRows,
     pub startup_state: audio_boot::StartupState,
     pub startup_update: audio_boot::StartupUpdate,
     pub model_removal_preview: oxidal_presets::ModelRemovalPreview,
@@ -705,6 +707,10 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         )
         .route("/calibration/preview", post(calibration::preview))
         .route("/calibration/compare", post(calibration::compare))
+        .route(
+            "/calibration/performance",
+            post(calibration::performance::screen),
+        )
         .route("/calibration/coverage", get(calibration::coverage))
         .route(
             "/native/defaults",

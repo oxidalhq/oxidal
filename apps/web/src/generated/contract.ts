@@ -1056,6 +1056,8 @@ export type OccurrenceAction =
   | {
       kind: 'remove';
     };
+export type PerformanceKind = 'rig' | 'bank';
+export type OptimiseStrategy = 'preserve_tone' | 'balanced' | 'low_latency';
 export type PlayerCommand =
   | {
       kind: 'toggle_play';
@@ -1642,6 +1644,8 @@ export interface Contract {
   network_command: Command3;
   network_state: NetworkState;
   occurrence_edit: OccurrenceEdit;
+  performance_result: PerformanceResult;
+  performance_screen: PerformanceScreen;
   player_order: PlayerOrder;
   player_request: PlayerRequest;
   player_snapshot: PlayerSnapshot;
@@ -4439,6 +4443,91 @@ export interface OccurrenceEdit {
   action: OccurrenceAction;
   entry: string;
   expected_revision: string;
+}
+export interface PerformanceResult {
+  candidate: number;
+  processing: RigProcessing;
+  rows: PerformanceRow[];
+  total: number;
+}
+/**
+ * The tested choice. A bank test reports the playing rig's saved choice.
+ */
+export interface RigProcessing {
+  enabled: boolean;
+  instances?: {
+    [k: string]: InstanceProcessing;
+  };
+  nam_size?: number | null;
+  oversampling?: number | null;
+  /**
+   * A preference only. Playback must always use the negotiated stream.
+   */
+  target_frames?: number | null;
+}
+export interface InstanceProcessing {
+  blocks?: {
+    [k: string]: number;
+  };
+  oversampling?: number | null;
+}
+/**
+ * One sound, measured from the request that selected it. The timing and peak
+ * include the transition. The loudness starts after the sound has settled.
+ */
+export interface PerformanceRow {
+  blocks: number;
+  /**
+   * The previous rig revision, when this row is a rig switch.
+   */
+  from?: string | null;
+  /**
+   * Output samples that were not finite.
+   */
+  invalid: number;
+  /**
+   * Blocks that took at least one period to process.
+   */
+  late: number;
+  /**
+   * Gated loudness of the settled sound. None when it stays silent.
+   */
+  lufs?: number | null;
+  p95_us: number;
+  /**
+   * Rig output before preset boost and master level, floored at -120.
+   */
+  peak_dbfs: number;
+  peak_us: number;
+  revision: string;
+  scene?: string | null;
+}
+/**
+ * A cursor and a choice of trial. The device works out the trial's settings.
+ */
+export interface PerformanceScreen {
+  /**
+   * Index into the device's plan. Index 0 always exists when a test is possible.
+   */
+  candidate: number;
+  kind: PerformanceKind;
+  locks: OptimiseLocks;
+  revision: number;
+  /**
+   * Session and revision of the rig's control state, not of the audio owner.
+   */
+  session: string;
+  source_revision: string;
+  strategy: OptimiseStrategy;
+  target_frames: number;
+}
+/**
+ * Settings that the plan must leave alone across the whole rig.
+ */
+export interface OptimiseLocks {
+  buffer?: boolean;
+  rate?: boolean;
+  size?: boolean;
 }
 export interface PlayerOrder {
   order: string[];

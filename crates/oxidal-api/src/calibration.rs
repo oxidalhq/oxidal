@@ -4,6 +4,7 @@
 
 //! Background reference rendering measures saved presets without changing live playback.
 mod bank;
+pub(crate) mod performance;
 pub(crate) mod survey;
 use crate::{Shared, failure};
 use axum::{
@@ -822,10 +823,10 @@ async fn run_worker(
 ) -> Result<Vec<u8>, String> {
     use std::process::Stdio;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    let limit = if mode == "--compare-rig" {
-        8 * 1024 * 1024
-    } else {
-        2048
+    let limit = match mode {
+        "--compare-rig" => 8 * 1024 * 1024,
+        "--measure-performance" => 1024 * 1024,
+        _ => 2048,
     };
 
     bytes.push(b'\n');
