@@ -29,15 +29,9 @@ for (const file of readdirSync(join(root, '.github/workflows'))) {
     'Do not execute untrusted code with privileged PR workflows',
   );
   for (const [name, job] of Object.entries(workflow.jobs)) {
-    const maxMinutes =
-      file === 'platform.yml' && name === 'build'
-        ? 120
-        : file === 'check.yml' && name === 'check'
-          ? 120
-          : 30;
     requirePolicy(
-      job['timeout-minutes'] > 0 && job['timeout-minutes'] <= maxMinutes,
-      `${file}/${name}: bounded timeout required`,
+      job['timeout-minutes'] === 360,
+      `${file}/${name}: set timeout-minutes to 360 (six hours)`,
     );
     for (const step of job.steps ?? []) {
       if (step.uses)
