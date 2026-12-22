@@ -1,15 +1,24 @@
 # Oxidal 1.0.0
 
-Oxidal is an open-source guitar and bass amp modeler and multi-effects processor for Linux. Audio runs on the device through a USB audio interface. A phone, tablet or computer controls the rig through a browser. Installed sounds work offline.
+Oxidal is an open-source guitar and bass amp modeler and multi-effects processor for Linux. Plug into a USB audio interface and control the rig from a phone, tablet or computer. Audio and MIDI run on the device. Once your sounds are installed, you can close the browser and play offline.
 
-## Hybrid rigs and scenes
+## Gapless switching
+
+| On stage             | What changes                                                                                                                                    |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Change scenes**    | Switch from rhythm to lead within one rig. Paths, levels and pedal settings change while the audio stream keeps running.                        |
+| **Change rigs**      | Crossfade to a different amp, cabinet and effects chain. Choose a **Ready** rig in Edit or Perform, or recall it from a MIDI controller.        |
+| **Let a chord ring** | Set rig spillover to **Preserve** for delay and reverb tails, or **Cut** to end the outgoing sound with the crossfade. Long tails use more DSP. |
+| **Blend two scenes** | Start the next scene while the previous one fades over 0.5–10 seconds. Oxidal remembers the blend time for each preset.                         |
+
+**Gapless Bank has no fixed limit on the number of entries.** Drag rigs into set order, pin the ones to prepare first and choose a starting scene and fade for each. Available memory determines how many rigs can stay loaded. By default, Oxidal requests up to four more alongside the playing rig.
+
+Prepare the bank before playing. Preparation briefly stops audio. Switching between prepared rigs keeps the stream running. Loading an unprepared rig can interrupt playback. A sleeping scene path takes time to wake.
+
+## Hybrid rigs
 
 - **TONE3000 and LV2** — Combine compatible `.t3kpreset` files, Neural Amp Modeler (NAM) captures, cabinet impulse responses and LV2 effects in one rig. At 48 kHz, compatible presets with separate amp and cabinet stages also accept effects between those stages.
 - **Parallel paths** — Import multiple presets as separate scenes or blend them in parallel. Set the level, bypass state and pedal controls for each scene.
-- **Gapless scene switching** — Within a prepared rig, Oxidal changes the mix and controls without stopping the audio stream or reloading the rig. The scene fade smooths level changes. Delay and reverb after the paths merge can continue ringing through the change. With branch sleep enabled, a sleeping path can take time to become audible.
-- **Gapless preset switching** — Organise rigs in **Gapless Bank**, pin the ones to prepare first and choose a starting scene and fade for each. Switch between prepared rigs from Edit, Perform or a MIDI controller without restarting the audio stream. Bank pads only recall rigs marked **Ready**. Loading an unprepared rig outside the bank can interrupt audio.
-- **Rig spillover** — Choose Preserve in Rig preferences to let delay and reverb ring over the next prepared rig. Choose Cut to end the outgoing sound with the crossfade. Long tails use additional DSP.
-- **Scene blend** — Fade the previous scene out over 0.5–10 seconds while the next scene starts. Oxidal remembers the blend time per preset.
 
 ### Example of a two-amp rig
 
@@ -21,14 +30,26 @@ Oxidal is an open-source guitar and bass amp modeler and multi-effects processor
 
 ## Rig editor and preset library
 
-- **Focus canvas** — Arrange blocks, pin controls and add notes to the rig. Edit the chain with audio stopped, including when a rig exceeds the device’s processing capacity.
+- **Focus canvas** — Pin Scenes beside a pedal’s controls, fold tools into labelled tabs or hide them with Zen mode. The input and output meters stay in place. Edit a rig with audio stopped if it exceeds the device’s processing capacity.
+- **Pedal settings** — Shared blocks show the active scene’s values with parameter labels. An underline in the scene colour identifies values that change between scenes.
+- **Loaded presets** — See the playing rig and alternatives in bank order. Numbers match the slots beside the meters. Rigs loaded outside the bank appear last. **Open Gapless Bank** takes you straight to the list.
 - **Compare scenes** — Check path levels, control values and bypass changes between two scenes while the current scene keeps playing.
-- **Morph** — Move between two scenes’ path levels and smooth LV2 settings. Tap a footswitch to start, hold the mix with a second tap and reverse with a third.
-- **Rig health** — Open the status dot beside Mute in Focus to check the running rig.
+- **Morph** — Move between two scenes’ path levels and continuous LV2 controls without an expression pedal. In **Freeze** mode, tap once to move, again to hold and a third time to reverse.
+- **Rig health** — Open the status dot beside Mute to check the running rig. The side readings show the preset source, bank position, active scene, processing settings, buffer, levels and xruns.
 - **Load estimate** — Check the estimated processing cost of each path before playback. Capacity depends on the models, effects, buffer size and hardware. There is no fixed number of slots.
 - **Preset versions** — Save named versions and restore earlier settings. Editing an imported preset leaves the original file intact.
 - **TONE3000 catalogue** — Connect an account to search for captures and audition them through the current rig with **Try through my rig**.
 - **Factory collection** — The Library lists 331 factory rigs, including 291 with scenes. All-Night Atlas, for example, uses ten amp captures across eight paths. Each rig lists any third-party captures or effect packs that require a separate download.
+
+## NAM settings and performance checks
+
+New captures default to **A2 Full, 8× oversampling and multi-core processing**. Open **Processing** or **Buffer** in the rig view to try different settings.
+
+- **Rig overrides** — Try Lite at 2× across a large rig and keep a favourite amp at Full. Individual A2 choices take priority where supported. Blocks in a single TONE3000 preset share its oversampling rate.
+- **Test this rig** — In **Rig performance → Optimise**, check the saved scenes at the current buffer size. If needed, Oxidal tests lower oversampling and then Lite while respecting locked choices. Preview a suggestion before applying it.
+- **Test bank** — Check neighbouring switches in both directions. See which scene or transition ran late, how much processing time it used and how loud its output was.
+
+Run these checks between songs. They use a separate worker that shares the device’s CPU. They leave live settings alone. Change the actual buffer in **Audio settings** for the whole session.
 
 ## Oxidal pedals
 
@@ -85,14 +106,18 @@ The ARM64 bundle includes the **LittleFly** overdrive. Ten optional LV2 packs ar
 
 - **Strobe tuner** — Reads the raw input before the gate and pedals, from a five-string bass’s low B to 1.6 kHz. The reference pitch is adjustable from 430 to 450 Hz. Opening the tuner mutes the output. Closing it restores the previous state. The tuner can use the saved interface settings with playback stopped.
 - **Guitar profiles** — Store input trim and gate settings per instrument. **Measure strum** sets the trim from the input level.
-- **Even out** — Matches saved presets and scenes to a reference level of −18 LUFS using the same test phrase.
+- **Rig level** — Factory sounds include reference measurements. Importing a TONE3000 preset or saving a personal rig queues a reading without changing your volume.
+- **Even out** — Match a saved rig and its scenes to **−25 LUFS** on the reference phrase. The correction follows the effects chain, preserving amp drive. Gapless Bank checks levels by default when you prepare it. Manual boosts still apply.
 - **Venue EQ** — Adjusts the main outputs for the room without changing presets or recordings.
 
 ## Stage and MIDI
 
 - **Set lists** — Each entry can recall its own opening scene, backing track, stem mix and chord sheet, even when the same preset appears more than once.
 - **Perform** — Large pads control scenes, presets and switches. **Protect** blocks edits while keeping performance controls available.
-- **MIDI** — Guided setup maps footswitches to scene changes, tap tempo, the tuner, a temporary 3 dB boost and other controls.
+- **MIDI** — Map footswitches to rig recalls, scene changes, tap tempo, the tuner and a temporary 3 dB boost. **Manual** keeps rig and scene assignments separate.
+- **Auto Scene** — With four switches, choose a rig and then use the same switches for its scenes. Press the selected scene switch again to return to rigs while the scene keeps playing. A rig without scenes leaves the switches on rig selection. The prompt beside Scenes shows which switch returns you to rigs.
+
+On the original **M-Vave Chocolate**, four rigs with four scenes each put 16 sounds on one page. For example, press **D** for Blue Hammer, **C** for Brutal, **C** again to return to rigs and **A** for Beefy Blues. The [MIDI guide](https://github.com/oxidalhq/oxidal/blob/v1.0.0/docs/midi.md) also covers MIDI Captain and other controllers.
 
 ## Operating system and hardware
 
@@ -108,33 +133,32 @@ The ARM64 bundle includes the **LittleFly** overdrive. Ten optional LV2 packs ar
 
 ## Raspberry Pi 5 performance
 
-Measurements used the Hotone Jogg at 48 kHz. Results depend on the models, effects and buffer size. Buffer times below cover one processing cycle. Round-trip latency was not measured.
+We tested a Pi 5 with 8 GB of RAM and a Hotone Jogg at 48 kHz. **A 64-frame buffer gives the processor 1.33 ms per period.** Guitar-to-speaker latency also includes USB, conversion and any delay in the rig.
 
-### NAM captures in one rig
+A late block exceeds its processing time. An xrun means the audio buffer ran dry or overflowed. Extra periods can absorb some late blocks. The four-rig test used four periods.
 
-At 96 frames (2 ms per buffer), the tests measured several captures processing together.
+| Test                                        |            Buffer | Result                                                                                                                                 |
+| ------------------------------------------- | ----------------: | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Four-rig Gapless Bank with scenes and Morph |         64 frames | 120 rig recalls, 160 scene changes and 440 Morph commands in 367 seconds. No late blocks or xruns on the repeat with a guitar phrase.  |
+| Parallel NAM paths at Lite 2×               |         64 frames | Five different captures across 14 paths. Two 61-second runs with no late blocks or xruns. At 15 paths, three blocks ran late.          |
+| Five complete TONE3000 presets at Lite 2×   |         64 frames | 11 NAM blocks and three impulse responses playing together for 61 seconds. No late blocks or xruns. A sixth preset caused late blocks. |
+| Effects after one NAM capture               | 64 and 128 frames | 32 stereo effects in series ran cleanly at both settings.                                                                              |
+| Prepared rigs                               |        256 frames | 15 lightweight NAM instances across 14 loaded rigs. 39 switches in 45 seconds without late blocks or xruns.                            |
+| Rig spillover                               |        256 frames | 36 recalls with Preserve and 36 with Cut. No late blocks or xruns.                                                                     |
 
-| Model   | Instances tested | Clean runs | Suggested starting point with effects |
-| ------- | ---------------: | ---------: | ------------------------------------: |
-| A2 Full |                5 |     3 of 3 |                                     3 |
-| A2 Lite |                7 |     2 of 3 |                                     4 |
+**Choosing a buffer.** Start at 128 frames for a mixed bank and try 64 in rehearsal. An earlier 64-frame run had five xruns. The updated worker completed the same sequence at both 64 and 128 frames without xruns. The Jogg accepted 48 frames and rejected 16 and 32 at 48 kHz.
 
-### Switching between prepared rigs
+**A2 captures at 96 frames.** With three periods, five Full captures ran cleanly in three of three trials. Seven Lite captures ran cleanly in two of three. With effects, start with three Full or four Lite captures.
 
-The largest test covered **15 lightweight NAM instances across 14 prepared rigs**. During 45 seconds with the output muted, the Pi completed 39 switches without a buffer underrun, overrun or missed deadline. This count includes prepared instances and does not establish how many captures can run continuously in one rig.
+**Factory coverage.** We tested 138 installed rig versions with 655 saved scenes. Including retries, 129 versions completed a short run at 64 frames without xruns. Of those, 75 also had no late blocks. The other nine completed at 256 frames.
 
-| Buffer at 48 kHz | Processing time available | Prepared-rig test                                            |
-| ---------------- | ------------------------: | ------------------------------------------------------------ |
-| 64 frames        |                   1.33 ms | 3 instances passed consistently. 4 passed four of five runs. |
-| 128 frames       |                   2.67 ms | 6 passed. 7 missed a deadline in both repeat runs.           |
-| 256 frames       |                   5.33 ms | 15 passed in the largest test.                               |
+**Playing one path at a time.** In a nine-preset rig with 30 model blocks, letting eight unused paths sleep reduced median processing time from 90% to 18% of the buffer at 256 frames. A sleeping path took 120–220 ms to become audible. Keep paths awake when you need an immediate change.
 
-### Effects and parallel paths
-
-- One NAM instance followed by 32 stereo effects ran cleanly at both 64 and 128 frames.
-- With nine presets containing 30 model blocks at 256 frames, running all paths together used a median 90% of the buffer time and missed deadlines. Playing one scene at a time with silent branches asleep reduced the median to 18%. All models stayed in memory and no callbacks ran late in that test.
-- In the nine-preset test, a sleeping path became audible 120–220 ms after a scene change request. This includes the time to process the request.
+The nine TONE3000 factory presets from plugin v0.0.14 served as test references. Download them separately. Their original levels vary, and Oxidal measures each one individually.
 
 ## Documentation
 
-See [hybrid rigs and scenes](https://github.com/oxidalhq/oxidal/blob/v1.0.0/docs/mixed-engine.md), [the pedal guides](https://github.com/oxidalhq/oxidal/blob/v1.0.0/docs/native-effects.md), [practice and recording](https://github.com/oxidalhq/oxidal/blob/v1.0.0/docs/media.md), [audio and tuning](https://github.com/oxidalhq/oxidal/blob/v1.0.0/docs/audio.md), [the Pi image guide](https://github.com/oxidalhq/oxidal/blob/v1.0.0/os/README.md#build-the-raspberry-pi-image), [first-time setup](https://github.com/oxidalhq/oxidal/blob/v1.0.0/docs/setup.md) and [rig capacity measurements](https://github.com/oxidalhq/oxidal/blob/v1.0.0/docs/capacity.md).
+- [Hybrid rigs and scenes](https://github.com/oxidalhq/oxidal/blob/v1.0.0/docs/mixed-engine.md) · [Morph with a footswitch](https://github.com/oxidalhq/oxidal/blob/v1.0.0/docs/morph.md) · [Pedal guides](https://github.com/oxidalhq/oxidal/blob/v1.0.0/docs/native-effects.md)
+- [Practice and recording](https://github.com/oxidalhq/oxidal/blob/v1.0.0/docs/media.md) · [Audio, levels and tuning](https://github.com/oxidalhq/oxidal/blob/v1.0.0/docs/audio.md)
+- [Build a Pi image](https://github.com/oxidalhq/oxidal/blob/v1.0.0/os/README.md#build-the-raspberry-pi-image) · [First-time setup](https://github.com/oxidalhq/oxidal/blob/v1.0.0/docs/setup.md)
+- [NAM settings and buffer tests](https://github.com/oxidalhq/oxidal/blob/v1.0.0/docs/performance.md) · [Rig capacity measurements](https://github.com/oxidalhq/oxidal/blob/v1.0.0/docs/capacity.md)
