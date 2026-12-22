@@ -22,7 +22,8 @@ const SETTLE_SECONDS: u64 = 2;
 pub(super) const WARM_FRAMES: usize = 8192;
 
 /// True when the block moves by less than `SILENCE` and sits below `OFFSET_LIMIT`.
-fn is_still(block: &[f32]) -> bool {
+/// Whole outgoing rigs use the same rule in `resident.rs`.
+pub(crate) fn is_still(block: &[f32]) -> bool {
     let (low, high) = block
         .iter()
         .fold((f32::INFINITY, f32::NEG_INFINITY), |(low, high), &s| {

@@ -221,3 +221,56 @@ fn inaudible_preserved_return_sleeps_but_remains_gapless_ready() {
     assert!(!state.prepared[0].tail);
     std::fs::remove_dir_all(root).unwrap();
 }
+
+/// Play one block into an effect that repeats it forever, switch away, then
+/// report whether the outgoing rig still renders after three quiet seconds.
+fn still_rendering_after_switch(name: &str, preserve: bool, first: [f32; 64]) -> bool {
+    let world = World::bundle(oxidal_lv2::qualification_bundle()).unwrap();
+    let root = std::env::temp_dir().join(format!(
+        "oxidal-tails-{name}-{}-{preserve}",
+        std::process::id()
+    ));
+    let store = BundleStore::new(root.clone());
+    let mut held = echo("Outgoing", preserve).manifest().clone();
+    let effect = &mut held.oxidal.as_mut().unwrap().lv2[0];
+    effect.plugin_uri = "urn:oxidal:test:sleep-tail".into();
+    effect.controls.insert("feedback".into(), 1.0);
+    let held = Bundle::from_parts(serde_json::to_vec(&held).unwrap(), BTreeMap::new()).unwrap();
+    let a = store.save(&held).unwrap();
+    let b = store.save(&echo("Incoming", true)).unwrap();
+    let mut rig = ResidentSet::new(&store, &world, &settings(&[a, b.clone()]), 1 << 20).unwrap();
+    for block in 0..2300 {
+        if block == 2 {
+            switch(&mut rig, &b);
+        }
+        let input = if block == 0 { first } else { [0.0; 64] };
+        let (mut left, mut right) = ([0.0; 64], [0.0; 64]);
+        rig.process(&[&input, &input], &mut [&mut left, &mut right])
+            .unwrap();
+    }
+    let state = rig.snapshot();
+    assert_eq!(state.source_revision, b);
+    std::fs::remove_dir_all(root).unwrap();
+    state.prepared[0].tail
+}
+
+#[test]
+fn a_capture_resting_on_a_tiny_constant_offset_ends_its_tail() {
+    // Measured with two A2 captures after the reverb had died away: -1.38e-7,
+    // about -137 dBFS, forever. It held up Prepare Bank until audio restarted.
+    for preserve in [false, true] {
+        assert!(
+            !still_rendering_after_switch("offset", preserve, [-1.38e-7; 64]),
+            "preserve {preserve}"
+        );
+    }
+}
+
+#[test]
+fn a_held_sound_keeps_its_tail_even_when_very_quiet() {
+    // One cycle per block at -110 dBFS: quiet, but moving, so still a sound.
+    let tone = std::array::from_fn(|i| 3.0e-6 * (i as f32 * std::f32::consts::TAU / 64.0).sin());
+    assert!(still_rendering_after_switch("tone", true, tone));
+    // A held level well above any capture's offset.
+    assert!(still_rendering_after_switch("level", true, [1.0e-4; 64]));
+}

@@ -13,6 +13,7 @@ use oxidal_tone3000::ProcessingRole as NativeRole;
 use std::collections::{BTreeMap, VecDeque};
 #[path = "ports/sleep.rs"]
 mod sleep;
+pub(crate) use sleep::is_still;
 
 #[derive(Debug)]
 struct PortNode {

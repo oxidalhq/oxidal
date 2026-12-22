@@ -6,16 +6,13 @@
 //! destruction happen before/after streaming; switching never loads a plugin.
 use crate::{
     Session,
-    ports::{Delay, PreparationBudget},
+    ports::{Delay, PreparationBudget, is_still},
     protocol::*,
 };
 use oxidal_lv2::World;
 use oxidal_presets::{BundleStore, manifest::Tails};
 
-/// A return must remain below -140 dBFS for two seconds before it can stop
-/// rendering. This is deliberately below useful audio and does not suspend an
-/// infinite Hold or feedback path that continues producing samples.
-const TAIL_SILENCE_FLOOR: f32 = 1.0e-7;
+/// A return must stay still this long before it can stop rendering.
 const TAIL_SILENCE_SECONDS: u64 = 2;
 
 #[derive(Debug)]
@@ -50,17 +47,16 @@ impl Resident {
         self.delay[1].align_block(&mut self.right);
     }
 
+    /// Stops a tail once it has stayed still for the wait. A capture can rest
+    /// on a tiny constant offset, so stillness is judged as it is for a
+    /// sleeping branch. An endless Hold or feedback path keeps moving, or holds
+    /// a level far above such an offset, and is never stopped.
     fn observe_tail(&mut self, quiet_limit: u64) {
         if !(self.retained || self.draining) || self.error.is_some() {
             self.quiet_frames = 0;
             return;
         }
-        if self
-            .left
-            .iter()
-            .chain(&self.right)
-            .all(|sample| sample.abs() <= TAIL_SILENCE_FLOOR)
-        {
+        if is_still(&self.left) && is_still(&self.right) {
             self.quiet_frames = self.quiet_frames.saturating_add(self.left.len() as u64);
             if self.quiet_frames >= quiet_limit {
                 self.retained = false;

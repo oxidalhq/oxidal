@@ -21,6 +21,8 @@ or find **Rig spillover** in **Tools**. Set the policy on the outgoing rig.
 **Cut** fades the whole output. A long tail can add processing load and
 temporarily prevent a different starting scene on that rig.
 
+An outgoing rig stops after two quiet seconds.
+
 **Apply and reload** interrupts playback to edit a working copy. Save it,
 then check that the saved revision is in the prepared bank. Factory originals
 stay unchanged. Reloading an unprepared rig or restarting audio loses tails.
