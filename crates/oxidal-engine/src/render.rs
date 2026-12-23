@@ -6,6 +6,7 @@
 //! the worker's owner thread (JUCE's message thread) does everything else.
 //! This module alone may use `unsafe`, to state that contract to the compiler.
 //! @see docs/mixed-engine.md
+use oxidal_audio::realtime::{PriorityGuard, PriorityMutex};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -49,7 +50,7 @@ pub(crate) fn pump_port(engine: &oxidal_tone3000::Engine) -> oxidal_tone3000::Pu
 /// owner thread, which created the rig.
 #[derive(Debug)]
 pub struct SharedRig {
-    rig: std::sync::Mutex<LockedRig>,
+    rig: PriorityMutex<LockedRig>,
 }
 
 #[derive(Debug)]
@@ -57,6 +58,15 @@ struct LockedRig {
     session: crate::ResidentSet,
     timing: LockTiming,
     late: LateBlocks,
+}
+
+#[derive(Debug, Clone)]
+struct RenderCost {
+    index: usize,
+    role: &'static str,
+    revision: [u8; 8],
+    thread: usize,
+    elapsed: Duration,
 }
 
 /// First late live render in a reporting interval. All storage is reserved
@@ -68,7 +78,7 @@ pub struct LateBlocks {
     frame: u64,
     elapsed: Duration,
     wait: Duration,
-    roles: Vec<(usize, &'static str, [u8; 8])>,
+    roles: Vec<RenderCost>,
 }
 impl LateBlocks {
     pub fn new(session: &crate::ResidentSet) -> Self {
@@ -91,7 +101,13 @@ impl LateBlocks {
         if self.count == 0 {
             self.roles.clear();
             for (index, role) in roles {
-                self.roles.push((index, role, [0; 8]));
+                self.roles.push(RenderCost {
+                    index,
+                    role,
+                    revision: [0; 8],
+                    thread: 0,
+                    elapsed: Duration::ZERO,
+                });
             }
         }
     }
@@ -101,7 +117,7 @@ impl LateBlocks {
         frame: u64,
         elapsed: Duration,
         wait: Duration,
-        revision: impl Fn(usize) -> [u8; 8],
+        detail: impl Fn(usize) -> ([u8; 8], usize, Duration),
     ) {
         if elapsed < self.budget {
             return;
@@ -110,8 +126,8 @@ impl LateBlocks {
             self.frame = frame;
             self.elapsed = elapsed;
             self.wait = wait;
-            for (index, _, prefix) in &mut self.roles {
-                *prefix = revision(*index);
+            for cost in &mut self.roles {
+                (cost.revision, cost.thread, cost.elapsed) = detail(cost.index);
             }
         }
         self.count = self.count.saturating_add(1);
@@ -144,11 +160,14 @@ impl std::fmt::Display for LateBlocks {
             self.wait.as_micros(),
             self.budget.as_micros()
         )?;
-        for (_, role, prefix) in &self.roles {
+        for cost in &self.roles {
             write!(
                 f,
-                " · {role} {}",
-                std::str::from_utf8(prefix).unwrap_or("unknown")
+                " · {} {} [thread {}, {} us]",
+                cost.role,
+                std::str::from_utf8(&cost.revision).unwrap_or("unknown"),
+                cost.thread,
+                cost.elapsed.as_micros()
             )?;
         }
         Ok(())
@@ -193,7 +212,7 @@ const SLOW_HOLD: Duration = Duration::from_millis(5);
 impl SharedRig {
     pub fn new(rig: crate::ResidentSet) -> Self {
         Self {
-            rig: std::sync::Mutex::new(LockedRig {
+            rig: PriorityMutex::new(LockedRig {
                 late: LateBlocks::new(&rig),
                 session: rig,
                 timing: LockTiming::default(),
@@ -204,15 +223,27 @@ impl SharedRig {
     /// names the work in the log when the hold delays audio.
     pub fn lock(&self, what: &'static str) -> OwnerGuard<'_> {
         OwnerGuard {
-            guard: Some(self.rig.lock().unwrap_or_else(|e| e.into_inner())),
+            guard: Some(self.rig.lock()),
             what,
             since: Instant::now(),
+        }
+    }
+    /// Give the audio thread a chance to run between small groups of rigs.
+    /// Every session still receives one health and model check per owner tick.
+    pub fn tick(&self) -> Result<(), String> {
+        let mut start = 0;
+        loop {
+            let next = self.lock("tick").tick_range(start, 2)?;
+            match next {
+                Some(index) => start = index,
+                None => return Ok(()),
+            }
         }
     }
     /// Render-thread access: processing only. Records how long it waited.
     pub fn render(&self, input: &[&[f32]], output: &mut [&mut [f32]]) -> Result<(), String> {
         let asked = Instant::now();
-        let mut rig = self.rig.lock().unwrap_or_else(|e| e.into_inner());
+        let mut rig = self.rig.lock();
         rig.timing.record(asked, Instant::now());
         rig.session.process(input, output)
     }
@@ -224,7 +255,7 @@ impl SharedRig {
         output: &mut [&mut [f32]],
     ) -> Result<(), String> {
         let asked = Instant::now();
-        let mut rig = self.rig.lock().unwrap_or_else(|e| e.into_inner());
+        let mut rig = self.rig.lock();
         let acquired = Instant::now();
         let LockedRig {
             session,
@@ -238,27 +269,24 @@ impl SharedRig {
             frame,
             asked.elapsed(),
             acquired.duration_since(asked),
-            |i| session.revision_prefix(i),
+            |i| session.render_detail(i),
         );
         result
     }
     /// Collect the first late block and the independent longest lock wait.
     pub fn take_render_report(&self, report: &mut LateBlocks) -> RenderWait {
-        let mut rig = self.rig.lock().unwrap_or_else(|e| e.into_inner());
+        let mut rig = self.rig.lock();
         rig.late.drain_into(report);
         rig.timing.take()
     }
     pub fn into_inner(self) -> crate::ResidentSet {
-        self.rig
-            .into_inner()
-            .unwrap_or_else(|e| e.into_inner())
-            .session
+        self.rig.into_inner().session
     }
 }
 /// An owner hold of the rig; a slow one is logged when it ends.
 #[derive(Debug)]
 pub struct OwnerGuard<'a> {
-    guard: Option<std::sync::MutexGuard<'a, LockedRig>>,
+    guard: Option<PriorityGuard<'a, LockedRig>>,
     what: &'static str,
     since: Instant,
 }
@@ -359,8 +387,8 @@ impl ResidentJob {
     pub(crate) fn block(resident: &mut crate::resident::Resident) -> Self {
         Self(resident)
     }
-    fn run(self) {
-        // SAFETY: queueing transfers this disjoint resident to its fixed helper.
+    pub(crate) fn run(self) {
+        // SAFETY: queueing transfers this disjoint resident to its fixed thread.
         // The caller joins every job before reading errors, mixing, or allowing
         // owner-thread controls. Native engines therefore retain thread affinity.
         unsafe { &mut *self.0 }.process_block();
@@ -566,7 +594,7 @@ mod tests {
         live.begin([(0, "active")].into_iter());
         live.end(0, us(99), us(0), |_| panic!("early"));
         live.begin([(1, "active"), (2, "tail"), (0, "crossfade")].into_iter());
-        live.end(64, us(100), us(12), |i| [b'a' + i as u8; 8]);
+        live.end(64, us(100), us(12), |i| ([b'a' + i as u8; 8], i, us(23)));
         live.begin([(0, "active")].into_iter());
         live.end(128, us(400), us(44), |_| panic!("later miss"));
         live.drain_into(&mut report);
@@ -578,12 +606,12 @@ mod tests {
         assert!(
             report
                 .to_string()
-                .ends_with("active bbbbbbbb · tail cccccccc · crossfade aaaaaaaa")
+                .ends_with("active bbbbbbbb [thread 1, 23 us] · tail cccccccc [thread 2, 23 us] · crossfade aaaaaaaa [thread 0, 23 us]")
         );
         live.drain_into(&mut report);
         assert!(!report.has_misses());
         live.begin([(0, "active")].into_iter());
-        live.end(192, us(110), us(1), |_| *b"12345678");
+        live.end(192, us(110), us(1), |_| (*b"12345678", 0, us(34)));
         live.drain_into(&mut report);
         assert_eq!(report.roles.len(), 1);
         assert_eq!(live.roles.as_ptr(), storage);

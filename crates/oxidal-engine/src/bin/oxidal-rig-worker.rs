@@ -537,7 +537,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 if let Some(dispatcher) = dispatcher {
                     dispatcher.pump().map_err(|e| e.to_string())?;
                 }
-                shared.lock("tick").tick()?;
+                shared.tick()?;
                 pump = Instant::now();
             }
             if switch_reply && !shared.lock("switch check").switching() {

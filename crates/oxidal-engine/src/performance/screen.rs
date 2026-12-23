@@ -300,7 +300,7 @@ impl Bench<'_> {
         if let Some(dispatcher) = dispatcher {
             dispatcher.pump().map_err(|e| e.to_string())?;
         }
-        self.rig.lock("tick").tick()?;
+        self.rig.tick()?;
         Ok(rendered)
     }
 }

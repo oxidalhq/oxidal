@@ -299,6 +299,41 @@ by the worker outside the render loop. Plugin-reported delay is used for
 supported graph alignment. Measure physical latency and dropouts on the device
 with your intended interface and rig.
 
+The parallel renderer assigns consecutive prepared rigs to the audio thread
+and up to three helpers in turn. Native ports stay on their original threads.
+Dormant rigs assigned to the audio thread warm up during pre-roll, before
+ALSA starts. Queue storage is reserved when preparing the bank.
+
+For preserved tails, the incoming rig must succeed before the outgoing
+guitar feed can fade. Older returns receive silence, so they can run beside
+either rig. At each block the renderer estimates the time needed on each
+thread from recent processing times. It puts each independent return into the
+batch that adds less time to the longest thread. It still processes each
+return once, mixes in the same order and waits for both batches before reusing
+any buffers. A failed switch leaves the previous feed at full strength.
+Cut switches and pending starting scenes retain their existing timing.
+A silent send uses positive zero even during a different rig's fade. This
+keeps the sign of the incoming guitar from restarting constant-input detection
+on a settled NAM return. Echoes and other effects continue to run.
+
+On Linux with ALSA, the render lock requests priority inheritance. This lets
+the control thread finish its current operation at the waiting audio thread’s
+priority. If the system lacks support, the worker logs the reason and keeps
+the standard Rust mutex.
+
+For a prepared bank, the owner checks two rigs at a time and releases the
+render lock between groups. It still checks every session on each maintenance
+pass. Status captures the playing rig and prepared alternatives together.
+The owner compares controls and EQ against the saved values after releasing
+the lock. Later edits leave the earlier status intact.
+
+Look at both the audio deadline counter and the device XRUN counter. The
+worker journal shows the first late render in each reporting interval,
+including time spent waiting for the rig lock. It gives each sounding rig's
+render thread and elapsed microseconds. Those intervals include preemption
+and any internal parallel work, so they can overlap. Several outgoing rigs can
+still be rendering their tails while the next rig starts.
+
 ## References
 
 - [Routing and rendering code](../crates/oxidal-engine/src)

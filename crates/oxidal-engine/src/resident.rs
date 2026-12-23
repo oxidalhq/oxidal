@@ -4,6 +4,11 @@
 
 //! Resident prepared sessions share one continuous PCM owner. Construction and
 //! destruction happen before/after streaming; switching never loads a plugin.
+#[path = "resident_schedule.rs"]
+mod schedule;
+use schedule::{Schedule, THREADS};
+use std::time::{Duration, Instant};
+
 use crate::{
     Session,
     ports::{Delay, PreparationBudget, is_still, settle_frames},
@@ -15,7 +20,7 @@ use oxidal_presets::{BundleStore, manifest::Tails};
 #[derive(Debug)]
 pub(crate) struct Resident {
     session: Session,
-    name: String,
+    name: std::sync::Arc<str>,
     left: Vec<f32>,
     right: Vec<f32>,
     delay: [Delay; 2],
@@ -26,6 +31,9 @@ pub(crate) struct Resident {
     quiet_frames: u64,
     quiet_limit: u64,
     error: Option<String>,
+    early: bool,
+    elapsed: Duration,
+    estimated_ns: u64,
 }
 impl Resident {
     /// Audio-only work on one exclusive resident. Errors are consumed after all
@@ -34,6 +42,7 @@ impl Resident {
         if self.error.is_some() {
             return;
         }
+        let started = Instant::now();
         if let Err(error) = self.session.process(
             &[&self.input[0], &self.input[1]],
             &mut [&mut self.left, &mut self.right],
@@ -43,6 +52,11 @@ impl Resident {
         }
         self.delay[0].align_block(&mut self.left);
         self.delay[1].align_block(&mut self.right);
+        self.elapsed = started.elapsed();
+        // Smooth short scheduling pauses. Bound estimates only, never timing
+        // reports, so a single long stall cannot dominate later switches.
+        let ns = self.elapsed.as_nanos().clamp(1, 100_000_000) as u64;
+        self.estimated_ns = (3 * self.estimated_ns + ns) / 4;
     }
 
     /// How long this rig must stay quiet before it stops, as set by its echo
@@ -93,6 +107,8 @@ struct Transition {
 #[derive(Debug)]
 pub struct ResidentSet {
     pool: Option<crate::render::RenderPool>,
+    local_jobs: Vec<crate::render::ResidentJob>,
+    warm_local: bool,
     residents: Vec<Resident>,
     active: usize,
     transition: Option<Transition>,
@@ -190,7 +206,7 @@ impl ResidentSet {
                 .ok_or("Resident buffers exceed host budget")?;
             residents.push(Resident {
                 session,
-                name,
+                name: name.into(),
                 left: vec![0.0; frames],
                 right: vec![0.0; frames],
                 delay: Default::default(),
@@ -201,6 +217,9 @@ impl ResidentSet {
                 quiet_frames: 0,
                 quiet_limit: 0,
                 error: None,
+                early: false,
+                elapsed: Duration::ZERO,
+                estimated_ns: 100_000,
             });
             residents
                 .last_mut()
@@ -222,17 +241,21 @@ impl ResidentSet {
                 Delay::new(delay, &mut used, budget)?,
             ];
         }
-        let helpers = residents.len().saturating_sub(1).min(3);
+        let helpers = residents.len().saturating_sub(1).min(THREADS - 1);
+        let width = helpers + 1;
+        let per_thread = residents.len().div_ceil(width);
         let pool = if crate::render::render_thread_enabled() && helpers > 0 {
             Some(crate::render::RenderPool::named(
                 helpers,
-                residents.len().div_ceil(helpers),
+                per_thread,
                 "oxidal-set",
             )?)
         } else {
             None
         };
         let mut result = Self {
+            warm_local: pool.is_some() && residents.len() > width,
+            local_jobs: Vec::with_capacity(if pool.is_some() { per_thread } else { 0 }),
             pool,
             residents,
             active: 0,
@@ -243,11 +266,13 @@ impl ResidentSet {
             buffer_bytes: used,
             switch_error: None,
         };
-        // Bind and warm every dormant processor on its permanent helper before
-        // PCM opens. A ready alternative can then sleep until selected instead
-        // of consuming every callback merely because it is loaded.
+        // Bind helper jobs here. Jobs on the audio thread must wait for
+        // that thread's pre-roll. Binding them on the owner would be permanent.
         for index in 1..result.residents.len() {
-            result.render_batch(Some(index), None)?;
+            if result.pool.is_some() && index % width == 0 {
+                continue;
+            }
+            result.render_batch(|i, _| i == index)?;
             result.residents[index].left.fill(0.0);
             result.residents[index].right.fill(0.0);
         }
@@ -299,7 +324,7 @@ impl ResidentSet {
         })
     }
 
-    pub(crate) fn revision_prefix(&self, index: usize) -> [u8; 8] {
+    pub(crate) fn render_detail(&self, index: usize) -> ([u8; 8], usize, Duration) {
         let mut prefix = [b'-'; 8];
         for (byte, source) in prefix
             .iter_mut()
@@ -307,7 +332,8 @@ impl ResidentSet {
         {
             *byte = source;
         }
-        prefix
+        let width = self.pool.as_ref().map_or(1, |pool| pool.helpers() + 1);
+        (prefix, index % width, self.residents[index].elapsed)
     }
 
     pub fn active_mut(&mut self) -> &mut Session {
@@ -331,22 +357,30 @@ impl ResidentSet {
             .iter()
             .enumerate()
             .filter(|(i, _)| *i != self.active)
-            .map(|(i, r)| PreparedStatus {
-                revision: r.session.source_revision().into(),
-                name: r.name.clone(),
-                modified: r.session.is_modified(),
-                error: r.error.clone(),
-                rendering: r.retained
-                    || r.draining
-                    || self.transition.as_ref().is_some_and(|t| t.target == i),
-                tail: r.retained || r.draining,
+            .map(|(i, r)| {
+                let status = r.session.capture_prepared();
+                let name = r.name.clone();
+                let error = r.error.clone();
+                let tail = r.retained || r.draining;
+                let rendering = tail || self.transition.as_ref().is_some_and(|t| t.target == i);
+                move || {
+                    let (revision, modified) = status();
+                    PreparedStatus {
+                        revision,
+                        name: name.to_string(),
+                        modified,
+                        error,
+                        rendering,
+                        tail,
+                    }
+                }
             })
-            .collect();
+            .collect::<Vec<_>>();
         move || {
             let mut state = finish();
             state.buffer_bytes = buffer_bytes;
             state.latency_frames = latency_frames;
-            state.prepared = prepared;
+            state.prepared = prepared.into_iter().map(|finish| finish()).collect();
             state
         }
     }
@@ -457,6 +491,16 @@ impl ResidentSet {
             }
             return Err("Invalid resident process block".into());
         }
+        if self.warm_local {
+            // Same one silent block as the helper warm-up, before live PCM.
+            let width = self.pool.as_ref().expect("parallel warm-up").helpers() + 1;
+            for resident in self.residents.iter_mut().step_by(width).skip(1) {
+                resident.process_block();
+                resident.left.fill(0.0);
+                resident.right.fill(0.0);
+            }
+            self.warm_local = false;
+        }
         // Only fading the outgoing send depends on successful candidate
         // rendering. A cut crossfades the outputs, so the old graph receives
         // full input even if its replacement fails on this very block.
@@ -464,11 +508,10 @@ impl ResidentSet {
         let candidate_first = self
             .transition
             .as_ref()
-            .filter(|t| self.pool.is_none() || (t.preserve && t.starting_scene.is_none()))
-            .map(|t| t.target);
-        if let Some(index) = candidate_first {
-            self.prepare_input(index, input);
-            self.render_batch(Some(index), None)?;
+            .is_some_and(|t| self.pool.is_none() || (t.preserve && t.starting_scene.is_none()));
+        if let Some(index) = target.filter(|_| candidate_first) {
+            self.schedule_switch(index);
+            self.render_returns(input, Some(true))?;
         } else {
             self.render_returns(input, None)?;
         }
@@ -486,10 +529,10 @@ impl ResidentSet {
                 }
             }
         }
-        if candidate_first.is_some() {
+        if candidate_first {
             // On failure the transition is already cancelled. Feed the
             // previous graph unchanged and never run the candidate twice.
-            self.render_returns(input, candidate_first)?;
+            self.render_returns(input, Some(false))?;
         }
         for resident in &mut self.residents {
             resident.observe_tail();
@@ -596,70 +639,62 @@ impl ResidentSet {
         }
         Ok(())
     }
-    fn render_returns(&mut self, input: &[&[f32]], skip: Option<usize>) -> Result<(), String> {
+    fn schedule_switch(&mut self, target: usize) {
+        let width = self.pool.as_ref().map_or(1, |pool| pool.helpers() + 1);
+        let job = |index: usize| (index % width, self.residents[index].estimated_ns);
+        let mut schedule = Schedule::new(job(target), job(self.active));
+        for (index, resident) in self.residents.iter_mut().enumerate() {
+            resident.early = index == target
+                || (width > 1
+                    && index != self.active
+                    && (resident.retained || resident.draining)
+                    && resident.error.is_none()
+                    && schedule.early(index % width, resident.estimated_ns));
+        }
+    }
+
+    fn render_returns(&mut self, input: &[&[f32]], early: Option<bool>) -> Result<(), String> {
+        let active = self.active;
         let target = self.transition.as_ref().map(|t| t.target);
+        let selected = |index: usize, r: &Resident| {
+            early.is_none_or(|first| first == r.early)
+                && (index == active || Some(index) == target || r.retained || r.draining)
+        };
         for index in 0..self.residents.len() {
-            if Some(index) != skip
-                && (index == self.active
-                    || Some(index) == target
-                    || self.residents[index].retained
-                    || self.residents[index].draining)
-            {
+            if selected(index, &self.residents[index]) {
                 self.prepare_input(index, input);
             }
         }
-        self.render_batch(None, skip)
+        self.render_batch(selected)
     }
+
     fn prepare_input(&mut self, index: usize, input: &[&[f32]]) {
-        let resident = &mut self.residents[index];
-        let audible =
-            index == self.active || self.transition.as_ref().is_some_and(|t| t.target == index);
-        if self.transition.is_none() {
-            for (dest, source) in resident.input.iter_mut().zip(input) {
-                if audible {
-                    dest.copy_from_slice(source);
-                } else {
-                    dest.fill(0.0);
-                }
+        let dest = &mut self.residents[index].input;
+        let active = index == self.active;
+        let transition = self.transition.as_ref();
+        let mut silent = !active && transition.is_none_or(|t| t.target != index);
+        if !silent
+            && let Some(t) = transition
+            && t.starting_scene.is_none()
+            && (t.preserve || (!active && t.retained_target))
+        {
+            if t.cursor < t.length - 1 {
+                fade_send(dest, input, t.cursor, t.length, active);
+                return;
             }
-            return;
+            silent = active;
         }
-        for (i, (&left, &right)) in input[0].iter().zip(input[1]).enumerate() {
-            let gain = match &self.transition {
-                Some(t) if t.starting_scene.is_none() && (t.preserve || t.retained_target) => {
-                    let weight = ((t.cursor + i) as f32 / (t.length - 1) as f32).min(1.0);
-                    if index == self.active {
-                        if t.preserve { 1.0 - weight } else { 1.0 }
-                    } else if index == t.target {
-                        weight
-                    } else {
-                        0.0
-                    }
-                }
-                _ => {
-                    if audible {
-                        1.0
-                    } else {
-                        0.0
-                    }
-                }
-            };
-            resident.input[0][i] = left * gain;
-            resident.input[1][i] = right * gain;
+        for (channel, source) in dest.iter_mut().zip(input) {
+            if silent {
+                // Multiplying live guitar by zero can alternate +0 and -0
+                // and restart a NAM model's constant-input window.
+                channel.fill(0.0);
+            } else {
+                channel.copy_from_slice(source);
+            }
         }
     }
-    fn render_batch(&mut self, only: Option<usize>, skip: Option<usize>) -> Result<(), String> {
-        let active = self.active;
-        let target = self.transition.as_ref().map(|t| t.target);
-        let selected = |index: usize, resident: &Resident| {
-            only.is_none_or(|i| i == index)
-                && skip != Some(index)
-                && (only.is_some()
-                    || index == active
-                    || target == Some(index)
-                    || resident.retained
-                    || resident.draining)
-        };
+    fn render_batch(&mut self, selected: impl Fn(usize, &Resident) -> bool) -> Result<(), String> {
         let Some(pool) = &self.pool else {
             for (index, resident) in self.residents.iter_mut().enumerate() {
                 if selected(index, resident) {
@@ -668,24 +703,23 @@ impl ResidentSet {
             }
             return Ok(());
         };
-        let (first, others) = self
-            .residents
-            .split_first_mut()
-            .expect("nonempty resident set");
-        for (offset, resident) in others.iter_mut().enumerate() {
-            let index = offset + 1;
+        // Share consecutive rigs across every thread, including the caller.
+        // Keep the assignment fixed because native ports bind on first use.
+        // Collect jobs in one pass so no second mutable borrow of the slice
+        // can overlap a helper processing its disjoint residents.
+        let width = pool.helpers() + 1;
+        for (index, resident) in self.residents.iter_mut().enumerate() {
             if selected(index, resident) && resident.error.is_none() {
-                // Stable assignment for the full session: native AudioPort binds
-                // to its first render thread, including while it is the candidate.
-                pool.queue(
-                    (index - 1) % pool.helpers(),
-                    crate::render::ResidentJob::block(resident),
-                );
+                let job = crate::render::ResidentJob::block(resident);
+                match index % width {
+                    0 => self.local_jobs.push(job),
+                    thread => pool.queue(thread - 1, job),
+                }
             }
         }
         pool.start();
-        if selected(0, first) {
-            first.process_block();
+        for job in self.local_jobs.drain(..) {
+            job.run();
         }
         // Always join, including when the main resident failed. Owner controls
         // and buffer reuse cannot race work still running on another core.
@@ -704,7 +738,19 @@ impl ResidentSet {
     }
     /// Owner upkeep under the rig lock, without JUCE dispatch.
     pub fn tick(&mut self) -> Result<(), String> {
-        for (index, r) in self.residents.iter_mut().enumerate() {
+        self.tick_range(0, usize::MAX).map(|_| ())
+    }
+
+    // The roster is fixed for the life of the stream. A switch between
+    // batches changes roles, never the index or the owner of a session.
+    pub(crate) fn tick_range(
+        &mut self,
+        start: usize,
+        count: usize,
+    ) -> Result<Option<usize>, String> {
+        let end = start.saturating_add(count).min(self.residents.len());
+        for index in start..end {
+            let r = &mut self.residents[index];
             if r.error.is_some() {
                 continue;
             }
@@ -719,8 +765,11 @@ impl ResidentSet {
                 }
             }
         }
+        if end < self.residents.len() {
+            return Ok(Some(end));
+        }
         self.check_starting_scene();
-        Ok(())
+        Ok(None)
     }
     fn check_starting_scene(&mut self) {
         let Some(transition) = &mut self.transition else {
@@ -759,5 +808,42 @@ impl ResidentSet {
         }
         self.check_starting_scene();
         Ok(())
+    }
+}
+
+fn fade_send(
+    dest: &mut [Vec<f32>; 2],
+    input: &[&[f32]],
+    cursor: usize,
+    length: usize,
+    outgoing: bool,
+) {
+    for (i, (&left, &right)) in input[0].iter().zip(input[1]).enumerate() {
+        let weight = ((cursor + i) as f32 / (length - 1) as f32).min(1.0);
+        let gain = if outgoing { 1.0 - weight } else { weight };
+        dest[0][i] = if gain == 0.0 { 0.0 } else { left * gain };
+        dest[1][i] = if gain == 0.0 { 0.0 } else { right * gain };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fade_send;
+
+    #[test]
+    fn fade_endpoints_send_positive_zero_on_both_channels() {
+        let mut send = [vec![1.0; 5], vec![1.0; 5]];
+        let input: &[&[f32]] = &[&[-1., 1., -1., 1., -1.], &[-2., -2., 2., -2., 2.]];
+        fade_send(&mut send, input, 0, 3, true);
+        assert_eq!(send[0][..2], [-1., 0.5]);
+        assert_eq!(send[1][..2], [-2., -1.]);
+        for channel in &send {
+            assert!(channel[2..].iter().all(|s| s.to_bits() == 0));
+        }
+        fade_send(&mut send, input, 0, 3, false);
+        for channel in &send {
+            assert_eq!(channel[0].to_bits(), 0);
+        }
+        assert_eq!(send[0][1..], [0.5, -1., 1., -1.]);
     }
 }

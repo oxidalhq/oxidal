@@ -31,7 +31,7 @@ pub struct Session {
     pub(crate) graph: PreparedPorts,
     pub(crate) bundle: Bundle,
     pub(crate) initial: std::sync::Arc<Vec<Control>>,
-    pub(crate) initial_eq: Vec<NodeEq>,
+    pub(crate) initial_eq: Arc<Vec<NodeEq>>,
     // The owner edits this between blocks. A status request can hold the
     // same immutable controls while it builds a reply outside the PCM lock.
     state: Arc<Snapshot>,
@@ -293,7 +293,7 @@ impl Session {
             graph,
             bundle,
             initial: controls.into(),
-            initial_eq: eq,
+            initial_eq: eq.into(),
             state: Arc::new(state),
             morph_status: None,
             failed: false,
@@ -500,7 +500,7 @@ impl Session {
     pub(crate) fn capture_snapshot(&self) -> impl FnOnce() -> Snapshot + use<> {
         let captured = Arc::clone(&self.state);
         let morph = self.morph_status.clone();
-        let modified = self.is_modified();
+        let sleep_changed = self.graph.sleep_enabled() != self.initial_sleep_enabled;
         let transitioning = self.graph.scene_transitioning()
             || self.capture_fade_remaining > 0
             || self.sleep_pending.is_some();
@@ -512,11 +512,12 @@ impl Session {
             self.sleep_message.clone(),
         );
         let baseline = self.initial.clone();
-        let eq_unchanged = captured.eq == self.initial_eq;
+        let initial_eq = self.initial_eq.clone();
         let playing_morph = self.playing_morph();
         move || {
             let mut state = Arc::unwrap_or_clone(captured);
-            state.modified = modified;
+            let eq_unchanged = state.eq == *initial_eq;
+            state.modified = Self::modified(&state, &baseline, eq_unchanged, sleep_changed);
             state.scene_transitioning = transitioning;
             state.branch_sleep = branch_sleep;
             state.morph = morph;
@@ -679,18 +680,36 @@ impl Session {
         }
         state
     }
-    pub(crate) fn is_modified(&self) -> bool {
-        self.graph.sleep_enabled() != self.initial_sleep_enabled
-            || self
-                .state
+    // The live owner can capture a whole bank without walking its controls
+    // under the render lock. Only the owner edits these shared snapshots.
+    pub(crate) fn capture_prepared(&self) -> impl FnOnce() -> (String, bool) + use<> {
+        let state = self.state.clone();
+        let initial = self.initial.clone();
+        let initial_eq = self.initial_eq.clone();
+        let sleep_changed = self.graph.sleep_enabled() != self.initial_sleep_enabled;
+        move || {
+            let modified = Self::modified(&state, &initial, state.eq == *initial_eq, sleep_changed);
+            (state.source_revision.clone(), modified)
+        }
+    }
+
+    fn modified(
+        state: &Snapshot,
+        initial: &[Control],
+        eq_unchanged: bool,
+        sleep_changed: bool,
+    ) -> bool {
+        sleep_changed
+            || !eq_unchanged
+            || !state.models.is_empty()
+            || !state.working.is_empty()
+            || state
                 .controls
                 .iter()
-                .zip(self.initial.iter())
+                .zip(initial)
                 .any(|(current, initial)| current.value != initial.value)
-            || self.state.eq != self.initial_eq
-            || !self.state.models.is_empty()
-            || !self.state.working.is_empty()
     }
+
     pub(crate) fn source_revision(&self) -> &str {
         &self.state.source_revision
     }
@@ -1800,6 +1819,19 @@ mod scene_control_tests {
         assert_eq!(finish().scene.as_deref(), Some("a"));
     }
 
+    #[test]
+    fn prepared_status_compares_the_captured_values_after_a_later_edit() {
+        use oxidal_presets::manifest::SCENES_CONTROLS_EXTENSION;
+        let mut rig = prepare(SCENES_CONTROLS_EXTENSION).unwrap();
+        let revision = rig.source_revision().to_owned();
+        let original = rig.capture_prepared();
+        rig.prepare_initial_scene("b".into()).unwrap();
+        let changed = rig.capture_prepared();
+        assert!(rig.snapshot().modified);
+        drop(rig);
+        assert_eq!(original(), (revision.clone(), false));
+        assert_eq!(changed(), (revision, true));
+    }
     #[test]
     fn captured_status_keeps_the_original_scene_after_the_rig_moves_on() {
         use oxidal_presets::manifest::SCENES_CONTROLS_EXTENSION;

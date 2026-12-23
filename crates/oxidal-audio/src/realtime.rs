@@ -9,6 +9,9 @@
 //! normal priority, and the reason is reported.
 //! @see docs/audio.md
 
+mod priority;
+pub use priority::{PriorityGuard, PriorityMutex};
+
 /// Audio thread priority, one above PipeWire's, as PiPedal uses.
 pub const AUDIO_PRIORITY: i32 = 90;
 

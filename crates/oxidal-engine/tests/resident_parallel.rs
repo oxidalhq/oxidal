@@ -122,5 +122,98 @@ fn five_parallel_residents_match_serial_pcm_through_mixed_recalls() {
         assert_eq!(serial.switching(), parallel.switching());
     }
     drop((serial, parallel));
+    // Keep this in the same test because enabling the render thread is
+    // process-wide and the serial comparison must run first.
+    check_failed_switch(&store, &world);
+    check_bank_status(&store, &world);
     std::fs::remove_dir_all(root).unwrap();
+}
+
+// A bank plus the user's modified rig gives an odd final maintenance batch.
+// Finish each status after a switch so a stale index cannot leak into it.
+fn check_bank_status(store: &BundleStore, world: &World) {
+    use oxidal_engine::render::SharedRig;
+    let revisions: Vec<_> = (0..33)
+        .map(|i| store.save(&echo(&format!("Stage {i}"), true)).unwrap())
+        .collect();
+    let mut start = settings(&revisions);
+    start.stream.input.periods = 4;
+    start.stream.output.periods = 4;
+    let shared = SharedRig::new(ResidentSet::new(store, world, &start, 32 * 1024 * 1024).unwrap());
+    for index in 0..revisions.len() {
+        let captured = shared.lock("status").capture_snapshot();
+        let next = (index + 1) % revisions.len();
+        switch(&mut shared.lock("switch"), &revisions[next], 480);
+        for block in 0..10 {
+            shared
+                .render_live(
+                    block * 64,
+                    &[&[0.1; 64], &[0.1; 64]],
+                    &mut [&mut [0.; 64], &mut [0.; 64]],
+                )
+                .unwrap();
+            if block % 8 == 0 {
+                shared.tick().unwrap();
+            }
+        }
+        let snapshot = captured();
+        assert_eq!(snapshot.source_revision, revisions[index]);
+        assert_eq!(snapshot.prepared.len(), 32);
+        assert!(
+            snapshot
+                .prepared
+                .iter()
+                .all(|r| !r.modified && r.error.is_none())
+        );
+        assert!(
+            snapshot
+                .prepared
+                .iter()
+                .map(|r| &r.revision)
+                .eq(revisions.iter().filter(|r| **r != revisions[index]))
+        );
+        assert_eq!(
+            shared.lock("status").snapshot().source_revision,
+            revisions[next]
+        );
+    }
+}
+
+// Only the candidate overflows, on the last sample of its first live block.
+// The previous send must not be faded and the older echo must advance once.
+fn check_failed_switch(store: &BundleStore, world: &World) {
+    let mut candidate: serde_json::Value =
+        serde_json::from_slice(echo("Fail", true).manifest_bytes()).unwrap();
+    candidate["oxidal"]["lv2"][0]["controls"]["gain"] = json!(2);
+    let bad = Bundle::from_parts(serde_json::to_vec(&candidate).unwrap(), BTreeMap::new()).unwrap();
+    let revisions = [
+        store.save(&echo("Tail", true)).unwrap(),
+        store.save(&echo("Active", true)).unwrap(),
+        store.save(&bad).unwrap(),
+    ];
+    let prepare =
+        || ResidentSet::new(store, world, &settings(&revisions), 32 * 1024 * 1024).unwrap();
+    let (mut reference, mut test) = (prepare(), prepare());
+    let block = |set: &mut ResidentSet, input: &[f32; 64]| {
+        let (mut left, mut right) = ([0.0; 64], [0.0; 64]);
+        set.process(&[input, &[0.1; 64]], &mut [&mut left, &mut right])
+            .unwrap();
+        (left, right)
+    };
+    for rig in [&mut reference, &mut test] {
+        block(rig, &[0.25; 64]);
+        switch(rig, &revisions[1], 64);
+        block(rig, &[0.25; 64]);
+        assert!(rig.snapshot().prepared.iter().any(|p| p.tail));
+    }
+    switch(&mut test, &revisions[2], 64);
+    let mut trigger = [0.125; 64];
+    trigger[63] = f32::MAX * 0.75;
+    assert_eq!(block(&mut test, &trigger), block(&mut reference, &trigger));
+    assert!(test.take_switch_error().is_some());
+    assert_eq!(test.snapshot().source_revision, revisions[1]);
+    assert_eq!(
+        block(&mut test, &[0.0; 64]),
+        block(&mut reference, &[0.0; 64])
+    );
 }
