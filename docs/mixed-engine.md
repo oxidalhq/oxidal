@@ -325,22 +325,39 @@ the standard Rust mutex.
 
 For a prepared bank, the owner checks two rigs at a time and releases the
 render lock between groups. It still checks every session on each maintenance
-pass. Status captures the playing rig and prepared alternatives together.
-The owner compares controls and EQ against the saved values after releasing
-the lock. Later edits leave the earlier status intact.
+pass. A status request captures the playing rig, tail states and errors
+together. For banks with more than four residents, the owner then takes
+references to prepared controls in groups of up to four. It releases the
+lock between groups and compares controls and EQ outside the lock. A switch
+during this work does not change which slot was active at capture. If
+another owner takes write access during the read, the worker captures the
+whole reply again under one lock. A cached comparison remains valid only
+while the controls, baselines and sleep setting still match.
+
+A repeated tempo and tap division refresh the active and incoming rigs and
+any returns that are still processing. Changing or clearing the tempo reaches
+the whole bank. In parallel graphs without sleeping branches, the worker
+prepares ready gains and filters before grouping independent amps. Each
+cabinet still runs after its head. Merge inputs keep their original order.
 
 For controller recall, the owner holds a reference to the prepared target
 list. It checks MIDI bindings after releasing the audio lock, then verifies
-the session and revision under the lock before switching. A bank, scene or
-status operation that arrives just before the next expected live block can
+the session and revision under the lock before switching. Bank, scene,
+tempo, host utility and status work near the next expected live block can
 release the lock once and wait for the boundary. The requested delay is
 limited to one fifth of a period or 200 µs, whichever is smaller. The owner
 may wake later under load. The render thread never sleeps for this policy.
 The worker reports its longest lock wait from 100 µs per reporting interval,
 with the last overlapping operation if known.
 
-Look at both the audio deadline counter and the device XRUN counter. The
-worker journal shows the first late render in each reporting interval,
+Look at both the audio deadline counter and the device XRUN counter. For
+each late callback, the worker records the frame and times for host input,
+the rig, host output and the output guard. Lock wait is included in rig time.
+The control thread logs up to 64 records every two seconds. If the buffer
+is full or busy, the worker counts omitted records separately. Recording
+stops when the stream closes, so use the device counters for totals.
+
+The worker journal also shows the first late rig render in each interval,
 including time spent waiting for the rig lock. It gives each sounding rig's
 render thread, elapsed microseconds, native and LV2 times and slowest
 processor or parallel group. A group label identifies the first scheduled
