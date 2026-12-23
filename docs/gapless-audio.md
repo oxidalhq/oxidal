@@ -77,6 +77,23 @@ thread 3    | older return C       |                      |       |
   releases the lock between groups of four prepared control comparisons.
   The Linux lock requests priority inheritance.
 
+## Testing CPU placement on Linux
+
+The optional `render_cpus` list in [device defaults](native-tone3000.md)
+controls the live rig worker at the next playback start. Leave it out or
+use `[]` for normal Linux scheduling. For example, `[3]` keeps the audio
+thread on CPU 3. With `[3, 2, 0, 1]` the three bank helpers also stay on
+CPUs 2, 0 and 1 respectively. Each entry must be distinct. A thread that
+cannot use the requested CPU logs the reason and retains its inherited
+CPU mask. This setting does not reserve cores, change interrupt handling,
+or pin the separate amp and oversampling threads.
+
+Keep the same preparation order and audio settings for both runs. Check
+each thread's `Cpus_allowed_list` under `/proc`, then compare changes in
+`se.nr_migrations`, worst block duration, missed deadlines and XRUNs.
+Fewer migrations alone cannot establish more reliable audio. Remove the
+setting before installing an older version.
+
 ## Three different timing questions
 
 | Question                             | Quantity at 48 kHz                                     | How to verify                                                                                                   |

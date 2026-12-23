@@ -4283,6 +4283,11 @@ export interface NativeDefaultSettings {
     [k: string]: number;
   };
   /**
+   * Linux CPU numbers for the live audio thread, then up to three bank helpers.
+   * Missing entries keep the system's scheduling choices.
+   */
+  render_cpus?: number[];
+  /**
    * Exact saved rig revision to Multi-core choice. Omit to inherit the device setting.
    */
   rig_multi_core?: {

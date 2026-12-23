@@ -9,6 +9,12 @@
 //! normal priority, and the reason is reported.
 //! @see docs/audio.md
 
+#[cfg(all(target_os = "linux", feature = "alsa"))]
+mod affinity;
+
+#[cfg(all(target_os = "linux", feature = "alsa"))]
+pub use affinity::place_render_thread;
+
 mod priority;
 pub use priority::{PriorityGuard, PriorityMutex};
 #[cfg(all(target_os = "linux", target_env = "gnu", feature = "alsa"))]

@@ -26,6 +26,10 @@ pub struct Settings {
     /// Limit new default thread stacks in the Linux glibc live rig worker.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub compact_worker_stacks: bool,
+    /// Linux CPU numbers for the live audio thread, then up to three bank helpers.
+    /// Missing entries keep the system's scheduling choices.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub render_cpus: Vec<u16>,
     /// Exact saved rig revision to Multi-core choice. Omit to inherit the device setting.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub rig_multi_core: BTreeMap<String, bool>,
@@ -39,6 +43,7 @@ impl Default for Settings {
             multi_core: true,
             cortex_a76_full: false,
             compact_worker_stacks: false,
+            render_cpus: Vec::new(),
             rig_multi_core: BTreeMap::new(),
             parameters: BTreeMap::from([("osEnabled".into(), 1.0), ("osFactor".into(), 1.0)]),
         }
@@ -46,6 +51,15 @@ impl Default for Settings {
 }
 impl Settings {
     pub fn validate(&self) -> Result<(), String> {
+        if self.render_cpus.len() > 4
+            || self
+                .render_cpus
+                .iter()
+                .enumerate()
+                .any(|(i, cpu)| *cpu >= 1024 || self.render_cpus[..i].contains(cpu))
+        {
+            return Err("Choose up to four distinct render CPUs from 0 to 1023".into());
+        }
         if self.rig_multi_core.len() > MAX_RIG_OVERRIDES
             || self.rig_multi_core.keys().any(|revision| {
                 revision.len() != 64
@@ -192,6 +206,29 @@ mod tests {
         assert!(s.validate().is_err());
     }
     #[test]
+    fn render_cpus_are_optional_bounded_and_distinct() {
+        for cpus in [vec![], vec![3], vec![3, 2, 0, 1]] {
+            assert!(
+                Settings {
+                    render_cpus: cpus,
+                    ..Settings::default()
+                }
+                .validate()
+                .is_ok()
+            );
+        }
+        for cpus in [vec![1, 2, 1], vec![1024], vec![0, 1, 2, 3, 4]] {
+            assert!(
+                Settings {
+                    render_cpus: cpus,
+                    ..Settings::default()
+                }
+                .validate()
+                .is_err()
+            );
+        }
+    }
+    #[test]
     fn defaults_roundtrip_stale_and_corruption() {
         let root = std::env::temp_dir().join(format!(
             "oxidal-defaults-{}-{}",
@@ -207,6 +244,7 @@ mod tests {
         settings.multi_core = true;
         settings.cortex_a76_full = true;
         settings.compact_worker_stacks = true;
+        settings.render_cpus = vec![3, 2, 0, 1];
         settings.rig_multi_core.insert("f".repeat(64), false);
         let update = Update {
             expected_revision: initial.revision,

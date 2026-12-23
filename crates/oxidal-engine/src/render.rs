@@ -562,9 +562,14 @@ pub(crate) struct RenderPool {
 impl RenderPool {
     /// Spawned on the owner thread while the graph is built, never in render.
     pub(crate) fn new(helpers: usize, jobs_each: usize) -> Result<Self, String> {
-        Self::named(helpers, jobs_each, "oxidal-lane")
+        Self::named(helpers, jobs_each, "oxidal-lane", &[])
     }
-    pub(crate) fn named(helpers: usize, jobs_each: usize, name: &str) -> Result<Self, String> {
+    pub(crate) fn named(
+        helpers: usize,
+        jobs_each: usize,
+        name: &str,
+        cpus: &[u16],
+    ) -> Result<Self, String> {
         let mut pool = Self {
             helpers: Vec::with_capacity(helpers),
         };
@@ -577,11 +582,19 @@ impl RenderPool {
                 waiter: std::cell::UnsafeCell::new(None),
             });
             let worker = mailbox.clone();
+            #[cfg(all(target_os = "linux", feature = "worker"))]
+            let cpu = cpus.get(index).copied();
+            #[cfg(not(all(target_os = "linux", feature = "worker")))]
+            let _ = cpus;
             let thread = std::thread::Builder::new()
                 .name(format!("{name}-{}", index + 1))
                 .spawn(move || {
                     if !BACKGROUND_RENDER.load(Ordering::Acquire) {
                         oxidal_audio::realtime::enter();
+                        #[cfg(all(target_os = "linux", feature = "worker"))]
+                        if let Some(cpu) = cpu {
+                            oxidal_audio::realtime::place_render_thread(cpu);
+                        }
                     }
                     loop {
                         while worker.state.load(Ordering::Acquire) != READY {

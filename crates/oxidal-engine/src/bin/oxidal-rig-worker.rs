@@ -298,12 +298,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         Err(_) => (serde_json::from_slice::<StartRig>(&bytes)?, None),
     };
     settings.validate()?;
+    let defaults = model_root
+        .as_deref()
+        .map(oxidal_tone3000::preferences::read)
+        .transpose()?
+        .map(|snapshot| snapshot.settings)
+        .unwrap_or_default();
+    let cpus = defaults.render_cpus.as_slice();
     #[cfg(target_env = "gnu")]
-    if let Some(root) = &model_root
-        && oxidal_tone3000::preferences::read(root)?
-            .settings
-            .compact_worker_stacks
-    {
+    if defaults.compact_worker_stacks {
         let (before, after) = oxidal_audio::realtime::compact_worker_stacks()?;
         eprintln!("Rig default thread stacks {before} -> {after} bytes");
     }
@@ -353,12 +356,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         "Rig A2 engine {} {}",
         info["a2Engine"], info["a2InstructionSet"]
     );
-    let mut session = ResidentSet::new_with_models(
+    let mut session = ResidentSet::new_with_bank_cpus(
         &store,
         &world,
         &settings,
         BUFFER_BUDGET,
         model_root.as_deref(),
+        cpus.get(1..).unwrap_or_default(),
     )?;
     if let Some(scene) = starting_scene {
         session.active_mut().prepare_initial_scene(scene)?;
@@ -396,6 +400,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         u64::from(settings.stream.input.period_frames * (settings.stream.output.periods - 1));
     let result = std::thread::scope(|scope| -> Result<(), Box<dyn std::error::Error>> {
         let render = scope.spawn(|| {
+            if let Some(&cpu) = cpus.first() {
+                oxidal_audio::realtime::place_render_thread(cpu);
+            }
             // Moved in: only the render thread receives host utilities.
             let host_recv = host_recv;
             let outcome = (|| -> Result<(), String> {

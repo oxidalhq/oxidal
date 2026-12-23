@@ -136,7 +136,26 @@ impl ResidentSet {
         budget: usize,
         model_root: Option<&std::path::Path>,
     ) -> Result<Self, String> {
-        Self::new_with_processing(store, world, settings, budget, model_root, None)
+        Self::new_with_processing(store, world, settings, budget, model_root, None, &[])
+    }
+    /// Live playback only. The calling audio thread is placed by the worker.
+    pub fn new_with_bank_cpus(
+        store: &BundleStore,
+        world: &World,
+        settings: &StartRig,
+        budget: usize,
+        model_root: Option<&std::path::Path>,
+        helper_cpus: &[u16],
+    ) -> Result<Self, String> {
+        Self::new_with_processing(
+            store,
+            world,
+            settings,
+            budget,
+            model_root,
+            None,
+            helper_cpus,
+        )
     }
     /// Offline trials of one rig: `processing` replaces its saved choices in
     /// memory. The stored bundle keeps its own.
@@ -147,6 +166,7 @@ impl ResidentSet {
         budget: usize,
         model_root: Option<&std::path::Path>,
         processing: Option<&oxidal_presets::manifest::RigProcessing>,
+        helper_cpus: &[u16],
     ) -> Result<Self, String> {
         if processing.is_some() && !settings.prepared.is_empty() {
             return Err("Temporary processing applies to a single rig".into());
@@ -257,6 +277,7 @@ impl ResidentSet {
                 helpers,
                 per_thread,
                 "oxidal-set",
+                helper_cpus,
             )?)
         } else {
             None

@@ -2737,7 +2737,7 @@ async fn native_device_defaults_are_durable_validated_and_revision_checked() {
         .collect();
     let request = json!({"expected_revision":initial["revision"],"settings":{
         "nam_size":0.75, "multi_core":true, "cortex_a76_full":true,
-        "rig_multi_core":overrides, "compact_worker_stacks":true,
+        "rig_multi_core":overrides, "compact_worker_stacks":true, "render_cpus":[3,2,0,1],
         "parameters":{"osFactor":0.5,"inputCalibrationLevel":0.6}
     }});
     let response = client.post(&endpoint).json(&request).send().await.unwrap();
@@ -2747,6 +2747,7 @@ async fn native_device_defaults_are_durable_validated_and_revision_checked() {
     assert_eq!(saved["settings"]["multi_core"], true);
     assert_eq!(saved["settings"]["cortex_a76_full"], true);
     assert_eq!(saved["settings"]["compact_worker_stacks"], true);
+    assert_eq!(saved["settings"]["render_cpus"], json!([3, 2, 0, 1]));
     assert_ne!(saved["revision"], initial["revision"]);
     assert_eq!(
         client
