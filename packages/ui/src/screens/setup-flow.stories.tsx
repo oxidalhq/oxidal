@@ -54,6 +54,8 @@ export const WalkThrough: StoryObj = {
     const heading = async (name: string) =>
       expect(await canvas.findByRole('heading', { name })).toBeVisible();
     await press('Start setup');
+    await heading('Which country are you in?');
+    await press('Use this country');
     await press('Join Home 5G');
     await userEvent.type(canvas.getByLabelText('Wi-Fi password'), 'loud amp 1');
     await press('Join');

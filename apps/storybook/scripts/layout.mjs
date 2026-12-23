@@ -35,9 +35,9 @@ const CONTRAST = [
   ['BOOX portrait', 'epaper'],
   ['Z Fold 4 cover', 'epaper'],
 ];
-// These viewports allow horizontal scrolling or panning.
+// These viewports scroll, pan or cut off their contents on purpose.
 const SCROLLERS =
-  '[data-slot=route],[data-slot=chain],[data-slot=chain-canvas],[data-slot=pan-zoom],[data-slot=tabs-list],[data-slot=stem-mixer],[data-slot=scroll-area],[data-slot=sheet-viewer],.orb-stage';
+  '[data-slot=route],[data-slot=chain],[data-slot=chain-canvas],[data-slot=pan-zoom],[data-slot=tabs-list],[data-slot=stem-mixer],[data-slot=scroll-area],[data-slot=sheet-viewer],[data-slot=setup-art],.orb-stage';
 
 // CI runs each device in a separate job; local runs cover every device.
 if (process.env.OXIDAL_SKIP_LAYOUT === '1') {

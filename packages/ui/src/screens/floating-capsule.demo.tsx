@@ -614,7 +614,8 @@ export function C2Sample({
         className="relative flex h-dvh flex-col bg-background text-foreground"
       >
         {capsule}
-        <main className="min-h-0 flex-1 overflow-y-auto pt-16">
+        {/* Setup brings its own main landmark. */}
+        <div className="min-h-0 flex-1 overflow-y-auto pt-16">
           <Setup
             wordmark={false}
             step="welcome"
@@ -628,7 +629,7 @@ export function C2Sample({
               onRig={() => setWhere('rig')}
             />
           </Setup>
-        </main>
+        </div>
         {footer}
       </div>
     );

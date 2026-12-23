@@ -280,6 +280,7 @@ export function SetupArt({
   return (
     <div
       aria-hidden="true"
+      data-slot="setup-art"
       className={cn(
         'flex items-center justify-center overflow-hidden rounded-xl bg-brand/12',
         className,
