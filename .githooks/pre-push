@@ -4,6 +4,8 @@
 # Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 set -eu
+# Git names each branch it pushes, with the commit GitHub has now.
+read -r _ _ _ pushed_to || pushed_to=
 rust_bin=$(dirname "$(rustup which --toolchain 1.95.0 rustc)")
 PATH="$rust_bin:$PATH"
 RUSTC="$rust_bin/rustc"
@@ -19,3 +21,5 @@ else
   rustup run 1.95.0 cargo clippy --locked --workspace --all-targets -- -D warnings
 fi
 python3 scripts/check_repository.py
+# Every screen that uses a changed file must pass its story tests and layout.
+node apps/storybook/scripts/changed-stories.mjs "$pushed_to"

@@ -212,4 +212,4 @@ Run the package's `pnpm exec eslint . --fix`, followed by its Prettier formatter
 The repository VS Code settings enable ESLint fixes on explicit save. Prettier
 handles formatting and does not compete with ESLint for import sorting.
 
-The installed pre-push hook checks unused web exports with Knip, unused TypeScript locals and parameters in the web, design-system and Storybook projects, and Rust warnings with Clippy before scanning the repository boundary. Public library exports remain a reviewed API; the web Knip check is not a complete unused-export audit of the design system.
+The installed pre-push hook checks unused web exports with Knip, unused TypeScript locals and parameters in the web, design-system and Storybook projects, and Rust warnings with Clippy before scanning the repository boundary. It then finds every story that uses a changed file, runs its story tests, and checks its layout on the narrowest and the widest screen. A change that reaches more than 200 stories leaves the layout check to CI. Public library exports remain a reviewed API; the web Knip check is not a complete unused-export audit of the design system.
