@@ -376,6 +376,45 @@ impl Network {
         }
         Err("Kernel did not accept the requested wireless country")
     }
+    /// The hotspot keeps running, so the browser that asked stays connected.
+    async fn set_country(&mut self, country: &str) -> Result<()> {
+        if self.pending.is_some() {
+            return Err("Finish the pending network change first");
+        }
+        let previous =
+            fs::read(&self.region).map_err(|_| "Managed wireless country is unavailable")?;
+        atomic(&self.region, format!("COUNTRY={country}\n").as_bytes())?;
+        let mut applied = self.apply_region().await;
+        if applied.is_ok() {
+            applied = self.hotspot_channel_allowed().await;
+        }
+        if let Err(error) = applied {
+            atomic(&self.region, &previous)?;
+            self.apply_region().await?;
+            return Err(error);
+        }
+        self.message = "Wireless country saved".into();
+        Ok(())
+    }
+    async fn hotspot_channel_allowed(&self) -> Result<()> {
+        let value = nm(&[
+            "--get-values",
+            "802-11-wireless.channel",
+            "connection",
+            "show",
+            "id",
+            "oxidal-hotspot",
+        ])
+        .await?;
+        let channel = value.trim().parse::<u8>().unwrap_or(0);
+        let radio = self.status(false).await?.radio;
+        if channel == 0 || radio.is_some_and(|radio| radio.channels.contains(&channel)) {
+            return Ok(());
+        }
+        Err(
+            "The hotspot uses a channel that this country does not allow. Set it to Automatic in Settings → Network first",
+        )
+    }
     async fn radio(&self, interface: &str) -> Result<crate::radio::Radio> {
         let country = fs::read_to_string(&self.region)
             .ok()
@@ -1100,6 +1139,7 @@ impl Network {
                         saved_connect: true,
                         open_join: true,
                         hotspot_radio: true,
+                        country: true,
                     }),
                     ..Default::default()
                 });
@@ -1193,6 +1233,7 @@ impl Network {
                     self.message = "Network settings saved".into();
                 }
             }
+            Command::Country { country } => self.set_country(&country).await?,
             Command::Forget { uuid } => {
                 if self.pending.is_some() {
                     return Err("Finish the pending network change first");
@@ -1835,6 +1876,55 @@ mod tests {
                         }
                     );
                     assert!(!fixture.root.join("state/pending.json").exists());
+                    COMMANDS.with(|q| assert!(q.borrow().is_empty()));
+                })
+                .await;
+        }
+    }
+
+    #[tokio::test]
+    async fn country_changes_keep_the_hotspot_running_or_go_back() {
+        for (channel, allowed) in [("0\n", true), ("6\n", true), ("11\n", false)] {
+            let fixture = Fixture::new();
+            let mut network = fixture.network();
+            fs::write(&network.region, b"COUNTRY=NZ\n").unwrap();
+            let readback = || {
+                let mut commands = status();
+                commands.extend(radio_readback());
+                commands
+            };
+            // Any command that restarts a connection would fail this list.
+            let mut commands = responses(&[
+                ("iw reg set AU", Ok("")),
+                ("iw reg get", Ok("global\ncountry AU: DFS-ETSI\n")),
+                ("802-11-wireless.channel", Ok(channel)),
+            ]);
+            commands.extend(readback());
+            if allowed {
+                commands.extend(readback());
+            } else {
+                commands.extend(responses(&[
+                    ("iw reg set NZ", Ok("")),
+                    ("iw reg get", Ok("global\ncountry NZ: DFS-ETSI\n")),
+                ]));
+            }
+            COMMANDS
+                .scope(RefCell::new(commands), async {
+                    let result = network
+                        .command(Command::Country {
+                            country: "AU".into(),
+                        })
+                        .await;
+                    assert_eq!(result.is_ok(), allowed);
+                    let saved = fs::read(&network.region).unwrap();
+                    assert_eq!(
+                        saved,
+                        if allowed {
+                            b"COUNTRY=AU\n"
+                        } else {
+                            b"COUNTRY=NZ\n"
+                        }
+                    );
                     COMMANDS.with(|q| assert!(q.borrow().is_empty()));
                 })
                 .await;

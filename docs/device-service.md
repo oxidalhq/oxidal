@@ -245,8 +245,13 @@ Setup keeps its step in `setup.json` beside the presets, because the browser may
 come back at another address after a Wi-Fi change. A missing or damaged file
 only means setup starts from the beginning.
 
+The `country` request changes the wireless country without restarting the
+hotspot, so the browser stays connected and there is nothing to confirm. It goes
+back if the radio refuses the country or the hotspot's fixed channel is not
+allowed there. `hotspot_radio` changes the channel too, and restarts the hotspot.
+
 The root service reports which newer requests it supports: `saved_connect`,
-`open_join`, `hotspot_radio` and `guarded_power`. A daemon paired with an older
+`open_join`, `hotspot_radio`, `country` and `guarded_power`. A daemon paired with an older
 root service gets a clear "update the service" error for the ones it lacks.
 
 ### Updating the root service

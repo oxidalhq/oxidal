@@ -41,6 +41,10 @@ pub enum Command {
         country: String,
         channel: u8,
     },
+    /// Use another country's radio rules without restarting the hotspot.
+    Country {
+        country: String,
+    },
     Connect {
         interface: String,
         uuid: String,
@@ -91,6 +95,7 @@ impl std::fmt::Debug for Command {
             Self::NetworkCapabilities {} => "NetworkCapabilities",
             Self::JoinOpen { .. } => "JoinOpen",
             Self::HotspotRadio { .. } => "HotspotRadio",
+            Self::Country { .. } => "Country",
             Self::Connect { .. } => "Connect",
             Self::Join { .. } => "Join [redacted]",
             Self::Hotspot { .. } => "Hotspot [redacted]",
@@ -114,6 +119,7 @@ impl Command {
             Self::HotspotRadio {
                 country, channel, ..
             } => (Some(country.as_str()), Some(*channel)),
+            Self::Country { country } => (Some(country.as_str()), None),
             _ => (None, None),
         };
         if country
@@ -216,6 +222,8 @@ pub struct NetworkCapabilities {
     pub open_join: bool,
     #[serde(default)]
     pub hotspot_radio: bool,
+    #[serde(default)]
+    pub country: bool,
     pub schema_version: u8,
     pub saved_connect: bool,
 }
@@ -436,10 +444,16 @@ mod tests {
                 .is_err()
             );
         }
+        for (country, good) in [("AU", true), ("au", false), ("AUS", false), ("A;", false)] {
+            let command = Command::Country {
+                country: country.into(),
+            };
+            assert_eq!(command.validate().is_ok(), good, "{country}");
+        }
         let old: NetworkCapabilities =
             serde_json::from_value(serde_json::json!({"schema_version":1,"saved_connect":true}))
                 .unwrap();
-        assert!(!old.open_join && !old.hotspot_radio && !old.guarded_power);
+        assert!(!old.open_join && !old.hotspot_radio && !old.country && !old.guarded_power);
     }
 
     #[test]

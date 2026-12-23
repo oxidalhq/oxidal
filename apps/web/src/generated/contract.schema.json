@@ -4311,6 +4311,21 @@
           "required": ["type", "interface", "country", "channel"]
         },
         {
+          "description": "Use another country's radio rules without restarting the hotspot.",
+          "type": "object",
+          "properties": {
+            "country": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "country"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type", "country"]
+        },
+        {
           "type": "object",
           "properties": {
             "interface": {
@@ -10128,6 +10143,10 @@
       "description": "Versioned privileged features; ordinary helper status replies omit this record.\n@see docs/device-service.md",
       "type": "object",
       "properties": {
+        "country": {
+          "type": "boolean",
+          "default": false
+        },
         "guarded_power": {
           "type": "boolean",
           "default": false

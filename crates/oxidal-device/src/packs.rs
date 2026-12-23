@@ -404,6 +404,7 @@ mod tests {
             serde_json::json!({"type": "network_capabilities"}),
             serde_json::json!({"type": "join_open", "interface": "wlan0", "ssid": "Test"}),
             serde_json::json!({"type": "hotspot_radio", "interface": "wlan0", "country": "NZ", "channel": 6}),
+            serde_json::json!({"type": "country", "country": "NZ"}),
             serde_json::json!({"type": "connect", "interface": "wlan0", "uuid": uuid}),
             serde_json::json!({"type": "join", "interface": "wlan0", "ssid": "Test", "password": "never-echo-test"}),
             serde_json::json!({"type": "hotspot", "interface": "wlan0", "ssid": "Test", "password": "never-echo-test"}),

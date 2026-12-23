@@ -987,6 +987,10 @@ export type Command3 =
       type: 'hotspot_radio';
     }
   | {
+      country: string;
+      type: 'country';
+    }
+  | {
       interface: string;
       type: 'connect';
       uuid: string;
@@ -4409,6 +4413,7 @@ export interface NetworkState {
  * @see docs/device-service.md
  */
 export interface NetworkCapabilities {
+  country?: boolean;
   guarded_power?: boolean;
   hotspot_radio?: boolean;
   open_join?: boolean;
