@@ -546,9 +546,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 if !rig.healthy() {
                     return Err("Rig failed before confirming startup".into());
                 }
-                let finish = rig.capture_snapshot();
-                drop(rig);
-                let mut control = finish();
+                let mut control = rig.into_snapshot();
                 control.midi = midi.status.clone();
                 responses.send(WorkerReply {
                     control,
@@ -592,8 +590,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     return Err("Rig failed before confirming the preset switch".into());
                 }
                 let error = rig.take_switch_error();
-                let finish = rig.capture_snapshot();
-                drop(rig);
+                let mut control = rig.into_snapshot();
                 if error.is_none() {
                     midi.begin_rig_change();
                     if let Some(settings) = switch_midi.take() {
@@ -602,7 +599,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 } else {
                     switch_midi = None;
                 }
-                let mut control = finish();
                 control.midi = midi.status.clone();
                 responses.send(WorkerReply {
                     control,
@@ -785,9 +781,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if !rig.healthy() {
                 return Err(error.unwrap_or_else(|| "Rig failed".into()).into());
             }
-            let finish = rig.capture_snapshot();
-            drop(rig);
-            let mut control = finish();
+            let mut control = rig.into_snapshot();
             // Validate against the same captured controls we return. Building a
             // second full snapshot under the lock can cost an audio period.
             let error = if let Some(settings) = pending_midi {

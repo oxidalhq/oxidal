@@ -369,40 +369,69 @@ impl ResidentSet {
         self.capture_snapshot()()
     }
     pub fn capture_snapshot(&self) -> impl FnOnce() -> Snapshot + use<> {
-        let finish = self.residents[self.active].session.capture_snapshot();
+        let (active, finish) = self.capture_overview();
+        let prepared = self
+            .prepared_range(0, self.residents.len(), active)
+            .collect::<Vec<_>>();
+        move || finish(prepared.into_iter().map(|read| read()).collect())
+    }
+
+    // The owner alone changes these values. Audio can advance roles and
+    // tails between batches without changing any saved control comparison.
+    pub(crate) fn prepared_range(
+        &self,
+        start: usize,
+        end: usize,
+        active: usize,
+    ) -> impl Iterator<Item = impl FnOnce() -> (String, bool) + use<>> + '_ {
+        self.residents[start..end]
+            .iter()
+            .enumerate()
+            .filter(move |(offset, _)| start + offset != active)
+            .map(|(_, r)| r.session.capture_prepared())
+    }
+
+    // Capture all audio-dependent values at one instant. The prepared
+    // comparisons skip the slot active at this instant, even if playback moves.
+    pub(crate) fn capture_overview(
+        &self,
+    ) -> (usize, impl FnOnce(Vec<(String, bool)>) -> Snapshot + use<>) {
+        let active = self.active;
+        let finish = self.residents[active].session.capture_snapshot();
         let buffer_bytes = self.buffer_bytes;
         let latency_frames = self.latency;
-        let prepared = self
+        let roles = self
             .residents
             .iter()
             .enumerate()
-            .filter(|(i, _)| *i != self.active)
+            .filter(|(i, _)| *i != active)
             .map(|(i, r)| {
-                let status = r.session.capture_prepared();
-                let name = r.name.clone();
-                let error = r.error.clone();
                 let tail = r.retained || r.draining;
                 let rendering = tail || self.transition.as_ref().is_some_and(|t| t.target == i);
-                move || {
-                    let (revision, modified) = status();
-                    PreparedStatus {
+                (r.name.clone(), r.error.clone(), tail, rendering)
+            })
+            .collect::<Vec<_>>();
+        (active, move |prepared: Vec<(String, bool)>| {
+            let mut state = finish();
+            state.buffer_bytes = buffer_bytes;
+            state.latency_frames = latency_frames;
+            assert_eq!(prepared.len(), roles.len());
+            state.prepared = roles
+                .into_iter()
+                .zip(prepared)
+                .map(
+                    |((name, error, tail, rendering), (revision, modified))| PreparedStatus {
                         revision,
                         name: name.to_string(),
                         modified,
                         error,
                         rendering,
                         tail,
-                    }
-                }
-            })
-            .collect::<Vec<_>>();
-        move || {
-            let mut state = finish();
-            state.buffer_bytes = buffer_bytes;
-            state.latency_frames = latency_frames;
-            state.prepared = prepared.into_iter().map(|finish| finish()).collect();
+                    },
+                )
+                .collect();
             state
-        }
+        })
     }
     pub fn switch(&mut self, command: SwitchCommand) -> Result<(), String> {
         self.switch_with_scene(command, None)

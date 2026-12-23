@@ -141,6 +141,7 @@ fn check_bank_status(store: &BundleStore, world: &World) {
     start.stream.output.periods = 4;
     let shared = SharedRig::new(ResidentSet::new(store, world, &start, 32 * 1024 * 1024).unwrap());
     for index in 0..revisions.len() {
+        let polled = shared.lock("status").into_snapshot();
         let captured = shared.lock("status").capture_snapshot();
         let next = (index + 1) % revisions.len();
         switch(&mut shared.lock("switch"), &revisions[next], 480);
@@ -157,6 +158,10 @@ fn check_bank_status(store: &BundleStore, world: &World) {
             }
         }
         let snapshot = captured();
+        assert_eq!(
+            serde_json::to_value(&polled).unwrap(),
+            serde_json::to_value(&snapshot).unwrap()
+        );
         assert_eq!(snapshot.source_revision, revisions[index]);
         assert_eq!(snapshot.prepared.len(), 32);
         assert!(

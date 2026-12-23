@@ -55,6 +55,7 @@ pub struct SharedRig {
 
 #[derive(Debug)]
 struct LockedRig {
+    owner_changes: u64,
     session: crate::ResidentSet,
     timing: LockTiming,
     last_block: Option<Instant>,
@@ -246,6 +247,7 @@ impl SharedRig {
     pub fn new(rig: crate::ResidentSet) -> Self {
         Self {
             rig: PriorityMutex::new(LockedRig {
+                owner_changes: 0,
                 late: LateBlocks::new(&rig),
                 session: rig,
                 timing: LockTiming::default(),
@@ -268,6 +270,7 @@ impl SharedRig {
             guard = self.rig.lock();
         }
         OwnerGuard {
+            shared: self,
             guard: Some(guard),
             what,
             since: Instant::now(),
@@ -350,9 +353,49 @@ impl SharedRig {
 /// An owner hold of the rig; a slow one is logged when it ends.
 #[derive(Debug)]
 pub struct OwnerGuard<'a> {
+    shared: &'a SharedRig,
     guard: Option<PriorityGuard<'a, LockedRig>>,
     what: &'static str,
     since: Instant,
+}
+impl OwnerGuard<'_> {
+    /// Polling bank status must not hold up a whole audio block. The only
+    /// writer of controls is the owner. If a second owner edits between
+    /// reads, fall back to a single coherent capture instead of retrying.
+    pub fn into_snapshot(self) -> crate::protocol::Snapshot {
+        let shared = self.shared;
+        let guard = self;
+        let count = guard.render_budget().1;
+        if count <= 4 {
+            let finish = guard.capture_snapshot();
+            drop(guard);
+            return finish();
+        }
+        let epoch = guard.owner_changes();
+        let (active, finish) = guard.capture_overview();
+        drop(guard);
+        let mut prepared = Vec::with_capacity(count);
+        let mut batch = Vec::with_capacity(4);
+        for start in (0..count).step_by(4) {
+            let guard = shared.lock("prepared status");
+            if guard.owner_changes() != epoch {
+                let fresh = guard.capture_snapshot();
+                drop(guard);
+                return fresh();
+            }
+            batch.extend(guard.prepared_range(start, (start + 4).min(count), active));
+            drop(guard);
+            prepared.extend(batch.drain(..).map(|read| read()));
+        }
+        finish(prepared)
+    }
+
+    fn owner_changes(&self) -> u64 {
+        self.guard
+            .as_ref()
+            .expect("owner guard is live")
+            .owner_changes
+    }
 }
 impl std::ops::Deref for OwnerGuard<'_> {
     type Target = crate::ResidentSet;
@@ -362,7 +405,9 @@ impl std::ops::Deref for OwnerGuard<'_> {
 }
 impl std::ops::DerefMut for OwnerGuard<'_> {
     fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.guard.as_mut().expect("owner guard is live").session
+        let guard = self.guard.as_mut().expect("owner guard is live");
+        guard.owner_changes = guard.owner_changes.wrapping_add(1);
+        &mut guard.session
     }
 }
 impl Drop for OwnerGuard<'_> {
