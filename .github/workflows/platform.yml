@@ -76,6 +76,10 @@ jobs:
           rustup run 1.95.0 rust-script scripts/release.rs verify "$RUNNER_TEMP/$name" "$GITHUB_SHA"
       - name: Start the bundle on supported systems
         run: rustup run 1.95.0 rust-script scripts/release.rs test-linux
+      - name: Make the Debian package
+        run: rustup run 1.95.0 rust-script scripts/release.rs package
+      - name: Install, upgrade and remove the package on supported systems
+        run: rustup run 1.95.0 rust-script scripts/release.rs test-packages
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: platform-${{ matrix.os }}
@@ -83,6 +87,14 @@ jobs:
             .local/artifacts/*.tar.gz
             .local/artifacts/*.sha256
             .local/artifacts/*/manifest.json
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 14
+      # A separate download, so a tester gets only the installable file.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: oxidal-deb-${{ matrix.os == 'ubuntu-24.04' && 'amd64' || 'arm64' }}
+          path: .local/artifacts/*.deb
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 14

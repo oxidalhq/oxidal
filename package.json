@@ -30,6 +30,8 @@
     "lv2:check": "node scripts/tooling.mjs lv2-check",
     "brand:render": "node scripts/branding.mjs",
     "build:linux": "rust-script scripts/release.rs build-linux",
+    "build:packages": "rust-script scripts/release.rs package",
+    "test:packages": "rust-script scripts/release.rs test-packages",
     "deploy:local": "node scripts/deploy-local.mjs"
   },
   "devDependencies": {

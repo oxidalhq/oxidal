@@ -269,6 +269,10 @@ def appliance_files(bundle, access, hotspot):
     files.update({'usr/local/lib/lv2/' + name.removeprefix('opt/oxidal/lv2/'): content
                   for name, content in list(files.items()) if name.startswith('opt/oxidal/lv2/')})
     files['etc/systemd/system/oxidald.service'] = (HERE / 'config/oxidald.service').read_bytes()
+    # This image loads the effects from the folder that development deploys replace.
+    files['etc/systemd/system/oxidald.service.d/appliance.conf'] = (
+        (HERE / 'config/oxidald-appliance.conf').read_bytes()
+        + b'Environment=LV2_PATH=/usr/lib/lv2:/usr/local/lib/lv2\n')
     files['etc/systemd/system/oxidal-admin-terminal.service'] = (HERE / 'config/oxidal-admin-terminal.service').read_bytes()
     files['etc/systemd/system/oxidal-terminal.service'] = (HERE / 'config/oxidal-terminal.service').read_bytes()
     files['etc/systemd/system/oxidal-debug.service'] = (HERE / 'config/oxidal-debug.service').read_bytes()

@@ -3,6 +3,7 @@
 ## Use Oxidal
 
 - [Set up a Raspberry Pi 5](setup.md)
+- [Install on Ubuntu, Debian or Raspberry Pi OS](install.md)
 - [Build the Raspberry Pi image](../os/README.md)
 - [Set up audio and start playback](audio.md)
 - [Use the browser interface](interface.md)

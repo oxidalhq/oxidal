@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+set -e
+if [ -d /run/systemd/system ]; then
+  if [ "$1" = upgrade ] && systemctl is-active --quiet oxidald.service; then
+    touch /run/oxidal-was-running
+  fi
+  systemctl stop oxidald.service oxidal-packs.service || true
+fi
+if [ "$1" = remove ]; then
+  systemctl disable --quiet oxidald.service oxidal-packs.service || true
+fi

@@ -1,0 +1,75 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+set -e
+running() { [ -d /run/systemd/system ]; }
+
+# Bash opens the connection itself, so the package needs no download tool.
+answers() {
+  local line
+  {
+    exec 3<>/dev/tcp/127.0.0.1/3210 &&
+      printf 'GET /api/v1/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 &&
+      IFS= read -r -t 5 line <&3
+  } 2>/dev/null
+  [[ $line == *' 200 '* ]]
+}
+
+healthy() {
+  for _ in $(seq 60); do
+    # Each check gets its own shell, which also closes the connection.
+    if (answers); then return 0; fi
+    # systemd keeps restarting a program that stops, so count the restarts.
+    if [ "$(systemctl show -p NRestarts --value oxidald.service)" -ge 3 ]; then return 1; fi
+    sleep 1
+  done
+  return 1
+}
+
+if [ "$1" = configure ]; then
+  if [ -e /opt/oxidal/.restored ]; then
+    echo 'The previous Oxidal version is still in place because the last upgrade did not start.' >&2
+    echo 'Install a newer oxidal package to try again.' >&2
+    exit 1
+  fi
+  systemd-sysusers oxidal.conf
+  start=no
+  if [ -z "$2" ] || [ -e /run/oxidal-new-install ]; then
+    systemctl enable --quiet oxidal-packs.service
+    # On a desktop the audio interface belongs to the desktop until the player
+    # opens Oxidal from the menu. Ubuntu Server has no display manager.
+    if [ ! -e /etc/systemd/system/display-manager.service ]; then
+      systemctl enable --quiet oxidald.service
+      start=yes
+    fi
+  elif [ -e /run/oxidal-was-running ]; then
+    start=yes
+  fi
+  rm -f /run/oxidal-was-running /run/oxidal-new-install
+  if running; then
+    systemctl daemon-reload
+    if [ "$start" = yes ]; then
+      systemctl reset-failed oxidald.service 2>/dev/null || true
+      if ! systemctl start oxidald.service || ! healthy; then
+        if [ -d /opt/oxidal.previous ]; then
+          systemctl stop oxidald.service || true
+          rm -rf /opt/oxidal
+          mv /opt/oxidal.previous /opt/oxidal
+          touch /opt/oxidal/.restored
+          systemctl reset-failed oxidald.service 2>/dev/null || true
+          if systemctl start oxidald.service && healthy; then
+            echo 'The new Oxidal version did not start. The previous version is back.' >&2
+          else
+            echo 'Neither the new nor the previous Oxidal version starts. See: journalctl -u oxidald' >&2
+          fi
+        else
+          echo 'Oxidal did not start. See: journalctl -u oxidald' >&2
+        fi
+        exit 1
+      fi
+    fi
+  fi
+  rm -rf /opt/oxidal.previous
+fi

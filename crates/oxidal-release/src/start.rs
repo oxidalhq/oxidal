@@ -144,14 +144,14 @@ pub fn test() -> Result<()> {
 }
 
 #[test]
-fn installs_the_libraries_the_bundle_loads() {
+fn installs_only_libraries_the_package_names() {
     for library in [
         "liblilv-0-0",
         "libfontconfig1",
         "libfreetype6",
         "libasound2t64",
     ] {
-        assert!(START.contains(library));
+        assert!(START.contains(library) && crate::package::NEEDS.contains(library));
     }
 }
 #[test]

@@ -6,6 +6,8 @@ mod appliance;
 mod archives;
 mod bundle;
 mod linux;
+mod package;
+mod package_test;
 mod start;
 mod versions;
 use sha2::{Digest, Sha256};
@@ -320,6 +322,10 @@ fn main() {
             }
             "bundle" => Some(bundle::build(rest)),
             "build-linux" => Some(linux::build(rest)),
+            "test-packages" => {
+                Some(package_test::test(rest).map_err(|error| error.to_string().into()))
+            }
+            "package" if rest.is_empty() => Some(package::build()),
             "test-linux" if rest.is_empty() => {
                 Some(start::test().map_err(|error| error.to_string().into()))
             }
