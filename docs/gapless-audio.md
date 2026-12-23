@@ -66,8 +66,9 @@ thread 3    | older return C       |                      |       |
   recent render costs to place each independent return in the batch where
   it adds less time. Each native processor keeps its assigned thread.
 - The [port graph](../crates/oxidal-engine/src/ports.rs) groups independent
-  amps after their input filters. A cabinet waits for its own amp. Closed
-  sends deliver exact positive zero so a settled model can recognize a
+  amps after their input filters. A directly connected stereo cabinet can
+  run on its head's thread before the other amps finish. Closed sends
+  deliver exact positive zero so a settled model can recognize a
   constant input. Delays and reverbs keep processing.
 - The [native adapter](native-tone3000.md) partitions longer cabinet
   responses to reduce the work per callback. It preserves the last tap.
@@ -76,6 +77,28 @@ thread 3    | older return C       |                      |       |
   outside the render lock. It captures active and tail state together, then
   releases the lock between groups of four prepared control comparisons.
   The Linux lock requests priority inheritance.
+
+## Parallel amp and cabinet paths
+
+A direct stereo pair can share a job when the first native processor
+belongs to a parallel group and the second would run alone. Both must
+report zero delay and have no warm bypass ramp. The second must receive
+exactly the left and right outputs of the first in order. Swapped channels,
+extra inputs, delay compensation and sleeping branches keep their original
+schedule. Each processor still has its own buffers and bypass switch.
+
+```text
+                       one parallel group
+render thread   combo ----------------------------+
+helper 1        lead amp -------------------------+--> join --> mix
+helper 2        rhythm head -> check -> cabinet --+
+```
+
+The job checks the first output for nonfinite samples before copying it
+to the second processor. Manual bypass passes the input through the same
+buffers on the same thread. Each processor runs at most once per block.
+The group timing now includes the cabinet. Compare the entire group and
+callback against the previous group plus its separate cabinet.
 
 ## Testing CPU placement on Linux
 

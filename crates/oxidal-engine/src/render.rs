@@ -436,6 +436,7 @@ impl Drop for OwnerGuard<'_> {
 pub(crate) struct LaneJob {
     port: *mut oxidal_tone3000::AudioPort,
     error: *mut Option<oxidal_tone3000::NativeError>,
+    bypass: bool,
     left: *mut f32,
     right: *mut f32,
     frames: usize,
@@ -453,10 +454,15 @@ impl LaneJob {
         Self {
             port,
             error: std::ptr::null_mut(),
+            bypass: false,
             left: samples.wrapping_add(offset),
             right: samples.wrapping_add(offset + frames),
             frames,
         }
+    }
+    pub(crate) fn bypass(mut self, bypass: bool) -> Self {
+        self.bypass = bypass;
+        self
     }
     /// The caller joins before inspecting this disjoint per-node error slot.
     pub(crate) fn report_failure(
@@ -469,6 +475,9 @@ impl LaneJob {
 
     /// Renders the lane on the calling thread (see `block` for the contract).
     pub(crate) fn run(self) -> Result<(), String> {
+        if self.bypass {
+            return Ok(());
+        }
         // SAFETY: per `block`, the port and the disjoint block are exclusively
         // this job's until it returns.
         let (port, left, right) = unsafe {
@@ -506,6 +515,7 @@ impl ResidentJob {
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum RenderJob {
     Lane(LaneJob),
+    Pair(LaneJob, LaneJob),
     Resident(ResidentJob),
 }
 impl From<LaneJob> for RenderJob {
@@ -519,9 +529,25 @@ impl From<ResidentJob> for RenderJob {
     }
 }
 impl RenderJob {
-    fn run(self) -> Result<(), String> {
+    pub(crate) fn run(self) -> Result<(), String> {
         match self {
             Self::Lane(job) => job.run(),
+            Self::Pair(head, next) => {
+                head.run()?;
+                // SAFETY: one job owns both disjoint stereo blocks until
+                // join. The head has returned and the next port has not run.
+                let (source, dest) = unsafe {
+                    (
+                        std::slice::from_raw_parts(head.left, head.frames * 2),
+                        std::slice::from_raw_parts_mut(next.left, next.frames * 2),
+                    )
+                };
+                if source.iter().any(|sample| !sample.is_finite()) {
+                    return Err("Non-finite port graph output".into());
+                }
+                dest.copy_from_slice(source);
+                next.run()
+            }
             Self::Resident(job) => {
                 job.run();
                 Ok(())

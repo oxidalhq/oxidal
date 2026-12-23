@@ -335,6 +335,7 @@ pub struct PreparedPorts {
     /// Length of the group of independent native lanes starting at each
     /// position of `order` (0 inside or outside a group).
     waves: Vec<usize>,
+    links: Vec<LaneLink>,
     /// Ramp slots for the plugin controls that scenes set.
     ramps: Vec<ControlRamp>,
     /// Helpers that render a group's lanes in parallel, with the render thread.
@@ -468,6 +469,65 @@ fn gates_of(
 }
 /// Cores beyond the render thread that lanes may use (the Pi 5 has four).
 const LANE_HELPERS: usize = 3;
+
+#[derive(Debug, Copy, Clone, Default)]
+enum LaneLink {
+    #[default]
+    Single,
+    FollowedBy(usize),
+    AlreadyScheduled,
+}
+
+// A stereo head and its own cabinet can finish together while the other
+// amps are running. Keep the original schedule if either needs a bypass
+// ramp, dry history, remapping or an independent group of helpers.
+fn lane_links(
+    nodes: &[PortNode],
+    order: &[usize],
+    waves: &[usize],
+    slots: usize,
+    frames: usize,
+) -> Vec<LaneLink> {
+    let mut links = vec![LaneLink::Single; nodes.len()];
+    if slots < 2 {
+        return links;
+    }
+    let mut grouped = vec![false; nodes.len()];
+    for (i, &width) in waves.iter().enumerate() {
+        if width > 0 && width.div_ceil(slots) <= 4 {
+            for &node in &order[i..i + width] {
+                grouped[node] = true;
+            }
+        }
+    }
+    let plain = |n: &PortNode| {
+        n.kind == NodeKind::Tone3000
+            && n.channels == 2
+            && n.latency == 0
+            && n.scene_bypass.is_none()
+    };
+    for (index, next) in nodes.iter().enumerate() {
+        if grouped[index] || !plain(next) || next.sources.len() != 2 {
+            continue;
+        }
+        let head = next.sources[0].node;
+        if !grouped[head] || !matches!(links[head], LaneLink::Single) || !plain(&nodes[head]) {
+            continue;
+        }
+        if [0, frames].into_iter().all(|port| {
+            next.sources.iter().any(|s| {
+                s.node == head
+                    && s.port == port
+                    && s.sample == nodes[head].offset + port
+                    && s.delay.samples.is_empty()
+            })
+        }) {
+            links[head] = LaneLink::FollowedBy(index);
+            links[index] = LaneLink::AlreadyScheduled;
+        }
+    }
+    links
+}
 
 // Finish ready gains and filters before dispatching the next group of
 // independent amps. An amp behind a filter can then join its siblings.
@@ -847,11 +907,20 @@ impl PreparedPorts {
                 .filter(|used| *used <= buffer_budget)
                 .ok_or("Sleeping branch state exceeds host buffer budget")?;
         }
+        let slots = lanes.as_ref().map_or(0, |l| l.helpers() + 1);
+        let links = lane_links(
+            &nodes,
+            &order,
+            &waves,
+            if parallel { slots } else { 0 },
+            frames,
+        );
         let mut graph = Self {
             work: BlockWork::default(),
             nodes,
             order,
             waves,
+            links,
             ramps,
             lanes,
             samples,
@@ -1389,6 +1458,10 @@ impl PreparedPorts {
                 continue;
             }
             let index = self.order[position];
+            if matches!(self.links[index], LaneLink::AlreadyScheduled) {
+                position += 1;
+                continue;
+            }
             if self.sleep_skips(index) {
                 self.clear_node(index);
             } else if let Err(error) = self
@@ -1572,21 +1645,31 @@ impl PreparedPorts {
             if self.sleep_skips(index) {
                 continue;
             }
-            let node = &mut self.nodes[index];
-            let Some(Processor::Native(p)) = node.processor.as_mut() else {
-                continue;
+            let lane = |node: &mut PortNode| {
+                let Some(Processor::Native(p)) = node.processor.as_mut() else {
+                    unreachable!("only native lanes enter the group");
+                };
+                let port = node
+                    .port
+                    .get_or_insert_with(|| crate::render::audio_port(p));
+                crate::render::LaneJob::block(port, samples, node.offset, frames)
             };
-            if node.bypassed && node.scene_bypass.is_none() {
-                continue;
-            }
-            let port = node
-                .port
-                .get_or_insert_with(|| crate::render::audio_port(p));
-            let job = crate::render::LaneJob::block(port, samples, node.offset, frames);
-            let job = if self.sleep.is_some() {
-                job.report_failure(&mut node.render_error)
+            let node = &mut self.nodes[index];
+            let job = if let LaneLink::FollowedBy(next) = self.links[index] {
+                let head = lane(node).bypass(node.bypassed);
+                let child = &mut self.nodes[next];
+                crate::render::RenderJob::Pair(head, lane(child).bypass(child.bypassed))
             } else {
-                job
+                if node.bypassed && node.scene_bypass.is_none() {
+                    continue;
+                }
+                let job = lane(node);
+                let job = if self.sleep.is_some() {
+                    job.report_failure(&mut node.render_error)
+                } else {
+                    job
+                };
+                crate::render::RenderJob::Lane(job)
             };
             match slot % slots {
                 0 => {
@@ -1613,6 +1696,9 @@ impl PreparedPorts {
             if self.sleep_skips(index) {
                 self.clear_node(index);
                 continue;
+            }
+            if let LaneLink::FollowedBy(next) = self.links[index] {
+                self.finish_node(next)?;
             }
             let result = if let Some(error) = self.nodes[index].render_error.take() {
                 Err(error.to_string())
@@ -1889,3 +1975,7 @@ mod tests {
         assert!(r.accepts(4.0) && !r.accepts(3.0));
     }
 }
+
+#[cfg(all(test, feature = "qualification"))]
+#[path = "ports/native_lanes.rs"]
+mod native_lanes;
