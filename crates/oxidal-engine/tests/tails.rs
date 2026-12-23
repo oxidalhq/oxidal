@@ -329,12 +329,17 @@ fn a_long_echo_keeps_every_repeat_after_switching_away() {
         let mut rig = ResidentSet::new(&store, &world, &chosen, 1 << 24).unwrap();
         // The same echo, never switched away from.
         let mut reference = ResidentSet::new(&store, &world, &settings(&[a]), 1 << 24).unwrap();
+        rig.set_host_tempo(Some(120.0), Some(oxidal_lv2::TapNote::Eighth));
+        rig.set_host_tempo(tempo, None);
         rig.set_host_tempo(tempo, None);
         reference.set_host_tempo(tempo, None);
         let mut loudest = [0.0f32; 2];
         for block in 0..9000 {
             if block == 150 {
                 switch(&mut rig, &b);
+            }
+            if matches!(block, 150 | 250 | 1000) {
+                rig.set_host_tempo(tempo, None);
             }
             let input: [f32; 64] = std::array::from_fn(|i| {
                 if block < 75 {

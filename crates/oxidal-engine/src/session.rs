@@ -8,7 +8,7 @@ use crate::{PreparedPorts, Processor, ports::PreparationBudget, protocol::*};
 use oxidal_lv2::{ControlError, World};
 use oxidal_presets::{Bundle, manifest::NodeKind};
 use std::collections::BTreeSet;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock, Weak};
 pub(crate) mod authoring;
 mod capture_scenes;
 pub(crate) mod models;
@@ -26,8 +26,20 @@ pub(crate) struct StartChoices<'a> {
     pub(crate) processing: Option<&'a oxidal_presets::manifest::RigProcessing>,
 }
 
+// Weak references identify the exact controls without retaining their data.
+// Arc::make_mut detaches them even for readback edits with no revision bump.
+#[derive(Debug)]
+struct PreparedComparison {
+    state: Weak<Snapshot>,
+    initial: Weak<Vec<Control>>,
+    initial_eq: Weak<Vec<NodeEq>>,
+    sleep_changed: bool,
+    result: Arc<OnceLock<(String, bool)>>,
+}
+
 #[derive(Debug)]
 pub struct Session {
+    prepared: std::cell::RefCell<Option<PreparedComparison>>,
     pub(crate) graph: PreparedPorts,
     pub(crate) bundle: Bundle,
     pub(crate) initial: std::sync::Arc<Vec<Control>>,
@@ -295,6 +307,7 @@ impl Session {
             initial: controls.into(),
             initial_eq: eq.into(),
             state: Arc::new(state),
+            prepared: Default::default(),
             morph_status: None,
             failed: false,
             replay_token: 0,
@@ -687,13 +700,43 @@ impl Session {
     // The live owner can capture a whole bank without walking its controls
     // under the render lock. Only the owner edits these shared snapshots.
     pub(crate) fn capture_prepared(&self) -> impl FnOnce() -> (String, bool) + use<> {
-        let state = self.state.clone();
-        let initial = self.initial.clone();
-        let initial_eq = self.initial_eq.clone();
         let sleep_changed = self.graph.sleep_enabled() != self.initial_sleep_enabled;
+        let mut cached = self.prepared.borrow_mut();
+        let comparison = cached
+            .take()
+            .filter(|c| {
+                c.state.as_ptr() == Arc::as_ptr(&self.state)
+                    && c.initial.as_ptr() == Arc::as_ptr(&self.initial)
+                    && c.initial_eq.as_ptr() == Arc::as_ptr(&self.initial_eq)
+                    && c.sleep_changed == sleep_changed
+            })
+            .unwrap_or_else(|| PreparedComparison {
+                state: Arc::downgrade(&self.state),
+                initial: Arc::downgrade(&self.initial),
+                initial_eq: Arc::downgrade(&self.initial_eq),
+                sleep_changed,
+                result: Arc::default(),
+            });
+        let result = comparison.result.clone();
+        *cached = Some(comparison);
+        // The owner never waits here for another reader. Each unfinished
+        // comparison carries its own references until after the lock drops.
+        let inputs = result.get().is_none().then(|| {
+            (
+                self.state.clone(),
+                self.initial.clone(),
+                self.initial_eq.clone(),
+            )
+        });
         move || {
-            let modified = Self::modified(&state, &initial, state.eq == *initial_eq, sleep_changed);
-            (state.source_revision.clone(), modified)
+            result
+                .get_or_init(|| {
+                    let (state, initial, initial_eq) = inputs.expect("uncached prepared status");
+                    let modified =
+                        Self::modified(&state, &initial, state.eq == *initial_eq, sleep_changed);
+                    (state.source_revision.clone(), modified)
+                })
+                .clone()
         }
     }
 
@@ -1816,6 +1859,25 @@ mod scene_control_tests {
         assert!(rig.midi_message(&settings, press).unwrap());
         assert_eq!(rig.snapshot().revision, switched.revision);
         assert_eq!(finish().scene.as_deref(), Some("a"));
+    }
+
+    #[test]
+    fn prepared_comparison_reuses_only_the_same_controls_and_baseline() {
+        use oxidal_presets::manifest::SCENES_CONTROLS_EXTENSION;
+        let mut rig = prepare(SCENES_CONTROLS_EXTENSION).unwrap();
+        let first = rig.capture_prepared();
+        let second = rig.capture_prepared();
+        assert!(!second().1);
+        assert!(!first().1);
+        let cached = rig.capture_prepared();
+        assert_eq!(Arc::strong_count(&rig.state), 1);
+        Arc::make_mut(&mut rig.state).controls[0].value += 1.0;
+        assert!(rig.capture_prepared()().1);
+        assert!(!cached().1);
+        Arc::make_mut(&mut rig.initial).clone_from(&rig.state.controls);
+        assert!(!rig.capture_prepared()().1);
+        rig.initial_sleep_enabled = Some(!rig.graph.sleep_enabled().unwrap_or(false));
+        assert!(rig.capture_prepared()().1);
     }
 
     #[test]

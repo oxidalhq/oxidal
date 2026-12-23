@@ -117,6 +117,7 @@ pub struct ResidentSet {
     latency: u32,
     buffer_bytes: usize,
     switch_error: Option<String>,
+    tempo: Option<(Option<f32>, Option<oxidal_lv2::TapNote>)>,
 }
 impl ResidentSet {
     pub fn new(
@@ -265,6 +266,7 @@ impl ResidentSet {
             latency,
             buffer_bytes: used,
             switch_error: None,
+            tempo: None,
         };
         // Bind helper jobs here. Jobs on the audio thread must wait for
         // that thread's pre-roll. Binding them on the owner would be permanent.
@@ -287,7 +289,21 @@ impl ResidentSet {
         Ok(result)
     }
     pub fn set_host_tempo(&mut self, bpm: Option<f32>, tap_note: Option<oxidal_lv2::TapNote>) {
-        for resident in &mut self.residents {
+        // Each recall may resend the same device tempo. A dormant graph
+        // keeps its overlay. Refresh edited or moving echoes and tails even
+        // on a repeat, and always propagate changes (including clearing).
+        let setting = (bpm, tap_note);
+        let repeated = self.tempo.replace(setting) == Some(setting);
+        let target = self.transition.as_ref().map(|t| t.target);
+        for (index, resident) in self.residents.iter_mut().enumerate() {
+            if repeated
+                && index != self.active
+                && Some(index) != target
+                && !resident.retained
+                && !resident.draining
+            {
+                continue;
+            }
             resident.session.graph.set_host_tempo(bpm, tap_note);
             resident.set_quiet_limit(self.rate);
         }

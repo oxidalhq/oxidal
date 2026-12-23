@@ -231,7 +231,7 @@ unsafe impl Sync for SharedRig {}
 fn owner_delay(what: &str, budget: Duration, age: Duration) -> Option<Duration> {
     if !matches!(
         what,
-        "tick" | "status" | "scene" | "switch" | "switch reply"
+        "tick" | "status" | "scene" | "switch" | "switch reply" | "tempo" | "host utility"
     ) {
         return None;
     }
@@ -686,7 +686,15 @@ mod tests {
     #[test]
     fn controller_work_only_defers_near_the_next_live_block() {
         let us = Duration::from_micros;
-        for operation in ["tick", "scene", "switch", "status", "switch reply"] {
+        for operation in [
+            "tick",
+            "scene",
+            "switch",
+            "status",
+            "switch reply",
+            "tempo",
+            "host utility",
+        ] {
             assert_eq!(owner_delay(operation, us(1333), us(1132)), None);
             assert_eq!(owner_delay(operation, us(1333), us(1133)), Some(us(200)));
             assert_eq!(owner_delay(operation, us(1333), us(1333)), None);
