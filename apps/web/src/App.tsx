@@ -52,10 +52,6 @@ import {
   PlayingPreset,
 } from '@oxidal/design-system/patterns/app-shell';
 import { DisplaySettings } from '@oxidal/design-system/patterns/display-settings';
-import {
-  FirstRun,
-  type FirstRunRoute,
-} from '@oxidal/design-system/patterns/first-run';
 import { FocusLoading } from '@oxidal/design-system/patterns/focus-loading';
 import { RigSheet } from '@oxidal/design-system/patterns/rig-sheet';
 import { SettingsPage } from '@oxidal/design-system/patterns/settings-page';
@@ -143,6 +139,9 @@ import {
 
 const MixedRig = lazy(() =>
   import('./MixedRig').then((m) => ({ default: m.MixedRig })),
+);
+const SetupScreen = lazy(() =>
+  import('./SetupScreen').then((m) => ({ default: m.SetupScreen })),
 );
 const GraphAuthor = lazy(() =>
   import('./GraphAuthor').then((m) => ({ default: m.GraphAuthor })),
@@ -478,29 +477,17 @@ function InstrumentApp() {
     };
   }, [connected]);
 
-  function openSetupStep(
-    route: FirstRunRoute | 'library/gapless',
+  function openLibraryAt(
+    route: 'library/oxidal' | 'library/gapless',
     query?: string,
   ) {
     leaveScreen(() => {
-      if (route === 'guitars') return setView('guitars');
-      if (route === 'library/oxidal' || route === 'library/gapless') {
-        if (query)
-          writeSessionState('oxidal-sounds-filters', { ...noFilters, query });
-        setView('library');
-        const url = new URL(window.location.href);
-        url.hash = route;
-        replaceWorkspaceLocation(url);
-        return;
-      }
-      showSettings();
-      setSettingsSection(
-        route === 'settings/audio'
-          ? 'audio'
-          : route === 'settings/midi'
-            ? 'midi'
-            : 'connections',
-      );
+      if (query)
+        writeSessionState('oxidal-sounds-filters', { ...noFilters, query });
+      setView('library');
+      const url = new URL(window.location.href);
+      url.hash = route;
+      replaceWorkspaceLocation(url);
     });
   }
 
@@ -665,9 +652,9 @@ function InstrumentApp() {
   // Other screens ask for a screen by event (the chain bar, the edge lanes).
   const openScreen = useEffectEvent((target: ScreenTarget) => {
     if (target.screen === 'settings') openSettings(target.section);
-    else if (target.screen === 'gapless') openSetupStep('library/gapless');
+    else if (target.screen === 'gapless') openLibraryAt('library/gapless');
     else if (target.screen === 'oxidal')
-      openSetupStep('library/oxidal', target.query);
+      openLibraryAt('library/oxidal', target.query);
     else leaveScreen(() => setView(target.screen));
   });
   useEffect(() => {
@@ -1253,17 +1240,19 @@ function InstrumentApp() {
                   </FeatureBoundary>
                 ) : settingsSection === 'essentials' && setupOpen ? (
                   // Keep setup full-page while sharing Focus navigation and Mute.
-                  <FirstRun
-                    wordmark={false}
-                    onStep={(route) => {
-                      setSetupOpen(false);
-                      openSetupStep(route);
-                    }}
-                    onDone={() => {
-                      setSetupOpen(false);
-                      setView('rig');
-                    }}
-                  />
+                  <FeatureBoundary name="setup">
+                    <Suspense fallback={<Loading label="Opening setup…" />}>
+                      <SetupScreen
+                        connected={connected}
+                        audioRunning={audioRunning}
+                        onLibrary={() => openLibraryAt('library/oxidal')}
+                        onRig={() => {
+                          setSetupOpen(false);
+                          setView('rig');
+                        }}
+                      />
+                    </Suspense>
+                  </FeatureBoundary>
                 ) : (
                   <SettingsPage
                     className="px-0 pt-4"
@@ -1301,7 +1290,7 @@ function InstrumentApp() {
                         <SettingGroup title="Setup">
                           <SettingRow
                             label="Setup guide"
-                            caption="Step through audio, guitar, controller and network again."
+                            caption="Wi-Fi, effects, audio, input level, a first tone and your foot controller."
                           >
                             <Button
                               size="sm"

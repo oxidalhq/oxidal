@@ -64,8 +64,12 @@ fn standalone(shared: &Shared) -> bool {
 }
 
 /// Opens the interface for the tuner alone: input straight to a muted output.
-async fn start_standalone(shared: &Arc<Shared>) -> Result<(), String> {
-    let stream = crate::midi_recall::stream(shared)
+async fn start_standalone(
+    shared: &Arc<Shared>,
+    chosen: Option<oxidal_audio::StreamConfig>,
+) -> Result<(), String> {
+    let stream = chosen
+        .or_else(|| crate::midi_recall::stream(shared))
         .ok_or("Choose the input, output and buffer in Settings → Audio first")?;
     let graph = shared.graph_playback.snapshot();
     let node = |id: &str, kind| oxidal_graph::Node {
@@ -153,13 +157,17 @@ pub struct TunerState {
     pub reading: Option<TunerReading>,
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TunerUpdate {
     pub enabled: bool,
     /// Also mute or unmute the outputs; omitted leaves them alone.
     #[serde(default)]
     pub output_muted: Option<bool>,
+    /// Interface settings to open when nothing is playing and none are saved
+    /// yet. First setup sends the ones its test sound found.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stream: Option<Box<oxidal_audio::StreamConfig>>,
 }
 
 fn host(shared: &Shared) -> Option<HostState> {
@@ -222,7 +230,7 @@ pub(super) async fn update(
         return Json(current(&shared)).into_response();
     }
     let alone = if update.enabled && !running(&shared) {
-        if let Err(error) = start_standalone(&shared).await {
+        if let Err(error) = start_standalone(&shared, update.stream.map(|stream| *stream)).await {
             return failure(
                 StatusCode::CONFLICT,
                 &format!("The tuner could not open the audio interface: {error}"),

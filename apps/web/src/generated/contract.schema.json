@@ -367,6 +367,9 @@
     "set_order": {
       "$ref": "#/$defs/SetOrder"
     },
+    "setup_progress": {
+      "$ref": "#/$defs/SetupProgress"
+    },
     "sheet_archive": {
       "$ref": "#/$defs/SheetArchive"
     },
@@ -483,6 +486,12 @@
     },
     "terminal_state": {
       "$ref": "#/$defs/TerminalState"
+    },
+    "test_sound": {
+      "$ref": "#/$defs/TestSound"
+    },
+    "test_sound_result": {
+      "$ref": "#/$defs/TestSoundResult"
     },
     "tone_page": {
       "$ref": "#/$defs/Page"
@@ -668,6 +677,9 @@
     "midi_navigate",
     "midi_position",
     "audio_probe",
+    "test_sound",
+    "test_sound_result",
+    "setup_progress",
     "audio_probe_result",
     "error",
     "preset_details",
@@ -14335,6 +14347,46 @@
       "additionalProperties": false,
       "required": ["input", "channel", "bindings"]
     },
+    "SetupProgress": {
+      "description": "`step` is empty before setup starts and after it ends.",
+      "type": "object",
+      "properties": {
+        "done": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SetupStep"
+          }
+        },
+        "finished": {
+          "description": "The player reached the end or chose Go to Rig.",
+          "type": "boolean",
+          "default": false
+        },
+        "skipped": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SetupStep"
+          }
+        },
+        "step": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupStep"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "SetupStep": {
+      "type": "string",
+      "enum": ["wifi", "effects", "audio", "level", "tone", "controller"]
+    },
     "SheetArchive": {
       "type": "object",
       "properties": {
@@ -16934,6 +16986,39 @@
       "additionalProperties": false,
       "required": ["available", "identity", "directory"]
     },
+    "TestSound": {
+      "type": "object",
+      "properties": {
+        "endpoint": {
+          "description": "An endpoint listed by audio discovery.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["endpoint"]
+    },
+    "TestSoundResult": {
+      "description": "Settings the interface accepted, ready for a playback session.",
+      "type": "object",
+      "properties": {
+        "input": {
+          "description": "Absent when the interface has no input.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AudioProbe"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "output": {
+          "$ref": "#/$defs/AudioProbe"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["output"]
+    },
     "Timing": {
       "type": "object",
       "properties": {
@@ -17157,6 +17242,17 @@
           "description": "Also mute or unmute the outputs; omitted leaves them alone.",
           "type": ["boolean", "null"],
           "default": null
+        },
+        "stream": {
+          "description": "Interface settings to open when nothing is playing and none are saved\nyet. First setup sends the ones its test sound found.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StreamConfig"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,

@@ -57,6 +57,7 @@ import { useFailure } from './lib/useFailure';
 import { MidiBankPrograms } from './MidiBankPrograms';
 import { MidiDefaults } from './MidiDefaults';
 import { firstAfter, useLearnGate } from './midiLearn';
+import { messageText } from './midiMessage';
 import { type NavigationKey, PresetNavigation } from './PresetNavigation';
 
 type MapEntry = MidiMap['entries'][number];
@@ -143,10 +144,6 @@ const words = (value: string) =>
     .replace(/[_-]+/g, ' ')
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/^./, (letter) => letter.toUpperCase());
-const messageText = (message: Message) =>
-  message.kind === 'program'
-    ? `Program ${message.program + 1}`
-    : `CC ${message.controller} · value ${message.value}`;
 const targetKey = (target: MapEntry['parameter_bindings'][number]['target']) =>
   JSON.stringify(target);
 const targetFallback = (

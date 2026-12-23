@@ -58,6 +58,7 @@ mod rig_playback;
 mod rig_recovery;
 mod scene_draft;
 mod set_order;
+mod setup;
 mod sheets;
 mod song_api;
 mod song_links;
@@ -323,6 +324,9 @@ pub struct Contract {
     pub midi_navigate: midi_map::MidiNavigate,
     pub midi_position: midi_recall::MidiPosition,
     pub audio_probe: oxidal_audio::AudioProbe,
+    pub test_sound: oxidal_audio::test_sound::TestSound,
+    pub test_sound_result: oxidal_audio::test_sound::TestSoundResult,
+    pub setup_progress: setup::SetupProgress,
     pub audio_probe_result: oxidal_audio::AudioProbeResult,
     pub error: ApiError,
     pub preset_details: oxidal_presets::DetailsCatalog,
@@ -387,6 +391,7 @@ struct Shared {
     set_recall: tokio::sync::Mutex<()>,
     guitars: Arc<guitars::Store>,
     tuner: tuner::Standalone,
+    setup: setup::Store,
     boosts: Arc<boosts::Store>,
     blends: Arc<blends::Store>,
     scene_draft: scene_draft::Store,
@@ -577,6 +582,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         library_access,
         guitars: Arc::new(guitars::Store::load(config.preset_dir.join("guitars.json"))),
         tuner: tuner::Standalone::default(),
+        setup: setup::Store::load(config.preset_dir.join("setup.json")),
         boosts: Arc::new(boosts::Store::load(config.preset_dir.join("boosts.json"))),
         blends: Arc::new(blends::Store::load(config.preset_dir.join("blends.json"))),
         scene_draft: scene_draft::Store::default(),
@@ -802,6 +808,8 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         .route("/midi/mute", post(midi_map::mute))
         .route("/midi/boost", post(midi_map::boost))
         .route("/audio/probe", post(audio::probe_admitted))
+        .route("/audio/test-sound", post(setup::test_sound))
+        .route("/setup", get(setup::state).put(setup::update))
         .route(
             "/native",
             get(native_editor::state).post(native_editor::command),

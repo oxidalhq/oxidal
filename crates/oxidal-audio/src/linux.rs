@@ -116,6 +116,141 @@ pub(crate) fn configured(request: &AudioProbe) -> Result<PCM, Box<dyn std::error
     Ok(pcm)
 }
 
+/// First exact settings the endpoint accepts, preferring 48 kHz, stereo and a
+/// short buffer. Only combinations the driver lists are opened.
+fn accepted(endpoint: &str, direction_: Direction) -> Result<AudioProbe, String> {
+    let candidates = {
+        let pcm = PCM::new(endpoint, direction(direction_), true)
+            .map_err(|e| format!("The interface is busy or was disconnected: {e}"))?;
+        let mut found = vec![];
+        for sample_rate in [48_000, 44_100, 96_000] {
+            for channels in [2, 1, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 32] {
+                for sample_format in [
+                    SampleFormat::S32,
+                    SampleFormat::S24,
+                    SampleFormat::S24Packed,
+                    SampleFormat::S16,
+                    SampleFormat::Float,
+                ] {
+                    let Ok(hw) = HwParams::any(&pcm) else {
+                        continue;
+                    };
+                    if hw.set_rate_resample(false).is_ok()
+                        && hw.set_access(Access::RWInterleaved).is_ok()
+                        && hw.set_format(format(sample_format)).is_ok()
+                        && hw.set_channels(channels).is_ok()
+                        && hw.set_rate(sample_rate, ValueOr::Nearest).is_ok()
+                    {
+                        found.push((sample_rate, channels, sample_format));
+                    }
+                }
+            }
+        }
+        found
+    };
+    for (sample_rate, channels, sample_format) in candidates {
+        for (period_frames, periods) in [(128, 3), (128, 4), (256, 3), (256, 2), (512, 2)] {
+            let request = AudioProbe {
+                endpoint: endpoint.into(),
+                direction: direction_,
+                sample_rate,
+                channels,
+                format: sample_format,
+                period_frames,
+                periods,
+            };
+            if configured(&request).is_ok() {
+                return Ok(request);
+            }
+        }
+    }
+    Err("This interface did not accept any settings Oxidal can use".into())
+}
+
+pub(crate) fn test_sound(endpoint: &str) -> Result<crate::test_sound::TestSoundResult, String> {
+    let has = |wanted| {
+        devices().map(|all| {
+            all.endpoints
+                .iter()
+                .any(|e| e.id == endpoint && e.direction == wanted)
+        })
+    };
+    if !has(Direction::Playback)? {
+        return Err("This interface has no output, or was disconnected".into());
+    }
+    let output = accepted(endpoint, Direction::Playback)?;
+    let input = if has(Direction::Capture)? {
+        // One session needs the same rate and block size both ways.
+        let same = AudioProbe {
+            direction: Direction::Capture,
+            ..output.clone()
+        };
+        let found = if configured(&same).is_ok() {
+            same
+        } else {
+            let mut other = accepted(endpoint, Direction::Capture)?;
+            other.period_frames = output.period_frames;
+            other.periods = output.periods;
+            other
+        };
+        if found.sample_rate != output.sample_rate || configured(&found).is_err() {
+            return Err("The input and output of this interface need different settings. Set it up in Settings, under Audio".into());
+        }
+        Some(found)
+    } else {
+        None
+    };
+    play_test_sound(&output)?;
+    Ok(crate::test_sound::TestSoundResult { input, output })
+}
+
+/// Writes the sound with a longer buffer than live playing uses, because this
+/// thread has no real-time priority. It gives up rather than hold the device.
+fn play_test_sound(output: &AudioProbe) -> Result<(), String> {
+    let failed = |e: Box<dyn std::error::Error>| format!("The test sound did not play: {e}");
+    let relaxed = AudioProbe {
+        period_frames: 1024,
+        periods: 4,
+        ..output.clone()
+    };
+    let (pcm, buffer) = match configured(&relaxed) {
+        Ok(pcm) => (pcm, 4096),
+        Err(_) => (
+            configured(output).map_err(failed)?,
+            output.period_frames * output.periods,
+        ),
+    };
+    let width = crate::samples::width(output.format);
+    let frame = width * output.channels as usize;
+    let mut sound = crate::test_sound::samples(output.sample_rate);
+    // Silence after the notes lets the last of them leave the buffer.
+    sound.extend(std::iter::repeat_n(0.0, buffer as usize));
+    let mut bytes = vec![0; sound.len() * frame];
+    for (value, frame) in sound.iter().zip(bytes.chunks_exact_mut(frame)) {
+        for sample in frame.chunks_exact_mut(width) {
+            crate::samples::encode(*value, output.format, sample)?;
+        }
+    }
+    let io = pcm.io_bytes();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(4);
+    let mut written = 0;
+    while written < bytes.len() {
+        if std::time::Instant::now() > deadline {
+            return Err("The interface stopped accepting sound".into());
+        }
+        match io.writei(&bytes[written..]) {
+            Ok(frames) => written += frames * frame,
+            Err(e) if e.errno() == 11 => {
+                pcm.wait(Some(100)).map_err(|e| failed(e.into()))?;
+            }
+            // The buffer ran dry: restart it and carry on.
+            Err(e) if e.errno() == 32 => pcm.prepare().map_err(|e| failed(e.into()))?,
+            Err(e) => return Err(failed(e.into())),
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -115,6 +115,17 @@ active at a time.
 - Factory sounds and Even out are measured at the same level, so changing
   guitar changes only the trim. No preset needs measuring again.
 
+## Test sound
+
+First setup plays two quiet notes, about one second in all, to prove that an
+interface works. `POST /api/v1/audio/test-sound` takes the interface and
+returns input and output settings it accepted, preferring 48 kHz and a short
+buffer.
+
+- It refuses while a rig is playing, and never stops one.
+- The peak is about −18 dBFS. Players are asked to start with the volume low.
+- It has not been tried on a real interface yet.
+
 ## Tuner
 
 The tuner listens to the raw input, before trim, gate and effects, so it works
@@ -132,7 +143,8 @@ under any preset.
 - With nothing playing, the tuner opens the interface itself with the last
   audio settings. That session is always muted and ends when the tuner closes.
 - A device that has never played anything has no audio settings yet, and the
-  tuner says so.
+  tuner says so. First setup listens to the guitar this way too, and sends the
+  settings its test sound found.
 - In tests the detector resolves synthetic string tones to within 0.2 cents.
   It has not been compared with a reference tuner on real instruments.
 

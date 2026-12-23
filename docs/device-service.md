@@ -237,6 +237,11 @@ mode you reviewed is still the one queued. See [storage lock](storage-lock.md).
 | `GET` and `POST /api/v1/device/network`        | Read network state and send a network change. |
 | `GET /api/v1/packs`                            | List effect packs and the current job.        |
 | `POST /api/v1/packs/{id}/install` or `/remove` | Start an install or removal.                  |
+| `GET` and `PUT /api/v1/setup`                  | Read or save the first setup step.            |
+
+Setup keeps its step in `setup.json` beside the presets, because the browser may
+come back at another address after a Wi-Fi change. A missing or damaged file
+only means setup starts from the beginning.
 
 The root service reports which newer requests it supports: `saved_connect`,
 `open_join`, `hotspot_radio` and `guarded_power`. A daemon paired with an older

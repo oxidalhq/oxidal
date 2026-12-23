@@ -627,8 +627,8 @@ export const journeys = [
     ],
     focus: [
       {
-        label: 'First run',
-        id: 'screens-first-run--five-steps',
+        label: 'Setup flow',
+        id: 'screens-setup-flow--whole-flow',
       },
       { label: 'Settings in Rig', id: 'focus-experience-workspace--live-show' },
     ],

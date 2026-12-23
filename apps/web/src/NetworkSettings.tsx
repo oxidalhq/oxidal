@@ -27,6 +27,7 @@ import {
 
 import { DeviceAccess } from './DeviceAccess';
 import { useDeviceNetwork } from './useDeviceNetwork';
+import { wifiNetworks } from './wifiNetworks';
 
 /** Phone-first setup with explicit link-loss warning and server-owned recovery.
  * @see docs/device-service.md
@@ -86,55 +87,7 @@ export function NetworkSettings({ connected }: { connected: boolean }) {
   return (
     <section aria-label="Wi-Fi and hotspot">
       <NetworkSettingsView
-        networks={(state?.networks ?? []).map((network) => {
-          const secured = Boolean(
-            network.security && network.security !== '--',
-          );
-          const saved =
-            state?.saved.filter(
-              (profile) =>
-                profile.managed &&
-                !profile.active &&
-                profile.ssid === network.ssid,
-            ) ?? [];
-          const savedId = saved.length === 1 ? saved[0]!.uuid : undefined;
-          const supportedSecurity =
-            !secured ||
-            (/WPA2/.test(network.security) &&
-              !/802\.1X|EAP/.test(network.security));
-          const ambiguous =
-            !secured &&
-            state?.networks.some(
-              (other) =>
-                other.ssid === network.ssid &&
-                other.security &&
-                other.security !== '--',
-            );
-          const joinDisabled =
-            saved.length > 1
-              ? true
-              : savedId
-                ? !capabilities?.saved_connect
-                : !supportedSecurity ||
-                  (!secured && (!capabilities?.open_join || ambiguous));
-          return {
-            ssid: network.ssid,
-            strength: network.signal >= 66 ? 3 : network.signal >= 33 ? 2 : 1,
-            secured,
-            savedId,
-            connected: network.active,
-            joinDisabled: Boolean(joinDisabled),
-            reason: !supportedSecurity
-              ? 'Requires WPA2 Personal'
-              : ambiguous
-                ? 'Also advertised as secured · choose a different network'
-                : saved.length > 1
-                  ? 'Choose a saved profile below'
-                  : joinDisabled
-                    ? 'Update device service to join this network'
-                    : undefined,
-          };
-        })}
+        networks={wifiNetworks(state)}
         current={current}
         address={address}
         saved={(state?.saved ?? []).map((profile) => ({

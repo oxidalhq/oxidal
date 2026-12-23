@@ -4,9 +4,7 @@
 
 import { expect, test } from '@playwright/test';
 
-import { expectWorkspaceSection } from './display';
-
-test('first run opens setup and every step reaches its working destination', async ({
+test('first run stays on one screen from start to Rig', async ({
   page,
 }, info) => {
   await page.goto('/');
@@ -28,26 +26,21 @@ test('first run opens setup and every step reaches its working destination', asy
     path: info.outputPath('first-run.png'),
     fullPage: true,
   });
-  const steps = [
-    ['Put Oxidal on your Wi-Fi', /#settings\/connections$/, 'Network'],
-    ['Connect your audio interface', /#settings\/audio$/, 'Audio'],
-    ['Set your input level', /#guitars$/, 'Your guitars'],
-    ['Pair your foot controller', /#settings\/midi$/, 'MIDI'],
-    ['Get a tone', /#library\/oxidal$/, 'Oxidal sounds'],
-  ] as const;
-  for (const [title, url, destination] of steps) {
-    await page.goto('/#settings/essentials/setup');
-    await page.getByRole('button', { name: `Open: ${title}` }).click();
-    await expect(page).toHaveURL(url);
-    if (destination === 'Oxidal sounds')
-      await expectWorkspaceSection(page, 'Library', destination);
-    else
-      await expect(
-        page.getByRole('heading', { name: destination, exact: true }),
-      ).toBeVisible();
-    await page.reload();
-    await expect(page).toHaveURL(url);
+  await page.getByRole('button', { name: 'Start setup' }).click();
+  // Leaving every step reaches the end without leaving setup.
+  const skip = page.getByRole('button', {
+    name: /^(Skip|Next|Finish)$/,
+  });
+  const end = page.getByRole('heading', { name: 'Almost ready' });
+  for (let step = 0; step < 6 && !(await end.isVisible()); step += 1) {
+    await expect(page).toHaveURL(/#settings\/essentials\/setup$/);
+    const heading = await page.getByRole('heading', { level: 1 }).innerText();
+    await skip.click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: heading, exact: true }),
+    ).toHaveCount(0);
   }
+  await expect(end).toBeVisible();
   await page.goto('/#settings/essentials/setup');
   await page.getByRole('button', { name: 'Go to Rig', exact: true }).click();
   await expect(page).toHaveURL(/#rig$/);
@@ -78,4 +71,105 @@ test('returning player sees current checks and can reopen the setup guide', asyn
   await expect(
     page.getByRole('heading', { name: 'Set up your rig.' }),
   ).toBeVisible();
+});
+
+test('setup proves the interface, then checks the guitar level', async ({
+  page,
+}, info) => {
+  const probe = {
+    endpoint: 'hw:CARD=Jogg,DEV=0',
+    sample_rate: 48000,
+    channels: 2,
+    format: 's32',
+    period_frames: 128,
+    periods: 3,
+  };
+  await page.route('**/api/v1/audio/devices', (route) =>
+    route.fulfill({
+      json: {
+        backend_available: true,
+        streaming_available: true,
+        warnings: [],
+        endpoints: ['capture', 'playback'].map((direction) => ({
+          id: probe.endpoint,
+          name: 'Hotone Jogg',
+          direction,
+        })),
+      },
+    }),
+  );
+  await page.route('**/api/v1/audio/test-sound', (route) =>
+    route.fulfill({
+      json: {
+        input: { ...probe, direction: 'capture' },
+        output: { ...probe, direction: 'playback' },
+      },
+    }),
+  );
+  let listening: unknown;
+  await page.route('**/api/v1/tuner', async (route) => {
+    if (route.request().method() === 'POST') {
+      const update = route.request().postDataJSON() as { enabled: boolean };
+      if (update.enabled) listening = update;
+    }
+    await route.fulfill({
+      json: {
+        available: true,
+        standalone: true,
+        enabled: true,
+        output_muted: true,
+      },
+    });
+  });
+  await page.route('**/api/v1/setup', async (route) => {
+    if (route.request().method() === 'PUT')
+      return route.fulfill({ json: route.request().postDataJSON() });
+    return route.fulfill({
+      json: { step: 'audio', done: [], skipped: [], finished: false },
+    });
+  });
+  await page.route(/\/api\/v1\/monitor$/, async (route) => {
+    const response = await route.fetch();
+    const channel = { peak_dbfs: -9.4, rms_dbfs: -20, clips: 0 };
+    await route.fulfill({
+      json: {
+        ...(await response.json()),
+        audio: {
+          deadline_us: 2666,
+          frames: 128,
+          input: [channel, channel],
+          output: [channel, channel],
+          invalid_samples: 0,
+          process_us_p50: 100,
+          process_us_p95: 150,
+          process_us_max: 200,
+        },
+      },
+    });
+  });
+  // The device remembers the step, so a new browser continues at audio.
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Play test sound' }).click();
+  await page.screenshot({ path: info.outputPath('audio.png') });
+  await page.getByRole('button', { name: 'Yes', exact: true }).click();
+  await expect(page.getByText('Sound works.')).toBeVisible();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Play your loudest chord' }),
+  ).toBeVisible();
+  await expect
+    .poll(() => listening)
+    .toMatchObject({
+      output_muted: true,
+      stream: { input_map: [0, 0], output_map: [0, 1] },
+    });
+  await page.screenshot({ path: info.outputPath('level.png') });
+  await expect(page.getByText('Good level.', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Choose a first tone' }),
+  ).toBeVisible();
+  await page.screenshot({ path: info.outputPath('tone.png') });
+  await page.getByRole('button', { name: 'Open the Library' }).click();
+  await expect(page).toHaveURL(/#library\/oxidal/);
 });

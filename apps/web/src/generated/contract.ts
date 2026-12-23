@@ -1407,6 +1407,8 @@ export type ResourceSource =
       resource: string;
       revision: string;
     };
+export type SetupStep =
+  'wifi' | 'effects' | 'audio' | 'level' | 'tone' | 'controller';
 export type SheetTarget =
   | {
       kind: 'preset';
@@ -1676,6 +1678,7 @@ export interface Contract {
   scene_draft: SceneDraftState;
   scene_draft_update: SceneDraftUpdate;
   set_order: SetOrder;
+  setup_progress: SetupProgress;
   sheet_archive: SheetArchive;
   sheet_delete: SheetDelete;
   sheet_document: SheetDocument;
@@ -1715,6 +1718,8 @@ export interface Contract {
   tempo_state: TempoState;
   terminal_command: TerminalCommand;
   terminal_state: TerminalState;
+  test_sound: TestSound;
+  test_sound_result: TestSoundResult;
   tone_page: Page;
   tone_query: ToneQuery;
   tuner_state: TunerState;
@@ -5466,6 +5471,18 @@ export interface WaitingEntry {
   slot: number;
   sound: string;
 }
+/**
+ * `step` is empty before setup starts and after it ends.
+ */
+export interface SetupProgress {
+  done?: SetupStep[];
+  /**
+   * The player reached the end or chose Go to Rig.
+   */
+  finished?: boolean;
+  skipped?: SetupStep[];
+  step?: SetupStep | null;
+}
 export interface SheetArchive {
   links: SheetLink[];
   schema: number;
@@ -5803,6 +5820,22 @@ export interface TerminalSession {
   running: boolean;
   start: number;
 }
+export interface TestSound {
+  /**
+   * An endpoint listed by audio discovery.
+   */
+  endpoint: string;
+}
+/**
+ * Settings the interface accepted, ready for a playback session.
+ */
+export interface TestSoundResult {
+  /**
+   * Absent when the interface has no input.
+   */
+  input?: AudioProbe | null;
+  output: AudioProbe;
+}
 export interface Page {
   data: Tone[];
   page?: number;
@@ -5843,6 +5876,11 @@ export interface TunerUpdate {
    * Also mute or unmute the outputs; omitted leaves them alone.
    */
   output_muted?: boolean | null;
+  /**
+   * Interface settings to open when nothing is playing and none are saved
+   * yet. First setup sends the ones its test sound found.
+   */
+  stream?: StreamConfig | null;
 }
 export interface Validation {
   errors: string[];

@@ -264,6 +264,56 @@ export async function probeAudio(request: AudioProbe) {
   return body;
 }
 
+export type TestSoundResult = Contract['test_sound_result'];
+const testSoundValidator = ajv.compile<TestSoundResult>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/TestSoundResult',
+});
+/** Plays a short sound through an interface nothing else is using.
+ * @see docs/audio.md
+ */
+export async function playTestSound(
+  endpoint: string,
+): Promise<TestSoundResult> {
+  const body = await presetResponse(
+    await fetch('/api/v1/audio/test-sound', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint }),
+    }),
+  );
+  if (!testSoundValidator(body))
+    throw new Error('Incompatible test sound response');
+  return body;
+}
+
+export type SetupProgress = Contract['setup_progress'];
+const setupValidator = ajv.compile<SetupProgress>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/SetupProgress',
+});
+/** Reads or saves the setup step this device has reached.
+ * @see docs/device-service.md
+ */
+export async function setupProgress(
+  next?: SetupProgress,
+): Promise<SetupProgress> {
+  const body = await presetResponse(
+    await fetch(
+      '/api/v1/setup',
+      next
+        ? {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(next),
+          }
+        : { cache: 'no-store' },
+    ),
+  );
+  if (!setupValidator(body)) throw new Error('Incompatible setup progress');
+  return body;
+}
+
 export type AudioState = Contract['audio_state'];
 export type AudioAction = Contract['audio_command']['action'];
 export type StartAudio = NonNullable<AudioState['configured']>;
@@ -2136,6 +2186,38 @@ export async function splitOptions(): Promise<SplitOptions> {
   if (!splitOptionsValidator(body))
     throw new Error('Incompatible split options');
   return body;
+}
+
+export type SplitterSetup = Contract['splitter_setup'];
+const splitterSetupValidator = ajv.compile<SplitterSetup>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/SplitterSetup',
+});
+async function parseSplitterSetup(response: Response): Promise<SplitterSetup> {
+  const body = await presetResponse(response);
+  if (!splitterSetupValidator(body))
+    throw new Error('Incompatible splitter setup');
+  return body;
+}
+export async function splitterSetup(): Promise<SplitterSetup> {
+  return parseSplitterSetup(
+    await fetch('/api/v1/media/splitter', { cache: 'no-store' }),
+  );
+}
+export async function installSplitterModel(
+  mode: SplitterSetup['models'][number]['mode'],
+): Promise<SplitterSetup> {
+  const body: Contract['splitter_install'] = { termsAccepted: true };
+  return parseSplitterSetup(
+    await fetch(`/api/v1/media/splitter/${mode}`, json('POST', body)),
+  );
+}
+export async function removeSplitterModel(
+  mode: SplitterSetup['models'][number]['mode'],
+): Promise<SplitterSetup> {
+  return parseSplitterSetup(
+    await fetch(`/api/v1/media/splitter/${mode}`, { method: 'DELETE' }),
+  );
 }
 
 export async function songSplitJob(
