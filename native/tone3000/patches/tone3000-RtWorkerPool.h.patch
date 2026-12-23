@@ -1,8 +1,16 @@
 --- a/plugin/include/RtWorkerPool.h
 +++ b/plugin/include/RtWorkerPool.h
-@@ -120,8 +120,10 @@ public:
-     for (int i = 0; i < numWorkers; ++i) {
-       auto worker = std::make_unique<Worker>(*this, i);
+@@ -22,6 +22,5 @@
+ // The second fork can happen *inside* a job of the first (a lane job forking
+-// its NAM block's phases), so the pool supports nesting depth 1. It stays
+-// deadlock-free by construction: a joiner never parks, it claims and runs
+-// its own group's unclaimed jobs inline and only spins on jobs another
+-// thread is actively executing, so every waiter makes progress itself.
++// its NAM block's phases), so the pool supports nesting depth 1.
++// A joiner steals its unclaimed work before waiting. It can only wait on
++// work already executing elsewhere. A nested phase never waits for a lane.
+ //
+@@ -122,4 +121,6 @@
        const bool startedRealtime = worker->startRealtimeThread(
 +          // Oxidal: 9 maps to SCHED_RR 89, inside a 95 rtprio limit and just
 +          // below the host audio thread (90). 10 maps to 99 and is refused.
@@ -10,5 +18,57 @@
 -              .withPriority(10)
 +              .withPriority(9)
                .withMaximumProcessingTimeMs(budgetMs));
-       // Linux without rtprio privileges refuses SCHED_RR at pthread_create,
-       // so the realtime start fails outright there (macOS and Windows always
+@@ -209,3 +210,3 @@
+ 
+-    // Join: steal still-Armed jobs and run them inline; spin (pause hints)
++    // Join: steal still-Armed jobs and run them inline; wait
+     // on jobs a worker has claimed. Each finished slot is recycled to Free
+@@ -213,2 +214,5 @@
+     // scanning by remembered index is ABA-safe.
++#if defined(__linux__) && defined(__cpp_lib_atomic_wait)
++    unsigned idleScans = 0;
++#endif
+     int remaining = numPublished;
+@@ -242,4 +246,24 @@
+       }
+-      if (!progressed)
++      if (!progressed) {
++#if defined(__linux__) && defined(__cpp_lib_atomic_wait)
++        // A host render thread runs above a phase helper on Linux. When
++        // several rigs overlap, spinning can keep that helper off the CPU.
++        // Steal first, then park only for work another thread has claimed.
++        if (++idleScans >= 64) {
++          idleScans = 0;
++          for (int k = 0; k < numPublished; ++k) {
++            if (published[k] < 0)
++              continue;
++            auto& state = slots[static_cast<size_t>(published[k])].state;
++            int expected = static_cast<int>(SlotState::Claimed);
++            constexpr int waiting = static_cast<int>(SlotState::Waiting);
++            if (state.compare_exchange_strong(expected, waiting, std::memory_order_acq_rel)) {
++              state.wait(waiting, std::memory_order_acquire);
++              break;
++            }
++          }
++        }
++#endif
+         cpuPause();
++      }
+     }
+@@ -248,3 +272,3 @@
+ private:
+-  enum class SlotState : int { Free = 0, Building, Armed, Claimed, Done };
++  enum class SlotState : int { Free = 0, Building, Armed, Claimed, Waiting, Done };
+ 
+@@ -298,3 +322,11 @@
+         slot.fn(slot.ctx);
++#if defined(__linux__) && defined(__cpp_lib_atomic_wait)
++        // Only the publisher can recycle this slot. If completion raced
++        // its wait, it observes Done either on the CAS or inside wait().
++        if (slot.state.exchange(static_cast<int>(SlotState::Done), std::memory_order_acq_rel)
++            == static_cast<int>(SlotState::Waiting))
++          slot.state.notify_one();
++#else
+         slot.state.store(static_cast<int>(SlotState::Done), std::memory_order_release);
++#endif
+         return true;

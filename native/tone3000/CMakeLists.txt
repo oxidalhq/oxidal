@@ -102,6 +102,13 @@ set_target_properties(oxidal_tone3000 PROPERTIES CXX_VISIBILITY_PRESET hidden VI
 
 include(CTest)
 if(BUILD_TESTING)
+  add_executable(worker_join_test tests/WorkerJoin.cpp)
+  target_include_directories(worker_join_test PRIVATE "${TONE3000_SOURCE}/plugin/include")
+  target_compile_definitions(worker_join_test PRIVATE
+    JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
+  target_link_libraries(worker_join_test PRIVATE juce::juce_audio_basics)
+  add_test(NAME worker-join COMMAND worker_join_test)
+  set_tests_properties(worker-join PROPERTIES TIMEOUT 30)
   add_executable(a2_constant_test tests/A2Constant.cpp)
   target_link_libraries(a2_constant_test PRIVATE NAM)
   add_test(NAME a2-constant-equivalence COMMAND a2_constant_test

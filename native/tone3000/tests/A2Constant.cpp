@@ -4,6 +4,7 @@
 
 // Compare the adapter with the unmodified, continuously running SIMD engine.
 #include "../A76Full.h"
+#include "../patches/OxidalPhaseDispatch.h"
 #include "json.hpp"
 extern "C" {
 #include "nam_a2full.h"
@@ -106,6 +107,22 @@ static void compareA76(const std::vector<float>& data)
 
 int main(int argc, char** argv)
 {
+    // Both voices, with uneven phase lengths and different DC offsets.
+    std::vector<std::vector<double>> inputs(4, std::vector<double>(65));
+    auto outputs = inputs;
+    std::vector<int> frames{64, 63};
+    inputs[1].assign(65, -0.003);
+    outputs[2].assign(65, 0.031);
+    inputs[3][63] = 0.1; // Outside the shorter slot.
+    if (!oxidal::runPhasesInline(inputs, outputs, frames, 4))
+        throw std::runtime_error("Constant phases woke a worker");
+    inputs[3][62] = 1e-15;
+    if (oxidal::runPhasesInline(inputs, outputs, frames, 4))
+        throw std::runtime_error("Voice change missed");
+    inputs[3][62] = 0;
+    outputs[0][63] = 1e-15;
+    if (oxidal::runPhasesInline(inputs, outputs, frames, 4))
+        throw std::runtime_error("Moving phase history missed");
     if (argc != 2)
         return 1;
     const auto fixture = nlohmann::json::parse(std::ifstream(argv[1]));

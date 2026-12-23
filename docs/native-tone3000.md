@@ -96,6 +96,19 @@ recorded release tag does not name.
   that entire block. Delay, reverb and cabinet processing continue. The
   native build compares the patched adapter with both original SIMD engines
   through settling, very small signals, irregular block sizes and resets.
+- **Phase scheduling.** With Multi-core on, the NAM host checks each
+  oversampling phase of every active voice. If the current input and previous
+  output are constant within each phase, the calling thread runs the phases
+  itself. Even a constant block goes through the model. A moving input or
+  prior output can use the worker pool again. This scheduling choice leaves
+  the model history, oversampling factor and downstream effects intact.
+- **Waiting for helpers.** On Linux with C++20 atomic wait support the
+  caller runs unclaimed work first. After 64 scans without progress it can
+  sleep on a slot already claimed by another worker. Only the publisher can
+  reuse the slot. The worker marks it done and wakes the publisher if needed.
+  This frees a CPU for the helper when several rigs overlap. All phases still
+  finish before the buffers are reused. The worker test covers nested lanes,
+  delayed completion, slot reuse and restarting with zero, one or three helpers.
 - **Routing.** TONE3000 0.0.14 rigs have four lanes in signal order: blocks
   before the split, the Left and Right chains, and blocks after the merge.
   Oxidal reads, draws, edits and saves all four. Oxidal's own lane codes are 0

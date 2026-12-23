@@ -71,8 +71,11 @@
       "path": "plugin/include/RtWorkerPool.h",
       "patch": "tone3000-RtWorkerPool.h.patch",
       "before": "1acb7cb3f53ead16a009a3443ce048cf8411a35d870b41430d68e3e3c6649705",
-      "after": "887a6cbf4050e8b1cd62bb6929f1382aa3ff0ad25ff2c83825cf386cf5962778",
-      "patch_sha256": "2ef1bd2583ebd2ab105a8efee2a8ed1e09f212ad8a58a1999313aefc1d5ad456"
+      "after": "d67feacd2bff310a0fcd1514878234c0f3162eeefdfe65b05be06ff4cc35f755",
+      "patch_sha256": "bce04102fe808c6e35e226f33ca0b26ddf81378d4cff843f160746bb2fedcaba",
+      "previous_after": [
+        "887a6cbf4050e8b1cd62bb6929f1382aa3ff0ad25ff2c83825cf386cf5962778"
+      ]
     },
     {
       "namespace": "juce",
@@ -121,6 +124,14 @@
       "before": "8e56b2beec43df30f9bbcb2dd401de76739eb76e5028e98b4321a1f3fafe09fa",
       "after": "7f7185b1b996e96e998ffad707d12eab9053d918e139a5d122faa44656ced985",
       "patch_sha256": "26f1f5d66110eb563e01f4cbad1769a29da9fb3c138d62ed98f407bf20da9f52"
+    },
+    {
+      "namespace": "tone3000",
+      "path": "plugin/src/NamEngine.cpp",
+      "patch": "tone3000-NamEngine.cpp.patch",
+      "before": "ba6a514892b5037ee57adb9f7d81e928b4e522c20ee4c47160a8fb12320b480e",
+      "after": "93f26c5b538bbf21eb201e647b107c19505c1eb74b0641b86f9a6e5430c37231",
+      "patch_sha256": "2dd3f237b4686c7c3dcadfb656219be35c03e52430ada77215895d0fa4fbdce3"
     }
   ],
   "addons": [
@@ -143,6 +154,11 @@
       "path": "plugin/src/Tone3000StageSession.cpp",
       "file": "Tone3000StageSession.cpp",
       "sha256": "8b1246aa47b4d1d6484d3c9e4f9c9184cee8d58077561eecbfe4bd22ded4567b"
+    },
+    {
+      "path": "plugin/include/OxidalPhaseDispatch.h",
+      "file": "OxidalPhaseDispatch.h",
+      "sha256": "8fcfe752e8273368ce8aeaefd535ea3ff6abb5426e31292d355047048ee0de45"
     }
   ],
   "submodules": [
