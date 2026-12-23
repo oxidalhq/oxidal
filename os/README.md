@@ -97,6 +97,11 @@ The hotspot starts with the New Zealand radio rules. Change the country in
 The storage lock is available only on this image layout. See
 [storage lock](../docs/storage-lock.md).
 
+## Build the small images
+
+A smaller system for the Pi and for 64-bit PCs is in preparation. It is built
+from a list of packages with one command. See [Oxidal OS images](images/README.md).
+
 ## Build the Debian packages
 
 `pnpm build:packages` packs each bundle in `.local/artifacts/` as three

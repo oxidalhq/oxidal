@@ -4,6 +4,7 @@
 
 - [Set up a Raspberry Pi 5](setup.md)
 - [Install on Ubuntu, Debian or Raspberry Pi OS](install.md)
+- [Run Oxidal OS from a card or USB drive](oxidal-os.md)
 - [Open Oxidal from a phone or another computer](web-access.md)
 - [First setup, step by step](first-setup.md)
 - [Build the Raspberry Pi image](../os/README.md)

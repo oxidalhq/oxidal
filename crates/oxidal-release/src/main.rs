@@ -5,6 +5,9 @@
 mod appliance;
 mod bundle;
 mod candidate;
+mod image;
+mod image_lists;
+mod image_start;
 mod linux;
 mod package;
 mod package_test;
@@ -235,6 +238,7 @@ fn main() {
             "test-packages" => {
                 Some(package_test::test(rest).map_err(|error| error.to_string().into()))
             }
+            "image" => Some(image::run(rest)),
             "package" if rest.is_empty() => Some(package::build()),
             "test-linux" if rest.is_empty() => {
                 Some(start::test().map_err(|error| error.to_string().into()))
@@ -354,7 +358,7 @@ fn main() {
     }
     if args.first().map(String::as_str) != Some("verify") || !(2..=3).contains(&args.len()) {
         eprintln!(
-            "Usage: rust-script scripts/release.rs build-linux [arm64] [x64] [--allow-modified] | test-linux | bundle [--allow-modified] | record <part> | check-versions | check-workflows | entry | verify <bundle-directory> [expected-commit] |pc|ubuntu | image compress <name> | candidate | candidate create <folder> | collect <downloads> <output> | publish draft|finish <files> | plan <version> [commit-title...] | plan --since <release-tag> | plan --latest | notes [commit-title...] | notes --since <release-ref> | notes --latest"
+            "Usage: rust-script scripts/release.rs build-linux [arm64] [x64] [--allow-modified] | test-linux | bundle [--allow-modified] | record <part> | check-versions | check-workflows | entry | verify <bundle-directory> [expected-commit] | image pi5|pc|ubuntu | image start <name> | image compress <name> | candidate | candidate create <folder> | collect <downloads> <output> | publish draft|finish <files> | plan <version> [commit-title...] | plan --since <release-tag> | plan --latest | notes [commit-title...] | notes --since <release-ref> | notes --latest"
         );
         process::exit(2);
     }

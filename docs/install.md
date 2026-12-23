@@ -1,7 +1,7 @@
 # Install on Ubuntu, Debian or Raspberry Pi OS
 
-For a computer that already runs Linux. For a Raspberry Pi that only runs
-Oxidal, see [Set up a Raspberry Pi 5](setup.md).
+For a computer that already runs Linux. For a Pi or PC that only runs Oxidal, see
+[Oxidal OS](oxidal-os.md).
 
 > In development. Tested in containers without a sound card, not yet on a real
 > laptop.

@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+# Start-up settings for the Pi 5. See https://www.raspberrypi.com/documentation/computers/config_txt.html
+auto_initramfs=1
+arm_boost=1
+# The screen, for local recovery. Leave video settings to the kernel.
+dtoverlay=vc4-kms-v3d
+max_framebuffers=2
+disable_fw_kms_setup=1
+disable_overscan=1
