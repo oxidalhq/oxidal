@@ -5,6 +5,7 @@
 
 # Runs inside a disposable container with systemd. Started by package_test.rs,
 # after package_test_common.sh.
+# shellcheck disable=SC2154
 step 'refuse a device made from an Oxidal OS image'
 touch /etc/systemd/system/oxidald.service
 if install /oxidal.deb; then fail 'It installed anyway.'; fi

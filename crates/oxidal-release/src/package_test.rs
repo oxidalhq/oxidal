@@ -26,11 +26,18 @@ struct Test {
     /// Oxidal OS is built from these systems only.
     systems: &'static [&'static str],
 }
-const TESTS: &[Test] = &[Test {
-    name: "oxidal",
-    script: include_str!("package_test.sh"),
-    systems: SYSTEMS,
-}];
+const TESTS: &[Test] = &[
+    Test {
+        name: "oxidal",
+        script: include_str!("package_test.sh"),
+        systems: SYSTEMS,
+    },
+    Test {
+        name: "oxidal-web",
+        script: include_str!("package_test_web.sh"),
+        systems: SYSTEMS,
+    },
+];
 
 fn docker(args: &[&str]) -> Result<Output> {
     let output = Command::new("docker").args(args).output()?;
@@ -83,7 +90,7 @@ fn run(
     let image = system_image(system, platform)?;
     let mounts: Vec<_> = packages
         .iter()
-        .zip(["oxidal"])
+        .zip(["oxidal", "oxidal-web"])
         .map(|(file, name)| format!("--volume={}:/{name}.deb:ro", file.display()))
         .collect();
     let mut start = vec![

@@ -6,6 +6,7 @@
 # Runs before each package test, inside the same container and shell.
 set -eu
 export DEBIAN_FRONTEND=noninteractive
+# shellcheck disable=SC2034
 commit=$1
 site=http://127.0.0.1:3210
 step() { step=$1; echo "- $1"; }

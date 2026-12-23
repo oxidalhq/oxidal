@@ -372,8 +372,8 @@ export async function deviceCertificate(): Promise<PublicCertificate> {
     body.file_name !== 'oxidal-ca.crt' ||
     (body.hotspot_download != null &&
       body.hotspot_download !== '/certificate.crt') ||
-    !body.server_names.includes('oxidal.local') ||
-    !body.server_names.includes('10.42.0.1')
+    // An ordinary computer uses its own name, not oxidal.local.
+    body.server_names.length === 0
   )
     throw new Error('Incompatible device certificate response');
   return body;

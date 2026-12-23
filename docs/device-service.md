@@ -189,8 +189,10 @@ openssl x509 -in /path/to/original-device-access/ca.crt -noout -fingerprint -sha
 ```
 
 A fingerprint shown over the same HTTP connection is a convenience, not proof.
-The authority's private key stays in your setup folder and is never on the
-device.
+For images made with `image.py`, the authority's private key stays in your setup
+folder and is never on the device. With the `oxidal-web` package, the device
+makes its own authority and renews its certificate. See
+[HTTPS access](web-access.md#certificate).
 
 ## Effect packs
 

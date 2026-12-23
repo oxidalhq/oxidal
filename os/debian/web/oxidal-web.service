@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+[Unit]
+Description=Oxidal HTTPS certificate and sign-in
+Documentation=https://github.com/oxidalhq/oxidal/blob/main/docs/web-access.md
+RequiresMountsFor=/var/lib/oxidal-web
+Before=nginx.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/oxidal-web apply
+# The timer also runs this while someone plays.
+Nice=19
+IOSchedulingClass=idle
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,31 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+set -e
+if [ "$1" = configure ]; then
+  if [ -z "$2" ] || [ -e /run/oxidal-web-new-install ]; then
+    systemctl enable --quiet oxidal-web.service oxidal-web.timer
+  fi
+  # While an image is being built no service manager runs. The certificate and
+  # password are then made when the device first starts, never in the image.
+  if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+    if ! oxidal-web apply; then
+      echo 'After fixing this, run: sudo dpkg --configure oxidal-web' >&2
+      exit 1
+    fi
+    systemctl start oxidal-web.timer
+    if ! systemctl is-active --quiet nginx.service && ! systemctl start nginx.service; then
+      echo 'nginx did not start. See: systemctl status nginx' >&2
+      echo 'After fixing this, run: sudo dpkg --configure oxidal-web' >&2
+      exit 1
+    fi
+    oxidal-web wait
+    echo 'Phones and other computers on your network can open Oxidal at:'
+    oxidal-web addresses
+    echo 'To see the sign-in name and password, run: sudo oxidal-web password'
+  fi
+  rm -f /run/oxidal-web-new-install
+fi

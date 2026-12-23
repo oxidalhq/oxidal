@@ -41,21 +41,37 @@ struct Package {
     links: &'static [(&'static str, &'static str)],
 }
 
-const PACKAGES: &[Package] = &[Package {
-    name: "oxidal",
-    any_processor: false,
-    needs: NEEDS,
-    recommends: "xdg-utils",
-    description: "Guitar and bass rigs in the browser
+const PACKAGES: &[Package] = &[
+    Package {
+        name: "oxidal",
+        any_processor: false,
+        needs: NEEDS,
+        recommends: "xdg-utils",
+        description: "Guitar and bass rigs in the browser
  Oxidal plays Neural Amp Modeler captures and LV2 effects through a USB audio
  interface, with scenes, set lists and MIDI foot control. It listens on this
  computer only and keeps its library in /var/lib/oxidal.",
-    scripts: "os/debian",
-    whole_bundle: true,
-    bundle_files: &[],
-    files: SYSTEM_FILES,
-    links: &[],
-}];
+        scripts: "os/debian",
+        whole_bundle: true,
+        bundle_files: &[],
+        files: SYSTEM_FILES,
+        links: &[],
+    },
+    Package {
+        name: "oxidal-web",
+        any_processor: true,
+        needs: "nginx, openssl, oxidal, systemd",
+        recommends: "avahi-daemon",
+        description: "Open Oxidal from phones and other computers
+ Adds an HTTPS address with sign-in for Oxidal, on port 8443. The certificate
+ and password are made on this computer. Existing websites are not changed.",
+        scripts: "os/debian/web",
+        whole_bundle: false,
+        bundle_files: &[],
+        files: WEB_FILES,
+        links: &[],
+    },
+];
 /// Files placed outside /opt/oxidal.
 const SYSTEM_FILES: &[File] = &[
     (
@@ -87,6 +103,32 @@ const SYSTEM_FILES: &[File] = &[
     ("os/debian/oxidal", "usr/bin/oxidal", 0o755),
 ];
 const SCRIPTS: &[&str] = &["preinst", "postinst", "prerm", "postrm"];
+
+const WEB_FILES: &[File] = &[
+    ("os/debian/web/oxidal-web", "usr/sbin/oxidal-web", 0o755),
+    (
+        "os/debian/web/site.conf",
+        "usr/share/oxidal-web/site.conf",
+        0o644,
+    ),
+    (
+        "os/debian/web/nginx.conf",
+        "etc/nginx/conf.d/oxidal.conf",
+        0o644,
+    ),
+    ("os/debian/web/web.conf", "etc/oxidal/web.conf", 0o644),
+    (
+        "os/debian/web/oxidal-web.service",
+        "usr/lib/systemd/system/oxidal-web.service",
+        0o644,
+    ),
+    (
+        "os/debian/web/oxidal-web.timer",
+        "usr/lib/systemd/system/oxidal-web.timer",
+        0o644,
+    ),
+    ("NOTICE", "usr/share/doc/oxidal-web/copyright", 0o644),
+];
 
 /// Parts only an Oxidal OS image uses.
 fn image_only(name: &str) -> bool {
@@ -147,7 +189,8 @@ pub fn architecture(manifest: &Value) -> Result<&'static str> {
     }
 }
 
-/// Names for one bundle, in the order they depend on each other.
+/// Names for one bundle: `oxidal` and `oxidal-web`, in the order they depend on
+/// each other.
 pub fn file_names(manifest: &Value) -> Result<Vec<String>> {
     let (version, arch) = (version(manifest)?, architecture(manifest)?);
     Ok(PACKAGES
@@ -401,7 +444,10 @@ fn packages_name_their_processor_and_version() {
         .iter()
         .map(|package| package.file_name("1.0.0", "amd64"))
         .collect();
-    assert_eq!(names, ["oxidal_1.0.0_amd64.deb"]);
+    assert_eq!(
+        names,
+        ["oxidal_1.0.0_amd64.deb", "oxidal-web_1.0.0_all.deb"]
+    );
 }
 #[test]
 fn every_file_has_one_package_and_settings_are_kept() {
@@ -412,8 +458,12 @@ fn every_file_has_one_package_and_settings_are_kept() {
         }
     }
     // Device settings and the terminal must never reach an ordinary computer.
-    for (from, to, _) in SYSTEM_FILES {
+    for (from, to, _) in SYSTEM_FILES.iter().chain(WEB_FILES) {
         assert!(!from.contains("appliance") && !to.contains("NetworkManager"));
     }
+    assert_eq!(
+        PACKAGES[1].settings(),
+        "/etc/nginx/conf.d/oxidal.conf\n/etc/oxidal/web.conf\n"
+    );
     assert_eq!(PACKAGES[0].settings(), "");
 }
