@@ -19,7 +19,11 @@ every block.
 flowchart TD
     MIDI["Controller or API recall"] --> Owner["Owner checks the target and scene"]
     Owner --> Switch["Confirm the revision under the rig lock"]
-    Bank["Prepared graphs and delay lines"] --> Switch
+    Bank["Prepare graphs"] --> Pitch{"Oxidal Pitch adds delay?"}
+    Pitch -->|Yes| Shift["Align delayed Pitch rigs"]
+    Pitch -->|No| Direct["Align remaining rigs separately"]
+    Shift --> Switch
+    Direct --> Switch
     Switch --> Plan["Schedule active, incoming and ringing rigs"]
     Input["Device input and host tools"] --> Plan
     Plan --> Incoming["Render incoming rig and selected older returns"]
@@ -28,7 +32,7 @@ flowchart TD
     OK -->|No| Keep["Keep the original input and cancel the switch"]
     Fade --> Join["Finish remaining returns and join workers"]
     Keep --> Join
-    Join --> Mix["Sum aligned signals in bank order"]
+    Join --> Mix["Sum returns in bank order"]
     Mix --> Output["Host output, guard and device playback"]
     Output -.-> Report["Owner logs late blocks outside audio processing"]
 ```
@@ -81,25 +85,40 @@ thread 3    | older return C       |                      |       |
 | How much audio can the device queue? | Four periods hold 256 frames or 5.33 ms per direction. | Check the negotiated capture and playback parameters. Queue capacity alone cannot establish round-trip latency. |
 | When does a note reach the player?   | Depends on the interface, graph, output and speaker.   | Measure the physical path with a repeatable input and a shared recording clock.                                 |
 
-The [resident set](../crates/oxidal-engine/src/resident.rs) aligns every
-rig to the largest reported graph delay. For example, enabled Oxidal Pitch
-with a 30 ms window reports a mean delay of 768 samples at 48 kHz. The
-[Pitch wrapper](../native/pitch/OxidalPitch.cpp) reports that value even at
-zero semitones. A rig reporting zero samples receives 768 samples of
-compensation in that bank.
+The [resident set](../crates/oxidal-engine/src/resident.rs) aligns rigs
+with a delayed Oxidal Pitch separately from everything else. Each group
+keeps its own largest reported delay. An enabled Pitch at zero semitones
+still belongs to the delayed group. A powered-off Pitch reporting zero
+belongs to the other group. Any other plugin delay still counts within
+its group. The active rig reports its group's delay until recall completes.
+
+For example, the [Pitch wrapper](../native/pitch/OxidalPitch.cpp) reports
+the midpoint of a moving tap. At 48 kHz with a 30 ms window that is 768
+frames. A bank containing that rig and an otherwise immediate dry rig
+works as follows.
 
 ```text
-Input ----+-- Pitch path (reported mean 768 frames) --+-- aligned mix
-          |                                         |
-          +-- dry path ----- delay 768 frames ------+
-                             16 ms at 48 kHz
+                    steady playing          recall with tails
+Pitch rig           768 frames mean         start its send ramp first
+Direct rig            0 frames added        start 768 frames later
+                                            |------16 ms------|
+Pitch send                                  /-------------------->
+Direct send                                                   \---->
 ```
 
-To isolate this cost, compare a bank without any delayed graphs with a bank
-that includes a pitch rig. Check every prepared alternative, including
-unsaved edits. The 20 ms Pitch window reports 528 frames or 11 ms. Audition
-tracking and transients before choosing a shorter window. Removing delay
-compensation can cause a timing jump or comb filtering during a switch.
+When crossing groups, the faster send waits for the difference in reported
+delays. Both returns keep ringing. The outgoing graph can run alongside the
+incoming graph while its input is unchanged. Once the outgoing send must
+fade, success of the incoming block is required first. To soften changes as
+the tap moves, send ramps last at least twice the difference, capped at a
+quarter second. A cut into a fresh slower rig instead allows extra time to
+fill its history before blending outputs. The one-second switch limit still
+applies. No delay line changes length while a rig plays.
+
+A reported midpoint cannot predict the exact timing of a picked note.
+Listen across both directions for changes in attack, level and phase.
+The 20 ms Pitch window reports 528 frames or 11 ms. Audition chords and
+low notes before choosing a shorter window.
 
 ## Repeatable hardware check
 

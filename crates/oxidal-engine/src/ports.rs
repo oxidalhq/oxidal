@@ -1007,6 +1007,16 @@ impl PreparedPorts {
         longest_echo_gap(&self.nodes)
     }
 
+    // Use the actual prepared delay. A powered Pitch at zero semitones
+    // still delays audio, while a powered-off one reports zero.
+    pub(crate) fn delayed_pitch(&self) -> bool {
+        self.nodes.iter().any(|n| {
+            n.latency > 0
+                && matches!(&n.processor, Some(Processor::Lv2(p)) if matches!(p.info().uri.as_str(),
+                "urn:oxidal:plugin:pitch#mono" | "urn:oxidal:plugin:pitch#stereo"))
+        })
+    }
+
     pub fn latency_frames(&self) -> u32 {
         self.latency_frames
     }

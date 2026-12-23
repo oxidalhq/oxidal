@@ -24,6 +24,7 @@ pub(crate) struct Resident {
     left: Vec<f32>,
     right: Vec<f32>,
     delay: [Delay; 2],
+    aligned_latency: u32,
     input: [Vec<f32>; 2],
     preserve: bool,
     retained: bool,
@@ -97,6 +98,7 @@ impl Resident {
 struct Transition {
     target: usize,
     prime: usize,
+    latency: usize,
     cursor: usize,
     length: usize,
     preserve: bool,
@@ -114,7 +116,6 @@ pub struct ResidentSet {
     transition: Option<Transition>,
     frames: usize,
     rate: u32,
-    latency: u32,
     buffer_bytes: usize,
     switch_error: Option<String>,
     tempo: Option<(Option<f32>, Option<oxidal_lv2::TapNote>)>,
@@ -211,6 +212,7 @@ impl ResidentSet {
                 left: vec![0.0; frames],
                 right: vec![0.0; frames],
                 delay: Default::default(),
+                aligned_latency: 0,
                 input: [vec![0.0; frames], vec![0.0; frames]],
                 preserve,
                 retained: false,
@@ -227,16 +229,21 @@ impl ResidentSet {
                 .expect("just added")
                 .set_quiet_limit(rate);
         }
-        let latency = residents
-            .iter()
-            .map(|r| r.session.latency_frames())
-            .max()
-            .unwrap_or(0);
-        if residents.len() > 1 && u64::from(latency) + frames as u64 + 2 > u64::from(rate) {
+        // Keep phase alignment within each family. A delayed Pitch in
+        // another rig must never add a delay line to a direct path.
+        let mut longest = [0u32; 2];
+        for r in &residents {
+            let group = usize::from(r.session.graph.delayed_pitch());
+            longest[group] = longest[group].max(r.session.latency_frames());
+        }
+        if residents.len() > 1
+            && u64::from(longest[0].max(longest[1])) + frames as u64 + 2 > u64::from(rate)
+        {
             return Err("Prepared set delay exceeds the one-second live switch window".into());
         }
         for resident in &mut residents {
-            let delay = (latency - resident.session.latency_frames()) as usize;
+            resident.aligned_latency = longest[usize::from(resident.session.graph.delayed_pitch())];
+            let delay = (resident.aligned_latency - resident.session.latency_frames()) as usize;
             resident.delay = [
                 Delay::new(delay, &mut used, budget)?,
                 Delay::new(delay, &mut used, budget)?,
@@ -263,7 +270,6 @@ impl ResidentSet {
             transition: None,
             frames,
             rate,
-            latency,
             buffer_bytes: used,
             switch_error: None,
             tempo: None,
@@ -399,7 +405,7 @@ impl ResidentSet {
         let active = self.active;
         let finish = self.residents[active].session.capture_snapshot();
         let buffer_bytes = self.buffer_bytes;
-        let latency_frames = self.latency;
+        let latency_frames = self.residents[active].aligned_latency;
         let roles = self
             .residents
             .iter()
@@ -481,17 +487,30 @@ impl ResidentSet {
         if command.fade_frames < 2 || command.fade_frames > self.rate / 4 {
             return Err("Invalid resident fade length".into());
         }
-        if u64::from(self.latency) + self.frames as u64 + u64::from(command.fade_frames)
-            > u64::from(self.rate)
-        {
-            return Err("Prepared transition exceeds the one-second live switch window; previous sound retained".into());
-        }
         let target = self
             .residents
             .iter()
             .position(|r| r.session.source_revision() == command.revision)
             .filter(|i| *i != self.active)
             .ok_or("Select a prepared alternative")?;
+        let old = &self.residents[self.active];
+        let next = &self.residents[target];
+        let latency = old.aligned_latency.max(next.aligned_latency) as usize;
+        // Pitch reports the midpoint of a moving tap. An attack can land
+        // earlier or later. Spread unequal send ramps over two offsets so
+        // that a short requested fade cannot expose the entire difference.
+        let spread =
+            (old.aligned_latency.abs_diff(next.aligned_latency) as usize).saturating_mul(2);
+        let mut length = command.fade_frames as usize;
+        let mut prime = latency + self.frames;
+        if old.preserve || next.retained {
+            length = length.max(spread.min(self.rate as usize / 4));
+        } else if next.aligned_latency > old.aligned_latency {
+            prime = prime.max(spread + self.frames);
+        }
+        if prime + length > self.rate as usize {
+            return Err("Prepared transition exceeds the one-second live switch window; previous sound retained".into());
+        }
         if let Some(error) = &self.residents[target].error {
             return Err(format!("Prepared alternative unavailable: {error}"));
         }
@@ -523,20 +542,18 @@ impl ResidentSet {
         // The player may have changed the echo since this rig was prepared.
         self.residents[self.active].set_quiet_limit(self.rate);
         self.switch_error = None;
-        // Feed the candidate current input before blending. Both output paths
-        // already have the same fixed host delay, including the active path.
+        // Align the ramp endpoints at the outputs. No delay line is
+        // inserted into or removed from a playing graph on recall.
         self.transition = Some(Transition {
             target,
-            prime: self.latency as usize + self.frames,
+            prime,
+            latency,
             cursor: 0,
-            length: command.fade_frames as usize,
+            length,
             preserve: self.residents[self.active].preserve,
             retained_target: self.residents[target].retained,
             starting_scene,
-            scene_wait: self.rate as usize
-                - self.latency as usize
-                - self.frames
-                - command.fade_frames as usize,
+            scene_wait: self.rate as usize - prime - length,
         });
         Ok(())
     }
@@ -565,10 +582,13 @@ impl ResidentSet {
         // rendering. A cut crossfades the outputs, so the old graph receives
         // full input even if its replacement fails on this very block.
         let target = self.transition.as_ref().map(|t| t.target);
-        let candidate_first = self
-            .transition
-            .as_ref()
-            .is_some_and(|t| self.pool.is_none() || (t.preserve && t.starting_scene.is_none()));
+        let candidate_first = self.transition.as_ref().is_some_and(|t| {
+            // Before the outgoing ramp its input is identical on success
+            // and failure. Both graphs can safely run together.
+            let offset = t.latency - self.residents[self.active].aligned_latency as usize;
+            self.pool.is_none()
+                || (t.preserve && t.starting_scene.is_none() && t.cursor + self.frames > offset + 1)
+        });
         if let Some(index) = target.filter(|_| candidate_first) {
             self.schedule_switch(index);
             self.render_returns(input, Some(true))?;
@@ -647,7 +667,7 @@ impl ResidentSet {
                     left += self.residents[t.target].left[i];
                     right += self.residents[t.target].right[i];
                     t.cursor += 1;
-                    if t.cursor >= t.length + self.latency as usize {
+                    if t.cursor >= t.length + t.latency {
                         self.residents[self.active].retained = true;
                         self.residents[self.active].draining = false;
                         self.residents[self.active].quiet_frames = 0;
@@ -660,13 +680,13 @@ impl ResidentSet {
                     // This incoming graph already has an audible return. Keep
                     // it at unity; ramp only its new send. Fading the return a
                     // second time would dip/cut a tail on A → B(Cut) → A.
-                    let weight = (t.cursor.saturating_sub(self.latency as usize) as f32
+                    let weight = (t.cursor.saturating_sub(t.latency) as f32
                         / (t.length - 1) as f32)
                         .min(1.0);
                     left += self.residents[t.target].left[i] - old.left[i] * weight;
                     right += self.residents[t.target].right[i] - old.right[i] * weight;
                     t.cursor += 1;
-                    if t.cursor >= t.length + self.latency as usize {
+                    if t.cursor >= t.length + t.latency {
                         self.residents[self.active].retained = false;
                         self.residents[self.active].draining = true;
                         self.residents[self.active].quiet_frames = 0;
@@ -729,6 +749,7 @@ impl ResidentSet {
     }
 
     fn prepare_input(&mut self, index: usize, input: &[&[f32]]) {
+        let latency = self.residents[index].aligned_latency as usize;
         let dest = &mut self.residents[index].input;
         let active = index == self.active;
         let transition = self.transition.as_ref();
@@ -738,8 +759,12 @@ impl ResidentSet {
             && t.starting_scene.is_none()
             && (t.preserve || (!active && t.retained_target))
         {
-            if t.cursor < t.length - 1 {
-                fade_send(dest, input, t.cursor, t.length, active);
+            // The faster graph starts its ramp later. With a retained
+            // target and Cut, only the new send ramps while the old output
+            // fades at the common output time.
+            let offset = t.latency - latency;
+            if t.cursor < offset + t.length - 1 {
+                fade_send(dest, input, t.cursor, offset, t.length, active);
                 return;
             }
             silent = active;
@@ -875,11 +900,12 @@ fn fade_send(
     dest: &mut [Vec<f32>; 2],
     input: &[&[f32]],
     cursor: usize,
+    offset: usize,
     length: usize,
     outgoing: bool,
 ) {
     for (i, (&left, &right)) in input[0].iter().zip(input[1]).enumerate() {
-        let weight = ((cursor + i) as f32 / (length - 1) as f32).min(1.0);
+        let weight = ((cursor + i).saturating_sub(offset) as f32 / (length - 1) as f32).min(1.0);
         let gain = if outgoing { 1.0 - weight } else { weight };
         dest[0][i] = if gain == 0.0 { 0.0 } else { left * gain };
         dest[1][i] = if gain == 0.0 { 0.0 } else { right * gain };
@@ -891,16 +917,28 @@ mod tests {
     use super::fade_send;
 
     #[test]
+    fn delayed_send_starts_inside_a_block_and_continues_in_the_next() {
+        let mut send = [vec![0.; 4], vec![0.; 4]];
+        let input: &[&[f32]] = &[&[1.; 4], &[-1.; 4]];
+        fade_send(&mut send, input, 4, 6, 5, false);
+        assert_eq!(send[0], [0., 0., 0., 0.25]);
+        fade_send(&mut send, input, 8, 6, 5, false);
+        assert_eq!(send[0], [0.5, 0.75, 1., 1.]);
+        fade_send(&mut send, input, 8, 6, 5, true);
+        assert_eq!(send[1], [-0.5, -0.25, 0., 0.]);
+    }
+
+    #[test]
     fn fade_endpoints_send_positive_zero_on_both_channels() {
         let mut send = [vec![1.0; 5], vec![1.0; 5]];
         let input: &[&[f32]] = &[&[-1., 1., -1., 1., -1.], &[-2., -2., 2., -2., 2.]];
-        fade_send(&mut send, input, 0, 3, true);
+        fade_send(&mut send, input, 0, 0, 3, true);
         assert_eq!(send[0][..2], [-1., 0.5]);
         assert_eq!(send[1][..2], [-2., -1.]);
         for channel in &send {
             assert!(channel[2..].iter().all(|s| s.to_bits() == 0));
         }
-        fade_send(&mut send, input, 0, 3, false);
+        fade_send(&mut send, input, 0, 0, 3, false);
         for channel in &send {
             assert_eq!(channel[0].to_bits(), 0);
         }
