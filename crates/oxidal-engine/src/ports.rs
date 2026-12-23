@@ -469,6 +469,49 @@ fn gates_of(
 /// Cores beyond the render thread that lanes may use (the Pi 5 has four).
 const LANE_HELPERS: usize = 3;
 
+// Finish ready gains and filters before dispatching the next group of
+// independent amps. An amp behind a filter can then join its siblings.
+// No edge or merge input moves. Serial and sleeping graphs use FIFO order.
+fn processing_order(
+    outgoing: &[Vec<usize>],
+    mut degree: Vec<usize>,
+    group: impl Fn(usize) -> bool,
+) -> Result<Vec<usize>, String> {
+    let mut ready = VecDeque::new();
+    let mut amps = VecDeque::new();
+    let enqueue = |i, ready: &mut VecDeque<usize>, amps: &mut VecDeque<usize>| {
+        if group(i) {
+            amps.push_back(i);
+        } else {
+            ready.push_back(i);
+        }
+    };
+    for (i, &inputs) in degree.iter().enumerate() {
+        if inputs == 0 {
+            enqueue(i, &mut ready, &mut amps);
+        }
+    }
+    let mut order = Vec::with_capacity(degree.len());
+    while !ready.is_empty() || !amps.is_empty() {
+        if ready.is_empty() {
+            std::mem::swap(&mut ready, &mut amps);
+        }
+        while let Some(i) = ready.pop_front() {
+            order.push(i);
+            for &next in &outgoing[i] {
+                degree[next] -= 1;
+                if degree[next] == 0 {
+                    enqueue(next, &mut ready, &mut amps);
+                }
+            }
+        }
+    }
+    if order.len() != degree.len() {
+        return Err("Feedback cycle".into());
+    }
+    Ok(order)
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct PreparationBudget {
     pub(crate) host: usize,
@@ -666,24 +709,12 @@ impl PreparedPorts {
             outgoing[from].push(to);
             degree[to] += 1;
         }
-        let mut ready: VecDeque<_> = degree
-            .iter()
-            .enumerate()
-            .filter_map(|(i, d)| (*d == 0).then_some(i))
-            .collect();
-        let mut order = Vec::with_capacity(nodes.len());
-        while let Some(i) = ready.pop_front() {
-            order.push(i);
-            for &next in &outgoing[i] {
-                degree[next] -= 1;
-                if degree[next] == 0 {
-                    ready.push_back(next);
-                }
-            }
-        }
-        if order.len() != nodes.len() {
-            return Err("Feedback cycle".into());
-        }
+        let sleep_config = manifest.sleep_branches().map_err(|e| e.to_string())?;
+        let parallel = crate::render::render_thread_enabled() && sleep_config.is_none();
+        let native = |node: &PortNode| {
+            node.kind == NodeKind::Tone3000 && matches!(node.processor, Some(Processor::Native(_)))
+        };
+        let order = processing_order(&outgoing, degree, |i| parallel && native(&nodes[i]))?;
         let mut buffer_bytes = sample_count
             .checked_mul(size_of::<f32>())
             .ok_or("Port buffer size overflow")?;
@@ -771,13 +802,9 @@ impl PreparedPorts {
         let mut waves = vec![0; order.len()];
         let mut start = 0;
         while start < order.len() {
-            let native = |i: usize| {
-                nodes[i].kind == NodeKind::Tone3000
-                    && matches!(nodes[i].processor, Some(Processor::Native(_)))
-            };
             let mut end = start;
             while end < order.len()
-                && native(order[end])
+                && native(&nodes[order[end]])
                 && nodes[order[end]]
                     .sources
                     .iter()
@@ -802,9 +829,7 @@ impl PreparedPorts {
         } else {
             None
         };
-        let sleep = manifest
-            .sleep_branches()
-            .map_err(|e| e.to_string())?
+        let sleep = sleep_config
             .map(|config| {
                 sleep::Sleep::new(
                     config,
@@ -1715,7 +1740,27 @@ fn longest_echo_gap<'a>(nodes: impl IntoIterator<Item = &'a PortNode>) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{ControlRamp, Delay, Gain};
+    use super::{ControlRamp, Delay, Gain, processing_order};
+
+    #[test]
+    fn independent_amps_join_across_a_filter_but_cabinets_wait_for_their_heads() {
+        // Source to two amps and a filtered third. Cabinet 5 follows amp 4.
+        let edges = [
+            vec![1, 2, 3],
+            vec![6],
+            vec![6],
+            vec![4],
+            vec![5],
+            vec![6],
+            vec![],
+        ];
+        let inputs = vec![0, 1, 1, 1, 1, 1, 3];
+        let fifo = processing_order(&edges, inputs.clone(), |_| false).unwrap();
+        let lanes = processing_order(&edges, inputs, |i| matches!(i, 1 | 2 | 4 | 5)).unwrap();
+        assert_eq!(fifo, [0, 1, 2, 3, 4, 5, 6]);
+        assert_eq!(lanes, [0, 3, 1, 2, 4, 5, 6]);
+        assert!(processing_order(&[vec![1], vec![0]], vec![1, 1], |_| true).is_err());
+    }
 
     #[test]
     fn closed_sends_stay_at_positive_zero_and_fades_remain_sample_accurate() {
