@@ -24,6 +24,15 @@
   .focus-stage {
   inset-block-start: 0;
 }
+/* Leave all other tray notices available, including audio failures. */
+body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
+  display: none;
+}
+@media (max-width: 1239px), (max-height: 559px) {
+  .focus-rig:has(.focus-top) [data-focus-connection] {
+    top: 5.5rem;
+  }
+}
 .focus-stage .focus-branches {
   position: absolute;
   z-index: 5;

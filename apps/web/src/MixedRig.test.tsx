@@ -245,6 +245,37 @@ function setup(
   );
   return state;
 }
+it('shows a dropped rig poll on the Focus canvas and clears it on recovery', async () => {
+  const state = setup('mine', [], false, false, {}, vi.fn(), true);
+  const canvas = await screen.findByRole('region', { name: 'Focus rig' });
+  vi.mocked(rigAudioState).mockRejectedValue(new TypeError('Failed to fetch'));
+  const warning = await within(canvas).findByText(
+    'Connection lost · Reconnecting…',
+    {},
+    { timeout: 2500 },
+  );
+  expect(warning.closest('[role="status"]')).toBeTruthy();
+  expect(screen.queryByText(/Could not read the rig/)).toBeNull();
+  expect(canvas.querySelector('[data-rig-switching]')).toBeNull();
+  vi.mocked(rigAudioState).mockResolvedValue(state);
+  await waitFor(() => expect(warning).not.toBeInTheDocument(), {
+    timeout: 2500,
+  });
+});
+
+it('keeps other rig read errors visible in Focus', async () => {
+  setup('mine', [], false, false, {}, vi.fn(), true);
+  await screen.findByRole('region', { name: 'Focus rig' });
+  vi.mocked(rigAudioState).mockRejectedValue(new Error('Incompatible state'));
+  expect(
+    await screen.findByText(
+      /Could not read the rig.*do not match/,
+      {},
+      { timeout: 2500 },
+    ),
+  ).toBeVisible();
+});
+
 it('keeps a Focus loader error readable without suggesting an unrelated buffer change', async () => {
   const error =
     'Native instance native-example: native load failed or runtime exceeded bounds';

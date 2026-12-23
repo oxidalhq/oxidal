@@ -26,7 +26,11 @@ import {
 } from '../../api';
 import { EditQueue } from '../../editQueue';
 import type { RigPublish, VersionTarget } from '../../generated/contract';
-import { errorDetails, friendlyError } from '../../lib/friendlyError';
+import {
+  errorDetails,
+  friendlyError,
+  isNetworkFailure,
+} from '../../lib/friendlyError';
 import { useFailure } from '../../lib/useFailure';
 import { useNarrow } from '../../lib/useNarrow';
 import { setPerform, usePerform } from '../../performState';
@@ -266,7 +270,11 @@ export function useMixedRigSession({
     fail: failEdit,
     clear: clearEdit,
   } = useFailure();
-  const [readError, setReadError] = useState('');
+  const [readFailure, setReadFailure] = useState<{
+    message: string;
+    offline: boolean;
+  }>();
+  const readError = readFailure?.message ?? '';
   const [name, setName] = useState('');
   const [saveOpening, setSaveOpening] = useState<RigAudioState | null>(null);
   const [sceneDraft, setSceneDraft] = useState<{
@@ -376,10 +384,18 @@ export function useMixedRigSession({
         const next = await rigAudioState();
         if (canApply()) {
           accept(next);
-          setReadError('');
+          setReadFailure(undefined);
         }
       } catch (cause) {
-        if (canApply()) setReadError(friendlyError(cause, 'read the rig'));
+        if (canApply()) {
+          const message = friendlyError(cause, 'read the rig');
+          const offline = isNetworkFailure(cause);
+          setReadFailure((previous) =>
+            previous?.message === message && previous.offline === offline
+              ? previous
+              : { message, offline },
+          );
+        }
       } finally {
         if (active)
           timer = setTimeout(
@@ -1254,12 +1270,15 @@ export function useMixedRigSession({
         if (alive.current) {
           const next = await rigAudioState();
           accept(next);
-          if (alive.current) setReadError('');
+          if (alive.current) setReadFailure(undefined);
         }
       } catch (cause) {
         if (choice.kind === 'scenes') timing.failed('readback-failed');
         if (alive.current)
-          setReadError(friendlyError(cause, 'confirm the playing preset'));
+          setReadFailure({
+            message: friendlyError(cause, 'confirm the playing preset'),
+            offline: false,
+          });
       } finally {
         requesting.current = false;
         if (alive.current) setRequestedPreset(null);
@@ -2201,6 +2220,7 @@ export function useMixedRigSession({
     editFailure,
     clearEdit,
     readError,
+    readOffline: !!readFailure?.offline,
     name,
     setName,
     openSave,
