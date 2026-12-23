@@ -333,6 +333,29 @@ impl PreparedPorts {
                     .map_err(|e| e.to_string())?;
             }
         }
+        // Apply after restoring all whole and partitioned processors, before
+        // native scene preparation. No dispatch setting enters the preset.
+        if !manifest.tone3000.instances.is_empty()
+            && let Some(root) = std::env::var_os("OXIDAL_PRESET_DIR")
+            && let Some(&enabled) = oxidal_tone3000::preferences::read(std::path::Path::new(&root))?
+                .settings
+                .rig_multi_core
+                .get(bundle.revision())
+        {
+            let mut count = 0;
+            for processor in processors.values_mut() {
+                if let Processor::Native(engine) = processor {
+                    engine
+                        .set_rig_multi_core(enabled)
+                        .map_err(|e| e.to_string())?;
+                    count += 1;
+                }
+            }
+            eprintln!(
+                "Multi-core {enabled} on {count} native processors for rig {}",
+                &bundle.revision()[..8]
+            );
+        }
         for plugin in &host.lv2 {
             processors.insert(
                 plugin.id.clone(),

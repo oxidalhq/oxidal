@@ -63,12 +63,32 @@ and nam-a2-engine `69e58b7`, plus JUCE 9.0.7. Oxidal follows TONE3000 release
 tags, not `main`. `native/tone3000/build.py` refuses a pinned revision that the
 recorded release tag does not name.
 
-- **Capture engine.** A2-Lite and A2-Full captures run on nam-a2-engine's
+- **Capture engine.** By default A2-Lite and A2-Full use nam-a2-engine's
   `simd` engine (NEON on the Pi). Other captures use NeuralAmpModelerCore.
-  Settings › Running engine shows which engine is installed, read from
-  `GET /api/v1/native/engine`. On a development unit, `OXIDAL_A2_ENGINE=core`
-  in the worker's environment keeps A2 captures on NeuralAmpModelerCore for
-  comparison; Settings then says so.
+  On Linux ARM64 the experimental `cortex_a76_full` device setting selects
+  the Cortex-A76 implementation for Full. Lite stays on NEON. Other builds
+  retain the standard engine. The worker selects its factory once, before
+  loading models. `GET /api/v1/native/engine` describes a new worker.
+  After a change, restart playback and check the rig worker's startup log
+  for `neon-lite+a76-full`. For development comparisons the environment
+  variable `OXIDAL_A2_ENGINE` takes precedence. Use `simd`, `a76` or `core`.
+- **Multi-core overrides.** An optional `rig_multi_core` object in the device
+  settings maps up to 1,024 exact saved rig revisions (64 lowercase hex
+  digits) to booleans. During preparation the worker sets and verifies the
+  switch on each native processor in a matching rig. Other rigs inherit the
+  device choice. Saving a new revision requires a fresh decision. Neither
+  setting travels with a preset. To change these experimental options, read
+  `GET /api/v1/native/defaults`, keep the other settings intact and post the
+  complete `settings` with the current `expected_revision` to the same route.
+  Omit a revision to restore inheritance. Remove all experimental settings and
+  restart playback before reverting to an older build.
+- **Thread stacks.** On Linux with glibc, the optional device setting
+  `compact_worker_stacks` limits the default stack of newly created threads
+  to 2 MiB in the live rig worker. Existing stacks and explicitly requested
+  sizes stay unchanged. Check the startup log for the actual sizes. The
+  worker still locks memory. This experiment requires testing the intended
+  plugin set before live use. Clear the setting and restart playback to
+  restore system defaults.
 - **Settled A2 inputs.** When a rig receives silence during a switch, the
   SIMD adapter can reuse a settled output, including any DC offset. It first
   runs at least 6,347 identical input samples and checks a full processing

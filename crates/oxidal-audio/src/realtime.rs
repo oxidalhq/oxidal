@@ -11,6 +11,10 @@
 
 mod priority;
 pub use priority::{PriorityGuard, PriorityMutex};
+#[cfg(all(target_os = "linux", target_env = "gnu", feature = "alsa"))]
+mod stacks;
+#[cfg(all(target_os = "linux", target_env = "gnu", feature = "alsa"))]
+pub use stacks::compact_worker_stacks;
 
 /// Audio thread priority, one above PipeWire's, as PiPedal uses.
 pub const AUDIO_PRIORITY: i32 = 90;

@@ -298,6 +298,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         Err(_) => (serde_json::from_slice::<StartRig>(&bytes)?, None),
     };
     settings.validate()?;
+    #[cfg(target_env = "gnu")]
+    if let Some(root) = &model_root
+        && oxidal_tone3000::preferences::read(root)?
+            .settings
+            .compact_worker_stacks
+    {
+        let (before, after) = oxidal_audio::realtime::compact_worker_stacks()?;
+        eprintln!("Rig default thread stacks {before} -> {after} bytes");
+    }
     let stop = Arc::new(AtomicBool::new(false));
     let reader_stop = stop.clone();
     let (commands, received) = mpsc::sync_channel::<WorkerRequest>(1);
@@ -339,6 +348,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     // Before the rig is built, so its graphs create their lane helpers now on
     // this thread rather than later on the render thread.
     oxidal_engine::render::enable_render_thread();
+    let info = oxidal_tone3000::engine_info()?;
+    eprintln!(
+        "Rig A2 engine {} {}",
+        info["a2Engine"], info["a2InstructionSet"]
+    );
     let mut session = ResidentSet::new_with_models(
         &store,
         &world,

@@ -2731,10 +2731,22 @@ async fn native_device_defaults_are_durable_validated_and_revision_checked() {
     assert_eq!(initial["settings"]["multi_core"], true);
     assert_eq!(initial["settings"]["parameters"]["osEnabled"], 1.0);
     assert_eq!(initial["settings"]["parameters"]["osFactor"], 1.0);
-    let request = json!({"expected_revision":initial["revision"],"settings":{"nam_size":0.75,"multi_core":true,"parameters":{"osFactor":0.5,"inputCalibrationLevel":0.6}}});
+    // A full device map exceeds the normal 64 KiB request limit.
+    let overrides: std::collections::BTreeMap<_, _> = (0..1024)
+        .map(|i| (format!("{i:064x}"), i % 2 == 1))
+        .collect();
+    let request = json!({"expected_revision":initial["revision"],"settings":{
+        "nam_size":0.75, "multi_core":true, "cortex_a76_full":true,
+        "rig_multi_core":overrides, "compact_worker_stacks":true,
+        "parameters":{"osFactor":0.5,"inputCalibrationLevel":0.6}
+    }});
     let response = client.post(&endpoint).json(&request).send().await.unwrap();
     assert_eq!(response.status(), 200);
     let saved: Value = response.json().await.unwrap();
+    assert_eq!(saved["settings"]["rig_multi_core"], json!(overrides));
+    assert_eq!(saved["settings"]["multi_core"], true);
+    assert_eq!(saved["settings"]["cortex_a76_full"], true);
+    assert_eq!(saved["settings"]["compact_worker_stacks"], true);
     assert_ne!(saved["revision"], initial["revision"]);
     assert_eq!(
         client

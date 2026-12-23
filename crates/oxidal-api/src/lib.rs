@@ -714,7 +714,9 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         .route("/calibration/coverage", get(calibration::coverage))
         .route(
             "/native/defaults",
-            get(native_defaults::state).post(native_defaults::update),
+            get(native_defaults::state)
+                .post(native_defaults::update)
+                .layer(DefaultBodyLimit::max(96 * 1024)),
         )
         .route("/native/engine", get(native_engine::state))
         .route(

@@ -9815,6 +9815,14 @@
     "NativeDefaultSettings": {
       "type": "object",
       "properties": {
+        "compact_worker_stacks": {
+          "description": "Limit new default thread stacks in the Linux glibc live rig worker.",
+          "type": "boolean"
+        },
+        "cortex_a76_full": {
+          "description": "Optional Pi trial. Lite and unsupported targets retain the standard engine.",
+          "type": "boolean"
+        },
         "multi_core": {
           "type": "boolean"
         },
@@ -9828,6 +9836,13 @@
           "additionalProperties": {
             "type": "number",
             "format": "float"
+          }
+        },
+        "rig_multi_core": {
+          "description": "Exact saved rig revision to Multi-core choice. Omit to inherit the device setting.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
           }
         }
       },

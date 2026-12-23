@@ -13,7 +13,7 @@
 #include <thread>
 #include "split.h"
 #include "audition.h"
-#include "a2_engine_install.h"
+#include "A76Full.h"
 #include "nam_a2lite.h"
 
 #define EXPORT extern "C" __attribute__((visibility("default")))
@@ -87,13 +87,23 @@ constexpr std::pair<const char*, const char*> kOxidalLanes[] = {
 // first engine exists, keeps A2 captures on NeuralAmpModelerCore's own engine.
 // Never read again, so a running model never changes engine.
 std::atomic<bool> oxidalCoreA2Comparison{false};
-void applyA2EngineChoice() {
+bool a76Full = false;
+void applyA2EngineChoice(bool preferA76 = false) {
   static std::once_flag once;
-  std::call_once(once, [] {
-    if (juce::SystemStats::getEnvironmentVariable("OXIDAL_A2_ENGINE", {}) == "core") {
+  std::call_once(once, [preferA76] {
+    const auto choice = juce::SystemStats::getEnvironmentVariable("OXIDAL_A2_ENGINE", {});
+    if (choice == "core") {
       nam_a2_engine::uninstall();
       oxidalCoreA2Comparison.store(true);
     }
+#ifdef OXIDAL_A76_FULL
+    else if (choice == "a76" || (choice.isEmpty() && preferA76)) {
+      nam::a2::set_factory(&oxidal_a76::factory);
+      a76Full = true;
+    }
+#else
+    (void)preferA76;
+#endif
   });
 }
 bool supportsSlim(const juce::var& runtime, const juce::String& id) {
@@ -110,6 +120,11 @@ bool supportsSlim(const juce::var& runtime, const juce::String& id) {
 }
 #include "warm_scenes.h"
 EXPORT const char* oxidal_t3k_error() noexcept { return error.c_str(); }
+// Called on the owner before loading any models. Never change the factory
+// behind a running processor, even if another control client edits defaults.
+EXPORT int oxidal_t3k_configure_a2(bool preferA76) noexcept {
+  return guard([&] { applyA2EngineChoice(preferA76); });
+}
 // Read-only report of the capture engine and source pin; loads no model.
 // Re-installing the engine factory is a no-op when it is already installed;
 // otherwise the previous factory is put straight back.
@@ -118,14 +133,18 @@ EXPORT int oxidal_t3k_engine_info(char* out, size_t capacity, size_t* written) n
     applyA2EngineChoice();
     bool fast = false;
     if (!oxidalCoreA2Comparison.load()) {
-      const auto previous = nam::a2::set_factory(&nam_a2_engine::factory);
-      fast = previous == &nam_a2_engine::factory;
+      auto selected = &nam_a2_engine::factory;
+#ifdef OXIDAL_A76_FULL
+      if (a76Full) selected = &oxidal_a76::factory;
+#endif
+      const auto previous = nam::a2::set_factory(selected);
+      fast = previous == selected;
       if (!fast) nam::a2::set_factory(previous);
     }
     juce::DynamicObject::Ptr info = new juce::DynamicObject();
     info->setProperty("a2Engine", fast ? "nam-a2-engine" : "core");
     info->setProperty("a2Comparison", oxidalCoreA2Comparison.load());
-    info->setProperty("a2InstructionSet", fast ? juce::String(nam_a2lite_instruction_set()) : juce::String());
+    info->setProperty("a2InstructionSet", fast ? (a76Full ? juce::String("neon-lite+a76-full") : juce::String(nam_a2lite_instruction_set())) : juce::String());
     info->setProperty("tone3000", OXIDAL_TONE3000_TAG);
     info->setProperty("tone3000Revision", OXIDAL_TONE3000_REVISION);
     json(juce::var(info.get()), out, capacity, written);
@@ -157,6 +176,15 @@ EXPORT int oxidal_t3k_defaults(void* ptr, double size, bool multiCore) noexcept 
     e.processor.setMultiCoreEnabled(multiCore, false);
     // Native preferences are isolated by the mandatory patched data root.
     e.processor.setNamSlimSizeDefault(size);
+  });
+}
+// The dispatch switch is independent of model size and saved tone state.
+EXPORT int oxidal_t3k_rig_multicore(void* ptr, bool enabled) noexcept {
+  return guard([&] {
+    auto& processor = engine(ptr).processor;
+    processor.setMultiCoreEnabled(enabled, false);
+    if (processor.getMultiCoreEnabled() != enabled)
+      throw std::runtime_error("Multi-core override was not applied");
   });
 }
 // Separate entry point preserves whole-preset ABI and prevents stale libraries

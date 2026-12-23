@@ -11,12 +11,24 @@ use std::{
     io::{Read, Write},
     path::Path,
 };
+const MAX_RIG_OVERRIDES: usize = 1024;
+const SETTINGS_BYTES: usize = 4096 + 80 * MAX_RIG_OVERRIDES;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(rename = "NativeDefaultSettings")]
 pub struct Settings {
     pub nam_size: f32,
     pub multi_core: bool,
+    /// Optional Pi trial. Lite and unsupported targets retain the standard engine.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cortex_a76_full: bool,
+    /// Limit new default thread stacks in the Linux glibc live rig worker.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub compact_worker_stacks: bool,
+    /// Exact saved rig revision to Multi-core choice. Omit to inherit the device setting.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub rig_multi_core: BTreeMap<String, bool>,
     /// Normalized native parameter values, limited to the reference machine defaults.
     pub parameters: BTreeMap<String, f32>,
 }
@@ -25,12 +37,25 @@ impl Default for Settings {
         Self {
             nam_size: 1.0,
             multi_core: true,
+            cortex_a76_full: false,
+            compact_worker_stacks: false,
+            rig_multi_core: BTreeMap::new(),
             parameters: BTreeMap::from([("osEnabled".into(), 1.0), ("osFactor".into(), 1.0)]),
         }
     }
 }
 impl Settings {
     pub fn validate(&self) -> Result<(), String> {
+        if self.rig_multi_core.len() > MAX_RIG_OVERRIDES
+            || self.rig_multi_core.keys().any(|revision| {
+                revision.len() != 64
+                    || !revision
+                        .bytes()
+                        .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+            })
+        {
+            return Err("Expected up to 1024 saved rig revisions for Multi-core".into());
+        }
         if !self.nam_size.is_finite() || !(0.0..=1.0).contains(&self.nam_size) {
             return Err("NAM default must be between Lite and Full".into());
         }
@@ -80,14 +105,14 @@ pub fn read(root: &Path) -> Result<Snapshot, String> {
     let mut bytes = vec![];
     match std::fs::File::open(root.join("native-defaults.json")) {
         Ok(file) => {
-            file.take(4097)
+            file.take(SETTINGS_BYTES as u64 + 1)
                 .read_to_end(&mut bytes)
                 .map_err(|e| e.to_string())?;
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return snapshot(Settings::default()),
         Err(e) => return Err(e.to_string()),
     }
-    if bytes.len() > 4096 {
+    if bytes.len() > SETTINGS_BYTES {
         return Err("Native defaults exceed budget".into());
     }
     snapshot(serde_json::from_slice(&bytes).map_err(|_| "Invalid native defaults file")?)
@@ -150,6 +175,23 @@ mod tests {
         assert!(s.validate().is_err());
     }
     #[test]
+    fn former_defaults_keep_their_revision_and_new_choices_are_bounded() {
+        let old =
+            br#"{"nam_size":1.0,"multi_core":true,"parameters":{"osEnabled":1.0,"osFactor":1.0}}"#;
+        let mut s: Settings = serde_json::from_slice(old).unwrap();
+        assert_eq!(serde_json::to_vec(&s).unwrap(), old);
+        assert_eq!(s, Settings::default());
+        s.rig_multi_core.insert("G".repeat(64), false);
+        assert!(s.validate().is_err());
+        s.rig_multi_core = (0..MAX_RIG_OVERRIDES)
+            .map(|i| (format!("{i:064x}"), false))
+            .collect();
+        assert!(s.validate().is_ok());
+        assert!(serde_json::to_vec(&s).unwrap().len() < SETTINGS_BYTES);
+        s.rig_multi_core.insert("f".repeat(64), true);
+        assert!(s.validate().is_err());
+    }
+    #[test]
     fn defaults_roundtrip_stale_and_corruption() {
         let root = std::env::temp_dir().join(format!(
             "oxidal-defaults-{}-{}",
@@ -163,6 +205,9 @@ mod tests {
         let mut settings = initial.settings.clone();
         settings.nam_size = 0.75;
         settings.multi_core = true;
+        settings.cortex_a76_full = true;
+        settings.compact_worker_stacks = true;
+        settings.rig_multi_core.insert("f".repeat(64), false);
         let update = Update {
             expected_revision: initial.revision,
             settings,
