@@ -14,14 +14,15 @@ Commits use a single Conventional Commit title, at most 100 characters, with no 
 
 The [CI workflow](../.github/workflows/ci.yml) runs every check and build. On `main` it can also publish a release from the same files. Oxidal has one version for the Rust workspace, web packages, native effects and OS.
 
-| Commit title since the last release | Next version |
-| ----------------------------------- | ------------ |
-| `fix:` or `perf:`                   | Patch        |
-| `feat:`                             | Minor        |
-| Any type with `!`, such as `feat!:` | Major        |
-| Other types, such as `docs:`        | No release   |
+Every push to `main` with a new commit makes a release. The commit titles decide how the version grows, and the largest step wins.
 
-Titles with the scope `ci`, `release`, `storybook` or `test` do not count. Squash, merge and rebase all work, because every commit since the last release is read.
+| Commit title since the last release      | Next version |
+| ---------------------------------------- | ------------ |
+| Any type with `!`, such as `feat!:`      | Major        |
+| `feat:`                                  | Minor        |
+| Anything else, such as `fix:` or `docs:` | Patch        |
+
+A title with the scope `ci`, `release`, `storybook` or `test` counts as a patch. The notes list every change. Squash, merge and rebase all work, because every commit since the last release is read. Merge commits themselves are left out.
 
 ```mermaid
 flowchart LR
@@ -72,7 +73,7 @@ CI uses the same commands. Run them at the repository root with rust-script 0.36
 | `check-workflows`                                   | Checks the workflows with a pinned [actionlint](https://github.com/rhysd/actionlint) |
 | `plan --latest`, `notes --latest`                   | Prints only the next version, or only the notes                                      |
 
-`cargo test -p oxidal-release` rehearses whole releases against a local repository: a normal release, nothing to release, paused, a newer commit, a failed upload with a retry, and an already published version.
+`cargo test -p oxidal-release` rehearses whole releases against a local repository: a normal release, a release for every kind of commit, paused, a newer commit, a failed upload with a retry, and an already published version.
 
 ### Build packages
 

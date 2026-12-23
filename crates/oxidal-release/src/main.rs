@@ -142,7 +142,8 @@ fn next_version(version: &str, titles: &[String]) -> Result<String, Box<dyn std:
     let [major, minor, patch] = parts.as_slice() else {
         return Err("Version must be major.minor.patch".into());
     };
-    let mut bump = 0;
+    // Every change is released. Its title only decides the size of the step.
+    let mut bump = u8::from(!titles.is_empty());
     for title in titles {
         let Some((kind, _)) = title.split_once(": ") else {
             continue;
@@ -156,8 +157,6 @@ fn next_version(version: &str, titles: &[String]) -> Result<String, Box<dyn std:
             bump = bump.max(if *major == 0 { 2 } else { 3 });
         } else if kind == "feat" {
             bump = bump.max(2);
-        } else if matches!(kind, "fix" | "perf") {
-            bump = bump.max(1);
         }
     }
     Ok(match bump {
@@ -180,23 +179,38 @@ fn next_version(version: &str, titles: &[String]) -> Result<String, Box<dyn std:
     })
 }
 
-// Only player-facing changes belong in the notes of a release.
+// The notes list every change since the last release.
 fn release_notes(titles: &[String]) -> String {
-    let mut sections: [Vec<String>; 4] = Default::default();
+    let mut sections: [Vec<String>; 6] = Default::default();
     for title in titles {
-        let Some((kind, description)) = title.split_once(": ") else {
-            continue;
-        };
-        if internal_scope(kind) {
-            continue;
-        }
+        let (kind, description) = title.split_once(": ").unwrap_or(("", title));
         let section = match kind.split('(').next().unwrap_or("") {
+            _ if internal_scope(kind) => 5,
             _ if kind.ends_with('!') => 0,
             "feat" => 1,
             "fix" => 2,
             "perf" => 3,
-            _ => continue,
+            "docs" => 4,
+            _ => 5,
         };
+        // Keep the whole title when its start is not a known commit type.
+        let known = matches!(
+            kind.trim_end_matches('!').split('(').next(),
+            Some(
+                "feat"
+                    | "fix"
+                    | "perf"
+                    | "docs"
+                    | "build"
+                    | "chore"
+                    | "ci"
+                    | "refactor"
+                    | "revert"
+                    | "style"
+                    | "test"
+            )
+        );
+        let description = if known { description } else { title };
         // Markdown would swallow an HTML tag named outside of code.
         let description: Vec<_> = description
             .trim()
@@ -213,9 +227,16 @@ fn release_notes(titles: &[String]) -> String {
         }
     }
     let mut output = String::new();
-    for (heading, entries) in ["Breaking changes", "Features", "Fixes", "Performance"]
-        .into_iter()
-        .zip(sections)
+    for (heading, entries) in [
+        "Breaking changes",
+        "Features",
+        "Fixes",
+        "Performance",
+        "Documentation",
+        "Other changes",
+    ]
+    .into_iter()
+    .zip(sections)
     {
         if entries.is_empty() {
             continue;
@@ -388,12 +409,13 @@ mod tests {
         );
         assert_eq!(
             next_version("1.2.3", &["docs: improve guide".into()]).unwrap(),
-            "1.2.3"
+            "1.2.4"
         );
         assert_eq!(
             next_version("1.2.3", &["feat(release): automate publishing".into()]).unwrap(),
-            "1.2.3"
+            "1.2.4"
         );
+        assert_eq!(next_version("1.2.3", &[]).unwrap(), "1.2.3");
         assert_eq!(
             next_version("1.2.3", &["fix(deps): update a vulnerable package".into()]).unwrap(),
             "1.2.4"
@@ -404,7 +426,7 @@ mod tests {
     }
 
     #[test]
-    fn notes_include_player_changes_and_omit_internal_work() {
+    fn notes_include_every_change() {
         let titles = [
             "fix(audio): restore playback",
             "ci: update runner",
@@ -418,9 +440,8 @@ mod tests {
         .map(str::to_owned);
         assert_eq!(
             release_notes(&titles),
-            "## Breaking changes\n\n- add scenes\n\n## Fixes\n\n- restore playback\n- update a vulnerable package\n\n## Performance\n\n- load presets faster\n\n"
+            "## Breaking changes\n\n- add scenes\n\n## Fixes\n\n- restore playback\n- update a vulnerable package\n\n## Performance\n\n- load presets faster\n\n## Documentation\n\n- update guide\n\n## Other changes\n\n- update runner\n- automate publishing\n- not a conventional commit\n\n"
         );
-        assert!(release_notes(&["ci: update runner".into()]).is_empty());
     }
 
     #[test]

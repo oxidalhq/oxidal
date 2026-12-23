@@ -119,7 +119,13 @@ pub fn titles_since(repo: &Path, tag: &str) -> Result<Vec<String>> {
         .ok_or_else(|| format!("{tag} is not in the history of the current commit"))?;
     let titles = git(
         repo,
-        &["log", "--format=%s", &format!("{base}..HEAD"), "--"],
+        &[
+            "log",
+            "--no-merges",
+            "--format=%s",
+            &format!("{base}..HEAD"),
+            "--",
+        ],
     )?;
     Ok(titles.lines().map(str::to_owned).collect())
 }
@@ -268,7 +274,7 @@ pub fn create(folder: &Path) -> Result<()> {
         (Some(tag), _) => tag.to_owned(),
         (None, Some(tag)) => return nothing(&format!("{tag} already contains this commit.")),
         _ if plan["release_required"] != true => {
-            return nothing("no fix, feature or breaking change since the last one.");
+            return nothing("nothing changed since the last one.");
         }
         _ => format!("v{}", plan["version"].as_str().ok_or("Missing version")?),
     };

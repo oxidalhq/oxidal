@@ -395,14 +395,17 @@ fn publishes_the_tested_files_and_leaves_main_alone() {
 }
 
 #[test]
-fn prepares_nothing_without_a_change_for_players() {
-    let test = Rehearsal::new("nothing");
+fn releases_every_new_commit() {
+    let test = Rehearsal::new("every");
     let create = ["candidate", "create", ".local/candidate"];
     assert!(test.run("main", &create).contains("already contains"));
     test.push("docs: explain setup");
     test.push("fix(ci): repair a workflow");
-    assert!(test.run("main", &create).contains("No release"));
-    assert!(!test.root.join("main/.local/candidate").exists());
+    let version = test.next(2);
+    assert!(
+        test.run("main", &create)
+            .contains(&format!("Prepared v{version} "))
+    );
 }
 
 #[test]
