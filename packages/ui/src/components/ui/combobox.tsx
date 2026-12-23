@@ -110,7 +110,12 @@ export function Combobox({
                 : undefined
             }
             autoComplete="off"
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            className={cn(
+              'min-w-0 flex-1 bg-transparent text-sm outline-none focus-visible:outline-none!',
+              selected
+                ? 'placeholder:text-foreground placeholder:opacity-100'
+                : 'placeholder:text-muted-foreground',
+            )}
             placeholder={selected ? selected.label : placeholder}
             value={query}
             onChange={(event) => {
