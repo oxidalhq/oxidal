@@ -52,10 +52,6 @@ try:
     assert shutil.disk_usage('/var/lib').total > 3 * 1024**3, 'Data partition did not grow on the larger disk'
     assert api('device/network')['available']
     assert api('rig-audio')['phase'] == 'stopped'
-    examples = [p for p in api('presets/rigs')['presets'] if p['origin'] == 'oxidal_example']
-    if not Path('/usr/share/oxidal/development-library.json').exists():
-        expected_examples = len(json.loads(Path('/opt/oxidal/factory/catalog.json').read_text())['sounds'])
-        assert len(examples) == expected_examples, 'Factory examples did not survive startup/storage mode'
     # Persistent state survives every locked/unlocked boot, including re-lock.
     marker = Path('/var/lib/oxidal/storage-persistent-marker')
     if phase == 0:

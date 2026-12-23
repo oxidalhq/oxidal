@@ -88,7 +88,7 @@ flowchart LR
 | Audio      | The performance CPU governor and bounded real-time scheduling. The daemon runs without privileges.       |
 | Network    | HTTPS with sign-in, mDNS, SSH, Ethernet and a password-protected 2.4 GHz hotspot on `wlan0`.             |
 | Effects    | Oxidal's own effects and LittleFly. Debian effect packs are installed later from **Settings → Effects**. |
-| Sounds     | 16 factory sounds that need nothing else. No captures, impulse responses or TONE3000 downloads.          |
+| Sounds     | The library starts empty; add sounds from **Library → Oxidal sounds**. No captures or impulse responses. |
 | Terminal   | The [browser terminal and diagnostics](../docs/debug-console.md) services.                               |
 
 The hotspot starts with the New Zealand radio rules. Change the country in

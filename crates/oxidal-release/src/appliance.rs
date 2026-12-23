@@ -113,7 +113,6 @@ fn required() -> Vec<String> {
         "lib/liboxidal_tone3000.so",
         "ui/index.html",
         "splitter/current/bin/demucs-onnx.real",
-        "factory/seed.py",
         "NOTICE",
         "LICENSE",
         "THIRD_PARTY.md",

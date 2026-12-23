@@ -581,7 +581,7 @@ Earlier effects recipes and utility rigs.
 ## Nothing third-party is shipped
 
 - The image carries only Oxidal's own effects; no third-party effect pack, NAM capture, IR or TONE3000 download.
-- First boot saves only the sounds that need nothing else; the rest are listed with what they need.
+- Nothing is saved at first boot; every sound is listed with what it needs.
 - **Effect packs:** Debian packages the unit downloads with **Install pack**, or from **Settings → Effects**. See [effect packs](device-service.md#effect-packs).
 - **Tones:** downloaded from your own TONE3000 account with **Get tones**; a sound asks for a named voice, such as a clean or driven amp.
 - **Starter set list:** sixteen sounds, one per core genre (clean, blues, country, jazz, funk, classic rock, hard rock, heavy metal, modern metal, ambient, pop, soul, punk, bass, synth, lo-fi). Add the starter set list adds all sixteen. The ones with everything they need are saved and play at once; the others stay in the set list as waiting rows that say **Needs tones** or **Needs an effect pack**, with **Get tones** or **Install pack** on the row. The unit keeps them, and each plays from the same row, in its place, once its tones or pack are on the unit. Nothing is downloaded without being asked.
