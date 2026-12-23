@@ -720,7 +720,7 @@ fn placeholder(id: &str) -> MediaManifest {
 }
 
 #[cfg(unix)]
-fn filesystem_space(path: &Path) -> io::Result<(u64, u64)> {
+pub(crate) fn filesystem_space(path: &Path) -> io::Result<(u64, u64)> {
     let stat = nix::sys::statvfs::statvfs(path).map_err(io::Error::from)?;
     let block = stat.fragment_size() as u64;
     Ok((
@@ -729,7 +729,7 @@ fn filesystem_space(path: &Path) -> io::Result<(u64, u64)> {
     ))
 }
 #[cfg(not(unix))]
-fn filesystem_space(_path: &Path) -> io::Result<(u64, u64)> {
+pub(crate) fn filesystem_space(_path: &Path) -> io::Result<(u64, u64)> {
     Err(io::Error::other("free space is only measured on Unix"))
 }
 

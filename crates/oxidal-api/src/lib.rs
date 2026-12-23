@@ -63,6 +63,7 @@ mod song_api;
 mod song_links;
 mod songs;
 mod split_jobs;
+mod split_models;
 mod stem_import;
 mod storage_lock;
 mod switch_layout;
@@ -186,6 +187,8 @@ pub struct Contract {
     pub song_split_job: split_jobs::SplitJob,
     pub song_start_split: split_jobs::StartSplit,
     pub song_split_options: split_jobs::Options,
+    pub splitter_setup: split_models::SplitterSetup,
+    pub splitter_install: split_models::InstallSplitterModel,
     pub sheet_page: sheets::SheetPage,
     pub sheet_document: sheets::SheetDocument,
     pub sheet_write: sheets::SheetWrite,
@@ -507,7 +510,13 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         uploads: media_api::Uploads::default(),
         song_write: Arc::new(tokio::sync::Semaphore::new(1)),
         sheet_write: std::sync::Mutex::new(()),
-        split_jobs: split_jobs::Jobs::load(),
+        split_jobs: split_jobs::Jobs::load(
+            config
+                .media_dir
+                .as_deref()
+                .unwrap_or(&config.preset_dir)
+                .with_file_name("splitter-models"),
+        ),
         player,
         switch_gates: Default::default(),
         tempo: tempo::Tempo::load(config.preset_dir.join("tempo.json")),
@@ -881,6 +890,11 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         )
         .route("/media/split-options", get(split_jobs::options))
         .route("/media/split-job", get(split_jobs::current))
+        .route("/media/splitter", get(split_models::state))
+        .route(
+            "/media/splitter/{mode}",
+            axum::routing::post(split_models::install).delete(split_models::remove),
+        )
         .route(
             "/media/song-links",
             get(song_links::view).post(song_links::update),

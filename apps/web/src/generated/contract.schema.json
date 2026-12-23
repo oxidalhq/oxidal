@@ -439,6 +439,12 @@
     "song_view": {
       "$ref": "#/$defs/SongView"
     },
+    "splitter_install": {
+      "$ref": "#/$defs/InstallSplitterModel"
+    },
+    "splitter_setup": {
+      "$ref": "#/$defs/SplitterSetup"
+    },
     "stage_model": {
       "$ref": "#/$defs/StageModel"
     },
@@ -526,6 +532,8 @@
     "song_split_job",
     "song_start_split",
     "song_split_options",
+    "splitter_setup",
+    "splitter_install",
     "sheet_page",
     "sheet_document",
     "sheet_write",
@@ -7113,6 +7121,17 @@
         "embedded_bytes",
         "playback_available"
       ]
+    },
+    "InstallSplitterModel": {
+      "type": "object",
+      "properties": {
+        "termsAccepted": {
+          "description": "The player has read the publisher's terms for these files.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["termsAccepted"]
     },
     "InstanceProcessing": {
       "type": "object",
@@ -15350,6 +15369,80 @@
       "description": "What a running split is doing, with an overall percentage for one bar.",
       "type": "string",
       "enum": ["preparing", "separating", "saving"]
+    },
+    "SplitterDownload": {
+      "type": "object",
+      "properties": {
+        "doneBytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "mode": {
+          "$ref": "#/$defs/SplitMode"
+        },
+        "totalBytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["mode", "doneBytes", "totalBytes"]
+    },
+    "SplitterModel": {
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "installed": {
+          "type": "boolean"
+        },
+        "mode": {
+          "$ref": "#/$defs/SplitMode"
+        },
+        "removable": {
+          "description": "Downloaded here, so it can be removed here.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["mode", "bytes", "installed", "removable"]
+    },
+    "SplitterSetup": {
+      "description": "Whether stem splitting is ready, and what can be downloaded for it.",
+      "type": "object",
+      "properties": {
+        "download": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SplitterDownload"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "description": "How the last download ended, when it failed.",
+          "type": ["string", "null"]
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SplitterModel"
+          }
+        },
+        "programInstalled": {
+          "description": "The splitter program that ships with Oxidal is on this device.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["programInstalled", "models"]
     },
     "StageModel": {
       "type": "object",

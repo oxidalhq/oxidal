@@ -1700,6 +1700,8 @@ export interface Contract {
   song_split_options: Options;
   song_start_split: StartSplit;
   song_view: SongView;
+  splitter_install: InstallSplitterModel;
+  splitter_setup: SplitterSetup;
   stage_model: StageModel;
   staged_model: StagedModel;
   startup_state: StartupState;
@@ -5672,6 +5674,41 @@ export interface Options {
 export interface StartSplit {
   mode: SplitMode;
   requestId: string;
+}
+export interface InstallSplitterModel {
+  /**
+   * The player has read the publisher's terms for these files.
+   */
+  termsAccepted: boolean;
+}
+/**
+ * Whether stem splitting is ready, and what can be downloaded for it.
+ */
+export interface SplitterSetup {
+  download?: SplitterDownload | null;
+  /**
+   * How the last download ended, when it failed.
+   */
+  error?: string | null;
+  models: SplitterModel[];
+  /**
+   * The splitter program that ships with Oxidal is on this device.
+   */
+  programInstalled: boolean;
+}
+export interface SplitterDownload {
+  doneBytes: number;
+  mode: SplitMode;
+  totalBytes: number;
+}
+export interface SplitterModel {
+  bytes: number;
+  installed: boolean;
+  mode: SplitMode;
+  /**
+   * Downloaded here, so it can be removed here.
+   */
+  removable: boolean;
 }
 export interface StageModel {
   model_id: number;
