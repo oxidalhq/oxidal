@@ -51,7 +51,9 @@ uses the audio interface at a time.
 - Stopping audio leaves the browser and the offline editor available.
 - The offline editor and the development simulator keep their own state.
 
-See [audio setup](audio.md), [mixed rigs](mixed-engine.md) and the
+See [gapless banks and the audio deadline](gapless-audio.md) for switch scheduling,
+latency alignment and hardware verification. See [audio setup](audio.md),
+[mixed rigs](mixed-engine.md) and the
 [LV2 host](lv2.md) for the limits of each path.
 
 ## MIDI
