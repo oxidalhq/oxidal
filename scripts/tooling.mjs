@@ -318,22 +318,23 @@ if (mode === 'bootstrap') {
       join(holdInstall, 'lib/lv2'),
       process.env.LV2_PATH ?? env.OXIDAL_LV2_EXTERNAL_DIR,
     ].join(delimiter);
+    // Every part runs qualify_mixed below, which starts this worker.
+    run(
+      'cargo',
+      [
+        'build',
+        '--locked',
+        '-p',
+        'oxidal-engine',
+        '--features',
+        'qualification',
+        '--bin',
+        'oxidal-rig-worker',
+      ],
+      { env },
+    );
+    env.OXIDAL_TEST_RIG_WORKER = join(targetDir, 'debug/oxidal-rig-worker');
     if (runs('rust')) {
-      run(
-        'cargo',
-        [
-          'build',
-          '--locked',
-          '-p',
-          'oxidal-engine',
-          '--features',
-          'qualification',
-          '--bin',
-          'oxidal-rig-worker',
-        ],
-        { env },
-      );
-      env.OXIDAL_TEST_RIG_WORKER = join(targetDir, 'debug/oxidal-rig-worker');
       cargo(
         'build',
         '--locked',
