@@ -1,74 +1,97 @@
 # Install on Ubuntu, Debian or Raspberry Pi OS
 
-Use this guide to add Oxidal to a computer that already runs Linux. For a
-Raspberry Pi that only runs Oxidal, see [Set up a Raspberry Pi 5](setup.md).
+For a computer that already runs Linux. For a Raspberry Pi that only runs
+Oxidal, see [Set up a Raspberry Pi 5](setup.md).
 
-> The package is in development. It is tested in containers without a sound
-> card, not yet on a real laptop.
+> In development. Tested in containers without a sound card, not yet on a real
+> laptop.
 
-## What you need
+**You need:** Ubuntu 24.04 or 26.04, Debian 12 or 13, or 64-bit Raspberry Pi
+OS; a USB audio interface; and an account that can use `sudo`.
 
-| Item      | Notes                                                                      |
-| --------- | -------------------------------------------------------------------------- |
-| System    | Ubuntu 24.04 or 26.04, Debian 12 or 13, or 64-bit Raspberry Pi OS          |
-| Processor | 64-bit Intel or AMD (`amd64`), or 64-bit ARM such as a Pi 5 (`arm64`)      |
-| Audio     | A USB audio interface                                                      |
-| Access    | An account that can use `sudo`, and an internet connection for the install |
+## 1. Download
 
-## Download
+1. Sign in to GitHub and open
+   [Platform builds](https://github.com/oxidalhq/oxidal/actions/workflows/platform.yml).
+2. Open the newest run with a green tick.
+3. Under **Artifacts**, click the file for your computer:
 
-Choose the file for your processor. Run `dpkg --print-architecture` if you are
-not sure: it prints `amd64` or `arm64`.
+| Computer                     | File               |
+| ---------------------------- | ------------------ |
+| Intel or AMD laptop, desktop | `oxidal-deb-amd64` |
+| Raspberry Pi                 | `oxidal-deb-arm64` |
 
-- **A release:** open [Releases](https://github.com/oxidalhq/oxidal/releases)
-  and download the `.deb` for your processor, if that release has one.
-- **A test build:** sign in to GitHub, open
-  [Platform builds](https://github.com/oxidalhq/oxidal/actions/workflows/platform.yml),
-  choose a finished run and download `oxidal-deb-amd64` or `oxidal-deb-arm64`
-  under **Artifacts**. Unzip it to get the `.deb`. GitHub keeps it for 14 days.
+GitHub keeps each file for 14 days. When a
+[release](https://github.com/oxidalhq/oxidal/releases) includes a `.deb`, you can
+use that instead.
 
-## Install
+## 2. Install
+
+Open a terminal, paste this and press Enter:
 
 ```sh
-sudo apt install ./oxidal_<version>_<arch>.deb
+sudo apt update
+sudo apt install -y unzip
+cd "$(mktemp -d)"
+unzip ~/Downloads/oxidal-deb-$(dpkg --print-architecture).zip
+sudo apt install -y ./oxidal_*.deb
 ```
 
-The `./` matters: it tells apt to use the file and fetch the libraries it needs.
+If you downloaded a `.deb` from a release, paste this instead:
 
-- **With a desktop:** open **Oxidal** from the applications menu. It does not
-  start with the computer.
-- **Without a desktop:** Oxidal starts now and at every start-up.
+```sh
+sudo apt update
+sudo apt install -y ~/Downloads/oxidal_*_$(dpkg --print-architecture).deb
+```
 
-Oxidal opens at `http://localhost:3210` on that computer. Other computers and
-phones cannot reach it.
+A note that the download is "performed unsandboxed" is harmless.
 
-If your desktop is using the audio interface, Oxidal cannot open it. Choose
-another output in the desktop's sound settings first.
+## 3. Open
 
-The first time, Oxidal opens a short [setup guide](first-setup.md).
+1. In the desktop's sound settings, choose an output that is **not** your
+   guitar interface. Oxidal needs the interface to itself.
+2. Open **Oxidal** from the applications menu.
+3. Follow the [setup guide](first-setup.md).
 
 ![Oxidal's welcome screen with a Start setup button](assets/screenshots/setup-welcome.png)
 
+Without a desktop, Oxidal starts by itself. Open `http://localhost:3210` on that
+computer. To use a phone, see
+[Open Oxidal from a phone or another computer](web-access.md).
+
 ## Upgrade
 
-Install the newer file with the same command. Your library stays. If Oxidal was
-running and the new version does not start, the previous one is put back and apt
-reports an error.
+Delete the old download, then repeat steps 1 and 2. Your library stays. If
+Oxidal was running and the new version does not start, the previous one is put
+back.
 
-## Stop or remove
+## Stop
 
-| Command                       | Effect                                                     |
-| ----------------------------- | ---------------------------------------------------------- |
-| `sudo systemctl stop oxidald` | Stops Oxidal until you open it again                       |
-| `sudo apt remove oxidal`      | Removes Oxidal and keeps your library in `/var/lib/oxidal` |
-| `sudo apt purge oxidal`       | Also deletes your presets, backing tracks and recordings   |
+```sh
+sudo systemctl stop oxidald
+```
 
-Effect packs you installed from **Settings → Effects** are ordinary system
-packages. Removing Oxidal leaves them in place.
+## Remove
+
+Keep your presets and recordings:
+
+```sh
+sudo apt remove -y oxidal
+```
+
+Delete everything, including presets, backing tracks and recordings:
+
+```sh
+sudo apt purge -y oxidal
+```
+
+Effect packs you installed from **Settings → Effects** stay in place.
 
 ## If it does not work
 
+Paste this, then copy what it prints into your report:
+
 ```sh
-systemctl status oxidald
-journalctl -u oxidald -n 50
+systemctl status oxidald --no-pager
+journalctl -u oxidald -n 50 --no-pager
 ```
