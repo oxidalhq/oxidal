@@ -39,6 +39,17 @@ things that need them, and nothing else.
 | Bounded requests           | Messages are limited to 64 KiB, and every read, write and command has a time limit.     |
 | Passwords kept out of view | Wi-Fi passwords are never logged, returned to the browser or put on a command line.     |
 
+### Effect packs on your own Linux system
+
+On Debian or Ubuntu, Oxidal does not manage your network, power or storage.
+`oxidal-device-service --packs-only` handles only the effect-pack list, install
+and remove requests, and refuses everything else. It uses the same socket,
+caller check and ten fixed packages.
+
+`os/config/oxidal-packs.service` runs it. The unit cannot run beside
+`oxidal-device.service`, and the Pi image does not include it. It needs the
+`oxidal-control` group, and `OXIDAL_DEVICE_SOCKET` set for the daemon.
+
 On an ordinary Linux install, where `OXIDAL_DEVICE_SOCKET` is not set, the
 daemon reports that network administration is unavailable and changes nothing
 on the host.
@@ -245,11 +256,11 @@ image. It needs the administrator password and briefly interrupts audio. Add
 
 ### Tests
 
-| Command                       | Covers                                                                               |
-| ----------------------------- | ------------------------------------------------------------------------------------ |
-| `cargo test -p oxidal-device` | Message limits, hidden passwords, the pack list, confirmation, expiry and recovery.  |
-| `cargo test -p oxidal-api`    | Hosts without the root service, strict requests and passwords that are never echoed. |
-| Browser tests                 | Review, apply, reconnect and confirm, with a simulated network.                      |
+| Command                       | Covers                                                                                                   |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `cargo test -p oxidal-device` | Message limits, hidden passwords, the pack list, packs-only refusals, confirmation, expiry and recovery. |
+| `cargo test -p oxidal-api`    | Hosts without the root service, strict requests and passwords that are never echoed.                     |
+| Browser tests                 | Review, apply, reconnect and confirm, with a simulated network.                                          |
 
 To run against a real NetworkManager, use a disposable ARM64 container or
 image, as root, with a system bus and NetworkManager already running:

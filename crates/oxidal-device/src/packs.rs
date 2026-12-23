@@ -242,6 +242,27 @@ impl Manager {
         Ok(())
     }
 
+    /// Answer a pack request. Every other request is refused, so this is also
+    /// the whole protocol of the packs-only service.
+    pub async fn answer(&mut self, command: Option<crate::Command>) -> crate::Reply {
+        let result = match command {
+            Some(crate::Command::Packs {}) => Ok(()),
+            Some(crate::Command::Pack { id, action }) => self.start(&id, action).await,
+            Some(_) => Err("This installation manages effect packs only"),
+            None => Err("Invalid device request"),
+        };
+        let (packs, error) = match result {
+            Ok(()) => (Some(self.state().await), None),
+            Err(error) => (None, Some(error.into())),
+        };
+        crate::Reply {
+            state: None,
+            packs,
+            storage: None,
+            error,
+        }
+    }
+
     pub async fn state(&mut self) -> PackState {
         self.finish().await;
         let available = cfg!(target_os = "linux")
@@ -368,6 +389,54 @@ mod tests {
         }
         assert!(!manager.busy().await);
         assert_eq!(manager.message, "Effect pack installed");
+    }
+
+    #[tokio::test]
+    async fn packs_only_answers_pack_requests_and_refuses_everything_else() {
+        let transaction = "a".repeat(32);
+        let uuid = "00000000-0000-4000-8000-000000000000";
+        let refused = [
+            serde_json::json!({"type": "power", "action": "reboot"}),
+            serde_json::json!({"type": "power", "action": "shutdown"}),
+            serde_json::json!({"type": "restart_storage", "expected_mode": "locked"}),
+            serde_json::json!({"type": "status"}),
+            serde_json::json!({"type": "scan"}),
+            serde_json::json!({"type": "network_capabilities"}),
+            serde_json::json!({"type": "join_open", "interface": "wlan0", "ssid": "Test"}),
+            serde_json::json!({"type": "hotspot_radio", "interface": "wlan0", "country": "NZ", "channel": 6}),
+            serde_json::json!({"type": "connect", "interface": "wlan0", "uuid": uuid}),
+            serde_json::json!({"type": "join", "interface": "wlan0", "ssid": "Test", "password": "never-echo-test"}),
+            serde_json::json!({"type": "hotspot", "interface": "wlan0", "ssid": "Test", "password": "never-echo-test"}),
+            serde_json::json!({"type": "policy", "settings": {"interface": "wlan0", "mode": "never", "home_ssid": ""}}),
+            serde_json::json!({"type": "confirm", "transaction": transaction}),
+            serde_json::json!({"type": "cancel", "transaction": transaction}),
+            serde_json::json!({"type": "forget", "uuid": uuid}),
+            serde_json::json!({"type": "storage_status"}),
+            serde_json::json!({"type": "storage", "mode": "locked"}),
+        ];
+        let mut manager = Manager::default();
+        for request in refused {
+            let command: crate::Command = serde_json::from_value(request.clone()).unwrap();
+            let reply = manager.answer(Some(command)).await;
+            assert_eq!(
+                reply.error.as_deref(),
+                Some("This installation manages effect packs only"),
+                "{request}"
+            );
+            assert!(reply.state.is_none() && reply.packs.is_none() && reply.storage.is_none());
+        }
+        assert!(manager.answer(None).await.error.is_some());
+
+        let list = manager.answer(Some(crate::Command::Packs {})).await;
+        assert!(list.error.is_none());
+        assert_eq!(list.packs.unwrap().packs.len(), SPECS.len());
+
+        let unknown = crate::Command::Pack {
+            id: "../swh-lv2".into(),
+            action: PackAction::Install,
+        };
+        assert!(manager.answer(Some(unknown)).await.error.is_some());
+        assert!(manager.active.is_none());
     }
 
     #[test]

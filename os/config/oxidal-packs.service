@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+[Unit]
+Description=Oxidal effect-pack installer
+Documentation=https://github.com/oxidalhq/oxidal/blob/main/docs/device-service.md
+# The full device service uses the same socket and also manages the network.
+Conflicts=oxidal-device.service
+# This service runs as root, so it only runs while Oxidal does.
+PartOf=oxidald.service
+Before=oxidald.service
+
+[Service]
+User=root
+Group=oxidal-control
+RuntimeDirectory=oxidal-device
+RuntimeDirectoryMode=0750
+ExecStart=/opt/oxidal/bin/oxidal-device-service --packs-only
+Restart=on-failure
+RestartSec=3
+UMask=0077
+TimeoutStopSec=5
+# apt writes to the system and switches to its own _apt account, so
+# ProtectSystem and NoNewPrivileges stay off.
+ProtectSystem=false
+ProtectHome=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+LockPersonality=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+
+[Install]
+WantedBy=oxidald.service
