@@ -299,6 +299,16 @@ impl SharedRig {
         input: &[&[f32]],
         output: &mut [&mut [f32]],
     ) -> Result<(), String> {
+        self.render_live_timed(frame, input, output).map(|_| ())
+    }
+    /// Return the lock wait for this exact callback, even when host work
+    /// alone pushes the complete interval past its deadline.
+    pub fn render_live_timed(
+        &self,
+        frame: u64,
+        input: &[&[f32]],
+        output: &mut [&mut [f32]],
+    ) -> Result<Duration, String> {
         let asked = Instant::now();
         let mut rig = self.rig.lock();
         let acquired = Instant::now();
@@ -325,7 +335,7 @@ impl SharedRig {
                 }
             },
         );
-        result
+        result.map(|()| acquired.duration_since(asked))
     }
     /// Collect the first late block and the independent longest lock wait.
     pub fn take_render_report(&self, report: &mut LateBlocks) -> RenderWait {

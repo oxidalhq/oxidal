@@ -380,6 +380,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     // the rig) does MIDI, JUCE pumping, switching and every request. They share
     // the rig under a short lock.
     let mut late = oxidal_engine::render::LateBlocks::new(&session);
+    // Only the owner formats and writes these records. Keep both buffers
+    // allocated, never wait for a reader, and count any omitted details.
+    let misses = std::sync::Mutex::new(Vec::with_capacity(64));
+    let omitted = std::sync::atomic::AtomicU64::new(0);
+    let mut reporting = Vec::with_capacity(64);
     let shared = oxidal_engine::render::SharedRig::new(session);
     let frames = std::sync::atomic::AtomicU64::new(0);
     let ready = AtomicBool::new(false);
@@ -425,15 +430,23 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     settings.stream.input.sample_rate,
                 );
                 while !stop.load(Ordering::Acquire) {
+                    let frame = frames.load(Ordering::Relaxed);
+                    let mut wait = Duration::ZERO;
                     let step = stream.step(|l, r| {
                         left.copy_from_slice(l);
                         right.copy_from_slice(r);
-                        shared.render_live(
-                            frames.load(Ordering::Relaxed),
-                            &[&left, &right],
-                            &mut [l, r],
-                        )
+                        wait = shared.render_live_timed(frame, &[&left, &right], &mut [l, r])?;
+                        Ok(())
                     })?;
+                    if let Some(block) = stream.take_late_block() {
+                        if let Ok(mut buffer) = misses.try_lock()
+                            && buffer.len() < buffer.capacity()
+                        {
+                            buffer.push((frame, block, wait));
+                        } else {
+                            omitted.fetch_add(1, Ordering::Relaxed);
+                        }
+                    }
                     if step == Step::Processed {
                         let total =
                             frames.fetch_add(period_frames, Ordering::AcqRel) + period_frames;
@@ -484,6 +497,25 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let mut reported = Instant::now();
         while !stop.load(Ordering::Acquire) {
             if reported.elapsed() >= Duration::from_secs(2) {
+                if let Ok(mut buffer) = misses.lock() {
+                    std::mem::swap(&mut reporting, &mut *buffer);
+                }
+                for (frame, block, wait) in reporting.drain(..) {
+                    let total = block.input + block.process + block.output + block.guard;
+                    eprintln!(
+                        "Late audio frame {frame}: {} us total, input {}, rig {} (lock {}), output {}, guard {} us",
+                        total.as_micros(),
+                        block.input.as_micros(),
+                        block.process.as_micros(),
+                        wait.as_micros(),
+                        block.output.as_micros(),
+                        block.guard.as_micros()
+                    );
+                }
+                let skipped = omitted.swap(0, Ordering::Relaxed);
+                if skipped > 0 {
+                    eprintln!("Late audio details omitted for {skipped} blocks");
+                }
                 // Evidence for dropouts: how long audio waited behind this thread.
                 let waited = shared.take_render_report(&mut late);
                 if late.has_misses() {
