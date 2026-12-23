@@ -3232,6 +3232,21 @@
       "type": "string",
       "enum": ["clean", "failed", "unavailable"]
     },
+    "Build": {
+      "description": "The source this daemon was built from. The commit is missing when it was\nbuilt without the packaging tools. See os/README.md.",
+      "type": "object",
+      "properties": {
+        "commit": {
+          "type": ["string", "null"]
+        },
+        "modified": {
+          "description": "Uncommitted changes were included.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["modified"]
+    },
     "CalibrationAction": {
       "oneOf": [
         {
@@ -3460,6 +3475,13 @@
       "properties": {
         "audio_available": {
           "type": "boolean"
+        },
+        "build": {
+          "$ref": "#/$defs/Build",
+          "default": {
+            "commit": null,
+            "modified": false
+          }
         },
         "midi_transport": {
           "type": "string"

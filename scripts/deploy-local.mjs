@@ -39,7 +39,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 
-import { root, run } from './process.mjs';
+import { buildIdentity, root, run } from './process.mjs';
 
 const host = process.env.OXIDAL_PI ?? 'oxidal-admin@oxidal.local';
 const buildOnly = process.argv.includes('--build-only');
@@ -164,7 +164,9 @@ function docker(args, env = {}) {
     // would download editor and lint components into every disposable build.
     '-e',
     'RUSTUP_TOOLCHAIN=1.95.0-aarch64-unknown-linux-gnu',
-    ...Object.entries(env).flatMap(([key, value]) => ['-e', `${key}=${value}`]),
+    ...Object.entries({ ...buildIdentity(), ...env }).flatMap(
+      ([key, value]) => ['-e', `${key}=${value}`],
+    ),
     '-w',
     '/src',
     image,
@@ -528,7 +530,9 @@ if (wanted.has('lv2')) {
 
 if (wanted.has('ui')) {
   step('Building the web UI');
-  run('pnpm', ['--dir', 'apps/web', 'build']);
+  run('pnpm', ['--dir', 'apps/web', 'build'], {
+    env: { ...process.env, ...buildIdentity() },
+  });
   pack(join(root, 'apps/web/dist'), join(work, 'oxidal-ui.tgz'));
   install('ui', join(work, 'oxidal-ui.tgz'));
 }

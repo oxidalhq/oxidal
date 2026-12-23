@@ -100,6 +100,18 @@ pub struct Capabilities {
     pub audio_available: bool,
     pub midi_transport: String,
     pub native_editor: bool,
+    #[serde(default)]
+    pub build: Build,
+}
+
+/// The source this daemon was built from. The commit is missing when it was
+/// built without the packaging tools. See os/README.md.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Build {
+    pub commit: Option<String>,
+    /// Uncommitted changes were included.
+    pub modified: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -994,6 +1006,10 @@ async fn health(State(shared): State<Arc<Shared>>) -> Json<Capabilities> {
         version: env!("CARGO_PKG_VERSION").into(),
         audio_available: false,
         native_editor: shared.native.lock().await.is_some(),
+        build: Build {
+            commit: option_env!("OXIDAL_BUILD_COMMIT").map(Into::into),
+            modified: option_env!("OXIDAL_BUILD_MODIFIED") == Some("1"),
+        },
         midi_transport: if shared.config.simulator {
             "simulator"
         } else if cfg!(all(target_os = "linux", feature = "alsa"))

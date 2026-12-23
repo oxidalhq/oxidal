@@ -2634,10 +2634,22 @@ export interface CanvasNotesUpdate {
  */
 export interface Capabilities {
   audio_available: boolean;
+  build?: Build;
   midi_transport: string;
   native_editor: boolean;
   protocol: number;
   version: string;
+}
+/**
+ * The source this daemon was built from. The commit is missing when it was
+ * built without the packaging tools. See os/README.md.
+ */
+export interface Build {
+  commit?: string | null;
+  /**
+   * Uncommitted changes were included.
+   */
+  modified: boolean;
 }
 /**
  * The engine that runs A2 captures in the installed native adapter, and the

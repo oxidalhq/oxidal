@@ -24,9 +24,20 @@ import { AboutPage } from '@oxidal/design-system/patterns/about-page';
 import { BlockTile } from '@oxidal/design-system/widgets/block-tile';
 
 import { capabilities } from './api';
-import { REPOSITORY } from './productInfo';
+import { COMMIT, REPOSITORY } from './productInfo';
 
 type Health = Awaited<ReturnType<typeof capabilities>>;
+
+/** The commit this device runs, named separately when the interface differs. */
+function buildText(build: Health['build'], interfaceCommit: string) {
+  const short = (commit: string) => commit.slice(0, 8);
+  if (!build?.commit) return 'Not recorded';
+  const device =
+    short(build.commit) + (build.modified ? ', with local changes' : '');
+  return interfaceCommit && interfaceCommit !== build.commit
+    ? `${device} (interface ${short(interfaceCommit)})`
+    : device;
+}
 
 const AGENTICFLOWX = 'https://github.com/AgenticFlowX/afx';
 
@@ -96,6 +107,7 @@ export function About({ audio }: { audio?: string } = {}) {
   const unknown = failed ? 'Unavailable' : 'Reading…';
   const rows: [string, string][] = [
     ['Version', health?.version ?? unknown],
+    ['Build', health ? buildText(health.build, COMMIT) : unknown],
     [
       'Audio',
       audio ??

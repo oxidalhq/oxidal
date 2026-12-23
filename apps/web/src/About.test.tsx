@@ -68,7 +68,7 @@ it('uses device readback rather than the approved story example values', async (
 it('keeps failed device readings visibly unavailable while retaining credits', async () => {
   vi.mocked(capabilities).mockRejectedValue(new Error('offline'));
   render(<About />);
-  expect(await screen.findAllByText('Unavailable')).toHaveLength(4);
+  expect(await screen.findAllByText('Unavailable')).toHaveLength(5);
   expect(screen.getByRole('link', { name: 'Powered by NAM' })).toBeVisible();
   expect(screen.queryByText('Installed')).not.toBeInTheDocument();
 });
@@ -85,4 +85,22 @@ it('shows the live audio state instead of the appliance flag', async () => {
   expect(await screen.findByText('device-test-version')).toBeVisible();
   expect(screen.getByText('Audio running')).toBeVisible();
   expect(screen.queryByText('Not available')).not.toBeInTheDocument();
+});
+
+it.each([
+  [{ commit: 'a1b2c3d4e5f6', modified: false }, 'a1b2c3d4'],
+  [{ commit: 'a1b2c3d4e5f6', modified: true }, 'a1b2c3d4, with local changes'],
+  [{ commit: null, modified: false }, 'Not recorded'],
+  [undefined, 'Not recorded'],
+])('shows which build the device runs: %o', async (build, text) => {
+  vi.mocked(capabilities).mockResolvedValue({
+    protocol: 1,
+    version: 'device-test-version',
+    audio_available: false,
+    native_editor: true,
+    midi_transport: 'USB only',
+    build,
+  });
+  render(<About />);
+  expect(await screen.findByText(text)).toBeVisible();
 });

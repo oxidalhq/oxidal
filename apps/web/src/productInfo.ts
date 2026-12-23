@@ -8,3 +8,6 @@ export const AUTHOR = 'Richard Sentino';
 export const LICENCE = 'AGPL-3.0';
 /** The release version from `package.json`. Releases are tagged `v` plus this. */
 export const VERSION = __OXIDAL_VERSION__;
+
+/** Source commit of this interface. Empty in a development build. */
+export const COMMIT = __OXIDAL_COMMIT__;
