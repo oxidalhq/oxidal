@@ -37,6 +37,11 @@ const TESTS: &[Test] = &[
         script: include_str!("package_test_web.sh"),
         systems: SYSTEMS,
     },
+    Test {
+        name: "oxidal-appliance",
+        script: include_str!("package_test_appliance.sh"),
+        systems: &["debian:13", "ubuntu:26.04"],
+    },
 ];
 
 fn docker(args: &[&str]) -> Result<Output> {
@@ -90,7 +95,7 @@ fn run(
     let image = system_image(system, platform)?;
     let mounts: Vec<_> = packages
         .iter()
-        .zip(["oxidal", "oxidal-web"])
+        .zip(["oxidal", "oxidal-web", "oxidal-appliance"])
         .map(|(file, name)| format!("--volume={}:/{name}.deb:ro", file.display()))
         .collect();
     let mut start = vec![

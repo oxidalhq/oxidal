@@ -71,6 +71,40 @@ const PACKAGES: &[Package] = &[
         files: WEB_FILES,
         links: &[],
     },
+    Package {
+        name: "oxidal-appliance",
+        any_processor: false,
+        needs: "avahi-daemon, dnsmasq-base, iw, libc6 (>= 2.36), libgcc-s1, libnss-systemd, network-manager, \
+             openssl, oxidal (=V), oxidal-web (=V), passwd, rfkill, sudo, systemd, \
+             tzdata",
+        recommends: "openssh-server, plymouth",
+        description: "Device settings for Oxidal OS
+ Turns a system into an Oxidal device: Wi-Fi hotspot, network control, storage
+ lock, full processor speed, start-up picture and browser terminal. It installs
+ on Oxidal OS only.",
+        scripts: "os/debian/appliance",
+        whole_bundle: false,
+        bundle_files: &[
+            (
+                "bin/oxidal-debug-service",
+                "opt/oxidal/bin/oxidal-debug-service",
+                0o755,
+            ),
+            (
+                "bin/oxidal-terminal-service",
+                "opt/oxidal/bin/oxidal-terminal-service",
+                0o755,
+            ),
+            (
+                "ui/brand/boot-splash.png",
+                "usr/share/plymouth/themes/oxidal/boot-splash.png",
+                0o644,
+            ),
+        ],
+        files: APPLIANCE_FILES,
+        // The hotspot page offers the certificate that oxidal-web makes.
+        links: &[("/var/lib/oxidal-web/public", "usr/share/oxidal/public")],
+    },
 ];
 /// Files placed outside /opt/oxidal.
 const SYSTEM_FILES: &[File] = &[
@@ -128,6 +162,114 @@ const WEB_FILES: &[File] = &[
         0o644,
     ),
     ("NOTICE", "usr/share/doc/oxidal-web/copyright", 0o644),
+];
+const APPLIANCE_FILES: &[File] = &[
+    (
+        "os/config/oxidal-device.service",
+        "usr/lib/systemd/system/oxidal-device.service",
+        0o644,
+    ),
+    (
+        "os/config/oxidal-debug.service",
+        "usr/lib/systemd/system/oxidal-debug.service",
+        0o644,
+    ),
+    (
+        "os/config/oxidal-terminal.service",
+        "usr/lib/systemd/system/oxidal-terminal.service",
+        0o644,
+    ),
+    (
+        "os/config/oxidal-admin-terminal.service",
+        "usr/lib/systemd/system/oxidal-admin-terminal.service",
+        0o644,
+    ),
+    (
+        "os/debian/appliance/oxidal-first-start.service",
+        "usr/lib/systemd/system/oxidal-first-start.service",
+        0o644,
+    ),
+    (
+        "os/debian/appliance/oxidal-regdomain.service",
+        "usr/lib/systemd/system/oxidal-regdomain.service",
+        0o644,
+    ),
+    (
+        "os/debian/appliance/oxidal-first-start",
+        "usr/lib/oxidal-appliance/oxidal-first-start",
+        0o755,
+    ),
+    (
+        "os/config/oxidald-appliance.conf",
+        "usr/lib/systemd/system/oxidald.service.d/appliance.conf",
+        0o644,
+    ),
+    (
+        "os/debian/appliance/storage-lock.conf",
+        "usr/lib/systemd/system/systemd-remount-fs.service.d/oxidal-storage.conf",
+        0o644,
+    ),
+    (
+        "os/config/oxidal-journal.conf",
+        "usr/lib/systemd/journald.conf.d/oxidal-appliance.conf",
+        0o644,
+    ),
+    (
+        "os/debian/appliance/oxidal-appliance.sysusers",
+        "usr/lib/sysusers.d/oxidal-appliance.conf",
+        0o644,
+    ),
+    (
+        "os/debian/appliance/oxidal-appliance.tmpfiles",
+        "usr/lib/tmpfiles.d/oxidal-appliance.conf",
+        0o644,
+    ),
+    (
+        "os/debian/appliance/wireless",
+        "etc/default/oxidal-wireless",
+        0o644,
+    ),
+    (
+        "os/debian/appliance/web.conf",
+        "usr/lib/oxidal-web/appliance.conf",
+        0o644,
+    ),
+    (
+        "os/config/oxidal-portal.conf",
+        "etc/nginx/conf.d/oxidal-portal.conf",
+        0o644,
+    ),
+    (
+        "os/config/oxidal-portal-dns.conf",
+        "etc/NetworkManager/dnsmasq-shared.d/oxidal-portal.conf",
+        0o644,
+    ),
+    (
+        "os/config/oxidal-welcome.html",
+        "usr/share/oxidal/portal/index.html",
+        0o644,
+    ),
+    (
+        "os/config/branding/banner.txt",
+        "etc/issue.d/90-oxidal.issue",
+        0o644,
+    ),
+    (
+        "os/config/branding/banner.txt",
+        "etc/motd.d/90-oxidal",
+        0o644,
+    ),
+    (
+        "os/config/branding/oxidal.plymouth",
+        "usr/share/plymouth/themes/oxidal/oxidal.plymouth",
+        0o644,
+    ),
+    (
+        "os/config/branding/oxidal.script",
+        "usr/share/plymouth/themes/oxidal/oxidal.script",
+        0o644,
+    ),
+    ("NOTICE", "usr/share/doc/oxidal-appliance/copyright", 0o644),
 ];
 
 /// Parts only an Oxidal OS image uses.
@@ -189,8 +331,8 @@ pub fn architecture(manifest: &Value) -> Result<&'static str> {
     }
 }
 
-/// Names for one bundle: `oxidal` and `oxidal-web`, in the order they depend on
-/// each other.
+/// Names for one bundle: `oxidal`, `oxidal-web` and `oxidal-appliance`, in that
+/// order, which is also the order they depend on each other.
 pub fn file_names(manifest: &Value) -> Result<Vec<String>> {
     let (version, arch) = (version(manifest)?, architecture(manifest)?);
     Ok(PACKAGES
@@ -446,8 +588,14 @@ fn packages_name_their_processor_and_version() {
         .collect();
     assert_eq!(
         names,
-        ["oxidal_1.0.0_amd64.deb", "oxidal-web_1.0.0_all.deb"]
+        [
+            "oxidal_1.0.0_amd64.deb",
+            "oxidal-web_1.0.0_all.deb",
+            "oxidal-appliance_1.0.0_amd64.deb"
+        ]
     );
+    let text = PACKAGES[2].control("1.0.0", "amd64", 12);
+    assert!(text.contains(" oxidal (= 1.0.0), oxidal-web (= 1.0.0),"));
 }
 #[test]
 fn every_file_has_one_package_and_settings_are_kept() {

@@ -1,0 +1,17 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+set -e
+case "$1" in
+  install | upgrade)
+    if [ ! -e /usr/lib/oxidal-os/release ]; then
+      echo 'oxidal-appliance takes over network, Wi-Fi and start-up settings.' >&2
+      echo 'It is only for Oxidal OS. On this computer, use the oxidal package,' >&2
+      echo 'and oxidal-web to reach it from phones and other computers.' >&2
+      exit 1
+    fi
+    ;;
+esac
+if [ "$1" = install ]; then touch /run/oxidal-appliance-new-install; fi

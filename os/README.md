@@ -97,13 +97,21 @@ The hotspot starts with the New Zealand radio rules. Change the country in
 The storage lock is available only on this image layout. See
 [storage lock](../docs/storage-lock.md).
 
-## Build the Debian package
+## Build the Debian packages
 
-`pnpm build:packages` packs each bundle in `.local/artifacts/` as
-`oxidal_<version>_<arch>.deb`. It compiles nothing, so the package and the
-bundle hold the same programs. Only an unchanged, tagged commit gets a plain
-version. Any other build is named like `1.0.0+dev202612230130.0123abcd`, with
-its commit time, so a later test build installs as an upgrade.
+`pnpm build:packages` packs each bundle in `.local/artifacts/` as three
+packages. It compiles nothing, so the packages and the bundle hold the same
+programs.
+
+| Package            | Processor        | Contents                                                   |
+| ------------------ | ---------------- | ---------------------------------------------------------- |
+| `oxidal`           | `arm64`, `amd64` | The daemon, workers, interface and effects                 |
+| `oxidal-web`       | `all`            | [HTTPS access with sign-in](../docs/web-access.md)         |
+| `oxidal-appliance` | `arm64`, `amd64` | The parts only Oxidal OS uses. It refuses any other system |
+
+Only an unchanged, tagged commit gets a plain version. Any other build is named
+like `1.0.0+dev202612230130.0123abcd`, with its commit time, so a later test
+build installs as an upgrade.
 
 - Oxidal's files go in `/opt/oxidal`. The library stays in `/var/lib/oxidal`.
 - `os/config/oxidald.service` is shared with the image.
@@ -112,19 +120,37 @@ its commit time, so a later test build installs as an upgrade.
 - An upgrade that does not start puts the previous version back and reports a
   failed upgrade. Installing a newer package tries again. The check runs only
   if Oxidal was running before the upgrade.
-- `os/debian/` holds the scripts that run during install, upgrade and removal.
+- `os/debian/` holds the scripts that run during install, upgrade and removal,
+  with `web/` and `appliance/` for the other two packages.
 
 See [Install on Ubuntu, Debian or Raspberry Pi OS](../docs/install.md) for use.
 
+### What `oxidal-appliance` expects from an image
+
+- `/usr/lib/oxidal-os/release` exists before the package is unpacked.
+- The image is built without a running systemd. Every password and key is then
+  made at the first start, and none is in the image.
+- The image builder provides partitions, `/usr/share/oxidal/storage-layout-v1`,
+  the boot command line and an empty `/etc/machine-id`.
+
+At the first start `oxidal-first-start.service` makes the hotspot name and
+password, the `oxidal-admin` password and the SSH host keys. `oxidal-web` makes
+the certificate authority, certificate and sign-in password. Anything that
+already exists is kept, so an earlier step may set it.
+
+The device writes the list to `oxidal-passwords.txt` on the boot partition once
+and shows it on an attached screen. After you delete the file, the next start no
+longer shows it.
+
 ## Tests
 
-| Command or file                 | What it checks                                                                                |
-| ------------------------------- | --------------------------------------------------------------------------------------------- |
-| `sh os/scripts/check.sh`        | The OS scripts. On Linux with nginx and openssl it also tests TLS, sign-in and origin checks. |
-| `os/tests/test_installed.py`    | Run by the image build: libraries, daemon start, editor, audio discovery and clean shutdown.  |
-| `os/tests/test_boot.py`         | Starts the image under QEMU: services, HTTPS sign-in, recovery login and the debug service.   |
-| `pnpm test:packages`            | Installs, upgrades, restores, removes and purges the package on four systems. No sound card.  |
-| `os/tests/test_storage_boot.py` | Switches the storage lock across four restarts on a disposable copy.                          |
+| Command or file                 | What it checks                                                                                               |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `sh os/scripts/check.sh`        | The OS scripts. On Linux with nginx and openssl it also tests TLS, sign-in and origin checks.                |
+| `os/tests/test_installed.py`    | Run by the image build: libraries, daemon start, editor, audio discovery and clean shutdown.                 |
+| `os/tests/test_boot.py`         | Starts the image under QEMU: services, HTTPS sign-in, recovery login and the debug service.                  |
+| `pnpm test:packages`            | Installs, upgrades, removes and purges the packages in containers. Add a system or package name to run less. |
+| `os/tests/test_storage_boot.py` | Switches the storage lock across four restarts on a disposable copy.                                         |
 
 ```sh
 OXIDAL_TEST_BOOT_IMAGE=/absolute/path/to/oxidal-prototype.img \

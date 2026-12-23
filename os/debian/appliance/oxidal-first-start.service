@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+[Unit]
+Description=Make this Oxidal device's own passwords and keys
+ConditionPathExists=/usr/lib/oxidal-os/release
+RequiresMountsFor=/var/lib/oxidal-appliance /etc/NetworkManager/system-connections
+# The list of passwords includes the sign-in that oxidal-web makes.
+Requires=oxidal-web.service
+After=oxidal-web.service local-fs.target
+Before=NetworkManager.service ssh.service getty.target getty@tty1.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/oxidal-appliance/oxidal-first-start
+
+[Install]
+WantedBy=multi-user.target

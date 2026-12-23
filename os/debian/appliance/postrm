@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+set -e
+if [ "$1" = remove ]; then systemctl unmask --quiet oxidal-packs.service || true; fi
+if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
+if [ "$1" = purge ]; then
+  # The oxidal-admin account stays, because someone may be signed in with it.
+  rm -rf /var/lib/oxidal-appliance /var/lib/oxidal-device
+  rm -f /etc/NetworkManager/system-connections/oxidal.nmconnection \
+    /run/issue.d/95-oxidal-passwords.issue /run/oxidal-appliance-new-install \
+    /boot/firmware/oxidal-passwords.txt /boot/efi/oxidal-passwords.txt
+fi
