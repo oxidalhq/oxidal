@@ -77,13 +77,11 @@ jobs:
           include-hidden-files: true
           overwrite: true
           retention-days: 14
-  # Only for testers. A release does not take these files, because no job
-  # records them as tested. A release run skips them, so a change in Debian's
-  # packages cannot hold one up.
+  # Part of every release. Other pushes and pull requests skip it.
   image:
     name: Oxidal OS (${{ matrix.file }})
     needs: bundle
-    if: ${{ !inputs.tag && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') }}
+    if: ${{ inputs.tag || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' }}
     strategy:
       fail-fast: false
       matrix:
@@ -96,6 +94,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - uses: ./.github/actions/use-candidate
+        if: inputs.tag
+        with:
+          tag: ${{ inputs.tag }}
       - run: rustup toolchain install 1.95.0 --profile minimal
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -107,6 +109,9 @@ jobs:
         run: cargo +1.95.0 run --locked --quiet -p oxidal-release -- image start ${{ matrix.system }}
       - name: Pack the image
         run: cargo +1.95.0 run --locked --quiet -p oxidal-release -- image compress ${{ matrix.system }}
+      # A release accepts only files recorded here, after the start test above.
+      - name: Record the tested files
+        run: cargo +1.95.0 run --locked --quiet -p oxidal-release -- record ${{ matrix.file }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
@@ -123,6 +128,7 @@ jobs:
             .local/images/*.img.xz
             .local/images/*.img.xz.sha256
             .local/images/*.packages.tsv
+            .local/images/tested-*.json
           if-no-files-found: error
           include-hidden-files: true
           overwrite: true

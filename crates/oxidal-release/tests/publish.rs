@@ -294,7 +294,21 @@ impl Rehearsal {
             fs::create_dir_all(download.parent().unwrap()).unwrap();
             fs::rename(&artifacts, download).unwrap();
         }
+        for image in ["rpi5-arm64", "pc-amd64"] {
+            let images = checkout.join(".local/images");
+            fs::create_dir_all(&images).unwrap();
+            for end in ["img.xz", "packages.tsv"] {
+                let name = format!("oxidal-os-{version}-{image}.{end}");
+                fs::write(images.join(name), format!("{image} {end}")).unwrap();
+            }
+            self.run(folder, &["record", image]);
+            fs::rename(&images, checkout.join(".local/downloads").join(image)).unwrap();
+        }
         self.run(folder, &["collect", ".local/downloads", ".local/release"]);
+        for image in ["rpi5-arm64", "pc-amd64"] {
+            let name = format!("oxidal-os-{version}-{image}.img.xz");
+            assert!(checkout.join(".local/release").join(name).is_file());
+        }
     }
 
     fn draft(&self, folder: &str) -> String {
@@ -350,7 +364,7 @@ fn publishes_the_tested_files_and_leaves_main_alone() {
         "web package made on amd64"
     );
     let sums = test.stored(&version, "files/SHA256SUMS");
-    assert_eq!(sums.lines().count(), 4, "{sums}");
+    assert_eq!(sums.lines().count(), 8, "{sums}");
     assert!(sums.contains(&format!("oxidal-{version}.spdx.json")));
     assert_eq!(test.git("remote.git", &["rev-parse", "main"]), main);
     assert_eq!(

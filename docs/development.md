@@ -52,7 +52,7 @@ Releases are paused until the repository variable `OXIDAL_RELEASES` is `on`. Set
 | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `oxidal_VERSION_amd64.deb`, `oxidal_VERSION_arm64.deb`                     | Always included                                                              |
 | `oxidal-web_…`, `oxidal-appliance_…`                                       | When the build makes them                                                    |
-| `oxidal-os-VERSION-rpi5-arm64.img.xz`, `oxidal-os-VERSION-pc-amd64.img.xz` | When image jobs are part of CI, each with its `.packages.tsv` list           |
+| `oxidal-os-VERSION-rpi5-arm64.img.xz`, `oxidal-os-VERSION-pc-amd64.img.xz` | Always included, each with its `.packages.tsv` list of exact versions        |
 | `oxidal-VERSION.spdx.json`                                                 | The open-source software in the packages, in [SPDX](https://spdx.dev) format |
 | `SHA256SUMS`                                                               | Checksums of the other files                                                 |
 

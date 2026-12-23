@@ -9,17 +9,13 @@ or USB drive.
 
 ## 1. Download
 
-1. Sign in to GitHub and open
-   [Platform builds](https://github.com/oxidalhq/oxidal/actions/workflows/platform.yml).
-2. Open the newest run with a green tick.
-3. Under **Artifacts**, click the file for your computer, then unzip it:
+Open the [latest release](https://github.com/oxidalhq/oxidal/releases/latest) and
+download the file for your computer. Do not unpack it.
 
-| Computer                  | File                   |
-| ------------------------- | ---------------------- |
-| Raspberry Pi 5            | `oxidal-os-rpi5-arm64` |
-| Intel or AMD laptop or PC | `oxidal-os-pc-amd64`   |
-
-GitHub keeps each file for 14 days.
+| Computer                  | File ends in         |
+| ------------------------- | -------------------- |
+| Raspberry Pi 5            | `-rpi5-arm64.img.xz` |
+| Intel or AMD laptop or PC | `-pc-amd64.img.xz`   |
 
 ## 2. Write it
 
@@ -64,9 +60,10 @@ offer it as a download, because Canonical's
 [policy](https://canonical.com/legal/intellectual-property-policy) limits sharing
 a changed Ubuntu. Keep the result for yourself.
 
-**You need** Docker, Git and about 15 GB of free space. Download
-`oxidal-deb-amd64` to your **Downloads** folder as in step 1, without unzipping
-it. Then paste:
+**You need** Docker, Git and about 15 GB of free space. Open the
+newest [platform build](https://github.com/oxidalhq/oxidal/actions/workflows/platform.yml)
+with a green tick and download `oxidal-deb-amd64` to your **Downloads** folder,
+without unzipping it. Then paste:
 
 ```sh
 git clone --depth 1 https://github.com/oxidalhq/oxidal.git
