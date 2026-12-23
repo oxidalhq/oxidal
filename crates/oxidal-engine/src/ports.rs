@@ -11,6 +11,7 @@ use oxidal_presets::{
 };
 use oxidal_tone3000::ProcessingRole as NativeRole;
 use std::collections::{BTreeMap, VecDeque};
+use std::time::{Duration, Instant};
 #[path = "ports/sleep.rs"]
 mod sleep;
 pub(crate) use sleep::{is_still, settle_frames};
@@ -287,11 +288,38 @@ struct Source {
     node: usize,
     delay: Delay,
 }
+/// Wall time in series on the rig thread. A parallel native group is timed
+/// once from dispatch through the join, never summed across its workers.
+#[derive(Debug, Default, Clone, Copy)]
+pub(crate) struct BlockWork {
+    pub(crate) native: Duration,
+    pub(crate) lv2: Duration,
+    pub(crate) longest: Duration,
+    pub(crate) group: bool,
+    index: usize,
+}
+
+impl BlockWork {
+    fn record(&mut self, index: usize, native: bool, group: bool, elapsed: Duration) {
+        if native {
+            self.native += elapsed;
+        } else {
+            self.lv2 += elapsed;
+        }
+        if elapsed > self.longest {
+            self.longest = elapsed;
+            self.index = index;
+            self.group = group;
+        }
+    }
+}
+
 /// One owner, fixed blocks, explicit split/merge gains. This executes prepared
 /// instances with reported-delay compensation and verified LV2 state/assets.
 /// It does not promise callback-safe transitions.
 #[derive(Debug)]
 pub struct PreparedPorts {
+    work: BlockWork,
     nodes: Vec<PortNode>,
     order: Vec<usize>,
     samples: Vec<f32>,
@@ -795,6 +823,7 @@ impl PreparedPorts {
                 .ok_or("Sleeping branch state exceeds host buffer budget")?;
         }
         let mut graph = Self {
+            work: BlockWork::default(),
             nodes,
             order,
             waves,
@@ -1301,7 +1330,12 @@ impl PreparedPorts {
         }
         Ok(())
     }
+    pub(crate) fn last_work(&self) -> (BlockWork, &str) {
+        (self.work, &self.nodes[self.work.index].id)
+    }
+
     fn run(&mut self) -> Result<(), String> {
+        self.work = BlockWork::default();
         // With a separate render thread, the owner verifies latency instead
         // (`verify_latency`): native latency queries are owner-thread calls.
         let check_latency = !crate::render::render_thread_enabled();
@@ -1312,7 +1346,10 @@ impl PreparedPorts {
             let slots = self.lanes.as_ref().map_or(0, |l| l.helpers() + 1);
             // The render thread takes at most four lanes of a group itself.
             if wave >= 2 && slots > 0 && wave.div_ceil(slots) <= 4 {
+                let started = Instant::now();
                 self.run_lanes(position, wave)?;
+                self.work
+                    .record(self.order[position], true, true, started.elapsed());
                 position += wave;
                 continue;
             }
@@ -1406,6 +1443,7 @@ impl PreparedPorts {
                 }
             }
             NodeKind::Tone3000 | NodeKind::Lv2 if !node.bypassed || node.scene_bypass.is_some() => {
+                let started = Instant::now();
                 match node.processor.as_mut().ok_or("Missing processor")? {
                     Processor::Native(p) => {
                         let (left, right) = data.split_at_mut(self.frames);
@@ -1424,6 +1462,12 @@ impl PreparedPorts {
                         p.process(left, right)?;
                     }
                 }
+                self.work.record(
+                    index,
+                    matches!(node.kind, NodeKind::Tone3000),
+                    false,
+                    started.elapsed(),
+                );
             }
             _ => {}
         }

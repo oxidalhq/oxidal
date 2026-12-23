@@ -336,6 +336,10 @@ impl ResidentSet {
         (prefix, index % width, self.residents[index].elapsed)
     }
 
+    pub(crate) fn render_work(&self, index: usize) -> (crate::ports::BlockWork, &str) {
+        self.residents[index].session.graph.last_work()
+    }
+
     pub fn active_mut(&mut self) -> &mut Session {
         &mut self.residents[self.active].session
     }

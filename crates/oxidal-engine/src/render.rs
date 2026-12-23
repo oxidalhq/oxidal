@@ -68,6 +68,8 @@ struct RenderCost {
     revision: [u8; 8],
     thread: usize,
     elapsed: Duration,
+    work: crate::ports::BlockWork,
+    node: [u8; 16],
 }
 
 /// First late live render in a reporting interval. All storage is reserved
@@ -108,6 +110,8 @@ impl LateBlocks {
                     revision: [0; 8],
                     thread: 0,
                     elapsed: Duration::ZERO,
+                    work: Default::default(),
+                    node: [0; 16],
                 });
             }
         }
@@ -118,7 +122,7 @@ impl LateBlocks {
         frame: u64,
         elapsed: Duration,
         wait: Duration,
-        detail: impl Fn(usize) -> ([u8; 8], usize, Duration),
+        detail: impl Fn(&mut RenderCost),
     ) {
         if elapsed < self.budget {
             return;
@@ -128,7 +132,7 @@ impl LateBlocks {
             self.elapsed = elapsed;
             self.wait = wait;
             for cost in &mut self.roles {
-                (cost.revision, cost.thread, cost.elapsed) = detail(cost.index);
+                detail(cost);
             }
         }
         self.count = self.count.saturating_add(1);
@@ -170,6 +174,20 @@ impl std::fmt::Display for LateBlocks {
                 cost.thread,
                 cost.elapsed.as_micros()
             )?;
+            if !cost.work.longest.is_zero() {
+                let node = std::str::from_utf8(&cost.node)
+                    .unwrap_or("?")
+                    .trim_end_matches('\0');
+                write!(
+                    f,
+                    " (native {} us, LV2 {} us, longest {}{} {} us)",
+                    cost.work.native.as_micros(),
+                    cost.work.lv2.as_micros(),
+                    if cost.work.group { "group from " } else { "" },
+                    node,
+                    cost.work.longest.as_micros()
+                )?;
+            }
         }
         Ok(())
     }
@@ -298,7 +316,14 @@ impl SharedRig {
             frame,
             asked.elapsed(),
             acquired.duration_since(asked),
-            |i| session.render_detail(i),
+            |cost| {
+                (cost.revision, cost.thread, cost.elapsed) = session.render_detail(cost.index);
+                let (work, node) = session.render_work(cost.index);
+                cost.work = work;
+                for (dest, byte) in cost.node.iter_mut().zip(node.bytes()) {
+                    *dest = byte;
+                }
+            },
         );
         result
     }
@@ -623,7 +648,11 @@ mod tests {
         live.begin([(0, "active")].into_iter());
         live.end(0, us(99), us(0), |_| panic!("early"));
         live.begin([(1, "active"), (2, "tail"), (0, "crossfade")].into_iter());
-        live.end(64, us(100), us(12), |i| ([b'a' + i as u8; 8], i, us(23)));
+        live.end(64, us(100), us(12), |cost| {
+            cost.revision = [b'a' + cost.index as u8; 8];
+            cost.thread = cost.index;
+            cost.elapsed = us(23);
+        });
         live.begin([(0, "active")].into_iter());
         live.end(128, us(400), us(44), |_| panic!("later miss"));
         live.drain_into(&mut report);
@@ -640,9 +669,17 @@ mod tests {
         live.drain_into(&mut report);
         assert!(!report.has_misses());
         live.begin([(0, "active")].into_iter());
-        live.end(192, us(110), us(1), |_| (*b"12345678", 0, us(34)));
+        live.end(192, us(110), us(1), |cost| {
+            cost.revision = *b"12345678";
+            cost.elapsed = us(34);
+            cost.work.native = us(30);
+            cost.work.longest = us(30);
+            cost.work.group = true;
+            cost.node[..4].copy_from_slice(b"fx-3");
+        });
         live.drain_into(&mut report);
         assert_eq!(report.roles.len(), 1);
+        assert!(report.to_string().contains("longest group from fx-3 30 us"));
         assert_eq!(live.roles.as_ptr(), storage);
     }
 

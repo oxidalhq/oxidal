@@ -342,7 +342,9 @@ with the last overlapping operation if known.
 Look at both the audio deadline counter and the device XRUN counter. The
 worker journal shows the first late render in each reporting interval,
 including time spent waiting for the rig lock. It gives each sounding rig's
-render thread and elapsed microseconds. Those intervals include preemption
+render thread, elapsed microseconds, native and LV2 times and slowest
+processor or parallel group. A group label identifies the first scheduled
+node. The slowest member can be elsewhere in the group. These intervals include preemption
 and any internal parallel work, so they can overlap. Several outgoing rigs can
 still be rendering their tails while the next rig starts.
 
