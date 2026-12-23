@@ -12,8 +12,8 @@ concurrency:
   group: platform-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  build:
-    name: Build (${{ matrix.os }})
+  check:
+    name: Native checks (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -44,33 +44,44 @@ jobs:
         run: cargo +1.95.0 test --locked -p oxidal-release
       - name: Check TONE3000 adapter
         run: pnpm native:check
-      - name: Build splitter runner
-        run: cargo +1.95.0 build --locked --release --manifest-path thirdparty/demucs-onnx/demucs-onnx/Cargo.toml
-      - name: Build Oxidal effects
-        run: cargo +1.95.0 build --locked --release --lib -p oxidal-bloom -p oxidal-sustain -p oxidal-echo -p oxidal-motion -p oxidal-moment -p oxidal-fuzz -p oxidal-wah
-      - name: Build ARM64 appliance bundle
-        if: matrix.os == 'ubuntu-24.04-arm'
-        run: node scripts/artifacts.mjs --appliance
-      - name: Build x86-64 preview bundle
-        if: matrix.os == 'ubuntu-24.04'
-        run: node scripts/artifacts.mjs
+  bundle:
+    name: Build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned Rust tools
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal
+          cargo +1.95.0 install --locked --version 0.36.0 rust-script
+      - name: Build the bundle on Debian 12
+        run: rustup run 1.95.0 rust-script scripts/release.rs build-linux
       - name: Verify bundle files
         shell: bash
         run: |
           cd .local/artifacts
-          sha256sum --check SHA256SUMS
+          sha256sum --check ./*.sha256
           archive=$(find . -maxdepth 1 -name '*.tar.gz' -print -quit)
           test -n "$archive"
           tar -xzf "$archive" -C "$RUNNER_TEMP"
           name=$(basename "$archive" .tar.gz)
           cd "$GITHUB_WORKSPACE"
           rustup run 1.95.0 rust-script scripts/release.rs verify "$RUNNER_TEMP/$name" "$GITHUB_SHA"
+      - name: Start the bundle on supported systems
+        run: rustup run 1.95.0 rust-script scripts/release.rs test-linux
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: platform-${{ matrix.os }}
           path: |
             .local/artifacts/*.tar.gz
-            .local/artifacts/SHA256SUMS
+            .local/artifacts/*.sha256
             .local/artifacts/*/manifest.json
           if-no-files-found: error
           include-hidden-files: true

@@ -48,7 +48,10 @@ pub fn assemble(input: &Path, dest: &Path) -> Result<()> {
         let file = format!("{bundle}.tar.gz");
         let archive = dest.join(&file);
         fs::copy(dir.join(&file), &archive)?;
-        sums += &checksum(&archive, &fs::read_to_string(dir.join("SHA256SUMS"))?)?;
+        sums += &checksum(
+            &archive,
+            &fs::read_to_string(dir.join(format!("{bundle}.sha256")))?,
+        )?;
         let unpack = dest.join(format!("check-{target}"));
         fs::create_dir(&unpack)?;
         if !Command::new("tar")
@@ -76,19 +79,17 @@ pub fn assemble(input: &Path, dest: &Path) -> Result<()> {
                 return Err(format!("Unexpected {name}").into());
             }
         }
-        if target == "linux-arm64" {
-            for (source, installed) in [
-                ("LICENSE", "ONNX-Runtime-LICENSE"),
-                (
-                    "ThirdPartyNotices.txt",
-                    "ONNX-Runtime-ThirdPartyNotices.txt",
-                ),
-            ] {
-                if fs::read(root.join("splitter/current/notices").join(installed))?
-                    != fs::read(Path::new("thirdparty/demucs-onnx/onnxruntime").join(source))?
-                {
-                    return Err(format!("Unexpected {installed}").into());
-                }
+        for (source, installed) in [
+            ("LICENSE", "ONNX-Runtime-LICENSE"),
+            (
+                "ThirdPartyNotices.txt",
+                "ONNX-Runtime-ThirdPartyNotices.txt",
+            ),
+        ] {
+            if fs::read(root.join("splitter/current/notices").join(installed))?
+                != fs::read(Path::new("thirdparty/demucs-onnx/onnxruntime").join(source))?
+            {
+                return Err(format!("Unexpected {installed}").into());
             }
         }
         println!("Verified {file} ({count} files) from {commit}");

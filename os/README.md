@@ -40,7 +40,7 @@ URL and SHA-256 are pinned in `os/manifests/base.json`.
 pnpm check
 pnpm native:check
 pnpm lv2:check
-node scripts/artifacts.mjs --appliance
+pnpm build:linux arm64
 python3 os/scripts/provision.py --create-access .local/device-access
 # Download the exact URL in os/manifests/base.json to .local/images/base.img.xz.
 python3 os/scripts/provision.py --verify-image .local/images/base.img.xz
@@ -53,7 +53,7 @@ python3 os/scripts/image.py \
 
 ```mermaid
 flowchart LR
-    Src[Source at a clean commit] --> Bundle["artifacts.mjs --appliance"]
+    Src[Source at a clean commit] --> Bundle["pnpm build:linux arm64"]
     Bundle --> Image[image.py]
     Base[Pinned Raspberry Pi OS image] --> Image
     Access[Passwords and certificate] --> Image

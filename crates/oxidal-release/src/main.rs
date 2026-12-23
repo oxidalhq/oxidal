@@ -4,6 +4,9 @@
 
 mod appliance;
 mod archives;
+mod bundle;
+mod linux;
+mod start;
 mod versions;
 use sha2::{Digest, Sha256};
 use std::{
@@ -69,8 +72,7 @@ fn verify(
         manifest["target"].as_str(),
         manifest["engine_available"].as_bool(),
     ) {
-        (Some("linux-arm64"), Some(true)) => appliance::check(files)?,
-        (Some("linux-x64"), Some(false)) => (),
+        (Some("linux-arm64" | "linux-x64"), Some(true)) => appliance::check(files)?,
         _ => return Err("Unsupported platform or engine configuration".into()),
     }
     for name in ["bin/oxidald", "ui/index.html"] {
@@ -316,6 +318,11 @@ fn main() {
             "assemble" if rest.len() == 2 => {
                 Some(archives::assemble(Path::new(&rest[0]), Path::new(&rest[1])))
             }
+            "bundle" => Some(bundle::build(rest)),
+            "build-linux" => Some(linux::build(rest)),
+            "test-linux" if rest.is_empty() => {
+                Some(start::test().map_err(|error| error.to_string().into()))
+            }
             "prepare" => Some(versions::prepare(rest)),
             "check-versions" if rest.is_empty() => Some(versions::check()),
             "entry" if rest.is_empty() => Some((|| {
@@ -332,15 +339,6 @@ fn main() {
             }
             return;
         }
-    }
-    if let [mode, dir] = args.as_slice()
-        && mode == "stage-arm64"
-    {
-        if let Err(error) = appliance::stage(Path::new(dir)) {
-            eprintln!("{error}");
-            process::exit(1);
-        }
-        return;
     }
     if args.first().map(String::as_str) == Some("candidate") && args.len() == 1 {
         match candidate(Path::new(".")) {
@@ -426,7 +424,7 @@ fn main() {
     }
     if args.first().map(String::as_str) != Some("verify") || !(2..=3).contains(&args.len()) {
         eprintln!(
-            "Usage: rust-script scripts/release.rs prepare [--first 1.0.0 <file>] [--apply] | check-versions | entry | assemble <downloads> <output> | verify <bundle-directory> [expected-commit] | candidate | plan <version> [commit-title...] | plan --since <release-tag> | plan --latest | notes [commit-title...] | notes --since <release-ref> | notes --latest"
+            "Usage: rust-script scripts/release.rs build-linux [arm64] [x64] [--allow-modified] | test-linux | bundle [--allow-modified] | prepare [--first 1.0.0 <file>] [--apply] | check-versions | entry | assemble <downloads> <output> | verify <bundle-directory> [expected-commit] | candidate | plan <version> [commit-title...] | plan --since <release-tag> | plan --latest | notes [commit-title...] | notes --since <release-ref> | notes --latest"
         );
         process::exit(2);
     }
@@ -575,16 +573,29 @@ mod tests {
                 .unwrap()
                 .as_nanos()
         ));
-        fs::create_dir_all(dir.join("bin")).unwrap();
-        fs::create_dir_all(dir.join("ui")).unwrap();
-        fs::write(dir.join("bin/oxidald"), b"daemon").unwrap();
-        fs::write(dir.join("ui/index.html"), b"ui").unwrap();
-        let manifest = serde_json::json!({"format":2,"target":"linux-x64","engine_available":false,"versions":{".":env!("CARGO_PKG_VERSION"),"apps/web":env!("CARGO_PKG_VERSION"),"os":env!("CARGO_PKG_VERSION")},"source_revision":"abc","files":{
-            "bin/oxidald":format!("{:x}", Sha256::digest(b"daemon")),
-            "ui/index.html":format!("{:x}", Sha256::digest(b"ui"))
-        }});
+        let mut files = serde_json::Map::new();
+        for name in appliance::required() {
+            let file = dir.join(&name);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(&file, &name).unwrap();
+            let digest = format!("{:x}", Sha256::digest(&name));
+            files.insert(name, digest.into());
+        }
+        let count = files.len();
+        let version = env!("CARGO_PKG_VERSION");
+        let mut manifest = serde_json::json!({
+            "format": 2,
+            "target": "linux-x64",
+            "engine_available": false,
+            "versions": {".": version, "apps/web": version, "os": version},
+            "source_revision": "abc",
+            "files": files,
+        });
         fs::write(dir.join("manifest.json"), manifest.to_string()).unwrap();
-        assert_eq!(verify(&dir, Some("abc")).unwrap(), 2);
+        assert!(verify(&dir, Some("abc")).is_err(), "preview without audio");
+        manifest["engine_available"] = true.into();
+        fs::write(dir.join("manifest.json"), manifest.to_string()).unwrap();
+        assert_eq!(verify(&dir, Some("abc")).unwrap(), count);
         assert!(verify(&dir, Some("wrong")).is_err());
         fs::write(dir.join("extra"), b"unlisted").unwrap();
         assert!(verify(&dir, Some("abc")).is_err());

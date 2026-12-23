@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-//! ARM64 package contents, including optional-model runtimes. See docs/media.md.
+//! Complete Linux package contents for ARM64 and x86-64, including the
+//! optional-model runtime. See docs/media.md.
+use sha2::{Digest, Sha256};
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -13,14 +15,6 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const SPLITTER: &str = "splitter/current";
 const RUNTIME_FILES: &[(&str, &str)] = &[
     ("bin/demucs-onnx", "bin/demucs-onnx"),
-    (
-        "onnxruntime/linux-aarch64/libonnxruntime.so.1.23.2",
-        "lib/libonnxruntime.so.1.23.2",
-    ),
-    (
-        "onnxruntime/linux-aarch64/libonnxruntime_providers_shared.so",
-        "lib/libonnxruntime_providers_shared.so",
-    ),
     ("demucs-onnx/LICENSE", "notices/demucs-onnx-LICENSE"),
     ("demucs-onnx/Cargo.lock", "notices/demucs-onnx-Cargo.lock"),
     ("onnxruntime/LICENSE", "notices/ONNX-Runtime-LICENSE"),
@@ -34,6 +28,14 @@ const RUNTIME_FILES: &[(&str, &str)] = &[
     ),
     ("SHA256SUMS.models", "models/SHA256SUMS"),
 ];
+const ONNX_FILES: &[&str] = &[
+    "libonnxruntime.so.1.23.2",
+    "libonnxruntime_providers_shared.so",
+];
+/// Official x86-64 archive for the same ONNX Runtime release as the ARM64
+/// libraries in the repository. See thirdparty/demucs-onnx/README.md.
+const ONNX_X64: &str = "onnxruntime-linux-x64-1.23.2";
+const ONNX_X64_SHA256: &str = "1fa4dcaef22f6f7d5cd81b28c2800414350c10116f5fdd46a2160082551c5f9b";
 const FLY_FILES: &[(&str, &str)] = &[
     ("LittleFly/plugin/manifest.ttl", "manifest.ttl"),
     ("LittleFly/plugin/LittleFly.ttl", "LittleFly.ttl"),
@@ -42,29 +44,67 @@ const FLY_FILES: &[(&str, &str)] = &[
     ("README.md", "README.md"),
 ];
 
-fn command(cmd: &mut Command) -> Result<()> {
+pub fn command(cmd: &mut Command) -> Result<()> {
     if !cmd.status()?.success() {
         return Err(format!("Failed: {cmd:?}").into());
     }
     Ok(())
 }
+/// Download the x86-64 runtime once and check it against the pinned digest.
+fn onnx_x64() -> Result<PathBuf> {
+    let cache = Path::new(".local/onnxruntime");
+    let archive = cache.join(format!("{ONNX_X64}.tgz"));
+    fs::create_dir_all(cache)?;
+    if !archive.exists() {
+        let partial = archive.with_extension("part");
+        command(
+            Command::new("curl")
+                .args(["--fail", "--silent", "--show-error", "--location"])
+                .args(["--retry", "3", "--output"])
+                .arg(&partial)
+                .arg(format!(
+                    "https://github.com/microsoft/onnxruntime/releases/download/v1.23.2/{ONNX_X64}.tgz"
+                )),
+        )?;
+        fs::rename(partial, &archive)?;
+    }
+    if format!("{:x}", Sha256::digest(fs::read(&archive)?)) != ONNX_X64_SHA256 {
+        fs::remove_file(&archive)?;
+        return Err("ONNX Runtime download does not match its pinned digest".into());
+    }
+    command(
+        Command::new("tar")
+            .arg("-xzf")
+            .arg(&archive)
+            .arg("-C")
+            .arg(cache),
+    )?;
+    Ok(cache.join(ONNX_X64).join("lib"))
+}
 pub fn stage(out: &Path) -> Result<()> {
-    if !cfg!(all(target_os = "linux", target_arch = "aarch64")) {
-        return Err("ARM64 Linux required".into());
+    let x64 = cfg!(target_arch = "x86_64");
+    if !cfg!(target_os = "linux") || !(x64 || cfg!(target_arch = "aarch64")) {
+        return Err("Linux on ARM64 or x86-64 required".into());
     }
     let source = Path::new("thirdparty/demucs-onnx");
     let fly = Path::new("thirdparty/lv2/littlefly");
-    command(
-        Command::new("make")
-            .arg("-C")
-            .arg(fly.join("LittleFly"))
-            .arg("nogui"),
-    )?;
-    command(
-        Command::new("sha256sum")
-            .current_dir(source.join("onnxruntime"))
-            .args(["--check", "SHA256SUMS"]),
-    )?;
+    let mut make = Command::new("make");
+    make.arg("-C").arg(fly.join("LittleFly")).arg("nogui");
+    if x64 {
+        // The Makefile otherwise picks instructions from the build computer.
+        make.arg("SSE_CFLAGS=-msse2 -mfpmath=sse");
+    }
+    command(&mut make)?;
+    let onnx = if x64 {
+        onnx_x64()?
+    } else {
+        command(
+            Command::new("sha256sum")
+                .current_dir(source.join("onnxruntime"))
+                .args(["--check", "SHA256SUMS"]),
+        )?;
+        source.join("onnxruntime/linux-aarch64")
+    };
     let target = PathBuf::from(env::var_os("CARGO_TARGET_DIR").unwrap_or_else(|| "target".into()));
     command(
         Command::new("cargo")
@@ -84,6 +124,10 @@ pub fn stage(out: &Path) -> Result<()> {
             fs::copy(src.join(from), dest)?;
         }
     }
+    fs::create_dir_all(runtime.join("lib"))?;
+    for file in ONNX_FILES {
+        fs::copy(onnx.join(file), runtime.join("lib").join(file))?;
+    }
     fs::copy(
         target.join("release/demucs-onnx"),
         runtime.join("bin/demucs-onnx.real"),
@@ -99,7 +143,7 @@ pub fn stage(out: &Path) -> Result<()> {
     command(Command::new(runtime.join("bin/demucs-onnx")).arg("--help"))
 }
 
-fn required() -> Vec<String> {
+pub fn required() -> Vec<String> {
     let mut names: Vec<String> = [
         "bin/oxidald",
         "bin/oxidal-device-service",
@@ -124,6 +168,11 @@ fn required() -> Vec<String> {
         RUNTIME_FILES
             .iter()
             .map(|(_, to)| format!("{SPLITTER}/{to}")),
+    );
+    names.extend(
+        ONNX_FILES
+            .iter()
+            .map(|file| format!("{SPLITTER}/lib/{file}")),
     );
     names.extend(
         FLY_FILES
