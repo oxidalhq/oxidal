@@ -445,9 +445,7 @@ impl Sleep {
             // Different stereo send boundaries share one envelope advanced
             // once after the block, irrespective of the topological order.
             let mut envelope = branch.send.clone();
-            for sample in &mut samples[..frames] {
-                *sample *= envelope.next();
-            }
+            envelope.apply_send(&mut samples[..frames]);
         }
     }
 

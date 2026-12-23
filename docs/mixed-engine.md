@@ -314,7 +314,9 @@ any buffers. A failed switch leaves the previous feed at full strength.
 Cut switches and pending starting scenes retain their existing timing.
 A silent send uses positive zero even during a different rig's fade. This
 keeps the sign of the incoming guitar from restarting constant-input detection
-on a settled NAM return. Echoes and other effects continue to run.
+on a settled NAM return. A closed scene send follows the same rule. A fixed
+single gain processes the buffer as one block, while a moving gain still
+advances per sample. Echoes and other effects continue to run.
 
 On Linux with ALSA, the render lock requests priority inheritance. This lets
 the control thread finish its current operation at the waiting audio thread’s

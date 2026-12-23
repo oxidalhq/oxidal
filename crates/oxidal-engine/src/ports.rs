@@ -62,6 +62,25 @@ impl Gain {
             self.current = value;
         }
     }
+    /// Send positive zero through a closed branch. A negative input times
+    /// zero otherwise resets bitwise constant detection in downstream NAM.
+    fn apply_send(&mut self, samples: &mut [f32]) {
+        if self.remaining == 0 {
+            if self.current == 0.0 {
+                samples.fill(0.0);
+            } else if self.current != 1.0 {
+                for sample in samples {
+                    *sample *= self.current;
+                }
+            }
+            return;
+        }
+        for sample in samples {
+            let gain = self.next();
+            *sample = if gain == 0.0 { 0.0 } else { *sample * gain };
+        }
+    }
+
     fn next(&mut self) -> f32 {
         if self.remaining != 0 {
             self.remaining -= 1;
@@ -1372,6 +1391,9 @@ impl PreparedPorts {
                     data.copy_within(0..self.frames, port * self.frames);
                 }
             }
+            NodeKind::Gain | NodeKind::Merge if node.gains.len() == 1 => {
+                node.gains[0].apply_send(&mut data[..self.frames]);
+            }
             NodeKind::Merge | NodeKind::Gain => {
                 for frame in 0..self.frames {
                     let value = node
@@ -1649,7 +1671,26 @@ fn longest_echo_gap<'a>(nodes: impl IntoIterator<Item = &'a PortNode>) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{ControlRamp, Delay};
+    use super::{ControlRamp, Delay, Gain};
+
+    #[test]
+    fn closed_sends_stay_at_positive_zero_and_fades_remain_sample_accurate() {
+        let mut send = Gain::new(1.0);
+        let input = [-1.0, 0.25, -0.5, -1.0, 0.25, -0.5];
+        for (target, frames) in [(1.0, 0), (0.5, 0), (0.0, 4), (0.0, 0), (1.0, 11), (1.0, 2)] {
+            send.set(target, frames);
+            let mut reference = send.clone();
+            let mut actual = input;
+            send.apply_send(&mut actual);
+            for (before, after) in input.into_iter().zip(actual) {
+                let gain = reference.next();
+                let expected = if gain == 0.0 { 0.0 } else { before * gain };
+                assert_eq!(after.to_bits(), expected.to_bits());
+            }
+            assert_eq!(send.remaining, reference.remaining);
+            assert_eq!(send.current, reference.current);
+        }
+    }
 
     #[test]
     fn block_alignment_matches_sample_delay_across_wraps() {
