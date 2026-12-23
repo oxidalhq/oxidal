@@ -120,6 +120,14 @@ recorded release tag does not name.
   preset and is heard only while the rig plays one chain.
 - **Loudness.** Oxidal keeps the ±24 dB limit on capture loudness gain that
   TONE3000 0.0.14 removed, so wrong loudness metadata cannot add more.
+- **Cabinet impulses.** For files with an estimated length of 8,192 through
+  48,000 samples at the 48 kHz chain rate, the first 512 samples use small
+  convolution blocks. The rest use larger blocks, with products from older
+  input spread over successive callbacks. This keeps the full trimmed
+  response and adds no processing delay. File loading, resampling, cabinet
+  classification and gain use the same rules as before. The native test
+  checks both channels at 64 frames against the original convolver and the
+  input impulse, including the last tap after a reset.
 - **Long IRs.** TONE3000 0.0.14 can run each long IR's tail on its own
   realtime thread. Oxidal builds without it (`OXIDAL_IR_TAIL_THREAD=0`): the
   whole IR runs in one convolver on the audio thread, as before. Turn it on

@@ -90,8 +90,9 @@
       "path": "plugin/src/ProcessorModelLoader.cpp",
       "patch": "tone3000-ir-convolver.patch",
       "before": "1a4e3513b6a644096407aa688454d453a41785240a9d439ce35e081b714dfe8d",
-      "after": "1405534940a4f982b4d4f85970fe6d8ddf63c049ecefe6fd5ccb457e6cdb1b1f",
-      "patch_sha256": "d885763c2c0db0497ea2e3a9b21620f551132ca9990e7ed653e92a6fb701af3a"
+      "after": "b7d560eae67a72660dc7e1dada88d3a26884ee8ccbf9f747e818672fb72e60ed",
+      "previous_after": ["1405534940a4f982b4d4f85970fe6d8ddf63c049ecefe6fd5ccb457e6cdb1b1f"],
+      "patch_sha256": "f06c3f511becb21981a8374decf7fd9d215ebfdc37fcaf61a6ed1768d6cc3dad"
     },
     {
       "namespace": "tone3000",

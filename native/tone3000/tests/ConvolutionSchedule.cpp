@@ -55,7 +55,70 @@ void compareHeadSizes() {
   std::cout << "stereo_head_sizes=8192/2048 full_ir=240001 latency=0 max_error=" << worst << '\n';
 }
 
+// Match the short-IR path for a whole cabinet, including the final sample.
+// Exercise both sides and a reset at the Pi's 64-frame period.
+void compareCabinet(int samples, int headSize) {
+  using Conv = juce::dsp::Convolution;
+  using Clock = std::chrono::steady_clock;
+  Conv original;
+  Conv partitioned(Conv::NonUniform{headSize});
+  juce::AudioBuffer<float> ir(1, samples);
+  for (int i = 0; i < samples; ++i)
+    ir.setSample(0, i, static_cast<float>(0.002 * std::cos(i * 0.21) * std::exp(-5.0 * i / samples)));
+  ir.setSample(0, 0, 0.5f);
+  ir.setSample(0, samples - 1, -0.125f);
+  for (auto* engine : {&original, &partitioned}) {
+    auto copy = ir;
+    engine->loadImpulseResponse(std::move(copy), 48000, Conv::Stereo::no, Conv::Trim::yes, Conv::Normalise::no);
+    engine->prepare({48000, 64, 2});
+    if (engine->getLatency() != 0 || engine->getCurrentIRSize() != samples)
+      throw std::runtime_error("Cabinet length or latency changed");
+  }
+  juce::AudioBuffer<float> a(2, 64), b(2, 64);
+  double baseline = 0, trial = 0;
+  float worst = 0;
+  const int blocks = (samples + 63) / 64 + 16;
+  for (int block = -128; block < blocks; ++block) {
+    a.clear();
+    if (block == 0) {
+      original.reset();
+      partitioned.reset();
+      a.setSample(0, 0, 1.0f);
+      a.setSample(1, 0, -0.5f);
+    } else if (block < 0) {
+      a.setSample(0, 8, 0.3f);
+    }
+    b.makeCopyOf(a);
+    auto run = [](Conv& engine, auto& buffer) {
+      auto data = juce::dsp::AudioBlock<float>(buffer);
+      auto start = Clock::now();
+      engine.process(juce::dsp::ProcessContextReplacing<float>(data));
+      return std::chrono::duration<double, std::micro>(Clock::now() - start).count();
+    };
+    auto before = run(original, a);
+    auto after = run(partitioned, b);
+    if (block < 0) continue;
+    baseline += before;
+    trial += after;
+    for (int side = 0; side < 2; ++side)
+      for (int i = 0; i < 64; ++i) {
+        const int pos = block * 64 + i;
+        const float expected = pos < samples ? ir.getSample(0, pos) * (side ? -0.5f : 1.f) : 0.f;
+        const auto value = b.getSample(side, i);
+        if (!std::isfinite(value) || !std::isfinite(a.getSample(side, i)))
+          throw std::runtime_error("Nonfinite cabinet output");
+        worst = std::max({worst, std::abs(value - expected), std::abs(value - a.getSample(side, i))});
+      }
+  }
+  if (worst > 1e-5f) throw std::runtime_error("Cabinet response changed: " + std::to_string(worst));
+  std::cout << "cabinet=" << samples << " head=" << headSize << " max_error=" << worst
+            << " original_us=" << baseline / blocks << " partitioned_us=" << trial / blocks << '\n';
+}
+
 int main() {
+  for (int samples : {8192, 24000, 35109, 40124, 48000})
+    for (int head : {256, 512})
+      compareCabinet(samples, head);
   compareHeadSizes();
   using Clock = std::chrono::steady_clock;
   for (const auto partition : {64u, 256u, 2048u, 8192u}) {
