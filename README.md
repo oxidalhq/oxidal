@@ -132,7 +132,7 @@ browser can control it.
 | Hardware                                            | Status                                                             |
 | --------------------------------------------------- | ------------------------------------------------------------------ |
 | Raspberry Pi 5, 8 GB                                | Tested. Runs headless on 64-bit Raspberry Pi OS Lite (Debian 13).  |
-| x86-64 Linux laptops, desktops and mini PCs         | Planned. Not yet tested, and there is no install guide.            |
+| x86-64 Linux laptops, desktops and mini PCs         | In development. See the [install guide](docs/install.md).          |
 | Raspberry Pi 4 and other ARM64 boards               | Planned. Not yet tested.                                           |
 | Phones, tablets, e-paper readers, macOS and Windows | Remote control only, through a browser. They do not run the audio. |
 
@@ -154,6 +154,13 @@ planned target still needs.
    and start audio. Keep the output level low the first time.
 
 See the [setup guide](docs/setup.md) and [audio setup](docs/audio.md).
+
+**On an existing Ubuntu, Debian or Raspberry Pi OS system**
+
+The `.deb` package is in development and has not been tested on a real
+computer yet. Follow the [install guide](docs/install.md).
+
+![Oxidal's welcome screen with a Start setup button](docs/assets/screenshots/setup-welcome.png)
 
 **Without any hardware**
 

@@ -45,6 +45,10 @@ phones cannot reach it.
 If your desktop is using the audio interface, Oxidal cannot open it. Choose
 another output in the desktop's sound settings first.
 
+The first time, Oxidal opens a short [setup guide](first-setup.md).
+
+![Oxidal's welcome screen with a Start setup button](assets/screenshots/setup-welcome.png)
+
 ## Upgrade
 
 Install the newer file with the same command. Your library stays. If Oxidal was
