@@ -1,49 +1,16 @@
 name: Platform builds
 on:
+  # Called by ci.yml. It can also be started by hand on any branch.
+  workflow_call:
+    inputs:
+      tag:
+        description: Prepared version to test instead of the plain commit
+        type: string
+        default: ''
   workflow_dispatch:
-  pull_request:
-  push:
-    branches: [main]
-  schedule:
-    - cron: '41 15 * * 0'
 permissions:
   contents: read
-concurrency:
-  group: platform-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  check:
-    name: Native checks (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 360
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version-file: .node-version
-      - name: Install pinned tools and Linux dependencies
-        run: |
-          npm install --global pnpm@10.32.1
-          rustup toolchain install 1.95.0 --profile minimal --component clippy
-          cargo +1.95.0 install --locked --version 0.36.0 rust-script
-          sudo apt-get update
-          sudo apt-get install --yes cmake clang libasound2-dev pkg-config liblilv-dev lv2-dev swh-lv2 \
-            libfreetype6-dev libfontconfig1-dev libx11-dev libxrandr-dev \
-            libxinerama-dev libxcursor-dev libxcomposite-dev libxi-dev libgl1-mesa-dev
-      - run: pnpm install --frozen-lockfile
-      - name: Install browser for native checks
-        run: pnpm --dir apps/web exec playwright install --with-deps chromium webkit
-      - name: Test Rust release command
-        run: cargo +1.95.0 test --locked -p oxidal-release
-      - name: Check TONE3000 adapter
-        run: pnpm native:check
   bundle:
     name: Build (${{ matrix.os }})
     strategy:
@@ -57,6 +24,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: ./.github/actions/use-candidate
+        if: inputs.tag
+        with:
+          tag: ${{ inputs.tag }}
       - name: Install pinned Rust tools
         run: |
           rustup toolchain install 1.95.0 --profile minimal
@@ -73,13 +44,18 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP"
           name=$(basename "$archive" .tar.gz)
           cd "$GITHUB_WORKSPACE"
-          rustup run 1.95.0 rust-script scripts/release.rs verify "$RUNNER_TEMP/$name" "$GITHUB_SHA"
+          rustup run 1.95.0 rust-script scripts/release.rs verify "$RUNNER_TEMP/$name" "$(git rev-parse HEAD)"
       - name: Start the bundle on supported systems
         run: rustup run 1.95.0 rust-script scripts/release.rs test-linux
       - name: Make the Debian package
         run: rustup run 1.95.0 rust-script scripts/release.rs package
       - name: Install, upgrade and remove the package on supported systems
         run: rustup run 1.95.0 rust-script scripts/release.rs test-packages
+      # A release accepts only files recorded here, after all tests above.
+      - name: Record the tested files
+        env:
+          PART: ${{ matrix.os == 'ubuntu-24.04' && 'amd64' || 'arm64' }}
+        run: rustup run 1.95.0 rust-script scripts/release.rs record "$PART"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: platform-${{ matrix.os }}
@@ -87,14 +63,17 @@ jobs:
             .local/artifacts/*.tar.gz
             .local/artifacts/*.sha256
             .local/artifacts/*/manifest.json
+            .local/artifacts/tested-*.json
           if-no-files-found: error
           include-hidden-files: true
+          overwrite: true
           retention-days: 14
-      # A separate download, so a tester gets only the installable file.
+      # A separate download, so a tester gets only the installable files.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: oxidal-deb-${{ matrix.os == 'ubuntu-24.04' && 'amd64' || 'arm64' }}
           path: .local/artifacts/*.deb
           if-no-files-found: error
           include-hidden-files: true
+          overwrite: true
           retention-days: 14

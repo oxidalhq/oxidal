@@ -3,19 +3,24 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 mod appliance;
-mod archives;
 mod bundle;
+mod candidate;
 mod linux;
 mod package;
 mod package_test;
+mod publish;
+mod publish_files;
+mod publish_inventory;
+mod publish_workflows;
 mod start;
 mod versions;
+use candidate::{latest_release, plan_since, titles_since};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,
     env, fs,
     path::{Component, Path, PathBuf},
-    process::{self, Command},
+    process,
 };
 
 fn inventory(
@@ -172,10 +177,9 @@ fn next_version(version: &str, titles: &[String]) -> Result<String, Box<dyn std:
     })
 }
 
-// Only player-facing changes belong in generated notes. The first 1.0.0
-// release is written separately by the owner, so this is a preview only.
+// Only player-facing changes belong in the notes of a release.
 fn release_notes(titles: &[String]) -> String {
-    let mut sections: [Vec<&str>; 3] = [Vec::new(), Vec::new(), Vec::new()];
+    let mut sections: [Vec<String>; 4] = Default::default();
     for title in titles {
         let Some((kind, description)) = title.split_once(": ") else {
             continue;
@@ -183,20 +187,30 @@ fn release_notes(titles: &[String]) -> String {
         if internal_scope(kind) {
             continue;
         }
-        let kind = kind.trim_end_matches('!').split('(').next().unwrap_or("");
-        let section = match kind {
-            "feat" => 0,
-            "fix" => 1,
-            "perf" => 2,
+        let section = match kind.split('(').next().unwrap_or("") {
+            _ if kind.ends_with('!') => 0,
+            "feat" => 1,
+            "fix" => 2,
+            "perf" => 3,
             _ => continue,
         };
-        let description = description.trim();
+        // Markdown would swallow an HTML tag named outside of code.
+        let description: Vec<_> = description
+            .trim()
+            .split('`')
+            .enumerate()
+            .map(|(part, text)| match part % 2 {
+                0 => text.replace('<', "\\<"),
+                _ => text.to_owned(),
+            })
+            .collect();
+        let description = description.join("`");
         if !description.is_empty() && !sections[section].contains(&description) {
             sections[section].push(description);
         }
     }
     let mut output = String::new();
-    for (heading, entries) in ["Features", "Fixes", "Performance"]
+    for (heading, entries) in ["Breaking changes", "Features", "Fixes", "Performance"]
         .into_iter()
         .zip(sections)
     {
@@ -212,114 +226,10 @@ fn release_notes(titles: &[String]) -> String {
     output
 }
 
-fn titles_since(repo: &Path, since: &str) -> Result<Vec<String>, Box<dyn std::error::Error>> {
-    let revision = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(["rev-parse", "--verify", "--quiet", "--end-of-options"])
-        .arg(format!("{since}^{{commit}}"))
-        .output()?;
-    if !revision.status.success() {
-        return Err(format!("Release reference not found: {since}").into());
-    }
-    let revision = String::from_utf8(revision.stdout)?.trim().to_owned();
-    let ancestor = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(["merge-base", "--is-ancestor", &revision, "HEAD"])
-        .status()?;
-    if !ancestor.success() {
-        return Err(format!("Release reference is not an ancestor of HEAD: {since}").into());
-    }
-    let history = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(["log", "--format=%s"])
-        .arg(format!("{revision}..HEAD"))
-        .arg("--")
-        .output()?;
-    if !history.status.success() {
-        return Err("Could not read release history".into());
-    }
-    Ok(String::from_utf8(history.stdout)?
-        .lines()
-        .map(str::to_owned)
-        .collect())
-}
-
-fn plan_since(repo: &Path, release: &str) -> Result<String, Box<dyn std::error::Error>> {
-    let version = release
-        .strip_prefix('v')
-        .ok_or("Release tag must start with v")?;
-    next_version(
-        version,
-        &titles_since(repo, &format!("refs/tags/{release}"))?,
-    )
-}
-
-fn latest_release(repo: &Path) -> Result<String, Box<dyn std::error::Error>> {
-    let result = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args([
-            "describe",
-            "--tags",
-            "--first-parent",
-            "--match",
-            "v[0-9]*",
-            "--abbrev=0",
-        ])
-        .output()?;
-    if !result.status.success() {
-        return Err("No release tag found on the first-parent history".into());
-    }
-    let tag = String::from_utf8(result.stdout)?.trim().to_owned();
-    let version = tag.strip_prefix('v').ok_or("Invalid release tag")?;
-    // Refuse prerelease or malformed tags rather than planning from one silently.
-    next_version(version, &[])?;
-    Ok(tag)
-}
-
-fn candidate(repo: &Path) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let tag = latest_release(repo)?;
-    let status = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(["status", "--porcelain", "--untracked-files=normal"])
-        .output()?;
-    if !status.status.success() {
-        return Err("Could not inspect the working tree".into());
-    }
-    if !status.stdout.is_empty() {
-        return Err("Release candidate requires a clean working tree".into());
-    }
-    let head = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(["rev-parse", "--verify", "HEAD"])
-        .output()?;
-    if !head.status.success() {
-        return Err("Could not identify the current commit".into());
-    }
-    let revision = String::from_utf8(head.stdout)?.trim().to_owned();
-    let titles = titles_since(repo, &tag)?;
-    let previous = tag.strip_prefix('v').ok_or("Invalid release tag")?;
-    let version = next_version(previous, &titles)?;
-    Ok(serde_json::json!({
-        "previous_tag": tag,
-        "source_revision": revision,
-        "release_required": version != previous,
-        "version": version,
-        "notes": release_notes(&titles),
-    }))
-}
 fn main() {
     let args: Vec<_> = env::args().skip(1).collect();
     if let Some((command, rest)) = args.split_first() {
         let result = match command.as_str() {
-            "assemble" if rest.len() == 2 => {
-                Some(archives::assemble(Path::new(&rest[0]), Path::new(&rest[1])))
-            }
             "bundle" => Some(bundle::build(rest)),
             "build-linux" => Some(linux::build(rest)),
             "test-packages" => {
@@ -329,7 +239,21 @@ fn main() {
             "test-linux" if rest.is_empty() => {
                 Some(start::test().map_err(|error| error.to_string().into()))
             }
-            "prepare" => Some(versions::prepare(rest)),
+            "candidate" if rest.len() == 2 && rest[0] == "create" => {
+                Some(candidate::create(Path::new(&rest[1])))
+            }
+            "record" if rest.len() == 1 => Some(publish_files::record(&rest[0])),
+            "collect" if rest.len() == 2 => Some(publish_files::collect(
+                Path::new(&rest[0]),
+                Path::new(&rest[1]),
+            )),
+            "publish" if rest.len() == 2 && rest[0] == "draft" => {
+                Some(publish::draft(Path::new(&rest[1])))
+            }
+            "publish" if rest.len() == 2 && rest[0] == "finish" => {
+                Some(publish::finish(Path::new(&rest[1])))
+            }
+            "check-workflows" if rest.is_empty() => Some(publish_workflows::check()),
             "check-versions" if rest.is_empty() => Some(versions::check()),
             "entry" if rest.is_empty() => Some((|| {
                 let text = fs::read_to_string("CHANGELOG.md")?;
@@ -347,7 +271,7 @@ fn main() {
         }
     }
     if args.first().map(String::as_str) == Some("candidate") && args.len() == 1 {
-        match candidate(Path::new(".")) {
+        match candidate::preview(Path::new(".")) {
             Ok(plan) => println!("{}", serde_json::to_string_pretty(&plan).unwrap()),
             Err(error) => {
                 eprintln!("Candidate preview failed: {error}");
@@ -430,7 +354,7 @@ fn main() {
     }
     if args.first().map(String::as_str) != Some("verify") || !(2..=3).contains(&args.len()) {
         eprintln!(
-            "Usage: rust-script scripts/release.rs build-linux [arm64] [x64] [--allow-modified] | test-linux | bundle [--allow-modified] | prepare [--first 1.0.0 <file>] [--apply] | check-versions | entry | assemble <downloads> <output> | verify <bundle-directory> [expected-commit] | candidate | plan <version> [commit-title...] | plan --since <release-tag> | plan --latest | notes [commit-title...] | notes --since <release-ref> | notes --latest"
+            "Usage: rust-script scripts/release.rs build-linux [arm64] [x64] [--allow-modified] | test-linux | bundle [--allow-modified] | record <part> | check-versions | check-workflows | entry | verify <bundle-directory> [expected-commit] |pc|ubuntu | image compress <name> | candidate | candidate create <folder> | collect <downloads> <output> | publish draft|finish <files> | plan <version> [commit-title...] | plan --since <release-tag> | plan --latest | notes [commit-title...] | notes --since <release-ref> | notes --latest"
         );
         process::exit(2);
     }
@@ -490,83 +414,9 @@ mod tests {
         .map(str::to_owned);
         assert_eq!(
             release_notes(&titles),
-            "## Features\n\n- add scenes\n\n## Fixes\n\n- restore playback\n- update a vulnerable package\n\n## Performance\n\n- load presets faster\n\n"
+            "## Breaking changes\n\n- add scenes\n\n## Fixes\n\n- restore playback\n- update a vulnerable package\n\n## Performance\n\n- load presets faster\n\n"
         );
         assert!(release_notes(&["ci: update runner".into()]).is_empty());
-    }
-
-    #[test]
-    fn reads_changes_after_a_release_reference() {
-        let dir = env::temp_dir().join(format!(
-            "oxidal-release-history-{}-{}",
-            process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir_all(&dir).unwrap();
-        let git = |args: &[&str]| {
-            assert!(
-                Command::new("git")
-                    .arg("-C")
-                    .arg(&dir)
-                    .args(args)
-                    .status()
-                    .unwrap()
-                    .success()
-            );
-        };
-        git(&["init", "-q", "-b", "main"]);
-        assert!(latest_release(&dir).is_err());
-        let commit = |title| {
-            git(&[
-                "-c",
-                "user.name=Release test",
-                "-c",
-                "user.email=release-test@example.invalid",
-                "commit",
-                "--allow-empty",
-                "-qm",
-                title,
-            ]);
-        };
-        commit("feat: before release");
-        git(&["tag", "v1.0.0"]);
-        commit("fix: after release");
-        assert_eq!(
-            titles_since(&dir, "v1.0.0").unwrap(),
-            ["fix: after release"]
-        );
-        assert_eq!(plan_since(&dir, "v1.0.0").unwrap(), "1.0.1");
-        assert_eq!(latest_release(&dir).unwrap(), "v1.0.0");
-        let plan = candidate(&dir).unwrap();
-        assert_eq!(plan["previous_tag"], "v1.0.0");
-        assert_eq!(plan["version"], "1.0.1");
-        assert_eq!(plan["release_required"], true);
-        assert_eq!(plan["notes"], "## Fixes\n\n- after release\n\n");
-        git(&["checkout", "-qb", "feature"]);
-        commit("feat: add feature");
-        git(&["checkout", "-q", "main"]);
-        git(&[
-            "-c",
-            "user.name=Release test",
-            "-c",
-            "user.email=release-test@example.invalid",
-            "merge",
-            "--no-ff",
-            "-qm",
-            "feat: add feature",
-            "feature",
-        ]);
-        let notes = release_notes(&titles_since(&dir, "v1.0.0").unwrap());
-        assert_eq!(notes.matches("- add feature").count(), 1);
-        assert_eq!(plan_since(&dir, "v1.0.0").unwrap(), "1.1.0");
-        fs::write(dir.join("untracked"), b"not committed").unwrap();
-        assert!(candidate(&dir).is_err());
-        assert!(plan_since(&dir, "1.0.0").is_err());
-        assert!(titles_since(&dir, "missing").is_err());
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

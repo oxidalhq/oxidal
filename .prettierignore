@@ -8,3 +8,5 @@ coverage/
 **/playwright-report/
 **/test-results/
 **/storybook-static/
+# Releases add entries made from commit titles.
+CHANGELOG.md

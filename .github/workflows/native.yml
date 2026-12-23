@@ -1,0 +1,139 @@
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+name: Native checks
+on:
+  # Called by ci.yml. It can also be started by hand on any branch.
+  workflow_call:
+    inputs:
+      tag:
+        description: Prepared version to test instead of the plain commit
+        type: string
+        default: ''
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUST_BACKTRACE: '1'
+jobs:
+  # The checks need the compiled library and a few of its test files. Build
+  # them once, then share them with the jobs below.
+  library:
+    name: TONE3000 library (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-candidate
+        if: inputs.tag
+        with:
+          tag: ${{ inputs.tag }}
+      - uses: ./.github/actions/native-tools
+        with:
+          library: 'false'
+      - name: Name the compiler
+        id: compiler
+        run: echo "version=$(c++ -dumpfullversion)" >> "$GITHUB_OUTPUT"
+      # Weekly runs build from the pinned sources. Published packages never use
+      # this cache: they are compiled separately on Debian 12.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        id: cache
+        if: github.event_name != 'schedule'
+        with:
+          path: |
+            .local/tone3000/build-linux/liboxidal_tone3000.so
+            .local/tone3000/build-linux/qualification-build.json
+            .local/tone3000/source/resources/factory-presets
+            .local/tone3000/source/test/files
+            .local/tone3000/source/plugin/NeuralAmpModelerCore/example_models
+          key: tone3000-${{ runner.os }}-${{ runner.arch }}-gcc-${{ steps.compiler.outputs.version }}-${{ hashFiles('native/tone3000/**') }}
+      - name: Build the library
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: node scripts/tooling.mjs native-check library
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tone3000-${{ runner.arch }}
+          path: |
+            .local/tone3000/build-linux/liboxidal_tone3000.so
+            .local/tone3000/build-linux/qualification-build.json
+            .local/tone3000/source/resources/factory-presets
+            .local/tone3000/source/test/files
+            .local/tone3000/source/plugin/NeuralAmpModelerCore/example_models
+          if-no-files-found: error
+          include-hidden-files: true
+          overwrite: true
+          retention-days: 1
+  rust:
+    name: Audio engine (${{ matrix.os }})
+    needs: library
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 360
+    env:
+      OXIDAL_TONE3000_PREPARED: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-candidate
+        if: inputs.tag
+        with:
+          tag: ${{ inputs.tag }}
+      - uses: ./.github/actions/native-tools
+      - run: node scripts/tooling.mjs native-check rust
+  browser:
+    name: Rig in the browser (${{ matrix.os }}, ${{ matrix.part }})
+    needs: library
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        # Each part takes about 20 to 30 minutes.
+        part:
+          - editor
+          - mixed chromium mobile
+          - mixed iphone-xr fold4-cover
+          - mixed fold4-open boox-air3c
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 360
+    env:
+      OXIDAL_TONE3000_PREPARED: '1'
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-candidate
+        if: inputs.tag
+        with:
+          tag: ${{ inputs.tag }}
+      - uses: ./.github/actions/native-tools
+        with:
+          browsers: 'true'
+      - name: Run the browser checks
+        run: |
+          read -ra options <<< "$PART"
+          node scripts/tooling.mjs native-check "${options[@]}"
+      - name: Name the failure report
+        id: report
+        if: failure()
+        run: echo "name=native-${RUNNER_ARCH}-${PART// /-}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure()
+        with:
+          name: ${{ steps.report.outputs.name }}
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          if-no-files-found: ignore
+          retention-days: 7

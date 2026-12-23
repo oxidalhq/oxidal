@@ -25,7 +25,7 @@ const BINARIES: &[&str] = &[
     "oxidal-graph-worker",
     "oxidal-rig-worker",
 ];
-const FEATURES: &str =
+pub const FEATURES: &str =
     "oxidal-api/alsa,oxidal-tone3000/audio-worker,oxidal-lv2/worker,oxidal-engine/worker";
 /// Oxidal's own Rust effects. See docs/native-effects.md.
 const RUST_EFFECTS: &[&str] = &[

@@ -3,12 +3,14 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   copyFileSync,
   cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
@@ -32,7 +34,7 @@ const targetDir = resolve(root, process.env.CARGO_TARGET_DIR ?? 'target');
 
 // Playwright starts one temporary Oxidal device per invocation. Each layout
 // should start with the same catalog and draft, even after another layout saved edits.
-function runPlaybackBrowsers(grep, { env }) {
+function runPlaybackBrowsers(grep, { env, only = [] }) {
   const args = [
     '--dir',
     'apps/web',
@@ -49,9 +51,37 @@ function runPlaybackBrowsers(grep, { env }) {
   });
   const { projects } = JSON.parse(listing).config;
   if (!projects.length) throw new Error('No Playwright projects configured');
-  for (const { name } of projects) {
+  // Compile first: Playwright gives its server only two minutes to start.
+  run('node', ['scripts/tooling.mjs', 'e2e-build'], { env });
+  const names = projects.map(({ name }) => name);
+  const unknown = only.filter((name) => !names.includes(name));
+  if (unknown.length)
+    throw new Error(`Unknown Playwright projects: ${unknown.join(', ')}`);
+  for (const name of only.length ? only : names) {
     run('pnpm', [...args, '--project', name], { env });
   }
+}
+
+// CI builds the adapter once and hands it to the other native jobs. Accept it
+// only when it was made from these pinned sources and arrived unchanged.
+function checkPreparedLibrary() {
+  const digest = (file) =>
+    createHash('sha256').update(readFileSync(file)).digest('hex');
+  const record = JSON.parse(
+    readFileSync(join(nativeLibrary, 'qualification-build.json'), 'utf8'),
+  );
+  const library = join(
+    nativeLibrary,
+    process.platform === 'linux'
+      ? 'liboxidal_tone3000.so'
+      : 'liboxidal_tone3000.dylib',
+  );
+  if (
+    record.overlay_manifest_sha256 !==
+      digest(join(root, 'native/tone3000/sources.json')) ||
+    record.library_sha256 !== digest(library)
+  )
+    throw new Error('The prepared TONE3000 library is from other sources.');
 }
 
 const mode = process.argv[2];
@@ -187,7 +217,16 @@ if (mode === 'bootstrap') {
     },
   });
 } else if (mode === 'native-check') {
-  run('python3', ['native/tone3000/build.py']);
+  // One part, or everything. CI runs the parts side by side:
+  // library: build the TONE3000 adapter; rust: compiled checks;
+  // editor and mixed: browser checks, optionally for named projects only.
+  const [part = 'all', ...only] = process.argv.slice(3);
+  if (!['all', 'library', 'rust', 'editor', 'mixed'].includes(part))
+    throw new Error(`Unknown part of the native checks: ${part}`);
+  const runs = (...parts) => part === 'all' || parts.includes(part);
+  if (process.env.OXIDAL_TONE3000_PREPARED === '1') checkPreparedLibrary();
+  else run('python3', ['native/tone3000/build.py']);
+  if (part === 'library') process.exit(0);
   const env = {
     ...rustEnv(),
     OXIDAL_TONE3000_LIB_DIR: nativeLibrary,
@@ -201,23 +240,25 @@ if (mode === 'bootstrap') {
     ),
     OXIDAL_QUALIFICATION_DATA: mkdtempSync(join(tmpdir(), 'oxidal-native-')),
   };
-  run(
-    'cargo',
-    [
-      'clippy',
-      '--locked',
-      '--workspace',
-      '--features',
-      process.platform === 'linux'
-        ? 'oxidal-tone3000/audio-qualification,oxidal-api/alsa,oxidal-engine/qualification'
-        : 'oxidal-tone3000/native',
-      '--all-targets',
-      '--',
-      '-D',
-      'warnings',
-    ],
-    { env },
-  );
+  if (runs('rust'))
+    run(
+      'cargo',
+      [
+        'clippy',
+        '--locked',
+        '--workspace',
+        '--features',
+        process.platform === 'linux'
+          ? 'oxidal-tone3000/audio-qualification,oxidal-api/alsa,oxidal-engine/qualification'
+          : 'oxidal-tone3000/native',
+        '--all-targets',
+        '--',
+        '-D',
+        'warnings',
+      ],
+      { env },
+    );
+  // This also makes the models and preset that the other parts load.
   run(
     'cargo',
     [
@@ -233,27 +274,32 @@ if (mode === 'bootstrap') {
     ],
     { env },
   );
-  // A staged model becomes a one-model owned preset in the isolated worker.
-  run(
-    'cargo',
-    [
-      'build',
-      '--locked',
-      '-p',
-      'oxidal-tone3000',
-      '--features',
-      'native',
-      '--bin',
-      'oxidal-native-worker',
-    ],
-    { env },
-  );
-  run('cargo', ['test', '--locked', '-p', 'oxidal-api', '--lib', 'voice'], {
-    env: {
-      ...env,
-      OXIDAL_TEST_NATIVE_WORKER: join(targetDir, 'debug/oxidal-native-worker'),
-    },
-  });
+  if (runs('rust')) {
+    // A staged model becomes a one-model owned preset in the isolated worker.
+    run(
+      'cargo',
+      [
+        'build',
+        '--locked',
+        '-p',
+        'oxidal-tone3000',
+        '--features',
+        'native',
+        '--bin',
+        'oxidal-native-worker',
+      ],
+      { env },
+    );
+    run('cargo', ['test', '--locked', '-p', 'oxidal-api', '--lib', 'voice'], {
+      env: {
+        ...env,
+        OXIDAL_TEST_NATIVE_WORKER: join(
+          targetDir,
+          'debug/oxidal-native-worker',
+        ),
+      },
+    });
+  }
   if (process.platform === 'linux') {
     const holdBuild = join(root, '.local/hold-qualification');
     const holdInstall = join(root, '.local/hold-qualification-install');
@@ -272,75 +318,78 @@ if (mode === 'bootstrap') {
       join(holdInstall, 'lib/lv2'),
       process.env.LV2_PATH ?? env.OXIDAL_LV2_EXTERNAL_DIR,
     ].join(delimiter);
-    run(
-      'cargo',
-      [
+    if (runs('rust')) {
+      run(
+        'cargo',
+        [
+          'build',
+          '--locked',
+          '-p',
+          'oxidal-engine',
+          '--features',
+          'qualification',
+          '--bin',
+          'oxidal-rig-worker',
+        ],
+        { env },
+      );
+      env.OXIDAL_TEST_RIG_WORKER = join(targetDir, 'debug/oxidal-rig-worker');
+      cargo(
         'build',
         '--locked',
+        '--lib',
         '-p',
-        'oxidal-engine',
-        '--features',
-        'qualification',
-        '--bin',
-        'oxidal-rig-worker',
-      ],
-      { env },
-    );
-    env.OXIDAL_TEST_RIG_WORKER = join(targetDir, 'debug/oxidal-rig-worker');
-    cargo(
-      'build',
-      '--locked',
-      '--lib',
-      '-p',
-      'oxidal-echo',
-      '-p',
-      'oxidal-bloom',
-    );
-    run(
-      'cargo',
-      [
-        'test',
-        '--locked',
+        'oxidal-echo',
         '-p',
-        'oxidal-engine',
-        '--features',
-        'qualification',
-      ],
-      { env },
-    );
-    // The long-echo tests need the built Echo effect as an LV2 bundle.
-    const echoBundle = join(env.OXIDAL_QUALIFICATION_DATA, 'oxidal-echo.lv2');
-    mkdirSync(echoBundle, { recursive: true });
-    copyFileSync(
-      join(targetDir, 'debug/liboxidal_echo.so'),
-      join(echoBundle, 'oxidal_echo.so'),
-    );
-    for (const file of ['manifest.ttl', 'echo.ttl'])
-      copyFileSync(
-        join(root, 'crates/oxidal-echo/lv2', file),
-        join(echoBundle, file),
+        'oxidal-bloom',
       );
-    run(
-      'cargo',
-      [
-        'test',
-        '--locked',
-        '-p',
-        'oxidal-engine',
-        '--features',
-        'qualification',
-        '--test',
-        'tails',
-        '--test',
-        'sleeping_branches',
-        'a_long_echo',
-        '--',
-        '--ignored',
-      ],
-      { env: { ...env, OXIDAL_ECHO_LV2_BUNDLE: echoBundle } },
-    );
+      run(
+        'cargo',
+        [
+          'test',
+          '--locked',
+          '-p',
+          'oxidal-engine',
+          '--features',
+          'qualification',
+        ],
+        { env },
+      );
+      // The long-echo tests need the built Echo effect as an LV2 bundle.
+      const echoBundle = join(env.OXIDAL_QUALIFICATION_DATA, 'oxidal-echo.lv2');
+      mkdirSync(echoBundle, { recursive: true });
+      copyFileSync(
+        join(targetDir, 'debug/liboxidal_echo.so'),
+        join(echoBundle, 'oxidal_echo.so'),
+      );
+      for (const file of ['manifest.ttl', 'echo.ttl'])
+        copyFileSync(
+          join(root, 'crates/oxidal-echo/lv2', file),
+          join(echoBundle, file),
+        );
+      run(
+        'cargo',
+        [
+          'test',
+          '--locked',
+          '-p',
+          'oxidal-engine',
+          '--features',
+          'qualification',
+          '--test',
+          'tails',
+          '--test',
+          'sleeping_branches',
+          'a_long_echo',
+          '--',
+          '--ignored',
+        ],
+        { env: { ...env, OXIDAL_ECHO_LV2_BUNDLE: echoBundle } },
+      );
+    }
     // Reuse the authored embedded fixture and isolated data root from the native
     // qualifier; no downloaded test scripts or extra provider credentials.
+    // The browser checks load the presets it writes.
     run(
       'cargo',
       [
@@ -355,157 +404,165 @@ if (mode === 'bootstrap') {
       ],
       { env },
     );
-    // A sleeping branch must wake as an always-running copy would, for A2 and
-    // for a recurrent (LSTM) model, including a branch that starts asleep.
-    run(
-      'cargo',
-      [
-        'run',
-        '--locked',
-        '-p',
-        'oxidal-engine',
-        '--features',
-        'qualification',
-        '--example',
-        'qualify_mixed',
-        '--',
-        '--sleep-branches',
-      ],
-      {
-        env: {
-          ...env,
-          OXIDAL_TONE3000_TEST_LSTM: join(
-            root,
-            '.local/tone3000/source/plugin/NeuralAmpModelerCore/example_models/lstm.nam',
-          ),
+    if (runs('rust')) {
+      // A sleeping branch must wake as an always-running copy would, for A2 and
+      // for a recurrent (LSTM) model, including a branch that starts asleep.
+      run(
+        'cargo',
+        [
+          'run',
+          '--locked',
+          '-p',
+          'oxidal-engine',
+          '--features',
+          'qualification',
+          '--example',
+          'qualify_mixed',
+          '--',
+          '--sleep-branches',
+        ],
+        {
+          env: {
+            ...env,
+            OXIDAL_TONE3000_TEST_LSTM: join(
+              root,
+              '.local/tone3000/source/plugin/NeuralAmpModelerCore/example_models/lstm.nam',
+            ),
+          },
         },
-      },
-    );
-    const audioEnv = {
-      ...env,
-      OXIDAL_TEST_GRAPH_WORKER: join(targetDir, 'debug/oxidal-graph-worker'),
-      OXIDAL_TONE3000_TEST_LSTM: join(
-        root,
-        '.local/tone3000/source/plugin/NeuralAmpModelerCore/example_models/lstm.nam',
-      ),
-      OXIDAL_TONE3000_TEST_WAVENET: join(
-        root,
-        '.local/tone3000/source/plugin/NeuralAmpModelerCore/example_models/wavenet.nam',
-      ),
-      OXIDAL_TONE3000_TEST_FULL_RIG: join(
-        root,
-        '.local/tone3000/source/test/files/a2-amp-cab-test.nam',
-      ),
-      OXIDAL_AUDIO_QUALIFY_NULL: '1',
-      OXIDAL_TEST_AUDIO_WORKER: join(targetDir, 'debug/oxidal-audio-worker'),
-      OXIDAL_TEST_NATIVE_WORKER: join(targetDir, 'debug/oxidal-native-worker'),
-      OXIDAL_NATIVE_TEST_MODELS: join(
-        env.OXIDAL_QUALIFICATION_DATA,
-        'audition-models',
-      ),
-      OXIDAL_NATIVE_TEST_PRESET: join(
-        env.OXIDAL_QUALIFICATION_DATA,
-        'a2-preset.t3kpreset',
-      ),
-    };
-    run(
-      'cargo',
-      [
-        'build',
-        '--locked',
-        '-p',
-        'oxidal-tone3000',
-        '--features',
-        'audio-qualification',
-        '--bins',
-      ],
-      { env: audioEnv },
-    );
-    run(
-      'cargo',
-      [
-        'build',
-        '--locked',
-        '-p',
-        'oxidal-lv2',
-        '--features',
-        'qualification',
-        '--bin',
-        'oxidal-graph-worker',
-      ],
-      { env },
-    );
-    run(
-      'cargo',
-      [
-        'test',
-        '--locked',
-        '-p',
-        'oxidal-api',
-        '--features',
-        'alsa',
-        '--test',
-        'rig_playback',
-        '--',
-        '--ignored',
-      ],
-      {
-        env: {
-          ...audioEnv,
-          LV2_PATH: [
-            join(env.OXIDAL_QUALIFICATION_DATA, 'test-plugins'),
-            env.LV2_PATH,
-          ].join(delimiter),
-          OXIDAL_GRAPH_QUALIFY_NULL: '1',
-          OXIDAL_RIG_QUALIFY_NULL: '1',
-          OXIDAL_TEST_RIG_WORKER: env.OXIDAL_TEST_RIG_WORKER,
-          OXIDAL_TEST_BUNDLE_ROOT: join(
-            env.OXIDAL_QUALIFICATION_DATA,
-            'worker-rigs',
-          ),
-          OXIDAL_TEST_RIG_REVISION_FILE: join(
-            env.OXIDAL_QUALIFICATION_DATA,
-            'mixed-preset-revision',
-          ),
+      );
+      const audioEnv = {
+        ...env,
+        OXIDAL_TEST_GRAPH_WORKER: join(targetDir, 'debug/oxidal-graph-worker'),
+        OXIDAL_TONE3000_TEST_LSTM: join(
+          root,
+          '.local/tone3000/source/plugin/NeuralAmpModelerCore/example_models/lstm.nam',
+        ),
+        OXIDAL_TONE3000_TEST_WAVENET: join(
+          root,
+          '.local/tone3000/source/plugin/NeuralAmpModelerCore/example_models/wavenet.nam',
+        ),
+        OXIDAL_TONE3000_TEST_FULL_RIG: join(
+          root,
+          '.local/tone3000/source/test/files/a2-amp-cab-test.nam',
+        ),
+        OXIDAL_AUDIO_QUALIFY_NULL: '1',
+        OXIDAL_TEST_AUDIO_WORKER: join(targetDir, 'debug/oxidal-audio-worker'),
+        OXIDAL_TEST_NATIVE_WORKER: join(
+          targetDir,
+          'debug/oxidal-native-worker',
+        ),
+        OXIDAL_NATIVE_TEST_MODELS: join(
+          env.OXIDAL_QUALIFICATION_DATA,
+          'audition-models',
+        ),
+        OXIDAL_NATIVE_TEST_PRESET: join(
+          env.OXIDAL_QUALIFICATION_DATA,
+          'a2-preset.t3kpreset',
+        ),
+      };
+      run(
+        'cargo',
+        [
+          'build',
+          '--locked',
+          '-p',
+          'oxidal-tone3000',
+          '--features',
+          'audio-qualification',
+          '--bins',
+        ],
+        { env: audioEnv },
+      );
+      run(
+        'cargo',
+        [
+          'build',
+          '--locked',
+          '-p',
+          'oxidal-lv2',
+          '--features',
+          'qualification',
+          '--bin',
+          'oxidal-graph-worker',
+        ],
+        { env },
+      );
+      run(
+        'cargo',
+        [
+          'test',
+          '--locked',
+          '-p',
+          'oxidal-api',
+          '--features',
+          'alsa',
+          '--test',
+          'rig_playback',
+          '--',
+          '--ignored',
+        ],
+        {
+          env: {
+            ...audioEnv,
+            LV2_PATH: [
+              join(env.OXIDAL_QUALIFICATION_DATA, 'test-plugins'),
+              env.LV2_PATH,
+            ].join(delimiter),
+            OXIDAL_GRAPH_QUALIFY_NULL: '1',
+            OXIDAL_RIG_QUALIFY_NULL: '1',
+            OXIDAL_TEST_RIG_WORKER: env.OXIDAL_TEST_RIG_WORKER,
+            OXIDAL_TEST_BUNDLE_ROOT: join(
+              env.OXIDAL_QUALIFICATION_DATA,
+              'worker-rigs',
+            ),
+            OXIDAL_TEST_RIG_REVISION_FILE: join(
+              env.OXIDAL_QUALIFICATION_DATA,
+              'mixed-preset-revision',
+            ),
+          },
         },
-      },
-    );
-    run(
-      'cargo',
-      [
-        'test',
-        '--locked',
-        '-p',
-        'oxidal-api',
-        '--features',
-        'alsa',
-        '--test',
-        'playback',
-        '--',
-        '--ignored',
-      ],
-      { env: audioEnv },
-    );
+      );
+      run(
+        'cargo',
+        [
+          'test',
+          '--locked',
+          '-p',
+          'oxidal-api',
+          '--features',
+          'alsa',
+          '--test',
+          'playback',
+          '--',
+          '--ignored',
+        ],
+        { env: audioEnv },
+      );
+    }
   }
-  runPlaybackBrowsers('native editor|playback lifecycle', {
-    env: {
-      ...env,
-      OXIDAL_NATIVE_EDITOR: '1',
-      ...(process.platform === 'linux'
-        ? { OXIDAL_EXPERIMENTAL_AUDIO: '1', OXIDAL_AUDIO_QUALIFY_NULL: '1' }
-        : {}),
-      OXIDAL_NATIVE_TEST_MODELS: join(
-        env.OXIDAL_QUALIFICATION_DATA,
-        'audition-models',
-      ),
-      OXIDAL_NATIVE_TEST_PRESET: join(
-        env.OXIDAL_QUALIFICATION_DATA,
-        'a2-preset.t3kpreset',
-      ),
-    },
-  });
-  if (process.platform === 'linux') {
+  if (runs('editor'))
+    runPlaybackBrowsers('native editor|playback lifecycle', {
+      only,
+      env: {
+        ...env,
+        OXIDAL_NATIVE_EDITOR: '1',
+        ...(process.platform === 'linux'
+          ? { OXIDAL_EXPERIMENTAL_AUDIO: '1', OXIDAL_AUDIO_QUALIFY_NULL: '1' }
+          : {}),
+        OXIDAL_NATIVE_TEST_MODELS: join(
+          env.OXIDAL_QUALIFICATION_DATA,
+          'audition-models',
+        ),
+        OXIDAL_NATIVE_TEST_PRESET: join(
+          env.OXIDAL_QUALIFICATION_DATA,
+          'a2-preset.t3kpreset',
+        ),
+      },
+    });
+  if (process.platform === 'linux' && runs('mixed')) {
     runPlaybackBrowsers('mixed rig authoring', {
+      only,
       env: {
         ...env,
         OXIDAL_EXPERIMENTAL_RIG: '1',
@@ -546,6 +603,15 @@ if (mode === 'bootstrap') {
       'test_*.py',
     ]);
     run('node', ['scripts/config-check.mjs']);
+    cargo(
+      'run',
+      '--locked',
+      '--quiet',
+      '-p',
+      'oxidal-release',
+      '--',
+      'check-workflows',
+    );
     run('pnpm', ['presets:check']);
     run('pnpm', ['format:check']);
     run('pnpm', ['lint:tooling']);
@@ -558,7 +624,6 @@ if (mode === 'bootstrap') {
       'scripts/markdown.test.mjs',
       'scripts/commits.test.mjs',
       'scripts/import-order.test.mjs',
-      'scripts/release.test.mjs',
     ]);
     run('node', ['scripts/dependencies.mjs']);
     if (process.env.OXIDAL_SKIP_E2E === '1')
@@ -575,7 +640,7 @@ if (mode === 'bootstrap') {
       );
     }
   }
-} else if (mode === 'dev' || mode === 'preview' || mode === 'e2e-server') {
+} else if (['dev', 'preview', 'e2e-server', 'e2e-build'].includes(mode)) {
   cargo(
     'build',
     '--locked',
@@ -609,7 +674,7 @@ if (mode === 'bootstrap') {
     if (process.platform !== 'linux')
       throw new Error('Experimental playback requires Linux ALSA.');
     const qualify = process.env.OXIDAL_AUDIO_QUALIFY_NULL === '1';
-    if (qualify && mode !== 'e2e-server')
+    if (qualify && !mode.startsWith('e2e-'))
       throw new Error('Null fixture is only enabled by the E2E server.');
     run(
       'cargo',
@@ -632,7 +697,7 @@ if (mode === 'bootstrap') {
     if (process.platform !== 'linux')
       throw new Error('Graph playback requires Linux ALSA.');
     const qualify = process.env.OXIDAL_GRAPH_QUALIFY_NULL === '1';
-    if (qualify && mode !== 'e2e-server')
+    if (qualify && !mode.startsWith('e2e-'))
       throw new Error('Null fixture is only enabled by the E2E server.');
     run(
       'cargo',
@@ -653,7 +718,7 @@ if (mode === 'bootstrap') {
     if (process.platform !== 'linux')
       throw new Error('Mixed playback requires Linux ALSA.');
     const qualify = process.env.OXIDAL_RIG_QUALIFY_NULL === '1';
-    if (qualify && mode !== 'e2e-server')
+    if (qualify && !mode.startsWith('e2e-'))
       throw new Error('Null fixture is only enabled by the E2E server.');
     run(
       'cargo',
@@ -670,6 +735,7 @@ if (mode === 'bootstrap') {
       { env: { ...rustEnv(), OXIDAL_TONE3000_LIB_DIR: nativeLibrary } },
     );
   }
+  if (mode === 'e2e-build') process.exit(0);
   const mappingPath =
     mode === 'e2e-server'
       ? join(mkdtempSync(join(tmpdir(), 'oxidal-e2e-')), 'mappings.json')
