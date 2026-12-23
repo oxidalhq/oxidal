@@ -94,6 +94,22 @@ it('follows the device through a Wi-Fi change, wherever the browser returns', ()
   });
 });
 
+it('asks for the country first, when the device can change it', () => {
+  const country = { likely: 'AU' };
+  const able: NetworkState = {
+    ...wifi,
+    capabilities: { schema_version: 1, saved_connect: true, country: true },
+  };
+  expect(wifiStage(able, null, '', undefined, country)).toEqual({
+    step: 'country',
+    country: 'AU',
+  });
+  expect(wifiStage(able, null, '')).toEqual({ step: 'choose' });
+  expect(wifiStage(wifi, null, '', undefined, country)).toEqual({
+    step: 'choose',
+  });
+});
+
 it('says so when Oxidal does not manage Wi-Fi', () => {
   expect(wifiStage({ ...wifi, available: false }, null, '')).toEqual({
     step: 'unavailable',

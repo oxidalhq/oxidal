@@ -54,8 +54,8 @@ appears. Delete the file after you copy the passwords.
 **No hotspot?** Some PC Wi-Fi adapters cannot make one. Connect a network cable
 and open `https://oxidal.local` from a computer on the same network.
 
-The hotspot starts with New Zealand's radio rules. In another country, change it
-in **Settings → Network** first.
+Setup first asks which country you are in, because Wi-Fi rules differ. Until you
+answer, the hotspot uses New Zealand's rules.
 
 ## Build your own from Ubuntu
 

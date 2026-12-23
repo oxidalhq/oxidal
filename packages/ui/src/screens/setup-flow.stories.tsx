@@ -130,6 +130,7 @@ const wifi = (
       <WifiSetup
         stage={stage}
         networks={networks}
+        onCountry={fn()}
         onChoose={fn()}
         onJoin={fn()}
         onScan={fn()}
@@ -138,6 +139,20 @@ const wifi = (
       />
     </Still>
   ),
+});
+export const WifiCountry = wifi('1 Wi-Fi: country', {
+  step: 'country',
+  country: 'NZ',
+});
+export const WifiCountryNone = wifi('1 Wi-Fi: country, no guess', {
+  step: 'country',
+  country: null,
+});
+export const WifiCountryFailed = wifi('1 Wi-Fi: country not saved', {
+  step: 'country',
+  country: 'AU',
+  error:
+    'The hotspot uses a channel that this country does not allow. Set it to Automatic in Settings → Network first',
 });
 export const WifiChoose = wifi('1 Wi-Fi: choose', { step: 'choose' });
 export const WifiNone = wifi('1 Wi-Fi: none found', { step: 'choose' }, []);

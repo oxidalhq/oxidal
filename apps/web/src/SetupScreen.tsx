@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Loading } from '@oxidal/design-system/components/states';
+import { likelyCountry } from '@oxidal/design-system/patterns/countries';
 import {
   Setup,
   SetupAudio,
@@ -81,6 +82,7 @@ export function SetupScreen({
   const [ready, setReady] = useState<Partial<Record<SetupStepId, boolean>>>({});
   const network = useDeviceNetwork(connected);
   const [asked, setAsked] = useState<string | null>(null);
+  const [answered, setAnswered] = useState(false);
 
   const mark = useCallback(
     (id: SetupStepId, value: boolean) =>
@@ -141,6 +143,14 @@ export function SetupScreen({
     asked,
     network.error || network.readError,
     network.joinedSsid,
+    answered
+      ? undefined
+      : {
+          likely: likelyCountry(
+            navigator.language,
+            network.state?.radio?.country,
+          ),
+        },
   );
   const online = joinedNetwork(network.state);
   const first = online ? 1 : 0;
@@ -168,6 +178,8 @@ export function SetupScreen({
       locked={step === 'wifi' && stage.step === 'move'}
       onBack={() => {
         if (step === 'wifi' && asked !== null) return setAsked(null);
+        if (step === 'wifi' && answered && stage.step === 'choose')
+          return setAnswered(false);
         if (place === 'end') return go('controller');
         go(at <= first ? 'welcome' : SETUP_STEPS[at - 1]!.id);
       }}
@@ -195,6 +207,12 @@ export function SetupScreen({
             stage={stage}
             networks={wifiNetworks(network.state)}
             busy={network.busy || !connected}
+            onCountry={(country) => {
+              if (!country) return setAnswered(true);
+              void network
+                .run({ type: 'country', country })
+                .then((ok) => ok && setAnswered(true));
+            }}
             onChoose={({ ssid, secured, savedId }) => {
               const iface = wireless?.name;
               if (!iface) return;

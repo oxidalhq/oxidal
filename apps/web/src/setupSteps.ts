@@ -69,6 +69,8 @@ export function wifiStage(
   asked: string | null,
   failure: string,
   joinedSsid?: string,
+  /** The country to ask about, until the player has answered. */
+  country?: { likely: string | null },
 ): WifiSetupStage {
   if (state?.pending)
     return {
@@ -87,5 +89,9 @@ export function wifiStage(
   if (asked !== null) return { step: 'password', ssid: asked };
   const ssid = joinedNetwork(state);
   if (ssid) return { step: 'done', ssid };
-  return { step: 'choose', ...(failure ? { error: failure } : {}) };
+  const error = failure ? { error: failure } : {};
+  // An older device service cannot change it without restarting the hotspot.
+  if (country && state?.capabilities?.country)
+    return { step: 'country', country: country.likely, ...error };
+  return { step: 'choose', ...error };
 }

@@ -6,6 +6,7 @@ import { Eye, EyeSlash } from '@phosphor-icons/react';
 import { useId, useState } from 'react';
 
 import { Button } from '../components/ui/button';
+import { Combobox } from '../components/ui/combobox';
 import {
   Dialog,
   DialogBody,
@@ -21,6 +22,7 @@ import {
   SelectValue,
 } from '../components/ui/select';
 import { Description } from '../components/ui/text';
+import { COUNTRIES } from './countries';
 import type { HotspotPolicy } from './network-settings';
 
 export type NetworkDraft =
@@ -264,19 +266,17 @@ export function NetworkChangeDialog({
             )}
             {editingRadio && (
               <>
-                <label className="grid gap-1 text-sm">
-                  Wireless country
-                  <input
-                    className={inputClass}
+                <div className="grid gap-1 text-sm">
+                  <span aria-hidden="true">Wireless country</span>
+                  <Combobox
+                    label="Wireless country"
+                    options={COUNTRIES}
                     value={country}
-                    maxLength={2}
-                    pattern="[A-Z]{2}"
-                    required
-                    onChange={(event) =>
-                      setCountry(event.target.value.toUpperCase())
-                    }
+                    onChange={(value) => setCountry(value ?? '')}
+                    placeholder="Search countries"
+                    empty="Not in the list"
                   />
-                </label>
+                </div>
                 <label className="grid gap-1 text-sm">
                   Hotspot channel
                   <Select
@@ -297,9 +297,9 @@ export function NetworkChangeDialog({
                   </Select>
                 </label>
                 <Description>
-                  Use the country where Oxidal is operating, such as NZ. The
-                  kernel and radio validate it again when applying. An
-                  unconfirmed change restores the previous country and channel.
+                  Use the country where Oxidal is operating. The kernel and
+                  radio validate it again when applying. An unconfirmed change
+                  restores the previous country and channel.
                 </Description>
               </>
             )}

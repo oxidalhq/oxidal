@@ -14,15 +14,19 @@ import {
 import { useId, useState } from 'react';
 
 import { Button } from '../components/ui/button';
+import { Combobox } from '../components/ui/combobox';
 import { List, ListRow } from '../components/ui/list-row';
 import { Progress } from '../components/ui/states';
 import { Caption } from '../components/ui/text';
+import { COUNTRIES } from './countries';
 import type { WifiNetwork } from './network-settings';
 import { SettingNotice } from './settings-page';
 import { SetupHeading } from './setup';
 
 /** Where the player is in joining a network. */
 export type WifiSetupStage =
+  /** Radio rules come first, because they decide what the device may use. */
+  | { step: 'country'; country: string | null; error?: string }
   | { step: 'choose'; error?: string }
   /** An empty name is a hidden network: the player types it. */
   | { step: 'password'; ssid: string }
@@ -41,8 +45,8 @@ const signal = (strength: number) =>
   );
 
 /**
- * Setup step: put Oxidal on a Wi-Fi network, one question at a time. Choose
- * the network, type its password, move this phone or computer to the same
+ * Setup step: put Oxidal on a Wi-Fi network, one question at a time. Say
+ * which country this is, choose the network, type its password, move this phone or computer to the same
  * network, done. The setup screen around it owns Back and Skip.
  */
 export function WifiSetup({
@@ -50,6 +54,7 @@ export function WifiSetup({
   networks,
   totalSeconds = 90,
   busy = false,
+  onCountry,
   onChoose,
   onJoin,
   onScan,
@@ -60,6 +65,8 @@ export function WifiSetup({
   networks: WifiNetwork[];
   totalSeconds?: number;
   busy?: boolean;
+  /** Without a code, the player's country is not in the list. */
+  onCountry: (country?: string) => void;
   onChoose: (network: WifiNetwork) => void;
   onJoin: (ssid: string, password: string) => void;
   onScan: () => void;
@@ -67,6 +74,16 @@ export function WifiSetup({
   /** Type the name of a hidden network. */
   onOther: () => void;
 }) {
+  if (stage.step === 'country')
+    return (
+      <Country
+        key={stage.country}
+        country={stage.country}
+        error={stage.error}
+        busy={busy}
+        onCountry={onCountry}
+      />
+    );
   if (stage.step === 'password')
     return (
       <Password
@@ -192,6 +209,53 @@ export function WifiSetup({
         </Button>
         <Button size="sm" variant="ghost" onClick={onOther}>
           My network is hidden
+        </Button>
+      </span>
+    </>
+  );
+}
+
+function Country({
+  country,
+  error,
+  busy,
+  onCountry,
+}: {
+  country: string | null;
+  error?: string;
+  busy: boolean;
+  onCountry: (country?: string) => void;
+}) {
+  const [chosen, setChosen] = useState(country);
+  return (
+    <>
+      <SetupHeading
+        title="Which country are you in?"
+        text="Each country has its own Wi-Fi rules. Oxidal follows them for its hotspot and your network."
+      />
+      {error && (
+        <SettingNotice tone="error" className="border-b-0">
+          {error}
+        </SettingNotice>
+      )}
+      <Combobox
+        label="Country"
+        options={COUNTRIES}
+        value={chosen}
+        onChange={setChosen}
+        placeholder="Search countries"
+        empty="Not in the list"
+        disabled={busy}
+      />
+      <span className="flex flex-wrap gap-2">
+        <Button
+          disabled={busy || !chosen}
+          onClick={() => chosen && onCountry(chosen)}
+        >
+          {busy ? 'Saving…' : 'Use this country'}
+        </Button>
+        <Button variant="ghost" disabled={busy} onClick={() => onCountry()}>
+          Mine is not listed
         </Button>
       </span>
     </>

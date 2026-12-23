@@ -13,6 +13,7 @@
     "./widgets/midi-context": "./src/widgets/midi-context.ts",
     "./widgets/*.demo": null,
     "./patterns/dock-context": "./src/patterns/dock-context.ts",
+    "./patterns/countries": "./src/patterns/countries.ts",
     "./patterns/setup-steps": "./src/patterns/setup-steps.ts",
     "./patterns/metronome-model": "./src/patterns/metronome-model.ts",
     "./patterns/*": "./src/patterns/*.tsx",

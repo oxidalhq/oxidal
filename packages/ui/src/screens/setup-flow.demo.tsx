@@ -40,7 +40,9 @@ export function SetupFlowDemo({ network }: { network?: string }) {
   const [done, setDone] = useState<SetupStepId[]>(network ? ['wifi'] : []);
   const [skipped, setSkipped] = useState<SetupStepId[]>([]);
   const [wifi, setWifi] = useState<WifiSetupStage>(
-    network ? { step: 'done', ssid: network } : { step: 'choose' },
+    network
+      ? { step: 'done', ssid: network }
+      : { step: 'country', country: 'NZ' },
   );
   const [packs, setPacks] = useState(PACKS);
   const [installing, setInstalling] = useState(false);
@@ -173,6 +175,8 @@ export function SetupFlowDemo({ network }: { network?: string }) {
   const back = () => {
     if (step === 'wifi' && (wifi.step === 'password' || moving))
       return setWifi({ step: 'choose' });
+    if (step === 'wifi' && wifi.step === 'choose')
+      return setWifi({ step: 'country', country: 'NZ' });
     if (step === 'controller' && pedal.step !== 'ask')
       return setPedal({ step: 'ask' });
     if (step === 'end') return setStep('controller');
@@ -204,6 +208,7 @@ export function SetupFlowDemo({ network }: { network?: string }) {
         <WifiSetup
           stage={wifi}
           networks={NETWORKS}
+          onCountry={() => setWifi({ step: 'choose' })}
           onChoose={({ ssid, secured }) =>
             secured ? setWifi({ step: 'password', ssid }) : move(ssid)
           }

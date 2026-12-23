@@ -194,7 +194,10 @@ test('network setup uses explicit open, saved and radio operations with interfac
   await expect(
     review.getByLabel('Wi-Fi password', { exact: true }),
   ).toHaveCount(0);
-  await review.getByLabel('Wireless country').fill('AU');
+  await review
+    .getByRole('combobox', { name: 'Wireless country' })
+    .fill('austral');
+  await page.getByRole('option', { name: 'Australia' }).click();
   await review.getByRole('button', { name: 'Apply network change' }).click();
   await page
     .getByRole('dialog')
@@ -359,7 +362,9 @@ test('network setup reviews link loss, clears credentials and confirms recovery'
   await expect(hotspot.getByLabel('Hotspot name', { exact: true })).toHaveValue(
     '',
   );
-  await expect(hotspot.getByLabel('Wireless country')).toHaveValue('NZ');
+  await expect(
+    hotspot.getByRole('combobox', { name: 'Wireless country' }),
+  ).toHaveAttribute('placeholder', 'New Zealand');
   await hotspot.getByRole('combobox', { name: 'Hotspot channel' }).click();
   await page.getByRole('option', { name: '6 · 2.4 GHz' }).click();
   await hotspot.getByRole('button', { name: 'Cancel', exact: true }).click();

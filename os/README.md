@@ -91,8 +91,8 @@ flowchart LR
 | Sounds     | The library starts empty; add sounds from **Library → Oxidal sounds**. No captures or impulse responses. |
 | Terminal   | The [browser terminal and diagnostics](../docs/debug-console.md) services.                               |
 
-The hotspot starts with the New Zealand radio rules. Change the country in
-**Settings → Network** before you use it elsewhere.
+The hotspot starts with the New Zealand radio rules. Setup asks for the country
+first, and **Settings → Network** can change it later.
 
 The storage lock is available only on this image layout. See
 [storage lock](../docs/storage-lock.md).

@@ -9,14 +9,14 @@ remembers the step you reached.
 
 ## The steps
 
-| Step               | What you do                                                     | Needed?        |
-| ------------------ | --------------------------------------------------------------- | -------------- |
-| 1. Wi-Fi           | Join your network, so your phone and downloads work             | Optional       |
-| 2. Effects         | Install effect packs and stem splitting                         | Optional       |
-| 3. Audio interface | Choose your interface and play a test sound                     | Yes, for sound |
-| 4. Input level     | Play your loudest chord and set the gain knob on your interface | Recommended    |
-| 5. First tone      | Open the Library and play a sound                               | Recommended    |
-| 6. Foot controller | Press a switch to check that Oxidal hears it                    | Optional       |
+| Step               | What you do                                                                          | Needed?        |
+| ------------------ | ------------------------------------------------------------------------------------ | -------------- |
+| 1. Wi-Fi           | Say which country you are in and join your network, so your phone and downloads work | Optional       |
+| 2. Effects         | Install effect packs and stem splitting                                              | Optional       |
+| 3. Audio interface | Choose your interface and play a test sound                                          | Yes, for sound |
+| 4. Input level     | Play your loudest chord and set the gain knob on your interface                      | Recommended    |
+| 5. First tone      | Open the Library and play a sound                                                    | Recommended    |
+| 6. Foot controller | Press a switch to check that Oxidal hears it                                         | Optional       |
 
 |                                  1. Wi-Fi                                  |                                       3. Audio interface                                        |                                   4. Input level                                    |
 | :------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------: |

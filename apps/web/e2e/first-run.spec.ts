@@ -173,3 +173,77 @@ test('setup proves the interface, then checks the guitar level', async ({
   await page.getByRole('button', { name: 'Open the Library' }).click();
   await expect(page).toHaveURL(/#library\/oxidal/);
 });
+
+test('setup asks for the country, then lists the networks', async ({
+  page,
+}, info) => {
+  const sent: unknown[] = [];
+  const radio = { country: 'NZ', channels: [1, 6, 11] };
+  // Keep this step out of the shared test device, which other tests start from.
+  await page.route('**/api/v1/setup', (route) =>
+    route.fulfill({
+      json:
+        route.request().method() === 'PUT'
+          ? route.request().postDataJSON()
+          : { done: [], skipped: [], finished: false },
+    }),
+  );
+  await page.route('**/api/v1/device/network', async (route) => {
+    if (route.request().method() === 'POST') {
+      const command = route.request().postDataJSON() as {
+        type: string;
+        country?: string;
+      };
+      if (command.type === 'country') {
+        sent.push(command);
+        radio.country = command.country!;
+      }
+    }
+    await route.fulfill({
+      json: {
+        available: true,
+        wireless_enabled: true,
+        message: '',
+        pending: null,
+        policy: null,
+        radio,
+        capabilities: {
+          schema_version: 1,
+          saved_connect: true,
+          open_join: true,
+          hotspot_radio: true,
+          country: true,
+        },
+        interfaces: [
+          {
+            name: 'wlan0',
+            kind: 'wifi',
+            state: 'connected',
+            connection: 'oxidal-hotspot',
+          },
+        ],
+        networks: [
+          { ssid: 'Home 5G', security: 'WPA2', signal: 80, active: false },
+        ],
+        saved: [],
+      },
+    });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start setup' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Which country are you in?' }),
+  ).toBeVisible();
+  await page.screenshot({ path: info.outputPath('country.png') });
+  const country = page.getByRole('combobox', { name: 'Country' });
+  await country.fill('austral');
+  await page.getByRole('option', { name: 'Australia' }).click();
+  await page.getByRole('button', { name: 'Use this country' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Choose your Wi-Fi' }),
+  ).toBeVisible();
+  expect(sent).toEqual([{ type: 'country', country: 'AU' }]);
+  // Back returns to the question without leaving the step.
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(country).toBeVisible();
+});
