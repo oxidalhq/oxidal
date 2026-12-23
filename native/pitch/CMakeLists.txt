@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(OxidalPitchLV2 VERSION 1.0.0 LANGUAGES C CXX)
+project(OxidalPitchLV2 VERSION 1.1.0 LANGUAGES C CXX)
 include(CTest)
 
 # The TONE3000 pitch engine as a standalone LV2 effect, built from the same

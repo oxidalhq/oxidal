@@ -3,7 +3,7 @@ members = ["crates/*"]
 resolver = "3"
 
 [workspace.package]
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 rust-version = "1.95"
 publish = false
@@ -16,10 +16,10 @@ schemars = "1.2"
 axum = { version = "0.8", features = ["json"] }
 tokio = { version = "1.52", features = ["macros", "rt-multi-thread", "net", "signal", "sync", "time", "process", "io-util"] }
 tower-http = { version = "0.6", features = ["fs", "trace"] }
-oxidal-graph = { path = "crates/oxidal-graph", version = "1.0.0" }
-oxidal-control = { path = "crates/oxidal-control", version = "1.0.0" }
-oxidal-dsp = { path = "crates/oxidal-dsp", version = "1.0.0" }
-oxidal-lv2-plugin = { path = "crates/oxidal-lv2-plugin", version = "1.0.0" }
+oxidal-graph = { path = "crates/oxidal-graph", version = "1.1.0" }
+oxidal-control = { path = "crates/oxidal-control", version = "1.1.0" }
+oxidal-dsp = { path = "crates/oxidal-dsp", version = "1.1.0" }
+oxidal-lv2-plugin = { path = "crates/oxidal-lv2-plugin", version = "1.1.0" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

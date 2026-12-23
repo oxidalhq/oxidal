@@ -1,3 +1,45 @@
+# Oxidal 1.1.0
+
+## Features
+
+- publish the Pi and PC images with each release
+- ask for the country before Wi-Fi
+- change the wireless country without restarting the hotspot
+- build small Oxidal OS images for the Pi 5 and PCs
+- guide first setup on one screen
+- download stem-splitting models from the device
+- install effect packs on ordinary Linux systems
+- show the source commit of each build
+
+## Fixes
+
+- update es-toolkit for a security advisory
+- keep the setup stories passing their layout and access checks
+- show a combobox's choice as a value with one focus outline
+- name the ringing rig when the bank must wait
+- keep long echoes when leaving a sleeping scene
+- keep long echoes when switching rigs
+- end outgoing tails that rest on a constant offset
+
+## Documentation
+
+- make the install steps ready to paste
+- add an install guide and first setup screenshots
+
+## Other changes
+
+- check changed stories and their layout before each push
+- build the rig worker for every native check
+- release every push to main with complete notes
+- build and start the Oxidal OS images for testers
+- replace the certificate as a renewal does
+- publish tested builds from main when turned on
+- package Oxidal OS device settings
+- package phone access with sign-in
+- package Oxidal for Debian and Ubuntu
+- build complete Linux bundles for both processors in Rust
+- remove the unused factory sound loader
+
 # Oxidal 1.0.0
 
 Oxidal is an open-source guitar and bass amp modeler and multi-effects processor for Linux. Plug into a USB audio interface and control the rig from a phone, tablet or computer. Audio and MIDI run on the device. Once your sounds are installed, you can close the browser and play offline.

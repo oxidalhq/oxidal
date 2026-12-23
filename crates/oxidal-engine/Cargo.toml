@@ -14,13 +14,13 @@ qualification = ["worker", "oxidal-audio/qualification", "oxidal-lv2/qualificati
 [dependencies]
 serde.workspace = true
 schemars.workspace = true
-oxidal-audio = { path = "../oxidal-audio", version = "1.0.0" }
+oxidal-audio = { path = "../oxidal-audio", version = "1.1.0" }
 oxidal-graph.workspace = true
-oxidal-presets = { path = "../oxidal-presets", version = "1.0.0" }
+oxidal-presets = { path = "../oxidal-presets", version = "1.1.0" }
 serde_json.workspace = true
 sha2 = "0.10"
-oxidal-tone3000 = { path = "../oxidal-tone3000", version = "1.0.0" }
-oxidal-lv2 = { path = "../oxidal-lv2", version = "1.0.0" }
+oxidal-tone3000 = { path = "../oxidal-tone3000", version = "1.1.0" }
+oxidal-lv2 = { path = "../oxidal-lv2", version = "1.1.0" }
 
 # Workspace lints, except unsafe code is denied rather than forbidden so the
 # render module alone can state the hybrid realtime-thread contract.

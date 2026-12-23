@@ -3,7 +3,7 @@
 # Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 cmake_minimum_required(VERSION 3.22)
-project(OxidalSwellLV2 VERSION 1.0.0 LANGUAGES CXX)
+project(OxidalSwellLV2 VERSION 1.1.0 LANGUAGES CXX)
 include(CTest)
 
 # Oxidal Swell: an original attack-triggered volume swell. Needs only the LV2 headers.
