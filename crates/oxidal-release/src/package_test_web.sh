@@ -91,7 +91,11 @@ names=$(openssl x509 -in "$state/private/server.pem" -noout -ext subjectAltName 
 openssl req -new -newkey rsa:2048 -nodes -keyout /tmp/short.key -out /tmp/short.csr -subj "/CN=$computer" 2> /dev/null
 openssl x509 -req -in /tmp/short.csr -out /tmp/short.crt -days 20 -set_serial 7 -CA "$state/private/ca.pem" \
   -CAkey "$state/private/ca.pem" -extfile <(echo "subjectAltName=$names") 2> /dev/null
-cat /tmp/short.key /tmp/short.crt > "$state/private/server.pem"
+# Move a new file into place, as a real renewal does. Newer nginx versions keep
+# a certificate whose file was overwritten within the same second.
+cat /tmp/short.key /tmp/short.crt > "$state/private/short.pem"
+chmod 600 "$state/private/short.pem"
+mv -f "$state/private/short.pem" "$state/private/server.pem"
 systemctl reload nginx
 sleep 1
 [ "$(date -d "$(served_until)" +%s)" -lt "$(date -d '+21 days' +%s)" ] || fail 'The short certificate is not in use.'
