@@ -329,6 +329,16 @@ pass. Status captures the playing rig and prepared alternatives together.
 The owner compares controls and EQ against the saved values after releasing
 the lock. Later edits leave the earlier status intact.
 
+For controller recall, the owner holds a reference to the prepared target
+list. It checks MIDI bindings after releasing the audio lock, then verifies
+the session and revision under the lock before switching. A bank, scene or
+status operation that arrives just before the next expected live block can
+release the lock once and wait for the boundary. The requested delay is
+limited to one fifth of a period or 200 µs, whichever is smaller. The owner
+may wake later under load. The render thread never sleeps for this policy.
+The worker reports its longest lock wait from 100 µs per reporting interval,
+with the last overlapping operation if known.
+
 Look at both the audio deadline counter and the device XRUN counter. The
 worker journal shows the first late render in each reporting interval,
 including time spent waiting for the rig lock. It gives each sounding rig's

@@ -491,6 +491,10 @@ impl Session {
         Arc::make_mut(&mut self.state).capture_defaults.clear();
         fits(self)
     }
+    pub(crate) fn midi_targets(&self) -> Arc<Snapshot> {
+        Arc::clone(&self.state)
+    }
+
     pub fn snapshot(&self) -> Snapshot {
         self.capture_snapshot()()
     }
@@ -1315,31 +1319,26 @@ impl Session {
             return Ok(());
         }
         self.scene_readback = false;
-        let Some(scenes) = self.state.scenes.as_ref() else {
+        let state = Arc::make_mut(&mut self.state);
+        let Some(scenes) = &state.scenes else {
             return Ok(());
         };
-        let targets: Vec<_> = scenes.scenes[0]
-            .controls
-            .iter()
-            .map(|c| (c.node.clone(), c.symbol.clone()))
-            .collect();
-        for (node, symbol) in targets {
-            let Some(Processor::Lv2(p)) = self.graph.processor_mut(&node) else {
+        for target in &scenes.scenes[0].controls {
+            let Some(Processor::Lv2(p)) = self.graph.processor_mut(&target.node) else {
                 return Err("Missing LV2 processor".into());
             };
             let port = p
                 .info()
                 .ports
                 .iter()
-                .find(|p| p.symbol == symbol)
+                .find(|p| p.symbol == target.symbol)
                 .ok_or("Missing LV2 port")?;
             let actual = p.value(port.index)?;
-            let display = port.display(actual);
-            if let Some(c) = Arc::make_mut(&mut self.state).controls.iter_mut().find(|c| {
-                matches!(&c.target, Target::Lv2 { node: n, symbol: s } if *n == node && *s == symbol)
-            }) {
+            if let Some(c) = state.controls.iter_mut().find(|c| {
+                matches!(&c.target, Target::Lv2 { node, symbol } if *node == target.node && *symbol == target.symbol)
+            }) && c.value.to_bits() != f64::from(actual).to_bits() {
                 c.value = f64::from(actual);
-                c.display = display;
+                c.display = port.display(actual);
             }
         }
         Ok(())

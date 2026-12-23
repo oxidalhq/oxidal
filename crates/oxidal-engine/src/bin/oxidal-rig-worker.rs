@@ -489,15 +489,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 if late.has_misses() {
                     eprintln!("{late}");
                 }
-                if waited.elapsed > Duration::from_millis(1) {
+                if waited.elapsed >= Duration::from_micros(100) {
                     let ms = waited.elapsed.as_secs_f64() * 1000.0;
                     match waited.last_owner {
                         Some((what, held)) => eprintln!(
-                            "Render waited up to {ms:.1} ms for the rig lock. Last overlapping operation: {what} ({:.1} ms total hold)",
+                            "Render waited up to {ms:.3} ms for the rig lock. Last overlapping operation: {what} ({:.3} ms total hold)",
                             held.as_secs_f64() * 1000.0
                         ),
                         None => eprintln!(
-                            "Render waited up to {ms:.1} ms for the rig lock. No overlapping owner hold observed"
+                            "Render waited up to {ms:.3} ms for the rig lock. No overlapping owner hold observed"
                         ),
                     }
                 }
@@ -728,10 +728,19 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     // RecallSwitch carries its mapping (including explicit MIDI off).
                     // Switch receives a separate Midi request after confirmation.
                     let includes_mapping = scene.is_some();
-                    match rig
-                        .validate_switch_midi(&command.revision, settings.as_ref())
-                        .and_then(|()| rig.switch_with_scene(command, scene))
-                    {
+                    // Only this owner changes mappings or edits prepared rigs.
+                    // PCM may advance while we validate. Recheck the playing
+                    // session and revision under the lock before switching.
+                    let valid = if let Some(settings) = settings.as_ref() {
+                        let check = rig.capture_switch_midi(&command.revision);
+                        drop(rig);
+                        let result = check.and_then(|validate| validate(settings));
+                        rig = shared.lock("switch");
+                        result
+                    } else {
+                        Ok(())
+                    };
+                    match valid.and_then(|()| rig.switch_with_scene(command, scene)) {
                         Ok(()) => {
                             switch_midi = includes_mapping.then_some(settings);
                             switch_reply = true;

@@ -1013,18 +1013,35 @@ pub enum PreparedNativeEdit {
 
 impl Snapshot {
     pub fn validate_midi(&self, settings: &oxidal_audio::midi::Settings) -> Result<(), String> {
-        self.validate_midi_inner(settings, false)
+        self.validate_midi_inner(settings, false, |id| {
+            self.branches.iter().any(|b| b.id == id)
+        })
     }
     pub fn validate_restored_midi(
         &self,
         settings: &oxidal_audio::midi::Settings,
     ) -> Result<(), String> {
-        self.validate_midi_inner(settings, true)
+        self.validate_midi_inner(settings, true, |id| {
+            self.branches.iter().any(|b| b.id == id)
+        })
+    }
+    // A resident's branch meters and display rows are built only for a status
+    // reply. The declared branches are the source of those same IDs.
+    pub(crate) fn validate_prepared_midi(
+        &self,
+        settings: &oxidal_audio::midi::Settings,
+    ) -> Result<(), String> {
+        self.validate_midi_inner(settings, false, |id| {
+            self.scenes
+                .as_ref()
+                .is_some_and(|s| s.branches.iter().any(|b| b.id == id))
+        })
     }
     fn validate_midi_inner(
         &self,
         settings: &oxidal_audio::midi::Settings,
         allow_unavailable: bool,
+        has_branch: impl Fn(&str) -> bool,
     ) -> Result<(), String> {
         settings.validate()?;
         if settings.bindings.iter().any(|b| {
@@ -1038,7 +1055,7 @@ impl Snapshot {
         if settings
             .branch_bindings
             .iter()
-            .any(|b| !self.branches.iter().any(|branch| branch.id == b.branch))
+            .any(|b| !has_branch(&b.branch))
         {
             return Err("MIDI binding refers to an unavailable branch".into());
         }

@@ -388,18 +388,29 @@ impl ResidentSet {
         self.switch_with_scene(command, None)
     }
 
+    /// Copy a reference to the immutable target list. The owner can then
+    /// release the audio lock before checking the controller mapping.
+    pub fn capture_switch_midi(
+        &self,
+        revision: &str,
+    ) -> Result<impl FnOnce(&oxidal_audio::midi::Settings) -> Result<(), String> + use<>, String>
+    {
+        let candidate = self
+            .residents
+            .iter()
+            .find(|row| row.session.source_revision() == revision)
+            .ok_or("Select a prepared alternative")?;
+        let targets = candidate.session.midi_targets();
+        Ok(move |settings: &oxidal_audio::midi::Settings| targets.validate_prepared_midi(settings))
+    }
+
     pub fn validate_switch_midi(
         &self,
         revision: &str,
         midi: Option<&oxidal_audio::midi::Settings>,
     ) -> Result<(), String> {
         if let Some(settings) = midi {
-            let candidate = self
-                .residents
-                .iter()
-                .find(|row| row.session.source_revision() == revision)
-                .ok_or("Select a prepared alternative")?;
-            candidate.session.snapshot().validate_midi(settings)?;
+            self.capture_switch_midi(revision)?(settings)?;
         }
         Ok(())
     }

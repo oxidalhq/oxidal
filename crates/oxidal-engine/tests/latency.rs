@@ -1302,6 +1302,29 @@ fn starting_scene_failure_keeps_the_old_resident_pcm_and_session() {
         "stream":{"input":input,"output":output,"input_map":[0,1],"output_map":[0,1],"hear_yourself":true}
     })).unwrap();
     let mut residents = ResidentSet::new(&store, &world, &settings, 1024 * 1024).unwrap();
+    // The prepared target has no published branch meters until a snapshot
+    // is requested. Binding checks must still use its declared branches.
+    let mut midi: oxidal_audio::midi::Settings = serde_json::from_value(json!({
+        "input":"hw:Controller,0,0", "channel":1, "bindings":[{"scene":"lead","program":1}],
+        "branch_bindings":[{"branch":"lead","controller":64,"mode":"toggle"}]
+    }))
+    .unwrap();
+    let check = residents.capture_switch_midi(&candidate).unwrap();
+    residents.tick().unwrap();
+    check(&midi).unwrap();
+    midi.branch_bindings[0].branch = "missing".into();
+    assert!(
+        residents
+            .validate_switch_midi(&candidate, Some(&midi))
+            .is_err()
+    );
+    midi.branch_bindings.clear();
+    midi.bindings[0].scene = "missing".into();
+    assert!(
+        residents
+            .validate_switch_midi(&candidate, Some(&midi))
+            .is_err()
+    );
     let input = [&[0.25; 64][..], &[-0.125; 64][..]];
     let render = |set: &mut ResidentSet| {
         let mut left = [0.0; 64];

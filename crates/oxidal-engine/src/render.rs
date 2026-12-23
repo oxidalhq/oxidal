@@ -57,6 +57,7 @@ pub struct SharedRig {
 struct LockedRig {
     session: crate::ResidentSet,
     timing: LockTiming,
+    last_block: Option<Instant>,
     late: LateBlocks,
 }
 
@@ -207,6 +208,20 @@ impl LockTiming {
 // SAFETY: see the type documentation; access is serialized by the mutex and the
 // render thread is restricted to `render`.
 unsafe impl Sync for SharedRig {}
+// At most 200 us for work which can walk a bank or a scene. No pacing for
+// tiny queries, stopped streams, unpaced qualification or a stale clock.
+fn owner_delay(what: &str, budget: Duration, age: Duration) -> Option<Duration> {
+    if !matches!(
+        what,
+        "tick" | "status" | "scene" | "switch" | "switch reply"
+    ) {
+        return None;
+    }
+    let remaining = budget.checked_sub(age)?;
+    let reserve = (budget / 5).min(Duration::from_micros(200));
+    (!remaining.is_zero() && remaining <= reserve).then_some(remaining)
+}
+
 /// Owner holds longer than this are logged with what they were doing.
 const SLOW_HOLD: Duration = Duration::from_millis(5);
 impl SharedRig {
@@ -216,14 +231,26 @@ impl SharedRig {
                 late: LateBlocks::new(&rig),
                 session: rig,
                 timing: LockTiming::default(),
+                last_block: None,
             }),
         }
     }
     /// Owner-thread access for requests, MIDI, pumping and switching. `what`
     /// names the work in the log when the hold delays audio.
     pub fn lock(&self, what: &'static str) -> OwnerGuard<'_> {
+        let mut guard = self.rig.lock();
+        // Leave a short gap before the next expected callback. This is
+        // advisory only: ALSA can deliver consecutive blocks in a burst.
+        // Release first, defer at most once, and never delay the renderer.
+        if let Some(last) = guard.last_block
+            && let Some(delay) = owner_delay(what, guard.late.budget, last.elapsed())
+        {
+            drop(guard);
+            std::thread::sleep(delay);
+            guard = self.rig.lock();
+        }
         OwnerGuard {
-            guard: Some(self.rig.lock()),
+            guard: Some(guard),
             what,
             since: Instant::now(),
         }
@@ -257,10 +284,12 @@ impl SharedRig {
         let asked = Instant::now();
         let mut rig = self.rig.lock();
         let acquired = Instant::now();
+        rig.last_block = Some(asked);
         let LockedRig {
             session,
             timing,
             late,
+            ..
         } = &mut *rig;
         timing.record(asked, acquired);
         late.begin(session.render_roles());
@@ -615,6 +644,19 @@ mod tests {
         live.drain_into(&mut report);
         assert_eq!(report.roles.len(), 1);
         assert_eq!(live.roles.as_ptr(), storage);
+    }
+
+    #[test]
+    fn controller_work_only_defers_near_the_next_live_block() {
+        let us = Duration::from_micros;
+        for operation in ["tick", "scene", "switch", "status", "switch reply"] {
+            assert_eq!(owner_delay(operation, us(1333), us(1132)), None);
+            assert_eq!(owner_delay(operation, us(1333), us(1133)), Some(us(200)));
+            assert_eq!(owner_delay(operation, us(1333), us(1333)), None);
+            assert_eq!(owner_delay(operation, us(1333), us(3000)), None);
+            assert_eq!(owner_delay(operation, us(500), us(399)), None);
+        }
+        assert_eq!(owner_delay("midi state", us(1333), us(1200)), None);
     }
 
     #[test]
