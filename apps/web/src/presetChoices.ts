@@ -23,6 +23,7 @@ import {
   setKeepReady,
   voiceCaptures,
 } from './api';
+import { configuredOrder, preparationOrder } from './features/library/bankPlan';
 import { needsModelFiles } from './features/library/importFile';
 
 /**
@@ -345,15 +346,6 @@ export async function recallBankEntry(
   await recallReadyRig({ id: entry.id, revision: entry.revision, playing });
 }
 
-/** Unqualified devices use the existing startup budget. Membership remains intact. */
-function preparationOrder(bank: BankEntry[], playing: string) {
-  return [...bank]
-    .sort((a, b) => Number(b.pinned) - Number(a.pinned))
-    .map((e) => e.revision)
-    .filter((r) => r !== playing)
-    .slice(0, GAPLESS_BANK_SIZE);
-}
-
 /** The bounded adjacent bank containing a selected Library rig. */
 export function gaplessBank(revision: string, ordered: string[]): string[] {
   const unique = [...new Set(ordered)].filter((id) =>
@@ -498,32 +490,60 @@ export async function playScenes(
     onColdStart();
     return;
   }
+  // A failed membership read must not turn a live bank into an adjacent group.
+  const keep = await readBank();
+  const bank = keep.length
+    ? preparationOrder(keep, revision, rig.configured)
+    : gaplessBank(revision, adjacent.length ? adjacent : [revision]);
+  const previous = configuredOrder(rig.configured);
+  const alternatives = bank.filter((id) => id !== revision);
+  const position = previous.includes(revision)
+    ? previous
+        .slice(0, previous.indexOf(revision))
+        .filter((id) => alternatives.includes(id)).length
+    : alternatives.length;
   const stream = await freeInterface(null);
   if (!stream)
     throw new Error(
       'Choose the input, output and buffer in Settings → Audio first.',
     );
-  const keep = await readBank().catch(() => []);
-  const bank = keep.length
-    ? preparationOrder(keep, revision)
-    : gaplessBank(revision, adjacent.length ? adjacent : [revision]);
   await rigAudioCommand(await rigAudioState(), {
     kind: 'start',
     settings: {
       revision,
       stream,
       recall: null,
-      prepared: bank
-        .filter((id) => id !== revision)
-        .map((id) => ({ revision: id, recall: null })),
+      ...(keep.length && position ? { active_position: position } : {}),
+      prepared: alternatives.map((id) => ({
+        revision: id,
+        recall:
+          rig.configured?.revision === id
+            ? (rig.configured.recall ?? null)
+            : (rig.configured?.prepared?.find((p) => p.revision === id)
+                ?.recall ?? null),
+      })),
     },
   });
+}
+
+export function outsideRevision(entries: BankEntry[], audio: RigAudioState) {
+  const ids = new Set(entries.map((e) => e.revision));
+  const order = configuredOrder(audio.configured);
+  if (
+    order.length !== ids.size + 1 ||
+    !ids.has(audio.configured?.revision ?? '') ||
+    !entries.every((e) => order.includes(e.revision))
+  )
+    return undefined;
+  return order.find((id) => !ids.has(id));
 }
 
 export type BankPreview = {
   audio: RigAudioState;
   entries: BankEntry[];
   planned: string[];
+  position?: number;
+  library?: string;
 };
 
 /** Recheck the selection before measuring and again just before restarting. */
@@ -548,7 +568,13 @@ export async function reviewPreparation(
   return {
     audio: rig,
     entries: bank,
-    planned: preview?.planned ?? preparationOrder(bank, revision),
+    planned:
+      preview?.planned ??
+      preparationOrder(bank, revision, rig.configured).filter((id) =>
+        bank.some((e) => e.revision === id),
+      ),
+    position: preview?.position ?? rig.configured?.active_position,
+    library: preview ? preview.library : outsideRevision(bank, rig),
   };
 }
 
@@ -561,10 +587,19 @@ export async function prepareKeepReady(
   preview: BankPreview,
   signal: AbortSignal,
 ) {
-  const { audio: rig, planned: keep } = await reviewPreparation(preview);
+  const {
+    audio: rig,
+    planned: keep,
+    position,
+    library,
+  } = await reviewPreparation(preview);
   signal.throwIfAborted();
   await rigAudioCommand(rig, {
     kind: 'prepare_bank',
+    ...(position && position <= keep.length
+      ? { active_position: position }
+      : {}),
+    ...(library ? { library } : {}),
     revisions: keep.filter((id) => id !== rig.configured?.revision),
   });
 }

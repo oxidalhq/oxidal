@@ -10,6 +10,11 @@ import { Caption } from '../components/ui/text';
 /** Deliberate preparation between songs. This never starts audio by itself.
  * @see docs/capacity.md#switching-between-prepared-rigs */
 export function BankPlanning({
+  whole,
+  onWhole,
+  outside,
+  library,
+  onLibrary,
   readOrder,
   disabled,
   guide,
@@ -19,6 +24,11 @@ export function BankPlanning({
   onUpcoming,
   report,
 }: {
+  whole: boolean;
+  onWhole: (enabled: boolean) => void;
+  outside: { id: string; name: string }[];
+  library?: string;
+  onLibrary: (id: string) => void;
   readOrder: () => Promise<{ songs: string[]; current?: string }>;
   disabled: boolean;
   guide: boolean;
@@ -56,47 +66,79 @@ export function BankPlanning({
             already in this bank. Refresh after song changes. Nothing loads
             until you confirm a restart.
           </Caption>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              aria-pressed={!upcoming}
-              disabled={disabled || loading}
-              onClick={() => {
-                onUpcoming();
-                setMessage('');
-              }}
-            >
-              Bank order
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              aria-pressed={!!upcoming}
-              disabled={disabled || loading}
-              onClick={() => void load()}
-            >
-              {loading
-                ? 'Reading songs…'
-                : upcoming
-                  ? 'Refresh set-list order'
-                  : 'Use set-list order'}
-            </Button>
-          </div>
-          {message && <Caption role="status">{message}</Caption>}
           <Button
-            size="sm"
             variant="outline"
-            aria-pressed={guide}
-            disabled={disabled}
-            onClick={() => onGuide(!guide)}
+            aria-pressed={whole}
+            disabled={disabled || loading}
+            onClick={() => onWhole(!whole)}
           >
-            Use Pi 5 rehearsal estimate
+            Prepare whole bank
           </Button>
+          {outside.length > 0 && (
+            <label className="grid gap-1 text-sm">
+              Extra Library preset
+              <select
+                className="min-h-touch w-full min-w-0 rounded-md border bg-background px-2"
+                disabled={disabled || loading}
+                value={library ?? ''}
+                onChange={(e) => onLibrary(e.target.value)}
+              >
+                <option value="">None</option>
+                {outside.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {!whole && (
+            <>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-pressed={!upcoming}
+                  disabled={disabled || loading}
+                  onClick={() => {
+                    onUpcoming();
+                    setMessage('');
+                  }}
+                >
+                  Bank order
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-pressed={!!upcoming}
+                  disabled={disabled || loading}
+                  onClick={() => void load()}
+                >
+                  {loading
+                    ? 'Reading songs…'
+                    : upcoming
+                      ? 'Refresh set-list order'
+                      : 'Use set-list order'}
+                </Button>
+              </div>
+              {message && <Caption role="status">{message}</Caption>}
+              <Button
+                size="sm"
+                variant="outline"
+                aria-pressed={guide}
+                disabled={disabled}
+                onClick={() => onGuide(!guide)}
+              >
+                Use Pi 5 rehearsal estimate
+              </Button>
+            </>
+          )}
           <Caption>
-            {guide
-              ? 'Estimates use the buffer size and model and effect counts. Memory, active tails and actual DSP time can change what fits. Test before playing live.'
-              : 'Default preparation requests up to four other rigs.'}
+            {whole
+              ? 'All available bank rigs will be requested. Check readiness after restarting.'
+              : guide
+                ? 'Estimates use the buffer size and model and effect counts. Memory, active tails and actual DSP time can change what fits. Test before playing live.'
+                : 'Reuse the prepared group. A new plan starts with up to four other rigs.'}
           </Caption>
           <Caption role="status">{report}</Caption>
         </div>

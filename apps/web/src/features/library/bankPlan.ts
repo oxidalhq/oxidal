@@ -2,8 +2,60 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import type { RigPage, SetOrder } from '../../api';
+import type { RigAudioState, RigPage, SetOrder } from '../../api';
 import type { BankEntry } from '../../presetChoices';
+
+// The worker returns alternatives without the playing rig. Reinsert it
+// before planning so that a recall never moves a rig to another render lane.
+export function configuredOrder(config: RigAudioState['configured']) {
+  if (!config) return [];
+  const ids = (config.prepared ?? []).map((p) => p.revision);
+  ids.splice(config.active_position ?? 0, 0, config.revision);
+  return ids;
+}
+
+export function preparationOrder(
+  bank: readonly BankEntry[],
+  playing: string,
+  config: RigAudioState['configured'],
+  whole = false,
+) {
+  const members = new Set(bank.map((e) => e.revision));
+  const previous = configuredOrder(config);
+  const saved = previous.filter((id) => members.has(id));
+  // A reviewed group takes precedence over the small initial suggestion.
+  if (
+    !whole &&
+    saved.length &&
+    config?.prepared?.length &&
+    members.has(playing) &&
+    saved.includes(playing)
+  ) {
+    const completeWithExtra =
+      saved.length === members.size && previous.length === saved.length + 1;
+    return (completeWithExtra ? previous : saved).filter(
+      (id) => id !== playing,
+    );
+  }
+  if (whole && bank.length === 32) {
+    // Spread the adjacent rigs, page changes and 7A/8B tails across four lanes.
+    return [
+      0, 1, 2, 3, 5, 4, 7, 8, 10, 6, 12, 11, 13, 9, 15, 17, 16, 14, 22, 20, 18,
+      19, 25, 23, 21, 24, 28, 26, 27, 30, 31, 29,
+    ]
+      .map((i) => bank[i]!.revision)
+      .filter((id) => id !== playing);
+  }
+  const ordered = [...bank]
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned))
+    .map((e) => e.revision)
+    .filter((id) => id !== playing);
+  if (whole) return ordered;
+  if (saved.length && config?.prepared?.length) {
+    return saved.filter((id) => id !== playing);
+  }
+  return ordered.slice(0, 4);
+}
 
 type Weight = Pick<
   RigPage['presets'][number],
@@ -19,6 +71,8 @@ export function planBank(
   rigs: readonly Weight[],
   options: {
     upcoming?: readonly string[];
+    configured?: RigAudioState['configured'];
+    whole?: boolean;
     guide?: { frames: number; rate: number };
   },
 ) {
@@ -30,6 +84,13 @@ export function planBank(
     ...members,
   ]);
   ordered.delete(playing);
+  const preferred = preparationOrder(
+    bank,
+    playing,
+    options.configured,
+    options.whole,
+  );
+  const reuse = !options.guide && !options.upcoming;
   const plan: string[] = [];
   const skipped = new Map<string, string>();
   const guide = options.guide;
@@ -51,7 +112,9 @@ export function planBank(
     );
   }
   let remaining = (limit ?? 0) - cost(playing);
-  for (const id of ordered) {
+  for (const id of reuse
+    ? new Set([...preferred.filter((id) => members.has(id)), ...ordered])
+    : ordered) {
     if (!weights.has(id)) {
       skipped.set(id, 'Unavailable in Library');
       continue;
@@ -64,7 +127,13 @@ export function planBank(
       skipped.set(id, 'Above Pi rehearsal estimate');
       continue;
     }
-    if (!guide && plan.length >= 4) {
+    if (
+      !guide &&
+      !options.whole &&
+      (reuse && options.configured?.prepared?.length
+        ? !preferred.includes(id)
+        : plan.length >= Math.max(4, preferred.length))
+    ) {
       skipped.set(id, 'Outside the default startup group');
       continue;
     }
