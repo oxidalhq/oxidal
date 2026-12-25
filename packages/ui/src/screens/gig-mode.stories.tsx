@@ -3,6 +3,7 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 import {
+  CaretDown,
   CaretLeft,
   Check,
   Guitar,
@@ -15,6 +16,14 @@ import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
 import './gig-mode.css';
+import { Button } from '../components/ui/button';
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetHeader,
+} from '../components/ui/sheet';
+import { FocusPresetList } from '../focus/session-tools';
 import { Meter } from '../widgets/meter';
 
 // Design fixtures only. All interaction stays in this story.
@@ -404,7 +413,24 @@ type Case =
   | 'Long names';
 type Props = { full: boolean; scenario: Case };
 
-function GigPreview({ full, scenario }: Props) {
+const library = [
+  { id: 'atlas', name: 'All-Night Atlas', index: -1 },
+  ...bank.map(({ slot, name }, index) => ({ id: slot, name, index })),
+];
+const setOrder = [1, 8, 0, 11];
+const favourites = [-1, 0, 8];
+type Source = 'Library' | 'Set list' | 'Favourites';
+function GigPreview({
+  full,
+  scenario,
+  openPicker = false,
+}: Props & { openPicker?: boolean }) {
+  const [source, setSource] = useState<Source | null>(
+    openPicker ? 'Library' : null,
+  );
+  const [lastBank, setLastBank] = useState(0);
+  const [atlasScene, setAtlasScene] = useState(0);
+  const [inSet, setInSet] = useState(scenario === 'Set list');
   const [details, setDetails] = useState(full);
   const [current, setCurrent] = useState(scenario === 'Library' ? 0 : 2);
   // This fixture starts with a confirmed footswitch press. A touch does
@@ -420,11 +446,13 @@ function GigPreview({ full, scenario }: Props) {
   const offline = scenario === 'Offline';
   const partial = scenario === 'Partial bank';
   const outside = rig === -1;
-  const list = scenario === 'Set list' && rig === 0;
+  const position = setOrder.indexOf(rig);
+  const list = inSet && position >= 0;
+  const next = bank[setOrder[position + 1] ?? -1];
   const choices = active?.scenes ?? atlas;
   const name = outside
     ? 'All-Night Atlas'
-    : scenario === 'Long names'
+    : scenario === 'Long names' && rig === 0
       ? 'Southern Twin Leads · Extended concert arrangement'
       : active?.name;
   const alert = offline
@@ -433,6 +461,35 @@ function GigPreview({ full, scenario }: Props) {
       ? 'Output muted'
       : notice;
   const scene = choices[current];
+  const waitingFor = (i: number) => partial && i >= 4 && i !== 12;
+  function openBank() {
+    setPage(Math.floor(lastBank / 4));
+    setSource(null);
+    setPanel('Gapless Bank');
+  }
+  function play(i: number, fromSet = false) {
+    if (offline) return;
+    setSource(null);
+    setPanel('');
+    if (waitingFor(i)) {
+      setNotice(bank[i]?.slot + ' is waiting · Prepare it in Library');
+      return;
+    }
+    setNotice('');
+    setInSet(fromSet);
+    if (i === rig) return;
+    if (outside) setAtlasScene(current);
+    if (i >= 0) setLastBank(i);
+    setFootSelected(false);
+    setRig(i);
+    setCurrent(bank[i]?.opening ?? atlasScene);
+  }
+  const items =
+    source === 'Set list'
+      ? setOrder.map((i) => library[i + 1]!)
+      : source === 'Favourites'
+        ? library.filter((p) => favourites.includes(p.index))
+        : library;
   if (panel)
     return (
       <section className="gig-study">
@@ -456,26 +513,14 @@ function GigPreview({ full, scenario }: Props) {
             <div className="gig-choices">
               {bank
                 .slice(page * 4, page * 4 + 4)
-                .map(({ name: title, slot, opening }, index) => {
+                .map(({ name: title, slot }, index) => {
                   const i = page * 4 + index;
-                  const waiting = partial && i >= 4 && i !== 12;
+                  const waiting = waitingFor(i);
                   return (
                     <button
                       key={title}
                       disabled={offline}
-                      onClick={() => {
-                        setPanel('');
-                        if (waiting) {
-                          setNotice(
-                            slot + ' is waiting · Prepare it in Library',
-                          );
-                          return;
-                        }
-                        setFootSelected(false);
-                        setRig(i);
-                        setNotice('');
-                        setCurrent(opening);
-                      }}
+                      onClick={() => play(i)}
                     >
                       {slot} · {title}
                       {waiting ? ' · Waiting' : ''}
@@ -518,13 +563,20 @@ function GigPreview({ full, scenario }: Props) {
       </header>
       <div className="gig-preset">
         <button
-          onClick={() => {
-            setPage(Math.max(0, Math.floor(rig / 4)));
-            setPanel('Gapless Bank');
-          }}
+          disabled={offline}
+          aria-haspopup="dialog"
+          onClick={() => setSource('Library')}
         >
-          <b>{outside ? 'Library' : list ? '03/12' : active?.slot}</b>
+          <span className="sr-only">Choose preset</span>
+          <b>
+            {outside
+              ? 'Library'
+              : list
+                ? position + 1 + '/' + setOrder.length
+                : active?.slot}
+          </b>
           <span>{name}</span>
+          <CaretDown aria-hidden="true" className="shrink-0" />
         </button>
         {alert ? (
           <strong role="status">{alert}</strong>
@@ -570,7 +622,9 @@ function GigPreview({ full, scenario }: Props) {
       <div className="gig-role">
         <span>
           {list
-            ? 'Next · Northern Lights'
+            ? next
+              ? 'Next · ' + next.name
+              : 'End of set'
             : outside
               ? '8 scenes'
               : 'A–D · Scenes'}
@@ -604,16 +658,11 @@ function GigPreview({ full, scenario }: Props) {
         ))}
       </div>
       <footer>
-        <button
-          onClick={() => {
-            setPage(Math.max(0, Math.floor(rig / 4)));
-            setPanel('Gapless Bank');
-          }}
-        >
+        <button onClick={openBank}>
           <SquaresFour />
           Gapless Bank
         </button>
-        <button onClick={() => setPanel('Set list')}>
+        <button disabled={offline} onClick={() => setSource('Set list')}>
           <List />
           Set list
         </button>
@@ -622,6 +671,65 @@ function GigPreview({ full, scenario }: Props) {
           Tuner
         </button>
       </footer>
+      {source && (
+        <Sheet
+          open
+          onOpenChange={(open) => {
+            if (!open) setSource(null);
+          }}
+        >
+          <SheetContent
+            onOpenChange={(open) => {
+              if (!open) setSource(null);
+            }}
+          >
+            <SheetHeader
+              title="Choose preset"
+              description={
+                'Playing · ' +
+                name +
+                ' · ' +
+                (partial ? '5' : '32') +
+                '/32 loaded'
+              }
+            />
+            <SheetBody>
+              <div
+                className="grid grid-cols-2 gap-2"
+                role="group"
+                aria-label="Preset source"
+              >
+                {(['Library', 'Favourites', 'Set list'] as const).map((tab) => (
+                  <Button
+                    key={tab}
+                    variant={tab === source ? 'default' : 'outline'}
+                    aria-pressed={tab === source}
+                    onClick={() => setSource(tab)}
+                  >
+                    {tab}
+                  </Button>
+                ))}
+                <Button variant="outline" onClick={openBank}>
+                  Gapless Bank
+                </Button>
+              </div>
+              <FocusPresetList
+                key={source}
+                presets={items}
+                active={library[rig + 1]}
+                choose={(item) => play(item.index, source === 'Set list')}
+                detail={({ index, id }) =>
+                  index === rig
+                    ? 'Playing'
+                    : index === -1
+                      ? '8 scenes'
+                      : id + (waitingFor(index) ? ' · Waiting' : ' · Ready')
+                }
+              />
+            </SheetBody>
+          </SheetContent>
+        </Sheet>
+      )}
     </section>
   );
 }
@@ -667,6 +775,39 @@ const at = (value: string, isRotated = false, full = false): Story => ({
   args: { full },
 });
 export const Responsive: Story = {};
+export const ChoosePreset: Story = {
+  render: (args) => <GigPreview {...args} openPicker />,
+};
+export const AtlasAndBack: Story = {
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(screen.getByRole('button', { name: 'Gapless Bank' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Previous page' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: /8A/ }));
+    await userEvent.click(
+      screen.getByRole('button', { name: /Choose preset.*Sunday Hymn/ }),
+    );
+    const picker = within(await body.findByRole('dialog'));
+    await userEvent.type(picker.getByRole('searchbox'), 'atlas');
+    await userEvent.click(
+      picker.getByRole('button', { name: /All-Night Atlas/ }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Big Finish/ }));
+    await expect(
+      screen.getByRole('heading', { name: 'Big Finish' }),
+    ).toBeVisible();
+    await expect(screen.getByText('32/32 loaded')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Gapless Bank' }));
+    await userEvent.click(screen.getByRole('button', { name: /8B/ }));
+    await expect(
+      screen.getByRole('button', { name: /Open Heavens/ }),
+    ).toBeVisible();
+    await expect(screen.getByText('32/32 loaded')).toBeVisible();
+  },
+};
 export const FoldPortrait = at('foldOpen');
 export const FoldPortraitFull = at('foldOpen', false, true);
 export const FoldLandscape = at('foldOpen', true);
