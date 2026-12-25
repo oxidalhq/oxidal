@@ -46,6 +46,8 @@ export function PracticePanel({
   onChange,
   onTempo,
   onFirstBeat,
+  onMetronome,
+  renderWaveform,
   className,
 }: {
   /** Seconds. */
@@ -60,7 +62,17 @@ export function PracticePanel({
   /** Explicit edits only; never called on mount or confirmed readback. */
   onChange?: (state: PracticeState) => void;
   onTempo?: (bpm: number) => void;
+  /** Draws the waveform in place of the built-in one. */
+  renderWaveform?: (view: {
+    position: number;
+    loop: PracticeState['loop'];
+    looping: boolean;
+    seek: (position: number) => void;
+    setLoop: (loop: NonNullable<PracticeState['loop']>) => void;
+  }) => React.ReactNode;
   onFirstBeat?: () => void;
+  /** Opens the metronome, which then holds the click's level and tempo. */
+  onMetronome?: () => void;
   className?: string;
 }) {
   const bars = waveform;
@@ -135,75 +147,85 @@ export function PracticePanel({
         </span>
       </div>
 
-      <div
-        ref={wave}
-        role="slider"
-        tabIndex={0}
-        aria-label="Waveform. Tap to move the playhead, drag to choose a loop."
-        aria-valuemin={0}
-        aria-valuemax={Math.round(duration)}
-        aria-valuenow={Math.round(position)}
-        aria-valuetext={formatTime(position)}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowRight')
-            edit({ position: Math.min(duration, position + 5) });
-          if (e.key === 'ArrowLeft')
-            edit({ position: Math.max(0, position - 5) });
-          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
-            e.preventDefault();
-        }}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = at(e);
-          edit({ position: drag.current });
-        }}
-        onPointerMove={(e) => {
-          if (drag.current === null) return;
-          const t = at(e);
-          if (Math.abs(t - drag.current) > duration / 100) {
-            edit({
-              loop: {
-                a: Math.min(drag.current, t),
-                b: Math.max(drag.current, t),
-              },
-              looping: true,
-            });
-          }
-        }}
-        onPointerUp={() => (drag.current = null)}
-        onPointerCancel={() => (drag.current = null)}
-        onLostPointerCapture={() => (drag.current = null)}
-        className="relative flex h-20 touch-none items-center gap-px rounded-lg border border-border bg-background px-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        {loop && (
+      {renderWaveform ? (
+        renderWaveform({
+          position,
+          loop,
+          looping,
+          seek: (next) => edit({ position: next }),
+          setLoop: (next) => edit({ loop: next, looping: true }),
+        })
+      ) : (
+        <div
+          ref={wave}
+          role="slider"
+          tabIndex={0}
+          aria-label="Waveform. Tap to move the playhead, drag to choose a loop."
+          aria-valuemin={0}
+          aria-valuemax={Math.round(duration)}
+          aria-valuenow={Math.round(position)}
+          aria-valuetext={formatTime(position)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowRight')
+              edit({ position: Math.min(duration, position + 5) });
+            if (e.key === 'ArrowLeft')
+              edit({ position: Math.max(0, position - 5) });
+            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
+              e.preventDefault();
+          }}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            drag.current = at(e);
+            edit({ position: drag.current });
+          }}
+          onPointerMove={(e) => {
+            if (drag.current === null) return;
+            const t = at(e);
+            if (Math.abs(t - drag.current) > duration / 100) {
+              edit({
+                loop: {
+                  a: Math.min(drag.current, t),
+                  b: Math.max(drag.current, t),
+                },
+                looping: true,
+              });
+            }
+          }}
+          onPointerUp={() => (drag.current = null)}
+          onPointerCancel={() => (drag.current = null)}
+          onLostPointerCapture={() => (drag.current = null)}
+          className="relative flex h-20 touch-none items-center gap-px rounded-lg border border-border bg-background px-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {loop && (
+            <span
+              aria-hidden="true"
+              className={cn(
+                'absolute inset-y-0 border-x-2 border-foreground',
+                looping ? 'bg-foreground/10' : 'border-dashed',
+              )}
+              style={{ left: pct(loop.a), width: pct(loop.b - loop.a) }}
+            />
+          )}
+          {bars.map((h, i) => (
+            <span
+              key={i}
+              aria-hidden="true"
+              className={cn(
+                'flex-1 rounded-full',
+                (i / bars.length) * duration < position
+                  ? 'bg-foreground'
+                  : 'bg-wire',
+              )}
+              style={{ height: `${h * 100}%` }}
+            />
+          ))}
           <span
             aria-hidden="true"
-            className={cn(
-              'absolute inset-y-0 border-x-2 border-foreground',
-              looping ? 'bg-foreground/10' : 'border-dashed',
-            )}
-            style={{ left: pct(loop.a), width: pct(loop.b - loop.a) }}
+            className="absolute inset-y-0 w-0.5 bg-brand"
+            style={{ left: pct(position) }}
           />
-        )}
-        {bars.map((h, i) => (
-          <span
-            key={i}
-            aria-hidden="true"
-            className={cn(
-              'flex-1 rounded-full',
-              (i / bars.length) * duration < position
-                ? 'bg-foreground'
-                : 'bg-wire',
-            )}
-            style={{ height: `${h * 100}%` }}
-          />
-        ))}
-        <span
-          aria-hidden="true"
-          className="absolute inset-y-0 w-0.5 bg-brand"
-          style={{ left: pct(position) }}
-        />
-      </div>
+        </div>
+      )}
       <div className="flex justify-between font-mono text-xs text-muted-foreground tabular-nums">
         <span>{formatTime(position)}</span>
         <span>{formatTime(duration)}</span>
@@ -306,19 +328,21 @@ export function PracticePanel({
           >
             Click
           </Toggle>
-          <SegmentedControl
-            size="sm"
-            value={timing}
-            onValueChange={(timing) =>
-              edit({ timing: timing === 'steady' ? 'steady' : 'beats' })
-            }
-            aria-label="Click timing"
-            disabled={!click}
-          >
-            <Segment value="beats">Follow the song</Segment>
-            <Segment value="steady">Steady tempo</Segment>
-          </SegmentedControl>
-          {click && timing === 'steady' && (
+          {(click || !onMetronome) && (
+            <SegmentedControl
+              size="sm"
+              value={timing}
+              onValueChange={(timing) =>
+                edit({ timing: timing === 'steady' ? 'steady' : 'beats' })
+              }
+              aria-label="Click timing"
+              disabled={!click}
+            >
+              <Segment value="beats">Follow the song</Segment>
+              <Segment value="steady">Steady tempo</Segment>
+            </SegmentedControl>
+          )}
+          {!onMetronome && click && timing === 'steady' && (
             <div className="w-28">
               <NumberField
                 size="sm"
@@ -343,8 +367,18 @@ export function PracticePanel({
               First beat here
             </Button>
           )}
+          {onMetronome && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="ml-auto"
+              onClick={onMetronome}
+            >
+              Metronome
+            </Button>
+          )}
         </div>
-        {click && (
+        {!onMetronome && click && (
           <Slider
             label="Click level"
             min={-40}
