@@ -276,6 +276,9 @@ export async function checkFocusRig(browser, origin) {
   await undo();
   assert.deepEqual(await changes(), original);
   const button = (name) => page.getByRole('button', { name, exact: true });
+  // The hover bar on the canvas has a Delete with the same name.
+  const deleteInPanel = (name) =>
+    page.locator('button[data-variant][aria-label="Delete ' + name + '"]');
   await button('Routing').click();
   await button('Path above').click();
   await gap('Echo B', 'Echo A').waitFor();
@@ -346,10 +349,10 @@ export async function checkFocusRig(browser, origin) {
   await button(/Mode Tape/).waitFor();
   await undo();
   await button(/Mode Digital/).waitFor();
-  await button('Delete Echo B').click();
+  await deleteInPanel('Echo B').click();
   await button('Cancel').click();
   await gap('Brit 4×12 B', 'Echo B').waitFor();
-  await button('Delete Echo B').click();
+  await deleteInPanel('Echo B').click();
   await button('Delete').click();
   await card('echo-B').waitFor({ state: 'detached' });
   await undo();
@@ -458,7 +461,7 @@ export async function checkFocusRig(browser, origin) {
       origin +
         '/iframe.html?id=focus-experience-workspace--live-show&viewMode=story',
     );
-    await button('Delete Echo B').waitFor();
+    await deleteInPanel('Echo B').waitFor();
     await page.evaluate(() => document.fonts.ready);
     await settle();
     const covered = await page.evaluate(() => {
@@ -485,7 +488,7 @@ export async function checkFocusRig(browser, origin) {
     });
     assert.deepEqual(covered, [], width + ' × ' + height + ' covered controls');
     if (width === 344) {
-      await button('Delete Echo B').click();
+      await deleteInPanel('Echo B').click();
       await button('Cancel').click();
     }
     {
