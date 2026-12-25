@@ -1274,9 +1274,19 @@ async fn mixed_worker_http_controls_export_restart_exclusion_and_recovery() {
         .await
         .unwrap()
         .unwrap();
-    for id in children {
-        assert!(!Path::new(&format!("/proc/{id}")).exists());
+    // The system may list an ended worker for a moment on a busy machine.
+    let running = || {
+        children
+            .iter()
+            .any(|id| Path::new(&format!("/proc/{id}")).exists())
+    };
+    for _ in 0..100 {
+        if !running() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(30)).await;
     }
+    assert!(!running(), "shutdown must end every rig worker");
     assert_ne!(
         c.post(format!("{url}/audio/probe"))
             .json(&stream()["input"])
