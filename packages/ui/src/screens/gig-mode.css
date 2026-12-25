@@ -293,3 +293,21 @@
   text-decoration: underline double;
   text-underline-offset: 2px;
 }
+
+.gig-study[data-scenes='0'] .gig-cue h1 {
+  overflow-wrap: anywhere;
+  font-size: clamp(30px, min(10vw, 11vh), 92px);
+}
+.gig-study header button[aria-label='Gig Mode tools'] {
+  font-weight: 740;
+  gap: 2px;
+}
+@media (max-width: 365px) {
+  .gig-study header button[aria-label='Gig Mode tools'] svg {
+    display: none;
+  }
+}
+.gig-choices button[aria-pressed='true'] {
+  background: var(--foreground);
+  color: var(--background);
+}

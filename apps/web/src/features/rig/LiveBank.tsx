@@ -32,6 +32,7 @@ import {
   readBank,
   recallBankEntry,
 } from '../../presetChoices';
+import { type GigSession, GigStage } from '../stage/GigStage';
 import { useBankControllers } from './useBankControllers';
 
 function useBankDisclosure(preference: string, initial: boolean) {
@@ -63,7 +64,9 @@ export function LiveBank({
   disabled,
   onRefresh,
   perform,
+  gig,
 }: {
+  gig?: GigSession;
   state: RigAudioState;
   disabled: boolean;
   onRefresh: (next: RigAudioState) => void;
@@ -90,6 +93,7 @@ export function LiveBank({
     !perform,
   );
   const playing = state.configured?.revision;
+  const inGig = !!gig;
   useEffect(() => {
     let active = true;
     let request = 0;
@@ -98,7 +102,7 @@ export function LiveBank({
       try {
         const bank = await readBank();
         if (!active || current !== request) return;
-        if (!bank.length) {
+        if (!bank.length && !inGig) {
           setEntries([]);
           return;
         }
@@ -126,7 +130,7 @@ export function LiveBank({
       window.removeEventListener('oxidal-bank-change', refresh);
       window.removeEventListener('focus', refresh);
     };
-  }, [state.session]);
+  }, [state.session, inGig]);
   async function saveMode(input: string, automatic: boolean) {
     if (!mapping || disabled || savingMode) return;
     setSavingMode(true);
@@ -290,6 +294,21 @@ export function LiveBank({
       setPending(false);
     }
   }
+  if (gig)
+    return (
+      <GigStage
+        {...gig}
+        state={state}
+        disabled={disabled || pending}
+        error={error || gig.error}
+        controllers={controllers}
+        entries={entries}
+        rows={rows}
+        choices={choices}
+        select={select}
+        onRefresh={onRefresh}
+      />
+    );
   return (
     <div className="min-w-0">
       {perform && choices.length > 1 && (

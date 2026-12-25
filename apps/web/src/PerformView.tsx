@@ -263,6 +263,7 @@ export function PerformView({
   switching = false,
   onToggle,
   onEdit,
+  onGig,
   knobs,
   bank,
   scenes,
@@ -286,6 +287,7 @@ export function PerformView({
   switching?: boolean;
   onToggle: (blockId: string) => void;
   onEdit: () => void;
+  onGig?: () => void;
   /** Performance knob strip, rendered by the rig that owns the controls. */
   knobs?: React.ReactNode;
   bank?: React.ReactNode;
@@ -695,6 +697,7 @@ export function PerformView({
           </div>
           {focus && (
             <div className="flex min-w-0 flex-wrap items-center gap-2">
+              {onGig && <Button onClick={onGig}>Gig Mode</Button>}
               {viewChoice}
               {mode === 'play' && layoutChoice}
               <TunerButton />

@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 type WakeStatus = 'off' | 'requesting' | 'active' | 'paused' | 'denied';
 
 /** Browser display preferences, independent of the audio session and current view. */
-export function useScreenSession() {
+export function useScreenSession(forceAwake = false) {
   const wakeSupported = window.isSecureContext && !!navigator.wakeLock;
   const fullscreenSupported =
     !!document.fullscreenEnabled &&
@@ -29,7 +29,7 @@ export function useScreenSession() {
     } catch {
       /* This page session still works without preference storage. */
     }
-    if (!keepAwake || !wakeSupported) return;
+    if ((!keepAwake && !forceAwake) || !wakeSupported) return;
     let disposed = false;
     let pending = false;
     let sentinel: WakeLockSentinel | null = null;
@@ -77,7 +77,7 @@ export function useScreenSession() {
       document.removeEventListener('visibilitychange', visibility);
       if (sentinel) void sentinel.release().catch(() => undefined);
     };
-  }, [keepAwake, wakeSupported, attempt]);
+  }, [forceAwake, keepAwake, wakeSupported, attempt]);
   useEffect(() => {
     const changed = () => setFullscreen(!!document.fullscreenElement);
     document.addEventListener('fullscreenchange', changed);

@@ -92,7 +92,7 @@ measurement before playing. It uses processor time and can cause dropouts.
 
 With startup set to follow the last rig, Oxidal saves the prepared group
 after audio starts successfully. A fixed startup rig keeps its own settings.
-Check readiness on the device before a show. In Perform, **Library · Choose preset**
+Check readiness on the device before a show. In Focus, tap the preset name in **Gig Mode**. In Perform, **Library · Choose preset**
 shows sounds ready in the current session. Picking the extra sound keeps the
 bank available. Tap a ready bank pad to return.
 

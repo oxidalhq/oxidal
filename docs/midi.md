@@ -12,7 +12,7 @@ pages, try **Auto Scene**.
 2. In **Library → Gapless Bank → Add presets**, choose rigs from Mine, Oxidal or TONE3000. For a first try, pick one rig with scenes and one without.
 3. Save your edits. If prompted, choose **Prepare & restart audio** before playing. This briefly stops audio. Look for **Playing** on the current rig and **Ready** on the one you want to switch to.
 4. Open **Settings → MIDI → Gapless Bank programs**. Choose the matching input, channel and layout. Assign the rigs, then choose **Save program layout**.
-5. Open **Perform → Play** and expand **Gapless Bank**. Pick **Manual** or **Auto Scene** for that controller. Press a switch and check the playing rig and scene. The info button explains what the next press will do.
+5. In Focus, tap the **Gig Mode** heading for performance tools. Open **Perform → Play** and expand **Gapless Bank**. Pick **Manual** or **Auto Scene** for that controller. Press a switch and check the playing rig and scene. The info button explains what the next press will do.
 
 Oxidal saves the mode on the device. You can close the browser and keep playing.
 

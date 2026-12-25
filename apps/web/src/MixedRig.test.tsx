@@ -47,6 +47,10 @@ vi.mock('./features/stage/StageControls', () => ({
   StageControls: () => null,
 }));
 vi.mock('./api', () => ({
+  setOrder: async () => ({ revision: 'one', entries: [] }),
+  guitarProfiles: async () => null,
+  monitoring: async () => null,
+  midiMap: async () => ({ bank_profiles: [] }),
   keepReady: vi.fn(async () => ({ revisions: [] })),
   rigAudioState: vi.fn(),
   rigAudioCommand: vi.fn(),
@@ -2765,4 +2769,18 @@ it('closes the + chooser when another preset starts playing', async () => {
     { timeout: 5000 },
   );
   narrow = false;
+});
+
+it('opens Gig Mode from Focus and restores the same editor without sending an audio command', async () => {
+  setup('mine', [], false, false, {}, vi.fn(), true);
+  const enter = await screen.findByRole('button', { name: 'Gig Mode' });
+  await waitFor(() => expect(enter).toBeEnabled());
+  fireEvent.click(enter);
+  const stage = await screen.findByRole('region', { name: 'Gig Mode' });
+  expect(within(stage).getByText('Single sound')).toBeVisible();
+  fireEvent.click(within(stage).getByText('Rig'));
+  expect(
+    await screen.findByRole('region', { name: 'Focus rig' }),
+  ).toBeVisible();
+  expect(rigAudioCommand).not.toHaveBeenCalled();
 });

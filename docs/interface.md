@@ -248,6 +248,19 @@ never change the sound.
 - Limits: 20,000 characters a note, 100 notes and 256 KB of note text a preset.
 - Notes are read-only while Protect is on.
 
+## Gig Mode
+
+On a running Focus rig, tap **Gig Mode** (the lightning symbol on phones).
+**Rig** returns to the editor. The **Gig Mode** heading opens the other
+performance controls, including switch layouts and MIDI setup. Tap **Gig Mode**
+there to return. The browser requests a screen wake lock while this view is open
+when the device supports it.
+
+- **Essentials** shows the playing sound, scene, available factory cue, active guitar and controller status. The slot number and scene letter are independent.
+- **Full** adds the live input and output meters, processing load, late blocks, XRUNs, sample rate, buffer and temperature.
+- Tap the preset name to search ready Library sounds, browser favourites or the set list. An unprepared song stays waiting. **Gapless Bank** groups the saved order into pages of four. Browsing pages leaves the current sound playing.
+- **Tuner** opens the shared tuner. A lost connection marks the last known sound and blocks recalls until the connection recovers.
+
 ## Perform
 
 **Perform** replaces the editor with pads for playing. **Edit** returns to the
