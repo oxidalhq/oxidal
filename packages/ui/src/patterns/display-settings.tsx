@@ -7,6 +7,8 @@ import type { ReactNode } from 'react';
 import { Button } from '../components/ui/button';
 import { Segment, SegmentedControl } from '../components/ui/segmented';
 import { Switch } from '../components/ui/switch';
+import type { ScreenAwake } from '../lib/screen-awake';
+import { ScreenAwakeOptions } from './screen-awake';
 import { SettingGroup, SettingRow } from './settings-page';
 
 /**
@@ -18,11 +20,7 @@ export function DisplaySettings({
   onModeChange,
   status,
   onStatusChange,
-  keepAwake,
-  onKeepAwakeChange,
-  wakeSupported = true,
-  wakeStatus,
-  onRetryWake,
+  awake,
   fullscreen,
   fullscreenSupported = true,
   fullscreenError,
@@ -35,11 +33,7 @@ export function DisplaySettings({
   onModeChange: (mode: string) => void;
   status: 'simple' | 'detailed';
   onStatusChange: (status: 'simple' | 'detailed') => void;
-  keepAwake: boolean;
-  onKeepAwakeChange: (enabled: boolean) => void;
-  wakeSupported?: boolean;
-  wakeStatus?: 'off' | 'requesting' | 'active' | 'paused' | 'denied';
-  onRetryWake?: () => void;
+  awake: ScreenAwake;
   fullscreen: boolean;
   fullscreenSupported?: boolean;
   fullscreenError?: string;
@@ -107,49 +101,9 @@ export function DisplaySettings({
         </SettingRow>
       </SettingGroup>
       <SettingGroup title="Screen">
-        <SettingRow
-          id="screen-awake"
-          label="Keep screen awake"
-          caption="While this page is open."
-        >
-          <Switch
-            id="screen-awake"
-            checked={keepAwake}
-            onCheckedChange={onKeepAwakeChange}
-            disabled={!wakeSupported}
-          />
+        <SettingRow label="Keep screen awake" stacked>
+          <ScreenAwakeOptions awake={awake} />
         </SettingRow>
-        {wakeStatus !== undefined && (
-          <p
-            role="status"
-            aria-label="Screen awake status"
-            className="my-2 text-sm text-muted-foreground"
-          >
-            {!wakeSupported
-              ? 'Keep-awake unavailable: use HTTPS and a supported browser.'
-              : {
-                  off: 'Screen awake: off',
-                  requesting: 'Screen awake: requesting',
-                  active: 'Screen awake: active',
-                  paused: 'Screen awake: paused by browser',
-                  denied:
-                    'Screen awake: not allowed by browser or power settings',
-                }[wakeStatus]}
-          </p>
-        )}
-        {keepAwake &&
-          wakeSupported &&
-          (wakeStatus === 'paused' || wakeStatus === 'denied') &&
-          onRetryWake && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="justify-self-start"
-              onClick={onRetryWake}
-            >
-              Retry keep-awake
-            </Button>
-          )}
         <SettingRow label="Fullscreen">
           <Button
             size="sm"

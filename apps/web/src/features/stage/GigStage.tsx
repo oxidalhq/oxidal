@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 
+import { ScreenAwakeContext } from '@oxidal/design-system/lib/screen-awake';
 import type { GaplessEntry } from '@oxidal/design-system/patterns/gapless-bank';
 import { playingCue } from '@oxidal/design-system/patterns/gig-guides';
 import { GigMode } from '@oxidal/design-system/patterns/gig-mode';
@@ -22,7 +23,6 @@ import { useMonitorFeed } from '../../monitorFeed';
 import type { BankEntry } from '../../presetChoices';
 import { requestTuner } from '../../tunerNavigation';
 import { useGuitars } from '../../useGuitars';
-import { useScreenSession } from '../../useScreenSession';
 import { readFavourites } from '../library/favourites';
 import type { useBankControllers } from '../rig/useBankControllers';
 
@@ -95,7 +95,11 @@ export function GigStage({
   onRig,
   onTools,
 }: Props) {
-  useScreenSession(true);
+  const setGig = useContext(ScreenAwakeContext)?.setGig;
+  useEffect(() => {
+    setGig?.(true);
+    return () => setGig?.(false);
+  }, [setGig]);
   const [full, setFull] = useSessionState('gig-detail', false);
   const { profiles } = useGuitars();
   const { snapshot, disconnected } = useMonitorFeed(full ? 250 : 1000);

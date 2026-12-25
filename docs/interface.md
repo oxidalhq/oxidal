@@ -408,9 +408,18 @@ or saving a new version keeps that date.
 **Settings → Display** offers Default, Night, Sunlight and E-paper modes, plus
 **Enter fullscreen** and **Keep screen awake**.
 
-- Keep screen awake is off by default and needs a trusted HTTPS connection.
-- The browser can release it when you leave the tab or lock the device. Return
-  to the page to resume.
+Tap the sun in Rig or Gig Mode to change **Keep screen awake**. Settings
+shows the same choice. The preference belongs to this browser.
+
+- **Auto** is the default. It keeps the screen awake in Gig Mode only.
+- **Always on** requests an awake screen wherever Oxidal is visible. This
+  preserves the old setting if you had turned it on.
+- **System default** leaves the screen timeout to your device, even in Gig Mode.
+
+A filled sun means the browser is keeping the screen awake. An outline means
+the screen can sleep. If a warning appears, tap it to check the reason and retry.
+Use a supported browser over trusted HTTPS. Switching tabs or locking the phone
+can release the request. Oxidal asks again when the page becomes visible.
 
 ## Classic layout
 

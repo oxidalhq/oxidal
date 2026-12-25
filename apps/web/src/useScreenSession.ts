@@ -4,32 +4,43 @@
 
 import { useEffect, useState } from 'react';
 
-type WakeStatus = 'off' | 'requesting' | 'active' | 'paused' | 'denied';
+import type {
+  ScreenAwake,
+  WakeMode,
+  WakeStatus,
+} from '@oxidal/design-system/lib/screen-awake';
 
 /** Browser display preferences, independent of the audio session and current view. */
-export function useScreenSession(forceAwake = false) {
+export function useScreenSession() {
   const wakeSupported = window.isSecureContext && !!navigator.wakeLock;
   const fullscreenSupported =
     !!document.fullscreenEnabled &&
     typeof document.documentElement.requestFullscreen === 'function';
-  const [keepAwake, setKeepAwake] = useState(() => {
+  const [gig, setGig] = useState(false);
+  const [mode, change] = useState<WakeMode>(() => {
     try {
-      return localStorage.getItem('oxidal.keepAwake') === 'true';
+      const saved = localStorage.getItem('oxidal.keepAwake');
+      if (saved === 'true' || saved === 'always') return 'always';
+      if (saved === 'system') return 'system';
     } catch {
-      return false;
+      // Private browsing can disable storage.
     }
+    return 'auto';
   });
+  const wanted = mode === 'always' || (mode === 'auto' && gig);
   const [wakeStatus, setWakeStatus] = useState<WakeStatus>('off');
   const [attempt, setAttempt] = useState(0);
   const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement);
   const [fullscreenError, setFullscreenError] = useState('');
   useEffect(() => {
     try {
-      localStorage.setItem('oxidal.keepAwake', String(keepAwake));
+      localStorage.setItem('oxidal.keepAwake', mode);
     } catch {
       /* This page session still works without preference storage. */
     }
-    if ((!keepAwake && !forceAwake) || !wakeSupported) return;
+  }, [mode]);
+  useEffect(() => {
+    if (!wanted || !wakeSupported) return;
     let disposed = false;
     let pending = false;
     let sentinel: WakeLockSentinel | null = null;
@@ -71,13 +82,13 @@ export function useScreenSession(forceAwake = false) {
       }
     }
     document.addEventListener('visibilitychange', visibility);
-    void acquire();
+    visibility();
     return () => {
       disposed = true;
       document.removeEventListener('visibilitychange', visibility);
       if (sentinel) void sentinel.release().catch(() => undefined);
     };
-  }, [forceAwake, keepAwake, wakeSupported, attempt]);
+  }, [wanted, wakeSupported, attempt]);
   useEffect(() => {
     const changed = () => setFullscreen(!!document.fullscreenElement);
     document.addEventListener('fullscreenchange', changed);
@@ -93,12 +104,15 @@ export function useScreenSession(forceAwake = false) {
       setFullscreenError('Fullscreen was not allowed by this browser.');
     }
   }
+  const awake: ScreenAwake = {
+    mode,
+    change,
+    setGig,
+    status: !wanted ? 'off' : !wakeSupported ? 'unavailable' : wakeStatus,
+    retry: () => setAttempt((value) => value + 1),
+  };
   return {
-    keepAwake,
-    setKeepAwake,
-    wakeSupported,
-    wakeStatus: keepAwake ? wakeStatus : ('off' as const),
-    retryWake: () => setAttempt((value) => value + 1),
+    awake,
     fullscreen,
     fullscreenSupported,
     fullscreenError,

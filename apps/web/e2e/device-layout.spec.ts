@@ -661,10 +661,12 @@ test('stage display keeps screen awake across views and exposes fullscreen avail
       .getByRole('radio', { name: 'E-paper', exact: true })
       .click();
   }
-  const wake = page.getByRole('switch', {
-    name: 'Keep screen awake',
-    exact: true,
-  });
+  const wake = page
+    .getByRole('radiogroup', { name: 'Keep screen awake' })
+    .getByRole('radio', {
+      name: 'Always on',
+      exact: true,
+    });
   await wake.click();
   await expect(
     page.getByRole('status', { name: 'Screen awake status' }),

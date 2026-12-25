@@ -23,6 +23,7 @@ import {
 } from '../components/ui/sheet';
 import { FocusPresetList } from '../patterns/focus-preset-list';
 import { Meter } from '../widgets/meter';
+import { ScreenAwakeButton } from './screen-awake';
 
 type Source = 'Library' | 'Set list' | 'Favourites';
 type Choice = { id: string; name: string; detail?: string };
@@ -169,7 +170,7 @@ export function GigMode({
       data-scenes={choices.length}
       aria-label="Gig Mode"
     >
-      <header>
+      <header className="gig-header">
         <button onClick={onRig}>
           <CaretLeft />
           Rig
@@ -182,7 +183,8 @@ export function GigMode({
         ) : (
           <b>Gig Mode</b>
         )}
-        <div role="group" aria-label="Display detail">
+        <div role="group" aria-label="Display controls">
+          <ScreenAwakeButton />
           {['Essentials', 'Full'].map((v, i) => (
             <button
               key={v}

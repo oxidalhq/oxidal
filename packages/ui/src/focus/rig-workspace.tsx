@@ -40,10 +40,13 @@ import {
   removeStep,
 } from '../lib/route';
 import type { RouteAt } from '../lib/route-graph';
+import { ScreenAwakeContext } from '../lib/screen-awake';
 import { useMedia } from '../lib/use-media';
 import { BlockChooser } from '../patterns/block-chooser';
 import { amp, cab } from '../patterns/rig.fixtures';
 import { PresetActions } from '../patterns/rig-edit-history';
+import { ScreenAwakeButton } from '../patterns/screen-awake';
+import { useWakePreview } from '../patterns/screen-awake.demo';
 import { MODELS } from '../patterns/swap.fixtures';
 import type { BlockModel } from '../widgets/block-editor';
 import { BlockFullEditor } from '../widgets/block-editor';
@@ -223,6 +226,7 @@ function Workspace({
   const { sound, scene } = s;
   const transition = useSwitchReview(preset, setPreset, study);
   const favorites = useFavorites();
+  const awake = useWakePreview(false);
   const [leaving, leave] = useState<Preset | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const changes = preview ? sceneDelta(s, preview) : [];
@@ -670,6 +674,11 @@ function Workspace({
                 </>
               )}
             </Button>
+            {!perform && (
+              <ScreenAwakeContext.Provider value={awake}>
+                <ScreenAwakeButton />
+              </ScreenAwakeContext.Provider>
+            )}
             {protect && (
               <Button
                 size="icon"

@@ -1,0 +1,124 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+import { Sun, WarningCircle } from '@phosphor-icons/react';
+import { useContext, useId } from 'react';
+
+import { Button } from '../components/ui/button';
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetHeader,
+  SheetTrigger,
+} from '../components/ui/sheet';
+import {
+  type ScreenAwake,
+  ScreenAwakeContext,
+  wakeChoices,
+  wakeMessages,
+} from '../lib/screen-awake';
+
+export function ScreenAwakeOptions({ awake }: { awake: ScreenAwake }) {
+  const group = useId();
+  return (
+    <div className="grid gap-2">
+      <div
+        role="radiogroup"
+        aria-label="Keep screen awake"
+        className="grid gap-1"
+      >
+        {wakeChoices.map(([value, label, detail]) => (
+          <label
+            key={value}
+            className="flex min-h-touch cursor-pointer items-center gap-3 rounded-lg p-2 hover:bg-muted has-checked:bg-muted"
+          >
+            <input
+              type="radio"
+              name={group}
+              aria-label={label}
+              aria-describedby={group + value}
+              className="size-4 shrink-0 accent-foreground"
+              checked={awake.mode === value}
+              onChange={() => awake.change(value)}
+            />
+            <span className="grid gap-0.5">
+              <strong>{label}</strong>
+              <span
+                id={group + value}
+                className="text-sm text-muted-foreground"
+              >
+                {detail}
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+      <p
+        role="status"
+        aria-label="Screen awake status"
+        className="text-sm text-muted-foreground"
+      >
+        {wakeMessages[awake.status]}
+      </p>
+      {(awake.status === 'paused' || awake.status === 'denied') && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="justify-self-start"
+          onClick={awake.retry}
+        >
+          Retry keep-awake
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function ScreenAwakeButton() {
+  const awake = useContext(ScreenAwakeContext);
+  if (!awake) return null;
+  const { status } = awake;
+  const warning =
+    status === 'paused' || status === 'denied' || status === 'unavailable';
+  const hint = wakeMessages[status];
+  return (
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="shrink-0"
+          aria-label="Keep screen awake"
+          aria-description={hint}
+          title={hint}
+          data-wake={status}
+        >
+          {warning ? (
+            <WarningCircle aria-hidden />
+          ) : (
+            <Sun
+              aria-hidden
+              weight={status === 'active' ? 'fill' : 'regular'}
+              className={
+                status === 'requesting'
+                  ? 'motion-safe:animate-pulse'
+                  : undefined
+              }
+            />
+          )}
+        </Button>
+      </SheetTrigger>
+      <SheetContent>
+        <SheetHeader
+          title="Keep screen awake"
+          description="Saved in this browser."
+        />
+        <SheetBody>
+          <ScreenAwakeOptions awake={awake} />
+        </SheetBody>
+      </SheetContent>
+    </Sheet>
+  );
+}

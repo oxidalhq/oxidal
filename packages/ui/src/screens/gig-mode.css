@@ -41,6 +41,16 @@
   border-bottom: 1px solid var(--border);
   padding-bottom: 8px;
 }
+.gig-study header.gig-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.gig-header > :first-child {
+  justify-self: start;
+}
+.gig-header > [role='group'] {
+  justify-self: end;
+}
 .gig-study header div {
   display: flex;
   border-radius: 9px;
@@ -317,11 +327,24 @@
   gap: 2px;
 }
 @media (max-width: 365px) {
-  .gig-study header button[aria-label='Gig Mode tools'] svg {
-    display: none;
+  .gig-study header div button {
+    padding-inline: 4px;
   }
 }
 .gig-choices button[aria-pressed='true'] {
   background: var(--foreground);
   color: var(--background);
+}
+
+/* Keep the title on the screen centre even when the controls need their own row. */
+@media (max-width: 519px) {
+  .gig-study header.gig-header {
+    grid-template-columns: auto 1fr;
+    row-gap: 2px;
+  }
+  .gig-header > :nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: center;
+  }
 }

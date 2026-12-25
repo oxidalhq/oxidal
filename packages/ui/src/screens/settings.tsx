@@ -41,6 +41,7 @@ import {
 } from '../patterns/engine-settings.demo';
 import { SoundCheck } from '../patterns/guitar-tools';
 import { NetworkSettingsDemo } from '../patterns/network-settings.demo';
+import { useWakePreview } from '../patterns/screen-awake.demo';
 import {
   SettingDisclosure,
   SettingGroup,
@@ -140,7 +141,7 @@ function Midi() {
 function Display() {
   const [mode, setMode] = useState('default');
   const [status, setStatus] = useState<'simple' | 'detailed'>('detailed');
-  const [awake, setAwake] = useState(true);
+  const awake = useWakePreview(false);
   const [fullscreen, setFullscreen] = useState(false);
   return (
     <DisplaySettings
@@ -148,8 +149,7 @@ function Display() {
       onModeChange={setMode}
       status={status}
       onStatusChange={setStatus}
-      keepAwake={awake}
-      onKeepAwakeChange={setAwake}
+      awake={awake}
       fullscreen={fullscreen}
       onToggleFullscreen={() => setFullscreen(!fullscreen)}
     />

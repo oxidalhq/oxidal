@@ -6,8 +6,10 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
+import { ScreenAwakeContext, type WakeStatus } from '../lib/screen-awake';
 import { atlas, bank } from '../patterns/gig-guides';
 import { GigMode } from '../patterns/gig-mode';
+import { useWakePreview } from '../patterns/screen-awake.demo';
 const readings = [
   'DSP 58%',
   'Late 0',
@@ -29,7 +31,7 @@ type Case =
   | 'No MIDI'
   | 'No scenes'
   | 'Long names';
-type Props = { full: boolean; scenario: Case };
+type Props = { full: boolean; scenario: Case; wake?: WakeStatus };
 
 const library = [
   { id: 'atlas', name: 'All-Night Atlas', index: -1 },
@@ -41,7 +43,9 @@ function GigPreview({
   full,
   scenario,
   openPicker = false,
+  wake,
 }: Props & { openPicker?: boolean }) {
+  const awake = useWakePreview(true, wake);
   const [atlasScene, setAtlasScene] = useState(0);
   const [inSet, setInSet] = useState(scenario === 'Set list');
   const [details, setDetails] = useState(full);
@@ -107,71 +111,73 @@ function GigPreview({
         : p.id + (waitingFor(p.index) ? ' · Waiting' : ' · Ready'),
   }));
   return (
-    <GigMode
-      full={details}
-      onFull={setDetails}
-      name={name ?? ''}
-      badge={
-        outside
-          ? 'Library'
-          : list
-            ? position + 1 + '/' + setOrder.length
-            : (active?.slot ?? '')
-      }
-      status={scenario === 'Muted' ? 'Output muted' : notice}
-      offline={offline}
-      readings={readings}
-      input={-12}
-      output={scenario === 'Muted' ? -60 : -6}
-      role={
-        scenario === 'No scenes'
-          ? 'Single sound'
-          : list
-            ? next
-              ? 'Next · ' + next.name
-              : 'End of set'
-            : outside
-              ? '8 scenes'
-              : 'A–D · Scenes'
-      }
-      midi={
-        scenario === 'No MIDI'
-          ? 'MIDI disconnected'
-          : footSelected
-            ? floor
-              ? 'Press D again for rigs.'
-              : 'Press C again for rigs'
-            : 'MIDI connected'
-      }
-      guitar={
-        'Ibanez JIVA10' + (rig === 0 || rig === 8 ? ' · −1 semitone' : '')
-      }
-      current={current}
-      scenes={scenario === 'No scenes' ? [] : choices}
-      onScene={(i) => {
-        setFootSelected(false);
-        setCurrent(i);
-        setNotice('');
-      }}
-      bank={bank.map((p, i) => ({
-        slot: p.slot,
-        name: p.name,
-        id: p.slot,
-        waiting: waitingFor(i),
-      }))}
-      bankIndex={rig}
-      library={presets}
-      favourites={presets.filter((p) => favourites.includes(p.index))}
-      songs={setOrder.map((i) => presets[i + 1]!)}
-      active={presets[rig + 1]!.id}
-      onPreset={(id, source) =>
-        play(presets.find((p) => p.id === id)!.index, source === 'Set list')
-      }
-      onRig={() => setPanel('Rig')}
-      onTuner={() => setPanel('Tuner')}
-      openPicker={openPicker}
-      onTools={() => setPanel('Performance tools')}
-    />
+    <ScreenAwakeContext.Provider value={awake}>
+      <GigMode
+        full={details}
+        onFull={setDetails}
+        name={name ?? ''}
+        badge={
+          outside
+            ? 'Library'
+            : list
+              ? position + 1 + '/' + setOrder.length
+              : (active?.slot ?? '')
+        }
+        status={scenario === 'Muted' ? 'Output muted' : notice}
+        offline={offline}
+        readings={readings}
+        input={-12}
+        output={scenario === 'Muted' ? -60 : -6}
+        role={
+          scenario === 'No scenes'
+            ? 'Single sound'
+            : list
+              ? next
+                ? 'Next · ' + next.name
+                : 'End of set'
+              : outside
+                ? '8 scenes'
+                : 'A–D · Scenes'
+        }
+        midi={
+          scenario === 'No MIDI'
+            ? 'MIDI disconnected'
+            : footSelected
+              ? floor
+                ? 'Press D again for rigs.'
+                : 'Press C again for rigs'
+              : 'MIDI connected'
+        }
+        guitar={
+          'Ibanez JIVA10' + (rig === 0 || rig === 8 ? ' · −1 semitone' : '')
+        }
+        current={current}
+        scenes={scenario === 'No scenes' ? [] : choices}
+        onScene={(i) => {
+          setFootSelected(false);
+          setCurrent(i);
+          setNotice('');
+        }}
+        bank={bank.map((p, i) => ({
+          slot: p.slot,
+          name: p.name,
+          id: p.slot,
+          waiting: waitingFor(i),
+        }))}
+        bankIndex={rig}
+        library={presets}
+        favourites={presets.filter((p) => favourites.includes(p.index))}
+        songs={setOrder.map((i) => presets[i + 1]!)}
+        active={presets[rig + 1]!.id}
+        onPreset={(id, source) =>
+          play(presets.find((p) => p.id === id)!.index, source === 'Set list')
+        }
+        onRig={() => setPanel('Rig')}
+        onTuner={() => setPanel('Tuner')}
+        openPicker={openPicker}
+        onTools={() => setPanel('Performance tools')}
+      />
+    </ScreenAwakeContext.Provider>
   );
 }
 const meta = {
@@ -350,6 +356,23 @@ export const Waiting: Story = {
 // The eight pads and the reconnect warning previously pushed the footer off screen.
 const checkFit: Story['play'] = async ({ canvasElement }) => {
   const gig = within(canvasElement).getByRole('region', { name: 'Gig Mode' });
+  const title = within(gig)
+    .getByRole('button', { name: 'Gig Mode tools' })
+    .getBoundingClientRect();
+  const controls = within(gig).getByRole('group', { name: 'Display controls' });
+  await expect(
+    within(controls).getByRole('button', { name: 'Keep screen awake' }),
+  ).toBeVisible();
+  await expect(
+    Math.abs(
+      title.left +
+        title.width / 2 -
+        gig.getBoundingClientRect().left -
+        gig.clientWidth / 2,
+    ),
+  ).toBeLessThan(1);
+  const box = controls.getBoundingClientRect();
+  await expect(box.top >= title.bottom || box.left >= title.right).toBe(true);
   await expect(gig.scrollWidth).toBeLessThanOrEqual(gig.clientWidth);
   await expect(gig.scrollHeight).toBeLessThanOrEqual(window.innerHeight);
   for (const button of within(gig).getAllByRole('button')) {
@@ -386,3 +409,42 @@ const xrFloor = (isRotated: boolean): Story => ({
 });
 export const XrFloorPortrait = xrFloor(false);
 export const XrFloorLandscape = xrFloor(true);
+
+export const KeepAwake: Story = {
+  args: { scenario: 'Floor view' },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement);
+    const open = screen.getByRole('button', { name: 'Keep screen awake' });
+    await expect(open).toHaveAttribute('data-wake', 'active');
+    await userEvent.click(open);
+    const sheet = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog'),
+    );
+    await expect(sheet.getByRole('radio', { name: 'Auto' })).toBeChecked();
+    await userEvent.click(sheet.getByRole('radio', { name: 'System default' }));
+    await expect(open).toHaveAttribute('data-wake', 'off');
+    await userEvent.click(sheet.getByRole('radio', { name: 'Auto' }));
+    await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
+    await expect(screen.getByRole('heading', { name: 'Solo' })).toBeVisible();
+  },
+};
+export const AwakePaused: Story = { args: { wake: 'paused' } };
+export const AwakeUnavailable: Story = { args: { wake: 'unavailable' } };
+export const AwakeDenied: Story = {
+  args: { wake: 'denied' },
+  play: async ({ canvasElement }) => {
+    const open = within(canvasElement).getByRole('button', {
+      name: 'Keep screen awake',
+    });
+    await expect(open).toHaveAttribute('data-wake', 'denied');
+    await userEvent.click(open);
+    const sheet = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog'),
+    );
+    await userEvent.click(
+      sheet.getByRole('button', { name: 'Retry keep-awake' }),
+    );
+    await expect(open).toHaveAttribute('data-wake', 'active');
+    await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
+  },
+};
