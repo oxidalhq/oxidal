@@ -8,7 +8,13 @@ import { expect, within } from 'storybook/test';
 
 import demo from './parallel-echo.json';
 
-const App = lazy(() => import('../../web/src/App'));
+// Loaded with the page, so a slow machine does not fail the story. The app
+// still starts after the simulated device is ready.
+const [app] = await Promise.all([
+  import('../../web/src/App'),
+  import('../../web/src/MixedRig'),
+]);
+const App = lazy(() => Promise.resolve(app));
 
 // Mount the shipping app. Only its device transport is simulated.
 function simulator() {

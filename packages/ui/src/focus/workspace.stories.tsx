@@ -7,6 +7,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, within } from 'storybook/test';
 
+// Loaded with the page, so a slow machine does not fail the stories that open it.
+import '../screens/settings';
 import { Caption, Eyebrow } from '../components/ui/text';
 import { cn } from '../lib/cn';
 import { layoutOf } from '../lib/dock-layout';
