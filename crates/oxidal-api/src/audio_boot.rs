@@ -33,6 +33,9 @@ pub(crate) enum Choice {
     },
     Mixed {
         settings: StartRig,
+        // Existing records without a scene keep the preset's initial scene.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scene: Option<String>,
     },
     Effects {
         settings: StartGraph,
@@ -65,7 +68,9 @@ impl Choice {
                 )
                 .validate()
             }
-            Self::Mixed { settings } => rig_recovery::Recovery::new(settings.clone()).validate(),
+            Self::Mixed { settings, .. } => {
+                rig_recovery::Recovery::new(settings.clone()).validate()
+            }
             Self::Effects { settings } => {
                 settings.validate()?;
                 settings
@@ -291,7 +296,7 @@ impl Policy {
     pub fn startup(&self) -> StartupState {
         let snapshot = self.snapshot();
         let target = match &snapshot {
-            Ok(Some(Choice::Mixed { settings })) => Some(oxidal_presets::LibraryReference {
+            Ok(Some(Choice::Mixed { settings, .. })) => Some(oxidal_presets::LibraryReference {
                 kind: oxidal_presets::LibraryKind::Rig,
                 id: settings.revision.clone(),
             }),
@@ -427,6 +432,7 @@ fn capture_saved(shared: &crate::Shared, capture: StartupCapture) -> Result<Choi
                 .read(&settings.revision)
                 .map_err(|e| e.to_string())?;
             Ok(Choice::Mixed {
+                scene: None,
                 settings: saved_mixed(settings),
             })
         }
@@ -624,12 +630,14 @@ mod tests {
             }],
         });
         p.set(Choice::Mixed {
+            scene: None,
             settings: mixed.clone(),
         })
         .unwrap();
         assert!(p.enabled(Role::Mixed));
-        let Some(Choice::Mixed { settings: restored }) =
-            Policy::new(path.clone()).snapshot().unwrap()
+        let Some(Choice::Mixed {
+            settings: restored, ..
+        }) = Policy::new(path.clone()).snapshot().unwrap()
         else {
             panic!("Missing mixed boot choice")
         };
@@ -641,6 +649,7 @@ mod tests {
         let pinned = saved_mixed(pinned);
         p.select(
             Choice::Mixed {
+                scene: None,
                 settings: pinned.clone(),
             },
             false,
@@ -654,6 +663,7 @@ mod tests {
         assert!(
             p.select(
                 Choice::Mixed {
+                    scene: None,
                     settings: mixed.clone()
                 },
                 true
@@ -675,6 +685,7 @@ mod tests {
         );
         p.select(
             Choice::Mixed {
+                scene: None,
                 settings: mixed.clone(),
             },
             false,
@@ -747,6 +758,7 @@ mod tests {
             }],
         });
         p.set(Choice::Mixed {
+            scene: None,
             settings: mixed.clone(),
         })
         .unwrap();
@@ -764,7 +776,13 @@ mod tests {
         std::fs::remove_dir(path.with_extension("tmp")).unwrap();
         let mut invalid = mixed;
         invalid.recall = None;
-        assert!(p.set(Choice::Mixed { settings: invalid }).is_err());
+        assert!(
+            p.set(Choice::Mixed {
+                settings: invalid,
+                scene: None
+            })
+            .is_err()
+        );
         let mut draft = settings;
         draft.draft = true;
         assert!(

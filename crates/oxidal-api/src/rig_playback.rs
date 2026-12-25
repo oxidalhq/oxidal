@@ -140,7 +140,7 @@ struct Owner {
     confirmed: Option<StartRig>,
     follow_preparation: Option<String>,
     recovery_due: Option<Instant>,
-    resume: Option<crate::device_wait::Wait<StartRig>>,
+    resume: Option<crate::device_wait::Wait<(StartRig, Option<String>)>>,
     state: RigAudioState,
     updates: watch::Sender<RigAudioState>,
 }
@@ -365,6 +365,15 @@ impl Owner {
             .control
             .as_ref()
             .is_none_or(|old| old.revision != reply.control.revision);
+        // A scene can finish on a later status poll, including a MIDI recall
+        // handled inside the worker. Ignore intermediate fades and first readback.
+        let scene_changed = self.state.phase == AudioPhase::Running
+            && !reply.control.scene_transitioning
+            && reply.control.scene.is_some()
+            && reply.error.is_none()
+            && self.state.control.as_ref().is_some_and(|previous| {
+                previous.scene_transitioning || previous.scene != reply.control.scene
+            });
         settings.recall = Some(reply.control.recall());
         if changed {
             self.state.revision += 1;
@@ -376,6 +385,9 @@ impl Owner {
         self.state.control = Some(reply.control);
         self.state.telemetry = Some(reply.telemetry);
         self.state.processed_frames = reply.processed_frames;
+        if scene_changed {
+            self.follow_confirmed();
+        }
         self.publish();
         Ok(())
     }
@@ -432,7 +444,9 @@ impl Owner {
                 let missing = !crate::device_wait::present(&confirmed.stream.output.endpoint);
                 let stream = confirmed.stream.clone();
                 self.resume = Some(crate::device_wait::Wait::after_fault(
-                    confirmed, &stream, missing,
+                    (confirmed, None),
+                    &stream,
+                    missing,
                 ));
                 self.state.waiting_for_device = missing;
             }
@@ -462,9 +476,6 @@ impl Owner {
         )
         .await
         .map_err(|_| "Mixed worker response timed out".to_owned())?
-    }
-    async fn start(&mut self, settings: StartRig) -> Result<(), String> {
-        self.start_reserved(settings, None).await
     }
     async fn start_reserved(
         &mut self,
@@ -1379,6 +1390,9 @@ impl Owner {
         Ok(self.state.clone())
     }
     fn follow_confirmed(&mut self) {
+        if !self.boot.follows() {
+            return;
+        }
         if let Some(settings) = self.confirmed.clone() {
             let saved = self.root.parent().is_some_and(|root| {
                 oxidal_presets::CatalogStore::open(root.to_owned())
@@ -1393,7 +1407,13 @@ impl Owner {
                 return;
             }
             let settings = crate::audio_boot::saved_mixed(settings);
-            if let Err(error) = self.boot.follow(Choice::Mixed { settings }) {
+            let scene = self.state.control.as_ref().and_then(|control| {
+                let id = control.scene.as_ref()?;
+                let scenes = &control.scenes.as_ref()?.scenes;
+                (!control.scene_transitioning && scenes.iter().any(|s| &s.id == id))
+                    .then(|| id.clone())
+            });
+            if let Err(error) = self.boot.follow(Choice::Mixed { settings, scene }) {
                 self.state.error = Some(format!(
                     "Audio is playing, but startup could not be saved: {error}"
                 ));
@@ -1996,6 +2016,7 @@ impl Owner {
                         );
                     }
                     self.boot.set(Choice::Mixed {
+                        scene: None,
                         settings: self.confirmed.clone().ok_or("No confirmed mixed session")?,
                     })?;
                 } else {
@@ -2007,10 +2028,14 @@ impl Owner {
         }
         Ok(())
     }
-    fn wait_for_device(&mut self, settings: StartRig) {
+    fn wait_for_device(&mut self, settings: StartRig, scene: Option<String>) {
         let missing = !crate::device_wait::present(&settings.stream.output.endpoint);
         let stream = settings.stream.clone();
-        self.resume = Some(crate::device_wait::Wait::new(settings, &stream, missing));
+        self.resume = Some(crate::device_wait::Wait::new(
+            (settings, scene),
+            &stream,
+            missing,
+        ));
         self.state.waiting_for_device = missing;
     }
     fn cancel_wait(&mut self) {
@@ -2037,11 +2062,11 @@ impl Owner {
             self.state.waiting_for_device = wait.missing;
             self.changed();
         }
-        let Some(settings) = due else {
+        let Some((settings, scene)) = due else {
             return;
         };
         self.state.waiting_for_device = false;
-        if let Err(error) = self.start(settings).await {
+        if let Err(error) = self.start_with_scene(settings, None, scene).await {
             self.fault(error).await;
         }
     }
@@ -2259,9 +2284,9 @@ impl RigPlayback {
             .map_err(|_| "Library operation in progress during startup")?;
         tokio::spawn(async move {
             match boot {
-                Ok(Some(Choice::Mixed { settings })) if owner.executable.is_some() => {
-                    owner.wait_for_device(settings.clone());
-                    if let Err(error) = owner.start(settings).await {
+                Ok(Some(Choice::Mixed { settings, scene })) if owner.executable.is_some() => {
+                    owner.wait_for_device(settings.clone(), scene.clone());
+                    if let Err(error) = owner.start_with_scene(settings, None, scene).await {
                         owner.fault(error).await;
                         if owner.state.waiting_for_device {
                             owner.phase(AudioPhase::Stopped, None);
@@ -2954,7 +2979,7 @@ mod tests {
             let control: oxidal_engine::protocol::Snapshot = serde_json::from_value(json!({
                 "modified":false,"session":"worker","revision":1,"source_revision":settings.revision,
                 "controls":[],"buffer_bytes":0,"latency_frames":0,
-                "scenes":{"fade_ms":15,"scenes":[{"id":"scene-1","name":"Clean","gains":[]}]},
+                "scene":"scene-1","scenes":{"fade_ms":15,"scenes":[{"id":"scene-1","name":"Clean","gains":[]},{"id":"scene-4","name":"Solo","gains":[]}]},
                 "midi":{"input_ports":["hw:SINCO,0,0"],"connected":true,"events":0,"learning":false}
             })).unwrap();
             let reply = WorkerReply {
@@ -2964,10 +2989,11 @@ mod tests {
                 error: (mode == "failed").then(|| "Candidate rejected".into()),
             };
             let executable = root.join("worker");
-            let reply = serde_json::to_string(&reply).unwrap();
+            let response = root.join("response");
+            std::fs::write(&response, serde_json::to_vec(&reply).unwrap()).unwrap();
             // Real subprocess/IPC with delayed startup; no PCM or external runtime needed.
             let offline = root.join("interface-offline");
-            std::fs::write(&executable, format!("#!/bin/sh\nwhile IFS= read -r request; do\nif test -e '{}' ; then exit 1; fi\nsleep 0.3\nprintf '%s\\n' '{reply}'\ndone\n", offline.display())).unwrap();
+            std::fs::write(&executable, format!("#!/bin/sh\nwhile IFS= read -r request; do\nif test -e '{}' ; then exit 1; fi\nsleep 0.3\ncat '{}'\necho\ndone\n", offline.display(),response.display())).unwrap();
             std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).unwrap();
             let (shutdown, signal) = watch::channel(false);
             let policy = Arc::new(Policy::new(root.join("presets/boot-audio.json")));
@@ -3019,6 +3045,7 @@ mod tests {
                 policy
                     .select(
                         Choice::Mixed {
+                            scene: None,
                             settings: crate::audio_boot::saved_mixed(previous),
                         },
                         mode != "pinned",
@@ -3089,10 +3116,50 @@ mod tests {
                     Policy::new(root.join("presets/boot-audio.json")).startup(),
                     policy.startup()
                 );
-                let Some(Choice::Mixed { settings }) = policy.snapshot().unwrap() else {
+                let Some(Choice::Mixed { settings, scene }) =
+                    Policy::new(root.join("presets/boot-audio.json"))
+                        .snapshot()
+                        .unwrap()
+                else {
                     panic!("Missing startup")
                 };
+                assert_eq!(scene.as_deref(), Some("scene-1"));
                 assert!(settings.recall.unwrap().values.is_empty());
+                // A MIDI scene can settle during polling, without a preset switch.
+                let mut next = reply;
+                next.control.revision += 1;
+                next.control.scene = Some("scene-4".into());
+                next.control.scene_transitioning = true;
+                let publish = |reply: &WorkerReply| {
+                    let tmp = response.with_extension("tmp");
+                    std::fs::write(&tmp, serde_json::to_vec(reply).unwrap()).unwrap();
+                    std::fs::rename(tmp, &response).unwrap();
+                };
+                let scene_on_disk = || match Policy::new(root.join("presets/boot-audio.json"))
+                    .snapshot()
+                    .unwrap()
+                {
+                    Some(Choice::Mixed { scene, .. }) => scene,
+                    _ => panic!("Missing startup"),
+                };
+                publish(&next);
+                tokio::time::timeout(Duration::from_secs(5), async {
+                    while !rig.snapshot().control.unwrap().scene_transitioning {
+                        tokio::time::sleep(Duration::from_millis(25)).await;
+                    }
+                })
+                .await
+                .unwrap();
+                assert_eq!(scene_on_disk().as_deref(), Some("scene-1"));
+                next.control.scene_transitioning = false;
+                publish(&next);
+                tokio::time::timeout(Duration::from_secs(5), async {
+                    while scene_on_disk().as_deref() != Some("scene-4") {
+                        tokio::time::sleep(Duration::from_millis(25)).await;
+                    }
+                })
+                .await
+                .unwrap();
             } else {
                 assert_eq!(policy.startup(), before);
             }

@@ -253,7 +253,7 @@ pub(crate) fn stream_rate(shared: &Shared) -> u32 {
     use crate::audio_boot::Choice;
     match shared.boot.snapshot() {
         Ok(Some(Choice::Native { settings, .. })) => settings.stream.input.sample_rate,
-        Ok(Some(Choice::Mixed { settings })) => settings.stream.input.sample_rate,
+        Ok(Some(Choice::Mixed { settings, .. })) => settings.stream.input.sample_rate,
         Ok(Some(Choice::Effects { settings })) => settings.stream.input.sample_rate,
         _ => 48_000,
     }
