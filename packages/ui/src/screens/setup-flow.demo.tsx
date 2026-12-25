@@ -27,7 +27,13 @@ import {
   type SetupStepId,
 } from '../patterns/setup-steps';
 import { WifiSetup, type WifiSetupStage } from '../patterns/wifi-setup';
-import { INTERFACES, MODELS, NETWORKS, PACKS } from './setup-flow.fixtures';
+import {
+  INTERFACES,
+  MODELS,
+  NETWORKS,
+  PACKS,
+  STARTERS,
+} from './setup-flow.fixtures';
 
 const without = (all: SetupStepId[], step: SetupStepId) =>
   all.filter((item) => item !== step);
@@ -277,7 +283,12 @@ export function SetupFlowDemo({ network }: { network?: string }) {
         />
       )}
       {step === 'tone' && (
-        <SetupTone playing={tone} onLibrary={() => setTone(true)} />
+        <SetupTone
+          sounds={STARTERS}
+          onPlay={() => setTone(true)}
+          playing={tone}
+          onLibrary={() => setTone(true)}
+        />
       )}
       {step === 'controller' && (
         <SetupController
