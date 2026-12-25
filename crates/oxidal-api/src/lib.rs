@@ -201,6 +201,8 @@ pub struct Contract {
     pub sheet_failure: sheets::SheetFailure,
     pub song_links: song_links::Links,
     pub song_link_update: song_links::Update,
+    pub scene_notes: canvas_notes::scenes::SceneNotes,
+    pub scene_notes_update: canvas_notes::scenes::SceneNotesUpdate,
     pub canvas_notes: canvas_notes::CanvasNotes,
     pub canvas_notes_update: canvas_notes::CanvasNotesUpdate,
     pub practice_timing: timing::Timing,
@@ -779,6 +781,12 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         .route(
             "/presets/rigs/{revision}/sleep-plan",
             get(rig_library::sleep_plan),
+        )
+        .route(
+            "/presets/rigs/{revision}/scene-notes",
+            get(canvas_notes::scenes::view)
+                .put(canvas_notes::scenes::update)
+                .layer(DefaultBodyLimit::max(64 * 1024)),
         )
         // Notes are small JSON; the limit covers a full set with headroom.
         .route(

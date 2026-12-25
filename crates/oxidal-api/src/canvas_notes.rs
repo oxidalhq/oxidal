@@ -221,7 +221,7 @@ pub(crate) fn write(
     Ok(saved)
 }
 
-fn respond(result: Result<CanvasNotes, NotesError>) -> Response {
+fn respond(result: Result<impl Serialize, NotesError>) -> Response {
     match result {
         Ok(notes) => no_store(StatusCode::OK, notes),
         Err(NotesError::Invalid(reason)) => failure(StatusCode::UNPROCESSABLE_ENTITY, reason),
@@ -254,6 +254,14 @@ pub(crate) async fn view(
     State(shared): State<Arc<Shared>>,
     Path(revision): Path<String>,
 ) -> Response {
+    view_notes(shared, revision, read).await
+}
+
+async fn view_notes<T: Serialize + Send + 'static>(
+    shared: Arc<Shared>,
+    revision: String,
+    reader: fn(&FsPath, &str) -> Result<T, NotesError>,
+) -> Response {
     if !valid_revision(&revision) {
         return failure(StatusCode::UNPROCESSABLE_ENTITY, "Invalid rig revision");
     }
@@ -261,7 +269,7 @@ pub(crate) async fn view(
     let guard = shared.library_access.clone().read_owned().await;
     let result = tokio::task::spawn_blocking(move || {
         let _guard = guard;
-        read(&presets, &revision)
+        reader(&presets, &revision)
     })
     .await
     .unwrap_or(Err(NotesError::Storage));
@@ -272,6 +280,15 @@ pub(crate) async fn update(
     State(shared): State<Arc<Shared>>,
     Path(revision): Path<String>,
     body: Result<Json<CanvasNotesUpdate>, JsonRejection>,
+) -> Response {
+    update_notes(shared, revision, body, write).await
+}
+
+async fn update_notes<T: Serialize + Send + 'static, U: Send + 'static>(
+    shared: Arc<Shared>,
+    revision: String,
+    body: Result<Json<U>, JsonRejection>,
+    writer: fn(&FsPath, &str, U) -> Result<T, NotesError>,
 ) -> Response {
     if let Some(reason) = shared.protect.refuse(false) {
         return crate::protect::locked(reason);
@@ -287,12 +304,14 @@ pub(crate) async fn update(
     let guard = shared.library_access.clone().write_owned().await;
     let result = tokio::task::spawn_blocking(move || {
         let _guard = guard;
-        write(&presets, &revision, request)
+        writer(&presets, &revision, request)
     })
     .await
     .unwrap_or(Err(NotesError::Storage));
     respond(result)
 }
+
+pub mod scenes;
 
 #[cfg(test)]
 mod tests {

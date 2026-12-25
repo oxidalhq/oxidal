@@ -1686,6 +1686,8 @@ export interface Contract {
   scene_blends: Blends;
   scene_draft: SceneDraftState;
   scene_draft_update: SceneDraftUpdate;
+  scene_notes: SceneNotes;
+  scene_notes_update: SceneNotesUpdate;
   set_order: SetOrder;
   setup_progress: SetupProgress;
   sheet_archive: SheetArchive;
@@ -5489,6 +5491,23 @@ export interface SceneDraftUpdate {
    * Required when the current or submitted draft has bypass or capture edits.
    */
   expected_revision?: number | null;
+}
+export interface SceneNotes {
+  /**
+   * Scene ID to personal note. Missing IDs use the factory cue.
+   */
+  notes: {
+    [k: string]: string;
+  };
+  revision: string;
+}
+export interface SceneNotesUpdate {
+  expected: string;
+  scene: string;
+  /**
+   * Omit to restore the factory cue.
+   */
+  text?: string | null;
 }
 export interface SetOrder {
   entries: ResolvedOccurrence[];

@@ -364,6 +364,12 @@
     "scene_draft_update": {
       "$ref": "#/$defs/SceneDraftUpdate"
     },
+    "scene_notes": {
+      "$ref": "#/$defs/SceneNotes"
+    },
+    "scene_notes_update": {
+      "$ref": "#/$defs/SceneNotesUpdate"
+    },
     "set_order": {
       "$ref": "#/$defs/SetOrder"
     },
@@ -557,6 +563,8 @@
     "sheet_failure",
     "song_links",
     "song_link_update",
+    "scene_notes",
+    "scene_notes_update",
     "canvas_notes",
     "canvas_notes_update",
     "practice_timing",
@@ -14233,6 +14241,40 @@
       },
       "additionalProperties": false,
       "required": ["node", "parameter", "value"]
+    },
+    "SceneNotes": {
+      "type": "object",
+      "properties": {
+        "notes": {
+          "description": "Scene ID to personal note. Missing IDs use the factory cue.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["revision", "notes"]
+    },
+    "SceneNotesUpdate": {
+      "type": "object",
+      "properties": {
+        "expected": {
+          "type": "string"
+        },
+        "scene": {
+          "type": "string"
+        },
+        "text": {
+          "description": "Omit to restore the factory cue.",
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false,
+      "required": ["expected", "scene"]
     },
     "Scenes": {
       "type": "object",
