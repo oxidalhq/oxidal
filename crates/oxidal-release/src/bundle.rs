@@ -4,7 +4,10 @@
 
 //! Build and pack one complete Linux bundle for this computer's processor.
 //! See os/README.md.
-use crate::appliance::{self, command};
+use crate::{
+    appliance::{self, command},
+    licences,
+};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,
@@ -242,6 +245,7 @@ pub fn build(args: &[String]) -> Result<()> {
     for (from, to) in FOLDERS {
         copy_folder(Path::new(from), &staging.join(to))?;
     }
+    licences::write(&staging.join("licenses/dependencies"))?;
     for binary in BINARIES {
         let installed = staging.join("bin").join(binary);
         copy(&release.join(binary), &installed)?;

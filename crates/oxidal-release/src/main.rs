@@ -8,6 +8,7 @@ mod candidate;
 mod image;
 mod image_lists;
 mod image_start;
+mod licences;
 mod linux;
 mod package;
 mod package_test;
@@ -260,6 +261,7 @@ fn main() {
                 Some(package_test::test(rest).map_err(|error| error.to_string().into()))
             }
             "image" => Some(image::run(rest)),
+            "licences" if rest.len() == 1 => Some(licences::write(Path::new(&rest[0]))),
             "package" if rest.is_empty() => Some(package::build()),
             "test-linux" if rest.is_empty() => {
                 Some(start::test().map_err(|error| error.to_string().into()))

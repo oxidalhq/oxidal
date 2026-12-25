@@ -23,7 +23,8 @@ mkdir -p /work/src
 find /work/src -mindepth 1 -maxdepth 1 ! -name .local -exec rm -rf {} +
 tar -xf - -C /work/src
 cd /work/src
-pnpm install --frozen-lockfile --store-dir /work/pnpm
+export npm_config_store_dir=/work/pnpm
+pnpm install --frozen-lockfile
 cargo run --locked --quiet -p oxidal-release -- bundle "$@"
 chown -R "$OUTPUT_OWNER" /out
 "#;

@@ -12,16 +12,16 @@ use serde_json::{Value, json};
 use std::{collections::BTreeSet, fs, process::Command};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-const SPLITTER: &str = "thirdparty/demucs-onnx/demucs-onnx/Cargo.toml";
+pub const SPLITTER: &str = "thirdparty/demucs-onnx/demucs-onnx/Cargo.toml";
 const UNKNOWN: &str = "NOASSERTION";
 /// The pinned commit in THIRD_PARTY.md.
 const LITTLEFLY: &str = "d1d30aeb97de2134e44101eee89ab3f5697fb74f";
 
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Part {
-    name: String,
-    version: String,
-    licence: String,
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Part {
+    pub name: String,
+    pub version: String,
+    pub licence: String,
     source: String,
     /// A package address: https://github.com/package-url/purl-spec
     address: String,
@@ -31,12 +31,14 @@ pub fn file_name(version: &str) -> String {
     format!("oxidal-{version}.spdx.json")
 }
 
-fn output(command: &mut Command) -> Result<String> {
+pub fn output(command: &mut Command) -> Result<String> {
     let output = command.output()?;
     if !output.status.success() {
         return Err(format!(
-            "{command:?} failed: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
+            "{command:?} failed: {}{}",
+            String::from_utf8_lossy(&output.stderr).trim(),
+            // pnpm reports its errors here.
+            String::from_utf8_lossy(&output.stdout).trim()
         )
         .into());
     }
@@ -223,8 +225,9 @@ fn document(commit: &str, version: &str, made: &str, parts: &BTreeSet<Part>) -> 
     })
 }
 
-pub fn build(commit: &str, version: &str) -> Result<String> {
-    let mut parts = rust(
+/// The crates in Oxidal's own programs.
+pub fn rust_crates() -> Result<BTreeSet<Part>> {
+    rust(
         "Cargo.toml",
         &[
             "--workspace",
@@ -233,9 +236,14 @@ pub fn build(commit: &str, version: &str) -> Result<String> {
             "--features",
             bundle::FEATURES,
         ],
-    )?;
-    parts.append(&mut rust(SPLITTER, &[])?);
-    parts.append(&mut web_parts(&output(
+    )
+}
+pub fn splitter_crates() -> Result<BTreeSet<Part>> {
+    rust(SPLITTER, &[])
+}
+/// pnpm's licence report for the packages in the web interface.
+pub fn web_report() -> Result<String> {
+    output(
         Command::new("pnpm")
             .args([
                 "--filter",
@@ -244,7 +252,13 @@ pub fn build(commit: &str, version: &str) -> Result<String> {
                 "@oxidal/design-system",
             ])
             .args(["licenses", "list", "--prod", "--json"]),
-    )?)?);
+    )
+}
+
+pub fn build(commit: &str, version: &str) -> Result<String> {
+    let mut parts = rust_crates()?;
+    parts.append(&mut splitter_crates()?);
+    parts.append(&mut web_parts(&web_report()?)?);
     parts.append(&mut native_parts(&fs::read_to_string(
         "native/tone3000/sources.json",
     )?)?);
