@@ -138,17 +138,50 @@ pub(crate) fn direct_selection(
     before: &oxidal_audio::midi::Status,
     state: &RigAudioState,
 ) {
-    let Some(control) = state.control.as_ref() else {
+    let Ok(map) = shared.midi_map.snapshot() else {
         return;
+    };
+    let roles = selection_roles(&map, before, state);
+    if roles.is_empty()
+        || shared
+            .rig_playback
+            .snapshot()
+            .control
+            .is_none_or(|live| live.session != roles[0].rig_session)
+    {
+        return;
+    }
+    shared
+        .midi_action
+        .send_modify(|action| action.auto_scenes = roles);
+}
+
+pub(crate) fn arm_start(
+    action: &tokio::sync::watch::Sender<MidiAction>,
+    map: &MidiMap,
+    state: &RigAudioState,
+) {
+    // A fresh worker has no previous page. Its first program identifies
+    // the page and must still select a scene, even if already in recent.
+    let roles = selection_roles(map, &Default::default(), state);
+    if !roles.is_empty() {
+        action.send_modify(|a| a.auto_scenes = roles);
+    }
+}
+
+fn selection_roles(
+    map: &MidiMap,
+    before: &oxidal_audio::midi::Status,
+    state: &RigAudioState,
+) -> Vec<AutoScene> {
+    let Some(control) = state.control.as_ref() else {
+        return vec![];
     };
     if state.phase != AudioPhase::Running
         || control.scenes.as_ref().is_none_or(|s| s.scenes.is_empty())
     {
-        return;
+        return vec![];
     }
-    let Ok(map) = shared.midi_map.snapshot() else {
-        return;
-    };
     let midi = &control.midi;
     let mut roles = Vec::new();
     for profile in map.bank_profiles.iter().filter(|p| p.auto_scene) {
@@ -162,8 +195,8 @@ pub(crate) fn direct_selection(
             midi.sources.get(i - 1).is_some_and(|s| s.connected)
         };
         if !connected
-            || input(&map, source) != Some(profile.input.as_str())
-            || !listens_on(&map, source, profile.channel)
+            || input(map, source) != Some(profile.input.as_str())
+            || !listens_on(map, source, profile.channel)
         {
             continue;
         }
@@ -181,18 +214,7 @@ pub(crate) fn direct_selection(
             selected: None,
         });
     }
-    if roles.is_empty()
-        || shared
-            .rig_playback
-            .snapshot()
-            .control
-            .is_none_or(|live| live.session != control.session)
-    {
-        return;
-    }
-    shared
-        .midi_action
-        .send_modify(|action| action.auto_scenes = roles);
+    roles
 }
 
 pub(super) async fn handle(shared: &Arc<Shared>, map: &MidiMap, event: &Event) -> bool {

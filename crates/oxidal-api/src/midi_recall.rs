@@ -6,7 +6,7 @@
 //! A Program binding inside the sounding preset wins over global recall.
 mod bank;
 use crate::Shared;
-pub(crate) use bank::{direct_selection, switch_bank};
+pub(crate) use bank::{arm_start, direct_selection, switch_bank};
 use oxidal_audio::{
     lifecycle::{AudioAction, AudioCommand, AudioPhase, StartAudio},
     midi::Message,

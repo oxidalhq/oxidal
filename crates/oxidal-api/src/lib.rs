@@ -480,6 +480,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
     let venues = venues::Venues::load(config.preset_dir.join("venues.json"));
     levels.set_venue(Some(venues.applied_now()));
     let midi_map = Arc::new(oxidal_presets::MidiMapStore::new(config.preset_dir.clone()));
+    let midi_action = watch::channel(midi_recall::MidiAction::default()).0;
     let (midi_events, midi_event_rx) = tokio::sync::mpsc::channel(32);
     let protect = Arc::new(protect::Protect::new(
         config.preset_dir.join("protect.json"),
@@ -564,12 +565,15 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
             levels.clone(),
             audio_context(),
             midi_map.clone(),
-            midi_events,
+            rig_playback::MidiOutputs {
+                events: midi_events,
+                action: midi_action.clone(),
+            },
         )?,
         audio_change,
         levels,
         midi_map,
-        midi_action: watch::channel(Default::default()).0,
+        midi_action,
         set_position: Default::default(),
         set_recall: Default::default(),
         library_access,

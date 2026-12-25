@@ -42,7 +42,12 @@ pub(super) struct RigPlayback {
     executable: Option<PathBuf>,
     preset_dir: PathBuf,
 }
+pub(super) struct MidiOutputs {
+    pub events: mpsc::Sender<crate::midi_recall::Event>,
+    pub action: watch::Sender<crate::midi_recall::MidiAction>,
+}
 struct Worker {
+    arm_scenes: bool,
     child: Child,
     input: Option<ChildStdin>,
     output: Option<BufReader<ChildStdout>>,
@@ -120,7 +125,7 @@ struct Owner {
     protect: Arc<crate::protect::Protect>,
     levels: Arc<crate::levels::Levels>,
     midi_map: Arc<oxidal_presets::MidiMapStore>,
-    midi_events: mpsc::Sender<crate::midi_recall::Event>,
+    midi: MidiOutputs,
     boot: Arc<Policy>,
     executable: Option<PathBuf>,
     /// Passed to workers so they read renders from the daemon's media store.
@@ -176,7 +181,7 @@ impl Owner {
                     .is_some_and(|settings| {
                         settings.for_source(seen.source).scene(message).is_some()
                     });
-            let _ = self.midi_events.try_send(crate::midi_recall::Event {
+            let _ = self.midi.events.try_send(crate::midi_recall::Event {
                 origin: self.state.configured.as_ref().and_then(|p| {
                     crate::switch_layout::Origin::from_settings(
                         oxidal_presets::LibraryKind::Rig,
@@ -538,6 +543,7 @@ impl Owner {
             Ok((input, output, reply))
         });
         self.worker = Some(Worker {
+            arm_scenes: false,
             child,
             input: None,
             output: None,
@@ -1182,7 +1188,15 @@ impl Owner {
                 if safety_stop {
                     self.keep_previous_stream();
                 }
-                self.command(command, safety_stop, false).await
+                let selected = matches!(command.action, RigAudioAction::Start { .. });
+                let state = self.command(command, safety_stop, false).await?;
+                if selected
+                    && state.phase == AudioPhase::Starting
+                    && let Some(worker) = &mut self.worker
+                {
+                    worker.arm_scenes = true;
+                }
+                Ok(state)
             }
             OwnerRequest::Stop { id } => {
                 self.change.check_stop(AudioChangeOwner::Mixed, &id)?;
@@ -2086,6 +2100,17 @@ impl Owner {
                 if let Err(e) = result {
                     self.fault(e).await;
                 } else {
+                    // Startup is announced before the worker opens its MIDI inputs.
+                    // Arm once on the first status poll, before routing its first press.
+                    // A cancelled load drops its worker and the pending selection with it.
+                    if self
+                        .worker
+                        .as_mut()
+                        .is_some_and(|w| std::mem::take(&mut w.arm_scenes))
+                        && let Ok(map) = self.midi_map.snapshot()
+                    {
+                        crate::midi_recall::arm_start(&self.midi.action, &map, &self.state);
+                    }
                     self.forward_midi(previous_events);
                 }
             }
@@ -2146,7 +2171,7 @@ impl RigPlayback {
         levels: Arc<crate::levels::Levels>,
         context: OwnerContext,
         midi_map: Arc<oxidal_presets::MidiMapStore>,
-        midi_events: mpsc::Sender<crate::midi_recall::Event>,
+        midi: MidiOutputs,
     ) -> Result<Self, String> {
         let OwnerContext {
             library_access,
@@ -2207,7 +2232,7 @@ impl RigPlayback {
             protect,
             levels,
             midi_map,
-            midi_events,
+            midi,
             boot: policy.clone(),
             executable: config.rig_worker.clone(),
             media_dir: config.media_dir.clone(),
@@ -2803,7 +2828,10 @@ mod tests {
                     protect: Arc::new(crate::protect::Protect::new(root.join("protect.json"))),
                 },
                 Arc::new(oxidal_presets::MidiMapStore::new(root.join("presets"))),
-                mpsc::channel(1).0,
+                MidiOutputs {
+                    events: mpsc::channel(1).0,
+                    action: watch::channel(Default::default()).0,
+                },
             )
             .unwrap();
             let current = rig.snapshot();
@@ -2925,7 +2953,9 @@ mod tests {
             let settings: StartRig = serde_json::from_value(json!({"revision":"b".repeat(64),"stream":{"input":input,"output":output,"input_map":[0,1],"output_map":[0,1]}})).unwrap();
             let control: oxidal_engine::protocol::Snapshot = serde_json::from_value(json!({
                 "modified":false,"session":"worker","revision":1,"source_revision":settings.revision,
-                "controls":[],"buffer_bytes":0,"latency_frames":0
+                "controls":[],"buffer_bytes":0,"latency_frames":0,
+                "scenes":{"fade_ms":15,"scenes":[{"id":"scene-1","name":"Clean","gains":[]}]},
+                "midi":{"input_ports":["hw:SINCO,0,0"],"connected":true,"events":0,"learning":false}
             })).unwrap();
             let reply = WorkerReply {
                 control,
@@ -2941,6 +2971,18 @@ mod tests {
             std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).unwrap();
             let (shutdown, signal) = watch::channel(false);
             let policy = Arc::new(Policy::new(root.join("presets/boot-audio.json")));
+            let map = Arc::new(oxidal_presets::MidiMapStore::new(root.join("presets")));
+            map.replace(
+                serde_json::from_value(json!({
+                    "expected_revision":map.snapshot().unwrap().revision,
+                    "input":"hw:SINCO,0,0","channel":1,"entries":[],
+                    "bank_profiles":[{"input":"hw:SINCO,0,0","channel":1,"scenes":0,
+                        "entries":[null,null,null,null],"chocolate":true,"auto_scene":true}]
+                }))
+                .unwrap(),
+            )
+            .unwrap();
+            let (action, mut status) = watch::channel(Default::default());
             let rig = RigPlayback::new(
                 &Config {
                     debug_socket: None,
@@ -2964,8 +3006,11 @@ mod tests {
                     change: Arc::new(Change::default()),
                     protect: Arc::new(crate::protect::Protect::new(root.join("protect.json"))),
                 },
-                Arc::new(oxidal_presets::MidiMapStore::new(root.join("presets"))),
-                mpsc::channel(1).0,
+                map,
+                MidiOutputs {
+                    events: mpsc::channel(1).0,
+                    action,
+                },
             )
             .unwrap();
             if mode != "off" {
@@ -3023,6 +3068,20 @@ mod tests {
                         AudioPhase::Running
                     }
                 );
+            }
+            if matches!(mode, "failed" | "cancelled") {
+                assert!(status.borrow().auto_scenes.is_empty());
+            } else {
+                tokio::time::timeout(Duration::from_secs(5), status.changed())
+                    .await
+                    .unwrap()
+                    .unwrap();
+                let latest = status.borrow();
+                assert_eq!(latest.auto_scenes.len(), 1);
+                let role = &latest.auto_scenes[0];
+                assert_eq!(role.rig_session, "worker");
+                assert!(role.awaiting_page);
+                assert_eq!(role.selected, None);
             }
             if mode == "follow" {
                 assert_eq!(policy.startup().target.unwrap().id, "b".repeat(64));
@@ -3139,7 +3198,10 @@ mod tests {
                 protect: Arc::new(crate::protect::Protect::new(root.join("protect.json"))),
             },
             Arc::new(oxidal_presets::MidiMapStore::new(root.join("presets"))),
-            mpsc::channel(1).0,
+            MidiOutputs {
+                events: mpsc::channel(1).0,
+                action: watch::channel(Default::default()).0,
+            },
         )
         .unwrap();
         let probe = oxidal_audio::AudioProbe {
