@@ -34,6 +34,7 @@ import {
 import { factoryVoices, isFactoryVoice } from '../factoryVoices';
 import catalog from '../fixtures/factory-lv2.json';
 import type { RigNativeSource } from '../generated/contract';
+import { readScenes } from '../sceneFormat';
 import { refreshRecipes } from './refreshCatalogue';
 
 const plugins = catalog as Lv2Plugin[];
@@ -195,43 +196,100 @@ describe('refreshed collection', () => {
   });
 });
 
-it('drops Beefy Blues Stack one semitone before its clean and dual-amp paths', () => {
+it('layers the clean pick attack separately and drives both amps on every other Beefy Blues scene', () => {
   const rig = allFactoryRecipes.find((r) => r.id === 'CR-02')!;
   expect(rig.before[0]).toMatchObject({
     plugin: 'Oxidal Pitch (Stereo)',
     controls: { semitones: -1, mix: 1 },
   });
-  expect(rig.voices.map((v) => v.effects)).toEqual([
-    [{ native: 'match-brave' }],
-    [{ native: 'mzero-high' }],
-    [{ native: 'jp-2c' }, { native: 'ir-mesa-os' }],
+  expect(rig.voices.map((v) => v.effects)).toMatchObject([
+    [
+      { native: 'match-brave' },
+      { plugin: 'Oxidal Motion (Stereo)', controls: { mode: 0, mix: 36 } },
+    ],
+    [{ plugin: 'Oxidal Filter (Stereo)', controls: { low_cut: 320 } }],
+    [{ native: 'mzero-high' }, { key: 'stack' }],
+    [{ native: 'jp-2c' }, { native: 'ir-mesa-os' }, { key: 'tight' }],
   ]);
-  expect(rig.scenes.map((s) => s.name)).toEqual([
-    'Clean',
+  const bindings = Object.fromEntries(
+    factoryRoles(rig).map((role) => [role, source]),
+  );
+  const { manifest_json } = buildFactoryRecipe(
+    rig,
+    plugins.filter((p) => p.uri.startsWith('urn:oxidal:plugin:')),
+    bindings,
+    'profile',
+  );
+  const manifest = JSON.parse(manifest_json);
+  expect(manifest.extensions['urn:oxidal:authoring'].factory_loudness).toEqual({
+    'scene-1': [-24.96, -25.48],
+    'scene-2': [-25.2, -25.21],
+    'scene-3': [-24.93, -24.93],
+    'scene-4': [-24.92, -25.1],
+  });
+  expect(manifest.tone3000.instances).toHaveLength(4);
+  const { initial_scene, scenes } = readScenes<{
+    initial_scene?: string;
+    scenes: {
+      name: string;
+      gains: { node: string; value: number }[];
+      controls: { node: string; symbol: string; value: number }[];
+    }[];
+  }>(manifest)!;
+  expect(initial_scene).toBeUndefined();
+  const pitch = manifest.oxidal.lv2.filter(
+    (p: { pluginUri: string }) =>
+      p.pluginUri === 'urn:oxidal:plugin:pitch#stereo',
+  );
+  expect(pitch).toMatchObject([
+    { controls: { enabled: 1, semitones: -1, mix: 1 } },
+  ]);
+  for (const scene of scenes)
+    expect(scene.controls.some((c) => c.node === pitch[0].id)).toBe(false);
+  expect(scenes.map((s) => s.name)).toEqual([
+    'Glass Clean',
     'Push',
-    'Beef',
-    'Lead',
+    'Brutal',
+    'Wah Lead',
   ]);
-  expect(rig.scenes[0]?.mix).toEqual([1, 0, 0]);
-  expect(rig.before[2]).toMatchObject({
-    key: 'attack',
-    controls: { boost1: 0, boost2: 0, f2: 2450 },
-  });
-  expect(rig.scenes[0]?.controls?.attack).toBeUndefined();
-  expect(rig.before[3]).toMatchObject({
-    plugin: 'Oxidal Wah (Stereo)',
-    key: 'wah',
-    controls: { mix: 0 },
-  });
-  for (const scene of rig.scenes.slice(0, 3))
-    expect(scene.controls?.wah).toBeUndefined();
-  expect(rig.scenes[3]?.controls?.wah).toEqual({ position: 68, mix: 78 });
-  for (const scene of rig.scenes.slice(1)) {
-    expect(scene.controls?.attack?.boost2).toBeGreaterThan(0);
+  for (const side of [0, 1]) {
+    const sends = scenes.map((s) =>
+      rig.voices.map(
+        (_, i) =>
+          s.gains.find((g) => g.node === `scene-feed-${i}-${side}`)!.value,
+      ),
+    );
+    expect(sends[0]).toEqual([1, 0.28, 0, 0]);
+    for (const send of sends.slice(1)) {
+      expect(send.slice(0, 2)).toEqual([0, 0]);
+      expect(send[2]).toBeGreaterThan(0);
+      expect(send[3]).toBeGreaterThan(0);
+    }
+    expect(sends[2]).toEqual([0, 0, 1, 1]);
   }
-  for (const scene of rig.scenes.slice(2)) {
-    expect(scene.mix[0]).toBe(0);
-    expect(scene.mix[1]).toBeGreaterThan(0);
-    expect(scene.mix[2]).toBeGreaterThan(0);
-  }
+  const values = (effect: string, symbol = 'mix') => {
+    const id = manifest.oxidal.lv2.find(
+      (p: { pluginUri: string }) =>
+        p.pluginUri === `urn:oxidal:plugin:${effect}#stereo`,
+    ).id;
+    return scenes.map(
+      (s) =>
+        s.controls.find((c) => c.node === id && c.symbol === symbol)?.value,
+    );
+  };
+  expect(values('wah')).toEqual([0, 0, 0, 85]);
+  expect(values('echo')).toEqual([14, 0, 0, 18]);
+  expect(values('sustain', 'on')).toEqual([0, 0, 0, 1]);
+  expect(rig.before[1]).toMatchObject({
+    key: 'sustain',
+    controls: { sensitivity: 80, drive: 42, on: 0 },
+  });
+  expect(manifest.oxidal.lv2).not.toContainEqual(
+    expect.objectContaining({ pluginUri: 'urn:oxidal:plugin:hold#stereo' }),
+  );
+  const [push, brutal] = rig.scenes.slice(1);
+  expect(brutal!.controls!.input!.level).toBeGreaterThan(0);
+  expect(brutal!.controls!.tight!.level).toBeGreaterThan(
+    push!.controls!.tight!.level!,
+  );
 });

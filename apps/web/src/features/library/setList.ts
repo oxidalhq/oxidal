@@ -38,7 +38,7 @@ type Entry = Pick<CatalogItem, 'kind' | 'id'>;
  */
 const STARTER_RECIPES = [
   'CL-13', // Glass House: clean
-  'CR-02', // Beefy Blues Stack Dual · Wah: blues
+  'CR-02', // Beefy Blues Stack · Brutal: blues
   'CL-15', // Wide Open: country
   'L20', // Warm Hour: jazz
   'CL-12', // Sixteenth Chop: funk

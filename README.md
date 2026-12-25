@@ -240,11 +240,11 @@ from one page of a four-switch MIDI controller. Here's an example bank in
 ```text
 Pick a rig         Then use the same switches to pick a scene
 
-                   A          B          C          D
-A  Beefy Blues     Clean      Push       Beef       Lead
-B  Surf            Dry        Spring     Tremolo    Slapback
-C  Ambient         Glass      Swell      Shimmer    Pad
-D  Blue Hammer     Thick      Blues      Brutal     Lead
+                   A            B        C          D
+A  Beefy Blues     Glass Clean  Push     Brutal     Wah Lead
+B  Surf            Dry          Spring   Tremolo    Slapback
+C  Ambient         Glass        Swell    Shimmer    Pad
+D  Blue Hammer     Thick        Blues    Brutal     Lead
 ```
 
 Press **D** for Blue Hammer, then **C** for Brutal. Press **C** again to
