@@ -1095,3 +1095,30 @@
     display: none;
   }
 }
+
+/* A block's picture grows from its own baseline when it opens. */
+@keyframes rf-plot-in {
+  from {
+    opacity: 0;
+    scale: 1 0;
+  }
+}
+@keyframes rf-plot-in-left {
+  from {
+    opacity: 0;
+    scale: 0 1;
+  }
+}
+.rf-plot-in {
+  animation: rf-plot-in 200ms ease-out;
+  transform-box: border-box;
+  transform-origin: bottom;
+}
+.rf-plot-centre {
+  transform-box: view-box;
+  transform-origin: center;
+}
+.rf-plot-left {
+  animation-name: rf-plot-in-left;
+  transform-origin: left;
+}

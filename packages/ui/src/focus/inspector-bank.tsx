@@ -6,7 +6,7 @@ import { ArrowsLeftRight, Trash } from '@phosphor-icons/react';
 import { type ReactNode, useState } from 'react';
 
 import { Button } from '../components/ui/button';
-import { insertStep, locate, type Step } from '../lib/route';
+import { blocksOf, insertStep, locate, type Step } from '../lib/route';
 import { useMedia } from '../lib/use-media';
 import { BlockActions } from '../patterns/block-actions';
 import type { BlockModel } from '../widgets/block-editor';
@@ -273,6 +273,9 @@ export function InspectorBank({
                 <Inspector
                   band={(index, value) => s.band(id, index, value)}
                   model={model}
+                  original={
+                    blocksOf(s.saved.route).find((k) => k.id === id)?.controls
+                  }
                   adjust={(values) => s.change(id, values)}
                   editorLabel={
                     panels.length > 1

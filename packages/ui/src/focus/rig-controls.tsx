@@ -3,7 +3,7 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 import { Power } from '@phosphor-icons/react';
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 
 import { Button } from '../components/ui/button';
 import { Slider } from '../components/ui/slider';
@@ -13,6 +13,7 @@ import { NamSize } from '../widgets/nam-size';
 import type { NativeBand } from '../widgets/native-band-graph';
 import { GearIdentity } from './gear-identity';
 import { hasGraph } from './graph-controls';
+import { KnobView } from './knob-view';
 import { type Block, nameOf } from './rig-model';
 import { ToneGraph } from './tone-graph';
 import { CaptureInfo, ToneMark } from './tone-source';
@@ -97,18 +98,22 @@ export function Inspector({
   band,
   details,
   editorLabel,
+  original,
   ...events
 }: EditProps & {
   model: BlockModel;
   band?: (index: number, value: NativeBand) => void;
   adjust: (patch: Record<string, number>) => void;
   editorLabel?: string;
+  /** The saved preset's values, which a knob resets to. */
+  original?: BlockModel['controls'];
   details: () => void;
 }) {
   const small = useMedia('(max-width: 520px), (max-height: 560px)');
   const [graphOverride, expand] = useState<boolean>();
   const expanded = graphOverride ?? !(small && block.gear.tone);
-  const interactive = hasGraph(model);
+  const knobs = useContext(KnobView);
+  const interactive = hasGraph(model) && !(knobs && !model.bands);
   return (
     <section className="rf-panel" aria-label={editorLabel ?? 'Block editor'}>
       <div className={block.gear.tone ? 'rf-artwork' : undefined}>
@@ -175,25 +180,38 @@ export function Inspector({
           Use All controls for available switches and options.
         </p>
       )}
-      <div className={interactive && expanded ? 'rf-effect' : 'rf-values'}>
-        {interactive && expanded && (
-          <ToneGraph
-            key={model.id}
-            model={model}
-            disabled={locked}
-            adjust={adjust}
-            band={band}
-          />
-        )}
-        <div className="rf-tracks">
-          <Parameters
-            block={block}
-            locked={locked}
-            update={update}
-            {...events}
-          />
+      {knobs && !model.bands?.length ? (
+        knobs({
+          model,
+          original,
+          block,
+          locked,
+          adjust,
+          begin: events.begin,
+          end: events.end,
+          cancel: events.cancel,
+        })
+      ) : (
+        <div className={interactive && expanded ? 'rf-effect' : 'rf-values'}>
+          {interactive && expanded && (
+            <ToneGraph
+              key={model.id}
+              model={model}
+              disabled={locked}
+              adjust={adjust}
+              band={band}
+            />
+          )}
+          <div className="rf-tracks">
+            <Parameters
+              block={block}
+              locked={locked}
+              update={update}
+              {...events}
+            />
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }

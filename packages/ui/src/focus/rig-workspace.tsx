@@ -91,6 +91,7 @@ export function RigFocus({
   memory = 'review',
   notes: initialNotes,
   dockInset = 0,
+  initialSelection,
   footer,
 }: {
   example?: Example;
@@ -99,6 +100,7 @@ export function RigFocus({
   notes?: CanvasNoteData[];
   /** Room kept clear on each side for open docks, as Fit rig does. */
   dockInset?: number;
+  initialSelection?: string | null;
   /** The product footer: a quiet line at the bottom edge, hidden while performing. */
   footer?: ReactNode;
 }) {
@@ -145,6 +147,7 @@ export function RigFocus({
         notes,
         setNotes,
         dockInset,
+        initialSelection,
         footer,
       }}
       versions={
@@ -182,6 +185,7 @@ function Workspace({
   notes,
   setNotes,
   dockInset,
+  initialSelection,
   footer,
   versions,
   save,
@@ -210,6 +214,7 @@ function Workspace({
   notes?: CanvasNoteData[];
   setNotes: (notes: CanvasNoteData[]) => void;
   dockInset: number;
+  initialSelection?: string | null;
   footer?: ReactNode;
   versions: Version[];
   save: (v: Version[]) => void;
@@ -241,8 +246,12 @@ function Workspace({
       })
     : s.rig;
   const locked = protect || s.compare;
-  const [selection, pick] = useState(preset.selection);
-  const [open, setOpen] = useState(!['quiet', 'nested'].includes(preset.id));
+  const [selection, pick] = useState(
+    initialSelection === undefined ? preset.selection : initialSelection,
+  );
+  const [open, setOpen] = useState(
+    initialSelection !== null && !['quiet', 'nested'].includes(preset.id),
+  );
   const [pins, setPins] = useState<string[]>([]);
   const pinned = pins.filter((id) => rig.some((b) => b.id === id));
   const [inspect, highlight] = useState<string | null>(null);
