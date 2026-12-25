@@ -399,10 +399,14 @@
     padding-inline: 4px;
   }
 }
-@container (max-width: 325px) {
+/* Eight buttons side by side on a phone as narrow as a folded Z Fold 4. */
+@container (max-width: 370px) {
   .focus-bottom {
     inset-inline: 4px;
     gap: 2px;
+  }
+  .focus-bottom .focus-strip > button {
+    min-width: 40px;
   }
 }
 
