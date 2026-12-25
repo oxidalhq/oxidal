@@ -323,6 +323,8 @@ export function ChainCanvas({
     right: number;
     bottom: number;
     editorBottom?: number;
+    /** Centring a block keeps every path in view, zooming out if needed. */
+    showPaths?: boolean;
     zoom?: number;
     preserveZoom?: boolean;
     fitRows?: boolean;
@@ -789,7 +791,7 @@ export function ChainCanvas({
       zoomOut: () => zoomAt(size.w / 2, size.h / 2, 0.8, true),
       fit: () => fit(size.w, size.h),
       centre: () => {
-        if (selected) focus(selected);
+        if (selected) focus(selected, !!frame?.showPaths);
       },
       panBy: (dx, dy) => {
         setSmooth(true);

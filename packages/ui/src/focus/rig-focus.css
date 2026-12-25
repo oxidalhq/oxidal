@@ -335,6 +335,9 @@
 .rf-tools[data-tool='Scenes'] {
   width: min(580px, 100% - 2 * var(--pad));
 }
+.rf-tools[data-tool='Routing'] {
+  top: calc(var(--pad) + 34px);
+}
 .rf-tools[data-side='left'],
 .rf-tools[data-tool='Scenes'] {
   top: calc(var(--pad) + 118px);
@@ -1121,4 +1124,14 @@
 .rf-plot-left {
   animation-name: rf-plot-in-left;
   transform-origin: left;
+}
+
+/* On a phone, Routing stands in for the block panel, below the canvas or, on
+   its side, to the right of it. */
+.rf[data-routing][data-short='false'] .rf-tools {
+  top: auto;
+  bottom: 80px;
+}
+.rf[data-routing] .rf-floating {
+  visibility: hidden;
 }

@@ -2,8 +2,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  DotsThree,
+  GitBranch,
+} from '@phosphor-icons/react';
+import { useContext } from 'react';
+
 import { Button } from '../components/ui/button';
 import { useConfirm } from '../components/ui/confirm';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu';
 import {
   addBranch,
   blocksOf,
@@ -15,6 +32,7 @@ import {
   startBranch,
 } from '../lib/route';
 import type { RouteAt } from '../lib/route-graph';
+import { KnobView } from './knob-view';
 import { editPath, moveTarget } from './path-edit';
 import { PathMix } from './path-mix';
 import { type Block, nameOf } from './rig-model';
@@ -22,6 +40,13 @@ import type { Sound } from './session-model';
 
 /** Matches the engine's whole-rig bound (`MAX_RIG_NODES` in oxidal-graph). */
 const MAX_PATHS = 1024;
+
+const MOVES = [
+  { direction: 'left', label: 'Move left', Icon: ArrowLeft },
+  { direction: 'right', label: 'Move right', Icon: ArrowRight },
+  { direction: 'up', label: 'Path above', Icon: ArrowUp },
+  { direction: 'down', label: 'Path below', Icon: ArrowDown },
+] as const;
 
 export function RoutingTools({
   sound,
@@ -43,6 +68,7 @@ export function RoutingTools({
   select: (id: string | null) => void;
 }) {
   const { ask, dialog } = useConfirm();
+  const compact = useContext(KnobView) !== null;
   const where = locate(sound.route, detail.id);
   if (!where) return null;
   const { path, index } = where;
@@ -76,6 +102,97 @@ export function RoutingTools({
     commit(editPath(sound, owner, branch, 'remove'));
     select(null);
   }
+  // The block panel and the canvas already add and delete blocks, so this
+  // holds only where the block sits and how its path is mixed.
+  if (compact)
+    return (
+      <div className="grid gap-3">
+        <div className="flex items-center gap-1">
+          <div
+            className="flex gap-1"
+            role="group"
+            aria-label={'Move ' + nameOf(detail)}
+          >
+            {MOVES.filter(
+              ({ direction }) =>
+                owner || direction === 'left' || direction === 'right',
+            ).map(({ direction, label, Icon }) => {
+              const target = moveTarget(sound.route, detail.id, direction);
+              return (
+                <Button
+                  key={direction}
+                  variant="outline"
+                  size="icon"
+                  title={label}
+                  aria-label={label}
+                  disabled={!target}
+                  onClick={() => target && move(detail.id, target)}
+                >
+                  <Icon />
+                </Button>
+              );
+            })}
+          </div>
+          <Button
+            className="ml-auto"
+            variant="ghost"
+            onClick={() => edit({ route: startBranch(sound.route, detail.id) })}
+          >
+            <GitBranch /> Split here
+          </Button>
+        </div>
+        {owner && (
+          <PathMix
+            key={owner.id + ':' + branch}
+            {...{ sound, owner, commit, edit }}
+            index={branch}
+            menu={
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={'More for path ' + name}
+                  >
+                    <DotsThree />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    disabled={count >= MAX_PATHS}
+                    onSelect={() =>
+                      edit({ route: addBranch(sound.route, owner.id) })
+                    }
+                  >
+                    Add an empty path
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={count >= MAX_PATHS}
+                    onSelect={() =>
+                      edit(editPath(sound, owner, branch, 'copy'))
+                    }
+                  >
+                    Copy this path
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      edit({ route: joinSplit(sound.route, owner.id) })
+                    }
+                  >
+                    Join paths in series
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => void removePath()}>
+                    Remove this path…
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            }
+          />
+        )}
+        {dialog}
+      </div>
+    );
   return (
     <div className="grid gap-3">
       <h3>{nameOf(detail)}</h3>
@@ -139,7 +256,7 @@ export function RoutingTools({
         <>
           <PathMix
             key={owner.id + ':' + branch}
-            {...{ sound, owner, commit }}
+            {...{ sound, owner, commit, edit }}
             index={branch}
           />
           <p className="text-sm">

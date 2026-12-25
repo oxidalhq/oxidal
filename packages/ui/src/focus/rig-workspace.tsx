@@ -18,7 +18,14 @@ import {
   SpeakerSlash,
   TreeStructure,
 } from '@phosphor-icons/react';
-import { type CSSProperties, type ReactNode, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { flushSync } from 'react-dom';
 
 import './rig-focus.css';
@@ -56,6 +63,7 @@ import { RouteView } from '../widgets/route-view';
 import { TunerFace } from '../widgets/tuner-face';
 import { CaptureChoice } from './capture-choice';
 import { InspectorBank } from './inspector-bank';
+import { KnobView } from './knob-view';
 import { type PerformMode, PerformView } from './perform-view';
 import { Chords, Mixer, Transport } from './performance';
 import { ChooseControls, CopyBlocks, Soundcheck } from './player-tools';
@@ -363,6 +371,18 @@ function Workspace({
   }
   const insetTop = short ? 74 : phone ? (showChart ? 216 : 158) : 104;
   const switchView = () => setView({ tree: !tree, zoom: canvas.zoom });
+  // On a phone, Routing takes the block panel's place, so the block can be
+  // seen moving beside it.
+  const audiocn = useContext(KnobView) !== null;
+  const routing = audiocn && compact && tool === 'Routing';
+  const routingReserve = 366;
+  // Bring the block back into view when Routing opens and when it closes.
+  const wasRouting = useRef(routing);
+  useEffect(() => {
+    if (wasRouting.current === routing) return;
+    wasRouting.current = routing;
+    requestAnimationFrame(() => canvas.centre());
+  }, [routing, canvas]);
   const frame = {
     zoom,
     cardSize: compact ? undefined : focusDesktopCard,
@@ -370,14 +390,18 @@ function Workspace({
     side: compact ? 0 : focusMeterInset + dockInset,
     bottom: short
       ? 74
-      : preset.id === 'nested' && !open
-        ? 82
-        : phone
-          ? Math.min(542, Math.max(70, window.innerHeight - insetTop - 124))
-          : preset.id === 'quiet'
-            ? 390
-            : Math.max(108, window.innerHeight * 0.15) +
-              (preset.id === 'nested' ? 380 : 300),
+      : routing
+        ? routingReserve
+        : preset.id === 'nested' && !open
+          ? 82
+          : phone
+            ? Math.min(542, Math.max(70, window.innerHeight - insetTop - 124))
+            : preset.id === 'quiet'
+              ? 390
+              : Math.max(108, window.innerHeight * 0.15) +
+                (preset.id === 'nested' ? 380 : 300),
+    editorBottom: routing && !short ? routingReserve : undefined,
+    showPaths: routing && !short,
   };
   function tidyGraph() {
     position({});
@@ -490,6 +514,7 @@ function Workspace({
       data-chart={showChart}
       data-performing={perform}
       data-short={short}
+      data-routing={routing || undefined}
       onKeyDown={(e) => {
         if (
           e.key !== 'Escape' ||
