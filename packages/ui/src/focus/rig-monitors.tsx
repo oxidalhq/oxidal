@@ -2,11 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
+import { useContext } from 'react';
+
 import { useSideLabels } from '../lib/rig-preferences';
 import { CompactRig } from '../patterns/compact-rig';
 import { EdgeLanes } from '../patterns/edge-lanes';
 import { matchFigure, rigFigures } from '../patterns/rig-figures';
 import { usePerformancePreview } from '../patterns/rig-performance.demo';
+import { KnobView } from './knob-view';
+import { SimulatedMeter } from './meter-audiocn.demo';
 import { type Block, previewLevels, sizeLabel } from './rig-model';
 import type { Tool } from './workspace-tools';
 
@@ -22,6 +26,7 @@ export function RigMonitors({
   compact: boolean;
   launch: (t: Tool, id?: string) => void;
 }) {
+  const audiocn = useContext(KnobView) !== null;
   const { percent } = useSideLabels();
   const { input, output, cpu, dsp } = previewLevels;
   const { left, right } = rigFigures(input, muted ? -60 : output, {
@@ -83,6 +88,9 @@ export function RigMonitors({
         input={{
           level: input,
           peak: -12,
+          meter: audiocn ? (
+            <SimulatedMeter label="In" level={-12} />
+          ) : undefined,
           figures: [
             ...left.map((f) =>
               f.label === 'Input'
@@ -107,6 +115,9 @@ export function RigMonitors({
         output={{
           level: muted ? -60 : output,
           peak: muted ? null : -3.2,
+          meter: audiocn ? (
+            <SimulatedMeter label="Out" level={-3.2} muted={muted} />
+          ) : undefined,
           figures: right.map((f) =>
             f.label === 'Output'
               ? { ...f, onOpen: levels }

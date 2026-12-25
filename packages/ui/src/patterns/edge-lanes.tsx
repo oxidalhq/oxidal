@@ -63,6 +63,8 @@ export type EdgeSide = {
   /** Held peak in dBFS. */
   peak?: number | null;
   clipped?: boolean;
+  /** Drawn in place of the built-in meter. */
+  meter?: ReactNode;
   figures?: EdgeFigure[];
   /** Under the meter, at full strength: the guitar (IN) or the output level (OUT). */
   control?: ReactNode;
@@ -202,6 +204,7 @@ export function EdgeLane({
   level,
   peak,
   clipped = false,
+  meter: ownMeter,
   figures = [],
   control,
   stopped = false,
@@ -240,15 +243,17 @@ export function EdgeLane({
         STILL,
       )}
     >
-      <Meter
-        label={label}
-        value={level}
-        peak={peak}
-        clipped={clipped}
-        orientation="vertical"
-        size="md"
-        showValue={false}
-      />
+      {ownMeter ?? (
+        <Meter
+          label={label}
+          value={level}
+          peak={peak}
+          clipped={clipped}
+          orientation="vertical"
+          size="md"
+          showValue={false}
+        />
+      )}
       {!control && (
         <svg
           width="32"
