@@ -43,7 +43,6 @@ class DevelopmentLibraryTests(unittest.TestCase):
                 self.assertEqual(tar.extractfile('var/lib/oxidal/presets/audition-models/sample.wav').read(), b'IR bytes')
                 self.assertFalse(any('accounts' in n or 'boot-audio' in n for n in tar.getnames()))
                 self.assertTrue(all(m.uid == 0 and m.gid == 0 for m in tar))
-                self.assertIn('var/lib/oxidal/factory-installed.json', tar.getnames())
             with self.assertRaises(ValueError):
                 module.overlay(source, target)
 

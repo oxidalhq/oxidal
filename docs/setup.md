@@ -40,9 +40,9 @@ flowchart LR
    original first. See [device certificate](device-service.md#device-certificate).
 5. **Sign in.** Open `https://oxidal.local`, or `https://10.42.0.1` on the
    hotspot. The user name is `oxidal`, and the password is in `access.txt`.
-6. **Make sound.** Audio is stopped at first. Choose your interface in
-   **Settings**, pick a sound in **Library** and start audio. Keep the output
-   level low the first time.
+6. **Make sound.** Follow the [first setup](first-setup.md) to choose your
+   interface, check your guitar level and play a sound. Keep the output level
+   low the first time.
 
 The certificate covers `oxidal.local` and `10.42.0.1`. If you reach the device
 by another address, such as one your router assigned, the browser will warn
@@ -53,11 +53,11 @@ that the name does not match. Do not turn certificate checking off.
 | Included                                          | Not included                                              |
 | ------------------------------------------------- | --------------------------------------------------------- |
 | Oxidal, its ten effects and the LittleFly plugin  | LV2 effect packs. Install them in **Settings → Effects**. |
-| Factory sounds that need nothing else             | TONE3000 captures and presets                             |
+| The list of Oxidal sounds                         | TONE3000 captures and presets                             |
 | HTTPS, a Wi-Fi hotspot, Ethernet and SSH recovery | Stem-splitter model files                                 |
 
-Factory sounds that need a capture or an effect pack are listed in
-**Library → Oxidal sounds** with what each one needs. You do not need an
+The library starts empty. **Library → Oxidal sounds** lists every sound with
+any capture or effect pack it needs. You do not need an
 account or an internet connection to play sounds already on the device.
 
 ## Play at power-on

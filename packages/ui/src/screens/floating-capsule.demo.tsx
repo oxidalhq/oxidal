@@ -20,7 +20,6 @@ import { useMedia } from '../lib/use-media';
 import { PageHeading } from '../patterns/app-shell';
 import { type DockParts, DockSheet, DockZones } from '../patterns/dock-zones';
 import { EdgeLanes } from '../patterns/edge-lanes';
-import { FirstRun } from '../patterns/first-run';
 import {
   type CapsulePhase,
   FloatingCapsule,
@@ -33,6 +32,7 @@ import {
   RigBottomTabs,
   type RigDestination,
 } from '../patterns/rig-top-bar';
+import { Setup, SetupWelcome } from '../patterns/setup';
 import { GuitarSelector } from '../widgets/guitar-selector';
 import { MiniPlayer } from '../widgets/mini-player';
 import { OutputLevelControl } from '../widgets/output-level-control';
@@ -614,14 +614,22 @@ export function C2Sample({
         className="relative flex h-dvh flex-col bg-background text-foreground"
       >
         {capsule}
-        <main className="min-h-0 flex-1 overflow-y-auto pt-16">
-          <FirstRun
+        {/* Setup brings its own main landmark. */}
+        <div className="min-h-0 flex-1 overflow-y-auto pt-16">
+          <Setup
             wordmark={false}
-            done={['settings/connections']}
-            onStep={() => undefined}
-            onDone={() => setWhere('rig')}
-          />
-        </main>
+            step="welcome"
+            onBack={() => undefined}
+            onSkip={() => undefined}
+            onNext={() => undefined}
+            onRig={() => setWhere('rig')}
+          >
+            <SetupWelcome
+              onStart={() => undefined}
+              onRig={() => setWhere('rig')}
+            />
+          </Setup>
+        </div>
         {footer}
       </div>
     );

@@ -1,0 +1,21 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+set -e
+if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
+case "$1" in
+  remove)
+    rm -rf /opt/oxidal.previous
+    rm -f /opt/oxidal/.restored
+    if [ -e /var/lib/oxidal ]; then
+      echo 'Your presets, backing tracks and recordings are still in /var/lib/oxidal.'
+      echo 'To delete them as well, run: sudo apt purge oxidal'
+    fi
+    ;;
+  purge)
+    echo 'Deleting your Oxidal presets, backing tracks and recordings in /var/lib/oxidal.'
+    rm -rf /var/lib/oxidal /var/lib/private/oxidal /var/cache/oxidal /opt/oxidal.previous /opt/oxidal
+    ;;
+esac

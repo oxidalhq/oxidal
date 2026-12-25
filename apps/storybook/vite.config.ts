@@ -18,7 +18,10 @@ const storybook = fileURLToPath(new URL('./.storybook', import.meta.url));
  * (if any) runs as an interaction test and axe checks it (a11y: 'error').
  */
 export default defineConfig({
-  define: { __OXIDAL_VERSION__: JSON.stringify(webPackage.version) },
+  define: {
+    __OXIDAL_VERSION__: JSON.stringify(webPackage.version),
+    __OXIDAL_COMMIT__: JSON.stringify(''),
+  },
   plugins: [react(), tailwindcss()],
   test: {
     projects: [

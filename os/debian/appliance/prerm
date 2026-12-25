@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+set -e
+if [ "$1" = remove ]; then
+  units='oxidal-first-start.service oxidal-regdomain.service oxidal-device.service
+    oxidal-debug.service oxidal-terminal.service oxidal-admin-terminal.service'
+  # shellcheck disable=SC2086
+  if [ -d /run/systemd/system ]; then systemctl stop $units || true; fi
+  # shellcheck disable=SC2086
+  systemctl disable --quiet $units || true
+fi

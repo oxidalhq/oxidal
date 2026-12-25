@@ -1,0 +1,13 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+# Start Oxidal if it is not running, then open it in the browser. The desktop
+# asks for a password when starting a system service needs one.
+set -eu
+systemctl is-active --quiet oxidald.service || systemctl start oxidald.service
+if command -v xdg-open >/dev/null 2>&1; then
+  exec xdg-open http://localhost:3210/
+fi
+echo 'Oxidal is running at http://localhost:3210/'

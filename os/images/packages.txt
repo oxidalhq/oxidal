@@ -1,0 +1,307 @@
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+# Every package an Oxidal OS image may hold: name, systems and reason. The build
+# stops when a system holds a package that is not listed for it. A name ending
+# in * covers a version number.
+
+[chosen]
+# Start-up
+systemd-sysv all Starts the system and its services
+systemd-repart all Grows the data partition on the first start
+udev all Finds the audio interface, radio and drives
+kmod all Loads hardware support into the kernel
+dbus all Lets the network and device services talk to each other
+initramfs-tools all Makes the small start-up system that finds the system partition
+zstd all Packs that start-up system
+e2fsprogs all Checks and grows the system and data partitions
+dosfstools all Checks the start-up partition
+linux-image-rpi-2712 pi5 Kernel for the Pi 5
+raspi-firmware pi5 Pi start-up firmware, which has to be on the card
+linux-image-amd64 pc Kernel for 64-bit PCs
+linux-image-generic ubuntu Kernel for 64-bit PCs
+shim-signed pc,ubuntu First start-up program, accepted by Secure Boot
+grub-efi-amd64-signed pc,ubuntu Second start-up program, which loads the kernel
+intel-microcode pc,ubuntu Fault and security corrections for Intel processors
+amd64-microcode pc,ubuntu Fault and security corrections for AMD processors
+# Network
+network-manager all Home Wi-Fi, wired network and the hotspot
+wpasupplicant all Signs in to Wi-Fi and runs the hotspot radio
+dnsmasq-base all Gives addresses to phones on the hotspot
+nftables all Lets phones on the hotspot use the wired network
+iw all Sets the radio country
+rfkill all Turns the radio on
+wireless-regdb all Radio rules for each country
+firmware-brcm80211 pi5 Runs the radio built into the Pi 5
+firmware-iwlwifi pc Runs Intel Wi-Fi, the most common in laptops
+firmware-realtek pc Runs Realtek Wi-Fi and wired network
+firmware-atheros pc Runs Qualcomm Atheros Wi-Fi
+firmware-mediatek pc Runs MediaTek Wi-Fi
+linux-firmware-minimal ubuntu Stands in for the full firmware package, which is far larger
+nginx all HTTPS and sign-in for phones and other computers
+openssl all Makes the certificate, passwords and keys on the device
+linux-firmware-intel-wireless ubuntu Runs Intel Wi-Fi, the most common in laptops
+linux-firmware-realtek ubuntu Runs Realtek Wi-Fi and wired network
+linux-firmware-qualcomm-wireless ubuntu Runs Qualcomm Atheros Wi-Fi
+linux-firmware-mediatek ubuntu Runs MediaTek Wi-Fi
+avahi-daemon all Makes the oxidal.local name work
+libnss-mdns all Lets the device itself look up .local names
+ca-certificates all Checks TONE3000 and package downloads
+# Recovery and upkeep
+openssh-server all Recovery sign-in over the network
+sudo all Lets the recovery account repair the system
+systemd-timesyncd all Sets the clock, which certificates depend on
+tzdata all Local time
+libnss-systemd all Names for the accounts that services use
+raspberrypi-archive-keyring pi5 Checks Raspberry Pi package updates
+# Oxidal
+oxidal all The rig, its audio programs and the interface
+oxidal-web all HTTPS and sign-in for phones and other computers
+oxidal-appliance all Hotspot, network settings, storage lock and terminal
+
+[needed]
+# Brought in by the packages above.
+3cpio ubuntu Manage initrd cpio archives; needed by amd64-microcode, initramfs-tools-core
+adduser all Add and remove users and groups; needed by avahi-daemon, network-manager, wpasupplicant and others
+apt all Commandline package manager; basic part of the system
+base-files all Debian base system miscellaneous files; basic part of the system, needed by dbus, bash
+base-passwd all Debian base system master password and group files; basic part of the system, needed by apt, passwd
+bash all GNU Bourne Again SHell; basic part of the system, needed by oxidal
+bsdutils all Basic utilities from 4.4BSD-Lite; basic part of the system
+busybox-initramfs ubuntu Standalone shell setup for initramfs; needed by initramfs-tools-core
+coreutils all GNU core utilities; basic part of the system, needed by initramfs-tools-core
+coreutils-from-uutils ubuntu Coreutils from the uutils project; needed by coreutils
+cpio pi5,pc GNU cpio -- a program to manage archives of files; needed by initramfs-tools-core
+dash all POSIX-compliant shell; basic part of the system
+dbus-bin all Simple interprocess messaging system (command line utilities); needed by dbus, dbus-daemon
+dbus-daemon all Simple interprocess messaging system (reference message bus); needed by dbus
+dbus-session-bus-common all Simple interprocess messaging system (session bus configuration); needed by dbus-daemon
+dbus-system-bus-common all Simple interprocess messaging system (system bus configuration); needed by dbus
+debconf all Debian configuration management system; needed by ca-certificates, grub-efi-amd64-signed, openssh-server and others
+debian-archive-keyring pi5,pc OpenPGP archive certificates of the Debian archive; needed by apt
+debianutils all Miscellaneous utilities specific to Debian; basic part of the system, needed by bash, dash
+dhcpcd-base ubuntu DHCPv4 and DHCPv6 dual-stack client (binaries and exit hooks); needed by initramfs-tools-core
+diffutils all File comparison utilities; basic part of the system
+distro-info-data ubuntu Information about the distributions' releases (data files); needed by python3-apt
+dmsetup pc Linux Kernel Device Mapper userspace library; needed by libdevmapper1.02.1
+dpkg all Debian package management system; basic part of the system, needed by raspi-firmware, grub2-common
+dracut-install all Dracut is an event driven initramfs infrastructure (dracut-install); needed by initramfs-tools-core
+ethtool ubuntu Display or change Ethernet device settings; needed by netplan.io
+findutils all Utilities for finding files--find, xargs; basic part of the system
+fontconfig-config all Generic font configuration library - configuration; needed by libfontconfig1
+fonts-dejavu-core all Vera font family derivate with additional characters; needed by fontconfig-config
+fonts-dejavu-mono all Vera font family derivate with additional characters; needed by fonts-dejavu-core
+gcc-14-base pi5,pc GCC, the GNU Compiler Collection (base package); needed by libatomic1, libgcc-s1, libstdc++6
+gcc-16-base ubuntu GCC, the GNU Compiler Collection (base package); needed by libatomic1, libgcc-s1, libstdc++6
+gettext-base pc,ubuntu GNU Internationalization utilities for the base system; needed by grub-common, grub2-common
+gnu-coreutils ubuntu GNU core utilities; basic part of the system, needed by coreutils-from-uutils
+gpgv ubuntu GNU privacy guard - signature verification tool; needed by apt
+grep all GNU grep, egrep and fgrep; basic part of the system
+grub-common pc GRand Unified Bootloader (common files); needed by grub-efi-amd64-signed, grub-efi-amd64-bin, grub-efi-amd64-unsigned and others
+grub-efi-amd64 ubuntu GRand Unified Bootloader, version 2 (EFI-AMD64 version); needed by grub-efi-amd64-signed
+grub-efi-amd64-bin pc,ubuntu GRand Unified Bootloader, version 2 (EFI-AMD64 modules); needed by grub-efi-amd64-signed, shim-signed, grub-efi-amd64
+grub-efi-amd64-unsigned pc,ubuntu GRand Unified Bootloader, version 2 (EFI-AMD64 images); needed by grub-efi-amd64-bin
+grub2-common pc,ubuntu GRand Unified Bootloader (common files for version 2); needed by grub-efi-amd64-signed, shim-signed, grub-efi-amd64 and others
+gzip all GNU compression utilities; basic part of the system
+hostname all Utility to set/show the host name or domain name; basic part of the system
+init-system-helpers all Helper tools for all init systems; basic part of the system, needed by dbus, openssh-server, sudo and others
+initramfs-tools-bin all Generic modular initramfs generator (binary tools); needed by initramfs-tools-core
+initramfs-tools-core all Generic modular initramfs generator (core tools); needed by initramfs-tools
+iproute2 all Networking and traffic control tools; needed by nginx, netplan.io
+iucode-tool pc,ubuntu Intel processor microcode tool; needed by intel-microcode
+klibc-utils all Small utilities built with klibc for early boot; needed by initramfs-tools-core
+libacl1 all Access control list; needed by coreutils, gnu-coreutils, passwd and others
+libapparmor1 all Changehat AppArmor library; needed by sudo, dbus-daemon, systemd
+libapt-pkg7.0 all Package management runtime library; needed by apt, python3-apt
+libasound2-data all Configuration files and profiles for ALSA drivers; needed by libasound2t64
+libasound2t64 all Shared library for ALSA applications; needed by oxidal
+libatomic1 all Support library providing __atomic built-in functions; needed by libglib2.0-0t64
+libattr1 all Extended attribute handling; needed by coreutils, gnu-coreutils, passwd
+libaudit-common all Dynamic library for security auditing - common files; needed by libaudit1
+libaudit1 all Dynamic library for security auditing; needed by network-manager, openssh-server, sudo and others
+libavahi-common-data all Avahi common data files; needed by libavahi-common3
+libavahi-common3 all Avahi common library; needed by avahi-daemon, libavahi-core7
+libavahi-core7 all Avahi's embeddable mDNS/DNS-SD library; needed by avahi-daemon
+libblkid1 all Block device ID library; needed by e2fsprogs, systemd-repart, udev and others
+libbluetooth3 all Library to use the BlueZ Linux Bluetooth stack; needed by network-manager
+libbpf1 all EBPF helper library (shared library); needed by iproute2
+libbrotli1 all Library implementing brotli encoder and decoder (shared libraries); needed by libcurl3t64-gnutls, libfreetype6
+libbsd0 all Utility functions from BSD systems; needed by passwd, libedit2
+libbz2-1.0 all High-quality block-sorting file compressor library; needed by dpkg, gpgv, libapt-pkg7.0 and others
+libc-bin all GNU C Library: Binaries; basic part of the system
+libc-gconv-modules-extra ubuntu GNU C Library: Non-essential gconv modules; needed by libc6
+libc6 all GNU C Library: Shared libraries; needed by avahi-daemon, dbus, dnsmasq-base and others
+libcap-ng0 all Alternate POSIX capabilities library; needed by dbus-daemon, util-linux, libaudit1
+libcap2 all POSIX 1003.1e capabilities (library); needed by avahi-daemon, libnss-systemd, coreutils and others
+libcap2-bin all POSIX 1003.1e capabilities (utilities); needed by iproute2
+libcbor0.10 all Library for parsing and generating CBOR (RFC 7049); needed by libfido2-1
+libcom-err2 all Common error description library; needed by e2fsprogs, openssh-server, libgssapi-krb5-2 and others
+libcrypt1 all Libcrypt shared library; needed by nginx, openssh-server, base-files and others
+libcurl3t64-gnutls all Easy-to-use client-side URL transfer library (GnuTLS flavour); needed by network-manager
+libdaemon0 all Lightweight C library for daemons; needed by avahi-daemon
+libdb5.3t64 all Berkeley v5.3 Database Libraries [runtime]; needed by iproute2, libpam-modules, libpython3.14-stdlib and others
+libdbus-1-3 all Simple interprocess messaging system (library); needed by avahi-daemon, dbus, dnsmasq-base and others
+libdebconfclient0 all Debian Configuration Management System (C-implementation library); needed by base-passwd
+libdevmapper1.02.1 pc,ubuntu Linux Kernel Device Mapper userspace library; needed by dmsetup, grub-common, grub2-common
+libedit2 all BSD editline and history libraries; needed by nftables, openssh-client
+libefiboot1t64 pc,ubuntu Library to manage UEFI variables; needed by grub-common, grub2-common
+libefivar1t64 pc,ubuntu Library to manage UEFI variables; needed by grub-common, grub2-common, mokutil and others
+libelf1t64 all Library to read and write ELF files; needed by iproute2, libbpf1
+libexpat1 all XML parsing C library; needed by avahi-daemon, dbus, dbus-daemon and others
+libext2fs2t64 all Ext2/ext3/ext4 file system libraries; needed by e2fsprogs
+libfdisk1 all Fdisk partitioning library; needed by systemd-repart
+libffi8 all Foreign Function Interface library runtime; needed by python3-cffi-backend, libglib2.0-0t64, libp11-kit0 and others
+libfido2-1 all Library for generating and verifying FIDO 2.0 objects; needed by openssh-client
+libfontconfig1 all Generic font configuration library; needed by oxidal
+libfreetype6 all FreeType 2 font engine, shared library files; needed by oxidal, grub-common, grub2-common and others
+libfuse3-4 pc,ubuntu Filesystem in Userspace (library) (3.x version); needed by grub-common, grub2-common
+libgcc-s1 all GCC support library; needed by oxidal, oxidal-appliance, zstd and others
+libgcrypt20 ubuntu LGPL Crypto library; needed by gpgv
+libglib2.0-0t64 all GLib library of C routines; needed by network-manager, netplan-generator, netplan.io and others
+libgmp10 all Multiprecision arithmetic library; needed by dnsmasq-base, coreutils, gnu-coreutils and others
+libgnutls30t64 all GNU TLS library - main runtime library; needed by network-manager, libcurl3t64-gnutls, libngtcp2-crypto-gnutls8 and others
+libgpg-error0 ubuntu GnuPG development runtime library; needed by gpgv, libgcrypt20
+libgssapi-krb5-2 all MIT Kerberos runtime libraries - krb5 GSS-API Mechanism; needed by openssh-server, openssh-client, libcurl3t64-gnutls and others
+libhogweed6t64 all Low level cryptographic library (public-key cryptos); needed by dnsmasq-base, sqv, libgnutls30t64 and others
+libidn2-0 all Internationalized domain names (IDNA2008/TR46) library; needed by dnsmasq-base, libcurl3t64-gnutls, libgnutls30t64 and others
+libjansson4 all C library for encoding, decoding and manipulating JSON data; needed by network-manager, libnftables1
+libk5crypto3 all MIT Kerberos runtime libraries - Crypto Library; needed by libgssapi-krb5-2, libkrb5-3
+libkeyutils1 all Linux Key Management Utilities (library); needed by mokutil, libkrb5-3
+libklibc all Minimal libc subset for use with initramfs; needed by klibc-utils
+libkmod2 all Libkmod shared library; needed by kmod, udev, dracut-install
+libkrb5-3 all MIT Kerberos runtime libraries; needed by openssh-server, libgssapi-krb5-2
+libkrb5support0 all MIT Kerberos runtime libraries - Support library; needed by libgssapi-krb5-2, libk5crypto3, libkrb5-3
+liblastlog2-2 pi5,pc Lastlog2 database shared library; needed by util-linux
+libldap-common ubuntu OpenLDAP common files for libraries; needed by libldap2
+libldap2 all OpenLDAP libraries; needed by libcurl3t64-gnutls
+liblilv-0-0 all Library for simple use of LV2 plugins; needed by oxidal
+liblz4-1 all Fast LZ compression algorithm library; needed by zstd, rsync, libapt-pkg7.0
+liblzma5 all XZ-format compression library; needed by zstd, dpkg, grub-common and others
+libmd0 all Message digest functions from BSD systems; needed by dpkg, libbsd0
+libmm-glib0 all D-Bus service for managing modems; needed by network-manager
+libmnl0 all Minimalistic Netlink communication library; needed by ethtool, iproute2, libnetfilter-conntrack3 and others
+libmount1 all Device mounting library; needed by mount, systemd, util-linux and others
+libncursesw6 all Shared libraries for terminal handling (wide character support); needed by procps, libpython3.14-stdlib
+libndp0 all Library for Neighbor Discovery Protocol; needed by network-manager
+libnetfilter-conntrack3 all Netfilter netlink-conntrack library; needed by dnsmasq-base
+libnetplan1 ubuntu Declarative network configuration runtime library; needed by network-manager, netplan-generator, netplan.io and others
+libnettle8t64 all Low level cryptographic library (symmetric and one-way cryptos); needed by dnsmasq-base, sqv, libcurl3t64-gnutls and others
+libnewt0.52 all Not Erik's Windowing Toolkit - text mode windowing with slang; needed by network-manager
+libnfnetlink0 all Netfilter netlink library; needed by libnetfilter-conntrack3
+libnftables1 all Netfilter nftables high level userspace API library; needed by dnsmasq-base, nftables
+libnftnl11 all Netfilter nftables userspace API library; needed by libnftables1
+libnghttp2-14 all Library implementing HTTP/2 protocol (shared library); needed by libcurl3t64-gnutls
+libnghttp3-9 pi5,pc HTTP/3 library with QUIC and QPACK (library); needed by libcurl3t64-gnutls
+libngtcp2-16 pi5,pc Implementation of QUIC protocol (library); needed by libcurl3t64-gnutls, libngtcp2-crypto-gnutls8
+libngtcp2-crypto-gnutls8 pi5,pc Implementation of QUIC protocol (library); needed by libcurl3t64-gnutls
+libnl-3-200 all Library for dealing with netlink sockets; needed by iw, wpasupplicant, libnl-genl-3-200 and others
+libnl-genl-3-200 all Library for dealing with netlink sockets - generic netlink; needed by iw, wpasupplicant
+libnl-route-3-200 all Library for dealing with netlink sockets - route interface; needed by wpasupplicant
+libnm0 all GObject-based client library for NetworkManager; needed by network-manager
+libp11-kit0 all Library for loading and coordinating access to PKCS#11 modules; needed by libgnutls30t64
+libpam-modules all Pluggable Authentication Modules for PAM; basic part of the system, needed by openssh-server, sudo, login and others
+libpam-modules-bin all Pluggable Authentication Modules for PAM - helper binaries; basic part of the system, needed by libpam-modules
+libpam-runtime all Runtime support for the PAM library; basic part of the system, needed by openssh-server, login, util-linux
+libpam0g all Pluggable Authentication Modules library; needed by openssh-server, sudo, login and others
+libpcre2-8-0 all New Perl Compatible Regular Expression Library- 8 bit runtime files; needed by nginx, grep, libglib2.0-0t64 and others
+libpcsclite1 all Middleware to access a smart card using PC/SC (library); needed by wpasupplicant
+libpng16-16t64 all PNG library - runtime (version 1.6); needed by libfreetype6
+libpopt0 pi5 Lib for parsing cmdline parameters; needed by rsync
+libproc2-0 all Library for accessing process information from /proc; needed by procps
+libpsl5t64 all Library for Public Suffix List (shared libraries); needed by network-manager, libcurl3t64-gnutls
+libpython3-stdlib ubuntu Interactive high-level object-oriented language (default python3 version); needed by python3
+libpython3.14-minimal ubuntu Minimal subset of the Python language (version 3.14); needed by python3.14-minimal, libpython3.14-stdlib
+libpython3.14-stdlib ubuntu Interactive high-level object-oriented language (standard library, version 3.14); needed by python3.14, libpython3-stdlib
+libreadline8t64 all GNU readline and history libraries, run-time libraries; needed by network-manager, wpasupplicant, libpython3.14-stdlib
+librtmp1 all Toolkit for RTMP streams (shared library); needed by libcurl3t64-gnutls
+libsasl2-2 all Cyrus SASL - authentication abstraction library; needed by libldap2
+libsasl2-modules-db all Cyrus SASL - pluggable authentication modules (DB); needed by libsasl2-2
+libseccomp2 all High level interface to Linux seccomp filter; needed by apt, systemd, libsystemd-shared
+libselinux1 all SELinux runtime shared libraries; needed by network-manager, openssh-server, sudo and others
+libsemanage-common all Common files for SELinux policy management libraries; needed by libsemanage2
+libsemanage2 all SELinux policy management library; needed by passwd
+libsepol2 all SELinux library for manipulating binary security policies; needed by libsemanage2
+libserd-0-0 all Lightweight RDF syntax library; needed by liblilv-0-0, libsord-0-0, libsratom-0-0
+libslang2 all S-Lang programming library - runtime version; needed by libnewt0.52
+libsmartcols1 all Smart column output alignment library; needed by rfkill, mount, util-linux
+libsord-0-0 all Library for storing RDF data in memory; needed by liblilv-0-0, libsratom-0-0
+libsqlite3-0 all SQLite 3 shared library; needed by liblastlog2-2, libpython3.14-stdlib, libwtmpdb0
+libsratom-0-0 all Library for serialising LV2 atoms to/from Turtle; needed by liblilv-0-0
+libss2 all Command-line interface parsing library; needed by e2fsprogs
+libssh2-1t64 all SSH2 client-side library; needed by libcurl3t64-gnutls
+libssl3t64 all Secure Sockets Layer toolkit; needed by kmod, nginx, openssh-server and others
+libstdc++6 all GNU Standard C++ Library v3; needed by oxidal, zstd, apt and others
+libsystemd-shared all Systemd shared private library; needed by systemd-repart, systemd-timesyncd, udev and others
+libsystemd0 all Systemd utility library; needed by avahi-daemon, dbus, network-manager and others
+libtasn1-6 all Manage ASN.1 structures (runtime); needed by libgnutls30t64
+libteamdctl0 all Library for communication with `teamd` process; needed by network-manager
+libtext-charwidth-perl all Get display widths of characters on the terminal; basic part of the system, needed by libtext-wrapi18n-perl
+libtext-wrapi18n-perl all Internationalized substitute of Text::Wrap; basic part of the system, needed by ucf
+libtinfo6 all Shared low-level terminfo library for terminal handling; needed by bash, ncurses-bin, procps and others
+libtirpc-common all Transport-independent RPC library - common files; needed by libtirpc3t64
+libtirpc3t64 all Transport-independent RPC library; needed by iproute2
+libudev1 all Libudev shared library; needed by network-manager, udev, dhcpcd-base and others
+libunistring5 all Unicode string library for C; needed by libgnutls30t64, libidn2-0, libpsl5t64
+libuuid1 all Universally Unique ID library; needed by e2fsprogs, sbsigntool, util-linux and others
+libwrap0 all Wietse Venema's TCP wrappers library; needed by openssh-server
+libwtmpdb0 pi5,pc Wtmp database shared library; needed by openssh-server
+libxtables12 all Netfilter xtables library; needed by iproute2, libnftables1
+libxxhash0 all Shared library for xxhash; needed by rsync, libapt-pkg7.0, liblz4-1
+libyaml-0-2 ubuntu Fast YAML 1.1 parser and emitter library; needed by python3-yaml, libnetplan1
+libzix-0-0 all Library of portability wrappers and data structures (shared library); needed by liblilv-0-0, libsord-0-0
+libzstd1 all Fast lossless compression algorithm; needed by dpkg, rsync, libapt-pkg7.0 and others
+linux-base all Linux image base package; needed by initramfs-tools, linux-image
+linux-base-* pi5 Linux for Raspberry Pi 2712 (dummy package); needed by linux-base-rpi-2712, linux-image
+linux-base-rpi-2712 pi5 Linux for Raspberry Pi 2712 (dummy package); needed by linux-image-rpi-2712
+linux-image-* all The Linux kernel itself; needed by linux-image-amd64, linux-image-generic, linux-image-rpi-2712 and others
+linux-main-modules-v4l2loopback-* ubuntu Signed v4l2loopback module; needed by linux-image-generic, linux-modules
+linux-main-modules-zfs-* ubuntu Signed zfs module; needed by linux-image-generic, linux-modules
+linux-modules-* ubuntu Linux kernel modules; needed by linux-image-generic, linux-image
+login all System login tools; basic part of the system
+login.defs all System user management configuration; basic part of the system, needed by login, passwd
+logsave all Save the output of a command in a log file; needed by e2fsprogs, initramfs-tools-core
+mawk all Pattern scanning and text processing language; basic part of the system, needed by base-files
+media-types ubuntu List of standard media types and their usual file extension; needed by python3.14, libpython3.14-stdlib
+mokutil pc,ubuntu Tools for manipulating machine owner keys; needed by shim-signed, shim-signed-common
+mount all Tools for mounting and manipulating filesystems; basic part of the system, needed by systemd
+ncurses-base all Basic terminal type definitions; basic part of the system
+ncurses-bin all Terminal-related programs and man pages; basic part of the system
+netbase ubuntu Basic TCP/IP networking system; needed by libpython3.14-stdlib
+netplan-generator ubuntu Declarative network configuration for various backends at boot; needed by netplan.io
+netplan.io ubuntu Declarative network configuration for various backends at runtime; needed by network-manager
+nginx-common all Small, powerful, scalable web/proxy server - common files; needed by nginx
+openssh-client all Secure shell (SSH) client, for secure access to remote machines; needed by openssh-server, openssh-sftp-server
+openssh-sftp-server all Secure shell (SSH) sftp server module, for SFTP access from remote machines; needed by openssh-server
+openssl-provider-legacy all Secure Sockets Layer toolkit - cryptographic utility; needed by libssl3t64
+passwd all Change and administer password and group data; basic part of the system, needed by dnsmasq-base, oxidal-appliance, adduser and others
+perl-base all Minimal Perl system; basic part of the system, needed by libtext-charwidth-perl
+procps all /proc file system utilities; needed by openssh-server, ucf
+python-apt-common ubuntu Python interface to libapt-pkg (locales); needed by python3-apt
+python3 ubuntu Interactive high-level object-oriented language (default python3 version); needed by grub2-common, netplan.io, python3-apt and others
+python3-apt ubuntu Python 3 interface to libapt-pkg; needed by grub2-common
+python3-cffi-backend ubuntu Foreign Function Interface for Python 3 calling C code; needed by python3-netplan
+python3-minimal ubuntu Minimal subset of the Python language (default python3 version); needed by python3
+python3-netplan ubuntu Declarative network configuration Python bindings; needed by netplan.io
+python3-yaml ubuntu YAML parser and emitter for Python3; needed by netplan.io
+python3.14 ubuntu Interactive high-level object-oriented language (version 3.14); needed by python3
+python3.14-minimal ubuntu Minimal subset of the Python language (version 3.14); needed by python3-minimal, python3.14
+readline-common all GNU readline and history libraries, common files; needed by libreadline8t64
+rsync pi5 Fast, versatile, remote (and local) file-copying tool; needed by raspi-firmware
+runit-helper pi5,pc Dh-runit implementation detail; needed by openssh-server
+rust-coreutils ubuntu Universal coreutils utils, written in Rust; needed by coreutils-from-uutils
+sbsigntool ubuntu Tools to manipulate signatures on UEFI binaries and drivers; needed by shim-signed
+sed all GNU stream editor for filtering/transforming text; basic part of the system
+sensible-utils all Utilities for sensible alternative selection; basic part of the system, needed by ucf
+shim-helpers-amd64-signed pc Boot loader to chain-load signed boot loaders (signed by Debian); needed by shim-signed
+shim-signed-common pc Secure Boot chain-loading bootloader (common helper scripts); needed by shim-signed
+shim-unsigned pc Boot loader to chain-load signed boot loaders under Secure Boot; needed by shim-helpers-amd64-signed
+sqv pi5,pc OpenPGP signature verification program from Sequoia; needed by apt
+sudo-common ubuntu Configuration files for sudo; needed by sudo
+systemd all System and service manager; needed by openssh-server, oxidal, oxidal-appliance and others
+sysvinit-utils all System-V-like utilities; basic part of the system, needed by openssh-server
+tar all GNU version of the tar archiving utility; basic part of the system, needed by dpkg
+ubuntu-keyring ubuntu GnuPG keys of the Ubuntu archive; needed by apt
+ucf all Update Configuration File(s): preserve user changes to config files; needed by openssh-server, grub-efi-amd64
+util-linux all Miscellaneous system utilities; basic part of the system
+zlib1g all Compression library; basic part of the system, needed by nginx, openssh-server, sudo and others

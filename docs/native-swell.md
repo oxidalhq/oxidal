@@ -74,7 +74,7 @@ The test checks that:
 - Mix 0 is bit-exact dry, and a finished swell is bit-exact input; and
 - invalid input and control values stay finite.
 
-The appliance build (`scripts/artifacts.mjs`) builds, tests and packages Swell
+The Linux build (`pnpm build:linux`) builds, tests and packages Swell
 beside Hold and Pitch. To install a build by hand, copy
 `build/swell/oxidal-swell.lv2` into a directory on the daemon's `LV2_PATH` (on
 the image, `/usr/local/lib/lv2`) and restart the daemon.

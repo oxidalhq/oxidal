@@ -175,32 +175,8 @@ class InstalledTests(unittest.TestCase):
                     self.assertFalse([uri for uri in admitted if not uri.startswith('urn:oxidal:')],
                         'The image must not carry third-party effects')
 
-                    factory_catalog = json.loads((home / 'factory/catalog.json').read_text())
-                    expected_scenes = {}
-                    for sound in factory_catalog['sounds']:
-                        manifest = json.loads(sound['request']['manifest_json'])
-                        # Only examples built from Oxidal's own effects are saved on a fresh image.
-                        if any(e['pluginUri'] not in admitted for e in manifest['oxidal']['lv2']):
-                            continue
-                        extensions = manifest.get('extensions', {})
-                        expected_scenes[manifest['id']] = len(
-                            (extensions.get('urn:oxidal:scenes:2')
-                             or extensions.get('urn:oxidal:scenes:1', {}))
-                            .get('scenes', [])
-                        )
-                    seed_command = ['python3', str(home / 'factory/seed.py'),
-                        '--marker', temporary + '/factory-installed.json']
-                    subprocess.run(seed_command, check=True)
-                    seeded = json.loads(get('/api/v1/presets/rigs'))['presets']
-                    self.assertEqual(len(seeded), len(expected_scenes))
-                    self.assertTrue(all(p['origin'] == 'oxidal_example' and p['native_instances'] == 0
-                        for p in seeded))
-                    self.assertEqual(
-                        {p['id']: len(p['scenes']) for p in seeded},
-                        expected_scenes,
-                    )
-                    subprocess.run(seed_command, check=True)
-                    self.assertEqual(json.loads(get('/api/v1/presets/rigs'))['presets'], seeded)
+                    # A fresh device starts with an empty library.
+                    self.assertEqual(json.loads(get('/api/v1/presets/rigs'))['presets'], [])
 
                     self.assertNotEqual(health['midi_transport'], 'simulator')
                     self.assertEqual(json.loads(get('/api/v1/audio'))['phase'], 'stopped')

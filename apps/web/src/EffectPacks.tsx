@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Loading } from '@oxidal/design-system/components/states';
 import { Caption } from '@oxidal/design-system/components/text';
+import { RecommendedPacks } from '@oxidal/design-system/patterns/add-ons';
 import { PluginPacks } from '@oxidal/design-system/patterns/engine-settings';
 import { SettingNotice } from '@oxidal/design-system/patterns/settings-page';
 
@@ -19,15 +20,23 @@ import {
 import { RecoveryAction } from './FailureNotice';
 import { type PresetPlugins, presetsUsingPack } from './lib/effectPackUsage';
 import { friendlyError } from './lib/friendlyError';
+import {
+  packsPerSound,
+  readySounds,
+  RECOMMENDED_PACKS,
+} from './lib/recommendedPacks';
 import { useFailure } from './lib/useFailure';
 
 /** Curated packs only: package names and qualification counts come from the device. */
 export function EffectPacks({
   connected,
   audioRunning,
+  onInstalled,
 }: {
   connected: boolean;
   audioRunning: boolean;
+  /** Setup shows its step as done once something is installed. */
+  onInstalled?: () => void;
 }) {
   const { failure: recoverFailure, fail: recoverFail } = useFailure();
   const [state, setState] = useState<EffectPacksState | null>(null);
@@ -94,6 +103,11 @@ export function EffectPacks({
     // decides whether Install and Remove are offered.
   }, [connected, audioRunning]);
 
+  const some = state?.packs.some((pack) => pack.installed) ?? false;
+  useEffect(() => {
+    if (some) onInstalled?.();
+  }, [some, onInstalled]);
+
   useEffect(() => {
     if (!connected || !state?.job) return;
     let active = true;
@@ -128,6 +142,53 @@ export function EffectPacks({
     }
   }
 
+  // The device installs one pack at a time, so this page asks for each in turn.
+  const [installingAll, setInstallingAll] = useState(false);
+  const [needed, setNeeded] = useState<string[][] | null>(null);
+  const open = useRef(false);
+  useEffect(() => {
+    open.current = true;
+    void packsPerSound()
+      .then((packs) => {
+        if (open.current) setNeeded(packs);
+      })
+      .catch(() => undefined);
+    return () => {
+      open.current = false;
+    };
+  }, []);
+  async function installAll(ids: string[]) {
+    setInstallingAll(true);
+    setError('');
+    try {
+      for (const id of ids) {
+        let next = await changeEffectPack(id, 'install');
+        while (next.job && open.current) {
+          setState(next);
+          await new Promise((done) => window.setTimeout(done, 1000));
+          next = await effectPacks();
+        }
+        if (!open.current) return;
+        setState(next);
+        // The device's own message says why a pack was not installed.
+        if (!next.packs.find((pack) => pack.id === id)?.installed) break;
+      }
+    } catch (cause) {
+      if (open.current) setError(friendlyError(cause, 'change effect packs'));
+    } finally {
+      if (open.current) setInstallingAll(false);
+    }
+  }
+  const installed = new Set(
+    state?.packs.filter((pack) => pack.installed).map((pack) => pack.id),
+  );
+  const missing =
+    state?.packs.filter(
+      (pack) =>
+        !pack.installed &&
+        (RECOMMENDED_PACKS as readonly string[]).includes(pack.id),
+    ) ?? [];
+
   const playing = audioRunning || Boolean(state?.audio_running);
   return (
     <section aria-label="Effects" className="grid min-w-0">
@@ -155,6 +216,27 @@ export function EffectPacks({
           reference only.
         </SettingNotice>
       )}
+      {state && needed && (
+        <RecommendedPacks
+          names={missing.map((pack) => pack.name)}
+          ready={readySounds(needed, installed)}
+          readyAfter={readySounds(
+            needed,
+            new Set([...installed, ...RECOMMENDED_PACKS]),
+          )}
+          total={needed.length}
+          installing={installingAll}
+          disabled={
+            !connected ||
+            !state.available ||
+            !state.storage_writable ||
+            playing ||
+            busy !== null ||
+            Boolean(state.job)
+          }
+          onInstall={() => void installAll(missing.map((pack) => pack.id))}
+        />
+      )}
       {state && (
         <PluginPacks
           playing={playing}
@@ -162,7 +244,8 @@ export function EffectPacks({
             !connected ||
             !state.available ||
             !state.storage_writable ||
-            busy !== null
+            busy !== null ||
+            installingAll
           }
           job={
             state.job

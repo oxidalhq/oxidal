@@ -98,6 +98,8 @@ its upstream Turtle metadata are unchanged.
 
 Rust, JavaScript and system dependencies retain their own licences. The locked
 dependency checks and release process must remain green before distribution.
+Each Linux build collects the licence texts of the Rust, JavaScript, C and C++
+code inside it. They are installed in `/opt/oxidal/licenses/dependencies`.
 
 ## Optional Debian effect packs
 

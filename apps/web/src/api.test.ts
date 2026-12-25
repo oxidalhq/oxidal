@@ -232,7 +232,7 @@ describe('runtime contract validation', () => {
     { fingerprint_sha256: 'not a fingerprint' },
     { https_download: 'https://another-device.invalid/certificate' },
     { hotspot_download: '/private.key' },
-    { server_names: ['another-device.local'] },
+    { server_names: [] },
     { file_name: 'private.key' },
   ])('refuses incompatible certificate metadata: %j', async (change) => {
     vi.stubGlobal(
@@ -242,5 +242,15 @@ describe('runtime contract validation', () => {
     await expect(deviceCertificate()).rejects.toThrow(
       'Incompatible device certificate response',
     );
+  });
+
+  it('accepts the certificate of a computer with its own name', async () => {
+    const own = {
+      ...certificate,
+      hotspot_download: null,
+      server_names: ['studio.local', '192.168.1.20'],
+    };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(own)));
+    await expect(deviceCertificate()).resolves.toEqual(own);
   });
 });

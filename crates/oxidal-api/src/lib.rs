@@ -58,11 +58,13 @@ mod rig_playback;
 mod rig_recovery;
 mod scene_draft;
 mod set_order;
+mod setup;
 mod sheets;
 mod song_api;
 mod song_links;
 mod songs;
 mod split_jobs;
+mod split_models;
 mod stem_import;
 mod storage_lock;
 mod switch_layout;
@@ -100,6 +102,18 @@ pub struct Capabilities {
     pub audio_available: bool,
     pub midi_transport: String,
     pub native_editor: bool,
+    #[serde(default)]
+    pub build: Build,
+}
+
+/// The source this daemon was built from. The commit is missing when it was
+/// built without the packaging tools. See os/README.md.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Build {
+    pub commit: Option<String>,
+    /// Uncommitted changes were included.
+    pub modified: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -174,6 +188,8 @@ pub struct Contract {
     pub song_split_job: split_jobs::SplitJob,
     pub song_start_split: split_jobs::StartSplit,
     pub song_split_options: split_jobs::Options,
+    pub splitter_setup: split_models::SplitterSetup,
+    pub splitter_install: split_models::InstallSplitterModel,
     pub sheet_page: sheets::SheetPage,
     pub sheet_document: sheets::SheetDocument,
     pub sheet_write: sheets::SheetWrite,
@@ -308,6 +324,9 @@ pub struct Contract {
     pub midi_navigate: midi_map::MidiNavigate,
     pub midi_position: midi_recall::MidiPosition,
     pub audio_probe: oxidal_audio::AudioProbe,
+    pub test_sound: oxidal_audio::test_sound::TestSound,
+    pub test_sound_result: oxidal_audio::test_sound::TestSoundResult,
+    pub setup_progress: setup::SetupProgress,
     pub audio_probe_result: oxidal_audio::AudioProbeResult,
     pub error: ApiError,
     pub preset_details: oxidal_presets::DetailsCatalog,
@@ -372,6 +391,7 @@ struct Shared {
     set_recall: tokio::sync::Mutex<()>,
     guitars: Arc<guitars::Store>,
     tuner: tuner::Standalone,
+    setup: setup::Store,
     boosts: Arc<boosts::Store>,
     blends: Arc<blends::Store>,
     scene_draft: scene_draft::Store,
@@ -495,7 +515,13 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         uploads: media_api::Uploads::default(),
         song_write: Arc::new(tokio::sync::Semaphore::new(1)),
         sheet_write: std::sync::Mutex::new(()),
-        split_jobs: split_jobs::Jobs::load(),
+        split_jobs: split_jobs::Jobs::load(
+            config
+                .media_dir
+                .as_deref()
+                .unwrap_or(&config.preset_dir)
+                .with_file_name("splitter-models"),
+        ),
         player,
         switch_gates: Default::default(),
         tempo: tempo::Tempo::load(config.preset_dir.join("tempo.json")),
@@ -556,6 +582,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         library_access,
         guitars: Arc::new(guitars::Store::load(config.preset_dir.join("guitars.json"))),
         tuner: tuner::Standalone::default(),
+        setup: setup::Store::load(config.preset_dir.join("setup.json")),
         boosts: Arc::new(boosts::Store::load(config.preset_dir.join("boosts.json"))),
         blends: Arc::new(blends::Store::load(config.preset_dir.join("blends.json"))),
         scene_draft: scene_draft::Store::default(),
@@ -783,6 +810,8 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         .route("/midi/mute", post(midi_map::mute))
         .route("/midi/boost", post(midi_map::boost))
         .route("/audio/probe", post(audio::probe_admitted))
+        .route("/audio/test-sound", post(setup::test_sound))
+        .route("/setup", get(setup::state).put(setup::update))
         .route(
             "/native",
             get(native_editor::state).post(native_editor::command),
@@ -871,6 +900,11 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         )
         .route("/media/split-options", get(split_jobs::options))
         .route("/media/split-job", get(split_jobs::current))
+        .route("/media/splitter", get(split_models::state))
+        .route(
+            "/media/splitter/{mode}",
+            axum::routing::post(split_models::install).delete(split_models::remove),
+        )
         .route(
             "/media/song-links",
             get(song_links::view).post(song_links::update),
@@ -996,6 +1030,10 @@ async fn health(State(shared): State<Arc<Shared>>) -> Json<Capabilities> {
         version: env!("CARGO_PKG_VERSION").into(),
         audio_available: false,
         native_editor: shared.native.lock().await.is_some(),
+        build: Build {
+            commit: option_env!("OXIDAL_BUILD_COMMIT").map(Into::into),
+            modified: option_env!("OXIDAL_BUILD_MODIFIED") == Some("1"),
+        },
         midi_transport: if shared.config.simulator {
             "simulator"
         } else if cfg!(all(target_os = "linux", feature = "alsa"))

@@ -1,0 +1,23 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+set -e
+case "$1" in
+  install | upgrade)
+    # Oxidal OS made before the packages keeps its own copy of these files.
+    if [ -e /etc/systemd/system/oxidald.service ]; then
+      echo 'This device already runs Oxidal OS, which has its own updates.' >&2
+      echo 'The oxidal package is for an ordinary Debian, Ubuntu or Raspberry Pi OS system.' >&2
+      exit 1
+    fi
+    ;;
+esac
+# Also set after an earlier removal, when dpkg still knows the old version.
+if [ "$1" = install ]; then touch /run/oxidal-new-install; fi
+if [ "$1" = upgrade ]; then
+  # Links, not copies: dpkg replaces each file, so the old ones stay whole here.
+  rm -rf /opt/oxidal.previous /opt/oxidal/.restored
+  if [ -d /opt/oxidal ]; then cp -al /opt/oxidal /opt/oxidal.previous; fi
+fi

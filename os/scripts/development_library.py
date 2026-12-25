@@ -86,8 +86,6 @@ def overlay(source, destination):
         report = {'version': 1, 'private_development_only': True,
                   'backup_sha256': sha(source), 'files': [],
                   'rig_revisions': sorted(manifests),
-                  'factory_revisions': sorted(key for key, value in manifests.items()
-                    if value.get('extensions', {}).get('urn:oxidal:authoring', {}).get('origin') == 'oxidal_example'),
                   'excluded': sorted(OMIT), 'audio_start_on_boot': False}
         try:
             with destination.open('xb') as raw:
@@ -118,9 +116,6 @@ def overlay(source, destination):
                         info.mode, info.size = 0o600, len(data)
                         output.addfile(info, io.BytesIO(data))
                     add_json('usr/share/oxidal/development-library.json', report)
-                    # Preserve the owner's bank exactly, without duplicating clean-image defaults.
-                    add_json('var/lib/oxidal/factory-installed.json', {'version': 1,
-                        'development_library': True, 'revisions': report['factory_revisions']})
         except BaseException:
             destination.unlink(missing_ok=True)
             raise
@@ -135,4 +130,4 @@ if __name__ == '__main__':
     args = parser.parse_args()
     result = overlay(args.backup, args.output)
     print(json.dumps({'files': len(result['files']), 'bytes': sum(f['bytes'] for f in result['files']),
-                      'rigs': len(result['rig_revisions']), 'factory': len(result['factory_revisions'])}))
+                      'rigs': len(result['rig_revisions'])}))

@@ -39,6 +39,17 @@ things that need them, and nothing else.
 | Bounded requests           | Messages are limited to 64 KiB, and every read, write and command has a time limit.     |
 | Passwords kept out of view | Wi-Fi passwords are never logged, returned to the browser or put on a command line.     |
 
+### Effect packs on your own Linux system
+
+On Debian or Ubuntu, Oxidal does not manage your network, power or storage.
+`oxidal-device-service --packs-only` handles only the effect-pack list, install
+and remove requests, and refuses everything else. It uses the same socket,
+caller check and ten fixed packages.
+
+`os/config/oxidal-packs.service` runs it. The unit cannot run beside
+`oxidal-device.service`, and the Pi image does not include it. It needs the
+`oxidal-control` group, and `OXIDAL_DEVICE_SOCKET` set for the daemon.
+
 On an ordinary Linux install, where `OXIDAL_DEVICE_SOCKET` is not set, the
 daemon reports that network administration is unavailable and changes nothing
 on the host.
@@ -178,8 +189,10 @@ openssl x509 -in /path/to/original-device-access/ca.crt -noout -fingerprint -sha
 ```
 
 A fingerprint shown over the same HTTP connection is a convenience, not proof.
-The authority's private key stays in your setup folder and is never on the
-device.
+For images made with `image.py`, the authority's private key stays in your setup
+folder and is never on the device. With the `oxidal-web` package, the device
+makes its own authority and renews its certificate. See
+[HTTPS access](web-access.md#certificate).
 
 ## Effect packs
 
@@ -226,9 +239,19 @@ mode you reviewed is still the one queued. See [storage lock](storage-lock.md).
 | `GET` and `POST /api/v1/device/network`        | Read network state and send a network change. |
 | `GET /api/v1/packs`                            | List effect packs and the current job.        |
 | `POST /api/v1/packs/{id}/install` or `/remove` | Start an install or removal.                  |
+| `GET` and `PUT /api/v1/setup`                  | Read or save the first setup step.            |
+
+Setup keeps its step in `setup.json` beside the presets, because the browser may
+come back at another address after a Wi-Fi change. A missing or damaged file
+only means setup starts from the beginning.
+
+The `country` request changes the wireless country without restarting the
+hotspot, so the browser stays connected and there is nothing to confirm. It goes
+back if the radio refuses the country or the hotspot's fixed channel is not
+allowed there. `hotspot_radio` changes the channel too, and restarts the hotspot.
 
 The root service reports which newer requests it supports: `saved_connect`,
-`open_join`, `hotspot_radio` and `guarded_power`. A daemon paired with an older
+`open_join`, `hotspot_radio`, `country` and `guarded_power`. A daemon paired with an older
 root service gets a clear "update the service" error for the ones it lacks.
 
 ### Updating the root service
@@ -245,11 +268,11 @@ image. It needs the administrator password and briefly interrupts audio. Add
 
 ### Tests
 
-| Command                       | Covers                                                                               |
-| ----------------------------- | ------------------------------------------------------------------------------------ |
-| `cargo test -p oxidal-device` | Message limits, hidden passwords, the pack list, confirmation, expiry and recovery.  |
-| `cargo test -p oxidal-api`    | Hosts without the root service, strict requests and passwords that are never echoed. |
-| Browser tests                 | Review, apply, reconnect and confirm, with a simulated network.                      |
+| Command                       | Covers                                                                                                   |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `cargo test -p oxidal-device` | Message limits, hidden passwords, the pack list, packs-only refusals, confirmation, expiry and recovery. |
+| `cargo test -p oxidal-api`    | Hosts without the root service, strict requests and passwords that are never echoed.                     |
+| Browser tests                 | Review, apply, reconnect and confirm, with a simulated network.                                          |
 
 To run against a real NetworkManager, use a disposable ARM64 container or
 image, as root, with a system bus and NetworkManager already running:

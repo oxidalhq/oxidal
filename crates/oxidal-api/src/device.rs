@@ -46,6 +46,7 @@ async fn dispatch(shared: Arc<Shared>, command: Command) -> Response {
         Command::Connect { .. }
             | Command::JoinOpen { .. }
             | Command::HotspotRadio { .. }
+            | Command::Country { .. }
             | Command::RestartStorage { .. }
     );
     #[cfg(unix)]

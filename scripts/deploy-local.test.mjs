@@ -18,6 +18,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
+// The temporary folders below are not Git checkouts.
+const identity = {
+  OXIDAL_BUILD_COMMIT: 'a'.repeat(40),
+  OXIDAL_BUILD_MODIFIED: '0',
+};
+
 test('binary build-only packages its rebuilt adapter with every worker without contacting a device', () => {
   const directory = mkdtempSync(join(tmpdir(), 'oxidal-binary-build-only-'));
   try {
@@ -59,6 +65,7 @@ if (args.includes('--workspace')) {
       {
         env: {
           ...process.env,
+          ...identity,
           PATH: `${join(directory, 'bin')}:${process.env.PATH}`,
           OXIDAL_TEST_DOCKER_CALLS: calls,
         },
@@ -77,6 +84,10 @@ if (args.includes('--workspace')) {
     assert.ok(
       prepare >= 0 && workers > prepare,
       'Build the adapter before linking its workers',
+    );
+    assert.ok(
+      commands[workers].includes(`OXIDAL_BUILD_COMMIT=${'a'.repeat(40)}`),
+      'The daemon must name its source commit',
     );
     assert.ok(
       commands[workers].includes(
@@ -174,6 +185,7 @@ for (const [part, invalid, install = false, badStage = false] of [
         {
           env: {
             ...process.env,
+            ...identity,
             PATH: `${join(directory, 'bin')}:${process.env.PATH}`,
             OXIDAL_HELPER_CONTACT_MARKER: contacted,
             OXIDAL_HELPER_DOCKER_MARKER: dockerCalled,

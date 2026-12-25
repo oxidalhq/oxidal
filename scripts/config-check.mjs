@@ -4,6 +4,7 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { parse } from 'yaml';
 
 import { root } from './process.mjs';
@@ -11,6 +12,16 @@ import { root } from './process.mjs';
 const read = (path) => readFileSync(join(root, path), 'utf8');
 const requirePolicy = (value, message) => {
   if (!value) throw new Error(message);
+};
+/** Require a full commit for every action from outside this repository. */
+const checkPins = (file, steps = []) => {
+  for (const { uses } of steps)
+    requirePolicy(
+      !uses ||
+        /@[a-f0-9]{40}$/.test(uses) ||
+        /^\.\/\.github\/actions\/[a-z-]+$/.test(uses),
+      `${file}: immutable action pin required`,
+    );
 };
 const node = read('.node-version').trim();
 requirePolicy(process.versions.node === node, `Use pinned Node ${node}`);
@@ -28,18 +39,33 @@ for (const file of readdirSync(join(root, '.github/workflows'))) {
     !workflow.on?.pull_request_target,
     'Do not execute untrusted code with privileged PR workflows',
   );
+  requirePolicy(
+    isDeepStrictEqual(workflow.permissions, { contents: 'read' }),
+    `${file}: start from read-only access`,
+  );
   for (const [name, job] of Object.entries(workflow.jobs)) {
+    // Only the job that publishes a release may change the repository.
+    requirePolicy(
+      !job.permissions || (file === 'ci.yml' && name === 'publish'),
+      `${file}/${name}: only the publish job may ask for more access`,
+    );
+    // A job that calls another workflow takes the limits set there.
+    if (job.uses) {
+      requirePolicy(
+        /^\.\/\.github\/workflows\/[a-z-]+\.yml$/.test(job.uses),
+        `${file}/${name}: call workflows of this repository only`,
+      );
+      continue;
+    }
     requirePolicy(
       job['timeout-minutes'] === 360,
       `${file}/${name}: set timeout-minutes to 360 (six hours)`,
     );
-    for (const step of job.steps ?? []) {
-      if (step.uses)
-        requirePolicy(
-          /@[a-f0-9]{40}$/.test(step.uses),
-          `${file}: immutable action pin required`,
-        );
-    }
+    checkPins(file, job.steps);
   }
+}
+for (const name of readdirSync(join(root, '.github/actions'))) {
+  const file = `.github/actions/${name}/action.yml`;
+  checkPins(file, parse(read(file)).runs.steps);
 }
 console.log('Toolchain and CI policy checks passed.');

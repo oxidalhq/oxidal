@@ -12,23 +12,79 @@ Commits use a single Conventional Commit title, at most 100 characters, with no 
 
 ## Releases
 
-Automatic publication is disabled during CI stabilization. Use one product version for the Rust workspace, web packages, native effects and OS. Run the following commands at the repository root with rust-script 0.36.0. The older version-PR workflow uses separate component versions and is for diagnosis only.
+The [CI workflow](../.github/workflows/ci.yml) runs every check and build. On `main` it can also publish a release from the same files. Oxidal has one version for the Rust workspace, web packages, native effects and OS.
 
-1. Preview the first release with `rust-script scripts/release.rs prepare --first 1.0.0 <reviewed-file>`. Keep the file outside the repository. Its first line must be `# Oxidal 1.0.0`. For later releases use `rust-script scripts/release.rs prepare` on a clean main branch with the full tag history.
-2. Append `--apply` to update package versions and CHANGELOG.md together. Review the change, run `rust-script scripts/release.rs check-versions`, commit and push. Wait for every main workflow to pass at that commit.
-3. Download both artifacts from the successful Platform builds run with `gh run download <run-id> --dir .local/downloads/<run-id>`. Use only the trusted main-branch run for the current commit.
-4. Run `rust-script scripts/release.rs assemble .local/downloads/<run-id> .local/release-<run-id>`. It checks both archives against the commit and package versions, verifies notices and writes a combined SHA256SUMS. Use a fresh output directory. If the command fails, discard the incomplete output.
-5. Use `rust-script scripts/release.rs entry` for the exact Markdown body. Only tag the approved commit after the release files and hardware checks pass. Upload the two archives and SHA256SUMS to a draft, download and verify the files and compare the draft body before publishing.
+Every push to `main` with a new commit makes a release. The commit titles decide how the version grows, and the largest step wins.
 
-`pnpm release:dry-run` checks version consistency locally. `pnpm release:artifacts` packages a native-host preview, web assets and OS recipe with checksums and source revision. Run `rustup run 1.95.0 rust-script scripts/release.rs verify <unpacked-bundle-directory>` to verify its manifest, required files and checksums, using the same command as CI. This is not a flashable Pi image. Remote workflows, branch protection and bot activation require remote configuration; local checks do not establish them.
+| Commit title since the last release      | Next version |
+| ---------------------------------------- | ------------ |
+| Any type with `!`, such as `feat!:`      | Major        |
+| `feat:`                                  | Minor        |
+| Anything else, such as `fix:` or `docs:` | Patch        |
 
-`rustup run 1.95.0 rust-script scripts/release.rs notes --since <release-ref>` previews grouped notes from commits since an ancestor release. The command also accepts individual commit titles in place of `--since <release-ref>`. It omits internal changes and does not publish a release. The first 1.0.0 notes are written manually.
+A title with the scope `ci`, `release`, `storybook` or `test` counts as a patch. The notes list every change. Squash, merge and rebase all work, because every commit since the last release is read. Merge commits themselves are left out.
 
-`rustup run 1.95.0 rust-script scripts/release.rs plan --since <release-tag>` previews the next version from commits after an ancestor tag such as `v1.0.0`. It does not change version files or publish a release.
+```mermaid
+flowchart LR
+    Version[Choose version] --> Candidate[Version commit and tag, not pushed]
+    Candidate --> Checks[Checks]
+    Candidate --> Packages[Build and test packages]
+    Checks --> Result[All checks]
+    Packages --> Result
+    Result --> Files[Collect tested files]
+    Files --> Draft[Push the tag, upload a draft]
+    Draft --> Compare[Download and compare]
+    Compare --> Release[Publish]
+```
 
-Use `notes --latest` or `plan --latest` to select the latest release tag on the current first-parent history. The commands fail when there is no release tag; they do not create the first release.
+- **`main` is never changed.** The version files and CHANGELOG entry are in one commit that only the release tag leads to. `main` keeps an older version number, and the next version follows the newest tag.
+- **The published files are the tested files.** Each build job records the checksums right after its tests. Collecting refuses a file without a record.
+- **A failed release can continue.** Use **Re-run failed jobs** on the same run. It replaces files in the unpublished draft. A published release is never changed.
+- **A newer push to `main`** stops older checks and gets its own release. It never stops a release that is being published.
 
-`rustup run 1.95.0 rust-script scripts/release.rs candidate` prints a JSON preview with the prior tag, source commit, proposed version and notes. It requires a clean working tree and does not create a tag or publish.
+### Turn releases on or off
+
+Releases are paused until the repository variable `OXIDAL_RELEASES` is `on`. Set it under **Settings → Secrets and variables → Actions → Variables**. Any other value pauses them again. The checks and builds still run.
+
+### Files in a release
+
+| File                                                                       | Contents                                                                                                               |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `oxidal_VERSION_amd64.deb`, `oxidal_VERSION_arm64.deb`                     | Always included                                                                                                        |
+| `oxidal-web_…`, `oxidal-appliance_…`                                       | When the build makes them                                                                                              |
+| `oxidal-os-VERSION-rpi5-arm64.img.xz`, `oxidal-os-VERSION-pc-amd64.img.xz` | Always included, each with a `.packages.tsv` list of exact versions and a `.sources.tsv` list of where their source is |
+| `oxidal-os-rpi5-sources-….tar`                                             | Source of the packages Raspberry Pi changed. Only in the first release that uses those versions; later ones link to it |
+| `oxidal-VERSION.spdx.json`                                                 | The open-source software in the packages, in [SPDX](https://spdx.dev) format                                           |
+| `SHA256SUMS`                                                               | Checksums of the other files                                                                                           |
+
+Each file also has a GitHub attestation. `gh attestation verify <file> --repo oxidalhq/oxidal` shows the commit and workflow that built it.
+
+### Try it locally
+
+CI uses the same commands. Run them at the repository root with rust-script 0.36.0. Only `publish` contacts GitHub, and it stops unless `OXIDAL_RELEASES` is `on`.
+
+| `rust-script scripts/release.rs …`                  | What it does                                                                         |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `candidate`                                         | Previews the next version and its notes. Needs a clean checkout                      |
+| `candidate create .local/candidate`                 | Writes the version commit and tag to a Git bundle. Your checkout stays as it is      |
+| `record amd64`                                      | Records the packages in `.local/artifacts/` after their tests                        |
+| `collect <downloads> <new folder>`                  | Gathers the recorded files, package inventory and checksums                          |
+| `publish draft <folder>`, `publish finish <folder>` | The two publishing steps. Leave these to CI                                          |
+| `check-versions`                                    | Checks that every file names the same version                                        |
+| `check-workflows`                                   | Checks the workflows with a pinned [actionlint](https://github.com/rhysd/actionlint) |
+| `plan --latest`, `notes --latest`                   | Prints only the next version, or only the notes                                      |
+
+`cargo test -p oxidal-release` rehearses whole releases against a local repository: a normal release, a release for every kind of commit, paused, a newer commit, a failed upload with a retry, and an already published version.
+
+### Build packages
+
+`pnpm build:linux` builds the complete Linux bundle in Docker on Debian 12; add `arm64 x64` for both processor types, and `--allow-modified` to test uncommitted changes. `rust-script scripts/release.rs test-linux` then starts each built bundle on Debian 12 and 13 and Ubuntu 24.04 and 26.04. `pnpm build:packages` packs the bundles as `.deb` files, and `pnpm test:packages` installs and removes them on the same four systems; add a name such as `ubuntu:26.04` to test one. Run `rust-script scripts/release.rs verify <unpacked-bundle-directory>` to verify its manifest, required files and checksums, using the same command as CI. This is not a flashable Pi image.
+
+To get test packages for a branch, start **Platform builds** by hand on the Actions page and choose the branch. The `oxidal-deb-amd64` and `oxidal-deb-arm64` downloads are kept for 14 days.
+
+### Native checks in parts
+
+`pnpm native:check` runs everything. CI runs these parts side by side, and they work locally too: `library`, `rust`, `editor` and `mixed`. The browser parts accept Playwright project names, such as `pnpm native:check mixed chromium mobile`.
 
 Physical audio, gapless switching/trails, real MIDI transport, target-phone performance, image boot and recovery require independent qualification. Use a fresh SD card for Pi tests and preserve any existing working installation.
 
@@ -157,4 +213,4 @@ Run the package's `pnpm exec eslint . --fix`, followed by its Prettier formatter
 The repository VS Code settings enable ESLint fixes on explicit save. Prettier
 handles formatting and does not compete with ESLint for import sorting.
 
-The installed pre-push hook checks unused web exports with Knip, unused TypeScript locals and parameters in the web, design-system and Storybook projects, and Rust warnings with Clippy before scanning the repository boundary. Public library exports remain a reviewed API; the web Knip check is not a complete unused-export audit of the design system.
+The installed pre-push hook checks unused web exports with Knip, unused TypeScript locals and parameters in the web, design-system and Storybook projects, and Rust warnings with Clippy before scanning the repository boundary. It then finds every story that uses a changed file, runs its story tests, and checks its layout on the narrowest and the widest screen. A change that reaches more than 200 stories leaves the layout check to CI. Public library exports remain a reviewed API; the web Knip check is not a complete unused-export audit of the design system.

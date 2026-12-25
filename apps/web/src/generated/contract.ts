@@ -987,6 +987,10 @@ export type Command3 =
       type: 'hotspot_radio';
     }
   | {
+      country: string;
+      type: 'country';
+    }
+  | {
       interface: string;
       type: 'connect';
       uuid: string;
@@ -1407,6 +1411,8 @@ export type ResourceSource =
       resource: string;
       revision: string;
     };
+export type SetupStep =
+  'wifi' | 'effects' | 'audio' | 'level' | 'tone' | 'controller';
 export type SheetTarget =
   | {
       kind: 'preset';
@@ -1676,6 +1682,7 @@ export interface Contract {
   scene_draft: SceneDraftState;
   scene_draft_update: SceneDraftUpdate;
   set_order: SetOrder;
+  setup_progress: SetupProgress;
   sheet_archive: SheetArchive;
   sheet_delete: SheetDelete;
   sheet_document: SheetDocument;
@@ -1700,6 +1707,8 @@ export interface Contract {
   song_split_options: Options;
   song_start_split: StartSplit;
   song_view: SongView;
+  splitter_install: InstallSplitterModel;
+  splitter_setup: SplitterSetup;
   stage_model: StageModel;
   staged_model: StagedModel;
   startup_state: StartupState;
@@ -1713,6 +1722,8 @@ export interface Contract {
   tempo_state: TempoState;
   terminal_command: TerminalCommand;
   terminal_state: TerminalState;
+  test_sound: TestSound;
+  test_sound_result: TestSoundResult;
   tone_page: Page;
   tone_query: ToneQuery;
   tuner_state: TunerState;
@@ -2634,10 +2645,22 @@ export interface CanvasNotesUpdate {
  */
 export interface Capabilities {
   audio_available: boolean;
+  build?: Build;
   midi_transport: string;
   native_editor: boolean;
   protocol: number;
   version: string;
+}
+/**
+ * The source this daemon was built from. The commit is missing when it was
+ * built without the packaging tools. See os/README.md.
+ */
+export interface Build {
+  commit?: string | null;
+  /**
+   * Uncommitted changes were included.
+   */
+  modified: boolean;
 }
 /**
  * The engine that runs A2 captures in the installed native adapter, and the
@@ -4409,6 +4432,7 @@ export interface NetworkState {
  * @see docs/device-service.md
  */
 export interface NetworkCapabilities {
+  country?: boolean;
   guarded_power?: boolean;
   hotspot_radio?: boolean;
   open_join?: boolean;
@@ -5471,6 +5495,18 @@ export interface WaitingEntry {
   slot: number;
   sound: string;
 }
+/**
+ * `step` is empty before setup starts and after it ends.
+ */
+export interface SetupProgress {
+  done?: SetupStep[];
+  /**
+   * The player reached the end or chose Go to Rig.
+   */
+  finished?: boolean;
+  skipped?: SetupStep[];
+  step?: SetupStep | null;
+}
 export interface SheetArchive {
   links: SheetLink[];
   schema: number;
@@ -5680,6 +5716,41 @@ export interface StartSplit {
   mode: SplitMode;
   requestId: string;
 }
+export interface InstallSplitterModel {
+  /**
+   * The player has read the publisher's terms for these files.
+   */
+  termsAccepted: boolean;
+}
+/**
+ * Whether stem splitting is ready, and what can be downloaded for it.
+ */
+export interface SplitterSetup {
+  download?: SplitterDownload | null;
+  /**
+   * How the last download ended, when it failed.
+   */
+  error?: string | null;
+  models: SplitterModel[];
+  /**
+   * The splitter program that ships with Oxidal is on this device.
+   */
+  programInstalled: boolean;
+}
+export interface SplitterDownload {
+  doneBytes: number;
+  mode: SplitMode;
+  totalBytes: number;
+}
+export interface SplitterModel {
+  bytes: number;
+  installed: boolean;
+  mode: SplitMode;
+  /**
+   * Downloaded here, so it can be removed here.
+   */
+  removable: boolean;
+}
 export interface StageModel {
   model_id: number;
   tone_id: number;
@@ -5773,6 +5844,22 @@ export interface TerminalSession {
   running: boolean;
   start: number;
 }
+export interface TestSound {
+  /**
+   * An endpoint listed by audio discovery.
+   */
+  endpoint: string;
+}
+/**
+ * Settings the interface accepted, ready for a playback session.
+ */
+export interface TestSoundResult {
+  /**
+   * Absent when the interface has no input.
+   */
+  input?: AudioProbe | null;
+  output: AudioProbe;
+}
 export interface Page {
   data: Tone[];
   page?: number;
@@ -5813,6 +5900,11 @@ export interface TunerUpdate {
    * Also mute or unmute the outputs; omitted leaves them alone.
    */
   output_muted?: boolean | null;
+  /**
+   * Interface settings to open when nothing is playing and none are saved
+   * yet. First setup sends the ones its test sound found.
+   */
+  stream?: StreamConfig | null;
 }
 export interface Validation {
   errors: string[];

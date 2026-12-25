@@ -68,11 +68,10 @@ try:
     assert get('/api/v1/audio')['phase'] == 'stopped'
     assert get('/api/v1/graph-audio')['phase'] == 'stopped'
     assert get('/api/v1/rig-audio')['phase'] == 'stopped'
-    factory = get('/api/v1/presets/rigs')['presets']
+    saved = get('/api/v1/presets/rigs')['presets']
     development = Path('/usr/share/oxidal/development-library.json')
     if not development.exists():
-        expected = len(json.loads(Path('/opt/oxidal/factory/catalog.json').read_text())['sounds'])
-        assert len([p for p in factory if p['origin'] == 'oxidal_example']) == expected
+        assert saved == [], 'A fresh device starts with an empty library'
     else:
         import hashlib
         private = json.loads(development.read_text())
@@ -95,7 +94,6 @@ try:
                 if not page.get('next'): break
                 page = get('/api/v1/presets/rigs?after=' + page['next'])
             assert sorted(actual) == sorted(expected['rig_revisions']), (len(actual), len(expected['rig_revisions']))
-    assert Path('/var/lib/oxidal/factory-installed.json').is_file()
     # The installed daemon must serve optional development originals unchanged.
     from pathlib import Path
     seed = Path('/usr/share/oxidal/development-presets.json')

@@ -19,6 +19,7 @@ pub mod reference;
 pub mod session_media;
 mod stretch;
 pub mod structure;
+pub mod test_sound;
 pub mod tools;
 pub mod tuner;
 pub mod venue;

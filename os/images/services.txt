@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+# What starts by itself on Oxidal OS: name, systems and reason. Everything else
+# a package turns on is turned off, and the build stops when a system starts
+# something that is not listed.
+
+[starts]
+oxidald.service all The rig
+oxidal-device.service all Network, power, storage lock and effect packs
+oxidal-debug.service all Diagnostics, off until someone turns them on in Settings
+oxidal-terminal.service all Browser terminal without system rights
+oxidal-admin-terminal.service all Browser terminal for repairs, behind a password
+oxidal-first-start.service all Makes this device's own passwords and keys
+oxidal-regdomain.service all Sets the radio country before Wi-Fi starts
+oxidal-web.service all Makes and renews the HTTPS certificate
+oxidal-web.timer all Checks the certificate every hour
+nginx.service all HTTPS and sign-in
+NetworkManager.service all Wi-Fi, wired network and the hotspot
+NetworkManager-dispatcher.service all Lets other services react when the network changes
+wpa_supplicant.service all Wi-Fi sign-in and the hotspot radio
+avahi-daemon.service all Answers to oxidal.local
+avahi-daemon.socket all Answers to oxidal.local
+ssh.service all Recovery sign-in
+systemd-timesyncd.service all Sets the clock
+getty@.service all Recovery sign-in on a connected screen
+
+[blocked]
+NetworkManager-wait-online.service all Would hold up the start until a network is found
+systemd-firstboot.service all Would stop the first start to ask questions on the screen
+proc-sys-fs-binfmt_misc.automount all Runs programs made for other processors, which the device never does
+oxidal-packs.service all The full device service installs effect packs instead
+
+[running]
+# Parts of systemd and dbus that start when needed. Checked on the running system.
+dbus.service all Carries messages between services
+systemd-journald.service all Keeps the log in memory
+systemd-logind.service all Sign-in sessions and the power button
+systemd-udevd.service all Hardware that is plugged in
+systemd-hostnamed.service all Tells NetworkManager the device name, then stops
+getty@tty1.service all Recovery sign-in on a connected screen
+serial-getty@ttyAMA10.service pi5 Recovery sign-in on the Pi 5's serial connector

@@ -26,6 +26,24 @@ export function rustEnv() {
     RUSTDOC: `${bin}/rustdoc`,
   };
 }
+/** The source commit, and whether uncommitted changes are included. Build
+ * containers have no Git checkout, so they receive these values.
+ * @see os/README.md
+ */
+export function buildIdentity() {
+  const { OXIDAL_BUILD_COMMIT, OXIDAL_BUILD_MODIFIED } = process.env;
+  if (OXIDAL_BUILD_COMMIT && OXIDAL_BUILD_MODIFIED)
+    return { OXIDAL_BUILD_COMMIT, OXIDAL_BUILD_MODIFIED };
+  const git = (...args) => {
+    const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+    if (result.status !== 0) throw new Error(result.stderr);
+    return result.stdout.trim();
+  };
+  return {
+    OXIDAL_BUILD_COMMIT: git('rev-parse', 'HEAD'),
+    OXIDAL_BUILD_MODIFIED: git('status', '--porcelain') ? '1' : '0',
+  };
+}
 /** Run a reproducible local/CI command and preserve failures.
  * @see docs/architecture.md
  */

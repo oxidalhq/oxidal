@@ -367,6 +367,9 @@
     "set_order": {
       "$ref": "#/$defs/SetOrder"
     },
+    "setup_progress": {
+      "$ref": "#/$defs/SetupProgress"
+    },
     "sheet_archive": {
       "$ref": "#/$defs/SheetArchive"
     },
@@ -439,6 +442,12 @@
     "song_view": {
       "$ref": "#/$defs/SongView"
     },
+    "splitter_install": {
+      "$ref": "#/$defs/InstallSplitterModel"
+    },
+    "splitter_setup": {
+      "$ref": "#/$defs/SplitterSetup"
+    },
     "stage_model": {
       "$ref": "#/$defs/StageModel"
     },
@@ -477,6 +486,12 @@
     },
     "terminal_state": {
       "$ref": "#/$defs/TerminalState"
+    },
+    "test_sound": {
+      "$ref": "#/$defs/TestSound"
+    },
+    "test_sound_result": {
+      "$ref": "#/$defs/TestSoundResult"
     },
     "tone_page": {
       "$ref": "#/$defs/Page"
@@ -526,6 +541,8 @@
     "song_split_job",
     "song_start_split",
     "song_split_options",
+    "splitter_setup",
+    "splitter_install",
     "sheet_page",
     "sheet_document",
     "sheet_write",
@@ -660,6 +677,9 @@
     "midi_navigate",
     "midi_position",
     "audio_probe",
+    "test_sound",
+    "test_sound_result",
+    "setup_progress",
     "audio_probe_result",
     "error",
     "preset_details",
@@ -3232,6 +3252,21 @@
       "type": "string",
       "enum": ["clean", "failed", "unavailable"]
     },
+    "Build": {
+      "description": "The source this daemon was built from. The commit is missing when it was\nbuilt without the packaging tools. See os/README.md.",
+      "type": "object",
+      "properties": {
+        "commit": {
+          "type": ["string", "null"]
+        },
+        "modified": {
+          "description": "Uncommitted changes were included.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["modified"]
+    },
     "CalibrationAction": {
       "oneOf": [
         {
@@ -3460,6 +3495,13 @@
       "properties": {
         "audio_available": {
           "type": "boolean"
+        },
+        "build": {
+          "$ref": "#/$defs/Build",
+          "default": {
+            "commit": null,
+            "modified": false
+          }
         },
         "midi_transport": {
           "type": "string"
@@ -4267,6 +4309,21 @@
           },
           "additionalProperties": false,
           "required": ["type", "interface", "country", "channel"]
+        },
+        {
+          "description": "Use another country's radio rules without restarting the hotspot.",
+          "type": "object",
+          "properties": {
+            "country": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "country"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type", "country"]
         },
         {
           "type": "object",
@@ -7091,6 +7148,17 @@
         "embedded_bytes",
         "playback_available"
       ]
+    },
+    "InstallSplitterModel": {
+      "type": "object",
+      "properties": {
+        "termsAccepted": {
+          "description": "The player has read the publisher's terms for these files.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["termsAccepted"]
     },
     "InstanceProcessing": {
       "type": "object",
@@ -10100,6 +10168,10 @@
       "description": "Versioned privileged features; ordinary helper status replies omit this record.\n@see docs/device-service.md",
       "type": "object",
       "properties": {
+        "country": {
+          "type": "boolean",
+          "default": false
+        },
         "guarded_power": {
           "type": "boolean",
           "default": false
@@ -14319,6 +14391,46 @@
       "additionalProperties": false,
       "required": ["input", "channel", "bindings"]
     },
+    "SetupProgress": {
+      "description": "`step` is empty before setup starts and after it ends.",
+      "type": "object",
+      "properties": {
+        "done": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SetupStep"
+          }
+        },
+        "finished": {
+          "description": "The player reached the end or chose Go to Rig.",
+          "type": "boolean",
+          "default": false
+        },
+        "skipped": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SetupStep"
+          }
+        },
+        "step": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupStep"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "SetupStep": {
+      "type": "string",
+      "enum": ["wifi", "effects", "audio", "level", "tone", "controller"]
+    },
     "SheetArchive": {
       "type": "object",
       "properties": {
@@ -15353,6 +15465,80 @@
       "description": "What a running split is doing, with an overall percentage for one bar.",
       "type": "string",
       "enum": ["preparing", "separating", "saving"]
+    },
+    "SplitterDownload": {
+      "type": "object",
+      "properties": {
+        "doneBytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "mode": {
+          "$ref": "#/$defs/SplitMode"
+        },
+        "totalBytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["mode", "doneBytes", "totalBytes"]
+    },
+    "SplitterModel": {
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "installed": {
+          "type": "boolean"
+        },
+        "mode": {
+          "$ref": "#/$defs/SplitMode"
+        },
+        "removable": {
+          "description": "Downloaded here, so it can be removed here.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["mode", "bytes", "installed", "removable"]
+    },
+    "SplitterSetup": {
+      "description": "Whether stem splitting is ready, and what can be downloaded for it.",
+      "type": "object",
+      "properties": {
+        "download": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SplitterDownload"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "description": "How the last download ended, when it failed.",
+          "type": ["string", "null"]
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SplitterModel"
+          }
+        },
+        "programInstalled": {
+          "description": "The splitter program that ships with Oxidal is on this device.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["programInstalled", "models"]
     },
     "StageModel": {
       "type": "object",
@@ -16844,6 +17030,39 @@
       "additionalProperties": false,
       "required": ["available", "identity", "directory"]
     },
+    "TestSound": {
+      "type": "object",
+      "properties": {
+        "endpoint": {
+          "description": "An endpoint listed by audio discovery.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["endpoint"]
+    },
+    "TestSoundResult": {
+      "description": "Settings the interface accepted, ready for a playback session.",
+      "type": "object",
+      "properties": {
+        "input": {
+          "description": "Absent when the interface has no input.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AudioProbe"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "output": {
+          "$ref": "#/$defs/AudioProbe"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["output"]
+    },
     "Timing": {
       "type": "object",
       "properties": {
@@ -17067,6 +17286,17 @@
           "description": "Also mute or unmute the outputs; omitted leaves them alone.",
           "type": ["boolean", "null"],
           "default": null
+        },
+        "stream": {
+          "description": "Interface settings to open when nothing is playing and none are saved\nyet. First setup sends the ones its test sound found.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StreamConfig"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,

@@ -23,6 +23,11 @@ The upstream ONNX Runtime archive
 `7c63c73560ed76b1fac6cff8204ffe34fe180e70d6582b5332ec094810241e5c`.
 The two shared libraries used by Oxidal are pinned in
 [onnxruntime/SHA256SUMS](onnxruntime/SHA256SUMS).
+
+The x86-64 build downloads Microsoft's
+[onnxruntime-linux-x64-1.23.2.tgz](https://github.com/microsoft/onnxruntime/releases/download/v1.23.2/onnxruntime-linux-x64-1.23.2.tgz)
+and accepts it only with SHA-256
+`1fa4dcaef22f6f7d5cd81b28c2800414350c10116f5fdd46a2160082551c5f9b`.
 Keep the software licence and dependency notices with any distributed runtime.
 
 ## Deploy to a development Pi

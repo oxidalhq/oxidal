@@ -59,7 +59,7 @@ class DeviceTests(unittest.TestCase):
             self.assertIsInstance(reply['state']['interfaces'], list)
             packs = request({'type': 'packs'})
             self.assertIsNone(packs['error'])
-            self.assertEqual(len(packs['packs']['packs']), 8)
+            self.assertEqual(len(packs['packs']['packs']), 10)
             self.assertNotIn('lsp', [pack['id'] for pack in packs['packs']['packs']])
             storage = request({'type': 'storage_status'})
             self.assertIsNone(storage['error'])

@@ -1,0 +1,21 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+set -e
+case "$1" in
+  remove | purge)
+    # The settings file that loads this folder stays until purge and loads nothing.
+    rm -rf /var/lib/oxidal-web/sites
+    if [ -d /run/systemd/system ]; then
+      systemctl daemon-reload || true
+      if systemctl is-active --quiet nginx.service; then systemctl reload nginx.service || true; fi
+    fi
+    ;;
+esac
+if [ "$1" = purge ]; then
+  rm -rf /var/lib/oxidal-web
+  rm -f /run/oxidal-web.lock /run/oxidal-web-new-install
+  rmdir /etc/oxidal 2> /dev/null || true
+fi

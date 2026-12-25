@@ -1,0 +1,133 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+# Make this device's own passwords and keys when Oxidal OS first starts. Later
+# starts keep what exists, so an earlier step may set any of them. Nothing here
+# is written to the log. See os/README.md.
+set -euo pipefail
+umask 077
+export LC_ALL=C
+state=/var/lib/oxidal-appliance
+hotspot=/etc/NetworkManager/system-connections/oxidal.nmconnection
+network_state=/var/lib/NetworkManager/NetworkManager.state
+screen=/run/issue.d/95-oxidal-passwords.issue
+file_name=oxidal-passwords.txt
+
+# About 99 bits, without letters and digits that look alike.
+new_password() {
+  local text=
+  while [ ${#text} -lt 20 ]; do
+    text=$(openssl rand -base64 256 | tr -dc 'abcdefghjkmnpqrstuvwxyz23456789')
+  done
+  echo "${text:0:4}-${text:4:4}-${text:8:4}-${text:12:4}-${text:16:4}"
+}
+
+make_hotspot() {
+  local interface='' new
+  [ ! -e "$hotspot" ] || return 0
+  # The Pi's own radio is always wlan0. A PC's name varies, so any radio will do.
+  [ ! -e /proc/device-tree/model ] || interface='interface-name=wlan0'
+  mkdir -p "${hotspot%/*}"
+  # NetworkManager ignores this name until the file is complete.
+  new=${hotspot%/*}/.oxidal-new
+  cat > "$new" << END
+[connection]
+id=oxidal-hotspot
+type=wifi
+$interface
+autoconnect=true
+autoconnect-priority=-100
+[wifi]
+mode=ap
+ssid=Oxidal-$(openssl rand -hex 3)
+band=bg
+[wifi-security]
+key-mgmt=wpa-psk
+proto=rsn
+psk=$(new_password)
+[ipv4]
+method=shared
+address1=10.42.0.1/24
+[ipv6]
+method=disabled
+END
+  mv "$new" "$hotspot"
+}
+
+# A radio that was switched off elsewhere must not hide the hotspot.
+allow_wifi() {
+  [ ! -e "$network_state" ] || return 0
+  mkdir -p "${network_state%/*}"
+  printf '[main]\nWirelessEnabled=true\n' > "$network_state"
+}
+
+make_admin_password() {
+  local status
+  status=$(passwd -S oxidal-admin)
+  [[ $status != *' P '* ]] || return 0
+  [ -s "$state/admin-password" ] || new_password > "$state/admin-password"
+  echo "oxidal-admin:$(< "$state/admin-password")" | chpasswd
+}
+
+saved() { sed -n "s/^$1=//p" "$hotspot" | head -n 1; }
+
+write_list() {
+  local admin='the password you chose'
+  [ ! -s "$state/admin-password" ] || admin=$(< "$state/admin-password")
+  cat > "$state/list.new" << END
+Oxidal passwords for this device
+
+Wi-Fi hotspot:    $(saved ssid)
+Hotspot password: $(saved psk)
+
+Open:             https://10.42.0.1 on the hotspot, or https://oxidal.local
+Name:             oxidal
+Password:         $(< /var/lib/oxidal-web/private/password)
+
+SSH name:         oxidal-admin
+SSH password:     $admin
+
+Keep a copy, then delete $file_name from the boot partition.
+After the next start this screen no longer shows them.
+
+END
+  mv "$state/list.new" "$state/$file_name"
+}
+
+# A device without a screen gives its passwords through the boot partition,
+# which any computer can read from the card.
+give_list() {
+  local boot='' folder
+  for folder in /boot/firmware /boot/efi; do
+    if mountpoint -q "$folder"; then
+      boot=$folder
+      break
+    fi
+  done
+  if [ ! -e "$state/given" ]; then
+    write_list
+    if [ -n "$boot" ]; then
+      cp "$state/$file_name" "$boot/.$file_name"
+      sync -f "$boot/.$file_name"
+      mv "$boot/.$file_name" "$boot/$file_name"
+      sync -f "$boot/$file_name"
+    fi
+    touch "$state/given"
+  fi
+  if [ -z "$boot" ] || [ -e "$boot/$file_name" ]; then
+    mkdir -p "${screen%/*}"
+    cp "$state/$file_name" "$screen"
+  else
+    rm -f "$screen" "$state/$file_name"
+  fi
+}
+
+mkdir -p "$state"
+make_hotspot
+allow_wifi
+make_admin_password
+give_list
+if [ -d /etc/ssh ] && command -v ssh-keygen > /dev/null; then ssh-keygen -A > /dev/null; fi
+sync -f "$state"

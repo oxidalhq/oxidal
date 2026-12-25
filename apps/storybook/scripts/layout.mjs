@@ -35,9 +35,9 @@ const CONTRAST = [
   ['BOOX portrait', 'epaper'],
   ['Z Fold 4 cover', 'epaper'],
 ];
-// These viewports allow horizontal scrolling or panning.
+// These viewports scroll, pan or cut off their contents on purpose.
 const SCROLLERS =
-  '[data-slot=route],[data-slot=chain],[data-slot=chain-canvas],[data-slot=pan-zoom],[data-slot=tabs-list],[data-slot=stem-mixer],[data-slot=scroll-area],[data-slot=sheet-viewer],.orb-stage';
+  '[data-slot=route],[data-slot=chain],[data-slot=chain-canvas],[data-slot=pan-zoom],[data-slot=tabs-list],[data-slot=stem-mixer],[data-slot=scroll-area],[data-slot=sheet-viewer],[data-slot=setup-art],.orb-stage';
 
 // CI runs each device in a separate job; local runs cover every device.
 if (process.env.OXIDAL_SKIP_LAYOUT === '1') {
@@ -52,10 +52,15 @@ const requestedStory = process.argv
   .slice(2)
   .find((arg) => arg.startsWith('--story='))
   ?.slice('--story='.length);
+// Story files, relative to the repository. The pre-push hook names the ones
+// that a push changes, and leaves the longer Focus workflows to CI.
+const requestedFiles = process.argv
+  .slice(2)
+  .find((arg) => arg.startsWith('--files='))
+  ?.slice('--files='.length)
+  .split(',');
 const root = resolve(
-  process.argv
-    .slice(2)
-    .find((arg) => arg !== '--focus' && !arg.startsWith('--story=')) ??
+  process.argv.slice(2).find((arg) => !arg.startsWith('--')) ??
     'storybook-static',
 );
 if (!existsSync(join(root, 'index.json'))) {
@@ -102,13 +107,20 @@ for (const task of journeys) {
 const stories = Object.values(index.entries).filter(
   (e) =>
     (!requestedStory || e.id === requestedStory) &&
+    (!requestedFiles ||
+      requestedFiles.some((file) => e.importPath.endsWith(`/${file}`))) &&
     e.type === 'story' &&
     (e.title.startsWith('Focus/') ||
       (!focusOnly && /^(screens|patterns)-/.test(e.id))),
 );
+if (requestedFiles && !stories.length) {
+  console.log('The changed stories have no layout check.');
+  process.exit(0);
+}
 if (
   !stories.length ||
   (!requestedStory &&
+    !requestedFiles &&
     !stories.some((story) => story.title.startsWith('Focus/')))
 )
   throw new Error('Missing Focus stories');
@@ -173,12 +185,12 @@ async function checkCanvas(page, width, height) {
 const browser = await chromium.launch();
 const failures = [];
 try {
-  await checkFocusRig(browser, origin);
+  if (!requestedFiles) await checkFocusRig(browser, origin);
 } catch (error) {
   failures.push('Focus Rig interaction failed\n' + error.stack);
 }
 try {
-  await checkFocusWorkflows(browser, origin);
+  if (!requestedFiles) await checkFocusWorkflows(browser, origin);
 } catch (error) {
   failures.push('Focus workflow failed\n' + error.stack);
 }

@@ -3,14 +3,29 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 mod appliance;
-mod archives;
+mod bundle;
+mod candidate;
+mod image;
+mod image_lists;
+mod image_sources;
+mod image_start;
+mod licences;
+mod linux;
+mod package;
+mod package_test;
+mod publish;
+mod publish_files;
+mod publish_inventory;
+mod publish_workflows;
+mod start;
 mod versions;
+use candidate::{latest_release, plan_since, titles_since};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,
     env, fs,
     path::{Component, Path, PathBuf},
-    process::{self, Command},
+    process,
 };
 
 fn inventory(
@@ -69,8 +84,7 @@ fn verify(
         manifest["target"].as_str(),
         manifest["engine_available"].as_bool(),
     ) {
-        (Some("linux-arm64"), Some(true)) => appliance::check(files)?,
-        (Some("linux-x64"), Some(false)) => (),
+        (Some("linux-arm64" | "linux-x64"), Some(true)) => appliance::check(files)?,
         _ => return Err("Unsupported platform or engine configuration".into()),
     }
     for name in ["bin/oxidald", "ui/index.html"] {
@@ -130,7 +144,8 @@ fn next_version(version: &str, titles: &[String]) -> Result<String, Box<dyn std:
     let [major, minor, patch] = parts.as_slice() else {
         return Err("Version must be major.minor.patch".into());
     };
-    let mut bump = 0;
+    // Every change is released. Its title only decides the size of the step.
+    let mut bump = u8::from(!titles.is_empty());
     for title in titles {
         let Some((kind, _)) = title.split_once(": ") else {
             continue;
@@ -144,8 +159,6 @@ fn next_version(version: &str, titles: &[String]) -> Result<String, Box<dyn std:
             bump = bump.max(if *major == 0 { 2 } else { 3 });
         } else if kind == "feat" {
             bump = bump.max(2);
-        } else if matches!(kind, "fix" | "perf") {
-            bump = bump.max(1);
         }
     }
     Ok(match bump {
@@ -168,33 +181,64 @@ fn next_version(version: &str, titles: &[String]) -> Result<String, Box<dyn std:
     })
 }
 
-// Only player-facing changes belong in generated notes. The first 1.0.0
-// release is written separately by the owner, so this is a preview only.
+// The notes list every change since the last release.
 fn release_notes(titles: &[String]) -> String {
-    let mut sections: [Vec<&str>; 3] = [Vec::new(), Vec::new(), Vec::new()];
+    let mut sections: [Vec<String>; 6] = Default::default();
     for title in titles {
-        let Some((kind, description)) = title.split_once(": ") else {
-            continue;
+        let (kind, description) = title.split_once(": ").unwrap_or(("", title));
+        let section = match kind.split('(').next().unwrap_or("") {
+            _ if internal_scope(kind) => 5,
+            _ if kind.ends_with('!') => 0,
+            "feat" => 1,
+            "fix" => 2,
+            "perf" => 3,
+            "docs" => 4,
+            _ => 5,
         };
-        if internal_scope(kind) {
-            continue;
-        }
-        let kind = kind.trim_end_matches('!').split('(').next().unwrap_or("");
-        let section = match kind {
-            "feat" => 0,
-            "fix" => 1,
-            "perf" => 2,
-            _ => continue,
-        };
-        let description = description.trim();
+        // Keep the whole title when its start is not a known commit type.
+        let known = matches!(
+            kind.trim_end_matches('!').split('(').next(),
+            Some(
+                "feat"
+                    | "fix"
+                    | "perf"
+                    | "docs"
+                    | "build"
+                    | "chore"
+                    | "ci"
+                    | "refactor"
+                    | "revert"
+                    | "style"
+                    | "test"
+            )
+        );
+        let description = if known { description } else { title };
+        // Markdown would swallow an HTML tag named outside of code.
+        let description: Vec<_> = description
+            .trim()
+            .split('`')
+            .enumerate()
+            .map(|(part, text)| match part % 2 {
+                0 => text.replace('<', "\\<"),
+                _ => text.to_owned(),
+            })
+            .collect();
+        let description = description.join("`");
         if !description.is_empty() && !sections[section].contains(&description) {
             sections[section].push(description);
         }
     }
     let mut output = String::new();
-    for (heading, entries) in ["Features", "Fixes", "Performance"]
-        .into_iter()
-        .zip(sections)
+    for (heading, entries) in [
+        "Breaking changes",
+        "Features",
+        "Fixes",
+        "Performance",
+        "Documentation",
+        "Other changes",
+    ]
+    .into_iter()
+    .zip(sections)
     {
         if entries.is_empty() {
             continue;
@@ -208,115 +252,36 @@ fn release_notes(titles: &[String]) -> String {
     output
 }
 
-fn titles_since(repo: &Path, since: &str) -> Result<Vec<String>, Box<dyn std::error::Error>> {
-    let revision = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(["rev-parse", "--verify", "--quiet", "--end-of-options"])
-        .arg(format!("{since}^{{commit}}"))
-        .output()?;
-    if !revision.status.success() {
-        return Err(format!("Release reference not found: {since}").into());
-    }
-    let revision = String::from_utf8(revision.stdout)?.trim().to_owned();
-    let ancestor = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(["merge-base", "--is-ancestor", &revision, "HEAD"])
-        .status()?;
-    if !ancestor.success() {
-        return Err(format!("Release reference is not an ancestor of HEAD: {since}").into());
-    }
-    let history = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(["log", "--format=%s"])
-        .arg(format!("{revision}..HEAD"))
-        .arg("--")
-        .output()?;
-    if !history.status.success() {
-        return Err("Could not read release history".into());
-    }
-    Ok(String::from_utf8(history.stdout)?
-        .lines()
-        .map(str::to_owned)
-        .collect())
-}
-
-fn plan_since(repo: &Path, release: &str) -> Result<String, Box<dyn std::error::Error>> {
-    let version = release
-        .strip_prefix('v')
-        .ok_or("Release tag must start with v")?;
-    next_version(
-        version,
-        &titles_since(repo, &format!("refs/tags/{release}"))?,
-    )
-}
-
-fn latest_release(repo: &Path) -> Result<String, Box<dyn std::error::Error>> {
-    let result = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args([
-            "describe",
-            "--tags",
-            "--first-parent",
-            "--match",
-            "v[0-9]*",
-            "--abbrev=0",
-        ])
-        .output()?;
-    if !result.status.success() {
-        return Err("No release tag found on the first-parent history".into());
-    }
-    let tag = String::from_utf8(result.stdout)?.trim().to_owned();
-    let version = tag.strip_prefix('v').ok_or("Invalid release tag")?;
-    // Refuse prerelease or malformed tags rather than planning from one silently.
-    next_version(version, &[])?;
-    Ok(tag)
-}
-
-fn candidate(repo: &Path) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let tag = latest_release(repo)?;
-    let status = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(["status", "--porcelain", "--untracked-files=normal"])
-        .output()?;
-    if !status.status.success() {
-        return Err("Could not inspect the working tree".into());
-    }
-    if !status.stdout.is_empty() {
-        return Err("Release candidate requires a clean working tree".into());
-    }
-    let head = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(["rev-parse", "--verify", "HEAD"])
-        .output()?;
-    if !head.status.success() {
-        return Err("Could not identify the current commit".into());
-    }
-    let revision = String::from_utf8(head.stdout)?.trim().to_owned();
-    let titles = titles_since(repo, &tag)?;
-    let previous = tag.strip_prefix('v').ok_or("Invalid release tag")?;
-    let version = next_version(previous, &titles)?;
-    Ok(serde_json::json!({
-        "previous_tag": tag,
-        "source_revision": revision,
-        "release_required": version != previous,
-        "version": version,
-        "notes": release_notes(&titles),
-    }))
-}
 fn main() {
     let args: Vec<_> = env::args().skip(1).collect();
     if let Some((command, rest)) = args.split_first() {
         let result = match command.as_str() {
-            "assemble" if rest.len() == 2 => {
-                Some(archives::assemble(Path::new(&rest[0]), Path::new(&rest[1])))
+            "bundle" => Some(bundle::build(rest)),
+            "build-linux" => Some(linux::build(rest)),
+            "test-packages" => {
+                Some(package_test::test(rest).map_err(|error| error.to_string().into()))
             }
-            "prepare" => Some(versions::prepare(rest)),
+            "image" => Some(image::run(rest)),
+            "licences" if rest.len() == 1 => Some(licences::write(Path::new(&rest[0]))),
+            "package" if rest.is_empty() => Some(package::build()),
+            "test-linux" if rest.is_empty() => {
+                Some(start::test().map_err(|error| error.to_string().into()))
+            }
+            "candidate" if rest.len() == 2 && rest[0] == "create" => {
+                Some(candidate::create(Path::new(&rest[1])))
+            }
+            "record" if rest.len() == 1 => Some(publish_files::record(&rest[0])),
+            "collect" if rest.len() == 2 => Some(publish_files::collect(
+                Path::new(&rest[0]),
+                Path::new(&rest[1]),
+            )),
+            "publish" if rest.len() == 2 && rest[0] == "draft" => {
+                Some(publish::draft(Path::new(&rest[1])))
+            }
+            "publish" if rest.len() == 2 && rest[0] == "finish" => {
+                Some(publish::finish(Path::new(&rest[1])))
+            }
+            "check-workflows" if rest.is_empty() => Some(publish_workflows::check()),
             "check-versions" if rest.is_empty() => Some(versions::check()),
             "entry" if rest.is_empty() => Some((|| {
                 let text = fs::read_to_string("CHANGELOG.md")?;
@@ -333,17 +298,8 @@ fn main() {
             return;
         }
     }
-    if let [mode, dir] = args.as_slice()
-        && mode == "stage-arm64"
-    {
-        if let Err(error) = appliance::stage(Path::new(dir)) {
-            eprintln!("{error}");
-            process::exit(1);
-        }
-        return;
-    }
     if args.first().map(String::as_str) == Some("candidate") && args.len() == 1 {
-        match candidate(Path::new(".")) {
+        match candidate::preview(Path::new(".")) {
             Ok(plan) => println!("{}", serde_json::to_string_pretty(&plan).unwrap()),
             Err(error) => {
                 eprintln!("Candidate preview failed: {error}");
@@ -426,7 +382,7 @@ fn main() {
     }
     if args.first().map(String::as_str) != Some("verify") || !(2..=3).contains(&args.len()) {
         eprintln!(
-            "Usage: rust-script scripts/release.rs prepare [--first 1.0.0 <file>] [--apply] | check-versions | entry | assemble <downloads> <output> | verify <bundle-directory> [expected-commit] | candidate | plan <version> [commit-title...] | plan --since <release-tag> | plan --latest | notes [commit-title...] | notes --since <release-ref> | notes --latest"
+            "Usage: rust-script scripts/release.rs build-linux [arm64] [x64] [--allow-modified] | test-linux | bundle [--allow-modified] | record <part> | check-versions | check-workflows | entry | verify <bundle-directory> [expected-commit] | image pi5|pc|ubuntu | image start <name> | image compress <name> | candidate | candidate create <folder> | collect <downloads> <output> | publish draft|finish <files> | plan <version> [commit-title...] | plan --since <release-tag> | plan --latest | notes [commit-title...] | notes --since <release-ref> | notes --latest"
         );
         process::exit(2);
     }
@@ -456,12 +412,13 @@ mod tests {
         );
         assert_eq!(
             next_version("1.2.3", &["docs: improve guide".into()]).unwrap(),
-            "1.2.3"
+            "1.2.4"
         );
         assert_eq!(
             next_version("1.2.3", &["feat(release): automate publishing".into()]).unwrap(),
-            "1.2.3"
+            "1.2.4"
         );
+        assert_eq!(next_version("1.2.3", &[]).unwrap(), "1.2.3");
         assert_eq!(
             next_version("1.2.3", &["fix(deps): update a vulnerable package".into()]).unwrap(),
             "1.2.4"
@@ -472,7 +429,7 @@ mod tests {
     }
 
     #[test]
-    fn notes_include_player_changes_and_omit_internal_work() {
+    fn notes_include_every_change() {
         let titles = [
             "fix(audio): restore playback",
             "ci: update runner",
@@ -486,83 +443,8 @@ mod tests {
         .map(str::to_owned);
         assert_eq!(
             release_notes(&titles),
-            "## Features\n\n- add scenes\n\n## Fixes\n\n- restore playback\n- update a vulnerable package\n\n## Performance\n\n- load presets faster\n\n"
+            "## Breaking changes\n\n- add scenes\n\n## Fixes\n\n- restore playback\n- update a vulnerable package\n\n## Performance\n\n- load presets faster\n\n## Documentation\n\n- update guide\n\n## Other changes\n\n- update runner\n- automate publishing\n- not a conventional commit\n\n"
         );
-        assert!(release_notes(&["ci: update runner".into()]).is_empty());
-    }
-
-    #[test]
-    fn reads_changes_after_a_release_reference() {
-        let dir = env::temp_dir().join(format!(
-            "oxidal-release-history-{}-{}",
-            process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir_all(&dir).unwrap();
-        let git = |args: &[&str]| {
-            assert!(
-                Command::new("git")
-                    .arg("-C")
-                    .arg(&dir)
-                    .args(args)
-                    .status()
-                    .unwrap()
-                    .success()
-            );
-        };
-        git(&["init", "-q", "-b", "main"]);
-        assert!(latest_release(&dir).is_err());
-        let commit = |title| {
-            git(&[
-                "-c",
-                "user.name=Release test",
-                "-c",
-                "user.email=release-test@example.invalid",
-                "commit",
-                "--allow-empty",
-                "-qm",
-                title,
-            ]);
-        };
-        commit("feat: before release");
-        git(&["tag", "v1.0.0"]);
-        commit("fix: after release");
-        assert_eq!(
-            titles_since(&dir, "v1.0.0").unwrap(),
-            ["fix: after release"]
-        );
-        assert_eq!(plan_since(&dir, "v1.0.0").unwrap(), "1.0.1");
-        assert_eq!(latest_release(&dir).unwrap(), "v1.0.0");
-        let plan = candidate(&dir).unwrap();
-        assert_eq!(plan["previous_tag"], "v1.0.0");
-        assert_eq!(plan["version"], "1.0.1");
-        assert_eq!(plan["release_required"], true);
-        assert_eq!(plan["notes"], "## Fixes\n\n- after release\n\n");
-        git(&["checkout", "-qb", "feature"]);
-        commit("feat: add feature");
-        git(&["checkout", "-q", "main"]);
-        git(&[
-            "-c",
-            "user.name=Release test",
-            "-c",
-            "user.email=release-test@example.invalid",
-            "merge",
-            "--no-ff",
-            "-qm",
-            "feat: add feature",
-            "feature",
-        ]);
-        let notes = release_notes(&titles_since(&dir, "v1.0.0").unwrap());
-        assert_eq!(notes.matches("- add feature").count(), 1);
-        assert_eq!(plan_since(&dir, "v1.0.0").unwrap(), "1.1.0");
-        fs::write(dir.join("untracked"), b"not committed").unwrap();
-        assert!(candidate(&dir).is_err());
-        assert!(plan_since(&dir, "1.0.0").is_err());
-        assert!(titles_since(&dir, "missing").is_err());
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -575,16 +457,29 @@ mod tests {
                 .unwrap()
                 .as_nanos()
         ));
-        fs::create_dir_all(dir.join("bin")).unwrap();
-        fs::create_dir_all(dir.join("ui")).unwrap();
-        fs::write(dir.join("bin/oxidald"), b"daemon").unwrap();
-        fs::write(dir.join("ui/index.html"), b"ui").unwrap();
-        let manifest = serde_json::json!({"format":2,"target":"linux-x64","engine_available":false,"versions":{".":env!("CARGO_PKG_VERSION"),"apps/web":env!("CARGO_PKG_VERSION"),"os":env!("CARGO_PKG_VERSION")},"source_revision":"abc","files":{
-            "bin/oxidald":format!("{:x}", Sha256::digest(b"daemon")),
-            "ui/index.html":format!("{:x}", Sha256::digest(b"ui"))
-        }});
+        let mut files = serde_json::Map::new();
+        for name in appliance::required() {
+            let file = dir.join(&name);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(&file, &name).unwrap();
+            let digest = format!("{:x}", Sha256::digest(&name));
+            files.insert(name, digest.into());
+        }
+        let count = files.len();
+        let version = env!("CARGO_PKG_VERSION");
+        let mut manifest = serde_json::json!({
+            "format": 2,
+            "target": "linux-x64",
+            "engine_available": false,
+            "versions": {".": version, "apps/web": version, "os": version},
+            "source_revision": "abc",
+            "files": files,
+        });
         fs::write(dir.join("manifest.json"), manifest.to_string()).unwrap();
-        assert_eq!(verify(&dir, Some("abc")).unwrap(), 2);
+        assert!(verify(&dir, Some("abc")).is_err(), "preview without audio");
+        manifest["engine_available"] = true.into();
+        fs::write(dir.join("manifest.json"), manifest.to_string()).unwrap();
+        assert_eq!(verify(&dir, Some("abc")).unwrap(), count);
         assert!(verify(&dir, Some("wrong")).is_err());
         fs::write(dir.join("extra"), b"unlisted").unwrap();
         assert!(verify(&dir, Some("abc")).is_err());

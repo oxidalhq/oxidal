@@ -2,11 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-//! Prepare the version commit before building the release archives.
-use std::{collections::BTreeMap, fs, path::Path, process::Command};
+//! Read and change the one product version. See docs/development.md.
+use std::{collections::BTreeMap, fs, path::Path};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-const CURRENT: &str = env!("CARGO_PKG_VERSION");
 type Changes = BTreeMap<String, String>;
 
 fn replace(text: &str, old: &str, new: &str) -> Result<String> {
@@ -16,7 +15,14 @@ fn replace(text: &str, old: &str, new: &str) -> Result<String> {
     Ok(text.replacen(old, new, 1))
 }
 
-fn versions(next: &str) -> Result<Changes> {
+/// The version of the checkout this runs in.
+pub fn current() -> Result<String> {
+    Ok(fs::read_to_string("os/VERSION")?.trim_end().to_owned())
+}
+
+/// Every file that names the version, with its text for `next`.
+pub fn changes(next: &str) -> Result<Changes> {
+    let current = current()?;
     let mut edits = Changes::new();
     let mut update = |file: &str, old: &str, new: &str| -> Result<()> {
         let text = fs::read_to_string(file)?;
@@ -32,28 +38,18 @@ fn versions(next: &str) -> Result<Changes> {
     ] {
         update(
             file,
-            &format!("\"version\": \"{CURRENT}\""),
+            &format!("\"version\": \"{current}\""),
             &format!("\"version\": \"{next}\""),
         )?;
     }
     for effect in ["hold", "pitch", "swell"] {
         update(
             &format!("native/{effect}/CMakeLists.txt"),
-            &format!(" VERSION {CURRENT} "),
+            &format!(" VERSION {current} "),
             &format!(" VERSION {next} "),
         )?;
     }
-    update("os/VERSION", &format!("{CURRENT}\n"), &format!("{next}\n"))?;
-    let manifest = ".release-please-manifest.json";
-    let mut text = fs::read_to_string(manifest)?;
-    for key in [".", "apps/web", "os"] {
-        text = replace(
-            &text,
-            &format!("\"{key}\": \"{CURRENT}\""),
-            &format!("\"{key}\": \"{next}\""),
-        )?;
-    }
-    edits.insert(manifest.into(), text);
+    update("os/VERSION", &format!("{current}\n"), &format!("{next}\n"))?;
     let mut lock = fs::read_to_string("Cargo.lock")?;
     let mut paths = vec!["Cargo.toml".to_string()];
     for entry in fs::read_dir("crates")? {
@@ -71,13 +67,13 @@ fn versions(next: &str) -> Result<Changes> {
             return Err(format!("Version must be inherited in {file}").into());
         }
         let pair = |v: &str| format!("name = \"{name}\"\nversion = \"{v}\"");
-        lock = replace(&lock, &pair(CURRENT), &pair(next))?;
+        lock = replace(&lock, &pair(&current), &pair(next))?;
         paths.push(file);
     }
     edits.insert("Cargo.lock".into(), lock);
     for file in paths {
         let original = fs::read_to_string(&file)?;
-        let from = format!("version = \"{CURRENT}\"");
+        let from = format!("version = \"{current}\"");
         let to = format!("version = \"{next}\"");
         let mut changed = String::new();
         for line in original.split_inclusive('\n') {
@@ -116,80 +112,15 @@ pub fn entry(log: &str, version: &str) -> Result<String> {
 }
 
 pub fn check() -> Result<()> {
-    versions(CURRENT)?;
+    let current = current()?;
+    if current != env!("CARGO_PKG_VERSION") {
+        return Err("os/VERSION and Cargo.toml name different versions".into());
+    }
+    changes(&current)?;
     if Path::new("CHANGELOG.md").exists() {
-        entry(&fs::read_to_string("CHANGELOG.md")?, CURRENT)?;
+        entry(&fs::read_to_string("CHANGELOG.md")?, &current)?;
     }
-    println!("Verified Oxidal {CURRENT} package versions");
-    Ok(())
-}
-
-pub fn prepare(args: &[String]) -> Result<()> {
-    let apply = args.last().is_some_and(|v| v == "--apply");
-    let args = if apply { &args[..args.len() - 1] } else { args };
-    let git = |args: &[&str]| -> Result<String> {
-        let output = Command::new("git").args(args).output()?;
-        if !output.status.success() {
-            return Err("Cannot inspect release history".into());
-        }
-        Ok(String::from_utf8(output.stdout)?.trim().to_owned())
-    };
-    if git(&["rev-parse", "--is-shallow-repository"])? != "false" {
-        return Err("Fetch full release history".into());
-    }
-    let (next, log) = match args {
-        [first, version, file] if first == "--first" && version == "1.0.0" => {
-            if !git(&["tag", "--list", "v[0-9]*"])?.is_empty()
-                || Path::new("CHANGELOG.md").exists()
-                || !CURRENT.starts_with("0.")
-            {
-                return Err("First release already exists".into());
-            }
-            let body = fs::read_to_string(file)?;
-            if entry(&body, version)? != body {
-                return Err("Expected a single formatted changelog entry".into());
-            }
-            (version.clone(), body)
-        }
-        [] => {
-            let plan = super::candidate(Path::new("."))?;
-            if plan["previous_tag"] != format!("v{CURRENT}") {
-                return Err("Latest tag and package version differ".into());
-            }
-            if plan["release_required"] != true {
-                return Err("No release required".into());
-            }
-            let next = plan["version"]
-                .as_str()
-                .ok_or("Missing version")?
-                .to_string();
-            let notes = plan["notes"].as_str().ok_or("Missing notes")?;
-            let previous = fs::read_to_string("CHANGELOG.md")?;
-            entry(&previous, CURRENT)?;
-            let log = format!("# Oxidal {next}\n\n{}\n\n{previous}", notes.trim());
-            entry(&log, &next)?;
-            (next, log)
-        }
-        _ => return Err("Usage: prepare [--first 1.0.0 <reviewed-markdown>] [--apply]".into()),
-    };
-    if !git(&["tag", "--list", &format!("v{next}")])?.is_empty() {
-        return Err("Release tag already exists".into());
-    }
-    let mut edits = versions(&next)?;
-    edits.insert("CHANGELOG.md".into(), log);
-    println!("Oxidal {CURRENT} -> {next} ({} files)", edits.len());
-    if apply
-        && (git(&["branch", "--show-current"])? != "main"
-            || !git(&["status", "--porcelain"])?.is_empty())
-    {
-        return Err("Apply only on clean main".into());
-    }
-    for (path, content) in edits {
-        println!("{path}");
-        if apply {
-            fs::write(path, content)?;
-        }
-    }
+    println!("Verified Oxidal {current} package versions");
     Ok(())
 }
 

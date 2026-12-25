@@ -1,0 +1,34 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+set -e
+if [ "$1" = configure ]; then
+  systemd-sysusers oxidal.conf oxidal-appliance.conf
+  # No password yet: the first start makes one, so none is in the image.
+  if ! getent passwd oxidal-admin > /dev/null; then
+    useradd --create-home --shell /bin/bash --groups sudo,adm oxidal-admin
+  fi
+  # The full device service also installs effect packs, on the same socket.
+  systemctl mask --quiet oxidal-packs.service
+  if [ -z "$2" ] || [ -e /run/oxidal-appliance-new-install ]; then
+    systemctl enable --quiet oxidal-first-start.service oxidal-regdomain.service \
+      oxidal-device.service oxidal-debug.service oxidal-terminal.service \
+      oxidal-admin-terminal.service
+  fi
+  if command -v plymouth-set-default-theme > /dev/null; then
+    plymouth-set-default-theme oxidal
+    if command -v update-initramfs > /dev/null; then update-initramfs -u; fi
+  fi
+  if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+    if [ -e /run/oxidal-appliance-new-install ]; then
+      echo 'Restart the device to finish setting up Oxidal OS.'
+    else
+      # The terminals keep running: this upgrade may have been started in one.
+      systemctl try-restart oxidal-device.service oxidal-debug.service || true
+    fi
+  fi
+  rm -f /run/oxidal-appliance-new-install
+fi

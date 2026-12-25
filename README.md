@@ -31,7 +31,7 @@ blend](#spillover-and-scene-blend) to control how the previous sound ends.
 > [!IMPORTANT]
 > **Tested hardware** — Raspberry Pi 5 (8 GB) with a Hotone Jogg USB audio
 > interface. The ARM64 application bundle requires an existing Oxidal installation.
-> For a new SD card, build the OS image from source.
+> For a new SD card, [use the Oxidal OS image](docs/oxidal-os.md).
 
 ![Oxidal Focus layout showing a rig with two parallel amp paths and an open effect editor](docs/assets/screenshots/focus-map.png)
 
@@ -132,7 +132,7 @@ browser can control it.
 | Hardware                                            | Status                                                             |
 | --------------------------------------------------- | ------------------------------------------------------------------ |
 | Raspberry Pi 5, 8 GB                                | Tested. Runs headless on 64-bit Raspberry Pi OS Lite (Debian 13).  |
-| x86-64 Linux laptops, desktops and mini PCs         | Planned. Not yet tested, and there is no install guide.            |
+| x86-64 Linux laptops, desktops and mini PCs         | In development. See the [install guide](docs/install.md).          |
 | Raspberry Pi 4 and other ARM64 boards               | Planned. Not yet tested.                                           |
 | Phones, tablets, e-paper readers, macOS and Windows | Remote control only, through a browser. They do not run the audio. |
 
@@ -143,9 +143,10 @@ planned target still needs.
 
 **On a Raspberry Pi 5**
 
-1. Build the image on an ARM64 Linux machine by following the
-   [image guide](os/README.md#build-the-raspberry-pi-image).
-2. Write the image to a fresh SD card. Do not reuse a card you need.
+1. Download the file ending in `-rpi5-arm64.img.xz` from the
+   [latest release](https://github.com/oxidalhq/oxidal/releases/latest).
+2. [Write it to a spare SD card](docs/oxidal-os.md#2-write-it). This erases the
+   card.
 3. Connect a USB audio interface and power on the Pi.
 4. Join the Oxidal Wi-Fi hotspot, or connect Ethernet, and open
    `https://oxidal.local`. The [setup guide](docs/setup.md) explains how to
@@ -154,6 +155,13 @@ planned target still needs.
    and start audio. Keep the output level low the first time.
 
 See the [setup guide](docs/setup.md) and [audio setup](docs/audio.md).
+
+**On an existing Ubuntu, Debian or Raspberry Pi OS system**
+
+The `.deb` package is in development and has not been tested on a real
+computer yet. Follow the [install guide](docs/install.md).
+
+![Oxidal's welcome screen with a Start setup button](docs/assets/screenshots/setup-welcome.png)
 
 **Without any hardware**
 

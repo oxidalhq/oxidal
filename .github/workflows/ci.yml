@@ -1,0 +1,213 @@
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+# Every check, build and release. See docs/development.md.
+name: CI
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 15 * * 0'
+permissions:
+  contents: read
+# There is no limit for the whole run, because a newer push must be able to stop
+# old checks without stopping a release that is being published. Each job has
+# its own limit instead. Weekly runs have their own groups.
+jobs:
+  version:
+    name: Choose version
+    # On main this waits for a release in progress, so its tag is counted.
+    concurrency:
+      group: ${{ github.event_name == 'push' && 'release' || format('ci-version-{0}-{1}', github.event_name, github.ref) }}
+      cancel-in-progress: ${{ github.event_name != 'push' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    outputs:
+      # Empty when there is nothing to release or releases are paused.
+      tag: ${{ steps.candidate.outputs.tag }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install 1.95.0 --profile minimal
+      - name: Preview the next version
+        env:
+          RELEASES: ${{ vars.OXIDAL_RELEASES }}
+        run: |
+          if ! cargo +1.95.0 run --locked --quiet -p oxidal-release -- candidate > "$RUNNER_TEMP/plan.json"; then
+            # A branch from before the first release has no version to follow.
+            test "$GITHUB_EVENT_NAME" != push
+            exit 0
+          fi
+          {
+            echo '### Next version'
+            echo
+            if [ "$RELEASES" != on ]; then echo 'Releases are paused.'; fi
+            echo
+            echo '```json'
+            cat "$RUNNER_TEMP/plan.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Prepare the release candidate
+        id: candidate
+        if: >-
+          github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          vars.OXIDAL_RELEASES == 'on'
+        run: cargo +1.95.0 run --locked --quiet -p oxidal-release -- candidate create .local/candidate
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.candidate.outputs.tag
+        with:
+          name: release-candidate
+          path: .local/candidate/candidate.bundle
+          if-no-files-found: error
+          include-hidden-files: true
+          overwrite: true
+          retention-days: 30
+  check:
+    name: Code
+    needs: version
+    concurrency:
+      group: ci-check-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/check.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+  browser:
+    name: Browser
+    needs: version
+    concurrency:
+      group: ci-browser-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/browser.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+  layout:
+    name: Layouts
+    needs: version
+    concurrency:
+      group: ci-layout-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/layout.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+  native:
+    name: Native
+    needs: version
+    concurrency:
+      group: ci-native-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/native.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+  platform:
+    name: Packages
+    needs: version
+    concurrency:
+      group: ci-platform-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/platform.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+  # The one result that decides a release, and the one check a branch rule needs.
+  result:
+    name: All checks
+    needs: [version, check, browser, layout, native, platform]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          jq -e 'all(.[]; .result == "success")' <<< "$RESULTS" > /dev/null
+  collect:
+    name: Collect release files
+    needs: [version, result]
+    if: ${{ !cancelled() && needs.result.result == 'success' && needs.version.outputs.tag }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-candidate
+        with:
+          tag: ${{ needs.version.outputs.tag }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .node-version
+      # The package inventory reads licences from the installed web packages.
+      - run: |
+          rustup toolchain install 1.95.0 --profile minimal
+          npm install --global pnpm@10.32.1
+          pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/downloads
+      - run: cargo +1.95.0 run --locked --quiet -p oxidal-release -- collect "$RUNNER_TEMP/downloads" "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+  publish:
+    name: Publish
+    needs: [version, collect]
+    if: >-
+      ${{ !cancelled() && needs.collect.result == 'success' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      vars.OXIDAL_RELEASES == 'on' && needs.version.outputs.tag }}
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    # The only job that may change the repository.
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OXIDAL_RELEASES: ${{ vars.OXIDAL_RELEASES }}
+    steps:
+      # Keep the sign-in, because this job pushes the version tag.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/use-candidate
+        with:
+          tag: ${{ needs.version.outputs.tag }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/release
+      - run: rustup toolchain install 1.95.0 --profile minimal
+      - name: Push the tag and upload a draft
+        id: draft
+        run: cargo +1.95.0 run --locked --quiet -p oxidal-release -- publish draft "$RUNNER_TEMP/release"
+      - name: Attest where the files were built
+        if: steps.draft.outputs.state == 'draft'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: ${{ runner.temp }}/release/SHA256SUMS
+      - name: Name the package inventory
+        id: inventory
+        if: steps.draft.outputs.state == 'draft'
+        run: echo "file=$(ls "$RUNNER_TEMP"/release/oxidal-*.spdx.json)" >> "$GITHUB_OUTPUT"
+      - name: Attest the package inventory
+        if: steps.draft.outputs.state == 'draft'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: ${{ runner.temp }}/release/SHA256SUMS
+          sbom-path: ${{ steps.inventory.outputs.file }}
+      - name: Compare the uploaded files and publish
+        if: steps.draft.outputs.state == 'draft'
+        run: cargo +1.95.0 run --locked --quiet -p oxidal-release -- publish finish "$RUNNER_TEMP/release"

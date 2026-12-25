@@ -13,7 +13,11 @@ const { version } = JSON.parse(
 ) as { version: string };
 
 export default defineConfig({
-  define: { __OXIDAL_VERSION__: JSON.stringify(version) },
+  define: {
+    __OXIDAL_VERSION__: JSON.stringify(version),
+    // Packaged builds name their source commit; development builds have none.
+    __OXIDAL_COMMIT__: JSON.stringify(process.env.OXIDAL_BUILD_COMMIT ?? ''),
+  },
   plugins: [react(), tailwindcss()],
   server: {
     strictPort: true,

@@ -122,6 +122,8 @@ pub struct Options {
 pub(crate) struct Jobs {
     runner: Option<PathBuf>,
     models: Option<PathBuf>,
+    /// Models the player downloaded, kept with their own library.
+    pub(crate) downloads: crate::split_models::Models,
     active: Mutex<Option<Active>>,
 }
 
@@ -147,8 +149,9 @@ fn installed(variable: &str, appliance_default: &str) -> Option<PathBuf> {
 impl Jobs {
     /// Paths are checked on each use, so a runtime installed or replaced
     /// after start-up is found without restarting the daemon.
-    pub(crate) fn load() -> Self {
+    pub(crate) fn load(downloads: PathBuf) -> Self {
         Self {
+            downloads: crate::split_models::Models::new(downloads),
             runner: installed(
                 "OXIDAL_SPLITTER_RUNNER",
                 "/opt/oxidal/splitter/current/bin/demucs-onnx",
@@ -163,17 +166,36 @@ impl Jobs {
 
     fn model(&self, mode: SplitMode) -> Option<Model> {
         let runner = self.runner.clone().filter(|p| p.is_file())?;
-        let base = self.models.as_ref()?.join(match mode {
+        let name = match mode {
             SplitMode::Four => "htdemucs",
             SplitMode::Six => "htdemucs_6s",
-        });
-        let graph = base.with_extension("onnx");
-        let config = base.with_extension("json");
-        (graph.is_file() && config.is_file()).then_some(Model {
-            runner,
-            graph,
-            config,
-        })
+        };
+        self.models
+            .iter()
+            .chain([&self.downloads.directory])
+            .map(|folder| folder.join(name))
+            .map(|base| (base.with_extension("onnx"), base.with_extension("json")))
+            .find(|(graph, config)| graph.is_file() && config.is_file())
+            .map(|(graph, config)| Model {
+                runner,
+                graph,
+                config,
+            })
+    }
+
+    pub(crate) fn program_installed(&self) -> bool {
+        self.runner.as_ref().is_some_and(|path| path.is_file())
+    }
+
+    pub(crate) fn has_model(&self, mode: SplitMode) -> bool {
+        self.model(mode).is_some()
+    }
+
+    pub(crate) fn busy(&self) -> bool {
+        self.active
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_some()
     }
 }
 
@@ -784,7 +806,7 @@ esac
     }
 
     fn verify_real_runner(wav: bool) {
-        let jobs = Jobs::load();
+        let jobs = Jobs::load(std::env::temp_dir().join("oxidal-no-downloads"));
         let (root, store, source) = fixture(wav);
         let hash = songs::split_source_sha(&source).unwrap();
         for mode in [SplitMode::Four, SplitMode::Six] {

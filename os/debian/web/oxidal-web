@@ -1,0 +1,255 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+# Set up HTTPS access with sign-in on this computer. See docs/web-access.md.
+#
+# Everything here is made on this computer. "apply" makes what is missing and
+# renews the certificate, so it is safe to run at any time.
+set -euo pipefail
+umask 077
+export LC_ALL=C
+state=/var/lib/oxidal-web
+private=$state/private
+public=$state/public
+site=$state/sites/oxidal.conf
+renew_before=$((60 * 24 * 60 * 60))
+
+fail() {
+  echo "oxidal-web: $1" >&2
+  exit 1
+}
+
+# Later files win: the package's own defaults, then the player's settings.
+read_settings() {
+  local file key value name
+  port=8443
+  extra_names=
+  for file in /usr/lib/oxidal-web/*.conf /etc/oxidal/web.conf; do
+    [ -f "$file" ] || continue
+    while IFS='=' read -r key value || [ -n "$key" ]; do
+      key=${key//[[:space:]]/}
+      case $key in
+        '' | '#'*) ;;
+        port) port=${value//[[:space:]]/} ;;
+        names) extra_names=${value,,} ;;
+        *) fail "$file has an unknown setting: $key" ;;
+      esac
+    done < "$file"
+  done
+  [[ $port =~ ^[1-9][0-9]{0,4}$ ]] && [ "$port" -le 65535 ] || fail "Not a port number: $port"
+  [ "$port" -ne 3210 ] || fail 'Port 3210 belongs to Oxidal itself. Choose another.'
+  for name in $extra_names; do
+    is_name "$name" || fail "Not a computer name or IPv4 address: $name"
+  done
+}
+
+is_name() { [[ $1 =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$ ]]; }
+is_address() { [[ $1 =~ ^[0-9]+(\.[0-9]+){3}$ ]]; }
+
+# Fill "names" with this computer's names and addresses, without repeats.
+find_names() {
+  local host short name
+  host=$(hostname)
+  host=${host,,}
+  short=${host%%.*}
+  names=()
+  if [ "$short" = localhost ] || ! is_name "$host"; then
+    host=
+    short=
+  fi
+  # shellcheck disable=SC2086,SC2046
+  for name in ${short:+"$short.local" "$short" "$host"} $extra_names $(hostname -I); do
+    is_name "$name" || continue # hostname -I also lists IPv6 addresses.
+    [[ " ${names[*]-} " == *" $name "* ]] || names+=("$name")
+  done
+  [ ${#names[@]} -gt 0 ] || fail 'This computer has no usable name. Set "names" in /etc/oxidal/web.conf.'
+}
+
+# Read a new file's text from standard input and put it in place in one step.
+replace() {
+  local new
+  new=$(mktemp "$state/.new.XXXXXX")
+  cat > "$new"
+  chmod "$2" "$new"
+  mv -f "$new" "$1"
+}
+
+# About 99 bits, without letters and digits that look alike.
+new_password() {
+  local text=
+  while [ ${#text} -lt 20 ]; do
+    text=$(openssl rand -base64 256 | tr -dc 'abcdefghjkmnpqrstuvwxyz23456789')
+  done
+  echo "${text:0:4}-${text:4:4}-${text:8:4}-${text:12:4}-${text:16:4}"
+}
+
+make_password() {
+  local user hash
+  [ -s "$private/password" ] || new_password | replace "$private/password" 600
+  if [ ! -s "$state/access.htpasswd" ] || [ "$private/password" -nt "$state/access.htpasswd" ]; then
+    hash=$(openssl passwd -6 -stdin < "$private/password")
+    replace "$state/access.htpasswd" 640 <<< "oxidal:$hash"
+  fi
+  # nginx reads this file as its own user.
+  user=$(sed -nE 's/^[[:space:]]*user[[:space:]]+([A-Za-z0-9_-]+).*/\1/p' /etc/nginx/nginx.conf)
+  chgrp "$(id -gn "${user:-www-data}")" "$state/access.htpasswd"
+}
+
+# The key and its certificate share one file, so they always match.
+make_authority() {
+  local key certificate
+  [ ! -s "$private/ca.pem" ] || return 0
+  key=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256)
+  certificate=$(openssl req -x509 -new -key <(echo "$key") -sha256 -days 3650 -config <(
+    printf '%s\n' '[req]' 'distinguished_name=name' 'x509_extensions=authority' 'prompt=no' \
+      '[name]' "CN=Oxidal on ${names[0]:0:50}" '[authority]' \
+      'basicConstraints=critical,CA:TRUE,pathlen:0' 'keyUsage=critical,keyCertSign,cRLSign' \
+      'subjectKeyIdentifier=hash'
+  ))
+  rm -f "$private/server.pem"
+  printf '%s\n' "$key" "$certificate" | replace "$private/ca.pem" 600
+}
+
+covers_names() {
+  local listed name
+  listed=",$(openssl x509 -in "$private/server.pem" -noout -ext subjectAltName | tail -n +2 | tr -d ' \n'),"
+  for name in "${names[@]}"; do
+    [[ $listed == *",DNS:$name,"* || $listed == *",IPAddress:$name,"* ]] || return 1
+  done
+}
+
+make_certificate() {
+  local key request certificate alternatives='' name
+  if [ -s "$private/server.pem" ] && covers_names &&
+    openssl x509 -in "$private/server.pem" -noout -checkend "$renew_before" > /dev/null; then
+    return 0
+  fi
+  for name in "${names[@]}"; do
+    if is_address "$name"; then name=IP:$name; else name=DNS:$name; fi
+    alternatives+=${alternatives:+,}$name
+  done
+  key=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256)
+  request=$(openssl req -new -key <(echo "$key") -config <(
+    printf '%s\n' '[req]' 'distinguished_name=name' 'prompt=no' '[name]' "CN=${names[0]:0:64}"
+  ))
+  certificate=$(openssl x509 -req -in <(echo "$request") -sha256 -days 365 \
+    -CA "$private/ca.pem" -CAkey "$private/ca.pem" -set_serial "0x01$(openssl rand -hex 15)" \
+    -extfile <(printf '%s\n' "subjectAltName=$alternatives" 'basicConstraints=critical,CA:FALSE' \
+      'keyUsage=critical,digitalSignature' 'extendedKeyUsage=serverAuth' \
+      'subjectKeyIdentifier=hash' 'authorityKeyIdentifier=keyid') 2> /dev/null)
+  printf '%s\n' "$key" "$certificate" | replace "$private/server.pem" 600
+  touch "$state/reload"
+}
+
+# What the interface shows about the certificate, and the file phones install.
+make_public_files() {
+  local fingerprint hotspot=null listed
+  openssl x509 -in "$private/ca.pem" | replace "$public/ca.crt" 644
+  fingerprint=$(openssl x509 -in "$private/ca.pem" -noout -fingerprint -sha256)
+  [ ! -e /etc/nginx/conf.d/oxidal-portal.conf ] || hotspot='"/certificate.crt"'
+  listed=$(printf ',"%s"' "${names[@]}")
+  replace "$public/certificate.json" 644 << END
+{"schema_version":1,"fingerprint_sha256":"${fingerprint#*=}","file_name":"oxidal-ca.crt","https_download":"/api/v1/device/certificate","hotspot_download":$hotspot,"server_names":[${listed:1}]}
+END
+}
+
+port_answers() { (exec 3<> "/dev/tcp/127.0.0.1/$port") 2> /dev/null; }
+
+make_site() {
+  local text suffix=":$port" hosts='' origins='' ipv6='' name used
+  [ "$port" != 443 ] || suffix=
+  for name in "${names[@]}"; do
+    hosts+="    \"$name\" 1;"$'\n'
+    origins+="    \"https://$name$suffix\" 1;"$'\n'
+  done
+  [ ! -e /proc/net/if_inet6 ] || ipv6="listen [::]:$port ssl http2;"
+  text=$(< /usr/share/oxidal-web/site.conf)
+  text=${text//@PORT@/$port}
+  text=${text//@PORT_SUFFIX@/$suffix}
+  text=${text//@LISTEN_IPV6@/$ipv6}
+  text=${text//@HOSTS@/$hosts}
+  text=${text//@ORIGINS@/$origins}
+  [ ! -s "$site" ] || [ "$text" != "$(< "$site")" ] || return 0
+  used=$(sed -nE 's/^ *listen ([0-9]+) ssl.*/\1/p' "$site" 2> /dev/null || true)
+  if [ "$used" != "$port" ] && port_answers; then
+    fail "Another program already uses port $port. Set a different port in /etc/oxidal/web.conf."
+  fi
+  replace "$site" 644 <<< "$text"
+  touch "$state/reload"
+}
+
+# Check the new site before nginx uses it. While the computer starts, nginx is
+# not running yet and reads the finished files by itself.
+use_site() {
+  local message
+  [ -e "$state/reload" ] || return 0
+  if systemctl is-active --quiet nginx.service; then
+    if ! message=$(nginx -t 2>&1); then
+      if [ -n "$previous" ]; then replace "$site" 644 <<< "$previous"; else rm -f "$site"; fi
+      echo "$message" >&2
+      fail 'nginx does not accept its configuration, so nothing was changed.'
+    fi
+    # The start-up service runs before nginx, so waiting here would never end.
+    systemctl reload --no-block nginx.service
+  fi
+  rm -f "$state/reload"
+}
+
+apply() {
+  local previous=
+  exec 9> /run/oxidal-web.lock
+  flock 9
+  mkdir -p "$private" "$public" "$state/sites"
+  chmod 755 "$state" "$public" "$state/sites"
+  rm -f "$state"/.new.*
+  read_settings
+  find_names
+  make_password
+  make_authority
+  make_certificate
+  make_public_files
+  [ ! -s "$site" ] || previous=$(< "$site")
+  make_site
+  use_site
+  sync -f "$state"
+}
+
+show_addresses() {
+  local name suffix=":$port"
+  [ "$port" != 443 ] || suffix=
+  for name in "${names[@]}"; do echo "  https://$name$suffix"; done
+}
+
+[ "$(id -u)" = 0 ] || fail 'Use sudo to run this command.'
+case ${1:-} in
+  apply) apply ;;
+  addresses)
+    read_settings
+    find_names
+    show_addresses
+    ;;
+  password)
+    [ -s "$private/password" ] || fail 'There is no password yet. Run: sudo oxidal-web apply'
+    echo "Name:     oxidal"
+    echo "Password: $(< "$private/password")"
+    ;;
+  new-password)
+    rm -f "$private/password"
+    apply
+    echo 'The password is new. To see it, run: sudo oxidal-web password'
+    ;;
+  wait)
+    read_settings
+    for _ in $(seq 20); do
+      if port_answers; then exit 0; fi
+      sleep 0.5
+    done
+    fail "Nothing answers on port $port. See: systemctl status nginx"
+    ;;
+  *)
+    echo 'Usage: sudo oxidal-web password | new-password | addresses | apply' >&2
+    exit 2
+    ;;
+esac
