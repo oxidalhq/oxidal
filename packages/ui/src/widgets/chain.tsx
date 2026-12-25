@@ -46,16 +46,19 @@ export function DragGrip({
   selected = false,
   reorder = false,
   hoverOnly = false,
+  scale,
 }: {
   selected?: boolean;
   reorder?: boolean;
   /** With hover actions: a mouse sees it on hover only; touch keeps it on the selected block. */
   hoverOnly?: boolean;
+  scale?: number;
 }) {
   return (
     <span
       aria-hidden="true"
       data-slot="drag-grip"
+      style={{ scale }}
       data-reorder={reorder || undefined}
       title={reorder ? 'Drag to change the signal order' : undefined}
       className={cn(

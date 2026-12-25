@@ -35,6 +35,7 @@ import { readScenes } from '../../sceneFormat';
 import { songbookRecipes } from '../../songbookRecipes';
 import { mixedRigViewModel } from './mixedRigViewModel';
 import { RigChainSurface } from './RigChainSurface';
+import type { FocusView } from './useFocusView';
 import type { RigViewProps } from './useMixedRigSession';
 
 afterEach(() => {
@@ -142,6 +143,7 @@ function show(
   protect = false,
   control: Record<string, unknown> = {},
   fileBlocks?: ReadonlyMap<string, PresetBlock[]>,
+  focus?: FocusView,
 ) {
   const state = {
     phase,
@@ -174,6 +176,8 @@ function show(
     editing: false,
     picker: null,
     switching: false,
+    command: vi.fn(),
+    deleteBlock: vi.fn(),
     dropBlock: vi.fn(),
     selectLaneTile: vi.fn(),
     setCanvasChoice: vi.fn(),
@@ -186,6 +190,7 @@ function show(
     <RigChainSurface
       rig={rig as unknown as RigViewProps['rig']}
       vm={vm as RigViewProps['vm']}
+      focus={focus}
     />,
   );
   return {
@@ -524,5 +529,62 @@ describe('a chain drawn from the saved file', () => {
     expect(vm.sceneLanes[0]!.blocks[0]!.load).toBeUndefined();
     // The file's second block is gone: the engine's list is the one drawn.
     expect(vm.sceneLanes[0]!.blocks[1]!.id).not.toBe('clean::two');
+  });
+});
+
+describe('the hover bar on the Focus map', () => {
+  const focus = {
+    phone: false,
+    offsets: {},
+    position: 'bottom',
+    tab: null,
+    pins: [],
+    show: vi.fn(),
+    arrange: vi.fn(),
+    select: vi.fn(),
+    toneFor: () => undefined,
+  } as unknown as FocusView;
+  const control = {
+    session: 'live',
+    revision: 4,
+    controls: [
+      {
+        target: { kind: 'bypass', node: 'comp' },
+        label: 'Bypass',
+        value: 0,
+        minimum: 0,
+        maximum: 1,
+      },
+    ],
+  };
+
+  it('switches a block with its confirmed control and deletes it by name', () => {
+    const { rig } = show(serial(), 'running', false, control, undefined, focus);
+    fireEvent.click(screen.getByRole('button', { name: 'Map' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Bypass comp$/i }));
+    expect(rig.command).toHaveBeenCalledWith({
+      kind: 'control',
+      command: {
+        session: 'live',
+        expected_revision: 4,
+        target: { kind: 'bypass', node: 'comp' },
+        value: 1,
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Delete comp$/i }));
+    expect(rig.deleteBlock).toHaveBeenCalledWith('comp', expect.any(String));
+  });
+
+  it('has nothing to press while the preset is protected', () => {
+    show(serial(), 'running', true, control, undefined, focus);
+    fireEvent.click(screen.getByRole('button', { name: 'Map' }));
+    expect(screen.queryByRole('button', { name: /^Delete / })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Bypass / })).toBeNull();
+  });
+
+  it('stays off the Classic map', () => {
+    show(serial(), 'running', false, control);
+    fireEvent.click(screen.getByRole('button', { name: 'Map' }));
+    expect(screen.queryByRole('button', { name: /^Delete / })).toBeNull();
   });
 });

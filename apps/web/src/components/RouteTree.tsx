@@ -121,6 +121,12 @@ type Props = {
    */
   onAddBefore?: (tile: string) => void;
   onKey?: (id: string, key: MoveKey) => void;
+  /** On the Focus map: On/Off (by tile) and Delete (by block id) on hover. */
+  hover?: {
+    can: (id: string, tile: string) => { toggle: boolean; remove: boolean };
+    toggle: (tile: string) => void;
+    remove: (id: string, label: string) => void;
+  };
   disabled?: boolean;
   /** E-paper: the chain as a numbered list, buttons only. */
   list?: boolean;

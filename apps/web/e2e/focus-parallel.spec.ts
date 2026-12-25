@@ -86,10 +86,17 @@ test('mixed rig authoring: a buffer target stays with the copy and leaves the ac
   await exerciseParallelRig(page, request, 'performance');
 });
 
+test('mixed rig authoring: the hover bar switches and deletes a block, and Undo brings it back', async ({
+  page,
+  request,
+}) => {
+  await exerciseParallelRig(page, request, 'hover');
+});
+
 async function exerciseParallelRig(
   page: Page,
   request: APIRequestContext,
-  scenario: 'controls' | 'spillover' | 'performance',
+  scenario: 'controls' | 'spillover' | 'performance' | 'hover',
 ) {
   test.setTimeout(150000);
   page.setDefaultTimeout(20000);
@@ -98,7 +105,9 @@ async function exerciseParallelRig(
       ? 'Parallel Echoes'
       : scenario === 'performance'
         ? 'Performance Echoes'
-        : 'Spillover Echoes';
+        : scenario === 'hover'
+          ? 'Hover Echoes'
+          : 'Spillover Echoes';
   const echoes = [
     {
       ...lv2Effect(echo),
@@ -158,6 +167,19 @@ async function exerciseParallelRig(
         toggle: false,
         display: `${controls.time} ms`,
       })),
+      ...(scenario === 'hover'
+        ? echoes.map(({ id }) => ({
+            target: { kind: 'bypass' as const, node: id },
+            label: 'Bypass',
+            value: 0,
+            minimum: 0,
+            maximum: 1,
+            integer: true,
+            logarithmic: false,
+            toggle: true,
+            display: 'Off',
+          }))
+        : []),
       ...gains.flatMap((value, port) =>
         ['left', 'right'].map((side) => ({
           target: { kind: 'merge' as const, node: `merge-${side}`, port },
@@ -231,18 +253,16 @@ async function exerciseParallelRig(
           expect(session).toBe(snapshot.session);
           expect(expected_revision).toBe(snapshot.revision);
           const control = snapshot.controls.find(
-            (c) =>
-              target.kind === 'lv2' &&
-              c.target.kind === 'lv2' &&
-              c.target.node === target.node &&
-              c.target.symbol === target.symbol,
+            (c) => JSON.stringify(c.target) === JSON.stringify(target),
           );
           expect(control).toBeDefined();
           control!.saved ??= control!.value;
           control!.value = value;
           control!.display = `${value} ms`;
           snapshot.revision += 1;
-          snapshot.modified = true;
+          snapshot.modified = snapshot.controls.some(
+            (c) => c.saved != null && c.value !== c.saved,
+          );
         }
       }
       return route.fulfill({ json: state });
@@ -261,6 +281,37 @@ async function exerciseParallelRig(
     });
     await expect(echoA).toBeVisible();
     await expect(echoB).toBeVisible();
+
+    if (scenario === 'hover') {
+      const bypass = button('Bypass Echo A');
+      if ((page.viewportSize()?.width ?? 0) < 768) {
+        // Too small for a finger: the block panel has both actions.
+        await expect(bypass).toBeHidden();
+        return;
+      }
+      await echoA.hover();
+      await bypass.click();
+      await expect(button('Turn on Echo A')).toBeVisible();
+      expect(writes).toMatchObject([
+        {
+          kind: 'control',
+          command: { target: { kind: 'bypass', node: 'echo-a' }, value: 1 },
+        },
+      ]);
+      await button('Turn on Echo A').click();
+      await expect(bypass).toBeVisible();
+      await page.screenshot({
+        path: test.info().outputPath('hover.png'),
+        scale: 'css',
+      });
+      await echoB.hover();
+      await button('Delete Echo B').click();
+      await expect(echoB).toHaveCount(0);
+      await expect(page.getByText('Removed Echo B')).toBeVisible();
+      await page.getByText('Undo', { exact: true }).click();
+      await expect(echoB).toBeVisible();
+      return;
+    }
 
     if (scenario === 'performance') {
       await button('Tools').click();

@@ -59,7 +59,7 @@
 /* A dry path's label stands on its line without a ring, as in Storybook. */
 .focus-rig
   [data-slot='chain-node']
-  button:disabled:not([data-endpoint], [data-junction]) {
+  button:disabled:not([data-endpoint], [data-junction], span > *) {
   border: none;
   background: transparent;
 }
@@ -97,6 +97,20 @@
 .focus-rig [data-reorder]:hover {
   color: var(--brand);
   border-color: currentColor;
+}
+/* With hover actions the grip is the middle of one pill. */
+@media (hover: hover) {
+  .focus-rig [data-actions] [data-reorder] {
+    top: 1px;
+    translate: -50% -50%;
+    min-width: 50px;
+    height: calc(var(--spacing) * 8);
+    justify-content: center;
+    border-radius: 0;
+  }
+  .focus-rig [data-actions]:is(:hover, :focus-within) [data-reorder] {
+    pointer-events: auto;
+  }
 }
 .focus-rig [data-reorder]::after {
   content: '';

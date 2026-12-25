@@ -92,6 +92,8 @@ export function RigChainSurface({
   insetSide?: number;
 }) {
   const {
+    command,
+    deleteBlock,
     dropBlock,
     selectLaneTile,
     setCanvasChoice,
@@ -107,6 +109,7 @@ export function RigChainSurface({
     sceneMixRouting,
     fullRoute,
     laneTarget,
+    nativeSwitch,
     nativeTiles,
     nodes,
     running,
@@ -138,6 +141,53 @@ export function RigChainSurface({
     nodes.find((n) => n.id === id)?.kind === 'lv2' &&
     (!canReorderSceneMix ||
       (!!rig.matching && canRemoveSceneMixBlock(rig.matching.manifest, id)));
+  /** The control that switches a tile in and out, as its panel does. */
+  const switchOf = (tile: string) => {
+    const at = laneTarget(tile);
+    const n = at && nodes.find((node) => node.id === at.node);
+    if (!n) return undefined;
+    // A path that a scene opens and closes is switched from its panel.
+    const { branch, bypass } = describeNode(n);
+    if (branch) return undefined;
+    return (at.block && nativeSwitch(at.node, at.block)) || bypass;
+  };
+  const hover: RouteTreeProps['hover'] = focus && {
+    can: (drawnId, tile) => {
+      const { id, lane } = nativeLaneOf(drawnId);
+      const spot = routeSpot(fullRoute, id);
+      const sceneTone =
+        !!sceneCanvas &&
+        spot?.owners.at(-1)?.split === sceneCanvas.split &&
+        spot.index === 0;
+      return {
+        toggle: running && !vm.protected && !!switchOf(tile),
+        remove:
+          canReorder &&
+          canEdit &&
+          !lane &&
+          !sceneTone &&
+          // Effects only: one block of a TONE3000 preset must not take the
+          // whole preset with it.
+          movable(id),
+      };
+    },
+    toggle: (tile) => {
+      const control = vm.state.control;
+      const target = switchOf(tile);
+      if (!control || !target) return;
+      void command({
+        kind: 'control',
+        command: {
+          session: control.session,
+          expected_revision: control.revision,
+          target: target.target,
+          value:
+            target.value === target.minimum ? target.maximum : target.minimum,
+        },
+      });
+    },
+    remove: (id, label) => void deleteBlock(id, label),
+  };
   /** Alt+arrow keys: the keyboard path for every drag. Left and right step
    * through splits (next to a scene's tone, out ahead of the scenes); up and
    * down change path. */
@@ -450,6 +500,7 @@ export function RigChainSurface({
               : undefined
           }
           onKey={canReorder && canEdit ? onKey : undefined}
+          hover={hover}
           disabled={locked}
         />
         {!drawn && canEdit && (

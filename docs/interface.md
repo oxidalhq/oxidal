@@ -147,7 +147,11 @@ moment.
 | **Audio running · Loading signal path** | The sound is playing and the drawing is still loading.                          |
 | **Retry signal path**                   | The drawing failed to load. This fetches it again without reloading the preset. |
 
-### Removing a block with the keyboard
+### Switching or removing a block
+
+With a mouse, point at a block in Focus to see On/Off, the move handle and
+**Delete** above it. A block of a TONE3000 preset has only On/Off there. After a
+delete, **Undo** puts the block back. On a touch screen, use the block's panel.
 
 Select a block and press **Delete** or **Backspace** to remove it, without the
 confirmation the Remove button asks for. A notice says which block went and

@@ -313,6 +313,25 @@ export function RouteMap(
                 }
               : undefined
           }
+          onToggle={f && props.hover?.toggle}
+          onRemove={
+            f && props.hover
+              ? (id) => {
+                  const blockId = block.get(id);
+                  if (blockId)
+                    props.hover!.remove(
+                      blockId,
+                      tile.get(id)?.label ?? 'block',
+                    );
+                }
+              : undefined
+          }
+          actions={(id) => {
+            const blockId = block.get(id);
+            return blockId && props.hover && !tile.get(id)?.empty
+              ? props.hover.can(blockId, id)
+              : { toggle: false, remove: false };
+          }}
           tint={(id) => tile.get(id)?.tint}
           tintWires={!!f}
           off={(id) => {

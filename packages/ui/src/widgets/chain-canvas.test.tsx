@@ -391,3 +391,24 @@ it('tags a card whose model is loading or failed, and leaves a ready one alone',
   expect(amp).toHaveAccessibleName(/Failed to load/);
   expect(amp).toHaveTextContent('Failed');
 });
+
+it('offers On/Off and Delete per block, and only what each block allows', async () => {
+  const user = userEvent.setup();
+  const onToggle = vi.fn();
+  const onRemove = vi.fn();
+  render(
+    <ChainCanvas
+      graph={graph}
+      selected={null}
+      onSelect={() => undefined}
+      onToggle={onToggle}
+      onRemove={onRemove}
+      actions={(id) => ({ toggle: true, remove: id === 'gate' })}
+    />,
+  );
+  await user.click(screen.getByRole('button', { name: 'Delete Gate' }));
+  expect(onRemove).toHaveBeenCalledWith('gate');
+  await user.click(screen.getByRole('button', { name: 'Bypass Plexi 50' }));
+  expect(onToggle).toHaveBeenCalledWith('amp');
+  expect(screen.queryByRole('button', { name: 'Delete Plexi 50' })).toBeNull();
+});
