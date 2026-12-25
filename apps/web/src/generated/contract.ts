@@ -1254,7 +1254,12 @@ export type RigAudioAction =
       settings: StartRig;
     }
   | {
+      active_position?: number;
       kind: 'prepare_bank';
+      /**
+       * Optional saved Library revision prepared alongside the bank.
+       */
+      library?: string | null;
       revisions: string[];
     }
   | {
@@ -3828,6 +3833,10 @@ export interface MidiAction {
   sheet_speed?: SheetSpeed | null;
 }
 export interface AutoScene {
+  /**
+   * No program has identified this input's page since connection.
+   */
+  awaiting_page?: boolean;
   input: string;
   map_revision: string;
   /**
@@ -4839,6 +4848,10 @@ export interface AuthoringCommand {
   session: string;
 }
 export interface StartRig {
+  /**
+   * Insert the playing rig here in the preparation order on restart.
+   */
+  active_position?: number;
   midi?: Settings2 | null;
   /**
    * Resident alternatives are prepared before this transport opens PCM.

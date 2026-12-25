@@ -2311,6 +2311,10 @@
     "AutoScene": {
       "type": "object",
       "properties": {
+        "awaiting_page": {
+          "description": "No program has identified this input's page since connection.",
+          "type": "boolean"
+        },
         "input": {
           "type": "string"
         },
@@ -13035,9 +13039,20 @@
           "description": "Restart the current rig with the reviewed alternatives. The audio\nowner retains the stream and current controls. @see docs/library.md",
           "type": "object",
           "properties": {
+            "active_position": {
+              "type": "integer",
+              "format": "uint",
+              "default": 0,
+              "minimum": 0
+            },
             "kind": {
               "type": "string",
               "const": "prepare_bank"
+            },
+            "library": {
+              "description": "Optional saved Library revision prepared alongside the bank.",
+              "type": ["string", "null"],
+              "default": null
             },
             "revisions": {
               "type": "array",
@@ -15665,6 +15680,13 @@
     "StartRig": {
       "type": "object",
       "properties": {
+        "active_position": {
+          "description": "Insert the playing rig here in the preparation order on restart.",
+          "type": "integer",
+          "format": "uint",
+          "default": 0,
+          "minimum": 0
+        },
         "midi": {
           "anyOf": [
             {

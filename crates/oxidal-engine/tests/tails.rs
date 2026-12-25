@@ -40,6 +40,7 @@ fn settings(revisions: &[String]) -> StartRig {
     let mut output = input.clone();
     output.direction = oxidal_audio::Direction::Playback;
     StartRig {
+        active_position: 0,
         midi: None,
         revision: revisions[0].clone(),
         recall: None,

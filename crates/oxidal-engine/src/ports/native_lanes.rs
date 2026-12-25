@@ -66,6 +66,7 @@ fn graph(swap: bool) -> Result<ResidentSet, Box<dyn std::error::Error>> {
     let mut output = input.clone();
     output.direction = oxidal_audio::Direction::Playback;
     let settings = StartRig {
+        active_position: 0,
         midi: None,
         revision,
         recall: None,

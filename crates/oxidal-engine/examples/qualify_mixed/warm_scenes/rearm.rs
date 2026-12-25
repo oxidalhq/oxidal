@@ -21,6 +21,7 @@ pub(super) fn qualify(
     let store = BundleStore::new(root.join(format!("warm-rearm-{node}")));
     store.save(bundle)?;
     let mut settings = StartRig {
+        active_position: 0,
         revision: bundle.revision().into(),
         prepared: Vec::new(),
         stream: super::super::partition::stream(),

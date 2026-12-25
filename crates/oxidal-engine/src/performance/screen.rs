@@ -393,6 +393,7 @@ mod tests {
             periods: 3,
         };
         StartRig {
+            active_position: 0,
             revision: revisions[0].clone(),
             recall: None,
             prepared: revisions[1..]

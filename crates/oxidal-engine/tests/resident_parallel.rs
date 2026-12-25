@@ -40,6 +40,7 @@ fn settings(revisions: &[String]) -> StartRig {
     let mut output = input.clone();
     output.direction = oxidal_audio::Direction::Playback;
     StartRig {
+        active_position: 0,
         midi: None,
         revision: revisions[0].clone(),
         recall: None,
@@ -137,10 +138,14 @@ fn check_bank_status(store: &BundleStore, world: &World) {
         .map(|i| store.save(&echo(&format!("Stage {i}"), true)).unwrap())
         .collect();
     let mut start = settings(&revisions);
+    // Simulate restarting with the third rig sounding on a helper thread.
+    start.select_prepared(1);
+    assert_eq!(start.active_position, 2);
     start.stream.input.periods = 4;
     start.stream.output.periods = 4;
     let shared = SharedRig::new(ResidentSet::new(store, world, &start, 32 * 1024 * 1024).unwrap());
-    for index in 0..revisions.len() {
+    for offset in 0..revisions.len() {
+        let index = (start.active_position + offset) % revisions.len();
         let polled = shared.lock("status").into_snapshot();
         let captured = shared.lock("status").capture_snapshot();
         let next = (index + 1) % revisions.len();

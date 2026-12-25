@@ -118,6 +118,7 @@ fn scene_bypass_keeps_latency_aligned_and_recalls_the_confirmed_endpoint() {
         &world,
         SaveRequest {
             settings: StartRig {
+                active_position: 0,
                 midi: None,
                 prepared: Vec::new(),
                 revision: revision.clone(),
@@ -223,6 +224,7 @@ fn portable_lv2_latency_aligns_parallel_paths_bypass_and_offline_recall() {
             &world,
             SaveRequest {
                 settings: StartRig {
+                    active_position: 0,
                     midi: None,
                     prepared: Vec::new(),
                     revision,
@@ -408,6 +410,7 @@ fn portable_state_assets_survive_isolated_save_without_original_files() {
     output.direction = oxidal_audio::Direction::Playback;
     let request = SaveRequest {
         settings: StartRig {
+            active_position: 0,
             midi: None,
             prepared: Vec::new(),
             revision,
@@ -500,6 +503,7 @@ fn resident_switch_qualification(preserve: bool) {
     let mut output = input.clone();
     output.direction = oxidal_audio::Direction::Playback;
     let settings = StartRig {
+        active_position: 0,
         midi: None,
         revision: a.clone(),
         recall: None,

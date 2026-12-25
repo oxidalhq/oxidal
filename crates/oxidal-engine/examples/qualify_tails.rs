@@ -89,6 +89,7 @@ fn qualify(world: &World, uri: &str) -> Result<Vec<serde_json::Value>, Box<dyn E
         let mut playback = capture.clone();
         playback.direction = oxidal_audio::Direction::Playback;
         let settings = StartRig {
+            active_position: 0,
             revision: a,
             recall: None,
             prepared: vec![PreparedRecall {

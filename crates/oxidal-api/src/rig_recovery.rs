@@ -82,6 +82,40 @@ mod tests {
     use super::*;
     use serde_json::json;
     #[test]
+    fn bank_order_survives_atlas_and_cold_start() {
+        let ids: Vec<_> = (0..33).map(|n| format!("{n:064x}")).collect();
+        let input = json!({"endpoint":"hw:CARD=USB,DEV=0","direction":"capture","sample_rate":48000,"channels":2,"format":"s16","period_frames":64,"periods":4});
+        let mut output = input.clone();
+        output["direction"] = json!("playback");
+        let mut settings:StartRig=serde_json::from_value(json!({"revision":ids[0],"stream":{"input":input,"output":output,"input_map":[0,1],"output_map":[0,1]},"prepared":ids[1..].iter().map(|revision|json!({"revision":revision,"recall":null})).collect::<Vec<_>>() })).unwrap();
+        for position in [32, 12, 28, 0, 31, 1, 32, 2] {
+            let index = settings
+                .prepared
+                .iter()
+                .position(|p| p.revision == ids[position])
+                .unwrap();
+            settings.select_prepared(index);
+            let boot = crate::audio_boot::saved_mixed(settings);
+            let checkpoint = Recovery::new(boot);
+            checkpoint.validate().unwrap();
+            settings =
+                serde_json::from_slice::<Recovery>(&serde_json::to_vec(&checkpoint).unwrap())
+                    .unwrap()
+                    .settings;
+            assert_eq!(settings.active_position, position);
+            let mut order = settings
+                .prepared
+                .iter()
+                .map(|p| p.revision.clone())
+                .collect::<Vec<_>>();
+            order.insert(position, settings.revision.clone());
+            assert_eq!(order, ids);
+        }
+        settings.active_position = 33;
+        assert!(settings.validate().is_err());
+    }
+
+    #[test]
     fn recovery_preserves_confirmed_values_and_rejects_invalid_or_incomplete_state() {
         let root = std::env::temp_dir().join(format!(
             "oxidal-rig-recovery-{}-{}",

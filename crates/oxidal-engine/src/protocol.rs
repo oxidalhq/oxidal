@@ -595,6 +595,9 @@ pub struct SwitchCommand {
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct StartRig {
+    /// Insert the playing rig here in the preparation order on restart.
+    #[serde(default)]
+    pub active_position: usize,
     pub revision: String,
     pub stream: StreamConfig,
     pub recall: Option<Recall>,
@@ -605,6 +608,20 @@ pub struct StartRig {
     pub midi: Option<oxidal_audio::midi::Settings>,
 }
 impl StartRig {
+    /// A switch changes the sounding rig, never its render thread assignment.
+    pub fn select_prepared(&mut self, index: usize) {
+        let previous = self.active_position;
+        let target = self.prepared.remove(index);
+        self.active_position = index + usize::from(index >= previous);
+        self.prepared.insert(
+            previous - usize::from(index < previous),
+            PreparedRecall {
+                revision: std::mem::replace(&mut self.revision, target.revision),
+                recall: self.recall.take(),
+            },
+        );
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         self.stream.validate()?;
         if let Some(midi) = &self.midi {
@@ -612,6 +629,7 @@ impl StartRig {
         }
         let frames = self.stream.input.period_frames;
         if !valid_revision(&self.revision)
+            || self.active_position > self.prepared.len()
             || !oxidal_audio::lifecycle::catalog_fits(&self.prepared)
             || self.prepared.iter().enumerate().any(|(i, p)| {
                 !valid_revision(&p.revision)
@@ -842,6 +860,11 @@ pub enum RigAudioAction {
     /// owner retains the stream and current controls. @see docs/library.md
     PrepareBank {
         revisions: Vec<String>,
+        #[serde(default)]
+        active_position: usize,
+        /// Optional saved Library revision prepared alongside the bank.
+        #[serde(default)]
+        library: Option<String>,
     },
     Stop,
     Restart,

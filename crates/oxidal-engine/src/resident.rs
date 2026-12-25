@@ -180,7 +180,8 @@ impl ResidentSet {
             revision: settings.revision.clone(),
             recall: settings.recall.clone(),
         };
-        let choices = || std::iter::once(&active).chain(&settings.prepared);
+        let (before, after) = settings.prepared.split_at(settings.active_position);
+        let choices = || before.iter().chain(std::iter::once(&active)).chain(after);
         let mut warm_remaining = usize::MAX;
         for choice in choices() {
             let manifest = store
@@ -283,11 +284,12 @@ impl ResidentSet {
             None
         };
         let mut result = Self {
-            warm_local: pool.is_some() && residents.len() > width,
+            warm_local: pool.is_some()
+                && (residents.len() > width || settings.active_position != 0),
             local_jobs: Vec::with_capacity(if pool.is_some() { per_thread } else { 0 }),
             pool,
             residents,
-            active: 0,
+            active: settings.active_position,
             transition: None,
             frames,
             rate,
@@ -297,7 +299,10 @@ impl ResidentSet {
         };
         // Bind helper jobs here. Jobs on the audio thread must wait for
         // that thread's pre-roll. Binding them on the owner would be permanent.
-        for index in 1..result.residents.len() {
+        for index in 0..result.residents.len() {
+            if index == result.active {
+                continue;
+            }
             if result.pool.is_some() && index % width == 0 {
                 continue;
             }
@@ -592,7 +597,10 @@ impl ResidentSet {
         if self.warm_local {
             // Same one silent block as the helper warm-up, before live PCM.
             let width = self.pool.as_ref().expect("parallel warm-up").helpers() + 1;
-            for resident in self.residents.iter_mut().step_by(width).skip(1) {
+            for (index, resident) in self.residents.iter_mut().enumerate().step_by(width) {
+                if index == self.active {
+                    continue;
+                }
                 resident.process_block();
                 resident.left.fill(0.0);
                 resident.right.fill(0.0);

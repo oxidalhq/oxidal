@@ -598,6 +598,7 @@ pub(super) fn qualify(world: &World, root: &Path) -> Result<()> {
             world,
             SaveRequest {
                 settings: StartRig {
+                    active_position: 0,
                     revision: bundle.revision().into(),
                     prepared: vec![],
                     stream: super::partition::stream(),

@@ -171,6 +171,7 @@ pub(super) fn qualify(world: &World, root: &Path) -> Result<()> {
     stream.input.period_frames = FRAMES as u32;
     stream.output.period_frames = FRAMES as u32;
     let settings = StartRig {
+        active_position: 0,
         revision,
         prepared: vec![],
         stream,

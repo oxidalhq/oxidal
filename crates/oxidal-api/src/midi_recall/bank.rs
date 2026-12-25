@@ -64,7 +64,7 @@ enum Role {
 
 fn role_for(active: Option<&AutoScene>, page: Option<(u8, u8)>) -> Role {
     match (active, page) {
-        (Some(role), Some((start, index))) if start == role.page_start => {
+        (Some(role), Some((start, index))) if role.awaiting_page || start == role.page_start => {
             if role.selected == Some(index) {
                 Role::Return
             } else {
@@ -115,6 +115,84 @@ fn input(map: &MidiMap, source: u8) -> Option<&str> {
             .input
             .as_str(),
     )
+}
+
+// Direct selection has no originating MIDI port. Keep each controller on
+// its own observed page. A page gesture cancels an older program observation.
+fn observed_page(
+    profile: &BankProfile,
+    source: u8,
+    midi: &oxidal_audio::midi::Status,
+) -> Option<u8> {
+    let last = midi.recent.iter().rev().find(|event| {
+        event.source == source
+            && !event.learned
+            && !event.consumed
+            && route(profile, event.message).is_some()
+    })?;
+    rig_page(profile, last.message).map(|(start, _)| start)
+}
+
+pub(crate) fn direct_selection(
+    shared: &Shared,
+    before: &oxidal_audio::midi::Status,
+    state: &RigAudioState,
+) {
+    let Some(control) = state.control.as_ref() else {
+        return;
+    };
+    if state.phase != AudioPhase::Running
+        || control.scenes.as_ref().is_none_or(|s| s.scenes.is_empty())
+    {
+        return;
+    }
+    let Ok(map) = shared.midi_map.snapshot() else {
+        return;
+    };
+    let midi = &control.midi;
+    let mut roles = Vec::new();
+    for profile in map.bank_profiles.iter().filter(|p| p.auto_scene) {
+        let Some(i) = midi.input_ports.iter().position(|p| p == &profile.input) else {
+            continue;
+        };
+        let source = i as u8;
+        let connected = if i == 0 {
+            midi.connected
+        } else {
+            midi.sources.get(i - 1).is_some_and(|s| s.connected)
+        };
+        if !connected
+            || input(&map, source) != Some(profile.input.as_str())
+            || !listens_on(&map, source, profile.channel)
+        {
+            continue;
+        }
+        let page = before
+            .input_ports
+            .iter()
+            .position(|p| p == &profile.input)
+            .and_then(|old| observed_page(profile, old as u8, before));
+        roles.push(AutoScene {
+            input: profile.input.clone(),
+            map_revision: map.revision.clone(),
+            rig_session: control.session.clone(),
+            page_start: page.unwrap_or(profile.scenes),
+            awaiting_page: page.is_none(),
+            selected: None,
+        });
+    }
+    if roles.is_empty()
+        || shared
+            .rig_playback
+            .snapshot()
+            .control
+            .is_none_or(|live| live.session != control.session)
+    {
+        return;
+    }
+    shared
+        .midi_action
+        .send_modify(|action| action.auto_scenes = roles);
 }
 
 pub(super) async fn handle(shared: &Arc<Shared>, map: &MidiMap, event: &Event) -> bool {
@@ -176,6 +254,10 @@ pub(super) async fn handle(shared: &Arc<Shared>, map: &MidiMap, event: &Event) -
             if result.is_ok()
                 && let Some(last) = &mut active
             {
+                if let Some((start, _)) = page {
+                    last.page_start = start;
+                    last.awaiting_page = false;
+                }
                 last.selected = Some(index);
             }
             result
@@ -201,6 +283,7 @@ pub(super) async fn handle(shared: &Arc<Shared>, map: &MidiMap, event: &Event) -
                     input: port.to_owned(),
                     rig_session: current.session,
                     map_revision: map.revision.clone(),
+                    awaiting_page: false,
                     page_start,
                     selected: None,
                 });
@@ -351,7 +434,10 @@ pub(crate) async fn switch_bank(
     if lowered && result.is_err() {
         crate::boosts::follow(shared).await;
     }
-    result?;
+    let switched = result?;
+    if expected.is_some() {
+        direct_selection(shared, &control.midi, &switched);
+    }
     // The song and its backing media do not move when only the sound changes.
     if let Ok(mut cursor) = shared.set_position.lock()
         && let Some(last) = cursor.as_mut()
@@ -409,6 +495,7 @@ mod tests {
                 input: p.input.clone(),
                 map_revision: "map".into(),
                 rig_session: "rig".into(),
+                awaiting_page: false,
                 page_start: start,
                 selected: None,
             };
@@ -423,6 +510,46 @@ mod tests {
             assert_eq!(role_for(None, rig_page(&p, pc(start))), Role::Normal);
         }
     }
+    #[test]
+    fn atlas_on_a_direct_selection_uses_the_observed_page_and_wraps_to_bank() {
+        let mut p = profile();
+        p.auto_scene = true;
+        p.scenes = 0;
+        p.entries = (0..32).map(|i| Some(format!("rig{i}"))).collect();
+        let event = |source, message| oxidal_audio::midi::Observed {
+            source,
+            message,
+            seq: 1,
+            received_ms: None,
+            learned: false,
+            consumed: false,
+        };
+        let mut status = oxidal_audio::midi::Status::default();
+        status.recent.extend([event(0, pc(14)), event(1, pc(29))]);
+        assert_eq!(observed_page(&p, 0, &status), Some(12));
+        assert_eq!(observed_page(&p, 1, &status), Some(28));
+        let mut role = AutoScene {
+            input: p.input.clone(),
+            map_revision: "map".into(),
+            rig_session: "atlas".into(),
+            page_start: 28,
+            awaiting_page: false,
+            selected: None,
+        };
+        for i in 0..4 {
+            assert_eq!(
+                role_for(Some(&role), rig_page(&p, pc(28 + i))),
+                Role::Select(i)
+            );
+        }
+        assert_eq!(role_for(Some(&role), rig_page(&p, pc(0))), Role::Normal);
+        assert_eq!(role_for(Some(&role), rig_page(&p, pc(24))), Role::Normal);
+        status.recent.push(event(1, cc(3)));
+        assert_eq!(observed_page(&p, 1, &status), None);
+        role.awaiting_page = true;
+        assert_eq!(role_for(Some(&role), rig_page(&p, pc(13))), Role::Select(1));
+    }
+
     #[test]
     fn custom_page_offsets_respect_dedicated_scenes_and_partial_pages() {
         let mut p = profile();

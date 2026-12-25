@@ -336,6 +336,7 @@ fn sleep_toggle_and_selected_scene_survive_recovery_and_save() {
         &world,
         SaveRequest {
             settings: StartRig {
+                active_position: 0,
                 revision: bundle.revision().to_owned(),
                 prepared: Vec::new(),
                 recall: None,

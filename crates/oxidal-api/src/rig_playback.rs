@@ -708,7 +708,12 @@ impl Owner {
     }
     // The device owns the stream and rollback even if the browser disconnects.
     // @see docs/library.md#gapless-preset-switching
-    async fn prepare_bank(&mut self, revisions: Vec<String>) -> Result<(), String> {
+    async fn prepare_bank(
+        &mut self,
+        mut revisions: Vec<String>,
+        active_position: usize,
+        library: Option<String>,
+    ) -> Result<(), String> {
         let control = self.state.control.as_ref();
         if self.state.phase != AudioPhase::Running
             || control
@@ -743,9 +748,38 @@ impl Owner {
         if revisions.is_empty() || revisions.iter().any(|id| !bank.revisions.contains(id)) {
             return Err("Review the current Gapless Bank before preparing".into());
         }
-        self.flush_trial_history().await?;
         let previous = self.state.configured.clone().ok_or("Missing playing rig")?;
+        if let Some(outside) = library {
+            if !bank.revisions.contains(&previous.revision)
+                || bank.revisions.contains(&outside)
+                || active_position > revisions.len()
+                || revisions.len() + 1 != bank.revisions.len()
+            {
+                return Err("Prepare the complete bank before adding a Library rig".into());
+            }
+            // Check the bundle before releasing the playing worker.
+            let bundles = self.root.clone();
+            let id = outside.clone();
+            tokio::task::spawn_blocking(move || {
+                oxidal_presets::BundleStore::new(bundles)
+                    .read(&id)
+                    .map(|_| ())
+            })
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string())?;
+            revisions.push(outside);
+        }
+        if control.is_some_and(|c| {
+            c.prepared
+                .iter()
+                .any(|p| p.modified && !revisions.contains(&p.revision))
+        }) {
+            return Err("Save the edited preset before removing it from the prepared group".into());
+        }
+        self.flush_trial_history().await?;
         let mut next = previous.clone();
+        next.active_position = active_position;
         next.prepared = revisions
             .into_iter()
             .map(|revision| {
@@ -758,7 +792,12 @@ impl Owner {
             })
             .collect();
         next.validate()?;
-        self.replace_configuration(next, Some(previous)).await
+        let playing = next.revision.clone();
+        self.replace_configuration(next, Some(previous)).await?;
+        if self.rollback.is_some() {
+            self.follow_preparation = Some(playing);
+        }
+        Ok(())
     }
     async fn replace_configuration(
         &mut self,
@@ -1376,7 +1415,14 @@ impl Owner {
                 }
                 self.follow_preparation = Some(revision);
             }
-            RigAudioAction::PrepareBank { revisions } => self.prepare_bank(revisions).await?,
+            RigAudioAction::PrepareBank {
+                revisions,
+                active_position,
+                library,
+            } => {
+                self.prepare_bank(revisions, active_position, library)
+                    .await?
+            }
             RigAudioAction::Reconfigure { stream } => self.reconfigure(stream, restoring).await?,
             RigAudioAction::Stop => {
                 self.checkpoint();
@@ -1465,6 +1511,7 @@ impl Owner {
                     .ok_or("No mixed configuration")?;
                 next.revision = revision;
                 next.recall = None;
+                next.active_position = 0;
                 next.prepared.retain(|p| p.revision != next.revision);
                 next.validate()?;
                 self.state.configured = Some(next);
@@ -1886,13 +1933,9 @@ impl Owner {
                 {
                     return Err(self.fault("Unconfirmed resident switch".into()).await);
                 }
-                let mut settings = old.clone();
-                settings.revision = target.clone();
-                settings.prepared[index] = oxidal_engine::protocol::PreparedRecall {
-                    revision: old.revision,
-                    recall: self.state.control.as_ref().map(|c| c.recall()),
-                };
-                settings.recall = None;
+                let mut settings = old;
+                settings.recall = self.state.control.as_ref().map(|c| c.recall());
+                settings.select_prepared(index);
                 settings.midi = midi;
                 self.state.configured = Some(settings);
                 self.state.control = None;
@@ -2563,7 +2606,24 @@ pub(super) async fn command(
         Ok(value) => value,
         Err(e) => return failure(StatusCode::CONFLICT, &e),
     };
-    let result = shared.rig_playback.dispatch(command).await;
+    let prior_midi = if matches!(command.action, RigAudioAction::Switch { .. }) {
+        shared.rig_playback.snapshot().control.map(|c| c.midi)
+    } else {
+        None
+    };
+    // Like footswitch recalls, a tap may arrive while the tempo follower
+    // holds the queue slot. Keep the original session and revision guards.
+    let result = match command.action {
+        RigAudioAction::Switch { .. }
+        | RigAudioAction::Scene { .. }
+        | RigAudioAction::HostUtility {
+            command: oxidal_audio::tools::HostUtility::OutputMute { .. },
+        } => shared.rig_playback.dispatch_recall(command).await,
+        _ => shared.rig_playback.dispatch(command).await,
+    };
+    if let (Some(previous), Ok(state)) = (prior_midi, &result) {
+        crate::midi_recall::direct_selection(&shared, &previous, state);
+    }
     if result.is_ok() || lowered {
         // Also restore the previous level if the scene was refused.
         crate::boosts::follow(&shared).await;
@@ -2628,7 +2688,11 @@ mod tests {
             RigAudioCommand {
                 session: s.session,
                 expected_revision: s.revision,
-                action: RigAudioAction::PrepareBank { revisions },
+                action: RigAudioAction::PrepareBank {
+                    revisions,
+                    active_position: 0,
+                    library: None,
+                },
             }
         };
         let original = rig.snapshot();
@@ -3090,6 +3154,7 @@ mod tests {
         let mut output = probe.clone();
         output.direction = oxidal_audio::Direction::Playback;
         let settings = StartRig {
+            active_position: 0,
             midi: None,
             prepared: Vec::new(),
             revision: "a".repeat(64),
