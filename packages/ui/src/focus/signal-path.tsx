@@ -42,6 +42,7 @@ export function SignalPath({
   move,
   levels,
   remove,
+  toggle,
   offsets,
   position,
   inspect,
@@ -69,6 +70,7 @@ export function SignalPath({
   levels: (side: 'in' | 'out') => void;
   move: (id: string, at: RouteAt) => void;
   remove: (id: string) => void;
+  toggle: (id: string) => void;
   offsets: Offsets;
   position: (id: string, offset: Offsets[string]) => void;
   inspect: string | null;
@@ -131,6 +133,8 @@ export function SignalPath({
         laneLabel={(i) => mapped.lanes[i] ?? 'Path ' + (i + 1)}
         onEndpoint={levels}
         onMove={(id, edge) => move(id, at(edge))}
+        onToggle={toggle}
+        onRemove={remove}
         onPosition={(id, offset, phase) => {
           const local = relative(id, offset);
           setDrag(phase === 'move' ? { [id]: local } : undefined);

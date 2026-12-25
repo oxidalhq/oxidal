@@ -586,6 +586,10 @@ function Workspace({
               }
               move={move}
               remove={remove}
+              toggle={(id) => {
+                const b = rig.find((k) => k.id === id);
+                if (b) s.controls(b).update({ enabled: !b.enabled });
+              }}
               offsets={offsets}
               position={(id, offset) => position({ ...offsets, [id]: offset })}
               inspect={inspect}

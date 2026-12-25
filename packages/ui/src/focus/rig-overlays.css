@@ -440,6 +440,15 @@
   touch-action: none;
   pointer-events: none;
 }
+/* With hover actions the grip is the middle of one pill. */
+@media (hover: hover) {
+  .rf-graph [data-actions] [data-reorder] {
+    border-radius: 0;
+  }
+}
+.rf-graph [data-actions]:is(:hover, :focus-within) [data-reorder] {
+  pointer-events: auto;
+}
 .rf-graph [data-reorder] svg {
   width: 20px;
   height: 20px;

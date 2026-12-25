@@ -22,7 +22,7 @@ export async function checkFocusRig(browser, origin) {
       '/iframe.html?id=focus-experience-workspace--live-show&viewMode=story',
   );
   const graph = page.getByRole('navigation', { name: 'Signal path' });
-  const card = (id) => graph.locator('[data-block="' + id + '"] button');
+  const card = (id) => graph.locator('[data-block="' + id + '"] > button');
   const gap = (a, b) =>
     graph.getByRole('button', {
       name: 'Add a block between ' + a + ' and ' + b,

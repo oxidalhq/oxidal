@@ -11,6 +11,8 @@ import {
   MagnifyingGlassPlus,
   MapTrifold,
   Plus,
+  Power,
+  Trash,
 } from '@phosphor-icons/react';
 import {
   type CSSProperties,
@@ -211,6 +213,8 @@ export function ChainCanvas({
   onInsert,
   onBranch,
   onMove,
+  onToggle,
+  onRemove: onRemoveBlock,
   muted = {},
   solo = {},
   onToggleMute,
@@ -256,6 +260,9 @@ export function ChainCanvas({
   onInsert?: (edge: GraphEdge, choice: CanvasChoice) => void;
   onBranch?: (edge: GraphEdge, choice: CanvasChoice) => void;
   onMove?: (id: string, edge: GraphEdge) => void;
+  /** With onRemove: On/Off and Delete beside the drag grip, shown on hover. */
+  onToggle?: (id: string) => void;
+  onRemove?: (id: string) => void;
   /** Audition state per parallel path (not saved). */
   muted?: Record<number, boolean>;
   solo?: Record<number, boolean>;
@@ -1556,7 +1563,7 @@ export function ChainCanvas({
             <div
               key={n.id}
               className={cn(
-                'absolute -translate-x-1/2 -translate-y-1/2',
+                'group/node absolute -translate-x-1/2 -translate-y-1/2',
                 round ? 'size-10' : 'h-14',
                 (dim(n) ||
                   (!freePan && off?.(n.id)) ||
@@ -1564,6 +1571,9 @@ export function ChainCanvas({
                   'opacity-30',
               )}
               data-slot="chain-node"
+              data-actions={
+                (n.kind === 'block' && !disabled && !!onToggle) || undefined
+              }
               data-block={custom && !round ? n.id : undefined}
               data-in-scene={mark ? true : undefined}
               data-dragging={
@@ -1716,7 +1726,7 @@ export function ChainCanvas({
                       ? onJunction
                         ? 'Drag to position · Click for paths'
                         : 'Drag to position this junction'
-                      : canMove(n)
+                      : canMove(n) && !onToggle
                         ? onPosition
                           ? [
                               n.name,
@@ -1760,7 +1770,11 @@ export function ChainCanvas({
                 )}
               >
                 {canMove(n) && (
-                  <DragGrip selected={sel} reorder={!!onPosition} />
+                  <DragGrip
+                    selected={sel}
+                    reorder={!!onPosition}
+                    hoverOnly={!!onToggle}
+                  />
                 )}
                 {custom ??
                   (slot ? (
@@ -1872,6 +1886,38 @@ export function ChainCanvas({
                     </>
                   ))}
               </button>
+              {n.kind === 'block' && !disabled && onToggle && onRemoveBlock && (
+                <span
+                  className={cn(
+                    'pointer-events-none absolute inset-x-0 top-0 z-10 opacity-0 transition-opacity duration-[var(--duration-fast)] group-focus-within/node:opacity-100 group-hover/node:opacity-100 motion-reduce:transition-none [&>button]:pointer-events-none [&>button]:absolute [&>button]:top-px [&>button]:grid [&>button]:h-8 [&>button]:w-9 [&>button]:-translate-y-1/2 [&>button]:place-items-center [&>button]:border [&>button]:border-input [&>button]:bg-card [&>button]:text-muted-foreground [&>button]:shadow-raised group-focus-within/node:[&>button]:pointer-events-auto group-hover/node:[&>button]:pointer-events-auto',
+                    // Too small for a finger; the open panel has both actions.
+                    '[@media(hover:none)]:hidden',
+                  )}
+                >
+                  <button
+                    type="button"
+                    className="right-[calc(50%+25px)] rounded-l-full hover:text-foreground"
+                    aria-label={(off?.(n.id) ? 'Turn on ' : 'Bypass ') + n.name}
+                    title={off?.(n.id) ? 'Turn on' : 'Bypass'}
+                    onClick={() => onToggle(n.id)}
+                  >
+                    <Power
+                      aria-hidden="true"
+                      weight="bold"
+                      className={cn('size-4', !off?.(n.id) && 'text-brand')}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    className="left-[calc(50%+25px)] rounded-r-full hover:text-destructive"
+                    aria-label={'Delete ' + n.name}
+                    title="Delete"
+                    onClick={() => onRemoveBlock(n.id)}
+                  >
+                    <Trash aria-hidden="true" className="size-4" />
+                  </button>
+                </span>
+              )}
             </div>
           );
         })}
