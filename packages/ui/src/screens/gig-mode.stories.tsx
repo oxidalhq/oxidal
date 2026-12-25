@@ -268,7 +268,26 @@ export const Paper: Story = {
   globals: { display: 'epaper' },
   args: { full: true },
 };
-export const Offline: Story = { args: { scenario: 'Offline' } };
+export const Offline: Story = {
+  args: { scenario: 'Offline' },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement);
+    await expect(
+      screen.getByRole('button', { name: /Glass Clean/ }),
+    ).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
+    const body = within(canvasElement.ownerDocument.body);
+    const dialog = within(
+      await body.findByRole('dialog', { name: 'Reconnect to Oxidal' }),
+    );
+    await expect(
+      dialog.getByRole('link', { name: 'https://10.42.0.1' }),
+    ).toHaveAttribute('href', 'https://10.42.0.1');
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Back to Gig Mode' }),
+    );
+  },
+};
 export const Atlas: Story = { args: { scenario: 'Library' } };
 export const SceneChange: Story = {
   play: async ({ canvasElement }) => {

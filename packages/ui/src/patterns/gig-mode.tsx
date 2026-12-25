@@ -87,6 +87,7 @@ export function GigMode({
   const [source, setSource] = useState<Source | null>(
     openPicker ? 'Library' : null,
   );
+  const [help, setHelp] = useState(false);
   const [bankOpen, setBankOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [lastBank, setLastBank] = useState(0);
@@ -270,18 +271,55 @@ export function GigMode({
           <SquaresFour />
           Gapless Bank
         </button>
-        <button
-          disabled={offline || disabled}
-          onClick={() => setSource('Set list')}
-        >
-          <List />
-          Set list
-        </button>
+        {offline ? (
+          <button onClick={() => setHelp(true)}>Reconnect</button>
+        ) : (
+          <button disabled={disabled} onClick={() => setSource('Set list')}>
+            <List />
+            Set list
+          </button>
+        )}
         <button onClick={onTuner}>
           <Metronome />
           Tuner
         </button>
       </footer>
+      {help && (
+        <Sheet open onOpenChange={setHelp}>
+          <SheetContent onOpenChange={setHelp}>
+            <SheetHeader
+              title={offline ? 'Reconnect to Oxidal' : 'Connected again'}
+              description={
+                offline
+                  ? 'This screen is showing the last known sound.'
+                  : 'Check the playing scene before switching.'
+              }
+            />
+            <SheetBody>
+              {offline && (
+                <ol className="grid list-decimal gap-3 pl-5">
+                  <li>
+                    Open Wi-Fi settings and rejoin the same network as Oxidal.
+                  </li>
+                  <li>
+                    If using the Oxidal hotspot, stay connected when the phone
+                    says there is no internet.
+                  </li>
+                  <li>
+                    Return here. If the hotspot is connected but the page is
+                    still offline, open{' '}
+                    <a className="underline" href="https://10.42.0.1">
+                      https://10.42.0.1
+                    </a>
+                    .
+                  </li>
+                </ol>
+              )}
+              <Button onClick={() => setHelp(false)}>Back to Gig Mode</Button>
+            </SheetBody>
+          </SheetContent>
+        </Sheet>
+      )}
       {source && (
         <Sheet
           open
