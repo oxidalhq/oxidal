@@ -73,7 +73,7 @@ measurement before playing. It uses processor time and can cause dropouts.
    from 1 to 250 ms. The
    default fade is 10 ms. The incoming rig can take additional time to prime.
    Set [Rig spillover](mixed-engine.md#spillover-and-scene-blend) on the outgoing rig to preserve its delay and reverb tails.
-2. By default, Oxidal requests up to four other rigs beside the playing one.
+2. For a new bank, Oxidal initially suggests up to four other rigs beside the playing one.
    Without a custom selection it groups adjacent rigs in fours.
 3. Open **Plan the next restart** to prioritise upcoming songs within the bank.
    Refresh the order after changing songs. Repeated songs use one prepared
@@ -81,10 +81,20 @@ measurement before playing. It uses processor time and can cause dropouts.
    uses model counts, effect counts and buffer size at 48 kHz. Check the
    proposed list before restarting. These options apply to this preparation
    only. Oxidal does not load the next song in the background during playback.
-4. Stop recording and backing playback. Save edits on rigs leaving the
+4. For a complete group, select **Prepare whole bank**. With a bank member
+   playing, choose **Extra Library preset** to include one more saved sound.
+   This leaves the controller assignments and bank order alone. To replace
+   the extra sound, play a bank member and review the next restart again.
+5. Stop recording and backing playback. Save edits on rigs leaving the
    prepared group. **Prepare & restart audio** briefly stops the sound and
    keeps the current rig's scene and settings. If startup fails, Oxidal
    tries to restore the last working group. Check each badge after the restart.
+
+With startup set to follow the last rig, Oxidal saves the prepared group
+after audio starts successfully. A fixed startup rig keeps its own settings.
+Check readiness on the device before a show. In Perform, **Library · Choose preset**
+shows sounds ready in the current session. Picking the extra sound keeps the
+bank available. Tap a ready bank pad to return.
 
 | Badge       | What happens                                                       |
 | ----------- | ------------------------------------------------------------------ |

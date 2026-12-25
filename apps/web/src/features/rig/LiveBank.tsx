@@ -4,7 +4,15 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { Button } from '@oxidal/design-system/components/button';
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetHeader,
+} from '@oxidal/design-system/components/sheet';
 import { useMedia } from '@oxidal/design-system/lib/use-media';
+import { FocusPresetList } from '@oxidal/design-system/patterns/focus-preset-list';
 import {
   GaplessBank,
   type GaplessEntry,
@@ -13,6 +21,7 @@ import {
 import {
   type MidiMap,
   midiMap,
+  rigAudioCommand,
   type RigAudioState,
   rigAudioState,
   updateMidiMap,
@@ -67,6 +76,7 @@ export function LiveBank({
   const [savingMode, setSavingMode] = useState(false);
   const [names, setNames] = useState(new Map<string, string>());
   const [error, setError] = useState('');
+  const [picker, setPicker] = useState(false);
   const [pending, setPending] = useState(false);
   const switching = useRef(false);
   // Keep both rows of switches in reach when the phone rotates to landscape.
@@ -152,7 +162,7 @@ export function LiveBank({
       setSavingMode(false);
     }
   }
-  if (!entries.length || state.phase !== 'running') return null;
+  if ((!entries.length && !perform) || state.phase !== 'running') return null;
   const midi = state.control?.midi;
   const ports = midi?.input_ports ?? [];
   const tag = (source: number, text: string) =>
@@ -206,6 +216,60 @@ export function LiveBank({
       reason: target?.error ?? (target?.tail ? 'Tail' : undefined),
     };
   });
+  // A Library selection during a set can only address a confirmed resident.
+  // Never fall through to a cold start if another screen changes the plan.
+  const choices = perform
+    ? [
+        ...(playing
+          ? [{ id: playing, name: names.get(playing) ?? 'Playing preset' }]
+          : []),
+        ...[...loaded.values()]
+          .filter((p) => !p.error)
+          .map((p) => ({
+            id: p.revision,
+            name: names.get(p.revision) ?? p.name,
+          })),
+      ]
+    : [];
+  const bankCount = rows.filter(
+    (row) => row.state === 'playing' || row.state === 'ready',
+  ).length;
+  async function select(id: string) {
+    setPicker(false);
+    if (id === playing || switching.current || disabled) return;
+    const bank = entries.find((entry) => entry.revision === id);
+    if (bank) return recall(bank.id);
+    const c = state.control;
+    const target = loaded.get(id);
+    if (!c || !target || target.error || !state.configured) return;
+    switching.current = true;
+    setPending(true);
+    setError('');
+    try {
+      const next = await rigAudioCommand(state, {
+        kind: 'switch',
+        command: {
+          revision: id,
+          session: c.session,
+          expected_revision: c.revision,
+          fade_frames: Math.max(
+            2,
+            Math.round(state.configured.stream.input.sample_rate / 100),
+          ),
+        },
+      });
+      onRefresh(next);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'Could not switch to the Library preset.',
+      );
+    } finally {
+      switching.current = false;
+      setPending(false);
+    }
+  }
   async function recall(id: string) {
     const entry = entries.find((e) => e.id === id);
     if (!entry || switching.current || disabled) return;
@@ -228,30 +292,82 @@ export function LiveBank({
   }
   return (
     <div className="min-w-0">
-      <GaplessBank
-        entries={rows}
-        setup={perform ? setup : undefined}
-        controllers={
-          perform
-            ? controllers.map((controller) => ({
-                ...controller,
-                mode: controller.assignments.length
-                  ? {
-                      name: controller.name,
-                      automatic: !!controller.profile.auto_scene,
-                      chocolate: controller.profile.chocolate,
-                      disabled: savingMode,
-                      onChange: (value: boolean) =>
-                        void saveMode(controller.profile.input, value),
+      {perform && choices.length > 1 && (
+        <>
+          <Button
+            variant="outline"
+            className="w-full"
+            disabled={disabled || pending}
+            onClick={() => setPicker(true)}
+          >
+            Library · Choose preset
+          </Button>
+          {picker && (
+            <Sheet open onOpenChange={setPicker}>
+              <SheetContent onOpenChange={setPicker}>
+                <SheetHeader
+                  title="Choose preset"
+                  description={
+                    bankCount +
+                    '/' +
+                    entries.length +
+                    ' bank rigs loaded · Only ready presets are shown'
+                  }
+                />
+                <SheetBody>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setPicker(false);
+                      (short ? compact : standard).onCollapsedChange(false);
+                    }}
+                  >
+                    Gapless Bank
+                  </Button>
+                  <FocusPresetList
+                    presets={choices}
+                    active={choices.find((p) => p.id === playing)}
+                    choose={(p) => void select(p.id)}
+                    detail={(p) =>
+                      p.id === playing
+                        ? 'Playing'
+                        : entries.some((e) => e.revision === p.id)
+                          ? 'Bank'
+                          : 'Library'
                     }
-                  : undefined,
-              }))
-            : undefined
-        }
-        onRecall={(id) => void recall(id)}
-        disabled={pending || disabled}
-        {...(perform && short ? compact : standard)}
-      />
+                  />
+                </SheetBody>
+              </SheetContent>
+            </Sheet>
+          )}
+        </>
+      )}
+      {!!entries.length && (
+        <GaplessBank
+          entries={rows}
+          setup={perform ? setup : undefined}
+          controllers={
+            perform
+              ? controllers.map((controller) => ({
+                  ...controller,
+                  mode: controller.assignments.length
+                    ? {
+                        name: controller.name,
+                        automatic: !!controller.profile.auto_scene,
+                        chocolate: controller.profile.chocolate,
+                        disabled: savingMode,
+                        onChange: (value: boolean) =>
+                          void saveMode(controller.profile.input, value),
+                      }
+                    : undefined,
+                }))
+              : undefined
+          }
+          onRecall={(id) => void recall(id)}
+          disabled={pending || disabled}
+          {...(perform && short ? compact : standard)}
+        />
+      )}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

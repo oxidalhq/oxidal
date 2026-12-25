@@ -36,6 +36,15 @@ The next press picks a scene. Even if the rig opens on scene 1, your first
 press of the scene 1 switch selects it. Press it again to return to rigs.
 There's no timer.
 
+In Auto Scene, connect the controller before choosing a prepared sound
+on screen. A direct selection with scenes puts the controller on scene duty.
+On a four-switch page, A to D select the first four scenes. If Oxidal has
+not seen the current page yet, the first switch identifies it and selects
+a scene. Change pages and press a mapped switch to return to the bank.
+If a controller changes pages silently, Oxidal needs the next program
+number to see the change. You can also repeat the same scene switch to
+return to rig selection.
+
 ```mermaid
 stateDiagram-v2
     state "Choose a rig" as Rigs

@@ -23,7 +23,7 @@ import {
   SheetContent,
   SheetHeader,
 } from '../components/ui/sheet';
-import { FocusPresetList } from '../focus/session-tools';
+import { FocusPresetList } from '../patterns/focus-preset-list';
 import { Meter } from '../widgets/meter';
 
 // Design fixtures only. All interaction stays in this story.

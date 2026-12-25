@@ -5,7 +5,12 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { type MidiMap, type RigAudioState, updateMidiMap } from '../../api';
+import {
+  type MidiMap,
+  rigAudioCommand,
+  type RigAudioState,
+  updateMidiMap,
+} from '../../api';
 import { LiveBank } from './LiveBank';
 
 const library = [
@@ -19,6 +24,7 @@ const extra: NonNullable<MidiMap['bank_profiles']> = [];
 let automatic = false;
 
 vi.mock('../../api', () => ({
+  rigAudioCommand: vi.fn(),
   midiAction: async () => ({
     auto_scenes: [
       {
@@ -185,3 +191,40 @@ it.each([true, false])(
     }
   },
 );
+
+it('switches directly to Atlas without rebuilding a prepared bank', async () => {
+  const state = playback('a');
+  state.configured!.stream = { input: { sample_rate: 48000 } } as never;
+  state.control!.session = 'current';
+  state.control!.revision = 7;
+  state.control!.prepared!.push({
+    name: 'All-Night Atlas',
+    revision: 'atlas',
+    modified: false,
+    error: null,
+  });
+  const refresh = vi.fn();
+  const next = playback('atlas');
+  vi.mocked(rigAudioCommand).mockResolvedValue(next);
+  render(
+    <LiveBank perform state={state} disabled={false} onRefresh={refresh} />,
+  );
+  await screen.findByText('AC10 Start');
+  fireEvent.click(
+    screen.getByRole('button', { name: /Library · Choose preset/ }),
+  );
+  fireEvent.change(await screen.findByRole('searchbox'), {
+    target: { value: 'Atlas' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /All-Night Atlas/ }));
+  expect(rigAudioCommand).toHaveBeenCalledExactlyOnceWith(state, {
+    kind: 'switch',
+    command: {
+      session: 'current',
+      expected_revision: 7,
+      revision: 'atlas',
+      fade_frames: 480,
+    },
+  });
+  await vi.waitFor(() => expect(refresh).toHaveBeenCalledWith(next));
+});

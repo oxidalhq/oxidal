@@ -1214,6 +1214,18 @@ export function useMixedRigSession({
       opening.phase === 'running'
     )
       return;
+    if (
+      performing &&
+      opening?.phase === 'running' &&
+      opening.control?.prepared?.length &&
+      (choice.kind !== 'scenes' ||
+        !readyRevisions(opening).includes(choice.revision))
+    ) {
+      setError(
+        'This preset is not ready. In Gapless Bank, plan the next restart and choose an extra Library preset.',
+      );
+      return;
+    }
     const working =
       !!copyOnEdit && copyOnEdit.copy === opening?.configured?.revision;
     const ask = !confirmed && !autoDiscard();
@@ -1255,7 +1267,14 @@ export function useMixedRigSession({
       // parsing the graph. A failed drawing never blocks the audio request.
       const playback = playChoice(
         choice,
-        reviewColdStart ? () => setDiscarding(choice) : undefined,
+        performing && opening?.control?.prepared?.length
+          ? () =>
+              setError(
+                'The prepared group changed. Check Gapless Bank before switching.',
+              )
+          : reviewColdStart
+            ? () => setDiscarding(choice)
+            : undefined,
       );
       if (choice.kind === 'scenes')
         void loadDocument(choice.revision).catch(() => {});

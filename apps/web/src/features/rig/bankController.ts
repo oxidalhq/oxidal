@@ -124,9 +124,11 @@ export function bankControllers(
       ? { page: 'Disconnected' }
       : role
         ? {
-            page: profile.chocolate
-              ? numberOfPage(role.page_start) + ' · Scenes'
-              : 'Rig switches · Scenes',
+            page: role.awaiting_page
+              ? 'Scenes · Page unknown'
+              : profile.chocolate
+                ? numberOfPage(role.page_start) + ' · Scenes'
+                : 'Rig switches · Scenes',
             hint:
               role.selected == null
                 ? 'Select a scene, then press it again for rigs.'
@@ -190,6 +192,7 @@ export function bankControllers(
               const offset = profile.scenes + i;
               const inScenePage =
                 role &&
+                !role.awaiting_page &&
                 offset >= role.page_start &&
                 offset < role.page_start + width;
               return id === entryId && !inScenePage ? [rigLabel(i)] : [];
