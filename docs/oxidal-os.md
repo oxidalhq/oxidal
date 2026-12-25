@@ -53,6 +53,20 @@ and open `https://oxidal.local` from a computer on the same network.
 Setup first asks which country you are in, because Wi-Fi rules differ. Until you
 answer, the hotspot uses New Zealand's rules.
 
+## Source code
+
+Oxidal's own source is on the page of [each release](https://github.com/oxidalhq/oxidal/releases).
+The images also hold free software from Debian and Raspberry Pi. Beside each
+image, the file ending in `.sources.tsv` gives the exact version of every one
+and the address of its source:
+
+- Debian packages: Debian's [permanent archive](https://snapshot.debian.org).
+- Packages that Raspberry Pi changed: a file ending in `.tar` in an Oxidal
+  release.
+- Wi-Fi firmware: ready-made files from the chip makers, who publish no source.
+
+On the device, the licence of each package is in `/usr/share/doc`.
+
 ## Build your own from Ubuntu
 
 This makes the same small system for a PC from Ubuntu 26.04 packages. We do not

@@ -7,6 +7,7 @@ mod bundle;
 mod candidate;
 mod image;
 mod image_lists;
+mod image_sources;
 mod image_start;
 mod licences;
 mod linux;

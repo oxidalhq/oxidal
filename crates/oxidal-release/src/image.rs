@@ -8,7 +8,7 @@
 use crate::{
     appliance::command,
     image_lists::{self as lists, Entry},
-    image_start,
+    image_sources, image_start,
 };
 use sha2::{Digest, Sha256};
 use std::{
@@ -47,7 +47,7 @@ pub struct System {
     /// Some of the system's own packages need Python.
     has_python: bool,
     /// End of the image's file name. A published one must not name another project.
-    file_name: &'static str,
+    pub file_name: &'static str,
 }
 
 const SYSTEMS: &[System] = &[
@@ -85,7 +85,7 @@ const SYSTEMS: &[System] = &[
     },
 ];
 /// Oxidal's packages, which must all come from the same build.
-const OWN: &[&str] = &["oxidal", "oxidal-web", "oxidal-appliance"];
+pub const OWN: &[&str] = &["oxidal", "oxidal-web", "oxidal-appliance"];
 
 struct Package<'a> {
     name: &'a str,
@@ -432,6 +432,10 @@ pub fn run(args: &[String]) -> Result<()> {
             image_start::test(system, &newest(system)?)
         }
         ["compress", name] => compress(find(name)?),
+        ["sources", name] => {
+            let system = find(name)?;
+            image_sources::write(system, &newest(system)?)
+        }
         [name] | [name, "--without-oxidal"] => {
             let image = build(find(name)?, args.len() == 2)?;
             println!("Built {}", image.display());
@@ -439,7 +443,7 @@ pub fn run(args: &[String]) -> Result<()> {
         }
         _ => Err(format!(
             "Usage: rust-script scripts/release.rs image {0} [--without-oxidal] | \
-             image start {0} | image compress {0}",
+             image start {0} | image compress {0} | image sources {0}",
             system_names().join("|")
         )
         .into()),

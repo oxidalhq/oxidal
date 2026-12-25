@@ -6,7 +6,7 @@
 //!
 //! Each build job records its files right after their tests. Collecting
 //! accepts only recorded files, so the published files are the tested ones.
-use crate::{candidate, package, publish_inventory, versions};
+use crate::{candidate, image_sources, package, publish_inventory, versions};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -51,17 +51,21 @@ fn name(path: &Path) -> Result<&str> {
 
 /// Images that may be published. An image built from Ubuntu may not.
 const IMAGES: &[&str] = &["rpi5-arm64", "pc-amd64"];
+const LISTS: [&str; 2] = ["packages.tsv", "sources.tsv"];
 const IMAGE_FOLDER: &str = ".local/images";
 
-/// Packages, images and the package list of each image. Everything else stays
+/// Packages, images, and the package and source lists of each image. Everything else stays
 /// in the run.
 fn is_download(name: &str) -> bool {
     name.starts_with("oxidal")
         && (name.ends_with(".deb")
             || name == "oxidal-os.json"
+            || image_sources::is_copy(name)
             || IMAGES.iter().any(|image| {
                 name.ends_with(&format!("-{image}.img.xz"))
-                    || name.ends_with(&format!("-{image}.packages.tsv"))
+                    || LISTS
+                        .iter()
+                        .any(|list| name.ends_with(&format!("-{image}.{list}")))
             }))
 }
 
@@ -73,7 +77,9 @@ fn packages(version: &str) -> [String; 2] {
 fn belongs(name: &str, version: &str) -> bool {
     let image = |image: &&str| {
         name == format!("oxidal-os-{version}-{image}.img.xz")
-            || name == format!("oxidal-os-{version}-{image}.packages.tsv")
+            || LISTS
+                .iter()
+                .any(|list| name == format!("oxidal-os-{version}-{image}.{list}"))
     };
     let package = |package: &&str| {
         ["all", "amd64", "arm64"]
@@ -82,16 +88,17 @@ fn belongs(name: &str, version: &str) -> bool {
     };
     packages(version).iter().any(|package| package == name)
         || name == "oxidal-os.json"
+        || image_sources::is_copy(name)
         || ["oxidal-web", "oxidal-appliance"].iter().any(package)
         || IMAGES.iter().any(image)
 }
 
-/// Both core packages, and a package list for each image, must be there.
+/// Both core packages, and both lists for each image, must be there.
 fn check_complete(version: &str, has: impl Fn(&str) -> bool) -> Result<()> {
     let mut needed = packages(version).to_vec();
     for image in IMAGES {
         if has(&format!("oxidal-os-{version}-{image}.img.xz")) {
-            needed.push(format!("oxidal-os-{version}-{image}.packages.tsv"));
+            needed.extend(LISTS.map(|list| format!("oxidal-os-{version}-{image}.{list}")));
         }
     }
     match needed.iter().find(|file| !has(file)) {
@@ -218,6 +225,14 @@ fn tested(downloads: &Path, commit: &str, version: &str) -> Result<BTreeMap<Stri
         }
     }
     check_complete(version, |file| files.contains_key(file))?;
+    for (_, list) in files
+        .iter()
+        .filter(|(file, _)| file.ends_with(".sources.tsv"))
+    {
+        image_sources::check(&fs::read_to_string(list)?, version, |file| {
+            files.contains_key(file)
+        })?;
+    }
     Ok(files)
 }
 
@@ -298,6 +313,8 @@ mod tests {
             "oxidal-appliance_1.2.3_arm64.deb",
             "oxidal-os-1.2.3-rpi5-arm64.img.xz",
             "oxidal-os-1.2.3-pc-amd64.packages.tsv",
+            "oxidal-os-1.2.3-pc-amd64.sources.tsv",
+            "oxidal-os-rpi5-sources-0123456789ab.tar",
             "oxidal-os.json",
         ] {
             assert!(is_download(file) && belongs(file, "1.2.3"), "{file}");

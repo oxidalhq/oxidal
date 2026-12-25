@@ -48,13 +48,14 @@ Releases are paused until the repository variable `OXIDAL_RELEASES` is `on`. Set
 
 ### Files in a release
 
-| File                                                                       | Contents                                                                     |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `oxidal_VERSION_amd64.deb`, `oxidal_VERSION_arm64.deb`                     | Always included                                                              |
-| `oxidal-web_…`, `oxidal-appliance_…`                                       | When the build makes them                                                    |
-| `oxidal-os-VERSION-rpi5-arm64.img.xz`, `oxidal-os-VERSION-pc-amd64.img.xz` | Always included, each with its `.packages.tsv` list of exact versions        |
-| `oxidal-VERSION.spdx.json`                                                 | The open-source software in the packages, in [SPDX](https://spdx.dev) format |
-| `SHA256SUMS`                                                               | Checksums of the other files                                                 |
+| File                                                                       | Contents                                                                                                               |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `oxidal_VERSION_amd64.deb`, `oxidal_VERSION_arm64.deb`                     | Always included                                                                                                        |
+| `oxidal-web_…`, `oxidal-appliance_…`                                       | When the build makes them                                                                                              |
+| `oxidal-os-VERSION-rpi5-arm64.img.xz`, `oxidal-os-VERSION-pc-amd64.img.xz` | Always included, each with a `.packages.tsv` list of exact versions and a `.sources.tsv` list of where their source is |
+| `oxidal-os-rpi5-sources-….tar`                                             | Source of the packages Raspberry Pi changed. Only in the first release that uses those versions; later ones link to it |
+| `oxidal-VERSION.spdx.json`                                                 | The open-source software in the packages, in [SPDX](https://spdx.dev) format                                           |
+| `SHA256SUMS`                                                               | Checksums of the other files                                                                                           |
 
 Each file also has a GitHub attestation. `gh attestation verify <file> --repo oxidalhq/oxidal` shows the commit and workflow that built it.
 

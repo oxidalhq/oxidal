@@ -109,6 +109,10 @@ jobs:
         run: cargo +1.95.0 run --locked --quiet -p oxidal-release -- image start ${{ matrix.system }}
       - name: Pack the image
         run: cargo +1.95.0 run --locked --quiet -p oxidal-release -- image compress ${{ matrix.system }}
+      - name: List the sources of the system packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: cargo +1.95.0 run --locked --quiet -p oxidal-release -- image sources ${{ matrix.system }}
       # A release accepts only files recorded here, after the start test above.
       - name: Record the tested files
         run: cargo +1.95.0 run --locked --quiet -p oxidal-release -- record ${{ matrix.file }}
@@ -128,6 +132,8 @@ jobs:
             .local/images/*.img.xz
             .local/images/*.img.xz.sha256
             .local/images/*.packages.tsv
+            .local/images/*.sources.tsv
+            .local/images/*-sources-*.tar
             .local/images/tested-*.json
           if-no-files-found: error
           include-hidden-files: true

@@ -39,6 +39,9 @@ rust-script scripts/release.rs image compress pi5
   `oxidal-os-VERSION-rpi5-arm64.packages.tsv`.
 - Beside the image are its checksum and a list of every package with its exact
   version and the name and version of its source package.
+- `image sources pi5` lists where the source of each package is, in
+  `.sources.tsv`. It also downloads the packages that Raspberry Pi changed,
+  unless an earlier release already has them.
 - `--without-oxidal` builds the system alone, to measure it. Do not use that
   image.
 
