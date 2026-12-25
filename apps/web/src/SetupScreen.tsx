@@ -44,6 +44,8 @@ import { friendlyError } from './lib/friendlyError';
 import { firstAfter, useLearnGate } from './midiLearn';
 import { messageText } from './midiMessage';
 import { useMonitorFeed } from './monitorFeed';
+import { playStarter } from './recipes/playStarter';
+import { starterCaptions, starterPresets } from './recipes/starterPresets';
 import {
   joinedNetwork,
   leaveStep,
@@ -56,6 +58,11 @@ import { wifiNetworks } from './wifiNetworks';
 
 type Place = SetupStepId | 'welcome' | 'end';
 
+const sounds = starterPresets.map(({ id, name }) => ({
+  id,
+  name,
+  caption: starterCaptions[id] ?? '',
+}));
 const EMPTY: SetupProgress = { done: [], skipped: [], finished: false };
 /**
  * First setup on one screen: Wi-Fi, effects, audio interface, input level,
@@ -79,6 +86,21 @@ export function SetupScreen({
   const [place, setPlace] = useState<Place>('welcome');
   const [stream, setStream] = useState<StreamConfig | null>(null);
   const [heard, setHeard] = useState(false);
+  const [loadingTone, setLoadingTone] = useState<string>();
+  const [toneError, setToneError] = useState('');
+  async function startTone(id: string) {
+    const recipe = starterPresets.find((item) => item.id === id);
+    if (!recipe || loadingTone || !connected || audioRunning) return;
+    setLoadingTone(id);
+    setToneError('');
+    try {
+      await playStarter(recipe, stream);
+    } catch (cause) {
+      setToneError(friendlyError(cause, 'play ' + recipe.name));
+    } finally {
+      setLoadingTone(undefined);
+    }
+  }
   const [ready, setReady] = useState<Partial<Record<SetupStepId, boolean>>>({});
   const network = useDeviceNetwork(connected);
   const [asked, setAsked] = useState<string | null>(null);
@@ -175,7 +197,9 @@ export function SetupScreen({
               ? audioRunning
               : Boolean(step && ready[step])
       }
-      locked={step === 'wifi' && stage.step === 'move'}
+      locked={
+        Boolean(loadingTone) || (step === 'wifi' && stage.step === 'move')
+      }
       onBack={() => {
         if (step === 'wifi' && asked !== null) return setAsked(null);
         if (step === 'wifi' && answered && stage.step === 'choose')
@@ -259,7 +283,15 @@ export function SetupScreen({
         <LevelStep stream={stream} onGood={(good) => mark('level', good)} />
       )}
       {step === 'tone' && (
-        <SetupTone playing={audioRunning} onLibrary={onLibrary} />
+        <SetupTone
+          playing={audioRunning}
+          onLibrary={onLibrary}
+          sounds={sounds}
+          onPlay={(id) => void startTone(id)}
+          loading={loadingTone}
+          error={toneError}
+          disabled={!connected}
+        />
       )}
       {step === 'controller' && (
         <ControllerStep

@@ -67,6 +67,7 @@ fn screen(
         BUFFER_BUDGET,
         root,
         processing.as_ref(),
+        &[],
     )?);
     let (task, tasks) = sync_channel(1);
     let (done, results) = sync_channel(1);
@@ -300,7 +301,7 @@ impl Bench<'_> {
         if let Some(dispatcher) = dispatcher {
             dispatcher.pump().map_err(|e| e.to_string())?;
         }
-        self.rig.lock("tick").tick()?;
+        self.rig.tick()?;
         Ok(rendered)
     }
 }

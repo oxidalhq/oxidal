@@ -4289,6 +4289,14 @@ export interface NativeDefaults {
   settings: NativeDefaultSettings;
 }
 export interface NativeDefaultSettings {
+  /**
+   * Limit new default thread stacks in the Linux glibc live rig worker.
+   */
+  compact_worker_stacks?: boolean;
+  /**
+   * Optional Pi trial. Lite and unsupported targets retain the standard engine.
+   */
+  cortex_a76_full?: boolean;
   multi_core: boolean;
   nam_size: number;
   /**
@@ -4296,6 +4304,17 @@ export interface NativeDefaultSettings {
    */
   parameters: {
     [k: string]: number;
+  };
+  /**
+   * Linux CPU numbers for the live audio thread, then up to three bank helpers.
+   * Missing entries keep the system's scheduling choices.
+   */
+  render_cpus?: number[];
+  /**
+   * Exact saved rig revision to Multi-core choice. Omit to inherit the device setting.
+   */
+  rig_multi_core?: {
+    [k: string]: boolean;
   };
 }
 export interface NativeDefaultsUpdate {

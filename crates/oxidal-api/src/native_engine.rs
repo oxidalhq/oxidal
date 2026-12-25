@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-//! Which engine runs A2 captures, read once per daemon start from the native
+//! Which engine runs A2 captures, read once per configured kernel from the native
 //! worker. Display only. See docs/native-tone3000.md.
 use crate::{Shared, failure};
 use axum::{
@@ -15,20 +15,26 @@ use oxidal_tone3000::protocol::CaptureEngine;
 use std::{process::Stdio, sync::Arc, time::Duration};
 use tokio::sync::OnceCell;
 
-/// The installed adapter cannot change while the daemon runs (a deploy
-/// restarts it), so a successful answer is kept for the process lifetime.
-static ENGINE: OnceCell<CaptureEngine> = OnceCell::const_new();
+// Cache both choices separately. The API describes the next worker. Changing
+// the setting cannot replace a factory in the already playing worker.
+static STANDARD: OnceCell<CaptureEngine> = OnceCell::const_new();
+static A76: OnceCell<CaptureEngine> = OnceCell::const_new();
 
-async fn read(shared: &Shared) -> Result<CaptureEngine, String> {
+async fn read(shared: &Shared, a76: bool) -> Result<CaptureEngine, String> {
     let Some(path) = &shared.config.native_worker else {
         return Err("Native worker unavailable".into());
     };
     if !path.is_absolute() || !path.is_file() {
         return Err("Native worker unavailable".into());
     }
+    let mut worker = tokio::process::Command::new(path);
+    worker.env_remove("OXIDAL_PRESET_DIR");
+    if a76 && std::env::var_os("OXIDAL_A2_ENGINE").is_none() {
+        worker.env("OXIDAL_A2_ENGINE", "a76");
+    }
     let output = tokio::time::timeout(
         Duration::from_secs(10),
-        tokio::process::Command::new(path)
+        worker
             .arg("--engine-info")
             .stdin(Stdio::null())
             .stderr(Stdio::null())
@@ -45,7 +51,20 @@ async fn read(shared: &Shared) -> Result<CaptureEngine, String> {
 }
 
 pub(super) async fn state(State(shared): State<Arc<Shared>>) -> Response {
-    match ENGINE.get_or_try_init(|| read(&shared)).await {
+    let root = shared.config.preset_dir.clone();
+    let a76 = match tokio::task::spawn_blocking(move || oxidal_tone3000::preferences::read(&root))
+        .await
+    {
+        Ok(Ok(defaults)) => defaults.settings.cortex_a76_full,
+        _ => {
+            return failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "Native defaults unavailable",
+            );
+        }
+    };
+    let cache = if a76 { &A76 } else { &STANDARD };
+    match cache.get_or_try_init(|| read(&shared, a76)).await {
         Ok(engine) => ([(header::CACHE_CONTROL, "no-store")], Json(engine.clone())).into_response(),
         Err(error) => failure(StatusCode::SERVICE_UNAVAILABLE, &error),
     }

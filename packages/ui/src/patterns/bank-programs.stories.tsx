@@ -16,8 +16,8 @@ const meta = {
     input: 'hw:SINCO,0,0',
     channel: 1,
     rigs: [
-      { id: 'blues', name: 'Beefy Blues Stack Dual' },
-      { id: 'blue', name: 'Blue Hammer' },
+      { id: 'blues', name: 'Beefy Blues Stack · Brutal' },
+      { id: 'blue', name: 'Blue Hammer · Half Step' },
     ],
     disabled: false,
     onSave: () => {},
@@ -68,6 +68,37 @@ export const Chocolate: Story = {
       'Changing pages also returns the rig switches to normal.',
     );
     await userEvent.keyboard('{Escape}');
+  },
+};
+export const Stage32: Story = {
+  args: {
+    profile: {
+      input: 'hw:SINCO,0,0',
+      channel: 1,
+      chocolate: true,
+      scenes: 4,
+      entries: ['blue', null, null, null],
+    },
+    readStageLayout: async () =>
+      Array.from({ length: 32 }, (_, i) =>
+        i === 0 ? 'blues' : i === 8 ? 'blue' : null,
+      ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Preview Stage 32' }),
+    );
+    await expect(
+      await canvas.findByLabelText('01 · A · Program 1'),
+    ).toHaveValue('blues');
+    await expect(canvas.getByLabelText('03 · A · Program 9')).toHaveValue(
+      'blue',
+    );
+    await expect(canvas.getByLabelText('08 · D · Program 32')).toHaveValue('');
+    await expect(
+      canvas.getByRole('radio', { name: 'Auto Scene' }),
+    ).toBeChecked();
   },
 };
 export const Custom: Story = {

@@ -350,6 +350,11 @@ export function MixedRig(props: {
     </>
   );
   if (stage && !focusStage) return stage;
+  // Focus shows a lost connection on the map without moving the chain.
+  const editorError =
+    error ||
+    (props.focus && rig.readOffline ? '' : readError) ||
+    (state.phase === 'failed' ? null : state.error);
   const editor = (
     <>
       {/* The Rig fills the screen under the capsule: the chain, its bar and
@@ -394,14 +399,12 @@ export function MixedRig(props: {
                 onRetry={() => void command({ kind: 'restart' })}
               />
             ))}
-          {(error ||
-            readError ||
-            (state.phase === 'failed' ? null : state.error)) && (
+          {editorError && (
             <p
               role="alert"
               className="mb-4 min-w-0 rounded-lg border border-destructive px-3 py-2.5 wrap-anywhere text-destructive"
             >
-              {error || readError || state.error}
+              {editorError}
             </p>
           )}
           <FailureNotice

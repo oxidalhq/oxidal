@@ -19,3 +19,14 @@ export const INTERFACES: SetupInterface[] = [
   { id: 'jogg', name: 'Hotone Jogg', caption: 'USB · 2 inputs, 2 outputs' },
   { id: 'hdmi', name: 'HDMI output', caption: 'No guitar input' },
 ];
+
+export const STARTERS = [
+  { id: 'START-01', name: 'Clean Start', caption: 'Warm, with a small room' },
+  {
+    id: 'START-02',
+    name: 'Edge Start',
+    caption: 'Light drive that follows you',
+  },
+  { id: 'START-03', name: 'Drive Start', caption: 'Thick rock rhythm' },
+  { id: 'START-04', name: 'Heavy Start', caption: 'Tight and dark' },
+];

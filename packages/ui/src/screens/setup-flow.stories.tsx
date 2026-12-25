@@ -22,7 +22,13 @@ import {
 import { SETUP_STEPS, type SetupStepId } from '../patterns/setup-steps';
 import { WifiSetup, type WifiSetupStage } from '../patterns/wifi-setup';
 import { SetupFlowDemo } from './setup-flow.demo';
-import { INTERFACES, MODELS, NETWORKS, PACKS } from './setup-flow.fixtures';
+import {
+  INTERFACES,
+  MODELS,
+  NETWORKS,
+  PACKS,
+  STARTERS,
+} from './setup-flow.fixtures';
 
 /** First setup on one screen: six steps, each with Back, Skip and Go to Rig. */
 const meta: Meta = {
@@ -71,7 +77,8 @@ export const WalkThrough: StoryObj = {
     await press('Next');
     await press('Next');
     await heading('Choose a first tone');
-    await press('Open the Library');
+    await userEvent.click(canvas.getByRole('button', { name: /Clean Start/ }));
+    await expect(canvas.getByText('A sound is playing.')).toBeVisible();
     await press('Next');
     await press('No');
     await heading('Your rig is ready');
@@ -282,16 +289,35 @@ export const LevelLow = level('4 Level: too low', -34);
 export const LevelGood = level('4 Level: good', -9.4, true);
 export const LevelHot = level('4 Level: too hot', -0.8);
 
-const tone = (name: string, playing: boolean): StoryObj => ({
+const tone = (
+  name: string,
+  playing: boolean,
+  loading?: string,
+  error?: string,
+): StoryObj => ({
   name,
   render: () => (
     <Still step="tone" complete={playing}>
-      <SetupTone playing={playing} onLibrary={fn()} />
+      <SetupTone
+        sounds={STARTERS}
+        onPlay={fn()}
+        playing={playing}
+        loading={loading}
+        error={error}
+        onLibrary={fn()}
+      />
     </Still>
   ),
 });
 export const Tone = tone('5 Tone: choose', false);
 export const TonePlaying = tone('5 Tone: playing', true);
+export const ToneLoading = tone('5 Tone: loading', false, 'START-01');
+export const ToneError = tone(
+  '5 Tone: unavailable',
+  false,
+  undefined,
+  'Go back and choose your audio interface first.',
+);
 
 const controller = (
   name: string,

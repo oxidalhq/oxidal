@@ -11,6 +11,7 @@ use oxidal_presets::{
 };
 use oxidal_tone3000::ProcessingRole as NativeRole;
 use std::collections::{BTreeMap, VecDeque};
+use std::time::{Duration, Instant};
 #[path = "ports/sleep.rs"]
 mod sleep;
 pub(crate) use sleep::{is_still, settle_frames};
@@ -62,6 +63,25 @@ impl Gain {
             self.current = value;
         }
     }
+    /// Send positive zero through a closed branch. A negative input times
+    /// zero otherwise resets bitwise constant detection in downstream NAM.
+    fn apply_send(&mut self, samples: &mut [f32]) {
+        if self.remaining == 0 {
+            if self.current == 0.0 {
+                samples.fill(0.0);
+            } else if self.current != 1.0 {
+                for sample in samples {
+                    *sample *= self.current;
+                }
+            }
+            return;
+        }
+        for sample in samples {
+            let gain = self.next();
+            *sample = if gain == 0.0 { 0.0 } else { *sample * gain };
+        }
+    }
+
     fn next(&mut self) -> f32 {
         if self.remaining != 0 {
             self.remaining -= 1;
@@ -268,11 +288,38 @@ struct Source {
     node: usize,
     delay: Delay,
 }
+/// Wall time in series on the rig thread. A parallel native group is timed
+/// once from dispatch through the join, never summed across its workers.
+#[derive(Debug, Default, Clone, Copy)]
+pub(crate) struct BlockWork {
+    pub(crate) native: Duration,
+    pub(crate) lv2: Duration,
+    pub(crate) longest: Duration,
+    pub(crate) group: bool,
+    index: usize,
+}
+
+impl BlockWork {
+    fn record(&mut self, index: usize, native: bool, group: bool, elapsed: Duration) {
+        if native {
+            self.native += elapsed;
+        } else {
+            self.lv2 += elapsed;
+        }
+        if elapsed > self.longest {
+            self.longest = elapsed;
+            self.index = index;
+            self.group = group;
+        }
+    }
+}
+
 /// One owner, fixed blocks, explicit split/merge gains. This executes prepared
 /// instances with reported-delay compensation and verified LV2 state/assets.
 /// It does not promise callback-safe transitions.
 #[derive(Debug)]
 pub struct PreparedPorts {
+    work: BlockWork,
     nodes: Vec<PortNode>,
     order: Vec<usize>,
     samples: Vec<f32>,
@@ -288,6 +335,7 @@ pub struct PreparedPorts {
     /// Length of the group of independent native lanes starting at each
     /// position of `order` (0 inside or outside a group).
     waves: Vec<usize>,
+    links: Vec<LaneLink>,
     /// Ramp slots for the plugin controls that scenes set.
     ramps: Vec<ControlRamp>,
     /// Helpers that render a group's lanes in parallel, with the render thread.
@@ -421,6 +469,108 @@ fn gates_of(
 }
 /// Cores beyond the render thread that lanes may use (the Pi 5 has four).
 const LANE_HELPERS: usize = 3;
+
+#[derive(Debug, Copy, Clone, Default)]
+enum LaneLink {
+    #[default]
+    Single,
+    FollowedBy(usize),
+    AlreadyScheduled,
+}
+
+// A stereo head and its own cabinet can finish together while the other
+// amps are running. Keep the original schedule if either needs a bypass
+// ramp, dry history, remapping or an independent group of helpers.
+fn lane_links(
+    nodes: &[PortNode],
+    order: &[usize],
+    waves: &[usize],
+    slots: usize,
+    frames: usize,
+) -> Vec<LaneLink> {
+    let mut links = vec![LaneLink::Single; nodes.len()];
+    if slots < 2 {
+        return links;
+    }
+    let mut grouped = vec![false; nodes.len()];
+    for (i, &width) in waves.iter().enumerate() {
+        if width > 0 && width.div_ceil(slots) <= 4 {
+            for &node in &order[i..i + width] {
+                grouped[node] = true;
+            }
+        }
+    }
+    let plain = |n: &PortNode| {
+        n.kind == NodeKind::Tone3000
+            && n.channels == 2
+            && n.latency == 0
+            && n.scene_bypass.is_none()
+    };
+    for (index, next) in nodes.iter().enumerate() {
+        if grouped[index] || !plain(next) || next.sources.len() != 2 {
+            continue;
+        }
+        let head = next.sources[0].node;
+        if !grouped[head] || !matches!(links[head], LaneLink::Single) || !plain(&nodes[head]) {
+            continue;
+        }
+        if [0, frames].into_iter().all(|port| {
+            next.sources.iter().any(|s| {
+                s.node == head
+                    && s.port == port
+                    && s.sample == nodes[head].offset + port
+                    && s.delay.samples.is_empty()
+            })
+        }) {
+            links[head] = LaneLink::FollowedBy(index);
+            links[index] = LaneLink::AlreadyScheduled;
+        }
+    }
+    links
+}
+
+// Finish ready gains and filters before dispatching the next group of
+// independent amps. An amp behind a filter can then join its siblings.
+// No edge or merge input moves. Serial and sleeping graphs use FIFO order.
+fn processing_order(
+    outgoing: &[Vec<usize>],
+    mut degree: Vec<usize>,
+    group: impl Fn(usize) -> bool,
+) -> Result<Vec<usize>, String> {
+    let mut ready = VecDeque::new();
+    let mut amps = VecDeque::new();
+    let enqueue = |i, ready: &mut VecDeque<usize>, amps: &mut VecDeque<usize>| {
+        if group(i) {
+            amps.push_back(i);
+        } else {
+            ready.push_back(i);
+        }
+    };
+    for (i, &inputs) in degree.iter().enumerate() {
+        if inputs == 0 {
+            enqueue(i, &mut ready, &mut amps);
+        }
+    }
+    let mut order = Vec::with_capacity(degree.len());
+    while !ready.is_empty() || !amps.is_empty() {
+        if ready.is_empty() {
+            std::mem::swap(&mut ready, &mut amps);
+        }
+        while let Some(i) = ready.pop_front() {
+            order.push(i);
+            for &next in &outgoing[i] {
+                degree[next] -= 1;
+                if degree[next] == 0 {
+                    enqueue(next, &mut ready, &mut amps);
+                }
+            }
+        }
+    }
+    if order.len() != degree.len() {
+        return Err("Feedback cycle".into());
+    }
+    Ok(order)
+}
 
 #[derive(Clone, Copy)]
 pub(crate) struct PreparationBudget {
@@ -619,24 +769,12 @@ impl PreparedPorts {
             outgoing[from].push(to);
             degree[to] += 1;
         }
-        let mut ready: VecDeque<_> = degree
-            .iter()
-            .enumerate()
-            .filter_map(|(i, d)| (*d == 0).then_some(i))
-            .collect();
-        let mut order = Vec::with_capacity(nodes.len());
-        while let Some(i) = ready.pop_front() {
-            order.push(i);
-            for &next in &outgoing[i] {
-                degree[next] -= 1;
-                if degree[next] == 0 {
-                    ready.push_back(next);
-                }
-            }
-        }
-        if order.len() != nodes.len() {
-            return Err("Feedback cycle".into());
-        }
+        let sleep_config = manifest.sleep_branches().map_err(|e| e.to_string())?;
+        let parallel = crate::render::render_thread_enabled() && sleep_config.is_none();
+        let native = |node: &PortNode| {
+            node.kind == NodeKind::Tone3000 && matches!(node.processor, Some(Processor::Native(_)))
+        };
+        let order = processing_order(&outgoing, degree, |i| parallel && native(&nodes[i]))?;
         let mut buffer_bytes = sample_count
             .checked_mul(size_of::<f32>())
             .ok_or("Port buffer size overflow")?;
@@ -724,13 +862,9 @@ impl PreparedPorts {
         let mut waves = vec![0; order.len()];
         let mut start = 0;
         while start < order.len() {
-            let native = |i: usize| {
-                nodes[i].kind == NodeKind::Tone3000
-                    && matches!(nodes[i].processor, Some(Processor::Native(_)))
-            };
             let mut end = start;
             while end < order.len()
-                && native(order[end])
+                && native(&nodes[order[end]])
                 && nodes[order[end]]
                     .sources
                     .iter()
@@ -755,9 +889,7 @@ impl PreparedPorts {
         } else {
             None
         };
-        let sleep = manifest
-            .sleep_branches()
-            .map_err(|e| e.to_string())?
+        let sleep = sleep_config
             .map(|config| {
                 sleep::Sleep::new(
                     config,
@@ -775,10 +907,20 @@ impl PreparedPorts {
                 .filter(|used| *used <= buffer_budget)
                 .ok_or("Sleeping branch state exceeds host buffer budget")?;
         }
+        let slots = lanes.as_ref().map_or(0, |l| l.helpers() + 1);
+        let links = lane_links(
+            &nodes,
+            &order,
+            &waves,
+            if parallel { slots } else { 0 },
+            frames,
+        );
         let mut graph = Self {
+            work: BlockWork::default(),
             nodes,
             order,
             waves,
+            links,
             ramps,
             lanes,
             samples,
@@ -932,6 +1074,16 @@ impl PreparedPorts {
     /// The longest gap between repeats of any Echo in this rig, in seconds.
     pub(crate) fn longest_echo_gap(&self) -> f32 {
         longest_echo_gap(&self.nodes)
+    }
+
+    // Use the actual prepared delay. A powered Pitch at zero semitones
+    // still delays audio, while a powered-off one reports zero.
+    pub(crate) fn delayed_pitch(&self) -> bool {
+        self.nodes.iter().any(|n| {
+            n.latency > 0
+                && matches!(&n.processor, Some(Processor::Lv2(p)) if matches!(p.info().uri.as_str(),
+                "urn:oxidal:plugin:pitch#mono" | "urn:oxidal:plugin:pitch#stereo"))
+        })
     }
 
     pub fn latency_frames(&self) -> u32 {
@@ -1282,7 +1434,12 @@ impl PreparedPorts {
         }
         Ok(())
     }
+    pub(crate) fn last_work(&self) -> (BlockWork, &str) {
+        (self.work, &self.nodes[self.work.index].id)
+    }
+
     fn run(&mut self) -> Result<(), String> {
+        self.work = BlockWork::default();
         // With a separate render thread, the owner verifies latency instead
         // (`verify_latency`): native latency queries are owner-thread calls.
         let check_latency = !crate::render::render_thread_enabled();
@@ -1293,11 +1450,18 @@ impl PreparedPorts {
             let slots = self.lanes.as_ref().map_or(0, |l| l.helpers() + 1);
             // The render thread takes at most four lanes of a group itself.
             if wave >= 2 && slots > 0 && wave.div_ceil(slots) <= 4 {
+                let started = Instant::now();
                 self.run_lanes(position, wave)?;
+                self.work
+                    .record(self.order[position], true, true, started.elapsed());
                 position += wave;
                 continue;
             }
             let index = self.order[position];
+            if matches!(self.links[index], LaneLink::AlreadyScheduled) {
+                position += 1;
+                continue;
+            }
             if self.sleep_skips(index) {
                 self.clear_node(index);
             } else if let Err(error) = self
@@ -1372,6 +1536,9 @@ impl PreparedPorts {
                     data.copy_within(0..self.frames, port * self.frames);
                 }
             }
+            NodeKind::Gain | NodeKind::Merge if node.gains.len() == 1 => {
+                node.gains[0].apply_send(&mut data[..self.frames]);
+            }
             NodeKind::Merge | NodeKind::Gain => {
                 for frame in 0..self.frames {
                     let value = node
@@ -1384,6 +1551,7 @@ impl PreparedPorts {
                 }
             }
             NodeKind::Tone3000 | NodeKind::Lv2 if !node.bypassed || node.scene_bypass.is_some() => {
+                let started = Instant::now();
                 match node.processor.as_mut().ok_or("Missing processor")? {
                     Processor::Native(p) => {
                         let (left, right) = data.split_at_mut(self.frames);
@@ -1402,6 +1570,12 @@ impl PreparedPorts {
                         p.process(left, right)?;
                     }
                 }
+                self.work.record(
+                    index,
+                    matches!(node.kind, NodeKind::Tone3000),
+                    false,
+                    started.elapsed(),
+                );
             }
             _ => {}
         }
@@ -1471,21 +1645,31 @@ impl PreparedPorts {
             if self.sleep_skips(index) {
                 continue;
             }
-            let node = &mut self.nodes[index];
-            let Some(Processor::Native(p)) = node.processor.as_mut() else {
-                continue;
+            let lane = |node: &mut PortNode| {
+                let Some(Processor::Native(p)) = node.processor.as_mut() else {
+                    unreachable!("only native lanes enter the group");
+                };
+                let port = node
+                    .port
+                    .get_or_insert_with(|| crate::render::audio_port(p));
+                crate::render::LaneJob::block(port, samples, node.offset, frames)
             };
-            if node.bypassed && node.scene_bypass.is_none() {
-                continue;
-            }
-            let port = node
-                .port
-                .get_or_insert_with(|| crate::render::audio_port(p));
-            let job = crate::render::LaneJob::block(port, samples, node.offset, frames);
-            let job = if self.sleep.is_some() {
-                job.report_failure(&mut node.render_error)
+            let node = &mut self.nodes[index];
+            let job = if let LaneLink::FollowedBy(next) = self.links[index] {
+                let head = lane(node).bypass(node.bypassed);
+                let child = &mut self.nodes[next];
+                crate::render::RenderJob::Pair(head, lane(child).bypass(child.bypassed))
             } else {
-                job
+                if node.bypassed && node.scene_bypass.is_none() {
+                    continue;
+                }
+                let job = lane(node);
+                let job = if self.sleep.is_some() {
+                    job.report_failure(&mut node.render_error)
+                } else {
+                    job
+                };
+                crate::render::RenderJob::Lane(job)
             };
             match slot % slots {
                 0 => {
@@ -1512,6 +1696,9 @@ impl PreparedPorts {
             if self.sleep_skips(index) {
                 self.clear_node(index);
                 continue;
+            }
+            if let LaneLink::FollowedBy(next) = self.links[index] {
+                self.finish_node(next)?;
             }
             let result = if let Some(error) = self.nodes[index].render_error.take() {
                 Err(error.to_string())
@@ -1649,7 +1836,46 @@ fn longest_echo_gap<'a>(nodes: impl IntoIterator<Item = &'a PortNode>) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{ControlRamp, Delay};
+    use super::{ControlRamp, Delay, Gain, processing_order};
+
+    #[test]
+    fn independent_amps_join_across_a_filter_but_cabinets_wait_for_their_heads() {
+        // Source to two amps and a filtered third. Cabinet 5 follows amp 4.
+        let edges = [
+            vec![1, 2, 3],
+            vec![6],
+            vec![6],
+            vec![4],
+            vec![5],
+            vec![6],
+            vec![],
+        ];
+        let inputs = vec![0, 1, 1, 1, 1, 1, 3];
+        let fifo = processing_order(&edges, inputs.clone(), |_| false).unwrap();
+        let lanes = processing_order(&edges, inputs, |i| matches!(i, 1 | 2 | 4 | 5)).unwrap();
+        assert_eq!(fifo, [0, 1, 2, 3, 4, 5, 6]);
+        assert_eq!(lanes, [0, 3, 1, 2, 4, 5, 6]);
+        assert!(processing_order(&[vec![1], vec![0]], vec![1, 1], |_| true).is_err());
+    }
+
+    #[test]
+    fn closed_sends_stay_at_positive_zero_and_fades_remain_sample_accurate() {
+        let mut send = Gain::new(1.0);
+        let input = [-1.0, 0.25, -0.5, -1.0, 0.25, -0.5];
+        for (target, frames) in [(1.0, 0), (0.5, 0), (0.0, 4), (0.0, 0), (1.0, 11), (1.0, 2)] {
+            send.set(target, frames);
+            let mut reference = send.clone();
+            let mut actual = input;
+            send.apply_send(&mut actual);
+            for (before, after) in input.into_iter().zip(actual) {
+                let gain = reference.next();
+                let expected = if gain == 0.0 { 0.0 } else { before * gain };
+                assert_eq!(after.to_bits(), expected.to_bits());
+            }
+            assert_eq!(send.remaining, reference.remaining);
+            assert_eq!(send.current, reference.current);
+        }
+    }
 
     #[test]
     fn block_alignment_matches_sample_delay_across_wraps() {
@@ -1749,3 +1975,7 @@ mod tests {
         assert!(r.accepts(4.0) && !r.accepts(3.0));
     }
 }
+
+#[cfg(all(test, feature = "qualification"))]
+#[path = "ports/native_lanes.rs"]
+mod native_lanes;

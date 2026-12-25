@@ -506,24 +506,62 @@ export function SetupLevel({
   );
 }
 
-/** The first tone comes from the Library. Setup keeps its place meanwhile. */
+/** Allow a first sound with only the built-in effects. */
 export function SetupTone({
   playing,
+  sounds,
+  onPlay,
+  disabled,
+  loading,
+  error,
   onLibrary,
 }: {
   playing: boolean;
+  sounds: { id: string; name: string; caption: string }[];
+  onPlay: (id: string) => void;
+  disabled?: boolean;
+  loading?: string;
+  error?: string;
   onLibrary: () => void;
 }) {
   return (
     <>
       <SetupHeading
         title="Choose a first tone"
-        text="Open the Library and play a sound. Come back to setup from Settings, or skip this step."
+        text={
+          playing
+            ? 'Keep playing or open the Library to choose another sound.'
+            : 'Choose a starter to save and play it. No downloads needed.'
+        }
       />
-      {playing && <Verdict good>A sound is playing.</Verdict>}
+      {error && (
+        <SettingNotice tone="error" className="border-b-0">
+          {error}
+        </SettingNotice>
+      )}
+      {playing ? (
+        <Verdict good>A sound is playing.</Verdict>
+      ) : (
+        <List aria-label="Starter presets">
+          {sounds.map((sound) => (
+            <ListRow
+              key={sound.id}
+              title={sound.name}
+              caption={sound.caption}
+              trailing={
+                loading === sound.id ? (
+                  <Caption role="status">Loading…</Caption>
+                ) : null
+              }
+              onClick={disabled || loading ? undefined : () => onPlay(sound.id)}
+            />
+          ))}
+        </List>
+      )}
       <Button
         className="justify-self-start"
-        variant={playing ? 'outline' : 'default'}
+        variant="outline"
+        disabled={Boolean(loading)}
         onClick={onLibrary}
       >
         Open the Library

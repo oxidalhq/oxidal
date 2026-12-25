@@ -5,6 +5,17 @@
 //! Experimental ALSA duplex transport. Processor runs on the caller's thread.
 use crate::{StreamConfig, samples};
 use alsa::PCM;
+use std::time::{Duration, Instant};
+
+/// Wall times for the same interval counted by the stream meter. Processing
+/// includes any wait in the supplied callback. Device I/O is outside it.
+#[derive(Debug, Clone, Copy)]
+pub struct LateBlock {
+    pub input: Duration,
+    pub process: Duration,
+    pub output: Duration,
+    pub guard: Duration,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
@@ -46,6 +57,7 @@ impl QualificationClock {
 
 #[derive(Debug)]
 pub struct Duplex {
+    late_block: Option<LateBlock>,
     host: crate::tools::HostSignal,
     capture: PCM,
     playback: PCM,
@@ -137,6 +149,7 @@ impl Duplex {
             crate::backing::media_root(),
         ));
         let mut stream = Self {
+            late_block: None,
             host,
             input: vec![
                 0;
@@ -169,6 +182,10 @@ impl Duplex {
         stream.start_streams()?;
         Ok(stream)
     }
+    /// Take once after each step, including a step with a partial write.
+    pub fn take_late_block(&mut self) -> Option<LateBlock> {
+        self.late_block.take()
+    }
     /// At most one prepared block per call. EAGAIN waits at most 5ms; EPIPE re-primes both PCM handles.
     /// Other device failures and processor errors fail closed.
     /// No allocations on successful transport steps; the processor has its own RT qualification boundary.
@@ -179,6 +196,7 @@ impl Duplex {
         if self.faulted {
             return Err("Stream failed; close and reopen it before processing".into());
         }
+        self.late_block = None;
         let mut result = self.step_inner(process);
         match result {
             Ok(Step::Processed) => self.progress = std::time::Instant::now(),
@@ -240,12 +258,24 @@ impl Duplex {
             }
         }
         self.meter.input(&self.left, &self.right);
-        let started = std::time::Instant::now();
+        let started = Instant::now();
         self.host.input(&mut self.left, &mut self.right);
+        let processing = Instant::now();
         process(&mut self.left, &mut self.right)?;
+        let output = Instant::now();
         self.host.output(&mut self.left, &mut self.right);
+        let guarding = Instant::now();
         self.guard.apply(&mut self.left, &mut self.right);
-        let process_us = started.elapsed().as_secs_f64() * 1_000_000.0;
+        let ended = Instant::now();
+        let process_us = (ended - started).as_secs_f64() * 1_000_000.0;
+        if self.meter.missed_deadline(process_us) {
+            self.late_block = Some(LateBlock {
+                input: processing - started,
+                process: output - processing,
+                output: guarding - output,
+                guard: ended - guarding,
+            });
+        }
         if process_us > SLOW_BLOCK_US {
             // Rare and already late: the evidence matters more than this write.
             eprintln!("Slow audio block: {:.1} ms", process_us / 1000.0);
@@ -510,6 +540,31 @@ mod tests {
             clock.delay_at(late + std::time::Duration::from_millis(1)),
             std::time::Duration::from_millis(99)
         );
+    }
+    #[test]
+    fn late_step_reports_the_meter_interval_only_once() {
+        let mut stream = Duplex::open_pcm(config(SampleFormat::Float)).unwrap();
+        for _ in 0..40 {
+            stream
+                .step(|_, _| {
+                    std::thread::sleep(Duration::from_millis(5));
+                    Ok(())
+                })
+                .unwrap();
+            if let Some(block) = stream.take_late_block() {
+                assert!(block.process >= Duration::from_millis(4));
+                let elapsed = block.input + block.process + block.output + block.guard;
+                let reading = stream.telemetry();
+                assert_eq!(reading.deadline_misses, Some(1));
+                assert_eq!(
+                    reading.process_us_peak,
+                    Some(elapsed.as_secs_f64() * 1_000_000.0)
+                );
+                assert!(stream.take_late_block().is_none());
+                return;
+            }
+        }
+        panic!("No processing on the null stream");
     }
     #[test]
     fn a_re_prime_mid_stream_counts_once_and_audio_flows_again() {

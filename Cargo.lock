@@ -1013,6 +1013,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxidal-filter"
+version = "1.0.0"
+dependencies = [
+ "oxidal-dsp",
+ "oxidal-lv2-plugin",
+]
+
+[[package]]
 name = "oxidal-fuzz"
 version = "1.0.0"
 dependencies = [

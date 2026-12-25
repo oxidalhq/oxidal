@@ -44,7 +44,7 @@ blend](#spillover-and-scene-blend) to control how the previous sound ends.
 | **[Gapless scene switching](#gapless-scene-switching)**     | Change paths, pedal states and settings within the playing rig. No bank required.                                 |
 | **[Gapless rig switching](#gapless-rig-switching)**         | Crossfade between complete rigs prepared in the Gapless Bank.                                                     |
 | **[Spillover and scene blend](#spillover-and-scene-blend)** | Let echoes ring across prepared rigs or fade a scene out over 0.5–10 seconds.                                     |
-| **Effects**                                                 | Ten built-in effects, plus LV2 effects from packs you install in Settings.                                        |
+| **Effects**                                                 | Eleven built-in effects, plus LV2 effects from packs you install in Settings.                                     |
 | **Chain size**                                              | No fixed limit on effects in a chain or on parallel paths. The hardware's processing power decides.               |
 | **Notes**                                                   | Sticky notes on the canvas for reminders, lyrics or chords, saved with the preset.                                |
 | **Stage**                                                   | Set lists, on-screen pads, MIDI foot control and a built-in tuner.                                                |
@@ -248,11 +248,11 @@ from one page of a four-switch MIDI controller. Here's an example bank in
 ```text
 Pick a rig         Then use the same switches to pick a scene
 
-                   A          B          C          D
-A  Beefy Blues     Clean      Push       Beef       Lead
-B  Surf            Dry        Spring     Tremolo    Slapback
-C  Ambient         Glass      Swell      Shimmer    Pad
-D  Blue Hammer     Thick      Blues      Brutal     Lead
+                   A            B        C          D
+A  Beefy Blues     Glass Clean  Push     Brutal     Wah Lead
+B  Surf            Dry          Spring   Tremolo    Slapback
+C  Ambient         Glass        Swell    Shimmer    Pad
+D  Blue Hammer     Thick        Blues    Brutal     Lead
 ```
 
 Press **D** for Blue Hammer, then **C** for Brutal. Press **C** again to
@@ -268,7 +268,7 @@ Blues. In **Manual** mode, rig and scene switches keep their own assignments.
 
 ### Effects
 
-Ten effects are built in. Each works in mono or stereo.
+Eleven effects are built in. Each works in mono or stereo.
 
 | Effect                            | What it does                                                                               |
 | --------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -279,6 +279,7 @@ Ten effects are built in. Each works in mono or stereo.
 | [Sustain](docs/native-sustain.md) | Holds a note or chord steady until you mute it or play the next one.                       |
 | [Fuzz](docs/native-fuzz.md)       | Fuzz with a Mix control to blend the clean attack back in.                                 |
 | [Wah](docs/native-wah.md)         | A resonant filter you sweep, or park at a position saved with a scene.                     |
+| [Filter](docs/native-filter.md)   | Low cut and high cut in one block, with three slopes and resonance.                        |
 | [Hold](docs/native-hold.md)       | Freezes a ringing note or chord as a drone to play over.                                   |
 | [Swell](docs/native-swell.md)     | Fades in each new note, like a volume-pedal swell without the pick attack.                 |
 | [Pitch](docs/native-pitch.md)     | Shifts up or down by as much as two octaves, blended with the dry note or on its own path. |

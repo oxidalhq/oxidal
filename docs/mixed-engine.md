@@ -299,6 +299,72 @@ by the worker outside the render loop. Plugin-reported delay is used for
 supported graph alignment. Measure physical latency and dropouts on the device
 with your intended interface and rig.
 
+The parallel renderer assigns consecutive prepared rigs to the audio thread
+and up to three helpers in turn. Native ports stay on their original threads.
+Dormant rigs assigned to the audio thread warm up during pre-roll, before
+ALSA starts. Queue storage is reserved when preparing the bank.
+
+For preserved tails, the incoming rig must succeed before the outgoing
+guitar feed can fade. Older returns receive silence, so they can run beside
+either rig. At each block the renderer estimates the time needed on each
+thread from recent processing times. It puts each independent return into the
+batch that adds less time to the longest thread. It still processes each
+return once, mixes in the same order and waits for both batches before reusing
+any buffers. A failed switch leaves the previous feed at full strength.
+Cut switches and pending starting scenes retain their existing timing.
+A silent send uses positive zero even during a different rig's fade. This
+keeps the sign of the incoming guitar from restarting constant-input detection
+on a settled NAM return. A closed scene send follows the same rule. A fixed
+single gain processes the buffer as one block, while a moving gain still
+advances per sample. Echoes and other effects continue to run.
+
+On Linux with ALSA, the render lock requests priority inheritance. This lets
+the control thread finish its current operation at the waiting audio thread’s
+priority. If the system lacks support, the worker logs the reason and keeps
+the standard Rust mutex.
+
+For a prepared bank, the owner checks two rigs at a time and releases the
+render lock between groups. It still checks every session on each maintenance
+pass. A status request captures the playing rig, tail states and errors
+together. For banks with more than four residents, the owner then takes
+references to prepared controls in groups of up to four. It releases the
+lock between groups and compares controls and EQ outside the lock. A switch
+during this work does not change which slot was active at capture. If
+another owner takes write access during the read, the worker captures the
+whole reply again under one lock. A cached comparison remains valid only
+while the controls, baselines and sleep setting still match.
+
+A repeated tempo and tap division refresh the active and incoming rigs and
+any returns that are still processing. Changing or clearing the tempo reaches
+the whole bank. In parallel graphs without sleeping branches, the worker
+prepares ready gains and filters before grouping independent amps. Each
+cabinet still runs after its head. Merge inputs keep their original order.
+
+For controller recall, the owner holds a reference to the prepared target
+list. It checks MIDI bindings after releasing the audio lock, then verifies
+the session and revision under the lock before switching. Bank, scene,
+tempo, host utility and status work near the next expected live block can
+release the lock once and wait for the boundary. The requested delay is
+limited to one fifth of a period or 200 µs, whichever is smaller. The owner
+may wake later under load. The render thread never sleeps for this policy.
+The worker reports its longest lock wait from 100 µs per reporting interval,
+with the last overlapping operation if known.
+
+Look at both the audio deadline counter and the device XRUN counter. For
+each late callback, the worker records the frame and times for host input,
+the rig, host output and the output guard. Lock wait is included in rig time.
+The control thread logs up to 64 records every two seconds. If the buffer
+is full or busy, the worker counts omitted records separately. Recording
+stops when the stream closes, so use the device counters for totals.
+
+The worker journal also shows the first late rig render in each interval,
+including time spent waiting for the rig lock. It gives each sounding rig's
+render thread, elapsed microseconds, native and LV2 times and slowest
+processor or parallel group. A group label identifies the first scheduled
+node. The slowest member can be elsewhere in the group. These intervals include preemption
+and any internal parallel work, so they can overlap. Several outgoing rigs can
+still be rendering their tails while the next rig starts.
+
 ## References
 
 - [Routing and rendering code](../crates/oxidal-engine/src)

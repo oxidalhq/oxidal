@@ -298,6 +298,18 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         Err(_) => (serde_json::from_slice::<StartRig>(&bytes)?, None),
     };
     settings.validate()?;
+    let defaults = model_root
+        .as_deref()
+        .map(oxidal_tone3000::preferences::read)
+        .transpose()?
+        .map(|snapshot| snapshot.settings)
+        .unwrap_or_default();
+    let cpus = defaults.render_cpus.as_slice();
+    #[cfg(target_env = "gnu")]
+    if defaults.compact_worker_stacks {
+        let (before, after) = oxidal_audio::realtime::compact_worker_stacks()?;
+        eprintln!("Rig default thread stacks {before} -> {after} bytes");
+    }
     let stop = Arc::new(AtomicBool::new(false));
     let reader_stop = stop.clone();
     let (commands, received) = mpsc::sync_channel::<WorkerRequest>(1);
@@ -339,12 +351,18 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     // Before the rig is built, so its graphs create their lane helpers now on
     // this thread rather than later on the render thread.
     oxidal_engine::render::enable_render_thread();
-    let mut session = ResidentSet::new_with_models(
+    let info = oxidal_tone3000::engine_info()?;
+    eprintln!(
+        "Rig A2 engine {} {}",
+        info["a2Engine"], info["a2InstructionSet"]
+    );
+    let mut session = ResidentSet::new_with_bank_cpus(
         &store,
         &world,
         &settings,
         BUFFER_BUDGET,
         model_root.as_deref(),
+        cpus.get(1..).unwrap_or_default(),
     )?;
     if let Some(scene) = starting_scene {
         session.active_mut().prepare_initial_scene(scene)?;
@@ -366,6 +384,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     // the rig) does MIDI, JUCE pumping, switching and every request. They share
     // the rig under a short lock.
     let mut late = oxidal_engine::render::LateBlocks::new(&session);
+    // Only the owner formats and writes these records. Keep both buffers
+    // allocated, never wait for a reader, and count any omitted details.
+    let misses = std::sync::Mutex::new(Vec::with_capacity(64));
+    let omitted = std::sync::atomic::AtomicU64::new(0);
+    let mut reporting = Vec::with_capacity(64);
     let shared = oxidal_engine::render::SharedRig::new(session);
     let frames = std::sync::atomic::AtomicU64::new(0);
     let ready = AtomicBool::new(false);
@@ -377,6 +400,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         u64::from(settings.stream.input.period_frames * (settings.stream.output.periods - 1));
     let result = std::thread::scope(|scope| -> Result<(), Box<dyn std::error::Error>> {
         let render = scope.spawn(|| {
+            if let Some(&cpu) = cpus.first() {
+                oxidal_audio::realtime::place_render_thread(cpu);
+            }
             // Moved in: only the render thread receives host utilities.
             let host_recv = host_recv;
             let outcome = (|| -> Result<(), String> {
@@ -411,15 +437,23 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     settings.stream.input.sample_rate,
                 );
                 while !stop.load(Ordering::Acquire) {
+                    let frame = frames.load(Ordering::Relaxed);
+                    let mut wait = Duration::ZERO;
                     let step = stream.step(|l, r| {
                         left.copy_from_slice(l);
                         right.copy_from_slice(r);
-                        shared.render_live(
-                            frames.load(Ordering::Relaxed),
-                            &[&left, &right],
-                            &mut [l, r],
-                        )
+                        wait = shared.render_live_timed(frame, &[&left, &right], &mut [l, r])?;
+                        Ok(())
                     })?;
+                    if let Some(block) = stream.take_late_block() {
+                        if let Ok(mut buffer) = misses.try_lock()
+                            && buffer.len() < buffer.capacity()
+                        {
+                            buffer.push((frame, block, wait));
+                        } else {
+                            omitted.fetch_add(1, Ordering::Relaxed);
+                        }
+                    }
                     if step == Step::Processed {
                         let total =
                             frames.fetch_add(period_frames, Ordering::AcqRel) + period_frames;
@@ -470,20 +504,39 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let mut reported = Instant::now();
         while !stop.load(Ordering::Acquire) {
             if reported.elapsed() >= Duration::from_secs(2) {
+                if let Ok(mut buffer) = misses.lock() {
+                    std::mem::swap(&mut reporting, &mut *buffer);
+                }
+                for (frame, block, wait) in reporting.drain(..) {
+                    let total = block.input + block.process + block.output + block.guard;
+                    eprintln!(
+                        "Late audio frame {frame}: {} us total, input {}, rig {} (lock {}), output {}, guard {} us",
+                        total.as_micros(),
+                        block.input.as_micros(),
+                        block.process.as_micros(),
+                        wait.as_micros(),
+                        block.output.as_micros(),
+                        block.guard.as_micros()
+                    );
+                }
+                let skipped = omitted.swap(0, Ordering::Relaxed);
+                if skipped > 0 {
+                    eprintln!("Late audio details omitted for {skipped} blocks");
+                }
                 // Evidence for dropouts: how long audio waited behind this thread.
                 let waited = shared.take_render_report(&mut late);
                 if late.has_misses() {
                     eprintln!("{late}");
                 }
-                if waited.elapsed > Duration::from_millis(1) {
+                if waited.elapsed >= Duration::from_micros(100) {
                     let ms = waited.elapsed.as_secs_f64() * 1000.0;
                     match waited.last_owner {
                         Some((what, held)) => eprintln!(
-                            "Render waited up to {ms:.1} ms for the rig lock. Last overlapping operation: {what} ({:.1} ms total hold)",
+                            "Render waited up to {ms:.3} ms for the rig lock. Last overlapping operation: {what} ({:.3} ms total hold)",
                             held.as_secs_f64() * 1000.0
                         ),
                         None => eprintln!(
-                            "Render waited up to {ms:.1} ms for the rig lock. No overlapping owner hold observed"
+                            "Render waited up to {ms:.3} ms for the rig lock. No overlapping owner hold observed"
                         ),
                     }
                 }
@@ -500,9 +553,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 if !rig.healthy() {
                     return Err("Rig failed before confirming startup".into());
                 }
-                let finish = rig.capture_snapshot();
-                drop(rig);
-                let mut control = finish();
+                let mut control = rig.into_snapshot();
                 control.midi = midi.status.clone();
                 responses.send(WorkerReply {
                     control,
@@ -537,7 +588,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 if let Some(dispatcher) = dispatcher {
                     dispatcher.pump().map_err(|e| e.to_string())?;
                 }
-                shared.lock("tick").tick()?;
+                shared.tick()?;
                 pump = Instant::now();
             }
             if switch_reply && !shared.lock("switch check").switching() {
@@ -546,8 +597,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     return Err("Rig failed before confirming the preset switch".into());
                 }
                 let error = rig.take_switch_error();
-                let finish = rig.capture_snapshot();
-                drop(rig);
+                let mut control = rig.into_snapshot();
                 if error.is_none() {
                     midi.begin_rig_change();
                     if let Some(settings) = switch_midi.take() {
@@ -556,7 +606,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 } else {
                     switch_midi = None;
                 }
-                let mut control = finish();
                 control.midi = midi.status.clone();
                 responses.send(WorkerReply {
                     control,
@@ -714,10 +763,19 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     // RecallSwitch carries its mapping (including explicit MIDI off).
                     // Switch receives a separate Midi request after confirmation.
                     let includes_mapping = scene.is_some();
-                    match rig
-                        .validate_switch_midi(&command.revision, settings.as_ref())
-                        .and_then(|()| rig.switch_with_scene(command, scene))
-                    {
+                    // Only this owner changes mappings or edits prepared rigs.
+                    // PCM may advance while we validate. Recheck the playing
+                    // session and revision under the lock before switching.
+                    let valid = if let Some(settings) = settings.as_ref() {
+                        let check = rig.capture_switch_midi(&command.revision);
+                        drop(rig);
+                        let result = check.and_then(|validate| validate(settings));
+                        rig = shared.lock("switch");
+                        result
+                    } else {
+                        Ok(())
+                    };
+                    match valid.and_then(|()| rig.switch_with_scene(command, scene)) {
                         Ok(()) => {
                             switch_midi = includes_mapping.then_some(settings);
                             switch_reply = true;
@@ -730,9 +788,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if !rig.healthy() {
                 return Err(error.unwrap_or_else(|| "Rig failed".into()).into());
             }
-            let finish = rig.capture_snapshot();
-            drop(rig);
-            let mut control = finish();
+            let mut control = rig.into_snapshot();
             // Validate against the same captured controls we return. Building a
             // second full snapshot under the lock can cost an audio period.
             let error = if let Some(settings) = pending_midi {

@@ -25,7 +25,9 @@ Open **Processing** or **Buffer** on the right of a mixed rig. On smaller screen
 3. Choose **Apply to rig** between songs. It reloads a working copy and briefly interrupts playback. Use **Undo** to go back. Save a copy if you like the result.
 4. To compare later, switch the override off and apply again. Oxidal remembers your choices. **Clear overrides** removes the processing choices and keeps your buffer target. Choose **Session** to clear the target.
 
-**Copy defaults to rig** copies the device’s current A2 size and oversampling into the draft. Individual choices still take priority. Multi-core stays a device setting. If the device has oversampling off, select a rate manually instead.
+**Copy defaults to rig** copies the device’s current A2 size and oversampling into the draft. Individual choices still take priority. If the device has oversampling off, select a rate manually instead.
+
+Multi-core stays on the device. For development trials you can [override it for a saved revision](native-tone3000.md) and compare the Cortex-A76 Full engine on a Pi 5. Restart playback between trials. Keep the same bank order, scene changes, model sizes and oversampling. Count late blocks separately from xruns. A device can avoid xruns while still missing individual block deadlines.
 
 **Target buffer** records a preference. To change the active buffer, open **Audio settings**. All rigs in a Gapless Bank use the same audio session. At 48 kHz, 64 frames give the processor 1.33 ms per period. The interface and any effects that add delay also contribute to what you hear.
 

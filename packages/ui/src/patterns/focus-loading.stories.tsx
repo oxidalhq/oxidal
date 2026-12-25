@@ -4,7 +4,7 @@
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
-import { FocusLoading } from './focus-loading';
+import { FocusConnection, FocusLoading } from './focus-loading';
 
 export default {
   title: 'Focus/Experience/Loading',
@@ -24,4 +24,12 @@ export const LoadingGraph: StoryObj<typeof FocusLoading> = {
 
 export const Startup: StoryObj<typeof FocusLoading> = {
   args: { label: 'Loading the rig…', startup: true },
+};
+
+export const Reconnecting: StoryObj = {
+  render: () => (
+    <div className="focus-stage relative min-h-dvh">
+      <FocusConnection />
+    </div>
+  ),
 };

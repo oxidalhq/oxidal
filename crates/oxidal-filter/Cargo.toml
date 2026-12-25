@@ -1,0 +1,22 @@
+[package]
+name = "oxidal-filter"
+description = "Oxidal Filter: an original Rust LV2 low cut and high cut effect"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = "warn"
+
+[dependencies]
+oxidal-lv2-plugin.workspace = true
+oxidal-dsp.workspace = true

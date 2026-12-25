@@ -97,6 +97,7 @@ const pluginUris: Record<string, string> = {
   'Oxidal Moment (Stereo)': 'urn:oxidal:plugin:moment#stereo',
   'Oxidal Fuzz (Stereo)': 'urn:oxidal:plugin:fuzz#stereo',
   'Oxidal Wah (Stereo)': 'urn:oxidal:plugin:wah#stereo',
+  'Oxidal Filter (Stereo)': 'urn:oxidal:plugin:filter#stereo',
 };
 
 /** The original four shared roles, or one of the named factory voices. */

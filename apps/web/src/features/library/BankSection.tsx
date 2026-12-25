@@ -12,6 +12,7 @@ import {
   type BankAction,
   GaplessManager,
 } from '@oxidal/design-system/patterns/gapless-manager';
+import { StageBank } from '@oxidal/design-system/patterns/stage-bank';
 
 import {
   monitoring,
@@ -39,6 +40,7 @@ import { saveBankTone } from './addToBank';
 import { BankActions } from './BankActions';
 import { nextRigs, planBank } from './bankPlan';
 import { bankChains } from './bankSources';
+import { stageBank } from './stageBank';
 
 type Scene = { id: string; name: string };
 
@@ -405,6 +407,11 @@ export function BankSection({
               onRefresh={retry}
             />
           </GaplessManager>
+          <StageBank
+            disabled={busy}
+            read={async () => stageBank(rigs, await readBank())}
+            add={add}
+          />
           {running && input && (
             <BankPlanning
               readOrder={async () => {

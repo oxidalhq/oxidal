@@ -9883,6 +9883,14 @@
     "NativeDefaultSettings": {
       "type": "object",
       "properties": {
+        "compact_worker_stacks": {
+          "description": "Limit new default thread stacks in the Linux glibc live rig worker.",
+          "type": "boolean"
+        },
+        "cortex_a76_full": {
+          "description": "Optional Pi trial. Lite and unsupported targets retain the standard engine.",
+          "type": "boolean"
+        },
         "multi_core": {
           "type": "boolean"
         },
@@ -9896,6 +9904,23 @@
           "additionalProperties": {
             "type": "number",
             "format": "float"
+          }
+        },
+        "render_cpus": {
+          "description": "Linux CPU numbers for the live audio thread, then up to three bank helpers.\nMissing entries keep the system's scheduling choices.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0
+          }
+        },
+        "rig_multi_core": {
+          "description": "Exact saved rig revision to Multi-core choice. Omit to inherit the device setting.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
           }
         }
       },

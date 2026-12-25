@@ -52,65 +52,113 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
   }),
   sceneRig({
     id: 'CR-02',
-    name: 'Beefy Blues Stack Dual · Wah',
-    genres: ['Blues', 'Classic rock'],
+    name: 'Beefy Blues Stack · Brutal',
+    genres: ['Blues', 'Hard rock', 'Progressive'],
+    categories: ['Scenes', 'Blues Metal'],
     era: '2000s',
     showBand: true,
     description:
-      'Half-step-down blues rock. A clean combo opens the rig. A thick stack and a tighter head with its own four-by-twelve share the heavy scenes.',
+      'Two high-gain amps for heavy blues riffs, a wide clean with a piezo-style attack and a fixed wah lead. Every scene drops one semitone.',
     inspiration:
-      'The low mids of a high-gain blues stack paired with the sharper attack of a progressive metal rhythm tone.',
+      'The weight of a blues stack and the tight low strings of progressive metal, with a layered clean for picked chords.',
     performance:
-      'Start in standard tuning. Pitch drops every scene one semitone. Set it to zero for a guitar already tuned down. Clean uses the combo alone. Push opens up the stack. Push, Beef and Lead lift the upper mids before the amps for pinch harmonics. Beef adds the second amp for palm-muted riffs. Lead adds wah and tape echo. Move Wah Position to sweep, or set Wah Mix to zero for the dry lead.',
+      'Start on Glass Clean with the neck or middle pickup. It blends a chorused combo with a filtered copy of your guitar for a crisp attack. Push favours the stack. Brutal drives both amps hard with almost no room. Try the bridge pickup for palm mutes. Wah Lead adds Sustain, a parked wah and echoes. Move Wah Position to sweep. Pitch drops all four scenes one semitone. Set it to zero if already tuned down.',
     before: [
       pitchFx(-1),
-      lowCutScene(65),
       keyed(
-        'attack',
-        fx('ZamEQ2', {
-          boost1: 0,
-          bw1: 1,
-          f1: 1150,
-          boost2: 0,
-          bw2: 1.25,
-          f2: 2450,
+        'sustain',
+        fx('Oxidal Sustain (Stereo)', {
+          on: 0,
+          mode: 0,
+          drive: 42,
+          sensitivity: 80,
         }),
       ),
-      wah(68, 62, 80, 0),
+      keyed(
+        'input',
+        fx('Oxidal Filter (Stereo)', { low_cut: 48, low_slope: 1, level: 0 }),
+      ),
+      wah(66, 57, 80, 0),
     ],
+    // Sends drive the captures. Balance the stack against the
+    // head and cabinet after amplification, before their shared tails.
     voices: [
-      voice('Clean', nam('match-brave')),
-      voice('Stack', nam('mzero-high')),
-      voice('Tight', nam('jp-2c'), nam('ir-mesa-os')),
+      voice('Combo', nam('match-brave'), motion(MOTION.chorus, 0.45, 40, 36)),
+      voice(
+        'Pick',
+        fx('Oxidal Filter (Stereo)', {
+          low_cut: 320,
+          low_slope: 1,
+          high_cut: 9000,
+          high_slope: 0,
+        }),
+      ),
+      voice(
+        'Stack',
+        nam('mzero-high'),
+        keyed(
+          'stack',
+          fx('Oxidal Filter (Stereo)', {
+            high_cut: 8500,
+            high_slope: 0,
+            level: -10,
+          }),
+        ),
+      ),
+      voice(
+        'Tight',
+        nam('jp-2c'),
+        nam('ir-mesa-os'),
+        keyed(
+          'tight',
+          fx('Oxidal Filter (Stereo)', { low_cut: 72, low_slope: 1, level: 7 }),
+        ),
+      ),
     ],
-    after: [echo(ECHO.tape, 355, 24, 0), verb(BLOOM.room, 1.1, 8)],
+    after: [
+      echo(ECHO.heads, 380, 18, 0, { age: 8, mod: 5, width: 75 }),
+      verb(BLOOM.room, 1.4, 6),
+    ],
     scenes: blends(
-      ['Clean', [1, 0, 0], 1, { verb: { mix: 14 } }],
       [
-        'Push',
-        [0, 0.56, 0],
-        1,
-        { cut: { freq: 85 }, attack: { boost1: 1, boost2: 3.5 } },
-      ],
-      [
-        'Beef',
-        [0, 1, 0.68],
-        1,
+        'Glass Clean',
+        [1, 0.28, 0, 0],
+        1.3,
         {
-          cut: { freq: 95 },
-          attack: { boost1: 1, boost2: 4 },
-          verb: { mix: 4 },
+          echo: { mix: 14 },
+          verb: { mix: 13 },
         },
       ],
       [
-        'Lead',
-        [0, 0.75, 1],
+        'Push',
+        [0, 0, 0.56, 0.36],
         1,
         {
-          cut: { freq: 85 },
-          attack: { boost1: 2, boost2: 3.5 },
-          wah: { position: 68, mix: 78 },
-          echo: { mix: 19 },
+          input: { low_cut: 65 },
+          stack: { level: -8 },
+          tight: { level: 3 },
+        },
+      ],
+      [
+        'Brutal',
+        [0, 0, 1, 1],
+        0.9,
+        {
+          input: { low_cut: 100, level: 4 },
+          stack: { level: -11 },
+          tight: { level: 8 },
+          verb: { mix: 2 },
+        },
+      ],
+      [
+        'Wah Lead',
+        [0, 0, 1, 0.85],
+        1.12,
+        {
+          input: { low_cut: 78, level: 2 },
+          sustain: { on: 1 },
+          wah: { mix: 85 },
+          echo: { mix: 18 },
         },
       ],
     ),

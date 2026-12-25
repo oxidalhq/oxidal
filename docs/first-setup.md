@@ -15,7 +15,7 @@ remembers the step you reached.
 | 2. Effects         | Install effect packs and stem splitting                                              | Optional       |
 | 3. Audio interface | Choose your interface and play a test sound                                          | Yes, for sound |
 | 4. Input level     | Play your loudest chord and set the gain knob on your interface                      | Recommended    |
-| 5. First tone      | Open the Library and play a sound                                                    | Recommended    |
+| 5. First tone      | Choose Clean, Edge, Drive or Heavy Start, or open the Library                        | Recommended    |
 | 6. Foot controller | Press a switch to check that Oxidal hears it                                         | Optional       |
 
 |                                  1. Wi-Fi                                  |                                       3. Audio interface                                        |                                   4. Input level                                    |

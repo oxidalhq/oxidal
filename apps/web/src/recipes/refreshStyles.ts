@@ -15,7 +15,6 @@ import {
   ECHO,
   echo,
   fuzz,
-  lowCut,
   MOTION,
   motion,
   pitchFx,
@@ -227,7 +226,7 @@ export const styleRecipes: FactoryRecipe[] = [
   }),
   sceneRig({
     id: 'ST-07',
-    name: 'Blue Hammer · Wah',
+    name: 'Blue Hammer · Half Step',
     genres: ['Blues', 'Hard rock', 'Modern metal'],
     categories: ['Blues Metal'],
     era: 'Modern',
@@ -242,43 +241,24 @@ export const styleRecipes: FactoryRecipe[] = [
     voices: [
       voice('Stack', nam('mzero-high')),
       voice('Blues', nam('bluesbreaker-crunch')),
-      voice('Metal', lowCut(105), nam('diezel-rhythm'), nam('ir-marshall-v30')),
-    ],
-    after: [
-      keyed(
-        'body',
-        fx('ZamEQ2', {
-          boost1: 2.5,
-          bw1: 1,
-          f1: 325,
-          boost2: 1.5,
-          bw2: 1,
-          f2: 1850,
-        }),
+      voice(
+        'Metal',
+        fx('Oxidal Filter (Stereo)', { low_cut: 34, low_slope: 0 }),
+        nam('diezel-rhythm'),
+        nam('ir-marshall-v30'),
       ),
-      echo(ECHO.digital, 315, 21, 0),
-      verb(BLOOM.room, 0.85, 5),
     ],
+    after: [echo(ECHO.digital, 315, 21, 0), verb(BLOOM.room, 0.85, 5)],
+    // Provisional output gains keep the hotter full rigs below unity.
     scenes: blends(
-      ['Thick', [1, 0, 0]],
-      [
-        'Blues',
-        [0, 0.7, 0],
-        1,
-        { body: { boost1: 0, boost2: -1 }, verb: { mix: 12 } },
-      ],
-      [
-        'Brutal',
-        [0, 0, 1],
-        1,
-        { body: { boost1: -1, boost2: 2.5 }, verb: { mix: 0 } },
-      ],
+      ['Thick', [1, 0, 0], 0.45],
+      ['Blues', [0, 0.7, 0], 0.47, { verb: { mix: 12 } }],
+      ['Brutal', [0, 0, 1], 1.58, { verb: { mix: 0 } }],
       [
         'Lead',
         [1, 0, 0],
-        1.12,
+        0.47,
         {
-          body: { boost1: 1.5, boost2: 3, f2: 1250 },
           wah: { position: 60, mix: 58 },
           echo: { mix: 18 },
           verb: { mix: 8 },

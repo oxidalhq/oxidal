@@ -9,7 +9,8 @@ import { BankPrograms } from '@oxidal/design-system/patterns/bank-programs';
 import { SettingDisclosure } from '@oxidal/design-system/patterns/settings-page';
 
 import type { MidiDevices, MidiMap } from './api';
-import { type BankEntry, readBank } from './presetChoices';
+import { stageBank } from './features/library/stageBank';
+import { allRigs, type BankEntry, readBank } from './presetChoices';
 
 /** Explicitly select a layout per enabled source. Reload entries when opened.
  * @see docs/interface.md
@@ -104,6 +105,16 @@ export function MidiBankPrograms({
               channel={channel}
               disabled={disabled}
               rigs={rigs}
+              readStageLayout={async () => {
+                const members = new Set(bank.map((e) => e.revision));
+                const saved = (await allRigs()).presets.filter((r) =>
+                  members.has(r.revision),
+                );
+                const pages = await stageBank(saved, bank);
+                return pages.flatMap((p) =>
+                  p.slots.map((s) => s.entry ?? null),
+                );
+              }}
               profile={profiles.find((p) => p.input === input)}
               onSave={(profile) =>
                 onSave([

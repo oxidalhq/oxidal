@@ -3,7 +3,8 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 // Compare the adapter with the unmodified, continuously running SIMD engine.
-#include "a2_engine_dsp.h"
+#include "../A76Full.h"
+#include "../patches/OxidalPhaseDispatch.h"
 #include "json.hpp"
 extern "C" {
 #include "nam_a2full.h"
@@ -66,8 +67,62 @@ void compare(const std::vector<float>& data, int channels, auto load, auto init,
     }
 }
 
+#ifdef OXIDAL_A76_FULL
+static void compareA76(const std::vector<float>& data)
+{
+    const bool lite = data.size() == 1871;
+    const auto mode = lite ? nam::a2::SlimmingMode::Lite : nam::a2::SlimmingMode::Full;
+    auto baseline = nam_a2_engine::factory(mode, data);
+    auto trial = oxidal_a76::factory(mode, data);
+    if (trial->GetPrewarmSamples() != baseline->GetPrewarmSamples())
+        throw std::runtime_error("A2 history length changed");
+    double peak = 0;
+    for (const int frames : {17, 64, 128, 256, 512}) {
+        for (auto* dsp : {baseline.get(), trial.get()})
+            dsp->ResetAndPrewarm(48000, frames);
+        std::vector<NAM_SAMPLE> phrase(frames), first(frames), second(frames);
+        for (int start = 0; start < 26000; start += frames) {
+            for (int i = 0; i < frames; ++i) {
+                int n = start + i;
+                phrase[i] = n < 2600 || n >= 22000 ? 0.21 * std::sin(n * 0.057)
+                          : n < 12000 ? 0.0 : 0.023;
+            }
+            auto* input = phrase.data();
+            auto* a = first.data();
+            auto* b = second.data();
+            baseline->process(&input, &a, frames);
+            trial->process(&input, &b, frames);
+            for (int i = 0; i < frames; ++i) {
+                const double error = std::abs(static_cast<double>(a[i]) - b[i]);
+                if (!std::isfinite(error) || error > (lite ? 0.0 : 1e-4))
+                    throw std::runtime_error("A76 signal mismatch at " + std::to_string(start + i)
+                                             + " delta " + std::to_string(error));
+                peak = std::max(peak, error);
+            }
+        }
+    }
+    std::cout << (lite ? "Lite" : "Full") << " max A76 delta " << peak << "\n";
+}
+#endif
+
 int main(int argc, char** argv)
 {
+    // Both voices, with uneven phase lengths and different DC offsets.
+    std::vector<std::vector<double>> inputs(4, std::vector<double>(65));
+    auto outputs = inputs;
+    std::vector<int> frames{64, 63};
+    inputs[1].assign(65, -0.003);
+    outputs[2].assign(65, 0.031);
+    inputs[3][63] = 0.1; // Outside the shorter slot.
+    if (!oxidal::runPhasesInline(inputs, outputs, frames, 4))
+        throw std::runtime_error("Constant phases woke a worker");
+    inputs[3][62] = 1e-15;
+    if (oxidal::runPhasesInline(inputs, outputs, frames, 4))
+        throw std::runtime_error("Voice change missed");
+    inputs[3][62] = 0;
+    outputs[0][63] = 1e-15;
+    if (oxidal::runPhasesInline(inputs, outputs, frames, 4))
+        throw std::runtime_error("Moving phase history missed");
     if (argc != 2)
         return 1;
     const auto fixture = nlohmann::json::parse(std::ifstream(argv[1]));
@@ -76,6 +131,9 @@ int main(int argc, char** argv)
         return 1;
     for (const auto& entry : models) {
         const auto data = entry.at("model").at("weights").get<std::vector<float>>();
+#ifdef OXIDAL_A76_FULL
+        compareA76(data);
+#endif
         if (data.size() == 1871)
             compare<nam_a2lite_t, nam_a2lite_state_t, nam_a2lite_weights_t>(
                 data, 3, nam_a2lite_load_weights, nam_a2lite_init, nam_a2lite_prewarm_constant, nam_a2lite_process);

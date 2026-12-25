@@ -93,6 +93,8 @@ unsafe extern "C" {
         written: *mut usize,
     ) -> i32;
 
+    fn oxidal_t3k_configure_a2(prefer_a76: bool) -> i32;
+    fn oxidal_t3k_rig_multicore(engine: *mut c_void, enabled: bool) -> i32;
     fn oxidal_t3k_defaults(engine: *mut c_void, size: f64, multi_core: bool) -> i32;
     fn oxidal_t3k_utility(
         engine: *mut c_void,
@@ -269,12 +271,29 @@ unsafe extern "C" {
         written: *mut usize,
     ) -> i32;
 }
+// Read defaults on the owner, before constructing models. The factory is
+// fixed for this worker's lifetime, including subsequent scene preparations.
+fn configured_defaults() -> Result<crate::preferences::Settings> {
+    let defaults = match std::env::var_os("OXIDAL_PRESET_DIR") {
+        Some(root) => {
+            crate::preferences::read(std::path::Path::new(&root))
+                .map_err(NativeError)?
+                .settings
+        }
+        None => crate::preferences::Settings::default(),
+    };
+    // SAFETY: a scalar passed to the adapter's one-time factory selection.
+    checked(unsafe { oxidal_t3k_configure_a2(defaults.cortex_a76_full) })?;
+    Ok(defaults)
+}
+
 /// Which engine runs A2 captures and which TONE3000 release the adapter was
 /// built from. Loads no model; safe before any engine exists.
 ///
 /// `a2Engine` is `"nam-a2-engine"` for the fast engine and `"core"` for
 /// NeuralAmpModelerCore's own (a development comparison, or a broken build).
 pub fn engine_info() -> Result<serde_json::Value> {
+    configured_defaults()?;
     let mut buffer = vec![0u8; 4096];
     let mut written = 0;
     // SAFETY: the buffer outlives the call and its capacity is passed exactly.
@@ -485,6 +504,7 @@ impl Engine {
         {
             return Err(NativeError("invalid audio configuration".into()));
         }
+        let defaults = configured_defaults()?;
         let mut ptr = std::ptr::null_mut();
         // SAFETY: out pointer is live; native validates configuration and constructs one owned handle.
         checked(unsafe {
@@ -504,16 +524,13 @@ impl Engine {
             owner: PhantomData,
             json_buffer: Vec::new(),
         };
-        let defaults = match std::env::var_os("OXIDAL_PRESET_DIR") {
-            Some(root) => {
-                crate::preferences::read(std::path::Path::new(&root))
-                    .map_err(NativeError)?
-                    .settings
-            }
-            None => crate::preferences::Settings::default(),
-        };
         engine.apply_device_defaults(&defaults)?;
         Ok(engine)
+    }
+    /// Set and confirm dispatch without reapplying size, calibration or rate.
+    pub fn set_rig_multi_core(&mut self, enabled: bool) -> Result<()> {
+        // SAFETY: preparation has exclusive access to this live owner handle.
+        checked(unsafe { oxidal_t3k_rig_multicore(self.ptr.as_ptr(), enabled) })
     }
     /// Call before loading a tone. Existing per-block sizes and saved state win.
     pub fn apply_device_defaults(&mut self, settings: &crate::preferences::Settings) -> Result<()> {
@@ -2050,6 +2067,24 @@ fn block_load(block: &serde_json::Value) -> Option<BlockLoad> {
 mod block_load_tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn multi_core_is_local_to_one_processor_and_preserves_model_settings() {
+        let mut first = Engine::new(48000.0, 64).unwrap();
+        let mut second = Engine::new(48000.0, 64).unwrap();
+        let original = first.chain().unwrap();
+        let inherited = original["multiCore"].as_bool().unwrap();
+        first.set_rig_multi_core(!inherited).unwrap();
+        let changed = first.chain().unwrap();
+        assert_eq!(changed["multiCore"], !inherited);
+        for property in ["namSlimSizeDefault", "sampleRate"] {
+            assert!(original[property].is_number());
+            assert_eq!(changed[property], original[property]);
+        }
+        assert_eq!(second.chain().unwrap()["multiCore"], inherited);
+        first.set_rig_multi_core(inherited).unwrap();
+        assert_eq!(first.chain().unwrap()["multiCore"], inherited);
+    }
 
     #[test]
     fn reports_failed_loading_ready_and_nothing_for_an_insertion_tile() {

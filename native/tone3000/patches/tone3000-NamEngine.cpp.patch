@@ -1,0 +1,17 @@
+SPDX-FileCopyrightText: 2026 TONE3000
+SPDX-FileCopyrightText: 2026 Richard Sentino
+SPDX-License-Identifier: MIT AND AGPL-3.0-only
+Upstream context is MIT. Oxidal changes are AGPL-3.0-only. See THIRD_PARTY.md.
+
+--- a/plugin/src/NamEngine.cpp
++++ b/plugin/src/NamEngine.cpp
+@@ -1,2 +1,3 @@
+ #include "NamEngine.h"
++#include "OxidalPhaseDispatch.h"
+ #include "NAM/slimmable.h"
+@@ -137,3 +138,4 @@
+ 
+-    if (pool != nullptr && jobCount > 1) {
++    if (pool != nullptr && jobCount > 1 &&
++        !oxidal::runPhasesInline(slotInputs, slotOutputs, phaseFrames, jobCount)) {
+       // Fork every (voice, phase) job across the pool (see the header

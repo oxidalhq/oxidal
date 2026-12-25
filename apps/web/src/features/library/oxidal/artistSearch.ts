@@ -23,7 +23,7 @@ export const artistSearch: Record<string, string> = {
   'CL-17': 'John Mayer',
   'CL-18': 'Keith Urban Carrie Underwood',
   'CR-01': "John Mayall's Bluesbreakers Clapton Cream Eric Clapton",
-  'CR-02': 'Eric Steckel Joe Bonamassa Gary Moore',
+  'CR-02': 'Eric Steckel Joe Bonamassa Gary Moore John Petrucci clean',
   'CR-03': 'Santana Gary Moore Larry Carlton',
   'CR-04': 'Stevie Ray Vaughan Buddy Guy Kenny Wayne Shepherd SRV',
   'CR-05': 'Chuck Berry Neil Young',
