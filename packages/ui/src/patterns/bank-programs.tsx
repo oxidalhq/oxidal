@@ -31,6 +31,7 @@ export function BankPrograms({
   name,
   channel,
   rigs,
+  readStageLayout,
   profile,
   disabled,
   onSave,
@@ -39,6 +40,7 @@ export function BankPrograms({
   name: string;
   channel: number;
   rigs: Rig[];
+  readStageLayout?: () => Promise<(string | null)[]>;
   profile?: Layout;
   disabled: boolean;
   onSave: (layout: Layout | null) => void;
@@ -54,6 +56,31 @@ export function BankPrograms({
   const [pageSize, setPageSize] = useState(profile?.page_size ?? 0);
   const [wireChannel, setWireChannel] = useState(profile?.channel ?? 1);
   const [automatic, setAutomatic] = useState(profile?.auto_scene ?? false);
+  const [reading, setReading] = useState(false);
+  const [notice, setNotice] = useState('');
+  async function previewStage() {
+    if (!readStageLayout) return;
+    setReading(true);
+    setNotice('');
+    try {
+      const slots = await readStageLayout();
+      const matched = slots.filter(Boolean).length;
+      if (!matched) {
+        setNotice('Add Stage 32 presets in Library → Gapless Bank first.');
+        return;
+      }
+      setPages(8);
+      setAutomatic(true);
+      setAssigned(slots);
+      setNotice(
+        `Stage 32 matched ${matched} of 32. Review unassigned switches before saving. Saving replaces this input’s layout.`,
+      );
+    } catch {
+      setNotice('Could not check Stage 32 presets. Try again.');
+    } finally {
+      setReading(false);
+    }
+  }
   const [assigned, setAssigned] = useState(
     profile?.entries ?? rigs.map((r) => r.id),
   );
@@ -91,7 +118,7 @@ export function BankPrograms({
     rigs.length > 0 &&
     layout?.entries.some((id, i) => id !== (rigs[i]?.id ?? null));
   return (
-    <fieldset disabled={disabled} className="grid min-w-0 gap-3">
+    <fieldset disabled={disabled || reading} className="grid min-w-0 gap-3">
       <legend className="mb-1 text-sm font-semibold break-all">{name}</legend>
       <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_7rem]">
         <Label className="grid min-w-0 gap-1">
@@ -206,6 +233,21 @@ export function BankPrograms({
               onChange={setAutomatic}
               disabled={disabled}
             />
+          )}
+          {chocolate && readStageLayout && (
+            <div className="grid justify-items-start gap-1">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void previewStage()}
+              >
+                {reading ? 'Checking presets…' : 'Preview Stage 32'}
+              </Button>
+              <Caption role="status">
+                {notice ||
+                  'Eight Auto Scene pages. Missing presets leave their switches unassigned.'}
+              </Caption>
+            </div>
           )}
           <Caption>
             On channel {layout.channel}, Program Changes replace set-list recall
