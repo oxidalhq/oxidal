@@ -59,6 +59,7 @@
     "tailwind-merge": "3.7.0"
   },
   "devDependencies": {
+    "@base-ui/react": "1.10.0",
     "@eslint/js": "10.0.1",
     "@storybook/react-vite": "10.6.7",
     "@testing-library/jest-dom": "7.0.1",

@@ -127,6 +127,12 @@ including requirements for attribution, authenticated delivery and commercial us
 TONE3000, JUCE, NAM and other names belong to their respective owners. Inclusion of
 an integration or notice does not imply endorsement or affiliation.
 
+## audiocn components
+
+The Storybook studies use components such as the knob, fader, meter and waveform in
+`packages/ui/src/focus/audiocn/`, copied with their helpers from [audiocn](https://github.com/audiocn/ui) at `92aabca`, under the
+MIT licence in that folder. The product app does not include it.
+
 ## Logos on the About page
 
 `apps/web/public/brand/credits/` holds other projects' logos, shown only to
