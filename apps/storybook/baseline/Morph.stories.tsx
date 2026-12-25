@@ -19,7 +19,7 @@ const meta = {
 export default meta;
 
 /** Browser animation for the preview only. The worker measures actual audio frames. @see docs/morph.md */
-function Preview() {
+function Preview({ numberFields = false }: { numberFields?: boolean }) {
   const [p, set] = useState<MorphProfile>({
     revision: 'demo',
     base: 'beef',
@@ -51,6 +51,7 @@ function Preview() {
         inputs={['Chocolate 1', 'MIDI Captain']}
         onChange={set}
         busy={false}
+        numberFields={numberFields}
         live={live}
         onSave={(clear) =>
           say(clear ? 'Cleared in preview' : 'Saved in preview')
@@ -115,5 +116,26 @@ export const Footswitch: StoryObj<typeof meta> = {
     await expect(
       canvas.getByRole('slider', { name: 'Morph position' }),
     ).toHaveAttribute('aria-valuenow', '0');
+  },
+};
+
+/** Proposed: the MIDI channel and program number as fields instead of sliders. */
+export const NumberFields: StoryObj<typeof meta> = {
+  render: () => <Preview numberFields />,
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByRole('button', { name: 'Lower Channel' }),
+    ).toBeDisabled();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Raise Channel' }),
+    );
+    await expect(
+      canvas.getByRole('slider', { name: 'Channel' }),
+    ).toHaveAttribute('aria-valuenow', '2');
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Raise First program' }),
+    );
+    await expect(canvas.getByText('Uses 9 to 12')).toBeVisible();
   },
 };
