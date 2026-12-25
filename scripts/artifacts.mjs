@@ -184,6 +184,7 @@ if (appliance) {
     'moment',
     'fuzz',
     'wah',
+    'filter',
   ];
   run(
     'cargo',

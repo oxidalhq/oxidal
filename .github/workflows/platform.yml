@@ -47,7 +47,7 @@ jobs:
       - name: Build splitter runner
         run: cargo +1.95.0 build --locked --release --manifest-path thirdparty/demucs-onnx/demucs-onnx/Cargo.toml
       - name: Build Oxidal effects
-        run: cargo +1.95.0 build --locked --release --lib -p oxidal-bloom -p oxidal-sustain -p oxidal-echo -p oxidal-motion -p oxidal-moment -p oxidal-fuzz -p oxidal-wah
+        run: cargo +1.95.0 build --locked --release --lib -p oxidal-bloom -p oxidal-sustain -p oxidal-echo -p oxidal-motion -p oxidal-moment -p oxidal-fuzz -p oxidal-wah -p oxidal-filter
       - name: Build ARM64 appliance bundle
         if: matrix.os == 'ubuntu-24.04-arm'
         run: node scripts/artifacts.mjs --appliance

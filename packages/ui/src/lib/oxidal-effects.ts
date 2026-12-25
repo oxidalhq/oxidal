@@ -90,6 +90,14 @@ export const OXIDAL_EFFECTS: readonly OxidalEffect[] = [
     glyph: 'wah',
   },
   {
+    id: 'filter',
+    name: 'Filter',
+    kind: 'Filter',
+    summary:
+      'Low cut and high cut in one block, with three slopes and resonance.',
+    glyph: 'lpf',
+  },
+  {
     id: 'pitch',
     name: 'Pitch',
     kind: 'Pitch shift',

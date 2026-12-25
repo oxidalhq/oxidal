@@ -16,6 +16,7 @@ Rust crates.
 | Oxidal Moment  | `crates/oxidal-moment`  | [native-moment.md](native-moment.md)   |
 | Oxidal Fuzz    | `crates/oxidal-fuzz`    | [native-fuzz.md](native-fuzz.md)       |
 | Oxidal Wah     | `crates/oxidal-wah`     | [native-wah.md](native-wah.md)         |
+| Oxidal Filter  | `crates/oxidal-filter`  | [native-filter.md](native-filter.md)   |
 
 ## Shared crates
 

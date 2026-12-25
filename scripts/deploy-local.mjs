@@ -79,7 +79,16 @@ const binaries = [
   'oxidal-native-worker',
 ];
 /** Oxidal's own Rust effects, as the helper's LV2_EFFECTS lists them. */
-const effects = ['bloom', 'sustain', 'echo', 'motion', 'moment', 'fuzz', 'wah'];
+const effects = [
+  'bloom',
+  'sustain',
+  'echo',
+  'motion',
+  'moment',
+  'fuzz',
+  'wah',
+  'filter',
+];
 mkdirSync(join(work, 'target'), { recursive: true });
 
 const sha256 = (path) =>

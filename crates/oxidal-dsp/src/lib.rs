@@ -250,6 +250,7 @@ impl OnePole {
 
 /// Second-order state-variable filter in the trapezoidal (zero-delay
 /// feedback) form: stable while its cutoff is swept at audio rate.
+/// The equations follow A. Simper's paper, reference 7 in REFERENCES.md.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct StateVariable {
     k: f32,
