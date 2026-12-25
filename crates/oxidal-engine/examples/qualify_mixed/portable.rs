@@ -1035,6 +1035,7 @@ pub fn qualify_authoring(world: &World, bytes: &[u8], root: &Path) -> Result<(),
         world,
         SaveRequest {
             settings: StartRig {
+                active_position: 0,
                 revision: revision.clone(),
                 stream,
                 recall: Some(recall.clone()),

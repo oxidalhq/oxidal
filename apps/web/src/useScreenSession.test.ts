@@ -44,36 +44,36 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, 'wakeLock');
 });
 it('keeps its preference and reacquires after hiding, with explicit release on disable', async () => {
-  const { result, unmount } = renderHook(useScreenSession);
+  const { result, unmount } = renderHook(() => useScreenSession());
   expect(request).not.toHaveBeenCalled();
-  act(() => result.current.setKeepAwake(true));
-  await waitFor(() => expect(result.current.wakeStatus).toBe('active'));
+  act(() => result.current.awake.change('always'));
+  await waitFor(() => expect(result.current.awake.status).toBe('active'));
   expect(request).toHaveBeenCalledWith('screen');
   act(() => visibility(true));
   await waitFor(() => expect(locks[0]!.release).toHaveBeenCalledOnce());
-  expect(result.current.wakeStatus).toBe('paused');
+  expect(result.current.awake.status).toBe('paused');
   act(() => visibility(false));
   await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
-  await waitFor(() => expect(result.current.wakeStatus).toBe('active'));
+  await waitFor(() => expect(result.current.awake.status).toBe('active'));
   unmount();
   expect(locks[1]!.release).toHaveBeenCalledOnce();
-  const next = renderHook(useScreenSession);
-  await waitFor(() => expect(next.result.current.wakeStatus).toBe('active'));
-  act(() => next.result.current.setKeepAwake(false));
-  expect(next.result.current.wakeStatus).toBe('off');
-  expect(localStorage.getItem('oxidal.keepAwake')).toBe('false');
+  const next = renderHook(() => useScreenSession());
+  await waitFor(() => expect(next.result.current.awake.status).toBe('active'));
+  act(() => next.result.current.awake.change('system'));
+  expect(next.result.current.awake.status).toBe('off');
+  expect(localStorage.getItem('oxidal.keepAwake')).toBe('system');
   expect(locks[2]!.release).toHaveBeenCalledOnce();
 });
 it('shows denied/revoked status without retry loops and allows explicit retry', async () => {
   request.mockRejectedValueOnce(new DOMException('denied', 'NotAllowedError'));
-  const { result } = renderHook(useScreenSession);
-  act(() => result.current.setKeepAwake(true));
-  await waitFor(() => expect(result.current.wakeStatus).toBe('denied'));
+  const { result } = renderHook(() => useScreenSession());
+  act(() => result.current.awake.change('always'));
+  await waitFor(() => expect(result.current.awake.status).toBe('denied'));
   expect(request).toHaveBeenCalledOnce();
-  act(() => result.current.retryWake());
-  await waitFor(() => expect(result.current.wakeStatus).toBe('active'));
+  act(() => result.current.awake.retry());
+  await waitFor(() => expect(result.current.awake.status).toBe('active'));
   await act(() => locks[0]!.release());
-  expect(result.current.wakeStatus).toBe('paused');
+  expect(result.current.awake.status).toBe('paused');
   expect(request).toHaveBeenCalledTimes(2);
 });
 it('releases a late acquisition after the user has disabled keep-awake', async () => {
@@ -84,20 +84,20 @@ it('releases a late acquisition after the user has disabled keep-awake', async (
         resolve = done;
       }),
   );
-  const { result } = renderHook(useScreenSession);
-  act(() => result.current.setKeepAwake(true));
+  const { result } = renderHook(() => useScreenSession());
+  act(() => result.current.awake.change('always'));
   await waitFor(() => expect(request).toHaveBeenCalledOnce());
-  act(() => result.current.setKeepAwake(false));
+  act(() => result.current.awake.change('system'));
   const late = new Lock();
   await act(async () => resolve(late));
   expect(late.release).toHaveBeenCalledOnce();
-  expect(result.current.wakeStatus).toBe('off');
+  expect(result.current.awake.status).toBe('off');
 });
 it('does not request wake lock on an insecure or unsupported page', () => {
   vi.stubGlobal('isSecureContext', false);
   localStorage.setItem('oxidal.keepAwake', 'true');
-  const { result } = renderHook(useScreenSession);
-  expect(result.current.wakeSupported).toBe(false);
+  const { result } = renderHook(() => useScreenSession());
+  expect(result.current.awake.status).toBe('unavailable');
   expect(request).not.toHaveBeenCalled();
 });
 it('tracks fullscreen exit events and rejected requests independently from wake lock', async () => {
@@ -118,7 +118,7 @@ it('tracks fullscreen exit events and rejected requests independently from wake 
     configurable: true,
     value: enter,
   });
-  const { result } = renderHook(useScreenSession);
+  const { result } = renderHook(() => useScreenSession());
   await act(() => result.current.toggleFullscreen());
   expect(result.current.fullscreen).toBe(true);
   expect(request).not.toHaveBeenCalled();
@@ -133,4 +133,34 @@ it('tracks fullscreen exit events and rejected requests independently from wake 
   Reflect.deleteProperty(document, 'fullscreenEnabled');
   Reflect.deleteProperty(document, 'fullscreenElement');
   Reflect.deleteProperty(document.documentElement, 'requestFullscreen');
+});
+
+it('defaults to Auto and holds only one lock across Gig Mode and Always on', async () => {
+  const { result } = renderHook(() => useScreenSession());
+  expect(result.current.awake.mode).toBe('auto');
+  expect(request).not.toHaveBeenCalled();
+  act(() => result.current.awake.setGig?.(true));
+  await waitFor(() => expect(result.current.awake.status).toBe('active'));
+  act(() => result.current.awake.change('always'));
+  act(() => result.current.awake.setGig?.(false));
+  expect(request).toHaveBeenCalledOnce();
+  expect(locks[0]!.release).not.toHaveBeenCalled();
+  act(() => result.current.awake.change('auto'));
+  expect(locks[0]!.release).toHaveBeenCalledOnce();
+  act(() => result.current.awake.setGig?.(true));
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  act(() => result.current.awake.setGig?.(false));
+  expect(locks[1]!.release).toHaveBeenCalledOnce();
+});
+it.each([
+  ['true', 'always'],
+  ['false', 'auto'],
+  ['system', 'system'],
+  ['unknown', 'auto'],
+])('loads %s as %s', (saved, mode) => {
+  localStorage.setItem('oxidal.keepAwake', saved);
+  const { result } = renderHook(() => useScreenSession());
+  expect(result.current.awake.mode).toBe(mode);
+  act(() => result.current.awake.setGig?.(true));
+  expect(request).toHaveBeenCalledTimes(mode === 'system' ? 0 : 1);
 });

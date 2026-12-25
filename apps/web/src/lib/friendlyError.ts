@@ -70,9 +70,18 @@ const byCode: Partial<Record<ErrorCode, string>> = {
     'Device storage is full or locked. Free space or unlock storage, then try again.',
 };
 
+const networkFailure =
+  /failed to fetch|networkerror|load failed|network request failed/i;
+
+export function isNetworkFailure(error: unknown) {
+  return (
+    !(error instanceof DeviceError) && networkFailure.test(errorDetails(error))
+  );
+}
+
 const causes: [RegExp, string][] = [
   [
-    /failed to fetch|networkerror|load failed|network request failed/i,
+    networkFailure,
     'Oxidal is not reachable. Check the Wi-Fi or cable connection, then try again.',
   ],
   [/aborted|aborterror/i, 'The request was cancelled before it finished.'],

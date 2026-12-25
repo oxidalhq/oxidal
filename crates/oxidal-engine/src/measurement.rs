@@ -216,6 +216,7 @@ fn render(
             let store = oxidal_presets::BundleStore::new(root.join("bundles"));
             let world = oxidal_lv2::World::discover().map_err(|e| e.to_string())?;
             let settings = crate::protocol::StartRig {
+                active_position: 0,
                 revision,
                 stream: request.stream.clone(),
                 recall,

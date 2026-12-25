@@ -100,6 +100,7 @@ fn live(state: RigAudioState, screen: &Screen) -> Result<(StartRig, Snapshot), R
     }
     settings.midi = None;
     settings.recall = None;
+    settings.active_position = 0;
     settings.prepared.clear();
     settings
         .validate()
@@ -237,6 +238,7 @@ fn bank(
             "Prepare every Gapless Bank rig without unsaved changes first",
         ));
     }
+    settings.active_position = 0;
     settings.prepared = standby
         .iter()
         .map(|choice| PreparedRecall {

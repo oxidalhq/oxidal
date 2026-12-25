@@ -20,8 +20,12 @@ it('leaves browser state with its owner and sends only explicit user changes', a
     onModeChange: mode,
     status: 'detailed' as const,
     onStatusChange: status,
-    keepAwake: true,
-    onKeepAwakeChange: awake,
+    awake: {
+      mode: 'always' as const,
+      status: 'active' as const,
+      change: awake,
+      retry: vi.fn(),
+    },
     fullscreen: true,
     onToggleFullscreen: fullscreen,
   };
@@ -37,20 +41,20 @@ it('leaves browser state with its owner and sends only explicit user changes', a
   expect(screen.getByRole('radio', { name: 'E-paper' })).toBeChecked();
   await user.click(screen.getByRole('radio', { name: 'Simple' }));
   expect(status).toHaveBeenCalledExactlyOnceWith('simple');
-  await user.click(screen.getByRole('switch', { name: 'Keep screen awake' }));
-  expect(awake).toHaveBeenCalledExactlyOnceWith(false);
+  await user.click(screen.getByRole('radio', { name: 'Auto' }));
+  expect(awake).toHaveBeenCalledExactlyOnceWith('auto');
   await user.click(screen.getByRole('button', { name: 'Exit fullscreen' }));
   expect(fullscreen).toHaveBeenCalledOnce();
   view.rerender(
     <DisplaySettings
       {...props}
       mode="stage"
-      keepAwake={false}
+      awake={{ ...props.awake, mode: 'auto', status: 'off' }}
       fullscreen={false}
     />,
   );
   expect(screen.getByRole('radio', { name: 'Night' })).toBeChecked();
-  expect(screen.getByRole('switch')).not.toBeChecked();
+  expect(screen.getByRole('radio', { name: 'Auto' })).toBeChecked();
 });
 
 it('reports unsupported or denied browser features without successful fixture state', async () => {
@@ -60,10 +64,12 @@ it('reports unsupported or denied browser features without successful fixture st
     onModeChange: vi.fn(),
     status: 'simple' as const,
     onStatusChange: vi.fn(),
-    keepAwake: true,
-    onKeepAwakeChange: vi.fn(),
-    wakeStatus: 'denied' as const,
-    onRetryWake: retry,
+    awake: {
+      mode: 'always' as const,
+      status: 'denied' as const,
+      change: vi.fn(),
+      retry,
+    },
     fullscreen: false,
     onToggleFullscreen: vi.fn(),
     fullscreenError: 'Fullscreen was not allowed by this browser.',
@@ -71,11 +77,11 @@ it('reports unsupported or denied browser features without successful fixture st
   const view = render(
     <DisplaySettings
       {...props}
-      wakeSupported={false}
+      awake={{ ...props.awake, status: 'unavailable' }}
       fullscreenSupported={false}
     />,
   );
-  expect(screen.getByRole('switch')).toBeDisabled();
+  expect(screen.getByRole('radio', { name: 'System default' })).toBeEnabled();
   expect(
     screen.getByRole('button', { name: 'Enter fullscreen' }),
   ).toBeDisabled();
@@ -86,7 +92,7 @@ it('reports unsupported or denied browser features without successful fixture st
   expect(
     screen.queryByRole('button', { name: 'Retry keep-awake' }),
   ).not.toBeInTheDocument();
-  view.rerender(<DisplaySettings {...props} wakeSupported />);
+  view.rerender(<DisplaySettings {...props} />);
   expect(screen.getByRole('status')).toHaveTextContent('not allowed');
   await userEvent
     .setup()

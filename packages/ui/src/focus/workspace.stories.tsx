@@ -549,3 +549,21 @@ export const ProductFooterHiddenWhilePerforming: Story = {
     ).toBeNull();
   },
 };
+
+export const KeepAwake: Story = {
+  args: { example: 'show' },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const open = canvas.getByRole('button', { name: 'Keep screen awake' });
+    await expect(open).toHaveAttribute('data-wake', 'off');
+    await userEvent.click(open);
+    const sheet = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog'),
+    );
+    await userEvent.click(sheet.getByRole('radio', { name: 'Always on' }));
+    await expect(open).toHaveAttribute('data-wake', 'active');
+    await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
+    await expect(
+      canvas.getByRole('button', { name: 'Perform view' }),
+    ).toBeVisible();
+  },
+};

@@ -20,7 +20,10 @@ import {
 } from '@oxidal/design-system/components/popover';
 import { focusDensity } from '@oxidal/design-system/lib/focus-layout';
 import type { ChainWorkspace } from '@oxidal/design-system/patterns/chain-workspace';
-import { FocusLoading } from '@oxidal/design-system/patterns/focus-loading';
+import {
+  FocusConnection,
+  FocusLoading,
+} from '@oxidal/design-system/patterns/focus-loading';
 import { PresetActions } from '@oxidal/design-system/patterns/rig-edit-history';
 import { FocusHint } from '@oxidal/design-system/widgets/focus-zoom';
 import { CompareToggle } from '@oxidal/design-system/widgets/versions';
@@ -267,21 +270,29 @@ export function FocusWorkspace({
         </div>
       )}
       {f.phone && <PhoneMeters show={f.show} />}
-      {f.pending && !vm.performSwitching && (
-        <FocusLoading
-          label={f.pending}
-          detail={
-            vm.running &&
-            !rig.matching &&
-            !rig.awaitingControl &&
-            rig.connected &&
-            !rig.readError &&
-            !rig.documentError &&
-            !rig.switching
-              ? 'Audio running'
-              : undefined
-          }
-        />
+      {!vm.performSwitching &&
+      !(rig.performing && vm.running) &&
+      (!rig.connected || rig.readOffline) ? (
+        <FocusConnection />
+      ) : (
+        f.pending &&
+        !vm.performSwitching &&
+        !rig.readError && (
+          <FocusLoading
+            label={f.pending}
+            detail={
+              vm.running &&
+              !rig.matching &&
+              !rig.awaitingControl &&
+              rig.connected &&
+              !rig.readError &&
+              !rig.documentError &&
+              !rig.switching
+                ? 'Audio running'
+                : undefined
+            }
+          />
+        )
       )}
       <FocusPanel
         label="Scenes"

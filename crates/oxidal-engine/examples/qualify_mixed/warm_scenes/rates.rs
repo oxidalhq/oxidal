@@ -448,6 +448,7 @@ fn derived(world: &World, source: &[u8], amp: &str, cab: &str, root: &Path) -> R
                     world,
                     SaveRequest {
                         settings: StartRig {
+                            active_position: 0,
                             revision: bundle.revision().into(),
                             prepared: vec![],
                             stream,

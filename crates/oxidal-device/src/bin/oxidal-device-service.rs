@@ -97,6 +97,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return serve_packs_only().await;
     }
     let mut network = Network::default();
+    let public_network = oxidal_device::public_network::Readback::default();
     let mut packs = Manager::default();
     let storage = StorageManager::default();
     let mut power_guard = oxidal_device::power::PowerGuard::default();
@@ -162,11 +163,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     send(&mut stream,&reply).await?;
                     continue;
                 }
-                let result=match command {
+                let mut result=match command {
                     Some(command) if changing=>network.begin(&command).await,
                     Some(command)=>network.command(command).await,
                     None=>Err("Invalid device request"),
                 };
+                if let Ok(state) = &mut result {
+                    public_network.enrich(state).await;
+                }
                 let activate=changing && result.is_ok();
                 let reply=match result {Ok(state)=>Reply{state:Some(state),packs:None,storage:None,error:None},Err(error)=>Reply{state:None,packs:None,storage:None,error:Some(error.into())}};
                 send(&mut stream,&reply).await?;

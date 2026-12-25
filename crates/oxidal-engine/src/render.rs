@@ -6,6 +6,7 @@
 //! the worker's owner thread (JUCE's message thread) does everything else.
 //! This module alone may use `unsafe`, to state that contract to the compiler.
 //! @see docs/mixed-engine.md
+use oxidal_audio::realtime::{PriorityGuard, PriorityMutex};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -49,14 +50,27 @@ pub(crate) fn pump_port(engine: &oxidal_tone3000::Engine) -> oxidal_tone3000::Pu
 /// owner thread, which created the rig.
 #[derive(Debug)]
 pub struct SharedRig {
-    rig: std::sync::Mutex<LockedRig>,
+    rig: PriorityMutex<LockedRig>,
 }
 
 #[derive(Debug)]
 struct LockedRig {
+    owner_changes: u64,
     session: crate::ResidentSet,
     timing: LockTiming,
+    last_block: Option<Instant>,
     late: LateBlocks,
+}
+
+#[derive(Debug, Clone)]
+struct RenderCost {
+    index: usize,
+    role: &'static str,
+    revision: [u8; 8],
+    thread: usize,
+    elapsed: Duration,
+    work: crate::ports::BlockWork,
+    node: [u8; 16],
 }
 
 /// First late live render in a reporting interval. All storage is reserved
@@ -68,7 +82,7 @@ pub struct LateBlocks {
     frame: u64,
     elapsed: Duration,
     wait: Duration,
-    roles: Vec<(usize, &'static str, [u8; 8])>,
+    roles: Vec<RenderCost>,
 }
 impl LateBlocks {
     pub fn new(session: &crate::ResidentSet) -> Self {
@@ -91,7 +105,15 @@ impl LateBlocks {
         if self.count == 0 {
             self.roles.clear();
             for (index, role) in roles {
-                self.roles.push((index, role, [0; 8]));
+                self.roles.push(RenderCost {
+                    index,
+                    role,
+                    revision: [0; 8],
+                    thread: 0,
+                    elapsed: Duration::ZERO,
+                    work: Default::default(),
+                    node: [0; 16],
+                });
             }
         }
     }
@@ -101,7 +123,7 @@ impl LateBlocks {
         frame: u64,
         elapsed: Duration,
         wait: Duration,
-        revision: impl Fn(usize) -> [u8; 8],
+        detail: impl Fn(&mut RenderCost),
     ) {
         if elapsed < self.budget {
             return;
@@ -110,8 +132,8 @@ impl LateBlocks {
             self.frame = frame;
             self.elapsed = elapsed;
             self.wait = wait;
-            for (index, _, prefix) in &mut self.roles {
-                *prefix = revision(*index);
+            for cost in &mut self.roles {
+                detail(cost);
             }
         }
         self.count = self.count.saturating_add(1);
@@ -144,12 +166,29 @@ impl std::fmt::Display for LateBlocks {
             self.wait.as_micros(),
             self.budget.as_micros()
         )?;
-        for (_, role, prefix) in &self.roles {
+        for cost in &self.roles {
             write!(
                 f,
-                " · {role} {}",
-                std::str::from_utf8(prefix).unwrap_or("unknown")
+                " · {} {} [thread {}, {} us]",
+                cost.role,
+                std::str::from_utf8(&cost.revision).unwrap_or("unknown"),
+                cost.thread,
+                cost.elapsed.as_micros()
             )?;
+            if !cost.work.longest.is_zero() {
+                let node = std::str::from_utf8(&cost.node)
+                    .unwrap_or("?")
+                    .trim_end_matches('\0');
+                write!(
+                    f,
+                    " (native {} us, LV2 {} us, longest {}{} {} us)",
+                    cost.work.native.as_micros(),
+                    cost.work.lv2.as_micros(),
+                    if cost.work.group { "group from " } else { "" },
+                    node,
+                    cost.work.longest.as_micros()
+                )?;
+            }
         }
         Ok(())
     }
@@ -188,31 +227,71 @@ impl LockTiming {
 // SAFETY: see the type documentation; access is serialized by the mutex and the
 // render thread is restricted to `render`.
 unsafe impl Sync for SharedRig {}
+// At most 200 us for work which can walk a bank or a scene. No pacing for
+// tiny queries, stopped streams, unpaced qualification or a stale clock.
+fn owner_delay(what: &str, budget: Duration, age: Duration) -> Option<Duration> {
+    if !matches!(
+        what,
+        "tick" | "status" | "scene" | "switch" | "switch reply" | "tempo" | "host utility"
+    ) {
+        return None;
+    }
+    let remaining = budget.checked_sub(age)?;
+    let reserve = (budget / 5).min(Duration::from_micros(200));
+    (!remaining.is_zero() && remaining <= reserve).then_some(remaining)
+}
+
 /// Owner holds longer than this are logged with what they were doing.
 const SLOW_HOLD: Duration = Duration::from_millis(5);
 impl SharedRig {
     pub fn new(rig: crate::ResidentSet) -> Self {
         Self {
-            rig: std::sync::Mutex::new(LockedRig {
+            rig: PriorityMutex::new(LockedRig {
+                owner_changes: 0,
                 late: LateBlocks::new(&rig),
                 session: rig,
                 timing: LockTiming::default(),
+                last_block: None,
             }),
         }
     }
     /// Owner-thread access for requests, MIDI, pumping and switching. `what`
     /// names the work in the log when the hold delays audio.
     pub fn lock(&self, what: &'static str) -> OwnerGuard<'_> {
+        let mut guard = self.rig.lock();
+        // Leave a short gap before the next expected callback. This is
+        // advisory only: ALSA can deliver consecutive blocks in a burst.
+        // Release first, defer at most once, and never delay the renderer.
+        if let Some(last) = guard.last_block
+            && let Some(delay) = owner_delay(what, guard.late.budget, last.elapsed())
+        {
+            drop(guard);
+            std::thread::sleep(delay);
+            guard = self.rig.lock();
+        }
         OwnerGuard {
-            guard: Some(self.rig.lock().unwrap_or_else(|e| e.into_inner())),
+            shared: self,
+            guard: Some(guard),
             what,
             since: Instant::now(),
+        }
+    }
+    /// Give the audio thread a chance to run between small groups of rigs.
+    /// Every session still receives one health and model check per owner tick.
+    pub fn tick(&self) -> Result<(), String> {
+        let mut start = 0;
+        loop {
+            let next = self.lock("tick").tick_range(start, 2)?;
+            match next {
+                Some(index) => start = index,
+                None => return Ok(()),
+            }
         }
     }
     /// Render-thread access: processing only. Records how long it waited.
     pub fn render(&self, input: &[&[f32]], output: &mut [&mut [f32]]) -> Result<(), String> {
         let asked = Instant::now();
-        let mut rig = self.rig.lock().unwrap_or_else(|e| e.into_inner());
+        let mut rig = self.rig.lock();
         rig.timing.record(asked, Instant::now());
         rig.session.process(input, output)
     }
@@ -223,13 +302,25 @@ impl SharedRig {
         input: &[&[f32]],
         output: &mut [&mut [f32]],
     ) -> Result<(), String> {
+        self.render_live_timed(frame, input, output).map(|_| ())
+    }
+    /// Return the lock wait for this exact callback, even when host work
+    /// alone pushes the complete interval past its deadline.
+    pub fn render_live_timed(
+        &self,
+        frame: u64,
+        input: &[&[f32]],
+        output: &mut [&mut [f32]],
+    ) -> Result<Duration, String> {
         let asked = Instant::now();
-        let mut rig = self.rig.lock().unwrap_or_else(|e| e.into_inner());
+        let mut rig = self.rig.lock();
         let acquired = Instant::now();
+        rig.last_block = Some(asked);
         let LockedRig {
             session,
             timing,
             late,
+            ..
         } = &mut *rig;
         timing.record(asked, acquired);
         late.begin(session.render_roles());
@@ -238,29 +329,73 @@ impl SharedRig {
             frame,
             asked.elapsed(),
             acquired.duration_since(asked),
-            |i| session.revision_prefix(i),
+            |cost| {
+                (cost.revision, cost.thread, cost.elapsed) = session.render_detail(cost.index);
+                let (work, node) = session.render_work(cost.index);
+                cost.work = work;
+                for (dest, byte) in cost.node.iter_mut().zip(node.bytes()) {
+                    *dest = byte;
+                }
+            },
         );
-        result
+        result.map(|()| acquired.duration_since(asked))
     }
     /// Collect the first late block and the independent longest lock wait.
     pub fn take_render_report(&self, report: &mut LateBlocks) -> RenderWait {
-        let mut rig = self.rig.lock().unwrap_or_else(|e| e.into_inner());
+        let mut rig = self.rig.lock();
         rig.late.drain_into(report);
         rig.timing.take()
     }
     pub fn into_inner(self) -> crate::ResidentSet {
-        self.rig
-            .into_inner()
-            .unwrap_or_else(|e| e.into_inner())
-            .session
+        self.rig.into_inner().session
     }
 }
 /// An owner hold of the rig; a slow one is logged when it ends.
 #[derive(Debug)]
 pub struct OwnerGuard<'a> {
-    guard: Option<std::sync::MutexGuard<'a, LockedRig>>,
+    shared: &'a SharedRig,
+    guard: Option<PriorityGuard<'a, LockedRig>>,
     what: &'static str,
     since: Instant,
+}
+impl OwnerGuard<'_> {
+    /// Polling bank status must not hold up a whole audio block. The only
+    /// writer of controls is the owner. If a second owner edits between
+    /// reads, fall back to a single coherent capture instead of retrying.
+    pub fn into_snapshot(self) -> crate::protocol::Snapshot {
+        let shared = self.shared;
+        let guard = self;
+        let count = guard.render_budget().1;
+        if count <= 4 {
+            let finish = guard.capture_snapshot();
+            drop(guard);
+            return finish();
+        }
+        let epoch = guard.owner_changes();
+        let (active, finish) = guard.capture_overview();
+        drop(guard);
+        let mut prepared = Vec::with_capacity(count);
+        let mut batch = Vec::with_capacity(4);
+        for start in (0..count).step_by(4) {
+            let guard = shared.lock("prepared status");
+            if guard.owner_changes() != epoch {
+                let fresh = guard.capture_snapshot();
+                drop(guard);
+                return fresh();
+            }
+            batch.extend(guard.prepared_range(start, (start + 4).min(count), active));
+            drop(guard);
+            prepared.extend(batch.drain(..).map(|read| read()));
+        }
+        finish(prepared)
+    }
+
+    fn owner_changes(&self) -> u64 {
+        self.guard
+            .as_ref()
+            .expect("owner guard is live")
+            .owner_changes
+    }
 }
 impl std::ops::Deref for OwnerGuard<'_> {
     type Target = crate::ResidentSet;
@@ -270,7 +405,9 @@ impl std::ops::Deref for OwnerGuard<'_> {
 }
 impl std::ops::DerefMut for OwnerGuard<'_> {
     fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.guard.as_mut().expect("owner guard is live").session
+        let guard = self.guard.as_mut().expect("owner guard is live");
+        guard.owner_changes = guard.owner_changes.wrapping_add(1);
+        &mut guard.session
     }
 }
 impl Drop for OwnerGuard<'_> {
@@ -299,6 +436,7 @@ impl Drop for OwnerGuard<'_> {
 pub(crate) struct LaneJob {
     port: *mut oxidal_tone3000::AudioPort,
     error: *mut Option<oxidal_tone3000::NativeError>,
+    bypass: bool,
     left: *mut f32,
     right: *mut f32,
     frames: usize,
@@ -316,10 +454,15 @@ impl LaneJob {
         Self {
             port,
             error: std::ptr::null_mut(),
+            bypass: false,
             left: samples.wrapping_add(offset),
             right: samples.wrapping_add(offset + frames),
             frames,
         }
+    }
+    pub(crate) fn bypass(mut self, bypass: bool) -> Self {
+        self.bypass = bypass;
+        self
     }
     /// The caller joins before inspecting this disjoint per-node error slot.
     pub(crate) fn report_failure(
@@ -332,6 +475,9 @@ impl LaneJob {
 
     /// Renders the lane on the calling thread (see `block` for the contract).
     pub(crate) fn run(self) -> Result<(), String> {
+        if self.bypass {
+            return Ok(());
+        }
         // SAFETY: per `block`, the port and the disjoint block are exclusively
         // this job's until it returns.
         let (port, left, right) = unsafe {
@@ -359,8 +505,8 @@ impl ResidentJob {
     pub(crate) fn block(resident: &mut crate::resident::Resident) -> Self {
         Self(resident)
     }
-    fn run(self) {
-        // SAFETY: queueing transfers this disjoint resident to its fixed helper.
+    pub(crate) fn run(self) {
+        // SAFETY: queueing transfers this disjoint resident to its fixed thread.
         // The caller joins every job before reading errors, mixing, or allowing
         // owner-thread controls. Native engines therefore retain thread affinity.
         unsafe { &mut *self.0 }.process_block();
@@ -369,6 +515,7 @@ impl ResidentJob {
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum RenderJob {
     Lane(LaneJob),
+    Pair(LaneJob, LaneJob),
     Resident(ResidentJob),
 }
 impl From<LaneJob> for RenderJob {
@@ -382,9 +529,25 @@ impl From<ResidentJob> for RenderJob {
     }
 }
 impl RenderJob {
-    fn run(self) -> Result<(), String> {
+    pub(crate) fn run(self) -> Result<(), String> {
         match self {
             Self::Lane(job) => job.run(),
+            Self::Pair(head, next) => {
+                head.run()?;
+                // SAFETY: one job owns both disjoint stereo blocks until
+                // join. The head has returned and the next port has not run.
+                let (source, dest) = unsafe {
+                    (
+                        std::slice::from_raw_parts(head.left, head.frames * 2),
+                        std::slice::from_raw_parts_mut(next.left, next.frames * 2),
+                    )
+                };
+                if source.iter().any(|sample| !sample.is_finite()) {
+                    return Err("Non-finite port graph output".into());
+                }
+                dest.copy_from_slice(source);
+                next.run()
+            }
             Self::Resident(job) => {
                 job.run();
                 Ok(())
@@ -425,9 +588,14 @@ pub(crate) struct RenderPool {
 impl RenderPool {
     /// Spawned on the owner thread while the graph is built, never in render.
     pub(crate) fn new(helpers: usize, jobs_each: usize) -> Result<Self, String> {
-        Self::named(helpers, jobs_each, "oxidal-lane")
+        Self::named(helpers, jobs_each, "oxidal-lane", &[])
     }
-    pub(crate) fn named(helpers: usize, jobs_each: usize, name: &str) -> Result<Self, String> {
+    pub(crate) fn named(
+        helpers: usize,
+        jobs_each: usize,
+        name: &str,
+        cpus: &[u16],
+    ) -> Result<Self, String> {
         let mut pool = Self {
             helpers: Vec::with_capacity(helpers),
         };
@@ -440,11 +608,19 @@ impl RenderPool {
                 waiter: std::cell::UnsafeCell::new(None),
             });
             let worker = mailbox.clone();
+            #[cfg(all(target_os = "linux", feature = "worker"))]
+            let cpu = cpus.get(index).copied();
+            #[cfg(not(all(target_os = "linux", feature = "worker")))]
+            let _ = cpus;
             let thread = std::thread::Builder::new()
                 .name(format!("{name}-{}", index + 1))
                 .spawn(move || {
                     if !BACKGROUND_RENDER.load(Ordering::Acquire) {
                         oxidal_audio::realtime::enter();
+                        #[cfg(all(target_os = "linux", feature = "worker"))]
+                        if let Some(cpu) = cpu {
+                            oxidal_audio::realtime::place_render_thread(cpu);
+                        }
                     }
                     loop {
                         while worker.state.load(Ordering::Acquire) != READY {
@@ -566,7 +742,11 @@ mod tests {
         live.begin([(0, "active")].into_iter());
         live.end(0, us(99), us(0), |_| panic!("early"));
         live.begin([(1, "active"), (2, "tail"), (0, "crossfade")].into_iter());
-        live.end(64, us(100), us(12), |i| [b'a' + i as u8; 8]);
+        live.end(64, us(100), us(12), |cost| {
+            cost.revision = [b'a' + cost.index as u8; 8];
+            cost.thread = cost.index;
+            cost.elapsed = us(23);
+        });
         live.begin([(0, "active")].into_iter());
         live.end(128, us(400), us(44), |_| panic!("later miss"));
         live.drain_into(&mut report);
@@ -578,15 +758,44 @@ mod tests {
         assert!(
             report
                 .to_string()
-                .ends_with("active bbbbbbbb · tail cccccccc · crossfade aaaaaaaa")
+                .ends_with("active bbbbbbbb [thread 1, 23 us] · tail cccccccc [thread 2, 23 us] · crossfade aaaaaaaa [thread 0, 23 us]")
         );
         live.drain_into(&mut report);
         assert!(!report.has_misses());
         live.begin([(0, "active")].into_iter());
-        live.end(192, us(110), us(1), |_| *b"12345678");
+        live.end(192, us(110), us(1), |cost| {
+            cost.revision = *b"12345678";
+            cost.elapsed = us(34);
+            cost.work.native = us(30);
+            cost.work.longest = us(30);
+            cost.work.group = true;
+            cost.node[..4].copy_from_slice(b"fx-3");
+        });
         live.drain_into(&mut report);
         assert_eq!(report.roles.len(), 1);
+        assert!(report.to_string().contains("longest group from fx-3 30 us"));
         assert_eq!(live.roles.as_ptr(), storage);
+    }
+
+    #[test]
+    fn controller_work_only_defers_near_the_next_live_block() {
+        let us = Duration::from_micros;
+        for operation in [
+            "tick",
+            "scene",
+            "switch",
+            "status",
+            "switch reply",
+            "tempo",
+            "host utility",
+        ] {
+            assert_eq!(owner_delay(operation, us(1333), us(1132)), None);
+            assert_eq!(owner_delay(operation, us(1333), us(1133)), Some(us(200)));
+            assert_eq!(owner_delay(operation, us(1333), us(1333)), None);
+            assert_eq!(owner_delay(operation, us(1333), us(3000)), None);
+            assert_eq!(owner_delay(operation, us(500), us(399)), None);
+        }
+        assert_eq!(owner_delay("midi state", us(1333), us(1200)), None);
     }
 
     #[test]

@@ -27,6 +27,7 @@ import {
 import type { RowAction } from './components/RowMenu';
 import { FailureNotice } from './FailureNotice';
 import { BankActions } from './features/library/BankActions';
+import { favouritesKey, readFavourites } from './features/library/favourites';
 import { presetChain, useLv2Names } from './features/library/presetChain';
 import { PresetRow, PresetTile } from './features/library/PresetRow';
 import { duplicatePreset, setListMember } from './features/library/setList';
@@ -135,20 +136,6 @@ const addedDate = (at: number | undefined) =>
         month: 'short',
         year: 'numeric',
       });
-
-const favouritesKey = 'oxidal-library-favourites';
-function readFavourites(): string[] {
-  try {
-    const saved: unknown = JSON.parse(
-      localStorage.getItem(favouritesKey) ?? '[]',
-    );
-    return Array.isArray(saved)
-      ? saved.filter((value): value is string => typeof value === 'string')
-      : [];
-  } catch {
-    return [];
-  }
-}
 
 /** Presets of the shown list to read before stopping for Load more. */
 const PER_LOAD = 24;

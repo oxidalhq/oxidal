@@ -1,0 +1,373 @@
+/* SPDX-FileCopyrightText: 2026 Richard Sentino
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms. */
+.gig-study {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.6vh, 16px);
+  font: 550 clamp(14px, 2vw, 18px)/1.22 var(--font-sans);
+  background: var(--background);
+  color: var(--foreground);
+  padding: max(10px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+}
+.gig-study :is(header, footer, button, .gig-preset, .gig-role, .gig-cue div) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gig-study :is(header, .gig-preset, .gig-role) {
+  justify-content: space-between;
+}
+.gig-study button {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 8px;
+  font-weight: 620;
+  color: inherit;
+}
+.gig-study button:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+.gig-study button:disabled {
+  cursor: default;
+}
+.gig-study header {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+.gig-study header.gig-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.gig-header > :first-child {
+  justify-self: start;
+}
+.gig-header > [role='group'] {
+  justify-self: end;
+}
+.gig-study header div {
+  display: flex;
+  border-radius: 9px;
+  background: var(--muted);
+  padding: 2px;
+}
+.gig-study header div button {
+  padding: 0 9px;
+}
+.gig-study header button[aria-pressed='true'] {
+  color: var(--background);
+  background: var(--foreground);
+}
+.gig-study .gig-preset button {
+  min-width: 0;
+  font-size: clamp(16px, 3vw, 25px);
+  text-align: left;
+}
+.gig-preset b {
+  color: var(--brand);
+  font-family: var(--font-mono);
+}
+.gig-preset span {
+  overflow-wrap: anywhere;
+}
+.gig-preset strong,
+.gig-info {
+  font: 600 clamp(12px, 1.7vw, 16px)/1.25 var(--font-mono);
+}
+.gig-preset strong {
+  white-space: nowrap;
+  color: var(--brand);
+}
+.gig-study [role='status'] {
+  padding: 8px;
+  background: var(--muted);
+  color: var(--foreground);
+  text-align: center;
+}
+.gig-live {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.gig-cue {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.5vh, 16px);
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  flex: 1;
+  min-width: 0;
+}
+.gig-cue b {
+  font: 700 clamp(16px, 2.8vw, 24px)/1.2 var(--font-mono);
+  text-transform: uppercase;
+  color: var(--brand);
+  letter-spacing: 0.12em;
+}
+.gig-cue h1 {
+  font-size: clamp(44px, min(19vw, 13vh), 132px);
+  font-weight: 740;
+  line-height: 1.03;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.gig-cue p {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  font-size: clamp(18px, 3.2vw, 28px);
+}
+.gig-cue div {
+  color: var(--muted-foreground);
+}
+.gig-info {
+  display: grid;
+  gap: 14px;
+  padding: 12px 0;
+  border-block: 1px solid var(--border);
+}
+.gig-facts {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 8px;
+}
+.gig-role {
+  color: var(--foreground);
+  font: 700 clamp(16px, 2.15vw, 24px)/1.2 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+  text-wrap: balance;
+}
+.gig-role span:last-child {
+  text-align: right;
+}
+.gig-role span {
+  overflow-wrap: anywhere;
+}
+.gig-pads,
+.gig-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.gig-study .gig-pads button,
+.gig-study footer button,
+.gig-choices button {
+  background: var(--card);
+  border: 1px solid var(--border);
+  padding: 8px;
+}
+.gig-study .gig-pads button {
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: start;
+  text-align: left;
+  position: relative;
+  font-size: clamp(22px, 3.2vw, 34px);
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  min-height: clamp(76px, 11vh, 112px);
+  padding: 11px;
+}
+.gig-pads b {
+  font-size: 1.22em;
+}
+.gig-pads svg {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+.gig-study .gig-pads button[aria-pressed='true'] {
+  color: var(--brand-foreground);
+  background: var(--brand);
+  border-color: var(--brand);
+}
+.gig-study footer button {
+  flex: auto;
+  gap: 5px;
+}
+@media (min-width: 600px) {
+  .gig-pads {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .gig-info {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+}
+@media (min-width: 740px) and (orientation: landscape) {
+  .gig-live {
+    flex-direction: row;
+    align-items: center;
+  }
+  .gig-info {
+    width: 40%;
+    grid-template-columns: 1fr;
+    border: none;
+    border-left: 1px solid var(--border);
+    padding: 12px;
+  }
+  .gig-cue h1 {
+    font-size: min(11vw, 14vh);
+  }
+}
+@media (max-height: 500px) and (min-width: 600px) {
+  .gig-study {
+    font-size: 14px;
+    gap: 5px;
+    padding-block: 6px;
+  }
+  .gig-study header {
+    padding-bottom: 4px;
+  }
+  .gig-cue {
+    gap: 3px;
+  }
+  .gig-cue p {
+    font-size: 17px;
+  }
+  .gig-study .gig-pads button {
+    min-height: 48px;
+    font-size: clamp(17px, 2.45vw, 23px);
+    flex-direction: row;
+    align-items: center;
+    justify-content: start;
+    padding: 6px;
+  }
+  .gig-pads svg {
+    flex-shrink: 0;
+    position: static;
+    margin-left: auto;
+  }
+  .gig-info {
+    padding-block: 0;
+    font-size: 12px;
+  }
+}
+@media (max-width: 380px) {
+  .gig-study {
+    padding-inline: 10px;
+  }
+  .gig-study footer button {
+    padding-inline: 4px;
+  }
+  .gig-study header div button {
+    padding-inline: 6px;
+  }
+  .gig-role {
+    font-size: 14px;
+  }
+  .gig-study footer {
+    gap: 4px;
+  }
+}
+@media (max-height: 365px) and (min-width: 600px) {
+  .gig-study {
+    gap: 3px;
+    padding-block: 3px;
+  }
+  .gig-study header {
+    padding-bottom: 1px;
+  }
+  .gig-cue:has(p) {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-content: center;
+    column-gap: 12px;
+    row-gap: 1px;
+  }
+  .gig-cue:has(p) b {
+    justify-self: end;
+  }
+  .gig-cue:has(p) h1 {
+    justify-self: start;
+  }
+  .gig-cue :is(p, div) {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+  .gig-cue p {
+    font-size: 16px;
+  }
+  .gig-cue h1 {
+    font-size: min(9vw, 11vh);
+  }
+  .gig-study .gig-pads button {
+    min-height: 44px;
+  }
+}
+.gig-study [role='status'] {
+  white-space: normal;
+  max-width: 50%;
+}
+.gig-study[data-scenes='8'] .gig-pads button {
+  min-height: 48px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: start;
+  padding: 6px;
+  font-size: 15px;
+}
+.gig-study[data-scenes='8'] .gig-pads svg {
+  display: none;
+}
+.gig-study[data-scenes='8'] .gig-cue h1 {
+  font-size: min(13vw, 10vh);
+}
+@media (max-height: 500px) and (min-width: 740px) {
+  .gig-study[data-scenes='8'] .gig-pads {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .gig-study[data-scenes='8'] .gig-pads button {
+    font-size: 13px;
+    gap: 4px;
+    padding: 3px;
+  }
+}
+
+.gig-study[data-scenes='8'] .gig-pads button[aria-pressed='true'] b {
+  text-decoration: underline double;
+  text-underline-offset: 2px;
+}
+
+.gig-study[data-scenes='0'] .gig-cue h1 {
+  overflow-wrap: anywhere;
+  font-size: clamp(30px, min(10vw, 11vh), 92px);
+}
+.gig-study header button[aria-label='Gig Mode tools'] {
+  font-weight: 740;
+  gap: 2px;
+}
+@media (max-width: 365px) {
+  .gig-study header div button {
+    padding-inline: 4px;
+  }
+}
+.gig-choices button[aria-pressed='true'] {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+/* Keep the title on the screen centre even when the controls need their own row. */
+@media (max-width: 519px) {
+  .gig-study header.gig-header {
+    grid-template-columns: auto 1fr;
+    row-gap: 2px;
+  }
+  .gig-header > :nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: center;
+  }
+}

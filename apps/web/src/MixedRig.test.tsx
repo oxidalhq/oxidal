@@ -29,6 +29,7 @@ import {
   rigDocument,
   rigLibrary,
   sceneDraft,
+  sceneNotes,
   type SharedSceneDraft,
 } from './api';
 import { useMixedRigSession } from './features/rig/useMixedRigSession';
@@ -47,6 +48,14 @@ vi.mock('./features/stage/StageControls', () => ({
   StageControls: () => null,
 }));
 vi.mock('./api', () => ({
+  sceneNotes: vi.fn(async () => ({
+    revision: 'old',
+    notes: { clean: 'Intro' },
+  })),
+  setOrder: async () => ({ revision: 'one', entries: [] }),
+  guitarProfiles: async () => null,
+  monitoring: async () => null,
+  midiMap: async () => ({ bank_profiles: [] }),
   keepReady: vi.fn(async () => ({ revisions: [] })),
   rigAudioState: vi.fn(),
   rigAudioCommand: vi.fn(),
@@ -245,6 +254,37 @@ function setup(
   );
   return state;
 }
+it('shows a dropped rig poll on the Focus canvas and clears it on recovery', async () => {
+  const state = setup('mine', [], false, false, {}, vi.fn(), true);
+  const canvas = await screen.findByRole('region', { name: 'Focus rig' });
+  vi.mocked(rigAudioState).mockRejectedValue(new TypeError('Failed to fetch'));
+  const warning = await within(canvas).findByText(
+    'Connection lost · Reconnecting…',
+    {},
+    { timeout: 2500 },
+  );
+  expect(warning.closest('[role="status"]')).toBeTruthy();
+  expect(screen.queryByText(/Could not read the rig/)).toBeNull();
+  expect(canvas.querySelector('[data-rig-switching]')).toBeNull();
+  vi.mocked(rigAudioState).mockResolvedValue(state);
+  await waitFor(() => expect(warning).not.toBeInTheDocument(), {
+    timeout: 2500,
+  });
+});
+
+it('keeps other rig read errors visible in Focus', async () => {
+  setup('mine', [], false, false, {}, vi.fn(), true);
+  await screen.findByRole('region', { name: 'Focus rig' });
+  vi.mocked(rigAudioState).mockRejectedValue(new Error('Incompatible state'));
+  expect(
+    await screen.findByText(
+      /Could not read the rig.*do not match/,
+      {},
+      { timeout: 2500 },
+    ),
+  ).toBeVisible();
+});
+
 it('keeps a Focus loader error readable without suggesting an unrelated buffer change', async () => {
   const error =
     'Native instance native-example: native load failed or runtime exceeded bounds';
@@ -2734,4 +2774,44 @@ it('closes the + chooser when another preset starts playing', async () => {
     { timeout: 5000 },
   );
   narrow = false;
+});
+
+it('opens Gig Mode from Focus and restores the same editor without sending an audio command', async () => {
+  setup('mine', [], false, false, {}, vi.fn(), true);
+  const enter = await screen.findByRole('button', { name: 'Gig Mode' });
+  await waitFor(() => expect(enter).toBeEnabled());
+  fireEvent.click(enter);
+  const stage = await screen.findByRole('region', { name: 'Gig Mode' });
+  expect(within(stage).getByText('Single sound')).toBeVisible();
+  fireEvent.click(within(stage).getByText('Rig'));
+  expect(
+    await screen.findByRole('region', { name: 'Focus rig' }),
+  ).toBeVisible();
+  expect(rigAudioCommand).not.toHaveBeenCalled();
+});
+
+it('saves a Rig scene note without changing the sound', async () => {
+  const state = setup('mine', [], true);
+  state.control!.scenes = {
+    fade_ms: 15,
+    branches: [],
+    scenes: [
+      { id: 'clean', name: 'Clean', gains: [] },
+      { id: 'lead', name: 'Lead', gains: [] },
+    ],
+  };
+  state.control!.scene = 'clean';
+  fireEvent.click(await sceneOption('Scene note'));
+  const input = await screen.findByDisplayValue('Intro');
+  fireEvent.change(input, { target: { value: 'Pick softly' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+  await waitFor(() =>
+    expect(sceneNotes).toHaveBeenCalledWith(
+      state.configured!.revision,
+      undefined,
+      { expected: 'old', scene: 'clean', text: 'Pick softly' },
+    ),
+  );
+  expect(rigAudioCommand).not.toHaveBeenCalled();
+  expect(publishRig).not.toHaveBeenCalled();
 });

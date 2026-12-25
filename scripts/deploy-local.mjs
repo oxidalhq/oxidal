@@ -79,7 +79,16 @@ const binaries = [
   'oxidal-native-worker',
 ];
 /** Oxidal's own Rust effects, as the helper's LV2_EFFECTS lists them. */
-const effects = ['bloom', 'sustain', 'echo', 'motion', 'moment', 'fuzz', 'wah'];
+const effects = [
+  'bloom',
+  'sustain',
+  'echo',
+  'motion',
+  'moment',
+  'fuzz',
+  'wah',
+  'filter',
+];
 mkdirSync(join(work, 'target'), { recursive: true });
 
 const sha256 = (path) =>
@@ -164,9 +173,13 @@ function docker(args, env = {}) {
     // would download editor and lint components into every disposable build.
     '-e',
     'RUSTUP_TOOLCHAIN=1.95.0-aarch64-unknown-linux-gnu',
-    ...Object.entries({ ...buildIdentity(), ...env }).flatMap(
-      ([key, value]) => ['-e', `${key}=${value}`],
-    ),
+    ...Object.entries({
+      ...(process.env.CARGO_BUILD_JOBS
+        ? { CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS }
+        : {}),
+      ...buildIdentity(),
+      ...env,
+    }).flatMap(([key, value]) => ['-e', `${key}=${value}`]),
     '-w',
     '/src',
     image,

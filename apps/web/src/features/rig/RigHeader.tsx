@@ -169,7 +169,8 @@ export function RigHeader({
       size={inCapsule ? 'xs' : 'sm'}
       variant={focus ? 'ghost' : 'default'}
       compact={phone}
-      label="Perform view"
+      label={focus ? 'Gig Mode' : 'Perform view'}
+      caption={focus ? 'Gig Mode' : undefined}
       disabled={waiting}
       onPerform={() => setPerforming(true)}
     />

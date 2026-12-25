@@ -96,7 +96,12 @@ export function BankActions({
     <BankPreparation
       disabled={disabled}
       canPrepare={canPrepare}
-      planned={preview?.planned.map(nameOf)}
+      planned={
+        preview &&
+        [...preview.planned, ...(preview.library ? [preview.library] : [])].map(
+          nameOf,
+        )
+      }
       status={status}
       error={error}
       onConfirm={(action) => void run(action)}

@@ -1254,7 +1254,12 @@ export type RigAudioAction =
       settings: StartRig;
     }
   | {
+      active_position?: number;
       kind: 'prepare_bank';
+      /**
+       * Optional saved Library revision prepared alongside the bank.
+       */
+      library?: string | null;
       revisions: string[];
     }
   | {
@@ -1681,6 +1686,8 @@ export interface Contract {
   scene_blends: Blends;
   scene_draft: SceneDraftState;
   scene_draft_update: SceneDraftUpdate;
+  scene_notes: SceneNotes;
+  scene_notes_update: SceneNotesUpdate;
   set_order: SetOrder;
   setup_progress: SetupProgress;
   sheet_archive: SheetArchive;
@@ -3828,6 +3835,10 @@ export interface MidiAction {
   sheet_speed?: SheetSpeed | null;
 }
 export interface AutoScene {
+  /**
+   * No program has identified this input's page since connection.
+   */
+  awaiting_page?: boolean;
   input: string;
   map_revision: string;
   /**
@@ -4289,6 +4300,14 @@ export interface NativeDefaults {
   settings: NativeDefaultSettings;
 }
 export interface NativeDefaultSettings {
+  /**
+   * Limit new default thread stacks in the Linux glibc live rig worker.
+   */
+  compact_worker_stacks?: boolean;
+  /**
+   * Optional Pi trial. Lite and unsupported targets retain the standard engine.
+   */
+  cortex_a76_full?: boolean;
   multi_core: boolean;
   nam_size: number;
   /**
@@ -4296,6 +4315,17 @@ export interface NativeDefaultSettings {
    */
   parameters: {
     [k: string]: number;
+  };
+  /**
+   * Linux CPU numbers for the live audio thread, then up to three bank helpers.
+   * Missing entries keep the system's scheduling choices.
+   */
+  render_cpus?: number[];
+  /**
+   * Exact saved rig revision to Multi-core choice. Omit to inherit the device setting.
+   */
+  rig_multi_core?: {
+    [k: string]: boolean;
   };
 }
 export interface NativeDefaultsUpdate {
@@ -4820,6 +4850,10 @@ export interface AuthoringCommand {
   session: string;
 }
 export interface StartRig {
+  /**
+   * Insert the playing rig here in the preparation order on restart.
+   */
+  active_position?: number;
   midi?: Settings2 | null;
   /**
    * Resident alternatives are prepared before this transport opens PCM.
@@ -5457,6 +5491,23 @@ export interface SceneDraftUpdate {
    * Required when the current or submitted draft has bypass or capture edits.
    */
   expected_revision?: number | null;
+}
+export interface SceneNotes {
+  /**
+   * Scene ID to personal note. Missing IDs use the factory cue.
+   */
+  notes: {
+    [k: string]: string;
+  };
+  revision: string;
+}
+export interface SceneNotesUpdate {
+  expected: string;
+  scene: string;
+  /**
+   * Omit to restore the factory cue.
+   */
+  text?: string | null;
 }
 export interface SetOrder {
   entries: ResolvedOccurrence[];

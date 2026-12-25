@@ -40,6 +40,7 @@ fn settings(revisions: &[String]) -> StartRig {
     let mut output = input.clone();
     output.direction = oxidal_audio::Direction::Playback;
     StartRig {
+        active_position: 0,
         midi: None,
         revision: revisions[0].clone(),
         recall: None,
@@ -329,12 +330,17 @@ fn a_long_echo_keeps_every_repeat_after_switching_away() {
         let mut rig = ResidentSet::new(&store, &world, &chosen, 1 << 24).unwrap();
         // The same echo, never switched away from.
         let mut reference = ResidentSet::new(&store, &world, &settings(&[a]), 1 << 24).unwrap();
+        rig.set_host_tempo(Some(120.0), Some(oxidal_lv2::TapNote::Eighth));
+        rig.set_host_tempo(tempo, None);
         rig.set_host_tempo(tempo, None);
         reference.set_host_tempo(tempo, None);
         let mut loudest = [0.0f32; 2];
         for block in 0..9000 {
             if block == 150 {
                 switch(&mut rig, &b);
+            }
+            if matches!(block, 150 | 250 | 1000) {
+                rig.set_host_tempo(tempo, None);
             }
             let input: [f32; 64] = std::array::from_fn(|i| {
                 if block < 75 {
@@ -366,4 +372,76 @@ fn a_long_echo_keeps_every_repeat_after_switching_away() {
         assert!(loudest.iter().all(|peak| *peak > 1e-3), "{loudest:?}");
         std::fs::remove_dir_all(root).unwrap();
     }
+}
+
+#[test]
+#[ignore = "Requires the Oxidal Pitch LV2 bundle"]
+fn pitch_isolation_keeps_direct_audio_immediate_in_both_directions() {
+    let path = std::env::var_os("OXIDAL_PITCH_LV2_BUNDLE").expect("Pitch bundle");
+    let world = World::bundle(std::path::Path::new(&path)).unwrap();
+    let root = std::env::temp_dir().join(format!("oxidal-pitch-bank-{}", std::process::id()));
+    let store = BundleStore::new(root.clone());
+    let make = |name: &str, enabled: bool, shift: i32, preserve: bool| {
+        let mut host = echo(name, preserve).manifest().clone();
+        let effect = &mut host.oxidal.as_mut().unwrap().lv2[0];
+        effect.plugin_uri = "urn:oxidal:plugin:pitch#stereo".into();
+        effect.controls = [
+            ("enabled", i32::from(enabled)),
+            ("semitones", shift),
+            ("step", 1),
+            ("tonality", 20000),
+            ("window", 1),
+            ("input_mode", 0),
+            ("mix", 1),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.into(), f64::from(v)))
+        .collect();
+        let rig = Bundle::from_parts(serde_json::to_vec(&host).unwrap(), BTreeMap::new()).unwrap();
+        store.save(&rig).unwrap()
+    };
+    for (preserve, incoming_preserve, shift) in [
+        (true, true, 0),
+        (true, true, -1),
+        (false, false, -1),
+        (true, false, -1),
+    ] {
+        let direct = make("Direct", false, 0, preserve);
+        let shifted = make("Pitch", true, shift, incoming_preserve);
+        let mut start = settings(&[direct.clone(), shifted.clone()]);
+        start.stream.input.periods = 4;
+        start.stream.output.periods = 4;
+        let mut rig = ResidentSet::new(&store, &world, &start, 1 << 24).unwrap();
+        let process = |rig: &mut ResidentSet, input: &[f32; 64]| {
+            let mut left = [0.; 64];
+            let mut right = [0.; 64];
+            rig.process(&[input, input], &mut [&mut left, &mut right])
+                .unwrap();
+            assert_eq!(left, right);
+            left
+        };
+        let impulse = std::array::from_fn(|i| if i == 0 { 0.25 } else { 0. });
+        assert_eq!(rig.snapshot().latency_frames, 0);
+        assert_eq!(process(&mut rig, &impulse), impulse);
+        let constant = [0.125; 64];
+        for _ in 0..40 {
+            assert_eq!(process(&mut rig, &constant), constant);
+        }
+        for (revision, delay) in [(&shifted, 768), (&direct, 0), (&shifted, 768), (&direct, 0)] {
+            switch(&mut rig, revision);
+            for block in 0..72 {
+                let out = process(&mut rig, &constant);
+                for sample in out {
+                    assert!(
+                        (0.05..0.20).contains(&sample),
+                        "unexpected dip or swell at {block}: {sample}, target delay {delay}, shift {shift}, preserve {preserve}/{incoming_preserve}"
+                    );
+                }
+            }
+            assert!(!rig.switching());
+            assert_eq!(rig.snapshot().latency_frames, delay);
+        }
+        assert_eq!(process(&mut rig, &impulse), impulse);
+    }
+    std::fs::remove_dir_all(root).unwrap();
 }

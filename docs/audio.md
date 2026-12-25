@@ -74,15 +74,17 @@ Four periods hold 256 frames (5.33 ms) in each direction. More periods can absor
 Choose **Library → Mine → ⋯ → Play when Oxidal starts**, or set it in the
 audio settings. There are three choices.
 
-| Choice           | Behaviour                                                                                   |
-| ---------------- | ------------------------------------------------------------------------------------------- |
-| **Stay silent**  | Audio waits until you start it.                                                             |
-| **Last session** | Plays the last preset you played, as saved. Each preset you start or switch to replaces it. |
-| **A preset**     | Plays one pinned saved version. Later playing does not change it.                           |
+| Choice           | Behaviour                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| **Stay silent**  | Audio waits until you start it.                                                            |
+| **Last session** | Restores the last saved preset you played, its last confirmed scene and its prepared bank. |
+| **A preset**     | Plays one pinned saved version. Later playing does not change it.                          |
 
 - A failed or cancelled start, automatic recovery and Save alone do not change
   the choice.
-- Last session follows only while play at power-on is on.
+- Last session follows only while play at power-on is on. A scene change takes effect
+  for startup once the fade finishes. The saved scene loads before audio begins.
+  Older startup records without a scene use the preset’s initial scene.
 - Start-up uses the preset's saved values. Unsaved edits and temporary live
   values are not included.
 - Before you pin, save and play the saved version. Decide Keep or Discard on

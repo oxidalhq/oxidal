@@ -27,6 +27,9 @@ const HOME_FIRST: Duration = Duration::from_secs(120);
 const HOME_LONGEST: Duration = Duration::from_secs(300);
 /// Remembered networks tried in one look; each try can take up to the nmcli wait.
 const HOME_TRIES: usize = 3;
+/// Keep the radio available across a phone lock or a short break in a set.
+const REJOIN_WINDOW: Duration = Duration::from_secs(600);
+const STATION_POLL: Duration = Duration::from_secs(15);
 
 /// Outcome of one look for remembered Wi-Fi while the recovery hotspot is up.
 #[derive(Debug, PartialEq, Eq)]
@@ -270,6 +273,8 @@ pub struct Network {
     home_checked: Instant,
     home_wait: Duration,
     hotspot_seen: bool,
+    station_checked: Option<Instant>,
+    last_client: Option<Instant>,
     region: PathBuf,
 }
 impl Default for Network {
@@ -284,6 +289,8 @@ impl Default for Network {
             home_checked: Instant::now(),
             home_wait: HOME_FIRST,
             hotspot_seen: false,
+            station_checked: None,
+            last_client: None,
             region: "/etc/default/oxidal-wireless".into(),
         }
     }
@@ -452,6 +459,10 @@ impl Network {
         if !self.connections.join("oxidal.nmconnection").is_file() {
             return Err("Recovery hotspot is unavailable");
         }
+        if !immediate && settings.mode != crate::policy::Mode::Never && self.rejoining() {
+            self.policy_candidate = None;
+            return Ok(());
+        }
         let state = self.status(true).await?;
         let radio = state
             .interfaces
@@ -503,6 +514,14 @@ impl Network {
             ])
             .await?;
         } else if !wanted && (ap || radio.state != "connected") {
+            // A phone can associate during the policy scan.
+            if ap
+                && !immediate
+                && settings.mode != crate::policy::Mode::Never
+                && self.observe_clients(&radio.name).await?
+            {
+                return Ok(());
+            }
             for id in visible {
                 if nm(&[
                     "connection",
@@ -539,6 +558,48 @@ impl Network {
         }
         Ok(())
     }
+    fn rejoining(&self) -> bool {
+        self.last_client
+            .is_some_and(|at| at.elapsed() < REJOIN_WINDOW)
+    }
+
+    async fn observe_clients(&mut self, interface: &str) -> Result<bool> {
+        let stations = run("/usr/sbin/iw", &["dev", interface, "station", "dump"]).await?;
+        // A nonempty response, even from an unfamiliar driver, is not proof
+        // that switching the radio away from the hotspot is safe.
+        if !stations.trim().is_empty() {
+            if !self.rejoining() {
+                eprintln!("Recovery hotspot: client activity, deferring automatic Wi-Fi retries");
+            }
+            self.last_client = Some(Instant::now());
+        }
+        Ok(self.rejoining())
+    }
+
+    async fn sample_hotspot(&mut self) -> Result<()> {
+        let devices = nm(&[
+            "--fields",
+            "DEVICE,TYPE,STATE,CONNECTION",
+            "device",
+            "status",
+        ])
+        .await?;
+        for row in devices.lines() {
+            let parts = fields(row);
+            if parts.len() == 4
+                && parts[1] == "wifi"
+                && parts[2] == "connected"
+                && parts[3] == "oxidal-hotspot"
+            {
+                self.observe_clients(&parts[0]).await?;
+                return Ok(());
+            }
+        }
+        self.last_client = None;
+        self.hotspot_seen = false;
+        Ok(())
+    }
+
     pub async fn tick(&mut self) {
         if self.pending.is_none() && self.state_dir.join("pending.json").exists() {
             if self.recover().await.is_err() {
@@ -557,20 +618,33 @@ impl Network {
                     "Network recovery needs attention; recovery will retry after service restart"
                         .into();
             }
+            // Give the restored connection a full tick before automatic work.
+            return;
         }
-        if self.pending.is_none()
-            && !self.state_dir.join("pending.json").exists()
-            && self.policy_checked.elapsed() >= Duration::from_secs(30)
+        if self.pending.is_some() || self.state_dir.join("pending.json").exists() {
+            return;
+        }
+        if self.connections.join("oxidal.nmconnection").is_file()
+            && self
+                .station_checked
+                .is_none_or(|last| last.elapsed() >= STATION_POLL)
         {
+            self.station_checked = Some(Instant::now());
+            if self.sample_hotspot().await.is_err() {
+                // Retry on the next sample. A read failure must not drop clients.
+                self.station_checked = Some(Instant::now());
+                self.policy_checked = Instant::now();
+                self.home_checked = Instant::now();
+                return;
+            }
+        }
+        if self.policy_checked.elapsed() >= Duration::from_secs(30) {
             self.policy_checked = Instant::now();
             if self.reconcile_policy(false).await.is_err() {
                 self.message = "Automatic hotspot check will retry".into();
             }
         }
-        if self.pending.is_none()
-            && !self.state_dir.join("pending.json").exists()
-            && self.home_checked.elapsed() >= self.home_wait
-        {
+        if self.home_checked.elapsed() >= self.home_wait {
             self.check_home().await;
         }
     }
@@ -634,8 +708,7 @@ impl Network {
                 return Ok(Home::Idle);
             }
         }
-        let stations = run("/usr/sbin/iw", &["dev", &radio.name, "station", "dump"]).await?;
-        if stations.lines().any(|line| line.starts_with("Station ")) {
+        if self.rejoining() || self.observe_clients(&radio.name).await? {
             return Ok(Home::InUse);
         }
         let mut tries = Vec::new();
@@ -670,6 +743,11 @@ impl Network {
             return Ok(Home::Idle);
         }
         let interface = radio.name.clone();
+        // Checking the saved SSIDs can take several seconds. Check again
+        // immediately before the first operation that interrupts the AP.
+        if self.observe_clients(&interface).await? {
+            return Ok(Home::InUse);
+        }
         for uuid in tries {
             if nm(&["connection", "up", "uuid", &uuid, "ifname", &interface])
                 .await
@@ -2185,6 +2263,7 @@ mod tests {
         let mut commands = saved_status(false);
         commands.extend(responses(&[
             ("iw dev wlan0 station dump", Ok("")),
+            ("iw dev wlan0 station dump", Ok("")),
             (HOME_UP, Ok("")),
         ]));
         COMMANDS
@@ -2195,6 +2274,65 @@ mod tests {
             })
             .await;
     }
+    #[tokio::test]
+    async fn client_joining_during_profile_lookup_prevents_the_retry() {
+        let fixture = Fixture::new();
+        save_client(&fixture);
+        let mut network = fixture.network();
+        network.hotspot_seen = true;
+        let mut commands = saved_status(false);
+        commands.extend(responses(&[
+            ("iw dev wlan0 station dump", Ok("")),
+            ("iw dev wlan0 station dump", Ok("Station phone")),
+        ]));
+        COMMANDS
+            .scope(RefCell::new(commands), async {
+                assert_eq!(network.return_home().await.unwrap(), Home::InUse);
+                COMMANDS.with(|q| assert!(q.borrow().is_empty()));
+            })
+            .await;
+    }
+
+    #[tokio::test]
+    async fn short_disconnect_defers_scans_and_remembered_wifi_but_not_forever() {
+        let fixture = Fixture::new();
+        save_client(&fixture);
+        let mut network = fixture.network();
+        network.hotspot_seen = true;
+        let mut commands = responses(&[
+            (
+                "DEVICE,TYPE,STATE,CONNECTION",
+                Ok("wlan0:wifi:connected:oxidal-hotspot"),
+            ),
+            ("iw dev wlan0 station dump", Ok("Station phone")),
+            (
+                "DEVICE,TYPE,STATE,CONNECTION",
+                Ok("wlan0:wifi:connected:oxidal-hotspot"),
+            ),
+            ("iw dev wlan0 station dump", Ok("")),
+        ]);
+        commands.extend(saved_status(false));
+        commands.extend(saved_status(false));
+        commands.extend(responses(&[
+            ("iw dev wlan0 station dump", Ok("")),
+            ("iw dev wlan0 station dump", Ok("")),
+            (HOME_UP, Ok("")),
+        ]));
+        COMMANDS
+            .scope(RefCell::new(commands), async {
+                network.sample_hotspot().await.unwrap();
+                network.sample_hotspot().await.unwrap();
+                network.last_client = Some(Instant::now() - Duration::from_secs(360));
+                assert_eq!(network.return_home().await.unwrap(), Home::InUse);
+                write_policy(&fixture, crate::policy::Mode::NoRemembered, "");
+                network.reconcile_policy(false).await.unwrap();
+                network.last_client = Some(Instant::now() - REJOIN_WINDOW);
+                assert_eq!(network.return_home().await.unwrap(), Home::Back);
+                COMMANDS.with(|q| assert!(q.borrow().is_empty()));
+            })
+            .await;
+    }
+
     #[tokio::test]
     async fn joined_hotspot_is_left_alone() {
         let fixture = Fixture::new();
@@ -2241,6 +2379,7 @@ mod tests {
         for _ in 0..2 {
             commands.extend(saved_status(false));
             commands.extend(responses(&[
+                ("iw dev wlan0 station dump", Ok("")),
                 ("iw dev wlan0 station dump", Ok("")),
                 (
                     HOME_UP,
@@ -2320,7 +2459,10 @@ mod tests {
                 ("--get-values 802-11-wireless.ssid", Ok(ssid)),
             ]));
             if expected == Home::Back {
-                commands.extend(responses(&[(HOME_UP, Ok(""))]));
+                commands.extend(responses(&[
+                    ("iw dev wlan0 station dump", Ok("")),
+                    (HOME_UP, Ok("")),
+                ]));
             }
             COMMANDS
                 .scope(RefCell::new(commands), async {

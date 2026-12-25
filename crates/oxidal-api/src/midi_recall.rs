@@ -6,7 +6,7 @@
 //! A Program binding inside the sounding preset wins over global recall.
 mod bank;
 use crate::Shared;
-pub(crate) use bank::switch_bank;
+pub(crate) use bank::{arm_start, direct_selection, switch_bank};
 use oxidal_audio::{
     lifecycle::{AudioAction, AudioCommand, AudioPhase, StartAudio},
     midi::Message,
@@ -52,6 +52,9 @@ pub struct AutoScene {
     pub rig_session: String,
     /// MIDI program number of the first rig switch on this page, starting at zero.
     pub page_start: u8,
+    /// No program has identified this input's page since connection.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub awaiting_page: bool,
     /// Position of the last confirmed scene switch, starting at zero.
     pub selected: Option<u8>,
 }
@@ -800,6 +803,7 @@ async fn recall_target(
                             });
                         if changes_effect {
                             let mut settings = state.configured.ok_or("Missing playing rig")?;
+                            settings.active_position = 0;
                             settings.prepared.clear();
                             shared
                                 .rig_playback
@@ -863,6 +867,7 @@ async fn recall_target(
                 }
                 RecallPolicy::Loads => {
                     let settings = StartRig {
+                        active_position: 0,
                         revision: target.id.clone(),
                         stream: audio_stream()?,
                         recall: None,

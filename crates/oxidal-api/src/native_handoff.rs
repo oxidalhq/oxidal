@@ -104,6 +104,7 @@ async fn handoff_working_rig(
     .await
     .map_err(|_| "Working rig check failed")??;
     let settings = StartRig {
+        active_position: 0,
         revision: target.clone(),
         stream: config.stream,
         recall: None,

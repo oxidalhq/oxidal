@@ -2,9 +2,26 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { ArrowsClockwise } from '@phosphor-icons/react';
+import { ArrowsClockwise, WifiSlash } from '@phosphor-icons/react';
 
 import './focus-loading.css';
+
+/** A quiet status over the last confirmed map. Panning stays available. */
+export function FocusConnection() {
+  return (
+    <div
+      data-focus-connection=""
+      role="status"
+      className="shadow-sm pointer-events-none absolute top-2 left-1/2 z-10 flex w-max max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-card/95 px-3 py-1.5 text-xs font-medium text-foreground"
+    >
+      <WifiSlash aria-hidden="true" className="size-4 shrink-0" />
+      <span>Connection lost · Reconnecting…</span>
+      <span className="sr-only">
+        The playing sound is unknown. Check the Wi-Fi or cable connection.
+      </span>
+    </div>
+  );
+}
 
 export function FocusLoading({
   label,

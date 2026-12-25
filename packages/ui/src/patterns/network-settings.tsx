@@ -278,9 +278,10 @@ export function NetworkSettings({
       </SettingGroup>
       <SettingGroup title="Hotspot">
         <Description className="mb-1">
-          A hotspot is Oxidal's own Wi-Fi network. Where there is no Wi-Fi to
-          join, connect your phone or tablet to it like any other network. It
-          has no internet, so your phone may say so: stay connected.
+          For a gig, choose Always before the show to keep the hotspot on
+          between songs. Join it in your phone’s Wi-Fi settings, stay connected
+          without internet and open https://10.42.0.1. Switch back to your usual
+          setting when you get home.
         </Description>
         <SettingRow label="Turn the hotspot on">
           <Select

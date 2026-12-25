@@ -180,7 +180,8 @@ pub fn required() -> Vec<String> {
             .map(|(_, to)| format!("lv2/littlefly.lv2/{to}")),
     );
     for effect in [
-        "bloom", "sustain", "echo", "motion", "moment", "fuzz", "wah", "pitch", "hold", "swell",
+        "bloom", "sustain", "echo", "motion", "moment", "fuzz", "wah", "filter", "pitch", "hold",
+        "swell",
     ] {
         for file in [
             "manifest.ttl".into(),

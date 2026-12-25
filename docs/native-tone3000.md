@@ -63,12 +63,32 @@ and nam-a2-engine `69e58b7`, plus JUCE 9.0.7. Oxidal follows TONE3000 release
 tags, not `main`. `native/tone3000/build.py` refuses a pinned revision that the
 recorded release tag does not name.
 
-- **Capture engine.** A2-Lite and A2-Full captures run on nam-a2-engine's
+- **Capture engine.** By default A2-Lite and A2-Full use nam-a2-engine's
   `simd` engine (NEON on the Pi). Other captures use NeuralAmpModelerCore.
-  Settings › Running engine shows which engine is installed, read from
-  `GET /api/v1/native/engine`. On a development unit, `OXIDAL_A2_ENGINE=core`
-  in the worker's environment keeps A2 captures on NeuralAmpModelerCore for
-  comparison; Settings then says so.
+  On Linux ARM64 the experimental `cortex_a76_full` device setting selects
+  the Cortex-A76 implementation for Full. Lite stays on NEON. Other builds
+  retain the standard engine. The worker selects its factory once, before
+  loading models. `GET /api/v1/native/engine` describes a new worker.
+  After a change, restart playback and check the rig worker's startup log
+  for `neon-lite+a76-full`. For development comparisons the environment
+  variable `OXIDAL_A2_ENGINE` takes precedence. Use `simd`, `a76` or `core`.
+- **Multi-core overrides.** An optional `rig_multi_core` object in the device
+  settings maps up to 1,024 exact saved rig revisions (64 lowercase hex
+  digits) to booleans. During preparation the worker sets and verifies the
+  switch on each native processor in a matching rig. Other rigs inherit the
+  device choice. Saving a new revision requires a fresh decision. Neither
+  setting travels with a preset. To change these experimental options, read
+  `GET /api/v1/native/defaults`, keep the other settings intact and post the
+  complete `settings` with the current `expected_revision` to the same route.
+  Omit a revision to restore inheritance. Remove all experimental settings and
+  restart playback before reverting to an older build.
+- **Thread stacks.** On Linux with glibc, the optional device setting
+  `compact_worker_stacks` limits the default stack of newly created threads
+  to 2 MiB in the live rig worker. Existing stacks and explicitly requested
+  sizes stay unchanged. Check the startup log for the actual sizes. The
+  worker still locks memory. This experiment requires testing the intended
+  plugin set before live use. Clear the setting and restart playback to
+  restore system defaults.
 - **Settled A2 inputs.** When a rig receives silence during a switch, the
   SIMD adapter can reuse a settled output, including any DC offset. It first
   runs at least 6,347 identical input samples and checks a full processing
@@ -76,6 +96,19 @@ recorded release tag does not name.
   that entire block. Delay, reverb and cabinet processing continue. The
   native build compares the patched adapter with both original SIMD engines
   through settling, very small signals, irregular block sizes and resets.
+- **Phase scheduling.** With Multi-core on, the NAM host checks each
+  oversampling phase of every active voice. If the current input and previous
+  output are constant within each phase, the calling thread runs the phases
+  itself. Even a constant block goes through the model. A moving input or
+  prior output can use the worker pool again. This scheduling choice leaves
+  the model history, oversampling factor and downstream effects intact.
+- **Waiting for helpers.** On Linux with C++20 atomic wait support the
+  caller runs unclaimed work first. After 64 scans without progress it can
+  sleep on a slot already claimed by another worker. Only the publisher can
+  reuse the slot. The worker marks it done and wakes the publisher if needed.
+  This frees a CPU for the helper when several rigs overlap. All phases still
+  finish before the buffers are reused. The worker test covers nested lanes,
+  delayed completion, slot reuse and restarting with zero, one or three helpers.
 - **Routing.** TONE3000 0.0.14 rigs have four lanes in signal order: blocks
   before the split, the Left and Right chains, and blocks after the merge.
   Oxidal reads, draws, edits and saves all four. Oxidal's own lane codes are 0
@@ -87,6 +120,14 @@ recorded release tag does not name.
   preset and is heard only while the rig plays one chain.
 - **Loudness.** Oxidal keeps the ±24 dB limit on capture loudness gain that
   TONE3000 0.0.14 removed, so wrong loudness metadata cannot add more.
+- **Cabinet impulses.** For files with an estimated length of 8,192 through
+  48,000 samples at the 48 kHz chain rate, the first 512 samples use small
+  convolution blocks. The rest use larger blocks, with products from older
+  input spread over successive callbacks. This keeps the full trimmed
+  response and adds no processing delay. File loading, resampling, cabinet
+  classification and gain use the same rules as before. The native test
+  checks both channels at 64 frames against the original convolver and the
+  input impulse, including the last tap after a reset.
 - **Long IRs.** TONE3000 0.0.14 can run each long IR's tail on its own
   realtime thread. Oxidal builds without it (`OXIDAL_IR_TAIL_THREAD=0`): the
   whole IR runs in one convolver on the audio thread, as before. Turn it on

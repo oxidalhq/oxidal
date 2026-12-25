@@ -155,6 +155,7 @@ pub(super) fn qualify_capture_scenes(bundle: &Bundle, root: &Path) -> Result<()>
     let path = root.join("rigs");
     let revision = BundleStore::new(path.clone()).save(bundle)?;
     let start = StartRig {
+        active_position: 0,
         midi: None,
         prepared: Vec::new(),
         revision,
@@ -207,6 +208,7 @@ pub fn qualify_partition(bundle: &Bundle, root: &Path) -> Result<()> {
     let store = BundleStore::new(path.clone());
     let revision = store.save(bundle)?;
     let start = StartRig {
+        active_position: 0,
         midi: None,
         prepared: Vec::new(),
         revision: revision.clone(),
@@ -273,6 +275,7 @@ pub fn qualify_partition(bundle: &Bundle, root: &Path) -> Result<()> {
     send(
         &mut recalled,
         &StartRig {
+            active_position: 0,
             midi: None,
             prepared: Vec::new(),
             revision: saved,
@@ -398,6 +401,7 @@ pub fn qualify(world: &World, bundle: &Bundle, root: &Path) -> Result<()> {
         world,
         SaveRequest {
             settings: StartRig {
+                active_position: 0,
                 midi: None,
                 prepared: Vec::new(),
                 revision: revision.clone(),
@@ -420,6 +424,7 @@ pub fn qualify(world: &World, bundle: &Bundle, root: &Path) -> Result<()> {
     drop(eq_recalled);
     drop(eq_only);
     let start = StartRig {
+        active_position: 0,
         midi: None,
         prepared: Vec::new(),
         revision: revision.clone(),
@@ -545,6 +550,7 @@ pub fn qualify(world: &World, bundle: &Bundle, root: &Path) -> Result<()> {
         world,
         SaveRequest {
             settings: StartRig {
+                active_position: 0,
                 midi: None,
                 prepared: Vec::new(),
                 revision: saved.clone(),
@@ -577,6 +583,7 @@ pub fn qualify(world: &World, bundle: &Bundle, root: &Path) -> Result<()> {
     send(
         &mut child,
         &StartRig {
+            active_position: 0,
             midi: None,
             prepared: Vec::new(),
             revision: saved,
@@ -647,6 +654,7 @@ pub fn qualify(world: &World, bundle: &Bundle, root: &Path) -> Result<()> {
         world,
         SaveRequest {
             settings: StartRig {
+                active_position: 0,
                 midi: None,
                 prepared: Vec::new(),
                 revision: shared_revision,
@@ -849,6 +857,7 @@ pub fn qualify_models(world: &World, bundle: &Bundle, root: &Path) -> Result<()>
         world,
         SaveRequest {
             settings: StartRig {
+                active_position: 0,
                 midi: None,
                 revision: revision.clone(),
                 stream: stream(),
@@ -909,6 +918,7 @@ pub fn qualify_models(world: &World, bundle: &Bundle, root: &Path) -> Result<()>
     )?;
     let received = replies(&mut child)?;
     let start = StartRig {
+        active_position: 0,
         midi: None,
         revision: revision.clone(),
         stream: stream(),
@@ -1046,6 +1056,7 @@ pub fn qualify_scenes(bundle: &Bundle, root: &Path, world: &World) -> Result<()>
     let store = BundleStore::new(path.clone());
     let revision = store.save(bundle)?;
     let start = StartRig {
+        active_position: 0,
         midi: Some(oxidal_audio::midi::Settings {
             input: "hw:Unavailable,0,0".into(),
             channel: 1,
@@ -1319,6 +1330,7 @@ pub fn qualify_scenes(bundle: &Bundle, root: &Path, world: &World) -> Result<()>
     send(
         &mut restored,
         &StartRig {
+            active_position: 0,
             revision: saved,
             ..start
         },
@@ -1337,6 +1349,7 @@ pub(super) fn qualify_warm_scenes(bundle: &Bundle, root: &Path) -> Result<()> {
     let path = root.join("rigs");
     let revision = BundleStore::new(path.clone()).save(bundle)?;
     let start = StartRig {
+        active_position: 0,
         midi: None,
         prepared: vec![],
         revision,

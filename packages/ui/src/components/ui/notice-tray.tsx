@@ -53,6 +53,7 @@ export function NoticeTray({
           <div
             key={`${notice.id}-${notice.text}`}
             role={notice.tone === 'error' ? 'alert' : 'status'}
+            data-notice={notice.id}
             data-tone={notice.tone}
             className={cn(
               'pointer-events-auto grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 rounded-lg border border-l-4 border-border bg-raised py-1.5 pr-1.5 pl-3 text-sm text-foreground shadow-raised',

@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom';
 
 import { Eyebrow } from '../components/ui/text';
 import { BarSlotContext } from './dock-context';
+import { ScreenAwakeButton } from './screen-awake';
 
 /**
  * The Rig's heading: the playing preset (`identity`), its main action
@@ -20,7 +21,7 @@ import { BarSlotContext } from './dock-context';
 export function RigHeading({
   playing,
   identity,
-  primary,
+  primary: mainAction,
   children,
 }: {
   playing: boolean;
@@ -29,6 +30,12 @@ export function RigHeading({
   primary?: ReactNode;
   children: ReactNode;
 }) {
+  const primary = (
+    <>
+      {mainAction}
+      <ScreenAwakeButton />
+    </>
+  );
   const slots = useContext(BarSlotContext);
   // On a phone the opened capsule has no room for the rest: a row in the page
   // holds them, and anything the preset picker adds (such as its linked mix).
@@ -50,7 +57,7 @@ export function RigHeading({
         >
           {createPortal(identity, slots.identity)}
         </BarSlotContext.Provider>
-        {primary && createPortal(primary, slots.actions)}
+        {createPortal(primary, slots.actions)}
         {slots.extras ? (
           createPortal(actions, slots.extras)
         ) : (

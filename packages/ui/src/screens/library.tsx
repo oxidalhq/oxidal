@@ -455,6 +455,8 @@ function BankDemo() {
         index === 1 ? 'Download the missing capture first.' : undefined,
     })),
   ];
+  const [whole, setWhole] = useState(false);
+  const [library, setLibrary] = useState('');
   const [guide, setGuide] = useState(false);
   const [upcoming, setUpcoming] = useState<string[]>();
   const [entries, setEntries] = useState<
@@ -584,6 +586,11 @@ function BankDemo() {
         )}
       </GaplessManager>
       <BankPlanning
+        whole={whole}
+        onWhole={setWhole}
+        outside={whole ? [{ id: 'atlas', name: 'All-Night Atlas' }] : []}
+        library={library}
+        onLibrary={setLibrary}
         readOrder={async () => ({
           songs: ['blue', 'ambient'],
           current: 'Slow Blues',

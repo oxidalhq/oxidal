@@ -42,7 +42,12 @@ pub(super) struct RigPlayback {
     executable: Option<PathBuf>,
     preset_dir: PathBuf,
 }
+pub(super) struct MidiOutputs {
+    pub events: mpsc::Sender<crate::midi_recall::Event>,
+    pub action: watch::Sender<crate::midi_recall::MidiAction>,
+}
 struct Worker {
+    arm_scenes: bool,
     child: Child,
     input: Option<ChildStdin>,
     output: Option<BufReader<ChildStdout>>,
@@ -120,7 +125,7 @@ struct Owner {
     protect: Arc<crate::protect::Protect>,
     levels: Arc<crate::levels::Levels>,
     midi_map: Arc<oxidal_presets::MidiMapStore>,
-    midi_events: mpsc::Sender<crate::midi_recall::Event>,
+    midi: MidiOutputs,
     boot: Arc<Policy>,
     executable: Option<PathBuf>,
     /// Passed to workers so they read renders from the daemon's media store.
@@ -135,7 +140,7 @@ struct Owner {
     confirmed: Option<StartRig>,
     follow_preparation: Option<String>,
     recovery_due: Option<Instant>,
-    resume: Option<crate::device_wait::Wait<StartRig>>,
+    resume: Option<crate::device_wait::Wait<(StartRig, Option<String>)>>,
     state: RigAudioState,
     updates: watch::Sender<RigAudioState>,
 }
@@ -176,7 +181,7 @@ impl Owner {
                     .is_some_and(|settings| {
                         settings.for_source(seen.source).scene(message).is_some()
                     });
-            let _ = self.midi_events.try_send(crate::midi_recall::Event {
+            let _ = self.midi.events.try_send(crate::midi_recall::Event {
                 origin: self.state.configured.as_ref().and_then(|p| {
                     crate::switch_layout::Origin::from_settings(
                         oxidal_presets::LibraryKind::Rig,
@@ -360,6 +365,15 @@ impl Owner {
             .control
             .as_ref()
             .is_none_or(|old| old.revision != reply.control.revision);
+        // A scene can finish on a later status poll, including a MIDI recall
+        // handled inside the worker. Ignore intermediate fades and first readback.
+        let scene_changed = self.state.phase == AudioPhase::Running
+            && !reply.control.scene_transitioning
+            && reply.control.scene.is_some()
+            && reply.error.is_none()
+            && self.state.control.as_ref().is_some_and(|previous| {
+                previous.scene_transitioning || previous.scene != reply.control.scene
+            });
         settings.recall = Some(reply.control.recall());
         if changed {
             self.state.revision += 1;
@@ -371,6 +385,9 @@ impl Owner {
         self.state.control = Some(reply.control);
         self.state.telemetry = Some(reply.telemetry);
         self.state.processed_frames = reply.processed_frames;
+        if scene_changed {
+            self.follow_confirmed();
+        }
         self.publish();
         Ok(())
     }
@@ -427,7 +444,9 @@ impl Owner {
                 let missing = !crate::device_wait::present(&confirmed.stream.output.endpoint);
                 let stream = confirmed.stream.clone();
                 self.resume = Some(crate::device_wait::Wait::after_fault(
-                    confirmed, &stream, missing,
+                    (confirmed, None),
+                    &stream,
+                    missing,
                 ));
                 self.state.waiting_for_device = missing;
             }
@@ -457,9 +476,6 @@ impl Owner {
         )
         .await
         .map_err(|_| "Mixed worker response timed out".to_owned())?
-    }
-    async fn start(&mut self, settings: StartRig) -> Result<(), String> {
-        self.start_reserved(settings, None).await
     }
     async fn start_reserved(
         &mut self,
@@ -538,6 +554,7 @@ impl Owner {
             Ok((input, output, reply))
         });
         self.worker = Some(Worker {
+            arm_scenes: false,
             child,
             input: None,
             output: None,
@@ -708,7 +725,12 @@ impl Owner {
     }
     // The device owns the stream and rollback even if the browser disconnects.
     // @see docs/library.md#gapless-preset-switching
-    async fn prepare_bank(&mut self, revisions: Vec<String>) -> Result<(), String> {
+    async fn prepare_bank(
+        &mut self,
+        mut revisions: Vec<String>,
+        active_position: usize,
+        library: Option<String>,
+    ) -> Result<(), String> {
         let control = self.state.control.as_ref();
         if self.state.phase != AudioPhase::Running
             || control
@@ -743,9 +765,38 @@ impl Owner {
         if revisions.is_empty() || revisions.iter().any(|id| !bank.revisions.contains(id)) {
             return Err("Review the current Gapless Bank before preparing".into());
         }
-        self.flush_trial_history().await?;
         let previous = self.state.configured.clone().ok_or("Missing playing rig")?;
+        if let Some(outside) = library {
+            if !bank.revisions.contains(&previous.revision)
+                || bank.revisions.contains(&outside)
+                || active_position > revisions.len()
+                || revisions.len() + 1 != bank.revisions.len()
+            {
+                return Err("Prepare the complete bank before adding a Library rig".into());
+            }
+            // Check the bundle before releasing the playing worker.
+            let bundles = self.root.clone();
+            let id = outside.clone();
+            tokio::task::spawn_blocking(move || {
+                oxidal_presets::BundleStore::new(bundles)
+                    .read(&id)
+                    .map(|_| ())
+            })
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string())?;
+            revisions.push(outside);
+        }
+        if control.is_some_and(|c| {
+            c.prepared
+                .iter()
+                .any(|p| p.modified && !revisions.contains(&p.revision))
+        }) {
+            return Err("Save the edited preset before removing it from the prepared group".into());
+        }
+        self.flush_trial_history().await?;
         let mut next = previous.clone();
+        next.active_position = active_position;
         next.prepared = revisions
             .into_iter()
             .map(|revision| {
@@ -758,7 +809,12 @@ impl Owner {
             })
             .collect();
         next.validate()?;
-        self.replace_configuration(next, Some(previous)).await
+        let playing = next.revision.clone();
+        self.replace_configuration(next, Some(previous)).await?;
+        if self.rollback.is_some() {
+            self.follow_preparation = Some(playing);
+        }
+        Ok(())
     }
     async fn replace_configuration(
         &mut self,
@@ -1143,7 +1199,15 @@ impl Owner {
                 if safety_stop {
                     self.keep_previous_stream();
                 }
-                self.command(command, safety_stop, false).await
+                let selected = matches!(command.action, RigAudioAction::Start { .. });
+                let state = self.command(command, safety_stop, false).await?;
+                if selected
+                    && state.phase == AudioPhase::Starting
+                    && let Some(worker) = &mut self.worker
+                {
+                    worker.arm_scenes = true;
+                }
+                Ok(state)
             }
             OwnerRequest::Stop { id } => {
                 self.change.check_stop(AudioChangeOwner::Mixed, &id)?;
@@ -1326,6 +1390,9 @@ impl Owner {
         Ok(self.state.clone())
     }
     fn follow_confirmed(&mut self) {
+        if !self.boot.follows() {
+            return;
+        }
         if let Some(settings) = self.confirmed.clone() {
             let saved = self.root.parent().is_some_and(|root| {
                 oxidal_presets::CatalogStore::open(root.to_owned())
@@ -1340,7 +1407,13 @@ impl Owner {
                 return;
             }
             let settings = crate::audio_boot::saved_mixed(settings);
-            if let Err(error) = self.boot.follow(Choice::Mixed { settings }) {
+            let scene = self.state.control.as_ref().and_then(|control| {
+                let id = control.scene.as_ref()?;
+                let scenes = &control.scenes.as_ref()?.scenes;
+                (!control.scene_transitioning && scenes.iter().any(|s| &s.id == id))
+                    .then(|| id.clone())
+            });
+            if let Err(error) = self.boot.follow(Choice::Mixed { settings, scene }) {
                 self.state.error = Some(format!(
                     "Audio is playing, but startup could not be saved: {error}"
                 ));
@@ -1376,7 +1449,14 @@ impl Owner {
                 }
                 self.follow_preparation = Some(revision);
             }
-            RigAudioAction::PrepareBank { revisions } => self.prepare_bank(revisions).await?,
+            RigAudioAction::PrepareBank {
+                revisions,
+                active_position,
+                library,
+            } => {
+                self.prepare_bank(revisions, active_position, library)
+                    .await?
+            }
             RigAudioAction::Reconfigure { stream } => self.reconfigure(stream, restoring).await?,
             RigAudioAction::Stop => {
                 self.checkpoint();
@@ -1465,6 +1545,7 @@ impl Owner {
                     .ok_or("No mixed configuration")?;
                 next.revision = revision;
                 next.recall = None;
+                next.active_position = 0;
                 next.prepared.retain(|p| p.revision != next.revision);
                 next.validate()?;
                 self.state.configured = Some(next);
@@ -1886,13 +1967,9 @@ impl Owner {
                 {
                     return Err(self.fault("Unconfirmed resident switch".into()).await);
                 }
-                let mut settings = old.clone();
-                settings.revision = target.clone();
-                settings.prepared[index] = oxidal_engine::protocol::PreparedRecall {
-                    revision: old.revision,
-                    recall: self.state.control.as_ref().map(|c| c.recall()),
-                };
-                settings.recall = None;
+                let mut settings = old;
+                settings.recall = self.state.control.as_ref().map(|c| c.recall());
+                settings.select_prepared(index);
                 settings.midi = midi;
                 self.state.configured = Some(settings);
                 self.state.control = None;
@@ -1939,6 +2016,7 @@ impl Owner {
                         );
                     }
                     self.boot.set(Choice::Mixed {
+                        scene: None,
                         settings: self.confirmed.clone().ok_or("No confirmed mixed session")?,
                     })?;
                 } else {
@@ -1950,10 +2028,14 @@ impl Owner {
         }
         Ok(())
     }
-    fn wait_for_device(&mut self, settings: StartRig) {
+    fn wait_for_device(&mut self, settings: StartRig, scene: Option<String>) {
         let missing = !crate::device_wait::present(&settings.stream.output.endpoint);
         let stream = settings.stream.clone();
-        self.resume = Some(crate::device_wait::Wait::new(settings, &stream, missing));
+        self.resume = Some(crate::device_wait::Wait::new(
+            (settings, scene),
+            &stream,
+            missing,
+        ));
         self.state.waiting_for_device = missing;
     }
     fn cancel_wait(&mut self) {
@@ -1980,11 +2062,11 @@ impl Owner {
             self.state.waiting_for_device = wait.missing;
             self.changed();
         }
-        let Some(settings) = due else {
+        let Some((settings, scene)) = due else {
             return;
         };
         self.state.waiting_for_device = false;
-        if let Err(error) = self.start(settings).await {
+        if let Err(error) = self.start_with_scene(settings, None, scene).await {
             self.fault(error).await;
         }
     }
@@ -2043,6 +2125,17 @@ impl Owner {
                 if let Err(e) = result {
                     self.fault(e).await;
                 } else {
+                    // Startup is announced before the worker opens its MIDI inputs.
+                    // Arm once on the first status poll, before routing its first press.
+                    // A cancelled load drops its worker and the pending selection with it.
+                    if self
+                        .worker
+                        .as_mut()
+                        .is_some_and(|w| std::mem::take(&mut w.arm_scenes))
+                        && let Ok(map) = self.midi_map.snapshot()
+                    {
+                        crate::midi_recall::arm_start(&self.midi.action, &map, &self.state);
+                    }
                     self.forward_midi(previous_events);
                 }
             }
@@ -2103,7 +2196,7 @@ impl RigPlayback {
         levels: Arc<crate::levels::Levels>,
         context: OwnerContext,
         midi_map: Arc<oxidal_presets::MidiMapStore>,
-        midi_events: mpsc::Sender<crate::midi_recall::Event>,
+        midi: MidiOutputs,
     ) -> Result<Self, String> {
         let OwnerContext {
             library_access,
@@ -2164,7 +2257,7 @@ impl RigPlayback {
             protect,
             levels,
             midi_map,
-            midi_events,
+            midi,
             boot: policy.clone(),
             executable: config.rig_worker.clone(),
             media_dir: config.media_dir.clone(),
@@ -2191,9 +2284,9 @@ impl RigPlayback {
             .map_err(|_| "Library operation in progress during startup")?;
         tokio::spawn(async move {
             match boot {
-                Ok(Some(Choice::Mixed { settings })) if owner.executable.is_some() => {
-                    owner.wait_for_device(settings.clone());
-                    if let Err(error) = owner.start(settings).await {
+                Ok(Some(Choice::Mixed { settings, scene })) if owner.executable.is_some() => {
+                    owner.wait_for_device(settings.clone(), scene.clone());
+                    if let Err(error) = owner.start_with_scene(settings, None, scene).await {
                         owner.fault(error).await;
                         if owner.state.waiting_for_device {
                             owner.phase(AudioPhase::Stopped, None);
@@ -2563,7 +2656,24 @@ pub(super) async fn command(
         Ok(value) => value,
         Err(e) => return failure(StatusCode::CONFLICT, &e),
     };
-    let result = shared.rig_playback.dispatch(command).await;
+    let prior_midi = if matches!(command.action, RigAudioAction::Switch { .. }) {
+        shared.rig_playback.snapshot().control.map(|c| c.midi)
+    } else {
+        None
+    };
+    // Like footswitch recalls, a tap may arrive while the tempo follower
+    // holds the queue slot. Keep the original session and revision guards.
+    let result = match command.action {
+        RigAudioAction::Switch { .. }
+        | RigAudioAction::Scene { .. }
+        | RigAudioAction::HostUtility {
+            command: oxidal_audio::tools::HostUtility::OutputMute { .. },
+        } => shared.rig_playback.dispatch_recall(command).await,
+        _ => shared.rig_playback.dispatch(command).await,
+    };
+    if let (Some(previous), Ok(state)) = (prior_midi, &result) {
+        crate::midi_recall::direct_selection(&shared, &previous, state);
+    }
     if result.is_ok() || lowered {
         // Also restore the previous level if the scene was refused.
         crate::boosts::follow(&shared).await;
@@ -2628,7 +2738,11 @@ mod tests {
             RigAudioCommand {
                 session: s.session,
                 expected_revision: s.revision,
-                action: RigAudioAction::PrepareBank { revisions },
+                action: RigAudioAction::PrepareBank {
+                    revisions,
+                    active_position: 0,
+                    library: None,
+                },
             }
         };
         let original = rig.snapshot();
@@ -2739,7 +2853,10 @@ mod tests {
                     protect: Arc::new(crate::protect::Protect::new(root.join("protect.json"))),
                 },
                 Arc::new(oxidal_presets::MidiMapStore::new(root.join("presets"))),
-                mpsc::channel(1).0,
+                MidiOutputs {
+                    events: mpsc::channel(1).0,
+                    action: watch::channel(Default::default()).0,
+                },
             )
             .unwrap();
             let current = rig.snapshot();
@@ -2861,7 +2978,9 @@ mod tests {
             let settings: StartRig = serde_json::from_value(json!({"revision":"b".repeat(64),"stream":{"input":input,"output":output,"input_map":[0,1],"output_map":[0,1]}})).unwrap();
             let control: oxidal_engine::protocol::Snapshot = serde_json::from_value(json!({
                 "modified":false,"session":"worker","revision":1,"source_revision":settings.revision,
-                "controls":[],"buffer_bytes":0,"latency_frames":0
+                "controls":[],"buffer_bytes":0,"latency_frames":0,
+                "scene":"scene-1","scenes":{"fade_ms":15,"scenes":[{"id":"scene-1","name":"Clean","gains":[]},{"id":"scene-4","name":"Solo","gains":[]}]},
+                "midi":{"input_ports":["hw:SINCO,0,0"],"connected":true,"events":0,"learning":false}
             })).unwrap();
             let reply = WorkerReply {
                 control,
@@ -2870,13 +2989,26 @@ mod tests {
                 error: (mode == "failed").then(|| "Candidate rejected".into()),
             };
             let executable = root.join("worker");
-            let reply = serde_json::to_string(&reply).unwrap();
+            let response = root.join("response");
+            std::fs::write(&response, serde_json::to_vec(&reply).unwrap()).unwrap();
             // Real subprocess/IPC with delayed startup; no PCM or external runtime needed.
             let offline = root.join("interface-offline");
-            std::fs::write(&executable, format!("#!/bin/sh\nwhile IFS= read -r request; do\nif test -e '{}' ; then exit 1; fi\nsleep 0.3\nprintf '%s\\n' '{reply}'\ndone\n", offline.display())).unwrap();
+            std::fs::write(&executable, format!("#!/bin/sh\nwhile IFS= read -r request; do\nif test -e '{}' ; then exit 1; fi\nsleep 0.3\ncat '{}'\necho\ndone\n", offline.display(),response.display())).unwrap();
             std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).unwrap();
             let (shutdown, signal) = watch::channel(false);
             let policy = Arc::new(Policy::new(root.join("presets/boot-audio.json")));
+            let map = Arc::new(oxidal_presets::MidiMapStore::new(root.join("presets")));
+            map.replace(
+                serde_json::from_value(json!({
+                    "expected_revision":map.snapshot().unwrap().revision,
+                    "input":"hw:SINCO,0,0","channel":1,"entries":[],
+                    "bank_profiles":[{"input":"hw:SINCO,0,0","channel":1,"scenes":0,
+                        "entries":[null,null,null,null],"chocolate":true,"auto_scene":true}]
+                }))
+                .unwrap(),
+            )
+            .unwrap();
+            let (action, mut status) = watch::channel(Default::default());
             let rig = RigPlayback::new(
                 &Config {
                     debug_socket: None,
@@ -2900,8 +3032,11 @@ mod tests {
                     change: Arc::new(Change::default()),
                     protect: Arc::new(crate::protect::Protect::new(root.join("protect.json"))),
                 },
-                Arc::new(oxidal_presets::MidiMapStore::new(root.join("presets"))),
-                mpsc::channel(1).0,
+                map,
+                MidiOutputs {
+                    events: mpsc::channel(1).0,
+                    action,
+                },
             )
             .unwrap();
             if mode != "off" {
@@ -2910,6 +3045,7 @@ mod tests {
                 policy
                     .select(
                         Choice::Mixed {
+                            scene: None,
                             settings: crate::audio_boot::saved_mixed(previous),
                         },
                         mode != "pinned",
@@ -2960,16 +3096,70 @@ mod tests {
                     }
                 );
             }
+            if matches!(mode, "failed" | "cancelled") {
+                assert!(status.borrow().auto_scenes.is_empty());
+            } else {
+                tokio::time::timeout(Duration::from_secs(5), status.changed())
+                    .await
+                    .unwrap()
+                    .unwrap();
+                let latest = status.borrow();
+                assert_eq!(latest.auto_scenes.len(), 1);
+                let role = &latest.auto_scenes[0];
+                assert_eq!(role.rig_session, "worker");
+                assert!(role.awaiting_page);
+                assert_eq!(role.selected, None);
+            }
             if mode == "follow" {
                 assert_eq!(policy.startup().target.unwrap().id, "b".repeat(64));
                 assert_eq!(
                     Policy::new(root.join("presets/boot-audio.json")).startup(),
                     policy.startup()
                 );
-                let Some(Choice::Mixed { settings }) = policy.snapshot().unwrap() else {
+                let Some(Choice::Mixed { settings, scene }) =
+                    Policy::new(root.join("presets/boot-audio.json"))
+                        .snapshot()
+                        .unwrap()
+                else {
                     panic!("Missing startup")
                 };
+                assert_eq!(scene.as_deref(), Some("scene-1"));
                 assert!(settings.recall.unwrap().values.is_empty());
+                // A MIDI scene can settle during polling, without a preset switch.
+                let mut next = reply;
+                next.control.revision += 1;
+                next.control.scene = Some("scene-4".into());
+                next.control.scene_transitioning = true;
+                let publish = |reply: &WorkerReply| {
+                    let tmp = response.with_extension("tmp");
+                    std::fs::write(&tmp, serde_json::to_vec(reply).unwrap()).unwrap();
+                    std::fs::rename(tmp, &response).unwrap();
+                };
+                let scene_on_disk = || match Policy::new(root.join("presets/boot-audio.json"))
+                    .snapshot()
+                    .unwrap()
+                {
+                    Some(Choice::Mixed { scene, .. }) => scene,
+                    _ => panic!("Missing startup"),
+                };
+                publish(&next);
+                tokio::time::timeout(Duration::from_secs(5), async {
+                    while !rig.snapshot().control.unwrap().scene_transitioning {
+                        tokio::time::sleep(Duration::from_millis(25)).await;
+                    }
+                })
+                .await
+                .unwrap();
+                assert_eq!(scene_on_disk().as_deref(), Some("scene-1"));
+                next.control.scene_transitioning = false;
+                publish(&next);
+                tokio::time::timeout(Duration::from_secs(5), async {
+                    while scene_on_disk().as_deref() != Some("scene-4") {
+                        tokio::time::sleep(Duration::from_millis(25)).await;
+                    }
+                })
+                .await
+                .unwrap();
             } else {
                 assert_eq!(policy.startup(), before);
             }
@@ -3075,7 +3265,10 @@ mod tests {
                 protect: Arc::new(crate::protect::Protect::new(root.join("protect.json"))),
             },
             Arc::new(oxidal_presets::MidiMapStore::new(root.join("presets"))),
-            mpsc::channel(1).0,
+            MidiOutputs {
+                events: mpsc::channel(1).0,
+                action: watch::channel(Default::default()).0,
+            },
         )
         .unwrap();
         let probe = oxidal_audio::AudioProbe {
@@ -3090,6 +3283,7 @@ mod tests {
         let mut output = probe.clone();
         output.direction = oxidal_audio::Direction::Playback;
         let settings = StartRig {
+            active_position: 0,
             midi: None,
             prepared: Vec::new(),
             revision: "a".repeat(64),

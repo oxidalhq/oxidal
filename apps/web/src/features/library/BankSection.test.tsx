@@ -38,7 +38,10 @@ vi.mock('../../api', () => ({
   recallReadyRig: vi.fn(),
   rigAudioState: vi.fn(async () => ({
     phase: 'running',
-    configured: { revision: 'a' },
+    configured: {
+      revision: 'a',
+      stream: { input: { period_frames: 64, sample_rate: 48000 } },
+    },
     control: {
       prepared: [{ revision: 'b' }, { revision: 'c', error: 'No memory' }],
     },
@@ -464,3 +467,39 @@ it('keeps the slot identity, scene and fade when moving a pinned rig', async () 
   await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
   expect(rigAudioCommand).not.toHaveBeenCalled();
 });
+
+it('adds a Library preset without replacing any of the 32 bank rigs', async () => {
+  const user = userEvent.setup();
+  const revisions = ['a', ...Array.from({ length: 31 }, (_, i) => 'slot-' + i)];
+  const entries = revisions.map((revision) => ({
+    revision,
+    id: 'key-' + revision,
+    pinned: false,
+  }));
+  vi.mocked(keepReady).mockResolvedValue({ revisions, entries });
+  vi.mocked(rigLibrary).mockResolvedValueOnce({
+    presets: [...revisions, 'atlas'].map((revision) => ({
+      revision,
+      name: revision,
+      origin: 'mine',
+    })),
+  } as never);
+  render(<BankSection connected onOpenRig={() => {}} />);
+  await user.click(
+    await screen.findByRole('button', { name: 'Plan the next restart' }),
+  );
+  await user.click(screen.getByRole('button', { name: 'Prepare whole bank' }));
+  await user.selectOptions(
+    screen.getByLabelText('Extra Library preset'),
+    'atlas',
+  );
+  await confirmPreparation(user, true);
+  await waitFor(() => expect(rigAudioCommand).toHaveBeenCalledOnce());
+  expect(rigAudioCommand).toHaveBeenCalledWith(expect.anything(), {
+    kind: 'prepare_bank',
+    active_position: 31,
+    library: 'atlas',
+    revisions: expect.arrayContaining(revisions.slice(1)),
+  });
+  expect(setKeepReady).not.toHaveBeenCalled();
+}, 15000);

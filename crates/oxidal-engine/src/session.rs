@@ -8,7 +8,7 @@ use crate::{PreparedPorts, Processor, ports::PreparationBudget, protocol::*};
 use oxidal_lv2::{ControlError, World};
 use oxidal_presets::{Bundle, manifest::NodeKind};
 use std::collections::BTreeSet;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock, Weak};
 pub(crate) mod authoring;
 mod capture_scenes;
 pub(crate) mod models;
@@ -26,12 +26,24 @@ pub(crate) struct StartChoices<'a> {
     pub(crate) processing: Option<&'a oxidal_presets::manifest::RigProcessing>,
 }
 
+// Weak references identify the exact controls without retaining their data.
+// Arc::make_mut detaches them even for readback edits with no revision bump.
+#[derive(Debug)]
+struct PreparedComparison {
+    state: Weak<Snapshot>,
+    initial: Weak<Vec<Control>>,
+    initial_eq: Weak<Vec<NodeEq>>,
+    sleep_changed: bool,
+    result: Arc<OnceLock<(String, bool)>>,
+}
+
 #[derive(Debug)]
 pub struct Session {
+    prepared: std::cell::RefCell<Option<PreparedComparison>>,
     pub(crate) graph: PreparedPorts,
     pub(crate) bundle: Bundle,
     pub(crate) initial: std::sync::Arc<Vec<Control>>,
-    pub(crate) initial_eq: Vec<NodeEq>,
+    pub(crate) initial_eq: Arc<Vec<NodeEq>>,
     // The owner edits this between blocks. A status request can hold the
     // same immutable controls while it builds a reply outside the PCM lock.
     state: Arc<Snapshot>,
@@ -293,8 +305,9 @@ impl Session {
             graph,
             bundle,
             initial: controls.into(),
-            initial_eq: eq,
+            initial_eq: eq.into(),
             state: Arc::new(state),
+            prepared: Default::default(),
             morph_status: None,
             failed: false,
             replay_token: 0,
@@ -491,6 +504,10 @@ impl Session {
         Arc::make_mut(&mut self.state).capture_defaults.clear();
         fits(self)
     }
+    pub(crate) fn midi_targets(&self) -> Arc<Snapshot> {
+        Arc::clone(&self.state)
+    }
+
     pub fn snapshot(&self) -> Snapshot {
         self.capture_snapshot()()
     }
@@ -500,7 +517,7 @@ impl Session {
     pub(crate) fn capture_snapshot(&self) -> impl FnOnce() -> Snapshot + use<> {
         let captured = Arc::clone(&self.state);
         let morph = self.morph_status.clone();
-        let modified = self.is_modified();
+        let sleep_changed = self.graph.sleep_enabled() != self.initial_sleep_enabled;
         let transitioning = self.graph.scene_transitioning()
             || self.capture_fade_remaining > 0
             || self.sleep_pending.is_some();
@@ -512,11 +529,12 @@ impl Session {
             self.sleep_message.clone(),
         );
         let baseline = self.initial.clone();
-        let eq_unchanged = captured.eq == self.initial_eq;
+        let initial_eq = self.initial_eq.clone();
         let playing_morph = self.playing_morph();
         move || {
             let mut state = Arc::unwrap_or_clone(captured);
-            state.modified = modified;
+            let eq_unchanged = state.eq == *initial_eq;
+            state.modified = Self::modified(&state, &baseline, eq_unchanged, sleep_changed);
             state.scene_transitioning = transitioning;
             state.branch_sleep = branch_sleep;
             state.morph = morph;
@@ -679,18 +697,66 @@ impl Session {
         }
         state
     }
-    pub(crate) fn is_modified(&self) -> bool {
-        self.graph.sleep_enabled() != self.initial_sleep_enabled
-            || self
-                .state
+    // The live owner can capture a whole bank without walking its controls
+    // under the render lock. Only the owner edits these shared snapshots.
+    pub(crate) fn capture_prepared(&self) -> impl FnOnce() -> (String, bool) + use<> {
+        let sleep_changed = self.graph.sleep_enabled() != self.initial_sleep_enabled;
+        let mut cached = self.prepared.borrow_mut();
+        let comparison = cached
+            .take()
+            .filter(|c| {
+                c.state.as_ptr() == Arc::as_ptr(&self.state)
+                    && c.initial.as_ptr() == Arc::as_ptr(&self.initial)
+                    && c.initial_eq.as_ptr() == Arc::as_ptr(&self.initial_eq)
+                    && c.sleep_changed == sleep_changed
+            })
+            .unwrap_or_else(|| PreparedComparison {
+                state: Arc::downgrade(&self.state),
+                initial: Arc::downgrade(&self.initial),
+                initial_eq: Arc::downgrade(&self.initial_eq),
+                sleep_changed,
+                result: Arc::default(),
+            });
+        let result = comparison.result.clone();
+        *cached = Some(comparison);
+        // The owner never waits here for another reader. Each unfinished
+        // comparison carries its own references until after the lock drops.
+        let inputs = result.get().is_none().then(|| {
+            (
+                self.state.clone(),
+                self.initial.clone(),
+                self.initial_eq.clone(),
+            )
+        });
+        move || {
+            result
+                .get_or_init(|| {
+                    let (state, initial, initial_eq) = inputs.expect("uncached prepared status");
+                    let modified =
+                        Self::modified(&state, &initial, state.eq == *initial_eq, sleep_changed);
+                    (state.source_revision.clone(), modified)
+                })
+                .clone()
+        }
+    }
+
+    fn modified(
+        state: &Snapshot,
+        initial: &[Control],
+        eq_unchanged: bool,
+        sleep_changed: bool,
+    ) -> bool {
+        sleep_changed
+            || !eq_unchanged
+            || !state.models.is_empty()
+            || !state.working.is_empty()
+            || state
                 .controls
                 .iter()
-                .zip(self.initial.iter())
+                .zip(initial)
                 .any(|(current, initial)| current.value != initial.value)
-            || self.state.eq != self.initial_eq
-            || !self.state.models.is_empty()
-            || !self.state.working.is_empty()
     }
+
     pub(crate) fn source_revision(&self) -> &str {
         &self.state.source_revision
     }
@@ -1296,31 +1362,26 @@ impl Session {
             return Ok(());
         }
         self.scene_readback = false;
-        let Some(scenes) = self.state.scenes.as_ref() else {
+        let state = Arc::make_mut(&mut self.state);
+        let Some(scenes) = &state.scenes else {
             return Ok(());
         };
-        let targets: Vec<_> = scenes.scenes[0]
-            .controls
-            .iter()
-            .map(|c| (c.node.clone(), c.symbol.clone()))
-            .collect();
-        for (node, symbol) in targets {
-            let Some(Processor::Lv2(p)) = self.graph.processor_mut(&node) else {
+        for target in &scenes.scenes[0].controls {
+            let Some(Processor::Lv2(p)) = self.graph.processor_mut(&target.node) else {
                 return Err("Missing LV2 processor".into());
             };
             let port = p
                 .info()
                 .ports
                 .iter()
-                .find(|p| p.symbol == symbol)
+                .find(|p| p.symbol == target.symbol)
                 .ok_or("Missing LV2 port")?;
             let actual = p.value(port.index)?;
-            let display = port.display(actual);
-            if let Some(c) = Arc::make_mut(&mut self.state).controls.iter_mut().find(|c| {
-                matches!(&c.target, Target::Lv2 { node: n, symbol: s } if *n == node && *s == symbol)
-            }) {
+            if let Some(c) = state.controls.iter_mut().find(|c| {
+                matches!(&c.target, Target::Lv2 { node, symbol } if *node == target.node && *symbol == target.symbol)
+            }) && c.value.to_bits() != f64::from(actual).to_bits() {
                 c.value = f64::from(actual);
-                c.display = display;
+                c.display = port.display(actual);
             }
         }
         Ok(())
@@ -1800,6 +1861,38 @@ mod scene_control_tests {
         assert_eq!(finish().scene.as_deref(), Some("a"));
     }
 
+    #[test]
+    fn prepared_comparison_reuses_only_the_same_controls_and_baseline() {
+        use oxidal_presets::manifest::SCENES_CONTROLS_EXTENSION;
+        let mut rig = prepare(SCENES_CONTROLS_EXTENSION).unwrap();
+        let first = rig.capture_prepared();
+        let second = rig.capture_prepared();
+        assert!(!second().1);
+        assert!(!first().1);
+        let cached = rig.capture_prepared();
+        assert_eq!(Arc::strong_count(&rig.state), 1);
+        Arc::make_mut(&mut rig.state).controls[0].value += 1.0;
+        assert!(rig.capture_prepared()().1);
+        assert!(!cached().1);
+        Arc::make_mut(&mut rig.initial).clone_from(&rig.state.controls);
+        assert!(!rig.capture_prepared()().1);
+        rig.initial_sleep_enabled = Some(!rig.graph.sleep_enabled().unwrap_or(false));
+        assert!(rig.capture_prepared()().1);
+    }
+
+    #[test]
+    fn prepared_status_compares_the_captured_values_after_a_later_edit() {
+        use oxidal_presets::manifest::SCENES_CONTROLS_EXTENSION;
+        let mut rig = prepare(SCENES_CONTROLS_EXTENSION).unwrap();
+        let revision = rig.source_revision().to_owned();
+        let original = rig.capture_prepared();
+        rig.prepare_initial_scene("b".into()).unwrap();
+        let changed = rig.capture_prepared();
+        assert!(rig.snapshot().modified);
+        drop(rig);
+        assert_eq!(original(), (revision.clone(), false));
+        assert_eq!(changed(), (revision, true));
+    }
     #[test]
     fn captured_status_keeps_the_original_scene_after_the_rig_moves_on() {
         use oxidal_presets::manifest::SCENES_CONTROLS_EXTENSION;

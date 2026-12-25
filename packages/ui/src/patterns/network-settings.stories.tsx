@@ -20,6 +20,7 @@ export const JoinAndKeep: StoryObj = {
   render: () => <NetworkSettingsDemo />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await expect(canvas.getByText(/For a gig, choose Always/)).toBeVisible();
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(
       canvas.getByRole('button', { name: 'Join Rehearsal Room' }),

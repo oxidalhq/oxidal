@@ -70,3 +70,30 @@ it('keeps missing and expensive rigs waiting without displacing smaller candidat
   expect(result.skipped.get('1')).toMatch(/estimate/);
   expect(result.skipped.get('10')).toMatch(/Unavailable/);
 });
+
+it('plans all 32 in render order and restores the same lanes from Atlas', () => {
+  const slots = Array.from({ length: 32 }, (_, i) => ({
+    id: String(i),
+    revision: String(i),
+    pinned: false,
+  }));
+  const weights = slots.map((e) => ({
+    ...e,
+    native_instances: 3,
+    lv2_instances: 5,
+  }));
+  const planned = planBank(slots, '0', weights, { whole: true }).plan;
+  expect(planned).toHaveLength(31);
+  const order = ['0', ...planned];
+  expect(new Set(order)).toEqual(new Set(slots.map((e) => e.revision)));
+  expect(order.indexOf('24') % 4).not.toBe(order.indexOf('29') % 4);
+  const configured = {
+    revision: 'atlas',
+    active_position: 32,
+    prepared: order.map((revision) => ({ revision, recall: null })),
+  } as never;
+  expect(planBank(slots, 'atlas', weights, { configured }).plan).toEqual(order);
+  expect(
+    planBank(slots, 'atlas', weights.slice(1), { configured }).skipped.get('0'),
+  ).toMatch(/Unavailable/);
+});

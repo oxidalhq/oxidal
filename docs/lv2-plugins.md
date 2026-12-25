@@ -18,6 +18,7 @@ Each effect provides mono and stereo LV2 plugins.
 | Sustain | AGPL-3.0-only                                   | [`crates/oxidal-sustain`](../crates/oxidal-sustain), [references](../crates/oxidal-sustain/REFERENCES.md) |
 | Fuzz    | AGPL-3.0-only                                   | [`crates/oxidal-fuzz`](../crates/oxidal-fuzz), [references](../crates/oxidal-fuzz/REFERENCES.md)          |
 | Wah     | AGPL-3.0-only                                   | [`crates/oxidal-wah`](../crates/oxidal-wah), [references](../crates/oxidal-wah/REFERENCES.md)             |
+| Filter  | AGPL-3.0-only                                   | [`crates/oxidal-filter`](../crates/oxidal-filter), [references](../crates/oxidal-filter/REFERENCES.md)    |
 | Hold    | AGPL-3.0-only                                   | [`native/hold`](../native/hold), [references](../native/hold/REFERENCES.md)                               |
 | Swell   | AGPL-3.0-only                                   | [`native/swell`](../native/swell), [references](../native/swell/REFERENCES.md)                            |
 | Pitch   | MIT adapter; TONE3000 and JUCE terms also apply | [`native/pitch`](../native/pitch), [notice](../native/pitch/NOTICE)                                       |

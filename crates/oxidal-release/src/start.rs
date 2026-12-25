@@ -13,7 +13,8 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>
 const OUTPUT: &str = ".local/artifacts";
 pub const SYSTEMS: &[&str] = &["debian:12", "debian:13", "ubuntu:24.04", "ubuntu:26.04"];
 const EFFECTS: &[&str] = &[
-    "bloom", "echo", "fuzz", "hold", "moment", "motion", "pitch", "sustain", "swell", "wah",
+    "bloom", "echo", "filter", "fuzz", "hold", "moment", "motion", "pitch", "sustain", "swell",
+    "wah",
 ];
 const START: &str = r#"set -eu
 export DEBIAN_FRONTEND=noninteractive

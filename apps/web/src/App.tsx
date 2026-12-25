@@ -39,6 +39,7 @@ import { Loading } from '@oxidal/design-system/components/states';
 import { Switch } from '@oxidal/design-system/components/switch';
 import { Caption, Eyebrow, Title } from '@oxidal/design-system/components/text';
 import { healthOf } from '@oxidal/design-system/lib/health';
+import { ScreenAwakeContext } from '@oxidal/design-system/lib/screen-awake';
 import {
   CompactWorkspace,
   useVerticalRig,
@@ -177,8 +178,11 @@ const PAGE_WORDS = {
   },
 } as const;
 
-function InstrumentApp() {
-  const screen = useScreenSession();
+function InstrumentApp({
+  screen,
+}: {
+  screen: ReturnType<typeof useScreenSession>;
+}) {
   const [playingName, setPlayingName] = useState<string | null>(null);
   const [graphName, setGraphName] = useState<string | null>(null);
   const [graphPresent, setGraphPresent] = useState(false);
@@ -1343,11 +1347,7 @@ function InstrumentApp() {
                           onModeChange={setDisplayMode}
                           status={statusMode}
                           onStatusChange={changeStatus}
-                          keepAwake={screen.keepAwake}
-                          onKeepAwakeChange={screen.setKeepAwake}
-                          wakeSupported={screen.wakeSupported}
-                          wakeStatus={screen.wakeStatus}
-                          onRetryWake={screen.retryWake}
+                          awake={screen.awake}
                           fullscreen={screen.fullscreen}
                           fullscreenSupported={screen.fullscreenSupported}
                           fullscreenError={screen.fullscreenError}
@@ -1788,11 +1788,14 @@ function WorkspaceSurface({
 /** Workspace memory contains display context only, never authoritative audio state.
  * The backing player's session media outlives every page. */
 export default function App() {
+  const screen = useScreenSession();
   const [memory] = useState(() => new Map<string, unknown>());
   return (
     <WorkspaceMemory.Provider value={memory}>
       <SessionMediaProvider>
-        <InstrumentApp />
+        <ScreenAwakeContext.Provider value={screen.awake}>
+          <InstrumentApp screen={screen} />
+        </ScreenAwakeContext.Provider>
       </SessionMediaProvider>
     </WorkspaceMemory.Provider>
   );

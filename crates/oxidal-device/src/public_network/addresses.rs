@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-//! Bounded, unprivileged address readback. No network mutation or shell commands.
+//! Bounded, public address readback. No network mutation or shell commands.
 //! @see docs/device-service.md
-use oxidal_device::NetworkState;
+use crate::NetworkState;
 use std::{
     collections::BTreeMap,
     future::Future,
@@ -108,7 +108,7 @@ fn parse(text: &str) -> Reading {
     let mut addresses = Addresses::new();
     let mut current = None;
     for line in text.lines().filter(|line| !line.is_empty()) {
-        let fields = oxidal_device::network::fields(line);
+        let fields = crate::network::fields(line);
         if fields.len() != 2 {
             return Err(UNAVAILABLE);
         }
@@ -219,7 +219,7 @@ mod tests {
         assert_eq!(calls.load(Ordering::Relaxed), 2);
         let mut state = NetworkState {
             available: true,
-            interfaces: vec![oxidal_device::Interface {
+            interfaces: vec![crate::Interface {
                 name: "wlan0".into(),
                 kind: "wifi".into(),
                 state: "connected".into(),

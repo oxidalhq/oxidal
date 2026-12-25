@@ -224,6 +224,7 @@ pub fn qualify(world: &World, root: &Path, capture_only: bool) -> Result<()> {
         SaveRequest {
             name: "Saved partition with effects".into(),
             settings: StartRig {
+                active_position: 0,
                 midi: None,
                 prepared: Vec::new(),
                 revision,
@@ -265,6 +266,7 @@ pub fn qualify(world: &World, root: &Path, capture_only: bool) -> Result<()> {
         SaveRequest {
             name: "Renamed partition".into(),
             settings: StartRig {
+                active_position: 0,
                 midi: None,
                 prepared: Vec::new(),
                 revision: saved.clone(),
@@ -488,6 +490,7 @@ fn qualify_models(world: &World, candidate: &Bundle, root: &Path) -> Result<()> 
             SaveRequest {
                 name: "Model-edited stages".into(),
                 settings: StartRig {
+                    active_position: 0,
                     midi: None,
                     revision: source.clone(),
                     stream: stream(),

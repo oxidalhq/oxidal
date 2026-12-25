@@ -595,6 +595,9 @@ pub struct SwitchCommand {
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct StartRig {
+    /// Insert the playing rig here in the preparation order on restart.
+    #[serde(default)]
+    pub active_position: usize,
     pub revision: String,
     pub stream: StreamConfig,
     pub recall: Option<Recall>,
@@ -605,6 +608,20 @@ pub struct StartRig {
     pub midi: Option<oxidal_audio::midi::Settings>,
 }
 impl StartRig {
+    /// A switch changes the sounding rig, never its render thread assignment.
+    pub fn select_prepared(&mut self, index: usize) {
+        let previous = self.active_position;
+        let target = self.prepared.remove(index);
+        self.active_position = index + usize::from(index >= previous);
+        self.prepared.insert(
+            previous - usize::from(index < previous),
+            PreparedRecall {
+                revision: std::mem::replace(&mut self.revision, target.revision),
+                recall: self.recall.take(),
+            },
+        );
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         self.stream.validate()?;
         if let Some(midi) = &self.midi {
@@ -612,6 +629,7 @@ impl StartRig {
         }
         let frames = self.stream.input.period_frames;
         if !valid_revision(&self.revision)
+            || self.active_position > self.prepared.len()
             || !oxidal_audio::lifecycle::catalog_fits(&self.prepared)
             || self.prepared.iter().enumerate().any(|(i, p)| {
                 !valid_revision(&p.revision)
@@ -842,6 +860,11 @@ pub enum RigAudioAction {
     /// owner retains the stream and current controls. @see docs/library.md
     PrepareBank {
         revisions: Vec<String>,
+        #[serde(default)]
+        active_position: usize,
+        /// Optional saved Library revision prepared alongside the bank.
+        #[serde(default)]
+        library: Option<String>,
     },
     Stop,
     Restart,
@@ -1013,18 +1036,35 @@ pub enum PreparedNativeEdit {
 
 impl Snapshot {
     pub fn validate_midi(&self, settings: &oxidal_audio::midi::Settings) -> Result<(), String> {
-        self.validate_midi_inner(settings, false)
+        self.validate_midi_inner(settings, false, |id| {
+            self.branches.iter().any(|b| b.id == id)
+        })
     }
     pub fn validate_restored_midi(
         &self,
         settings: &oxidal_audio::midi::Settings,
     ) -> Result<(), String> {
-        self.validate_midi_inner(settings, true)
+        self.validate_midi_inner(settings, true, |id| {
+            self.branches.iter().any(|b| b.id == id)
+        })
+    }
+    // A resident's branch meters and display rows are built only for a status
+    // reply. The declared branches are the source of those same IDs.
+    pub(crate) fn validate_prepared_midi(
+        &self,
+        settings: &oxidal_audio::midi::Settings,
+    ) -> Result<(), String> {
+        self.validate_midi_inner(settings, false, |id| {
+            self.scenes
+                .as_ref()
+                .is_some_and(|s| s.branches.iter().any(|b| b.id == id))
+        })
     }
     fn validate_midi_inner(
         &self,
         settings: &oxidal_audio::midi::Settings,
         allow_unavailable: bool,
+        has_branch: impl Fn(&str) -> bool,
     ) -> Result<(), String> {
         settings.validate()?;
         if settings.bindings.iter().any(|b| {
@@ -1038,7 +1078,7 @@ impl Snapshot {
         if settings
             .branch_bindings
             .iter()
-            .any(|b| !self.branches.iter().any(|branch| branch.id == b.branch))
+            .any(|b| !has_branch(&b.branch))
         {
             return Err("MIDI binding refers to an unavailable branch".into());
         }

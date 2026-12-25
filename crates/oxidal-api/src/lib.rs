@@ -18,10 +18,7 @@ mod capture;
 mod capture_rig;
 mod debug;
 mod device;
-mod device_addresses;
 mod device_capabilities;
-mod device_hotspot;
-mod device_saved_names;
 mod device_wait;
 mod graph_playback;
 mod guitars;
@@ -204,6 +201,8 @@ pub struct Contract {
     pub sheet_failure: sheets::SheetFailure,
     pub song_links: song_links::Links,
     pub song_link_update: song_links::Update,
+    pub scene_notes: canvas_notes::scenes::SceneNotes,
+    pub scene_notes_update: canvas_notes::scenes::SceneNotesUpdate,
     pub canvas_notes: canvas_notes::CanvasNotes,
     pub canvas_notes_update: canvas_notes::CanvasNotesUpdate,
     pub practice_timing: timing::Timing,
@@ -375,10 +374,8 @@ struct Shared {
     catalog_work: Arc<tokio::sync::Semaphore>,
     library_access: Arc<tokio::sync::RwLock<()>>,
     debug: debug::DebugBridge,
-    network_addresses: device_addresses::NetworkAddresses,
+    network_details: oxidal_device::public_network::Readback,
     device_capabilities: device_capabilities::DeviceCapabilities,
-    hotspot_readback: device_hotspot::HotspotReadback,
-    saved_network_names: device_saved_names::SavedNetworkNames,
     monitor: watch::Receiver<monitor::Monitoring>,
     history: Arc<monitor_history::Journal>,
     audit: audit::Audit,
@@ -485,6 +482,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
     let venues = venues::Venues::load(config.preset_dir.join("venues.json"));
     levels.set_venue(Some(venues.applied_now()));
     let midi_map = Arc::new(oxidal_presets::MidiMapStore::new(config.preset_dir.clone()));
+    let midi_action = watch::channel(midi_recall::MidiAction::default()).0;
     let (midi_events, midi_event_rx) = tokio::sync::mpsc::channel(32);
     let protect = Arc::new(protect::Protect::new(
         config.preset_dir.join("protect.json"),
@@ -538,10 +536,8 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         bundle_work: Arc::new(tokio::sync::Semaphore::new(1)),
         catalog_work: Arc::new(tokio::sync::Semaphore::new(1)),
         debug: debug::DebugBridge::new(config.debug_socket.clone()),
-        network_addresses: device_addresses::NetworkAddresses::default(),
+        network_details: oxidal_device::public_network::Readback::default(),
         device_capabilities: device_capabilities::DeviceCapabilities::default(),
-        hotspot_readback: device_hotspot::HotspotReadback::default(),
-        saved_network_names: device_saved_names::SavedNetworkNames::default(),
         history: Arc::new(monitor_history::Journal::new(
             config.preset_dir.join("monitor-history"),
         )),
@@ -571,12 +567,15 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
             levels.clone(),
             audio_context(),
             midi_map.clone(),
-            midi_events,
+            rig_playback::MidiOutputs {
+                events: midi_events,
+                action: midi_action.clone(),
+            },
         )?,
         audio_change,
         levels,
         midi_map,
-        midi_action: watch::channel(Default::default()).0,
+        midi_action,
         set_position: Default::default(),
         set_recall: Default::default(),
         library_access,
@@ -741,7 +740,9 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         .route("/calibration/coverage", get(calibration::coverage))
         .route(
             "/native/defaults",
-            get(native_defaults::state).post(native_defaults::update),
+            get(native_defaults::state)
+                .post(native_defaults::update)
+                .layer(DefaultBodyLimit::max(96 * 1024)),
         )
         .route("/native/engine", get(native_engine::state))
         .route(
@@ -780,6 +781,12 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         .route(
             "/presets/rigs/{revision}/sleep-plan",
             get(rig_library::sleep_plan),
+        )
+        .route(
+            "/presets/rigs/{revision}/scene-notes",
+            get(canvas_notes::scenes::view)
+                .put(canvas_notes::scenes::update)
+                .layer(DefaultBodyLimit::max(64 * 1024)),
         )
         // Notes are small JSON; the limit covers a full set with headroom.
         .route(

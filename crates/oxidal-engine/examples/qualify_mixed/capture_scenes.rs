@@ -192,6 +192,7 @@ pub(super) fn qualify(
         world,
         oxidal_engine::protocol::SaveRequest {
             settings: StartRig {
+                active_position: 0,
                 midi: None,
                 prepared: vec![],
                 revision,

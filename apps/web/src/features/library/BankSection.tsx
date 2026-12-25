@@ -12,6 +12,7 @@ import {
   type BankAction,
   GaplessManager,
 } from '@oxidal/design-system/patterns/gapless-manager';
+import { StageBank } from '@oxidal/design-system/patterns/stage-bank';
 
 import {
   monitoring,
@@ -26,6 +27,7 @@ import { friendlyError } from '../../lib/friendlyError';
 import {
   allRigs,
   type BankEntry,
+  outsideRevision,
   readBank,
   readyRevisions,
   recallBankEntry,
@@ -37,8 +39,9 @@ import { readScenes } from '../../sceneFormat';
 import { confirmLeavingEdits } from '../rig/unsavedGuard';
 import { saveBankTone } from './addToBank';
 import { BankActions } from './BankActions';
-import { nextRigs, planBank } from './bankPlan';
+import { nextRigs, planBank, preparationOrder } from './bankPlan';
 import { bankChains } from './bankSources';
+import { stageBank } from './stageBank';
 
 type Scene = { id: string; name: string };
 
@@ -179,6 +182,8 @@ export function BankSection({
     running ? audio.control?.prepared?.map((p) => [p.revision, p]) : [],
   );
   const playing = running ? audio.configured?.revision : null;
+  const [whole, setWhole] = useState(false);
+  const [extra, setExtra] = useState<string>();
   const [guide, setGuide] = useState(false);
   const [upcoming, setUpcoming] = useState<string[]>();
   const input = audio?.configured?.stream?.input;
@@ -187,12 +192,43 @@ export function BankSection({
     skipped,
     estimateBlock,
   } = planBank(entries ?? [], playing ?? '', rigs, {
-    upcoming,
+    upcoming: whole ? undefined : upcoming,
+    whole,
+    configured: audio?.configured,
     guide:
       guide && input
         ? { frames: input.period_frames, rate: input.sample_rate }
         : undefined,
   });
+  const memberIds = new Set(entries?.map((e) => e.revision));
+  const previousExtra =
+    audio && entries ? outsideRevision(entries, audio) : undefined;
+  const complete =
+    !!playing &&
+    memberIds.has(playing) &&
+    planned.length + 1 === memberIds.size;
+  const library = complete ? (extra ?? previousExtra) || undefined : undefined;
+  const fullOrder =
+    whole && entries ? preparationOrder(entries, '', null, true) : [];
+  // The extra rig runs last. Keep it off the same worker as 1A.
+  if (
+    fullOrder.length === 32 &&
+    planned.length + (memberIds.has(playing ?? '') ? 1 : 0) === 32 &&
+    (library || !memberIds.has(playing ?? ''))
+  ) {
+    fullOrder.push(fullOrder.shift()!);
+  }
+  const alternatives = whole
+    ? fullOrder.filter((id) => planned.includes(id))
+    : planned;
+  const position =
+    whole && playing
+      ? memberIds.has(playing)
+        ? fullOrder.indexOf(playing)
+        : planned.length
+      : guide || upcoming
+        ? 0
+        : audio?.configured?.active_position;
   const waiting = planned.filter((id) => !loaded.has(id));
   const retry = () => {
     setError('');
@@ -395,16 +431,29 @@ export function BankSection({
             <BankActions
               members={entries.map((e) => e.revision)}
               playing={playing}
-              preview={audio ? { audio, entries, planned } : undefined}
+              preview={
+                audio
+                  ? { audio, entries, planned: alternatives, position, library }
+                  : undefined
+              }
               nameOf={(id) =>
                 names.get(id)?.name ?? `Missing rig · ${id.slice(0, 8)}`
               }
-              canPrepare={running && waiting.length > 0}
+              canPrepare={
+                running &&
+                planned.length > 0 &&
+                (waiting.length > 0 || whole || library !== previousExtra)
+              }
               disabled={busy}
               onBusy={setBusy}
               onRefresh={retry}
             />
           </GaplessManager>
+          <StageBank
+            disabled={busy}
+            read={async () => stageBank(rigs, await readBank())}
+            add={add}
+          />
           {running && input && (
             <BankPlanning
               readOrder={async () => {
@@ -418,6 +467,25 @@ export function BankSection({
                 };
               }}
               disabled={busy}
+              whole={whole}
+              onWhole={(value) => {
+                setWhole(value);
+                setGuide(false);
+                setUpcoming(undefined);
+                setExtra(undefined);
+              }}
+              outside={
+                complete
+                  ? rigs
+                      .filter((r) => !memberIds.has(r.revision))
+                      .map((r) => ({
+                        id: r.revision,
+                        name: names.get(r.revision)!.name,
+                      }))
+                  : []
+              }
+              library={library}
+              onLibrary={setExtra}
               guide={guide}
               estimateBlock={estimateBlock}
               onGuide={setGuide}

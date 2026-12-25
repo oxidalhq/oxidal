@@ -166,7 +166,7 @@ fn references(
     if let Ok(Some(choice)) = shared.boot.snapshot() {
         let startup = match &choice {
             crate::audio_boot::Choice::Native { settings, .. } => native_reference(settings),
-            crate::audio_boot::Choice::Mixed { settings } => Some(LibraryReference {
+            crate::audio_boot::Choice::Mixed { settings, .. } => Some(LibraryReference {
                 kind: LibraryKind::Rig,
                 id: settings.revision.clone(),
             }),

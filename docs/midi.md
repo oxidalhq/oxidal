@@ -12,7 +12,7 @@ pages, try **Auto Scene**.
 2. In **Library → Gapless Bank → Add presets**, choose rigs from Mine, Oxidal or TONE3000. For a first try, pick one rig with scenes and one without.
 3. Save your edits. If prompted, choose **Prepare & restart audio** before playing. This briefly stops audio. Look for **Playing** on the current rig and **Ready** on the one you want to switch to.
 4. Open **Settings → MIDI → Gapless Bank programs**. Choose the matching input, channel and layout. Assign the rigs, then choose **Save program layout**.
-5. Open **Perform → Play** and expand **Gapless Bank**. Pick **Manual** or **Auto Scene** for that controller. Press a switch and check the playing rig and scene. The info button explains what the next press will do.
+5. In Focus, tap the **Gig Mode** heading for performance tools. Open **Perform → Play** and expand **Gapless Bank**. Pick **Manual** or **Auto Scene** for that controller. Press a switch and check the playing rig and scene. The info button explains what the next press will do.
 
 Oxidal saves the mode on the device. You can close the browser and keep playing.
 
@@ -35,6 +35,15 @@ In Auto Scene, **the first press picks the rig**. It plays its starting sound.
 The next press picks a scene. Even if the rig opens on scene 1, your first
 press of the scene 1 switch selects it. Press it again to return to rigs.
 There's no timer.
+
+In Auto Scene, connect the controller before choosing a prepared sound
+on screen. A direct selection with scenes puts the controller on scene duty.
+On a four-switch page, A to D select the first four scenes. If Oxidal has
+not seen the current page yet, the first switch identifies it and selects
+a scene. Change pages and press a mapped switch to return to the bank.
+If a controller changes pages silently, Oxidal needs the next program
+number to see the change. You can also repeat the same scene switch to
+return to rig selection.
 
 ```mermaid
 stateDiagram-v2
@@ -79,29 +88,76 @@ Start with one rig page. Add and assign further pages in MIDI settings as needed
 Page 01 sends MIDI programs 0–3, page 02 sends 4–7 and page 03 sends 8–11.
 Keep CC 2 and 3 free for the page switches in this layout.
 
+### Stage 32
+
+Open **Library → Gapless Bank → Stage 32 · Chocolate 1**. Try the first four
+rigs, the first twelve, or all eight pages. The list uses saved Oxidal
+examples with matching local captures. Finish missing sounds in **Oxidal
+sounds**. If several versions match, add the one you want in the normal
+bank picker first. Adding a page leaves your existing entries in place.
+
+The preview shows the saved NAM size and oversampling when every instance
+has the same explicit settings. It recognises an example ending in **· Live**
+when that version is in the bank and passes the same checks as the original.
+Check Ready and the running rig before playing. Smaller audio blocks give the
+device less time to process overlapping tails.
+
+All pedals in this selection are Oxidal plugins. You still need the amp
+captures and cabinet files. Older saved versions with other pedals stay in
+your Library and keep their assignments until you change them.
+
+| Page | A                          | B                    | C                   | D                  |
+| ---- | -------------------------- | -------------------- | ------------------- | ------------------ |
+| 1    | Beefy Blues Stack · Brutal | Velvet Hollow        | Vocal Lead          | Punch Channel      |
+| 2    | Island Skank               | Brass Lamp           | Ringing Hollow      | Brit Wall          |
+| 3    | Blue Hammer · Half Step    | Southern Twin Leads  | Flange And Wah Dirt | Northern Lights    |
+| 4    | Tailgate Twang             | Glass House          | Wide Open           | Spring Tide        |
+| 5    | Open Chord Swagger         | Throbbing Vibe Blues | Violet Fog          | Gated Fuzz Art Pop |
+| 6    | Studio Rack                | Desert Highway       | Arena Voice         | Shimmer Arena      |
+| 7    | Odd Meter Suite            | Bloom Chorus Crunch  | Dark Art Metal      | Clear Skies        |
+| 8    | Sunday Hymn                | Open Heavens         | Parade Echo         | Wall Of Haze       |
+
+In **Settings → MIDI → Gapless Bank programs**, choose **Chocolate 1** for
+your input, then **Preview Stage 32**. Review all eight pages before saving.
+Missing presets leave gaps. Saving replaces that input’s program layout.
+The first press selects a rig. A–D then control its scenes. Repeat the
+selected scene to get back to rigs.
+
+**Check the tuning.** 1A and 3A lower the whole guitar one semitone.
+On 1A, Glass Clean opens the rig. Use A for Glass Clean, B for Push,
+C for Brutal or D for Wah Lead. The lead brings in Sustain and a fixed wah.
+Move Wah Position to sweep it. Check any custom starting scenes before a song.
+
+The 32 assignments do not prepare 32 rigs. [Prepare a small group](library.md#prepare-before-playing)
+and check the Playing and Ready badges. On a Pi 5 with a Jogg, start with
+48 kHz, 128 frames and one page at a time. In short A2 Full tests each
+four-rig page started in about 2–4 seconds. The first eight rigs together
+took about 8 seconds. Page 7 missed deadlines at 64 frames. Check your
+busiest changes at rehearsal, especially with backing tracks or long tails.
+
 ### Try a four-rig bank
 
-| Switch | Example assignment     | Scenes                     |
-| ------ | ---------------------- | -------------------------- |
-| A      | Beefy Blues Stack Dual | Clean, Push, Beef, Lead    |
-| B      | Mesa Pitch Shift       | None                       |
-| C      | Stereo Crunch Verb     | None                       |
-| D      | Blue Hammer            | Thick, Blues, Brutal, Lead |
+| Switch | Example assignment         | Scenes                              |
+| ------ | -------------------------- | ----------------------------------- |
+| A      | Beefy Blues Stack · Brutal | Glass Clean, Push, Brutal, Wah Lead |
+| B      | Velvet Hollow              | Warm, Tremble, Chop, Solo           |
+| C      | Vocal Lead                 | Rhythm, Lead, Wah, Thick            |
+| D      | Punch Channel              | Blue, Green, Red, Chug              |
 
-**Manual** — Start on 02. Press **D** for Blue Hammer. Press **A+B** to go
-to 01, then **A** for Thick. To play Mesa, press **C+D** to return to 02,
-then **B**. If you stay on 02 and press A, you'll get Beefy Blues.
+**Manual** — Start on 02. Press **A** for Beefy Blues. Press **A+B** to go
+to 01, then **C** for Brutal. To play Velvet Hollow, press **C+D** to return
+to 02, then **B**. Check the tuning change before switching mid-song.
 
 **Auto Scene** — Stay on 01 for the entire sequence.
 
-| Press   | What you hear                | What A–D select next |
-| ------- | ---------------------------- | -------------------- |
-| D       | Blue Hammer's starting sound | Scenes               |
-| A       | Thick                        | Scenes               |
-| D       | Lead                         | Scenes               |
-| D again | Lead keeps playing           | Rigs                 |
-| B       | Mesa Pitch Shift             | Rigs                 |
-| C       | Stereo Crunch Verb           | Rigs                 |
+| Press   | What you hear                     | What A–D select next |
+| ------- | --------------------------------- | -------------------- |
+| A       | Beefy Blues starts on Glass Clean | Scenes               |
+| C       | Brutal                            | Scenes               |
+| D       | Wah Lead                          | Scenes               |
+| D again | Wah Lead keeps playing            | Rigs                 |
+| B       | Velvet Hollow starts on Warm      | Scenes               |
+| D       | Solo                              | Scenes               |
 
 **Does page 03 mean rig 3?** In Auto Scene, rig 3 is **01 C**.
 With three assigned rig pages, **03 A** selects rig 9. Press A again for

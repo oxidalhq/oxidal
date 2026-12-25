@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CRATES = [
     'oxidal-dsp', 'oxidal-lv2-plugin', 'oxidal-bloom', 'oxidal-sustain',
     'oxidal-echo', 'oxidal-motion', 'oxidal-moment', 'oxidal-fuzz', 'oxidal-wah',
+    'oxidal-filter',
 ]
 # Earlier original effects in C++.
 NATIVE = ['hold', 'swell']

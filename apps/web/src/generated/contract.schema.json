@@ -364,6 +364,12 @@
     "scene_draft_update": {
       "$ref": "#/$defs/SceneDraftUpdate"
     },
+    "scene_notes": {
+      "$ref": "#/$defs/SceneNotes"
+    },
+    "scene_notes_update": {
+      "$ref": "#/$defs/SceneNotesUpdate"
+    },
     "set_order": {
       "$ref": "#/$defs/SetOrder"
     },
@@ -557,6 +563,8 @@
     "sheet_failure",
     "song_links",
     "song_link_update",
+    "scene_notes",
+    "scene_notes_update",
     "canvas_notes",
     "canvas_notes_update",
     "practice_timing",
@@ -2311,6 +2319,10 @@
     "AutoScene": {
       "type": "object",
       "properties": {
+        "awaiting_page": {
+          "description": "No program has identified this input's page since connection.",
+          "type": "boolean"
+        },
         "input": {
           "type": "string"
         },
@@ -9883,6 +9895,14 @@
     "NativeDefaultSettings": {
       "type": "object",
       "properties": {
+        "compact_worker_stacks": {
+          "description": "Limit new default thread stacks in the Linux glibc live rig worker.",
+          "type": "boolean"
+        },
+        "cortex_a76_full": {
+          "description": "Optional Pi trial. Lite and unsupported targets retain the standard engine.",
+          "type": "boolean"
+        },
         "multi_core": {
           "type": "boolean"
         },
@@ -9896,6 +9916,23 @@
           "additionalProperties": {
             "type": "number",
             "format": "float"
+          }
+        },
+        "render_cpus": {
+          "description": "Linux CPU numbers for the live audio thread, then up to three bank helpers.\nMissing entries keep the system's scheduling choices.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0
+          }
+        },
+        "rig_multi_core": {
+          "description": "Exact saved rig revision to Multi-core choice. Omit to inherit the device setting.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
           }
         }
       },
@@ -13010,9 +13047,20 @@
           "description": "Restart the current rig with the reviewed alternatives. The audio\nowner retains the stream and current controls. @see docs/library.md",
           "type": "object",
           "properties": {
+            "active_position": {
+              "type": "integer",
+              "format": "uint",
+              "default": 0,
+              "minimum": 0
+            },
             "kind": {
               "type": "string",
               "const": "prepare_bank"
+            },
+            "library": {
+              "description": "Optional saved Library revision prepared alongside the bank.",
+              "type": ["string", "null"],
+              "default": null
             },
             "revisions": {
               "type": "array",
@@ -14193,6 +14241,40 @@
       },
       "additionalProperties": false,
       "required": ["node", "parameter", "value"]
+    },
+    "SceneNotes": {
+      "type": "object",
+      "properties": {
+        "notes": {
+          "description": "Scene ID to personal note. Missing IDs use the factory cue.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["revision", "notes"]
+    },
+    "SceneNotesUpdate": {
+      "type": "object",
+      "properties": {
+        "expected": {
+          "type": "string"
+        },
+        "scene": {
+          "type": "string"
+        },
+        "text": {
+          "description": "Omit to restore the factory cue.",
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false,
+      "required": ["expected", "scene"]
     },
     "Scenes": {
       "type": "object",
@@ -15640,6 +15722,13 @@
     "StartRig": {
       "type": "object",
       "properties": {
+        "active_position": {
+          "description": "Insert the playing rig here in the preparation order on restart.",
+          "type": "integer",
+          "format": "uint",
+          "default": 0,
+          "minimum": 0
+        },
         "midi": {
           "anyOf": [
             {

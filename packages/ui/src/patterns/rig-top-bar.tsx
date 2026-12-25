@@ -288,6 +288,7 @@ export function PerformButton({
   compact = false,
   size = 'sm',
   label = 'Perform',
+  caption = 'Perform',
   variant = 'default',
   disabled,
   className,
@@ -296,6 +297,7 @@ export function PerformButton({
   compact?: boolean;
   /** `xs` in a slim bar. */
   size?: 'sm' | 'xs';
+  caption?: string;
   /** What a screen reader hears. */
   label?: string;
   variant?: 'default' | 'ghost';
@@ -321,7 +323,7 @@ export function PerformButton({
       onClick={onPerform}
     >
       <Lightning />
-      <span className={cn(compact && 'sr-only')}>Perform</span>
+      <span className={cn(compact && 'sr-only')}>{caption}</span>
     </Button>
   );
 }

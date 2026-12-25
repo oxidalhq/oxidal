@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import {
   graphAudioState,
+  keepReady,
   libraryCatalog,
   nativeState,
   playbackCommand,
@@ -30,6 +31,7 @@ import {
 } from './presetChoices';
 vi.mock('./api', () => ({
   graphAudioCommand: vi.fn(),
+  keepReady: vi.fn(),
   graphAudioState: vi.fn(),
   nativeState: vi.fn(),
   presetDetails: vi.fn().mockResolvedValue({ revision: 'empty', entries: [] }),
@@ -43,6 +45,7 @@ vi.mock('./api', () => ({
   voiceCaptures: vi.fn(),
 }));
 beforeEach(() => {
+  vi.mocked(keepReady).mockResolvedValue({ revisions: [] });
   vi.mocked(presetDetails).mockResolvedValue({
     revision: 'empty',
     entries: [],
@@ -344,5 +347,43 @@ it('starts the previous scenes preset again when a TONE3000 preset cannot start'
   expect(rigAudioCommand).toHaveBeenNthCalledWith(1, playing, { kind: 'stop' });
   expect(rigAudioCommand).toHaveBeenLastCalledWith(stopped, {
     kind: 'restart',
+  });
+});
+
+it('keeps all 32 bank revisions on a cold Library start and reads the plan before releasing audio', async () => {
+  const revisions = Array.from({ length: 32 }, (_, i) =>
+    i.toString(16).padStart(64, '0'),
+  );
+  const playing = revisions[10]!;
+  const config = {
+    revision: playing,
+    active_position: 10,
+    prepared: revisions
+      .filter((x) => x !== playing)
+      .map((revision) => ({ revision, recall: null })),
+    stream: {},
+  };
+  vi.mocked(rigAudioState).mockResolvedValue({
+    phase: 'stopped',
+    configured: config,
+  } as never);
+  vi.mocked(playbackState).mockResolvedValue({ device_owned: false } as never);
+  vi.mocked(graphAudioState).mockResolvedValue({
+    device_owned: false,
+  } as never);
+  vi.mocked(keepReady).mockRejectedValueOnce(new Error('unreachable'));
+  await expect(playScenes(a)).rejects.toThrow('unreachable');
+  expect(playbackState).not.toHaveBeenCalled();
+  vi.mocked(keepReady).mockResolvedValue({ revisions });
+  await playScenes(a);
+  expect(rigAudioCommand).toHaveBeenCalledWith(expect.anything(), {
+    kind: 'start',
+    settings: {
+      revision: a,
+      active_position: 32,
+      stream: {},
+      recall: null,
+      prepared: revisions.map((revision) => ({ revision, recall: null })),
+    },
   });
 });

@@ -128,6 +128,9 @@ impl Meter {
         self.input[0].add(left);
         self.input[1].add(right);
     }
+    pub(crate) fn missed_deadline(&self, process_us: f64) -> bool {
+        process_us.is_finite() && process_us >= self.deadline
+    }
     pub fn output(&mut self, left: &[f32], right: &[f32], process_us: f64) {
         self.output[0].add(left);
         self.output[1].add(right);
@@ -140,7 +143,7 @@ impl Meter {
         self.index = (self.index + 1) % 128;
         if process_us.is_finite() {
             self.peak = self.peak.max(process_us);
-            if process_us >= self.deadline {
+            if self.missed_deadline(process_us) {
                 self.deadline_misses = self.deadline_misses.saturating_add(1);
             }
         }

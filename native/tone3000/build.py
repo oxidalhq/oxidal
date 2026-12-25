@@ -172,8 +172,8 @@ def main():
     options = ['-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0'] if system == 'Darwin' else []
     run('cmake', '-S', str(HERE), '-B', str(build),
         f'-DTONE3000_SOURCE={source}', '-DCMAKE_BUILD_TYPE=Release', '-DBUILD_TESTING=ON', *options)
-    run('cmake', '--build', str(build), '--target', 'oxidal_tone3000', 'convolution_schedule_test', 'a2_constant_test', '-j', '4')
-    run('ctest', '--test-dir', str(build), '--output-on-failure', '-R', 'convolution-schedule|a2-constant')
+    run('cmake', '--build', str(build), '--target', 'oxidal_tone3000', 'convolution_schedule_test', 'a2_constant_test', 'worker_join_test', '-j', '4')
+    run('ctest', '--test-dir', str(build), '--output-on-failure', '-R', 'convolution-schedule|a2-constant|worker-join')
     library = build / ('liboxidal_tone3000.so' if system == 'Linux' else 'liboxidal_tone3000.dylib')
     (build / 'qualification-build.json').write_text(json.dumps({
         'host_os': system,

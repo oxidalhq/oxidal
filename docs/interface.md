@@ -252,6 +252,29 @@ never change the sound.
 - Limits: 20,000 characters a note, 100 notes and 256 KB of note text a preset.
 - Notes are read-only while Protect is on.
 
+## Gig Mode
+
+In Rig, select a scene and open **Scene options (…) → Scene note**. Edit
+the playing instruction and tap **Save note**. Both Gig Mode layouts show
+the note below the scene name. Each scene can have one line of up to 80
+characters. All versions of the preset on this device share the note.
+Saving a note leaves the sound and the preset version unchanged.
+
+Open the same editor and choose **Restore factory cue** to use the built-in
+instruction again. For a scene without a built-in cue, **Remove note** clears
+the line.
+
+On a running Focus rig, tap **Gig Mode** (the lightning symbol on phones).
+**Rig** returns to the editor. The **Gig Mode** heading opens the other
+performance controls, including switch layouts and MIDI setup. Tap **Gig Mode**
+there to return. The browser requests a screen wake lock while this view is open
+when the device supports it.
+
+- **Essentials** shows the playing sound, scene, available factory cue, active guitar and controller status. The slot number and scene letter are independent.
+- **Full** adds the live input and output meters, processing load, late blocks, XRUNs, sample rate, buffer and temperature.
+- Tap the preset name to search ready Library sounds, browser favourites or the set list. An unprepared song stays waiting. **Gapless Bank** groups the saved order into pages of four. Browsing pages leaves the current sound playing.
+- **Tuner** opens the shared tuner. A lost connection marks the last known sound and blocks recalls until the connection recovers.
+
 ## Perform
 
 **Perform** replaces the editor with pads for playing. **Edit** returns to the
@@ -399,9 +422,18 @@ or saving a new version keeps that date.
 **Settings → Display** offers Default, Night, Sunlight and E-paper modes, plus
 **Enter fullscreen** and **Keep screen awake**.
 
-- Keep screen awake is off by default and needs a trusted HTTPS connection.
-- The browser can release it when you leave the tab or lock the device. Return
-  to the page to resume.
+Tap the sun in Rig or Gig Mode to change **Keep screen awake**. Settings
+shows the same choice. The preference belongs to this browser.
+
+- **Auto** is the default. It keeps the screen awake in Gig Mode only.
+- **Always on** requests an awake screen wherever Oxidal is visible. This
+  preserves the old setting if you had turned it on.
+- **System default** leaves the screen timeout to your device, even in Gig Mode.
+
+A filled sun means the browser is keeping the screen awake. An outline means
+the screen can sleep. If a warning appears, tap it to check the reason and retry.
+Use a supported browser over trusted HTTPS. Switching tabs or locking the phone
+can release the request. Oxidal asks again when the page becomes visible.
 
 ## Classic layout
 

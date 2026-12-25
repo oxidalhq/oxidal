@@ -9,6 +9,19 @@
 //! normal priority, and the reason is reported.
 //! @see docs/audio.md
 
+#[cfg(all(target_os = "linux", feature = "alsa"))]
+mod affinity;
+
+#[cfg(all(target_os = "linux", feature = "alsa"))]
+pub use affinity::place_render_thread;
+
+mod priority;
+pub use priority::{PriorityGuard, PriorityMutex};
+#[cfg(all(target_os = "linux", target_env = "gnu", feature = "alsa"))]
+mod stacks;
+#[cfg(all(target_os = "linux", target_env = "gnu", feature = "alsa"))]
+pub use stacks::compact_worker_stacks;
+
 /// Audio thread priority, one above PipeWire's, as PiPedal uses.
 pub const AUDIO_PRIORITY: i32 = 90;
 

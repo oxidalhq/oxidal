@@ -99,7 +99,10 @@ sequenceDiagram
 hotspot or a connection another program created. Two saved networks with the
 same name stay separate.
 
-**Addresses.** The Network screen shows up to eight IPv4 addresses for each
+**Addresses.** The device service reads public addresses, the hotspot name and
+channel, and managed Wi-Fi names through NetworkManager. A restricted audio
+service account may have no system bus access. The API preserves the helper's
+result and only tries its own read for older helpers. The Network screen shows up to eight IPv4 addresses for each
 interface. If they cannot be read, the screen says so and never shows an old
 address as current. The device certificate covers only `oxidal.local` and
 `10.42.0.1`, so a browser will warn about a router-assigned address.
@@ -132,13 +135,25 @@ Choose a setting under **Turn the hotspot on**.
 - The device acts only after two matching observations 30 seconds apart.
 - A wrong password on a remembered network keeps the hotspot available.
 
+### Keeping the hotspot available at a show
+
+Select **Always** before the show, join the hotspot and confirm the change
+within 90 seconds. If your phone warns about no internet, stay connected.
+Open **https://10.42.0.1** once the phone has joined. That address cannot
+fix a failed Wi-Fi join. After the show, restore your usual policy.
+
+In automatic modes the device checks for hotspot clients every 15 seconds.
+It gives a phone ten minutes from its last observed connection to rejoin before
+trying remembered Wi-Fi. A very short connection can fall between checks.
+Explicit network changes still take effect immediately.
+
 ### Getting back onto your Wi-Fi
 
 The hotspot takes over when your Wi-Fi disappears, for example when the router
 restarts. A single radio cannot scan while it broadcasts, so the device checks
 for your network itself.
 
-- Two to four minutes after the hotspot comes up, and only while no phone or
+- On an unused hotspot, two to four minutes after it comes up, and only while no phone or
   laptop is joined to it, the device tries up to three saved networks.
 - If one connects, the device is back on your Wi-Fi.
 - If none does, the hotspot returns at once. The wait before the next try

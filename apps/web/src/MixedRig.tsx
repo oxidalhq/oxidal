@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { Activity, useEffect, useRef } from 'react';
+import { Activity, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@oxidal/design-system/components/button';
@@ -69,6 +69,7 @@ export function MixedRig(props: {
   const rig = useMixedRigSession(props);
   const phone = useVerticalRig();
   const epaper = useEpaper();
+  const [tools, setTools] = useState(false);
   const focusStage = !!props.focus && !epaper;
   // The dock's Set list tool, while it is open.
   const presetSlot = usePresetSlot();
@@ -170,186 +171,229 @@ export function MixedRig(props: {
       onRefresh={accept}
     />
   );
-  const stage = performing && (running || performSwitching) && (
-    <>
-      <PerformView
-        focus={focusStage}
-        bank={bank}
-        now={{
-          session: state.session,
-          playing: running,
-          name: rig.displayName ?? matching?.manifest.name,
-          modified: !!changed,
-          scene: state.control?.scenes?.scenes.find(
-            (scene) =>
-              scene.id === (state.control?.stomp_scene ?? state.control?.scene),
-          )?.name,
-        }}
-        switchPreset={
-          running && matching && state.control
-            ? {
-                kind: 'rig',
-                id: state.control.source_revision,
-                session: state.control.session,
-                midi: state.control.midi,
-                targets: state.control.controls.flatMap((c) => {
-                  const t = c.target;
-                  if (t.kind !== 'lv2' || !c.toggle) return [];
-                  const instance = matching.manifest.oxidal?.graph.nodes.find(
-                    (node) => node.id === t.node,
-                  )?.instance;
-                  const uri = matching.manifest.oxidal?.lv2?.find(
-                    (b) => b.id === instance,
-                  )?.pluginUri;
-                  if (!(
-                    uri &&
-                    ((/^urn:oxidal:plugin:bloom#(mono|stereo)$/.test(uri) &&
-                      t.symbol === 'freeze') ||
-                      (/^urn:oxidal:plugin:echo#(mono|stereo)$/.test(uri) &&
-                        t.symbol === 'hold'))
-                  ))
-                    return [];
-                  return [
-                    {
-                      node: t.node,
-                      symbol: t.symbol,
-                      label:
-                        stageLanes
-                          .flatMap((l) => l.blocks)
-                          .find((b) => b.id === t.node)?.label ?? t.node,
-                      on: c.value >= 0.5,
-                    },
-                  ];
-                }),
-              }
-            : undefined
-        }
-        lanes={stageLanes}
-        disabled={waiting || performSwitching}
-        switching={performSwitching || (focusStage && rig.awaitingControl)}
-        onToggle={switchTile}
-        onEdit={() => setPerforming(false)}
-        sceneControls={
-          state.control?.scenes
-            ? {
-                scenes: state.control.scenes.scenes,
-                active:
-                  state.control.stomp_scene ?? state.control.scene ?? null,
-                onSelect: (scene) => void recallScene(scene),
-              }
-            : undefined
-        }
-        scenes={
-          !!state.control?.scenes?.scenes.length && (
-            <>
-              <Morph
-                state={state}
-                rig={rig}
-                disabled={waiting || performSwitching}
-              />
-              <ScenePads
-                scenes={state.control.scenes.scenes}
-                active={state.control.stomp_scene ?? state.control.scene}
-                canRecallActive={
-                  !!state.control.stomp_scene &&
-                  state.control.stomp_scene !== state.control.scene
-                }
-                fading={!!state.control.scene_transitioning}
-                disabled={waiting}
-                onSelect={(scene) => void recallScene(scene)}
-                // As C2 Perform: each card says the pedals it switches
-                // and the MIDI it answers to (this preset's bindings).
-                fill
-                details={(scene) => {
-                  const binding = state.configured?.midi?.bindings.find(
-                    (b) => b.scene === scene.id,
-                  );
-                  // The whole chain, not only the sounding scene's path:
-                  // a scene on another path still lists its pedals. A
-                  // hold switch's live state counts as the block's own.
-                  const live = stageLanes.flatMap((l) => l.blocks);
-                  const blocks = chainBlocks.map(
-                    (b) => live.find((x) => x.id === b.id) ?? b,
-                  );
-                  return {
-                    midi:
-                      binding?.controller != null
-                        ? `CC ${binding.controller}`
-                        : binding?.program != null
-                          ? `Program ${binding.program + 1}`
-                          : undefined,
-                    // Every block in the chain, as C2 lists them: on or
-                    // off as the scene sets it, otherwise as it is now.
-                    pedals: blocks.map((block) => {
-                      const set = state.control?.scenes?.scenes
-                        .find((s) => s.id === scene.id)
-                        ?.bypass?.find((b) => b.node === block.id);
-                      return {
-                        id: block.id,
-                        label: block.label,
-                        on: set ? !set.value : block.on,
-                        kind: block.kind,
-                        face: block.face,
-                      };
+  const gig = focusStage && performing && !tools && running;
+  const stage = gig
+    ? createPortal(
+        <div className="fixed inset-0 z-[15] overflow-auto overscroll-contain bg-background">
+          <LiveBank
+            perform
+            state={state}
+            disabled={
+              waiting ||
+              !!edit ||
+              !!readError ||
+              performSwitching ||
+              rig.awaitingControl ||
+              !props.connected
+            }
+            onRefresh={accept}
+            gig={{
+              connected: props.connected && !rig.readOffline,
+              error: error || readError || '',
+              name: rig.displayName ?? matching?.manifest.name,
+              document: matching,
+              onScene: (id) => void recallScene(id),
+              onRig: () => setPerforming(false),
+              onTools: () => setTools(true),
+            }}
+          />
+        </div>,
+        document.body,
+      )
+    : performing &&
+      (running || performSwitching) && (
+        <>
+          <PerformView
+            focus={focusStage}
+            onGig={focusStage ? () => setTools(false) : undefined}
+            bank={bank}
+            now={{
+              session: state.session,
+              playing: running,
+              name: rig.displayName ?? matching?.manifest.name,
+              modified: !!changed,
+              scene: state.control?.scenes?.scenes.find(
+                (scene) =>
+                  scene.id ===
+                  (state.control?.stomp_scene ?? state.control?.scene),
+              )?.name,
+            }}
+            switchPreset={
+              running && matching && state.control
+                ? {
+                    kind: 'rig',
+                    id: state.control.source_revision,
+                    session: state.control.session,
+                    midi: state.control.midi,
+                    targets: state.control.controls.flatMap((c) => {
+                      const t = c.target;
+                      if (t.kind !== 'lv2' || !c.toggle) return [];
+                      const instance =
+                        matching.manifest.oxidal?.graph.nodes.find(
+                          (node) => node.id === t.node,
+                        )?.instance;
+                      const uri = matching.manifest.oxidal?.lv2?.find(
+                        (b) => b.id === instance,
+                      )?.pluginUri;
+                      if (!(
+                        uri &&
+                        ((/^urn:oxidal:plugin:bloom#(mono|stereo)$/.test(uri) &&
+                          t.symbol === 'freeze') ||
+                          (/^urn:oxidal:plugin:echo#(mono|stereo)$/.test(uri) &&
+                            t.symbol === 'hold'))
+                      ))
+                        return [];
+                      return [
+                        {
+                          node: t.node,
+                          symbol: t.symbol,
+                          label:
+                            stageLanes
+                              .flatMap((l) => l.blocks)
+                              .find((b) => b.id === t.node)?.label ?? t.node,
+                          on: c.value >= 0.5,
+                        },
+                      ];
                     }),
-                  };
+                  }
+                : undefined
+            }
+            lanes={stageLanes}
+            disabled={waiting || performSwitching}
+            switching={performSwitching || (focusStage && rig.awaitingControl)}
+            onToggle={switchTile}
+            onEdit={() => {
+              setTools(false);
+              setPerforming(false);
+            }}
+            sceneControls={
+              state.control?.scenes
+                ? {
+                    scenes: state.control.scenes.scenes,
+                    active:
+                      state.control.stomp_scene ?? state.control.scene ?? null,
+                    onSelect: (scene) => void recallScene(scene),
+                  }
+                : undefined
+            }
+            scenes={
+              !!state.control?.scenes?.scenes.length && (
+                <>
+                  <Morph
+                    state={state}
+                    rig={rig}
+                    disabled={waiting || performSwitching}
+                  />
+                  <ScenePads
+                    scenes={state.control.scenes.scenes}
+                    active={state.control.stomp_scene ?? state.control.scene}
+                    canRecallActive={
+                      !!state.control.stomp_scene &&
+                      state.control.stomp_scene !== state.control.scene
+                    }
+                    fading={!!state.control.scene_transitioning}
+                    disabled={waiting}
+                    onSelect={(scene) => void recallScene(scene)}
+                    // As C2 Perform: each card says the pedals it switches
+                    // and the MIDI it answers to (this preset's bindings).
+                    fill
+                    details={(scene) => {
+                      const binding = state.configured?.midi?.bindings.find(
+                        (b) => b.scene === scene.id,
+                      );
+                      // The whole chain, not only the sounding scene's path:
+                      // a scene on another path still lists its pedals. A
+                      // hold switch's live state counts as the block's own.
+                      const live = stageLanes.flatMap((l) => l.blocks);
+                      const blocks = chainBlocks.map(
+                        (b) => live.find((x) => x.id === b.id) ?? b,
+                      );
+                      return {
+                        midi:
+                          binding?.controller != null
+                            ? `CC ${binding.controller}`
+                            : binding?.program != null
+                              ? `Program ${binding.program + 1}`
+                              : undefined,
+                        // Every block in the chain, as C2 lists them: on or
+                        // off as the scene sets it, otherwise as it is now.
+                        pedals: blocks.map((block) => {
+                          const set = state.control?.scenes?.scenes
+                            .find((s) => s.id === scene.id)
+                            ?.bypass?.find((b) => b.node === block.id);
+                          return {
+                            id: block.id,
+                            label: block.label,
+                            on: set ? !set.value : block.on,
+                            kind: block.kind,
+                            face: block.face,
+                          };
+                        }),
+                      };
+                    }}
+                  />
+                  <StompControls rig={rig} vm={vm} stage />
+                </>
+              )
+            }
+            selector={
+              <RigPresetSelector
+                phase={state.phase}
+                current={{
+                  key: revision
+                    ? choiceKey({
+                        kind: 'scenes',
+                        revision,
+                      })
+                    : '',
+                  name: rig.displayName ?? matching?.manifest.name,
+                  modified: !!changed,
+                  refresh: revision,
                 }}
+                disabled={waiting || !!copyOnEdit}
+                pads
+                all
+                onSelect={(choice) => void choose(choice)}
               />
-              <StompControls rig={rig} vm={vm} stage />
-            </>
-          )
-        }
-        selector={
-          <RigPresetSelector
-            phase={state.phase}
-            current={{
-              key: revision
-                ? choiceKey({
-                    kind: 'scenes',
-                    revision,
-                  })
-                : '',
-              name: rig.displayName ?? matching?.manifest.name,
-              modified: !!changed,
-              refresh: revision,
-            }}
-            disabled={waiting || !!copyOnEdit}
-            pads
-            all
-            onSelect={(choice) => void choose(choice)}
+            }
+            identity={
+              <RigPresetSelector
+                heading
+                phase={state.phase}
+                current={{
+                  key: revision ? choiceKey({ kind: 'scenes', revision }) : '',
+                  name: rig.displayName ?? matching?.manifest.name,
+                  modified: !!changed,
+                  refresh: revision,
+                }}
+                disabled={waiting || !!copyOnEdit}
+                onSelect={(choice) => void choose(choice)}
+              />
+            }
           />
-        }
-        identity={
-          <RigPresetSelector
-            heading
-            phase={state.phase}
-            current={{
-              key: revision ? choiceKey({ kind: 'scenes', revision }) : '',
-              name: rig.displayName ?? matching?.manifest.name,
-              modified: !!changed,
-              refresh: revision,
-            }}
-            disabled={waiting || !!copyOnEdit}
-            onSelect={(choice) => void choose(choice)}
-          />
-        }
-      />
-      {error && <p role="alert">{error}</p>}
-      {focusStage && readError && <p role="alert">{readError}</p>}
-      {/* Perform keeps the set list in the dock, with the same checks. */}
-      {presetSlot &&
-        createPortal(
-          <RigPresetPanel
-            playingKey={revision ? choiceKey({ kind: 'scenes', revision }) : ''}
-            refresh={revision}
-            disabled={waiting || !!copyOnEdit}
-            onSelect={(choice) => void choose(choice)}
-          />,
-          presetSlot,
-        )}
-    </>
-  );
+          {error && <p role="alert">{error}</p>}
+          {focusStage && readError && <p role="alert">{readError}</p>}
+          {/* Perform keeps the set list in the dock, with the same checks. */}
+          {presetSlot &&
+            createPortal(
+              <RigPresetPanel
+                playingKey={
+                  revision ? choiceKey({ kind: 'scenes', revision }) : ''
+                }
+                refresh={revision}
+                disabled={waiting || !!copyOnEdit}
+                onSelect={(choice) => void choose(choice)}
+              />,
+              presetSlot,
+            )}
+        </>
+      );
   if (stage && !focusStage) return stage;
+  // Focus shows a lost connection on the map without moving the chain.
+  const editorError =
+    error ||
+    (props.focus && rig.readOffline ? '' : readError) ||
+    (state.phase === 'failed' ? null : state.error);
   const editor = (
     <>
       {/* The Rig fills the screen under the capsule: the chain, its bar and
@@ -394,14 +438,12 @@ export function MixedRig(props: {
                 onRetry={() => void command({ kind: 'restart' })}
               />
             ))}
-          {(error ||
-            readError ||
-            (state.phase === 'failed' ? null : state.error)) && (
+          {editorError && (
             <p
               role="alert"
               className="mb-4 min-w-0 rounded-lg border border-destructive px-3 py-2.5 wrap-anywhere text-destructive"
             >
-              {error || readError || state.error}
+              {editorError}
             </p>
           )}
           <FailureNotice

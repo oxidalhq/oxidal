@@ -1357,5 +1357,125 @@
         "input": true
       }
     ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:filter#mono",
+    "name": "Oxidal Filter (Mono)",
+    "category": "Filter",
+    "comment": "Removes low rumble and harsh highs in one block. Low cut removes what is below its frequency and is off at 20 Hz; High cut removes what is above its frequency and is off at 20 kHz. Each has its own slope: 6 dB per octave is gentle, 12 is a normal cut and 24 is steep. Resonance lifts the sound at each corner of a 12 or 24 dB cut, up to 12 dB. Knob and scene changes glide without clicks. With both cuts off and Level at 0 the signal is untouched. No latency.",
+    "ports": [
+      {
+        "symbol": "low_cut",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "low_slope",
+        "control": true,
+        "input": true,
+        "scale_points": [
+          {
+            "label": "6 dB/oct"
+          },
+          {
+            "label": "12 dB/oct"
+          },
+          {
+            "label": "24 dB/oct"
+          }
+        ]
+      },
+      {
+        "symbol": "high_cut",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "high_slope",
+        "control": true,
+        "input": true,
+        "scale_points": [
+          {
+            "label": "6 dB/oct"
+          },
+          {
+            "label": "12 dB/oct"
+          },
+          {
+            "label": "24 dB/oct"
+          }
+        ]
+      },
+      {
+        "symbol": "resonance",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "level",
+        "control": true,
+        "input": true
+      }
+    ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:filter#stereo",
+    "name": "Oxidal Filter (Stereo)",
+    "category": "Filter",
+    "comment": "Removes low rumble and harsh highs in one block. Low cut removes what is below its frequency and is off at 20 Hz; High cut removes what is above its frequency and is off at 20 kHz. Each has its own slope: 6 dB per octave is gentle, 12 is a normal cut and 24 is steep. Resonance lifts the sound at each corner of a 12 or 24 dB cut, up to 12 dB. Knob and scene changes glide without clicks. With both cuts off and Level at 0 the signal is untouched. No latency.",
+    "ports": [
+      {
+        "symbol": "low_cut",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "low_slope",
+        "control": true,
+        "input": true,
+        "scale_points": [
+          {
+            "label": "6 dB/oct"
+          },
+          {
+            "label": "12 dB/oct"
+          },
+          {
+            "label": "24 dB/oct"
+          }
+        ]
+      },
+      {
+        "symbol": "high_cut",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "high_slope",
+        "control": true,
+        "input": true,
+        "scale_points": [
+          {
+            "label": "6 dB/oct"
+          },
+          {
+            "label": "12 dB/oct"
+          },
+          {
+            "label": "24 dB/oct"
+          }
+        ]
+      },
+      {
+        "symbol": "resonance",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "level",
+        "control": true,
+        "input": true
+      }
+    ]
   }
 ]
