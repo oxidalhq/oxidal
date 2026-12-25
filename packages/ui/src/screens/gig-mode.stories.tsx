@@ -25,6 +25,7 @@ type Case =
   | 'Set list'
   | 'Muted'
   | 'Chocolate Auto Scene'
+  | 'Floor view'
   | 'No MIDI'
   | 'No scenes'
   | 'Long names';
@@ -44,15 +45,18 @@ function GigPreview({
   const [atlasScene, setAtlasScene] = useState(0);
   const [inSet, setInSet] = useState(scenario === 'Set list');
   const [details, setDetails] = useState(full);
-  const [current, setCurrent] = useState(scenario === 'Library' ? 0 : 2);
+  const floor = scenario === 'Floor view';
+  const [current, setCurrent] = useState(
+    scenario === 'Library' ? 0 : floor ? 3 : 2,
+  );
   // This fixture starts with a confirmed footswitch press. A touch does
   // not tell us which switch the controller has selected.
   const [footSelected, setFootSelected] = useState(
-    scenario === 'Chocolate Auto Scene',
+    scenario === 'Chocolate Auto Scene' || floor,
   );
   const [panel, setPanel] = useState('');
   const [notice, setNotice] = useState('');
-  const [rig, setRig] = useState(scenario === 'Library' ? -1 : 0);
+  const [rig, setRig] = useState(scenario === 'Library' ? -1 : floor ? 24 : 0);
 
   const active = bank[rig];
   const offline = scenario === 'Offline';
@@ -134,7 +138,9 @@ function GigPreview({
         scenario === 'No MIDI'
           ? 'MIDI disconnected'
           : footSelected
-            ? 'Press C again for rigs'
+            ? floor
+              ? 'Press D again for rigs.'
+              : 'Press C again for rigs'
             : 'MIDI connected'
       }
       guitar={
@@ -194,6 +200,7 @@ const meta = {
         'Set list',
         'Muted',
         'Chocolate Auto Scene',
+        'Floor view',
         'No MIDI',
         'Long names',
         'No scenes',
@@ -361,3 +368,21 @@ export const OfflineLandscapeFull: Story = {
   args: { scenario: 'Offline', full: true },
   play: checkFit,
 };
+
+const xrFloor = (isRotated: boolean): Story => ({
+  ...at('iphoneXr', isRotated),
+  args: { scenario: 'Floor view', full: true },
+  play: async (context) => {
+    const screen = within(context.canvasElement);
+    await expect(screen.getByText('Press D again for rigs.')).toBeVisible();
+    await expect(
+      screen.getByRole('button', { name: /Solo/, pressed: true }),
+    ).toBeVisible();
+    await checkFit(context);
+    await userEvent.click(screen.getByRole('button', { name: 'Essentials' }));
+    await checkFit(context);
+    await userEvent.click(screen.getByRole('button', { name: 'Full' }));
+  },
+});
+export const XrFloorPortrait = xrFloor(false);
+export const XrFloorLandscape = xrFloor(true);

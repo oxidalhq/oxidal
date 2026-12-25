@@ -67,7 +67,6 @@
   overflow-wrap: anywhere;
 }
 .gig-preset strong,
-.gig-role,
 .gig-info {
   font: 600 clamp(12px, 1.7vw, 16px)/1.25 var(--font-mono);
 }
@@ -129,9 +128,17 @@
   gap: 8px;
 }
 .gig-role {
-  color: var(--muted-foreground);
+  color: var(--foreground);
+  font: 700 clamp(16px, 2.15vw, 24px)/1.2 var(--font-mono);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.025em;
+  text-wrap: balance;
+}
+.gig-role span:last-child {
+  text-align: right;
+}
+.gig-role span {
+  overflow-wrap: anywhere;
 }
 .gig-pads,
 .gig-choices {
@@ -152,12 +159,15 @@
   align-items: start;
   text-align: left;
   position: relative;
-  font-size: clamp(16px, 2.6vw, 22px);
+  font-size: clamp(22px, 3.2vw, 34px);
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
   min-height: clamp(76px, 11vh, 112px);
   padding: 11px;
 }
 .gig-pads b {
-  font-size: 1.33em;
+  font-size: 1.22em;
 }
 .gig-pads svg {
   position: absolute;
@@ -215,13 +225,14 @@
   }
   .gig-study .gig-pads button {
     min-height: 48px;
-    font-size: 15px;
+    font-size: clamp(17px, 2.45vw, 23px);
     flex-direction: row;
     align-items: center;
     justify-content: start;
     padding: 6px;
   }
   .gig-pads svg {
+    flex-shrink: 0;
     position: static;
     margin-left: auto;
   }
@@ -239,6 +250,9 @@
   }
   .gig-study header div button {
     padding-inline: 6px;
+  }
+  .gig-role {
+    font-size: 14px;
   }
   .gig-study footer {
     gap: 4px;
