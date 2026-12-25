@@ -17,7 +17,7 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 pub const OUTPUT: &str = ".local/artifacts";
 /// Libraries the programs load. `test-packages` fails when one is missing.
 pub const NEEDS: &str = "bash, ca-certificates, libasound2t64 | libasound2, libc6 (>= 2.36), \
-     libfontconfig1, libfreetype6, libgcc-s1, liblilv-0-0, libstdc++6, systemd";
+     libfontconfig1, libfreetype6, libgcc-s1, liblilv-0-0, libnss-systemd, libstdc++6, systemd";
 /// Source, destination and mode.
 type File = (&'static str, &'static str, u32);
 

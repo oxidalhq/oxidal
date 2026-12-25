@@ -18,6 +18,7 @@ health | grep -q "$commit" || fail 'The daemon names a different source commit.'
 systemctl is-enabled --quiet oxidald.service || fail 'It does not start at boot.'
 systemctl is-active --quiet oxidal-packs.service || fail 'The effect-pack installer is not running.'
 [ -S /run/oxidal-device/control.sock ] || fail 'The effect-pack socket is missing.'
+curl -fsS "$site/api/v1/packs" | grep -q '"available":true' || fail 'The effect-pack installer does not answer.'
 curl -fsS "$site/" | grep -q '<html' || fail 'The interface did not load.'
 for file in /opt/oxidal/bin/* /opt/oxidal/lib/*.so /opt/oxidal/lv2/*/*.so; do
   if ldd "$file" | grep 'not found'; then fail "$file needs a missing library."; fi
