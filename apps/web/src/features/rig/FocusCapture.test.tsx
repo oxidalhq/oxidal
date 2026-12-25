@@ -118,10 +118,13 @@ it('credits the sounding capture, preserving the active model and existing actio
   }
   fireEvent.click(screen.getByRole('button', { name: 'Graph' }));
   expect(screen.getByText('Block EQ')).toBeVisible();
-  const slider = screen.getByRole('slider', { name: 'Input gain' });
-  expect(slider).toHaveAttribute('aria-valuetext', '0.0 dB');
+  const slider = screen.getByRole('slider', { name: 'Amp Input gain' });
+  expect(slider).toHaveAttribute('aria-valuetext', '0 dB');
   fireEvent.keyDown(slider, { key: 'ArrowRight' });
-  expect(p.onChange).toHaveBeenCalledWith(p.controls[0]!.id, 0.501);
+  expect(p.onChange).toHaveBeenCalledWith(
+    p.controls[0]!.id,
+    expect.closeTo(0.5 + 0.1 / 48, 5),
+  );
 });
 
 it('binds NAM size to the selected block and rejects a stale revision', () => {

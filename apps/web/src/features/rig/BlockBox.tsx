@@ -424,27 +424,20 @@ export function BlockBox({
         <FocusEffect
           key={selected.id}
           label={label}
+          role={lv2.layout?.role}
           controls={tiles}
+          saved={Object.fromEntries(
+            [...lv2.live].flatMap(([id, c]) =>
+              c.saved == null ? [] : [[id, c.saved]],
+            ),
+          )}
+          on={on}
           disabled={controlsBusy}
           onChange={setValue}
           onAll={() => setAll(true)}
           onRouting={() => setRouting(true)}
           credit={source && <ProviderMark source={source} />}
           power={power}
-          visual={
-            <VisualControl
-              kind={kind}
-              role={lv2.layout?.role}
-              controls={drawn}
-              onControl={setValue}
-              disabled={controlsBusy}
-              className={cn(
-                blockPanelVisualClass,
-                'h-full',
-                !on && 'text-muted-foreground',
-              )}
-            />
-          }
         />
       ) : (
         <BlockPanel

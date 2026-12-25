@@ -5,7 +5,6 @@
 import { type ReactNode, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
-import { Slider } from '@oxidal/design-system/components/slider';
 import { Switch } from '@oxidal/design-system/components/switch';
 import { safeLink } from '@oxidal/design-system/lib/links';
 import { modelCount } from '@oxidal/design-system/lib/model-count';
@@ -16,6 +15,7 @@ import {
   ExpandablePicture,
   ProviderMark,
 } from '@oxidal/design-system/widgets/block-source';
+import { EffectKnobs } from '@oxidal/design-system/widgets/effect-knobs';
 import { NamSize } from '@oxidal/design-system/widgets/nam-size';
 import {
   type PackModel,
@@ -304,6 +304,34 @@ export function FocusCapture({
         c.target.kind === 'native' &&
         c.target.parameter === `block:${eqBlock?.block_id}:${name}`,
     );
+  // The engine keeps these from 0 to 1. The knobs show dB, or % for Mix.
+  const levels = ['inputGain', 'outputGain', 'mix'].flatMap((name) => {
+    const raw = block(name);
+    const control = raw && controls.find((c) => c.id === key(raw));
+    if (!raw || !control) return [];
+    const percent = name === 'mix';
+    const toShown = (v: number) => (percent ? v * 100 : (v - 0.5) * 48);
+    const toRaw = (v: number) => (percent ? v / 100 : v / 48 + 0.5);
+    return [
+      {
+        control,
+        saved: raw.saved,
+        toShown,
+        toRaw,
+        scale: (c: BlockControl): BlockControl => ({
+          ...c,
+          value: toShown(c.value),
+          min: toShown(c.min),
+          max: toShown(c.max),
+          step: percent ? 1 : 0.1,
+          unit: percent ? '%' : 'dB',
+        }),
+      },
+    ];
+  });
+  const rawNormalize = block('normalize');
+  const normalize =
+    rawNormalize && controls.find((c) => c.id === key(rawNormalize));
   // A known tone ID can still open its cached picture without the catalogue.
   const tone: Tone | undefined =
     source?.kind === 'tone3000'
@@ -358,48 +386,33 @@ export function FocusCapture({
             label={tone?.title ?? label}
           />
         </div>
-        <div className="focus-effect-values min-w-0">
-          {['inputGain', 'outputGain', 'mix', 'normalize'].map((name) => {
-            const raw = block(name);
-            const c = raw && controls.find((c) => c.id === key(raw));
-            if (!c || !raw) return null;
-            if (c.toggle)
-              return (
-                <label
-                  key={c.id}
-                  className="flex min-h-11 items-center justify-between gap-3 rounded-md bg-muted/40 px-2.5 text-sm font-medium"
-                >
-                  {c.label}
-                  <Switch
-                    aria-label={c.label}
-                    checked={c.value === 1}
-                    disabled={disabled}
-                    onCheckedChange={(on) => onChange(c.id, on ? 1 : 0)}
-                  />
-                </label>
-              );
-            const readout =
-              c.display ??
-              (name === 'mix'
-                ? (100 * c.value).toFixed(1) + '%'
-                : ((c.value - 0.5) * 48).toFixed(1) + ' dB');
-            return (
-              <Slider
-                key={c.id}
-                label={c.label}
-                min={c.min}
-                max={c.max}
-                step={c.step}
-                value={[c.value]}
+        <div className="min-w-0">
+          <EffectKnobs
+            name={label}
+            controls={levels.map(({ control, scale }) => scale(control))}
+            saved={Object.fromEntries(
+              levels.flatMap(({ control, saved, toShown }) =>
+                saved == null ? [] : [[control.id, toShown(saved)]],
+              ),
+            )}
+            on
+            disabled={disabled}
+            onChange={(id, value) => {
+              const level = levels.find((l) => l.control.id === id);
+              if (level) onChange(id, level.toRaw(value));
+            }}
+          />
+          {normalize && (
+            <label className="flex min-h-11 items-center justify-between gap-3 rounded-md bg-muted/40 px-2.5 text-sm font-medium">
+              {normalize.label}
+              <Switch
+                aria-label={normalize.label}
+                checked={normalize.value === 1}
                 disabled={disabled}
-                readout={readout}
-                aria-valuetext={readout}
-                onValueChange={([value]) => {
-                  if (value !== undefined) onChange(c.id, value);
-                }}
+                onCheckedChange={(on) => onChange(normalize.id, on ? 1 : 0)}
               />
-            );
-          })}
+            </label>
+          )}
         </div>
         {irStereo}
       </div>

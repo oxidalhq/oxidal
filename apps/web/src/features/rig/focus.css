@@ -238,47 +238,7 @@
 .focus-effect {
   container-type: inline-size;
 }
-.focus-effect-body {
-  display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(300px, 5fr);
-  align-items: center;
-  gap: 16px;
-  padding-block: 6px;
-}
-.focus-effect-graph {
-  min-height: 144px;
-  min-width: 0;
-  display: grid;
-}
-.focus-effect-values [data-slot='slider'] {
-  grid-template-columns: minmax(68px, 24%) minmax(60px, 1fr) auto;
-  min-height: 44px;
-  gap: 10px;
-}
-.focus-effect-values [data-slot='slider'] > span:first-child {
-  overflow-wrap: anywhere;
-}
-.focus-effect-values [data-slot='slider'] > span:nth-child(2) {
-  grid-column: 3;
-}
-.focus-effect-values [data-slot='slider-track'] {
-  grid-column: 2;
-  grid-row: 1;
-}
-.focus-effect-toggle {
-  display: none;
-}
 @container (max-width:570px) {
-  .focus-effect-toggle {
-    display: inline-flex;
-  }
-  .focus-effect-body {
-    grid-template-columns: 1fr;
-  }
-  .focus-effect-body[data-graph='false'] .focus-effect-graph,
-  .focus-effect-body[data-graph='true'] .focus-effect-values {
-    display: none;
-  }
   .focus-effect button {
     padding-inline: 8px;
   }

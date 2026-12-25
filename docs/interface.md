@@ -87,13 +87,13 @@ For example, switch from Clean to Lead on a shared delay. If **Time** changes
 from 375 ms to 610 ms and **Feedback** stays at 42%, only the time value is underlined.
 Hover over a reading for its full label and value. Zoom in if the overview hides the readings.
 
-| Control               | What it does                                                         |
-| --------------------- | -------------------------------------------------------------------- |
-| **Graph**, **Values** | On a narrow panel, switch between the drawing and the main controls. |
-| **All controls**      | Opens the full editor.                                               |
-| **Fold**              | Shrinks the panel and keeps the block selected.                      |
-| **Pin**               | Keeps this block's controls open while you select another block.     |
-| Close                 | Closes the controls and clears the selection.                        |
+| Control          | What it does                                                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Knobs            | Drag up or down, or slide a finger, to change a main setting. Double-tap to go back to the saved value. Double-tap the number to type one. |
+| **All controls** | Opens the full editor.                                                                                                                     |
+| **Fold**         | Shrinks the panel and keeps the block selected.                                                                                            |
+| **Pin**          | Keeps this block's controls open while you select another block.                                                                           |
+| Close            | Closes the controls and clears the selection.                                                                                              |
 
 - On a larger screen you can drag the panel by its handle or dock it on the
   right.

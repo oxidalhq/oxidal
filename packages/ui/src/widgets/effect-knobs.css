@@ -1,0 +1,30 @@
+/* SPDX-FileCopyrightText: 2026 Richard Sentino */
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms. */
+
+/* A block's picture grows from its own baseline when it opens. */
+@keyframes knob-picture-in {
+  from {
+    opacity: 0;
+    scale: 1 0;
+  }
+}
+@keyframes knob-picture-in-left {
+  from {
+    opacity: 0;
+    scale: 0 1;
+  }
+}
+.knob-picture-in {
+  animation: knob-picture-in 200ms ease-out;
+  transform-box: border-box;
+  transform-origin: bottom;
+}
+.knob-picture-centre {
+  transform-box: view-box;
+  transform-origin: center;
+}
+.knob-picture-left {
+  animation-name: knob-picture-in-left;
+  transform-origin: left;
+}
