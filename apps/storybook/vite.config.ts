@@ -23,6 +23,12 @@ export default defineConfig({
     __OXIDAL_COMMIT__: JSON.stringify(''),
   },
   plugins: [react(), tailwindcss()],
+  optimizeDeps: {
+    // Found late, these reload the page under the first tests of a clean checkout.
+    include: ['merge-props', 'slider', 'toggle', 'use-render'].map(
+      (part) => '@oxidal/design-system > @base-ui/react/' + part,
+    ),
+  },
   test: {
     projects: [
       {
