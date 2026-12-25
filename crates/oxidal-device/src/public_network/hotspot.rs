@@ -4,7 +4,7 @@
 
 //! Read the managed hotspot's public configuration without requesting secrets.
 //! @see docs/device-service.md
-use oxidal_device::Hotspot;
+use crate::Hotspot;
 use std::{
     future::Future,
     time::{Duration, Instant},
@@ -96,7 +96,7 @@ fn parse(text: &str) -> Reading {
     let mut ssid = None;
     let mut channel = None;
     for line in text.lines().filter(|line| !line.is_empty()) {
-        let fields = oxidal_device::network::fields(line);
+        let fields = crate::network::fields(line);
         if fields.len() != 2 {
             return Err(UNAVAILABLE);
         }

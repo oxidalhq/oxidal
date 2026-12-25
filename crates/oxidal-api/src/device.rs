@@ -57,12 +57,6 @@ async fn dispatch(shared: Arc<Shared>, command: Command) -> Response {
         Ok(reply) => match (reply.state, reply.error) {
             (Some(mut state), None) => {
                 if state.available {
-                    let identifiers = state
-                        .saved
-                        .iter()
-                        .filter(|profile| profile.managed)
-                        .map(|profile| profile.uuid.clone())
-                        .collect::<Vec<_>>();
                     let capabilities = async {
                         if refresh_capabilities {
                             shared.device_capabilities.current(path).await
@@ -70,12 +64,9 @@ async fn dispatch(shared: Arc<Shared>, command: Command) -> Response {
                             shared.device_capabilities.known()
                         }
                     };
-                    let ((), hotspot, names, capabilities) = tokio::join!(
-                        shared.network_addresses.enrich(&mut state),
-                        shared.hotspot_readback.current(),
-                        shared.saved_network_names.current(&identifiers),
-                        capabilities,
-                    );
+                    // Older helpers leave public profile fields unset.
+                    let ((), capabilities) =
+                        tokio::join!(shared.network_details.enrich(&mut state), capabilities,);
                     match capabilities {
                         Ok(value) => {
                             state.capabilities = Some(value);
@@ -84,28 +75,6 @@ async fn dispatch(shared: Arc<Shared>, command: Command) -> Response {
                         Err(error) => {
                             state.capabilities = None;
                             state.capabilities_message = Some(error.into());
-                        }
-                    }
-                    for profile in &mut state.saved {
-                        profile.ssid = if profile.managed {
-                            names
-                                .as_ref()
-                                .ok()
-                                .and_then(|values| values.get(&profile.uuid))
-                                .cloned()
-                        } else {
-                            None
-                        };
-                    }
-                    state.saved_message = names.err().map(str::to_owned);
-                    match hotspot {
-                        Ok(value) => {
-                            state.hotspot = Some(value);
-                            state.hotspot_message = None;
-                        }
-                        Err(error) => {
-                            state.hotspot = None;
-                            state.hotspot_message = Some(error.into());
                         }
                     }
                 }

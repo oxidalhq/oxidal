@@ -18,10 +18,7 @@ mod capture;
 mod capture_rig;
 mod debug;
 mod device;
-mod device_addresses;
 mod device_capabilities;
-mod device_hotspot;
-mod device_saved_names;
 mod device_wait;
 mod graph_playback;
 mod guitars;
@@ -375,10 +372,8 @@ struct Shared {
     catalog_work: Arc<tokio::sync::Semaphore>,
     library_access: Arc<tokio::sync::RwLock<()>>,
     debug: debug::DebugBridge,
-    network_addresses: device_addresses::NetworkAddresses,
+    network_details: oxidal_device::public_network::Readback,
     device_capabilities: device_capabilities::DeviceCapabilities,
-    hotspot_readback: device_hotspot::HotspotReadback,
-    saved_network_names: device_saved_names::SavedNetworkNames,
     monitor: watch::Receiver<monitor::Monitoring>,
     history: Arc<monitor_history::Journal>,
     audit: audit::Audit,
@@ -538,10 +533,8 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         bundle_work: Arc::new(tokio::sync::Semaphore::new(1)),
         catalog_work: Arc::new(tokio::sync::Semaphore::new(1)),
         debug: debug::DebugBridge::new(config.debug_socket.clone()),
-        network_addresses: device_addresses::NetworkAddresses::default(),
+        network_details: oxidal_device::public_network::Readback::default(),
         device_capabilities: device_capabilities::DeviceCapabilities::default(),
-        hotspot_readback: device_hotspot::HotspotReadback::default(),
-        saved_network_names: device_saved_names::SavedNetworkNames::default(),
         history: Arc::new(monitor_history::Journal::new(
             config.preset_dir.join("monitor-history"),
         )),

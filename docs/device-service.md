@@ -99,7 +99,10 @@ sequenceDiagram
 hotspot or a connection another program created. Two saved networks with the
 same name stay separate.
 
-**Addresses.** The Network screen shows up to eight IPv4 addresses for each
+**Addresses.** The device service reads public addresses, the hotspot name and
+channel, and managed Wi-Fi names through NetworkManager. A restricted audio
+service account may have no system bus access. The API preserves the helper's
+result and only tries its own read for older helpers. The Network screen shows up to eight IPv4 addresses for each
 interface. If they cannot be read, the screen says so and never shows an old
 address as current. The device certificate covers only `oxidal.local` and
 `10.42.0.1`, so a browser will warn about a router-assigned address.

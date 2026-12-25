@@ -12,6 +12,7 @@ pub mod packs;
 pub mod policy;
 #[cfg(unix)]
 pub mod power;
+pub mod public_network;
 pub mod radio;
 pub mod storage;
 use schemars::JsonSchema;
