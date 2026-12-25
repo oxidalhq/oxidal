@@ -70,6 +70,7 @@ import { ChooseControls, CopyBlocks, Soundcheck } from './player-tools';
 import { PluginEditor } from './plugin-editor';
 import { catalogEffects, pluginFor } from './plugin-model';
 import { PresetOptions } from './preset-settings';
+import { RigMetronome } from './rig-metronome.demo';
 import { nameOf } from './rig-model';
 import { RigMonitors } from './rig-monitors';
 import { PreviewPreferences } from './rig-preferences.demo';
@@ -1011,7 +1012,23 @@ function Workspace({
               />
             )}
             {tool === 'Player' && (
-              <Mixer media={media} page={page} turn={turn} />
+              <Mixer
+                media={media}
+                page={page}
+                turn={turn}
+                openMetronome={audiocn ? () => launch('Metronome') : undefined}
+              />
+            )}
+            {tool === 'Metronome' && (
+              <RigMetronome
+                click={{ bpm: media.bpm, level: media.level }}
+                onClick={({ bpm, level }) => {
+                  media.setBpm(bpm);
+                  media.setLevel(level);
+                }}
+                running={media.click}
+                onRunning={media.setClick}
+              />
             )}
             {tool === 'Soundcheck' && (
               <Soundcheck

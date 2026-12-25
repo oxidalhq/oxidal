@@ -177,10 +177,13 @@ export function Mixer({
   media,
   page,
   turn,
+  openMetronome,
 }: {
   media: Backing;
   page: number;
   turn: (n: number) => void;
+  /** The click's level is set in the metronome, so only its switch stays here. */
+  openMetronome?: () => void;
 }) {
   return (
     <div className="grid gap-3">
@@ -236,20 +239,31 @@ export function Mixer({
         ))}
       </div>
       <label className="flex items-center justify-between">
-        Song click · 120 BPM
+        {openMetronome
+          ? `Song click · ${media.bpm} BPM`
+          : 'Song click · 120 BPM'}
         <Switch checked={media.click} onCheckedChange={media.setClick} />
       </label>
-      <Slider
-        label="Click level"
-        readout={media.level + ' dB'}
-        value={[media.level]}
-        min={-60}
-        max={0}
-        onValueChange={([v]) => media.setLevel(v ?? media.level)}
-      />
-      <Caption>
-        Follows the backing track. Adjusting level leaves the tempo alone.
-      </Caption>
+      {openMetronome ? (
+        <Button variant="outline" onClick={openMetronome}>
+          <Metronome />
+          Metronome
+        </Button>
+      ) : (
+        <>
+          <Slider
+            label="Click level"
+            readout={media.level + ' dB'}
+            value={[media.level]}
+            min={-60}
+            max={0}
+            onValueChange={([v]) => media.setLevel(v ?? media.level)}
+          />
+          <Caption>
+            Follows the backing track. Adjusting level leaves the tempo alone.
+          </Caption>
+        </>
+      )}
     </div>
   );
 }

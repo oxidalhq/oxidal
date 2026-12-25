@@ -7,18 +7,23 @@ import {
   lazy,
   type ReactNode,
   Suspense,
+  useContext,
   useEffect,
   useRef,
   useState,
 } from 'react';
 
 import { Button } from '../components/ui/button';
+import { SkeletonRows } from '../components/ui/states';
 import { Caption } from '../components/ui/text';
 import { matchesRigPreferences } from '../lib/rig-preferences';
 import { LIBRARY_SECTIONS } from '../patterns/library-sections';
 import { SETTINGS_SECTIONS } from '../patterns/settings-sections';
+import { LoadingScreen } from '../patterns/skeletons';
 import { CaptureArtworkSetting } from '../widgets/capture-cover';
 import { Meter } from '../widgets/meter';
+import { KnobView } from './knob-view';
+import { SimulatedMeter } from './meter-audiocn.demo';
 import { previewLevels } from './rig-model';
 import { PreviewPreferences } from './rig-preferences.demo';
 
@@ -48,6 +53,8 @@ export type Tool =
   | 'Save & versions'
   | 'All controls'
   | 'Tuner'
+  | 'Metronome'
+  | 'Rig preferences'
   | 'Routing'
   | 'Soundcheck'
   | 'My controls'
@@ -75,6 +82,52 @@ const destinations: (Target & { label: string })[] = [
     section: s.id,
   })),
 ];
+const groups: [string, Tool[]][] = [
+  ['Play', ['Tuner', 'Metronome', 'Player', 'Scenes', 'Soundcheck']],
+  ['Sound', ['Presets', 'Blocks', 'My controls', 'Copy blocks', 'Graph']],
+  ['Set up', ['Library', 'Guitars', 'Levels', 'Settings', 'Rig preferences']],
+];
+// The tools first. Levels and CPU are already beside the rig.
+function ToolList({
+  query,
+  show,
+  go,
+}: {
+  query: string;
+  show: boolean;
+  go: (tool: Tool) => void;
+}) {
+  const text = query.trim().toLowerCase();
+  const matches = (tool: Tool) =>
+    tool.toLowerCase().includes(text) ||
+    (tool === 'Rig preferences' &&
+      (matchesRigPreferences(text) ||
+        'nam block artwork capture photos'.includes(text)));
+  return groups.map(([name, tools]) => {
+    const shown = tools.filter(
+      (t) =>
+        (show || (t !== 'Player' && t !== 'Scenes')) && (!text || matches(t)),
+    );
+    if (!shown.length) return null;
+    return (
+      <div key={name} role="group" aria-label={name} className="pt-3">
+        <Caption className="px-2">{name}</Caption>
+        <div className="grid grid-cols-2 gap-x-2">
+          {shown.map((t) => (
+            <Button
+              key={t}
+              variant="ghost"
+              className="justify-start px-2"
+              onClick={() => go(t)}
+            >
+              {t}
+            </Button>
+          ))}
+        </div>
+      </div>
+    );
+  });
+}
 export function ToolSheet({
   tool,
   onClose,
@@ -92,14 +145,18 @@ export function ToolSheet({
   show: boolean;
   muted: boolean;
 }) {
+  const audiocn = useContext(KnobView) !== null;
   const [query, search] = useState('');
   const [section, setSection] = useState<string>();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, [tool, section]);
-  const filtered = destinations.filter((d) =>
-    d.label.toLowerCase().includes(query.trim().toLowerCase()),
+  const filtered = destinations.filter(
+    (d) =>
+      d.label.toLowerCase().includes(query.trim().toLowerCase()) &&
+      // The tool list above already shows these.
+      !(audiocn && tool === 'Tools' && !d.section),
   );
   const detail =
     tool === 'Audio' ||
@@ -160,17 +217,20 @@ export function ToolSheet({
       <div key={tool + section} data-slot="scroll-area" className="rf-body">
         {tool === 'Tools' && (
           <>
-            <div className="grid gap-2 py-2">
-              <Meter label="Input" value={previewLevels.input} size="sm" />
-              <Meter
-                label="Output"
-                value={muted ? -60 : previewLevels.output}
-                size="sm"
-              />
-              <Caption>
-                CPU {previewLevels.cpu}% · DSP {previewLevels.dsp}% · Simulated
-              </Caption>
-            </div>
+            {!audiocn && (
+              <div className="grid gap-2 py-2">
+                <Meter label="Input" value={previewLevels.input} size="sm" />
+                <Meter
+                  label="Output"
+                  value={muted ? -60 : previewLevels.output}
+                  size="sm"
+                />
+                <Caption>
+                  CPU {previewLevels.cpu}% · DSP {previewLevels.dsp}% ·
+                  Simulated
+                </Caption>
+              </div>
+            )}
             <input
               className="min-h-touch w-full rounded-lg border border-input bg-background px-3"
               type="search"
@@ -179,11 +239,14 @@ export function ToolSheet({
               value={query}
               onChange={(e) => search(e.target.value)}
             />
-            {matchesRigPreferences(query) && <PreviewPreferences />}
-            {'nam block artwork capture photos'.includes(
-              query.trim().toLowerCase(),
-            ) && <CaptureArtworkSetting />}
-            {!query.trim() &&
+            {audiocn && <ToolList query={query} show={show} go={go} />}
+            {!audiocn && matchesRigPreferences(query) && <PreviewPreferences />}
+            {!audiocn &&
+              'nam block artwork capture photos'.includes(
+                query.trim().toLowerCase(),
+              ) && <CaptureArtworkSetting />}
+            {!audiocn &&
+              !query.trim() &&
               [
                 ...pages,
                 'Presets' as const,
@@ -207,6 +270,12 @@ export function ToolSheet({
               ))}
           </>
         )}
+        {tool === 'Rig preferences' && (
+          <>
+            <PreviewPreferences />
+            <CaptureArtworkSetting />
+          </>
+        )}
         {!detail &&
           (tool === 'Library' ||
             tool === 'Settings' ||
@@ -227,11 +296,21 @@ export function ToolSheet({
                     )}
                   </Button>
                 ))}
-              {!filtered.length && <Caption>No matching section</Caption>}
+              {!audiocn && !filtered.length && (
+                <Caption>No matching section</Caption>
+              )}
             </>
           )}
         {(tool === 'Input levels' || tool === 'Output levels') && (
           <div className="grid gap-3 py-3">
+            {audiocn && (
+              <SimulatedMeter
+                label={tool === 'Input levels' ? 'Input' : 'Output'}
+                level={tool === 'Input levels' ? -12 : -3.2}
+                muted={tool === 'Output levels' && muted}
+                orientation="horizontal"
+              />
+            )}
             <Meter
               unit="dBFS"
               label={tool === 'Input levels' ? 'Input peak' : 'Output peak'}
@@ -259,7 +338,14 @@ export function ToolSheet({
           </Button>
         )}
         {detail && (
-          <Suspense fallback={<Caption>Opening {tool}…</Caption>}>
+          <Suspense
+            fallback={
+              <LoadingScreen
+                label={'Opening ' + tool}
+                skeleton={<SkeletonRows rows={6} />}
+              />
+            }
+          >
             {tool === 'Library' && <Library section={section} />}
             {tool === 'Diagnostics' && <Levels view="diagnostics" />}
             {tool === 'MIDI' && <Settings section="midi" />}
