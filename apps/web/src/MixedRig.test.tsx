@@ -29,6 +29,7 @@ import {
   rigDocument,
   rigLibrary,
   sceneDraft,
+  sceneNotes,
   type SharedSceneDraft,
 } from './api';
 import { useMixedRigSession } from './features/rig/useMixedRigSession';
@@ -47,6 +48,10 @@ vi.mock('./features/stage/StageControls', () => ({
   StageControls: () => null,
 }));
 vi.mock('./api', () => ({
+  sceneNotes: vi.fn(async () => ({
+    revision: 'old',
+    notes: { clean: 'Intro' },
+  })),
   setOrder: async () => ({ revision: 'one', entries: [] }),
   guitarProfiles: async () => null,
   monitoring: async () => null,
@@ -2783,4 +2788,30 @@ it('opens Gig Mode from Focus and restores the same editor without sending an au
     await screen.findByRole('region', { name: 'Focus rig' }),
   ).toBeVisible();
   expect(rigAudioCommand).not.toHaveBeenCalled();
+});
+
+it('saves a Rig scene note without changing the sound', async () => {
+  const state = setup('mine', [], true);
+  state.control!.scenes = {
+    fade_ms: 15,
+    branches: [],
+    scenes: [
+      { id: 'clean', name: 'Clean', gains: [] },
+      { id: 'lead', name: 'Lead', gains: [] },
+    ],
+  };
+  state.control!.scene = 'clean';
+  fireEvent.click(await sceneOption('Scene note'));
+  const input = await screen.findByDisplayValue('Intro');
+  fireEvent.change(input, { target: { value: 'Pick softly' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
+  await waitFor(() =>
+    expect(sceneNotes).toHaveBeenCalledWith(
+      state.configured!.revision,
+      undefined,
+      { expected: 'old', scene: 'clean', text: 'Pick softly' },
+    ),
+  );
+  expect(rigAudioCommand).not.toHaveBeenCalled();
+  expect(publishRig).not.toHaveBeenCalled();
 });

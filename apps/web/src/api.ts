@@ -2714,3 +2714,24 @@ export async function saveCanvasNotes(
   if (!canvasNotesValidator(body)) throw new Error('Incompatible notes');
   return body;
 }
+
+export type SceneNotes = Contract['scene_notes'];
+const sceneNotesValidator = ajv.compile<SceneNotes>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/SceneNotes',
+});
+
+export async function sceneNotes(
+  revision: string,
+  signal?: AbortSignal,
+  update?: Contract['scene_notes_update'],
+): Promise<SceneNotes> {
+  const body = await presetResponse(
+    await fetch(
+      `/api/v1/presets/rigs/${encodeURIComponent(revision)}/scene-notes`,
+      update ? json('PUT', update) : { signal },
+    ),
+  );
+  if (!sceneNotesValidator(body)) throw new Error('Incompatible scene notes');
+  return body;
+}

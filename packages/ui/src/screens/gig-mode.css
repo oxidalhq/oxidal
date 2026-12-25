@@ -120,6 +120,9 @@
   text-wrap: balance;
 }
 .gig-cue p {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
   font-size: clamp(18px, 3.2vw, 28px);
 }
 .gig-cue div {
@@ -275,6 +278,26 @@
   }
   .gig-study header {
     padding-bottom: 1px;
+  }
+  .gig-cue:has(p) {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-content: center;
+    column-gap: 12px;
+    row-gap: 1px;
+  }
+  .gig-cue:has(p) b {
+    justify-self: end;
+  }
+  .gig-cue:has(p) h1 {
+    justify-self: start;
+  }
+  .gig-cue :is(p, div) {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+  .gig-cue p {
+    font-size: 16px;
   }
   .gig-cue h1 {
     font-size: min(9vw, 11vh);

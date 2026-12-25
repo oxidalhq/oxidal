@@ -14,6 +14,8 @@ import {
   type RigAudioState,
   rigAudioState,
   type RigDocument,
+  type SceneNotes,
+  sceneNotes,
   type SetOrder,
   setOrder,
 } from '../../api';
@@ -111,6 +113,37 @@ export function GigStage({
   const active = state.configured?.revision ?? '';
   const control = state.control;
   const scenes = control?.scenes?.scenes ?? [];
+  const [personal, setPersonal] = useState<{
+    preset: string;
+    data: SceneNotes;
+  }>();
+  const notes = personal?.preset === active ? personal.data.notes : undefined;
+  const hasScenes = scenes.length > 0;
+  useEffect(() => {
+    if (!active || offline || !hasScenes) return;
+    const request = new AbortController();
+    let timer: number;
+    async function refresh() {
+      try {
+        const data = await sceneNotes(active, request.signal);
+        if (!request.signal.aborted)
+          setPersonal((previous) =>
+            previous?.preset === active &&
+            previous.data.revision === data.revision
+              ? previous
+              : { preset: active, data },
+          );
+      } catch {
+        // Keep the last cue for this preset if the connection drops.
+      }
+      if (!request.signal.aborted) timer = window.setTimeout(refresh, 10000);
+    }
+    void refresh();
+    return () => {
+      request.abort();
+      window.clearTimeout(timer);
+    };
+  }, [active, offline, hasScenes]);
   const current = scenes.findIndex(
     (s) => s.id === (control?.stomp_scene ?? control?.scene),
   );
@@ -234,7 +267,10 @@ export function GigStage({
       current={current}
       scenes={scenes.map((s) => ({
         title: s.name,
-        cue: playingCue(author?.factory_recipe, s.name),
+        cue:
+          notes && Object.hasOwn(notes, s.id)
+            ? notes[s.id]
+            : playingCue(author?.factory_recipe, s.name),
       }))}
       onScene={(i) => {
         if (!blocked && scenes[i]) {

@@ -9,10 +9,12 @@ import {
   recallOccurrence,
   type RigAudioState,
   type RigDocument,
+  sceneNotes,
 } from '../../api';
 import { GigStage } from './GigStage';
 
 vi.mock('../../api', () => ({
+  sceneNotes: vi.fn(async () => ({ revision: '', notes: {} })),
   setOrder: async () => ({
     revision: 'list2',
     entries: [
@@ -131,4 +133,30 @@ it('uses occurrence IDs, and blocks commands with stale readings', async () => {
   expect(screen.getByRole('status')).toHaveTextContent('Connection lost');
   fireEvent.click(screen.getByText('Funk'));
   expect(props.onScene).not.toHaveBeenCalled();
+});
+
+it('uses a personal note only on its own preset and scene', async () => {
+  const props = gig();
+  vi.mocked(sceneNotes).mockResolvedValueOnce({
+    revision: '1',
+    notes: { clean: 'Count four' },
+  });
+  const { rerender } = render(<GigStage {...props} />);
+  await screen.findByText('Count four');
+  const state = {
+    ...props.state,
+    control: { ...props.state.control!, scene: 'funk' },
+  };
+  rerender(<GigStage {...props} state={state} />);
+  expect(screen.getByText('Mute quickly for a dry attack')).toBeTruthy();
+  rerender(
+    <GigStage
+      {...props}
+      state={{
+        ...props.state,
+        configured: { ...props.state.configured!, revision: 'other' },
+      }}
+    />,
+  );
+  expect(screen.queryByText('Count four')).toBeNull();
 });

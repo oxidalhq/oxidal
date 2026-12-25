@@ -17,11 +17,15 @@ import {
   PopoverTrigger,
 } from '@oxidal/design-system/components/popover';
 import { Caption } from '@oxidal/design-system/components/text';
+import { playingCue } from '@oxidal/design-system/patterns/gig-guides';
+import { SceneNote } from '@oxidal/design-system/patterns/scene-note';
 import { DockableSheet } from '@oxidal/design-system/patterns/tool-dock';
 
 import { AdjustmentDialog } from '../../AdjustmentDialog';
+import { sceneNotes } from '../../api';
 import { setCommands } from '../../commandStore';
 import { CompareScenes } from '../../CompareScenes';
+import { friendlyError } from '../../lib/friendlyError';
 import { Morph } from '../../Morph';
 import { SceneChange } from '../../SceneChange';
 import { startScenes } from '../../sceneEdit';
@@ -57,6 +61,11 @@ export function SceneEditor({
   const setNotice = (text: string) => say({ text, preset });
   const sceneOptions = useRef<HTMLButtonElement>(null);
   const [compare, setCompare] = useState(false);
+  const [note, setNote] = useState<{
+    revision: string;
+    id: string;
+    name: string;
+  }>();
   const [gridOpen, setGridOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -241,6 +250,45 @@ export function SceneEditor({
             Add an effect or capture to the rig to create your first scene.
           </Caption>
         ))}
+      {note && matching && matching.revision === note.revision && (
+        <SceneNote
+          name={note.name}
+          factory={playingCue(
+            matching.manifest.extensions['urn:oxidal:authoring']
+              ?.factory_recipe,
+            note.name,
+          )}
+          read={async () => {
+            try {
+              const result = await sceneNotes(note.revision);
+              return {
+                revision: result.revision,
+                text: Object.hasOwn(result.notes, note.id)
+                  ? result.notes[note.id]
+                  : undefined,
+              };
+            } catch (error) {
+              throw new Error(friendlyError(error, 'load the scene note'), {
+                cause: error,
+              });
+            }
+          }}
+          save={async (expected, text) => {
+            try {
+              await sceneNotes(note.revision, undefined, {
+                expected,
+                scene: note.id,
+                text,
+              });
+            } catch (error) {
+              throw new Error(friendlyError(error, 'save the scene note'), {
+                cause: error,
+              });
+            }
+          }}
+          close={() => setNote(undefined)}
+        />
+      )}
       {focus && !!sceneList?.length && (
         <Button
           variant="outline"
@@ -281,6 +329,23 @@ export function SceneEditor({
                 >
                   Edit scenes
                 </Button>
+                {editingScene && matching && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={waiting}
+                    onClick={() => {
+                      setOptionsOpen(false);
+                      setNote({
+                        revision: matching.revision,
+                        id: editingScene.id,
+                        name: editingScene.name,
+                      });
+                    }}
+                  >
+                    Scene note
+                  </Button>
+                )}
                 {state.control.scenes.scenes.length > 1 && (
                   <Button
                     size="sm"

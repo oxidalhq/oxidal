@@ -250,6 +250,16 @@ never change the sound.
 
 ## Gig Mode
 
+In Rig, select a scene and open **Scene options (…) → Scene note**. Edit
+the playing instruction and tap **Save note**. Both Gig Mode layouts show
+the note below the scene name. Each scene can have one line of up to 80
+characters. All versions of the preset on this device share the note.
+Saving a note leaves the sound and the preset version unchanged.
+
+Open the same editor and choose **Restore factory cue** to use the built-in
+instruction again. For a scene without a built-in cue, **Remove note** clears
+the line.
+
 On a running Focus rig, tap **Gig Mode** (the lightning symbol on phones).
 **Rig** returns to the editor. The **Gig Mode** heading opens the other
 performance controls, including switch layouts and MIDI setup. Tap **Gig Mode**

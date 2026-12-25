@@ -9,6 +9,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { ScreenAwakeContext, type WakeStatus } from '../lib/screen-awake';
 import { atlas, bank } from '../patterns/gig-guides';
 import { GigMode } from '../patterns/gig-mode';
+import { SceneNote } from '../patterns/scene-note';
 import { useWakePreview } from '../patterns/screen-awake.demo';
 const readings = [
   'DSP 58%',
@@ -20,6 +21,7 @@ const readings = [
 ];
 
 type Case =
+  | 'Scene note'
   | 'Ready'
   | 'Partial bank'
   | 'Offline'
@@ -45,6 +47,8 @@ function GigPreview({
   openPicker = false,
   wake,
 }: Props & { openPicker?: boolean }) {
+  const [note, setNote] = useState<string>();
+  const [editing, setEditing] = useState(scenario === 'Scene note');
   const awake = useWakePreview(true, wake);
   const [atlasScene, setAtlasScene] = useState(0);
   const [inSet, setInSet] = useState(scenario === 'Set list');
@@ -112,6 +116,15 @@ function GigPreview({
   }));
   return (
     <ScreenAwakeContext.Provider value={awake}>
+      {editing && (
+        <SceneNote
+          name="Brutal"
+          factory={bank[0]!.scenes[2]!.cue}
+          read={async () => ({ revision: '1', text: note })}
+          save={async (_, text) => setNote(text)}
+          close={() => setEditing(false)}
+        />
+      )}
       <GigMode
         full={details}
         onFull={setDetails}
@@ -152,7 +165,15 @@ function GigPreview({
           'Ibanez JIVA10' + (rig === 0 || rig === 8 ? ' · −1 semitone' : '')
         }
         current={current}
-        scenes={scenario === 'No scenes' ? [] : choices}
+        scenes={
+          scenario === 'No scenes'
+            ? []
+            : rig === 0 && note
+              ? choices.map((scene, i) =>
+                  i === 2 ? { ...scene, cue: note } : scene,
+                )
+              : choices
+        }
         onScene={(i) => {
           setFootSelected(false);
           setCurrent(i);
@@ -172,7 +193,11 @@ function GigPreview({
         onPreset={(id, source) =>
           play(presets.find((p) => p.id === id)!.index, source === 'Set list')
         }
-        onRig={() => setPanel('Rig')}
+        onRig={() =>
+          scenario === 'Scene note' && rig === 0 && current === 2
+            ? setEditing(true)
+            : setPanel('Rig')
+        }
         onTuner={() => setPanel('Tuner')}
         openPicker={openPicker}
         onTools={() => setPanel('Performance tools')}
@@ -200,6 +225,7 @@ const meta = {
       control: 'select',
       options: [
         'Ready',
+        'Scene note',
         'Partial bank',
         'Offline',
         'Library',
@@ -446,5 +472,26 @@ export const AwakeDenied: Story = {
     );
     await expect(open).toHaveAttribute('data-wake', 'active');
     await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
+  },
+};
+
+export const PersonalSceneNote: Story = {
+  globals: { viewport: { value: 'foldCover', isRotated: true } },
+  args: { scenario: 'Scene note', full: true },
+  play: async (context) => {
+    const body = within(context.canvasElement.ownerDocument.body);
+    const note =
+      'Neck pickup · Play softly through the next verse and let the last chord ring out';
+    const input = await body.findByRole('textbox', { name: /Playing note/ });
+    await userEvent.clear(input);
+    await userEvent.type(input, note);
+    await userEvent.click(body.getByRole('button', { name: 'Save note' }));
+    await body.findByText(note);
+    await checkFit(context);
+    await userEvent.click(body.getByRole('button', { name: 'Rig' }));
+    await userEvent.click(
+      await body.findByRole('button', { name: 'Restore factory cue' }),
+    );
+    await body.findByText('Bridge pickup · Palm mute low strings');
   },
 };
