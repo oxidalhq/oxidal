@@ -252,6 +252,10 @@ for (const [device, width, height] of WIDTHS.filter(
         const over = [...document.querySelectorAll('#storybook-root *')]
           .filter((el) => {
             if (el.closest(scrollers)) return false;
+            // An icon cuts off its own shapes; the icon itself is still checked.
+            const icon = el.ownerSVGElement;
+            if (icon && getComputedStyle(icon).overflowX !== 'visible')
+              return false;
             const style = getComputedStyle(el);
             if (
               style.position === 'fixed' ||
