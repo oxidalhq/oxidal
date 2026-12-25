@@ -12,11 +12,11 @@ audio-worker = ["native", "oxidal-audio/alsa"]
 audio-qualification = ["audio-worker", "oxidal-audio/qualification"]
 
 [dependencies]
-oxidal-audio = { path = "../oxidal-audio", version = "1.0.0" }
+oxidal-audio = { path = "../oxidal-audio", version = "1.1.1" }
 serde_json.workspace = true
 serde.workspace = true
 schemars.workspace = true
-oxidal-presets = { path = "../oxidal-presets", version = "1.0.0" }
+oxidal-presets = { path = "../oxidal-presets", version = "1.1.1" }
 
 sha2 = "0.10"
 
