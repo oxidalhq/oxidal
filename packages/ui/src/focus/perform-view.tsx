@@ -2,13 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 
 import { Button } from '../components/ui/button';
 import { CONTROLLERS, type SwitchAction } from '../widgets/controllers';
 import { Footswitches, FootswitchPad } from '../widgets/footswitches';
 import { Meter } from '../widgets/meter';
+import { KnobView } from './knob-view';
+import { SimulatedMeter } from './meter-audiocn.demo';
 import { type Preset, presets } from './session-model';
+import { ScenePads, TuningButton } from './stage-audiocn.demo';
 import type { useBacking } from './use-backing';
 import type { Session } from './use-rig-history';
 import type { Tool } from './workspace-tools';
@@ -41,6 +44,7 @@ export function PerformView({
   const { bpm, setBpm } = media;
   const tapped = useRef(0);
   const [bank, setBank] = useState(0);
+  const audiocn = useContext(KnobView) !== null;
   const { scene, sound, blocks, stomp, recall } = session;
   const idx = presets.indexOf(preset);
   const toggle = (id: string) => {
@@ -143,14 +147,25 @@ export function PerformView({
             <option value="ten">Ten switches</option>
           </select>
         )}
-        <Button variant="outline" onClick={() => launch('Tuner')}>
-          Tuner
-        </Button>
+        {audiocn && (
+          <TuningButton muted={muted} openTuner={() => launch('Tuner')} />
+        )}
+        {!audiocn && (
+          <Button variant="outline" onClick={() => launch('Tuner')}>
+            Tuner
+          </Button>
+        )}
         <Button variant="outline" onClick={() => launch('Levels')}>
           Level
         </Button>
       </div>
-      {mode === 'Play' && sound.scenes.length > 0 && (
+      {audiocn &&
+        mode === 'Play' &&
+        layout === 'pads' &&
+        sound.scenes.length > 0 && (
+          <ScenePads scenes={sound.scenes} active={scene?.id} recall={recall} />
+        )}
+      {!audiocn && mode === 'Play' && sound.scenes.length > 0 && (
         <div className="rf-bank" aria-label="Scene pads">
           {sound.scenes.map((s, i) => (
             <Button
@@ -215,13 +230,26 @@ export function PerformView({
         </>
       )}
       <div className="rf-stats">
-        <Meter label="In" value={-18.2} size="sm" />
+        {audiocn ? (
+          <SimulatedMeter label="In" level={-12} orientation="horizontal" />
+        ) : (
+          <Meter label="In" value={-18.2} size="sm" />
+        )}
         <small>
           {boost ? 'Boost · ' : ''}
           {loop ? 'Loop · ' : ''}
           {bpm} BPM · Simulated
         </small>
-        <Meter label="Out" value={muted ? -60 : -6.4} size="sm" />
+        {audiocn ? (
+          <SimulatedMeter
+            label="Out"
+            level={-3.2}
+            muted={muted}
+            orientation="horizontal"
+          />
+        ) : (
+          <Meter label="Out" value={muted ? -60 : -6.4} size="sm" />
+        )}
       </div>
     </section>
   );
