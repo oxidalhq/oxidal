@@ -20,7 +20,6 @@ import {
   X,
 } from '@phosphor-icons/react';
 import {
-  type CSSProperties,
   type DragEvent,
   type FocusEvent,
   type PointerEvent as ReactPointerEvent,
@@ -1129,17 +1128,6 @@ export function DockZones({
       />
     );
   };
-  const sideWidth = (id: 'left' | 'right') => {
-    const z = shown.zones[id];
-    return z.collapsed || !z.tools.some((t) => act.tool(t))
-      ? '0px'
-      : zoneSize(z, sideLimit) + 'px';
-  };
-  // Two opposing docks can overlap. Keep the editor fixed while the user
-  // resizes either one and let focus decide which panel is on top.
-  const leftWidth = sideWidth('left');
-  const rightWidth = sideWidth('right');
-  const singleSide = (leftWidth === '0px') !== (rightWidth === '0px');
   const glass = (id: 'left' | 'right') =>
     focus || (shown.zones[id].glass && !shown.zones[id].collapsed);
   const floating = (
@@ -1199,15 +1187,6 @@ export function DockZones({
         )
           act.peek(null);
       }}
-      data-single-side={(focus && singleSide) || undefined}
-      style={
-        focus && singleSide
-          ? ({
-              '--focus-left-width': leftWidth,
-              '--focus-right-width': rightWidth,
-            } as CSSProperties)
-          : undefined
-      }
       className={cn('relative flex h-full min-h-0', className)}
     >
       {!glass('left') && !shown.zones.left.collapsed && zone('left')}
