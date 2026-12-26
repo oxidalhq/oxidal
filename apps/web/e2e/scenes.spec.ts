@@ -3507,17 +3507,21 @@ test('mixed rig authoring: Focus compare scenes leaves the playing scene unchang
       page.getByRole('button', { name: 'Scene options', exact: true }),
     ).toBeFocused();
     if (desktop) {
-      const library = page.locator('[data-slot="dock-zone"][data-zone="left"]');
-      const editor = page.locator('.focus-inspector:visible');
-      const dock = await library.boundingBox();
-      expect((await editor.boundingBox())!.x).toBeGreaterThanOrEqual(
-        dock!.x + dock!.width,
-      );
       await page
         .getByRole('button', { name: 'Morph', exact: true })
         .click({ timeout: 3000 });
       await expect(page.getByRole('dialog', { name: 'Morph' })).toBeVisible();
       await page.keyboard.press('Escape');
+      // The panel floats: it stays where it is when a dock opens or closes.
+      const editor = page.locator('.focus-inspector:visible');
+      const { x } = (await editor.boundingBox())!;
+      await page
+        .getByRole('button', { name: 'Minimise the left dock' })
+        .click();
+      await expect(
+        page.getByRole('button', { name: 'Open Library', exact: true }),
+      ).toBeVisible();
+      expect((await editor.boundingBox())!.x).toBeCloseTo(x, 0);
     }
     await expect(
       page.getByRole('button', { name: 'Scenes · Clean' }),
