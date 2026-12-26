@@ -1050,6 +1050,7 @@ impl Snapshot {
     }
     // A resident's branch meters and display rows are built only for a status
     // reply. The declared branches are the source of those same IDs.
+    #[cfg(feature = "native")]
     pub(crate) fn validate_prepared_midi(
         &self,
         settings: &oxidal_audio::midi::Settings,
