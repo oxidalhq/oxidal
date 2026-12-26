@@ -558,20 +558,27 @@ export function ChainCanvas({
       const y = top + (h - top - d.h * s) / 2 - d.y * s;
       if (!freePan && s > all) x = 24 + side;
       setSmooth(!freePan || whole);
+      if (!target) {
+        setView({ s, x, y });
+        return;
+      }
+      const card = {
+        width: graph.cardSize?.width ?? CARD_W,
+        height: graph.cardSize?.height ?? 114,
+      };
+      const framed = frameSelection(
+        { x, y, s },
+        fitRows && rowHeight * s <= h - top + 24
+          ? { x: target.x, y: d.y + d.h / 2 }
+          : target,
+        card,
+        { w, h, top, side },
+      );
+      // Showing every row may push the last one under the editor: the block
+      // itself stays clear of it.
+      const under = framed.y + (target.y + card.height / 2) * s - (h - 12);
       setView(
-        target
-          ? frameSelection(
-              { x, y, s },
-              fitRows && rowHeight * s <= h - top + 24
-                ? { x: target.x, y: d.y + d.h / 2 }
-                : target,
-              {
-                width: graph.cardSize?.width ?? CARD_W,
-                height: graph.cardSize?.height ?? 114,
-              },
-              { w, h, top, side },
-            )
-          : { s, x, y },
+        fitRows ? { ...framed, y: framed.y - Math.max(0, under) } : framed,
       );
     },
     [
@@ -970,20 +977,25 @@ export function ChainCanvas({
   // the visible part of the map; Follow brings it back into view.
   const selectedAt = (() => {
     const n = nodes.find((x) => x.id === selected);
-    return n ? `${nodeX(n, lay)},${nodeY(n)}` : '';
+    if (!n) return '';
+    // A card dragged on the map keeps its place in the chain.
+    const placed = onPosition ? { ...n, offset: undefined } : n;
+    return `${nodeX(placed, lay)},${nodeY(placed)}`;
   })();
   const lastAt = useRef(selectedAt);
   const followMoved = useEffectEvent((before: string) => {
     if (
       follow &&
-      !onPosition &&
       !moving &&
       selected &&
       before &&
       selectedAt &&
       before !== selectedAt
-    )
-      focus(selected, true);
+    ) {
+      // A free map moves only when the block would be hidden.
+      if (onPosition && !fitRows) reveal(selected);
+      else focus(selected, true);
+    }
   });
   useEffect(() => {
     const before = lastAt.current;
