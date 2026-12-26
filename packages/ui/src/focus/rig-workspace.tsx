@@ -38,6 +38,7 @@ import {
   focusDesktopCard,
   focusMeterInset,
 } from '../lib/focus-layout';
+import { FullscreenContext } from '../lib/fullscreen';
 import { autoDiscard } from '../lib/rig-preferences';
 import {
   blocksOf,
@@ -50,6 +51,7 @@ import type { RouteAt } from '../lib/route-graph';
 import { ScreenAwakeContext } from '../lib/screen-awake';
 import { useMedia } from '../lib/use-media';
 import { BlockChooser } from '../patterns/block-chooser';
+import { FullscreenButton } from '../patterns/fullscreen-button';
 import { amp, cab } from '../patterns/rig.fixtures';
 import { PresetActions } from '../patterns/rig-edit-history';
 import { ScreenAwakeButton } from '../patterns/screen-awake';
@@ -241,6 +243,7 @@ function Workspace({
   const transition = useSwitchReview(preset, setPreset, study);
   const favorites = useFavorites();
   const awake = useWakePreview(false);
+  const [whole, setWhole] = useState(false);
   const [leaving, leave] = useState<Preset | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const changes = preview ? sceneDelta(s, preview) : [];
@@ -715,7 +718,12 @@ function Workspace({
             </Button>
             {!perform && (
               <ScreenAwakeContext.Provider value={awake}>
-                <ScreenAwakeButton />
+                <FullscreenContext.Provider
+                  value={{ on: whole, toggle: () => setWhole(!whole) }}
+                >
+                  <ScreenAwakeButton />
+                  <FullscreenButton className="max-md:hidden" />
+                </FullscreenContext.Provider>
               </ScreenAwakeContext.Provider>
             )}
             {protect && (

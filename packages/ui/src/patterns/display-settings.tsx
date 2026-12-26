@@ -116,7 +116,9 @@ export function DisplaySettings({
         </SettingRow>
         {!fullscreenSupported && (
           <p className="my-2 text-sm text-muted-foreground">
-            Page fullscreen is unavailable in this browser.
+            This browser has no full screen. Add Oxidal to the Home Screen from
+            the browser’s Share or menu button, then open it from there to hide
+            the address bar.
           </p>
         )}
         {fullscreenError && (

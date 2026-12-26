@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom';
 
 import { Eyebrow } from '../components/ui/text';
 import { BarSlotContext } from './dock-context';
+import { FullscreenButton } from './fullscreen-button';
 import { ScreenAwakeButton } from './screen-awake';
 
 /**
@@ -34,6 +35,8 @@ export function RigHeading({
     <>
       {mainAction}
       <ScreenAwakeButton />
+      {/* A narrow bar has no room; the sun's panel holds it there. */}
+      <FullscreenButton className="max-md:hidden" />
     </>
   );
   const slots = useContext(BarSlotContext);

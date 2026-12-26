@@ -38,6 +38,7 @@ import {
 import { Loading } from '@oxidal/design-system/components/states';
 import { Switch } from '@oxidal/design-system/components/switch';
 import { Caption, Eyebrow, Title } from '@oxidal/design-system/components/text';
+import { FullscreenContext } from '@oxidal/design-system/lib/fullscreen';
 import { healthOf } from '@oxidal/design-system/lib/health';
 import { ScreenAwakeContext } from '@oxidal/design-system/lib/screen-awake';
 import {
@@ -1794,7 +1795,22 @@ export default function App() {
     <WorkspaceMemory.Provider value={memory}>
       <SessionMediaProvider>
         <ScreenAwakeContext.Provider value={screen.awake}>
-          <InstrumentApp screen={screen} />
+          <FullscreenContext.Provider
+            value={
+              // Opened from a Home Screen icon there is no address bar to hide.
+              !screen.fullscreenSupported &&
+              window.matchMedia?.('(display-mode: standalone)').matches
+                ? null
+                : {
+                    on: screen.fullscreen,
+                    toggle: screen.fullscreenSupported
+                      ? () => void screen.toggleFullscreen()
+                      : undefined,
+                  }
+            }
+          >
+            <InstrumentApp screen={screen} />
+          </FullscreenContext.Provider>
         </ScreenAwakeContext.Provider>
       </SessionMediaProvider>
     </WorkspaceMemory.Provider>

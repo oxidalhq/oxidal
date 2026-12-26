@@ -273,6 +273,7 @@ when the device supports it.
 - **Essentials** shows the playing sound, scene, available factory cue, active guitar and controller status. The slot number and scene letter are independent.
 - **Full** adds the live input and output meters, processing load, late blocks, XRUNs, sample rate, buffer and temperature.
 - Tap the preset name to search ready Library sounds, browser favourites or the set list. An unprepared song stays waiting. **Gapless Bank** groups the saved order into pages of four. Browsing pages leaves the current sound playing.
+- **Full screen**, beside the sun, hides the browser's address bar. It is also inside the sun's panel, which is where a phone has it in the Rig. It does not keep the screen awake; the sun does. Where the browser has no full screen, the panel explains how to add Oxidal to the Home Screen instead.
 - **Tuner** opens the shared tuner. A lost connection marks the last known sound and blocks recalls until the connection recovers.
 
 ## Perform

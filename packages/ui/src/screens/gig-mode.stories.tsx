@@ -6,6 +6,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
+import { FullscreenContext } from '../lib/fullscreen';
 import { ScreenAwakeContext, type WakeStatus } from '../lib/screen-awake';
 import { atlas, bank } from '../patterns/gig-guides';
 import { GigMode } from '../patterns/gig-mode';
@@ -50,6 +51,7 @@ function GigPreview({
   const [note, setNote] = useState<string>();
   const [editing, setEditing] = useState(scenario === 'Scene note');
   const awake = useWakePreview(true, wake);
+  const [whole, setWhole] = useState(false);
   const [atlasScene, setAtlasScene] = useState(0);
   const [inSet, setInSet] = useState(scenario === 'Set list');
   const [details, setDetails] = useState(full);
@@ -125,83 +127,87 @@ function GigPreview({
           close={() => setEditing(false)}
         />
       )}
-      <GigMode
-        full={details}
-        onFull={setDetails}
-        name={name ?? ''}
-        badge={
-          outside
-            ? 'Library'
-            : list
-              ? position + 1 + '/' + setOrder.length
-              : (active?.slot ?? '')
-        }
-        status={scenario === 'Muted' ? 'Output muted' : notice}
-        offline={offline}
-        readings={readings}
-        input={-12}
-        output={scenario === 'Muted' ? -60 : -6}
-        role={
-          scenario === 'No scenes'
-            ? 'Single sound'
-            : list
-              ? next
-                ? 'Next · ' + next.name
-                : 'End of set'
-              : outside
-                ? '8 scenes'
-                : 'A–D · Scenes'
-        }
-        midi={
-          scenario === 'No MIDI'
-            ? 'MIDI disconnected'
-            : footSelected
-              ? floor
-                ? 'Press D again for rigs.'
-                : 'Press C again for rigs'
-              : 'MIDI connected'
-        }
-        guitar={
-          'Ibanez JIVA10' + (rig === 0 || rig === 8 ? ' · −1 semitone' : '')
-        }
-        current={current}
-        scenes={
-          scenario === 'No scenes'
-            ? []
-            : rig === 0 && note
-              ? choices.map((scene, i) =>
-                  i === 2 ? { ...scene, cue: note } : scene,
-                )
-              : choices
-        }
-        onScene={(i) => {
-          setFootSelected(false);
-          setCurrent(i);
-          setNotice('');
-        }}
-        bank={bank.map((p, i) => ({
-          slot: p.slot,
-          name: p.name,
-          id: p.slot,
-          waiting: waitingFor(i),
-        }))}
-        bankIndex={rig}
-        library={presets}
-        favourites={presets.filter((p) => favourites.includes(p.index))}
-        songs={setOrder.map((i) => presets[i + 1]!)}
-        active={presets[rig + 1]!.id}
-        onPreset={(id, source) =>
-          play(presets.find((p) => p.id === id)!.index, source === 'Set list')
-        }
-        onRig={() =>
-          scenario === 'Scene note' && rig === 0 && current === 2
-            ? setEditing(true)
-            : setPanel('Rig')
-        }
-        onTuner={() => setPanel('Tuner')}
-        openPicker={openPicker}
-        onTools={() => setPanel('Performance tools')}
-      />
+      <FullscreenContext.Provider
+        value={{ on: whole, toggle: () => setWhole(!whole) }}
+      >
+        <GigMode
+          full={details}
+          onFull={setDetails}
+          name={name ?? ''}
+          badge={
+            outside
+              ? 'Library'
+              : list
+                ? position + 1 + '/' + setOrder.length
+                : (active?.slot ?? '')
+          }
+          status={scenario === 'Muted' ? 'Output muted' : notice}
+          offline={offline}
+          readings={readings}
+          input={-12}
+          output={scenario === 'Muted' ? -60 : -6}
+          role={
+            scenario === 'No scenes'
+              ? 'Single sound'
+              : list
+                ? next
+                  ? 'Next · ' + next.name
+                  : 'End of set'
+                : outside
+                  ? '8 scenes'
+                  : 'A–D · Scenes'
+          }
+          midi={
+            scenario === 'No MIDI'
+              ? 'MIDI disconnected'
+              : footSelected
+                ? floor
+                  ? 'Press D again for rigs.'
+                  : 'Press C again for rigs'
+                : 'MIDI connected'
+          }
+          guitar={
+            'Ibanez JIVA10' + (rig === 0 || rig === 8 ? ' · −1 semitone' : '')
+          }
+          current={current}
+          scenes={
+            scenario === 'No scenes'
+              ? []
+              : rig === 0 && note
+                ? choices.map((scene, i) =>
+                    i === 2 ? { ...scene, cue: note } : scene,
+                  )
+                : choices
+          }
+          onScene={(i) => {
+            setFootSelected(false);
+            setCurrent(i);
+            setNotice('');
+          }}
+          bank={bank.map((p, i) => ({
+            slot: p.slot,
+            name: p.name,
+            id: p.slot,
+            waiting: waitingFor(i),
+          }))}
+          bankIndex={rig}
+          library={presets}
+          favourites={presets.filter((p) => favourites.includes(p.index))}
+          songs={setOrder.map((i) => presets[i + 1]!)}
+          active={presets[rig + 1]!.id}
+          onPreset={(id, source) =>
+            play(presets.find((p) => p.id === id)!.index, source === 'Set list')
+          }
+          onRig={() =>
+            scenario === 'Scene note' && rig === 0 && current === 2
+              ? setEditing(true)
+              : setPanel('Rig')
+          }
+          onTuner={() => setPanel('Tuner')}
+          openPicker={openPicker}
+          onTools={() => setPanel('Performance tools')}
+        />
+      </FullscreenContext.Provider>
     </ScreenAwakeContext.Provider>
   );
 }
@@ -484,6 +490,28 @@ export const KeepAwake: Story = {
     await userEvent.click(sheet.getByRole('radio', { name: 'Auto' }));
     await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
     await expect(screen.getByRole('heading', { name: 'Solo' })).toBeVisible();
+  },
+};
+export const FullScreen: Story = {
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement);
+    await userEvent.click(screen.getByRole('button', { name: 'Full screen' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Exit full screen' }),
+    );
+    await expect(
+      screen.getByRole('button', { name: 'Full screen' }),
+    ).toBeVisible();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Keep screen awake' }),
+    );
+    const panel = within(document.body);
+    await userEvent.click(
+      await panel.findByRole('button', { name: 'Full screen' }),
+    );
+    await expect(
+      panel.getByRole('button', { name: 'Exit full screen' }),
+    ).toBeVisible();
   },
 };
 export const AwakePaused: Story = { args: { wake: 'paused' } };

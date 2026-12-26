@@ -24,6 +24,7 @@ import {
 } from '../components/ui/sheet';
 import { FocusPresetList } from '../patterns/focus-preset-list';
 import { SegmentMeter } from '../widgets/segment-meter';
+import { FullscreenButton } from './fullscreen-button';
 import { ScreenAwakeButton } from './screen-awake';
 
 type Source = 'Library' | 'Set list' | 'Favourites';
@@ -206,6 +207,7 @@ export function GigMode({
         )}
         <div role="group" aria-label="Display controls">
           <ScreenAwakeButton />
+          <FullscreenButton />
           {['Essentials', 'Full'].map((v, i) => (
             <button
               key={v}

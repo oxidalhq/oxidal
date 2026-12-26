@@ -709,7 +709,7 @@ test('stage display keeps screen awake across views and exposes fullscreen avail
     await expect(enter).toBeVisible();
   } else {
     await expect(
-      page.getByText('Page fullscreen is unavailable in this browser.'),
+      page.getByText(/^This browser has no full screen\./),
     ).toBeVisible();
   }
   await wake.click();

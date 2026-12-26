@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { Sun, WarningCircle } from '@phosphor-icons/react';
+import { ArrowsIn, ArrowsOut, Sun, WarningCircle } from '@phosphor-icons/react';
 import { useContext, useId } from 'react';
 
 import { Button } from '../components/ui/button';
@@ -13,6 +13,7 @@ import {
   SheetHeader,
   SheetTrigger,
 } from '../components/ui/sheet';
+import { FullscreenContext } from '../lib/fullscreen';
 import {
   type ScreenAwake,
   ScreenAwakeContext,
@@ -76,6 +77,29 @@ export function ScreenAwakeOptions({ awake }: { awake: ScreenAwake }) {
   );
 }
 
+/** Full screen, offered with keep-awake because a stage screen wants both. */
+function FullscreenOption() {
+  const fullscreen = useContext(FullscreenContext);
+  if (!fullscreen) return null;
+  if (!fullscreen.toggle)
+    return (
+      <p className="mt-4 text-sm text-muted-foreground">
+        To hide the address bar, add Oxidal to the Home Screen from the
+        browser’s Share or menu button, then open it from there.
+      </p>
+    );
+  return (
+    <Button
+      variant="outline"
+      className="mt-4 w-full"
+      onClick={fullscreen.toggle}
+    >
+      {fullscreen.on ? <ArrowsIn aria-hidden /> : <ArrowsOut aria-hidden />}
+      {fullscreen.on ? 'Exit full screen' : 'Full screen'}
+    </Button>
+  );
+}
+
 export function ScreenAwakeButton() {
   const awake = useContext(ScreenAwakeContext);
   if (!awake) return null;
@@ -117,6 +141,7 @@ export function ScreenAwakeButton() {
         />
         <SheetBody>
           <ScreenAwakeOptions awake={awake} />
+          <FullscreenOption />
         </SheetBody>
       </SheetContent>
     </Sheet>
