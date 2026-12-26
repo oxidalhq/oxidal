@@ -69,20 +69,25 @@ export function FocusNavigation({
       <div className="flex min-w-0 items-center gap-0.5 lg:contents md:pointer-fine:relative md:pointer-fine:translate-y-6 md:pointer-fine:pt-8">
         <Button
           size="sm"
-          className="pointer-events-auto h-11 shrink-0 px-1 lg:justify-self-start md:pointer-fine:absolute md:pointer-fine:top-0 md:pointer-fine:left-0 md:pointer-fine:h-6 md:pointer-fine:gap-2 lg:pointer-fine:static lg:pointer-fine:h-11"
+          className="pointer-events-auto h-11 shrink-0 px-1 max-sm:min-w-11 lg:justify-self-start md:pointer-fine:absolute md:pointer-fine:top-0 md:pointer-fine:left-0 md:pointer-fine:h-6 md:pointer-fine:gap-2 lg:pointer-fine:static lg:pointer-fine:h-11"
           variant="ghost"
           title="Oxidal · Library"
           aria-label="Library"
           onClick={() => onNavigate('library')}
         >
-          <img
-            src={wordmark || '/brand/wordmark.svg'}
-            alt="Oxidal"
-            className={cn(
-              'h-auto w-[clamp(64px,20vw,90px)] md:w-[108px]',
-              !wordmark && '[[data-display=stage]_&]:invert',
-            )}
-          />
+          <picture>
+            {/* A phone keeps only the ø, so the preset name has room. */}
+            <source media="(max-width: 39.99rem)" srcSet="/brand/mark.svg" />
+            <img
+              src={wordmark || '/brand/wordmark.svg'}
+              alt="Oxidal"
+              className={cn(
+                'h-auto w-[90px] max-sm:size-5 md:w-[108px]',
+                'max-sm:[[data-display=stage]_&]:invert',
+                !wordmark && '[[data-display=stage]_&]:invert',
+              )}
+            />
+          </picture>
         </Button>
         <div
           data-slot="focus-preset-nav"
@@ -96,7 +101,7 @@ export function FocusNavigation({
               'lg:[&_[aria-haspopup]]:max-w-[min(36vw,35rem)]',
               'max-md:[&_[aria-haspopup]]:min-h-11 max-md:[&_[data-no-neighbour]]:hidden max-[480px]:[&_[data-preset-step]]:hidden',
               'max-[380px]:[&_[aria-haspopup]]:gap-0.5 max-[380px]:[&_[aria-haspopup]]:px-0 max-[380px]:[&_[aria-haspopup]_svg]:size-3',
-              'max-[380px]:[&_.truncate]:line-clamp-2 max-[380px]:[&_.truncate]:text-sm max-[380px]:[&_.truncate]:leading-tight max-[380px]:[&_.truncate]:wrap-anywhere max-[380px]:[&_.truncate]:text-clip max-[380px]:[&_.truncate]:whitespace-normal',
+              'max-[480px]:[&_.truncate]:line-clamp-2 max-[480px]:[&_.truncate]:text-sm max-[480px]:[&_.truncate]:leading-tight max-[480px]:[&_.truncate]:wrap-anywhere max-[480px]:[&_.truncate]:text-clip max-[480px]:[&_.truncate]:whitespace-normal',
             )}
           />
           <strong className="hidden truncate text-lg peer-empty:inline">
