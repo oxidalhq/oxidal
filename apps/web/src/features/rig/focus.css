@@ -440,9 +440,15 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
 }
 @media (min-width: 1240px) and (min-height: 560px) {
   .focus-top[data-folded='true'] {
-    inset: auto auto 8px 50%;
+    /* Above the toolbars: side by side they would overlap. */
+    inset: auto auto 68px 50%;
     transform: translateX(-50%);
     max-width: min(410px, 33%);
+  }
+}
+@container (min-width: 1700px) {
+  .focus-top[data-folded='true'] {
+    bottom: 8px;
   }
 }
 
