@@ -86,6 +86,7 @@ export function KnobBody({
   cancel,
   adjust,
   loading = false,
+  shape,
 }: {
   model: BlockModel;
   original?: BlockModel['controls'];
@@ -97,6 +98,7 @@ export function KnobBody({
   adjust: (values: Record<string, number>) => void;
   /** Its settings have not arrived yet. */
   loading?: boolean;
+  shape?: 'knob' | 'bar';
 }) {
   const adjustable = model.controls.filter(
     (c) => !c.toggle && !c.hidden && c.max > c.min,
@@ -113,6 +115,7 @@ export function KnobBody({
       on={block.enabled}
       disabled={locked}
       loading={loading}
+      shape={shape}
       input={{ level: -18.2, simulated: true }}
       onBegin={begin}
       onEnd={end}
@@ -126,11 +129,17 @@ function KnobEditor({
   session,
   model,
   block,
-}: ReturnType<typeof useEffectBlock>) {
+  shape,
+}: ReturnType<typeof useEffectBlock> & { shape?: 'knob' | 'bar' }) {
   const { begin, end, cancel, update, locked } = session.controls(block);
   const on = block.enabled;
   return (
-    <section className="rf-panel" aria-label={nameOf(block) + ' with knobs'}>
+    <section
+      className="rf-panel"
+      aria-label={
+        nameOf(block) + (shape === 'bar' ? ' with bars' : ' with knobs')
+      }
+    >
       <div className="rf-title">
         <GearIdentity gear={{ ...block.gear, name: nameOf(block) }} />
         <Button
@@ -152,6 +161,7 @@ function KnobEditor({
         begin={begin}
         end={end}
         cancel={cancel}
+        shape={shape}
         adjust={(values) => session.change(model.id, values)}
       />
     </section>
@@ -201,6 +211,17 @@ export function EffectStudy({
         <KnobEditor {...study} />
         <History session={session} />
       </div>
+    </div>
+  );
+}
+
+/** One block with knobs and with wide bars, sharing one sound. */
+export function ShapeStudy({ effect }: { effect: Effect }) {
+  const study = useEffectBlock(effect);
+  return (
+    <div className="grid content-start gap-4 md:grid-cols-2">
+      <KnobEditor {...study} />
+      <KnobEditor {...study} shape="bar" />
     </div>
   );
 }

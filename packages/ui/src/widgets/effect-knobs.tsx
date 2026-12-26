@@ -16,7 +16,9 @@ import {
   KnobTrack,
   KnobValue,
 } from '../focus/audiocn/knob';
+import { readable } from '../lib/readable';
 import type { BlockControl } from './block-editor';
+import { SettingBar, type SettingProps } from './setting-bar';
 
 type Picture = 'echo' | 'bloom' | 'motion' | 'fuzz' | 'gate';
 
@@ -61,11 +63,6 @@ function LevelPopup({
   );
 }
 
-// Two decimals, or two significant figures for very small settings.
-function readable(n: number) {
-  return Number(Math.abs(n) < 0.1 ? n.toPrecision(2) : n.toFixed(2));
-}
-
 function Setting({
   name,
   label,
@@ -81,22 +78,7 @@ function Setting({
   end,
   cancel,
   change,
-}: {
-  name: string;
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  unit: string;
-  log: boolean;
-  reset: number;
-  disabled: boolean;
-  begin?: () => void;
-  end?: () => void;
-  cancel?: () => void;
-  change: (value: number) => void;
-}) {
+}: SettingProps) {
   const [anchor, setAnchor] = useState<{
     x: number;
     top: number;
@@ -492,6 +474,7 @@ export function EffectKnobs({
   disabled = false,
   loading = false,
   input,
+  shape = 'knob',
   onChange,
   onBegin,
   onEnd,
@@ -509,6 +492,8 @@ export function EffectKnobs({
   loading?: boolean;
   /** The level reaching a gate, in dB. Without one its picture is left out. */
   input?: { level: number; simulated?: boolean };
+  /** A wide bar holds its name and value, so it needs less height. */
+  shape?: 'knob' | 'bar';
   onChange: (id: string, value: number) => void;
   onBegin?: () => void;
   onEnd?: () => void;
@@ -519,6 +504,7 @@ export function EffectKnobs({
     controls.find((c) => c.id.toLowerCase() === id)?.value ?? 0;
   const found = pictureFor(role, name, controls);
   const effect = found === 'gate' && !input ? undefined : found;
+  const Control = shape === 'bar' ? SettingBar : Setting;
   if (loading)
     return <KnobSkeleton effect={effect} count={controls.length} name={name} />;
   return (
@@ -541,9 +527,15 @@ export function EffectKnobs({
       {effect === 'gate' && input && (
         <GatePicture threshold={value('threshold')} input={input} on={on} />
       )}
-      <div className={`grid gap-2 py-2 ${columnsFor(controls.length)}`}>
+      <div
+        className={
+          shape === 'bar'
+            ? 'grid grid-cols-2 gap-2 py-2 [&>:last-child:nth-child(odd)]:col-span-2'
+            : `grid gap-2 py-2 ${columnsFor(controls.length)}`
+        }
+      >
         {controls.map((c) => (
-          <Setting
+          <Control
             key={c.id}
             name={name}
             label={c.label}

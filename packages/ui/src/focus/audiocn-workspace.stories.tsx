@@ -36,6 +36,18 @@ type Story = StoryObj<typeof meta>;
 
 export const Interactive: Story = {};
 export const Phone: Story = { globals: { viewport: { value: 'iphone16' } } };
+/** The block panel with wide bars in place of knobs, to compare. */
+export const BlockBars: Story = {
+  render: () => (
+    <KnobView.Provider
+      value={(props) => (
+        <KnobBody key={props.model.id} shape="bar" {...props} />
+      )}
+    >
+      <RigFocus />
+    </KnobView.Provider>
+  ),
+};
 export const ParallelPaths: Story = {
   render: () => (
     <KnobView.Provider
