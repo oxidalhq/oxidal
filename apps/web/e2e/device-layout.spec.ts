@@ -42,7 +42,11 @@ async function fits(page: Page) {
         })
       )
         continue;
-      const rect = element.getBoundingClientRect();
+      // A radio button inside its label is touched anywhere on that label.
+      const target =
+        (element.matches('input[type="radio"]') && element.closest('label')) ||
+        element;
+      const rect = target.getBoundingClientRect();
       if (!rect.width || !rect.height) continue;
       const name =
         element.getAttribute('aria-label') ||
@@ -661,12 +665,8 @@ test('stage display keeps screen awake across views and exposes fullscreen avail
       .getByRole('radio', { name: 'E-paper', exact: true })
       .click();
   }
-  const wake = page
-    .getByRole('radiogroup', { name: 'Keep screen awake' })
-    .getByRole('radio', {
-      name: 'Always on',
-      exact: true,
-    });
+  const choices = page.getByRole('radiogroup', { name: 'Keep screen awake' });
+  const wake = choices.getByRole('radio', { name: 'Always on', exact: true });
   await wake.click();
   await expect(
     page.getByRole('status', { name: 'Screen awake status' }),
@@ -712,7 +712,9 @@ test('stage display keeps screen awake across views and exposes fullscreen avail
       page.getByText(/^This browser has no full screen\./),
     ).toBeVisible();
   }
-  await wake.click();
+  await choices
+    .getByRole('radio', { name: 'System default', exact: true })
+    .click();
   await expect(
     page.getByRole('status', { name: 'Screen awake status' }),
   ).toHaveText('Screen awake: off');
