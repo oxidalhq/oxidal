@@ -113,7 +113,9 @@ export function ScreenAwakeButton() {
         <Button
           variant="ghost"
           size="icon"
-          className="shrink-0"
+          // A very narrow capsule needs this room for the preset name.
+          // Settings has the same choices.
+          className="shrink-0 max-[400px]:in-data-[slot=floating-capsule]:hidden"
           aria-label="Keep screen awake"
           aria-description={hint}
           title={hint}

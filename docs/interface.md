@@ -425,7 +425,8 @@ or saving a new version keeps that date.
 **Enter fullscreen** and **Keep screen awake**.
 
 Tap the sun in Rig or Gig Mode to change **Keep screen awake**. Settings
-shows the same choice. The preference belongs to this browser.
+shows the same choice, and is where to find it when a very narrow screen has no
+room for the sun in the classic Rig. The preference belongs to this browser.
 
 - **Auto** is the default. It keeps the screen awake in Gig Mode only.
 - **Always on** requests an awake screen wherever Oxidal is visible. This
