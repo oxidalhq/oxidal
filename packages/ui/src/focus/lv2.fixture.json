@@ -3985,6 +3985,69 @@
     ]
   },
   {
+    "uri": "urn:oxidal:plugin:filter#stereo",
+    "name": "Oxidal Filter (Stereo)",
+    "category": "Filter",
+    "ports": [
+      {
+        "symbol": "low_cut",
+        "name": "Low cut",
+        "min": 20,
+        "max": 2000,
+        "default": 20,
+        "unit": "Hz",
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "low_slope",
+        "name": "Low cut slope",
+        "min": 0,
+        "max": 2,
+        "default": 1,
+        "integer": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "high_cut",
+        "name": "High cut",
+        "min": 40,
+        "max": 20000,
+        "default": 20000,
+        "unit": "Hz",
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "high_slope",
+        "name": "High cut slope",
+        "min": 0,
+        "max": 2,
+        "default": 1,
+        "integer": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "resonance",
+        "name": "Resonance",
+        "min": 0,
+        "max": 100,
+        "default": 0,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "level",
+        "name": "Level",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "unit": "dB",
+        "kind": "range"
+      }
+    ]
+  },
+  {
     "uri": "urn:oxidal:plugin:wah#stereo",
     "name": "Oxidal Wah (Stereo)",
     "category": "Filter",
