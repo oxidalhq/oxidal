@@ -350,7 +350,7 @@ export function FocusCapture({
         : undefined;
   return (
     <section aria-label="Block editor" className="focus-effect">
-      <div className="grid min-w-0 items-center gap-x-5 gap-y-1 py-2 @min-[570px]:grid-cols-2">
+      <div className="grid min-w-0 items-start gap-x-5 gap-y-1 py-2 @min-[570px]:grid-cols-2">
         <div className="grid min-w-0 gap-2">
           {tone ? (
             <CaptureCredit
@@ -386,7 +386,9 @@ export function FocusCapture({
             label={tone?.title ?? label}
           />
         </div>
-        <div className="min-w-0">
+        {/* A tone can list many models. The knobs stay in view beside them, and
+            come first where there is one column. */}
+        <div className="order-first min-w-0 @min-[570px]:sticky @min-[570px]:top-0 @min-[570px]:order-none">
           <EffectKnobs
             name={label}
             controls={levels.map(({ control, scale }) => scale(control))}
