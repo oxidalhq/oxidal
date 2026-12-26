@@ -13,12 +13,12 @@ workspace = true
 alsa = ["oxidal-audio/alsa"]
 
 [dependencies]
-oxidal-splitter = { path = "../oxidal-splitter", version = "1.0.0" }
-oxidal-engine = { path = "../oxidal-engine", version = "1.0.0" }
-oxidal-debug = { path = "../oxidal-debug", version = "1.0.0" }
-oxidal-device = { path = "../oxidal-device", version = "1.0.0" }
-oxidal-lv2 = { path = "../oxidal-lv2", version = "1.0.0" }
-oxidal-audio = { path = "../oxidal-audio", version = "1.0.0" }
+oxidal-splitter = { path = "../oxidal-splitter", version = "1.2.0" }
+oxidal-engine = { path = "../oxidal-engine", version = "1.2.0" }
+oxidal-debug = { path = "../oxidal-debug", version = "1.2.0" }
+oxidal-device = { path = "../oxidal-device", version = "1.2.0" }
+oxidal-lv2 = { path = "../oxidal-lv2", version = "1.2.0" }
+oxidal-audio = { path = "../oxidal-audio", version = "1.2.0" }
 serde.workspace = true
 serde_json.workspace = true
 schemars.workspace = true
@@ -27,9 +27,9 @@ tokio.workspace = true
 tower-http.workspace = true
 oxidal-graph.workspace = true
 oxidal-control.workspace = true
-oxidal-presets = { path = "../oxidal-presets", version = "1.0.0" }
+oxidal-presets = { path = "../oxidal-presets", version = "1.2.0" }
 
-oxidal-tone3000 = { path = "../oxidal-tone3000", version = "1.0.0" }
+oxidal-tone3000 = { path = "../oxidal-tone3000", version = "1.2.0" }
 
 async-stream = "0.3"
 

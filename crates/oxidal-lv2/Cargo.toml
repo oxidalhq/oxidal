@@ -15,11 +15,11 @@ qualification = ["worker", "oxidal-audio/qualification"]
 serde.workspace = true
 serde_json.workspace = true
 schemars.workspace = true
-oxidal-audio = { path = "../oxidal-audio", version = "1.0.0" }
+oxidal-audio = { path = "../oxidal-audio", version = "1.2.0" }
 oxidal-control.workspace = true
 oxidal-dsp.workspace = true
 oxidal-graph.workspace = true
-oxidal-device = { path = "../oxidal-device", version = "1.0.0", optional = true }
+oxidal-device = { path = "../oxidal-device", version = "1.2.0", optional = true }
 tokio = { workspace = true, optional = true }
 url = "=2.5.9"
 
