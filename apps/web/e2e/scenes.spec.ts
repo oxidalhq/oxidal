@@ -2663,7 +2663,7 @@ test('mixed rig authoring: Focus does not replay a rejected scene change after t
   }
 });
 
-test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and Perform', async ({
+test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and Gig Mode', async ({
   page,
   request,
 }, info) => {
@@ -2999,76 +2999,26 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and P
       await placeTool('Set list', /^Dock left/);
       await expect(leftDock).toBeVisible();
     }
-    await page
-      .getByRole('button', { name: 'Perform view', exact: true })
-      .click();
-    const perform = page.getByRole('region', { name: 'Perform', exact: true });
-    await expect(
-      perform.getByText('Scene · Final chord', { exact: true }),
-    ).toBeVisible();
+    await page.getByRole('button', { name: 'Gig Mode', exact: true }).click();
+    const gig = page.getByRole('region', { name: 'Gig Mode', exact: true });
+    const playing = gig.getByRole('heading', { level: 1 });
+    await expect(playing).toHaveText('Final chord');
+    const pads = gig.locator('.gig-pads button');
+    await expect(pads).toHaveCount(10);
     if (desktop) {
       await expect(leftDock).toBeHidden();
-      const firstPad = perform
-        .getByRole('group', { name: /Footswitches/ })
-        .getByRole('button')
-        .first();
-      await firstPad.click({ trial: true });
-      const bank = perform.getByRole('region', { name: 'Gapless Bank' });
-      const disclosure = bank.getByRole('button', { name: /Gapless Bank/ });
-      await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
       await page.setViewportSize({ width: 844, height: 390 });
-      await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
-      const pads = perform.locator('[data-slot="footswitch"]');
-      await expect(pads).toHaveCount(10);
-      await expect
-        .poll(() =>
-          pads.evaluateAll((buttons) =>
-            buttons.every((button) => {
-              const rect = button.getBoundingClientRect();
-              return (
-                rect.bottom <= innerHeight &&
-                button.contains(
-                  button.ownerDocument.elementFromPoint(
-                    rect.x + rect.width / 2,
-                    rect.y + rect.height / 2,
-                  ),
-                )
-              );
-            }),
-          ),
-        )
-        .toBe(true);
-      await page.setViewportSize(originalSize);
-      await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
     }
-    const layout = perform.getByRole('combobox', {
-      name: 'On-screen controller layout',
-    });
-    await expect(layout).toHaveText('Ten switches');
+    // Every scene can be reached, also on a phone on its side.
+    for (const pad of await pads.all()) await pad.click({ trial: true });
+    if (desktop) await page.setViewportSize(originalSize);
     await page.screenshot({
       scale: 'css',
-      path: info.outputPath('focus-perform.png'),
+      path: info.outputPath('focus-gig.png'),
     });
-    await layout.click();
-    await page.getByRole('option', { name: 'Four switches' }).click();
-    await expect(
-      perform
-        .getByRole('group', { name: /Footswitches.*4 switches/ })
-        .getByRole('button'),
-    ).toHaveCount(4);
-    await layout.click();
-    await page.getByRole('option', { name: 'Ten switches' }).click();
-    const board = perform.getByRole('group', {
-      name: /Footswitches.*10 switches/,
-    });
-    await expect(board.getByRole('button')).toHaveCount(10);
-    await board.getByRole('button', { name: '2 Verse', exact: true }).click();
-    await expect(
-      perform.getByText('Scene · Verse', { exact: true }),
-    ).toBeVisible();
-    await page
-      .getByRole('button', { name: 'Edit, back to Rig', exact: true })
-      .click();
+    await pads.filter({ hasText: 'Verse' }).first().click();
+    await expect(playing).toHaveText('Verse');
+    await gig.getByRole('button', { name: 'Rig', exact: true }).click();
     if (desktop) await expect(leftDock).toBeVisible();
     await expect(button('Scenes · Verse')).toBeVisible();
     await expect(button('Fit rig')).toHaveAttribute('title', zoom);
