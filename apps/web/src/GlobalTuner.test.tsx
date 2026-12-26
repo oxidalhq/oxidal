@@ -47,11 +47,14 @@ afterEach(() => {
 });
 
 it('starts listening muted under any preset and restores monitoring on close', async () => {
-  vi.mocked(tuner).mockImplementation(async (update) =>
-    update
+  // The device stays on between polls, however slowly this test runs.
+  let on = false;
+  vi.mocked(tuner).mockImplementation(async (update) => {
+    if (update) on = update.enabled;
+    return on
       ? listening(110)
-      : { available: true, enabled: false, output_muted: false },
-  );
+      : { available: true, enabled: false, output_muted: false };
+  });
   const onClose = vi.fn();
   render(<GlobalTuner onClose={onClose} />);
   await waitFor(() =>
