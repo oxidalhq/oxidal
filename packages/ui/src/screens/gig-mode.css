@@ -132,7 +132,6 @@
   display: grid;
   gap: 14px;
   padding: 12px 0;
-  border-block: 1px solid var(--border);
 }
 .gig-facts {
   display: grid;
@@ -153,15 +152,14 @@
 .gig-role span {
   overflow-wrap: anywhere;
 }
-.gig-pads,
-.gig-choices {
+.gig-pads {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 9px;
 }
 .gig-study .gig-pads button,
 .gig-study footer button,
-.gig-choices button {
+.gig-pages button {
   background: var(--card);
   border: 1px solid var(--border);
   padding: 8px;
@@ -196,9 +194,54 @@
   flex: auto;
   gap: 5px;
 }
+/* The bank has the whole screen, so its two rows of pads grow to fill it. */
+.gig-bank {
+  grid-auto-rows: clamp(76px, calc((100dvh - 230px) / 2), 260px);
+}
+.gig-bank small {
+  display: block;
+  font-size: 15px;
+  font-weight: 550;
+}
+.gig-study .gig-bank button[data-waiting] {
+  border-style: dashed;
+}
+.gig-loaded {
+  font: 600 clamp(12px, 1.7vw, 16px)/1.25 var(--font-mono);
+  color: var(--muted-foreground);
+}
+.gig-pages {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.gig-study .gig-pages button {
+  position: relative;
+  padding: 4px;
+}
+.gig-study .gig-pages button[aria-current='page'] {
+  color: var(--background);
+  background: var(--foreground);
+  border-color: var(--foreground);
+}
+.gig-pages [data-playing]::after {
+  content: '';
+  position: absolute;
+  inset-inline: 30%;
+  bottom: 5px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--brand);
+}
 @media (min-width: 600px) {
   .gig-pads {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .gig-bank {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gig-pages {
+    grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
   }
   .gig-info {
     grid-template-columns: 1fr 1fr;
@@ -213,8 +256,6 @@
   .gig-info {
     width: 40%;
     grid-template-columns: 1fr;
-    border: none;
-    border-left: 1px solid var(--border);
     padding: 12px;
   }
   .gig-cue h1 {
@@ -222,6 +263,9 @@
   }
 }
 @media (max-height: 500px) and (min-width: 600px) {
+  .gig-bank {
+    grid-auto-rows: calc((100dvh - 175px) / 2);
+  }
   .gig-study {
     font-size: 14px;
     gap: 5px;

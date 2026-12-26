@@ -151,7 +151,9 @@ export function GigStage({
   const period = state.configured?.stream?.input;
   const muted = audio?.monitoring?.output_muted;
   const peak = (channels?: { peak_dbfs: number }[]) =>
-    Math.max(-60, ...(channels ?? []).map((c) => c.peak_dbfs));
+    channels?.length
+      ? Math.max(-60, ...channels.map((c) => c.peak_dbfs))
+      : undefined;
   const input = peak(audio?.input),
     output = peak(audio?.output);
   const temp = snapshot?.host.temperature_c;
@@ -260,7 +262,7 @@ export function GigStage({
         error ||
         (muted
           ? 'Output muted'
-          : input >= 0 || output >= 0
+          : (input ?? -60) >= 0 || (output ?? -60) >= 0
             ? 'Clipping'
             : undefined)
       }

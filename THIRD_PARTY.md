@@ -131,7 +131,7 @@ an integration or notice does not imply endorsement or affiliation.
 
 The Storybook studies use components such as the knob, fader, meter and waveform in
 `packages/ui/src/focus/audiocn/`, copied with their helpers from [audiocn](https://github.com/audiocn/ui) at `92aabca`, under the
-MIT licence in that folder. The product app includes the knob and its helpers.
+MIT licence in that folder. The product app includes the knob, the level meter and their helpers.
 
 ## Logos on the About page
 

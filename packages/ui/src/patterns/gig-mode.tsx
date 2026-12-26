@@ -5,10 +5,11 @@
 import {
   CaretDown,
   CaretLeft,
+  CaretRight,
   Check,
   Guitar,
   List,
-  Metronome,
+  MusicNote,
   SquaresFour,
 } from '@phosphor-icons/react';
 import { useState } from 'react';
@@ -22,7 +23,7 @@ import {
   SheetHeader,
 } from '../components/ui/sheet';
 import { FocusPresetList } from '../patterns/focus-preset-list';
-import { Meter } from '../widgets/meter';
+import { SegmentMeter } from '../widgets/segment-meter';
 import { ScreenAwakeButton } from './screen-awake';
 
 type Source = 'Library' | 'Set list' | 'Favourites';
@@ -119,49 +120,69 @@ export function GigMode({
   }
   if (bankOpen)
     return (
-      <section className="gig-study">
+      <section className="gig-study" aria-label="Gapless Bank">
         <header>
           <button onClick={() => setBankOpen(false)}>
             <CaretLeft />
             Back
           </button>
           <b>Gapless Bank</b>
+          <span className="gig-loaded">{loaded}</span>
         </header>
-        <p>
-          {offline
-            ? 'Connection lost · Last known sound'
-            : loaded || 'No bank entries'}
-        </p>
-        <header>
-          <button
-            disabled={pages === 1}
-            onClick={() => setPage((shown + pages - 1) % pages)}
-          >
-            Previous page
-          </button>
-          <strong>
-            {shown + 1}/{pages}
-          </strong>
-          <button
-            disabled={pages === 1}
-            onClick={() => setPage((shown + 1) % pages)}
-          >
-            Next page
-          </button>
-        </header>
-        <div className="gig-choices">
-          {bank.slice(shown * 4, shown * 4 + 4).map((row) => (
+        {offline && <p role="status">Connection lost · Last known sound</p>}
+        {pages > 1 && (
+          <nav className="gig-pages" aria-label="Bank pages">
             <button
-              key={row.id}
-              aria-pressed={row.id === active}
-              disabled={offline || disabled}
-              onClick={() => choose(row.id, 'Library')}
+              aria-label="Previous page"
+              onClick={() => setPage((shown + pages - 1) % pages)}
             >
-              {row.slot} · {row.name}
-              {row.waiting ? ' · ' + (row.detail ?? 'Waiting') : ''}
+              <CaretLeft aria-hidden="true" />
             </button>
-          ))}
-        </div>
+            {Array.from({ length: pages }, (_, i) => (
+              <button
+                key={i}
+                aria-label={
+                  'Page ' +
+                  (i + 1) +
+                  (Math.floor(bankIndex / 4) === i ? ', playing' : '')
+                }
+                aria-current={shown === i ? 'page' : undefined}
+                data-playing={Math.floor(bankIndex / 4) === i || undefined}
+                onClick={() => setPage(i)}
+              >
+                {i + 1}
+              </button>
+            ))}
+            <button
+              aria-label="Next page"
+              onClick={() => setPage((shown + 1) % pages)}
+            >
+              <CaretRight aria-hidden="true" />
+            </button>
+          </nav>
+        )}
+        {bank.length ? (
+          <div className="gig-pads gig-bank">
+            {bank.slice(shown * 4, shown * 4 + 4).map((row) => (
+              <button
+                key={row.id}
+                aria-pressed={row.id === active}
+                data-waiting={row.waiting || undefined}
+                disabled={offline || disabled}
+                onClick={() => choose(row.id, 'Library')}
+              >
+                <b>{row.slot}</b>
+                <span>
+                  {row.name}
+                  {row.waiting && <small>{row.detail ?? 'Waiting'}</small>}
+                </span>
+                {row.id === active && <Check aria-hidden="true" />}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p>No bank entries. Add presets to the bank in Library.</p>
+        )}
       </section>
     );
   return (
@@ -229,18 +250,8 @@ export function GigMode({
         {details && (
           <div className="gig-info">
             <div className="grid gap-2">
-              <Meter
-                label="In"
-                value={input ?? -60}
-                size="sm"
-                state={offline ? 'stale' : 'live'}
-              />
-              <Meter
-                label="Out"
-                value={output ?? -60}
-                size="sm"
-                state={offline ? 'stale' : 'live'}
-              />
+              <SegmentMeter label="In" value={offline ? undefined : input} />
+              <SegmentMeter label="Out" value={offline ? undefined : output} />
             </div>
             <div className="gig-facts">
               {readings.map((v) => (
@@ -282,7 +293,7 @@ export function GigMode({
           </button>
         )}
         <button onClick={onTuner}>
-          <Metronome />
+          <MusicNote />
           Tuner
         </button>
       </footer>

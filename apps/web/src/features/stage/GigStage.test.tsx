@@ -113,11 +113,11 @@ it('uses confirmed scenes, active guitar, ready bank and live readings', async (
   expect(props.onScene).toHaveBeenCalledWith('funk');
   expect(screen.getByRole('heading', { name: 'Studio Clean' })).toBeVisible();
   fireEvent.click(screen.getByText('Gapless Bank'));
-  fireEvent.click(screen.getByText(/1B · Cold/));
+  fireEvent.click(screen.getByRole('button', { name: /1B\s*Cold/ }));
   expect(props.select).not.toHaveBeenCalled();
   expect(screen.getByRole('status')).toHaveTextContent('waiting');
   fireEvent.click(screen.getByText('Gapless Bank'));
-  fireEvent.click(screen.getByText(/1A · Beef/));
+  fireEvent.click(screen.getByRole('button', { name: /1A\s*Beef/ }));
   expect(props.select).toHaveBeenCalledWith('beef');
   fireEvent.click(screen.getByText('Rig'));
   expect(props.onRig).toHaveBeenCalledOnce();

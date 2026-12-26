@@ -418,6 +418,38 @@ export const OfflineLandscapeFull: Story = {
   play: checkFit,
 };
 
+const bankAt = (value: string, isRotated = false): Story => ({
+  ...at(value, isRotated),
+  args: { scenario: 'Partial bank' },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement);
+    await userEvent.click(screen.getByRole('button', { name: 'Gapless Bank' }));
+    const page = within(screen.getByRole('region', { name: 'Gapless Bank' }));
+    await expect(
+      page.getByRole('button', { name: 'Page 1, playing' }),
+    ).toHaveAttribute('aria-current', 'page');
+    await expect(
+      page.getByRole('button', { name: /Beefy Blues/, pressed: true }),
+    ).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: 'Page 4' }));
+    await expect(
+      page.getByRole('button', { name: /4B.*Waiting/ }),
+    ).toBeVisible();
+    const gig = page.getByRole('navigation').parentElement!;
+    await expect(gig.scrollWidth).toBeLessThanOrEqual(gig.clientWidth);
+    await expect(gig.scrollHeight).toBeLessThanOrEqual(window.innerHeight);
+    for (const button of page.getAllByRole('button')) {
+      await expect(button.offsetWidth).toBeGreaterThanOrEqual(44);
+      await expect(button.offsetHeight).toBeGreaterThanOrEqual(44);
+      await expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
+    }
+  },
+});
+export const BankPhone = bankAt('iphone16');
+export const BankPhoneLandscape = bankAt('iphone16', true);
+export const BankFoldCover = bankAt('foldCover');
+export const BankFoldOpen = bankAt('foldOpen');
+
 const xrFloor = (isRotated: boolean): Story => ({
   ...at('iphoneXr', isRotated),
   args: { scenario: 'Floor view', full: true },
