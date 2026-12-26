@@ -93,6 +93,30 @@ export type IdStep =
       branches: IdStep[][];
     };
 
+/** The route with the path gains now sounding, for drawing only: a level or
+ * pan moved since the last save shows at once. `gain` reads one merge input,
+ * or undefined where the rig has no live value. Scene lanes keep theirs, as
+ * their gains switch scenes and are not a mix. */
+export function withLiveGains(
+  route: IdStep[],
+  gain: (node: string, port: number) => number | undefined,
+  scenes?: string,
+): IdStep[] {
+  return route.map((step) => {
+    if (typeof step === 'string') return step;
+    const branches = step.branches.map((b) => withLiveGains(b, gain, scenes));
+    if (step.split === scenes) return { ...step, branches };
+    const side = (name: string, saved: number[]) =>
+      saved.map((g, port) => gain(`${step.merge}-${name}`, port) ?? g);
+    return {
+      ...step,
+      branches,
+      gains: side('left', step.gains),
+      rightGains: side('right', step.rightGains ?? step.gains),
+    };
+  });
+}
+
 /**
  * A preset's graph as a routing tree, read along the left channel: blocks in
  * order, with each split holding its branches (any number, nested, or empty for

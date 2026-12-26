@@ -29,6 +29,7 @@ import {
   type RigLaneVM,
   routeBranchOf,
   routeSpot,
+  withLiveGains,
 } from '../../rigChain';
 import { controlGroup } from '../../rigControls';
 import { rigNodeLabel } from '../../rigDraft';
@@ -780,9 +781,22 @@ export function mixedRigViewModel({
     !mixRoute && !!fullRoute && (!sceneBranchIds.length || sceneAt >= 0);
   /** What the one chain renderer draws: the route, or for any other shape the
    * graph folded into paths for drawing only. */
-  const canvasRoute: IdStep[] | null = matching?.manifest.oxidal
+  const drawnGraph = matching?.manifest.oxidal
     ? (fullRoute ?? graphRoute(matching.manifest.oxidal.graph))
     : null;
+  const canvasRoute: IdStep[] | null =
+    drawnGraph &&
+    withLiveGains(
+      drawnGraph,
+      (node, port) =>
+        state.control?.controls.find(
+          ({ target }) =>
+            target.kind === 'merge' &&
+            target.node === node &&
+            target.port === port,
+        )?.value,
+      sceneCanvas?.split,
+    );
   /** Nodes the canvas draws as their own tiles, with the routing row: every
    * block of an editable route. A drawing-only canvas leaves out a TONE3000
    * block whose blocks are not known yet: its models stay listed in the panel. */
