@@ -24,6 +24,15 @@
   .focus-stage {
   inset-block-start: 0;
 }
+/* Docks sit above the rig, and would show through Gig Mode and take its taps. */
+body:has(> [data-gig-stage])
+  :is(
+    [data-slot='dock-zone'],
+    [data-slot='dock-strip'],
+    [data-slot='dock-float']
+  ) {
+  visibility: hidden;
+}
 /* Leave all other tray notices available, including audio failures. */
 body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
   display: none;

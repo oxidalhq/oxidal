@@ -174,7 +174,10 @@ export function MixedRig(props: {
   const gig = focusStage && performing && !tools && running;
   const stage = gig
     ? createPortal(
-        <div className="fixed inset-0 z-[15] overflow-auto overscroll-contain bg-background">
+        <div
+          data-gig-stage=""
+          className="fixed inset-0 z-[15] overflow-auto overscroll-contain bg-background"
+        >
           <LiveBank
             perform
             state={state}
