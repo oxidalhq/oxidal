@@ -1329,11 +1329,13 @@ export function useMixedRigSession({
     /** The revision the block was removed from. */
     before: string;
   } | null>(null);
+  const loadingSound = state?.phase === 'starting';
   useEffect(() => {
-    if (!removedNote) return;
+    // Loading the edited sound can outlast the message, so count from its end.
+    if (!removedNote || loadingSound) return;
     const timer = setTimeout(() => setRemovedNote(null), 10000);
     return () => clearTimeout(timer);
-  }, [removedNote]);
+  }, [removedNote, loadingSound]);
   /** Build the next working revision from the confirmed sound, then play it. */
   function rebuild(
     make: (context: {

@@ -1657,6 +1657,53 @@ it('removes the selected block with Delete and brings it back with Undo, on a ri
   expect(restored.id).toBe(manifest.id);
 });
 
+it('keeps the Undo message for a removed block until its sound has loaded', async () => {
+  resetNotices();
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const { state, manifest } = twoPaths([], [], 'stopped');
+    let phase = 'stopped';
+    let revision = state.configured!.revision;
+    vi.mocked(rigAudioState).mockImplementation(
+      async () =>
+        ({
+          ...state,
+          phase,
+          configured: { ...state.configured!, revision },
+        }) as never,
+    );
+    vi.mocked(rigDocument).mockImplementation(
+      async (opened) => ({ revision: opened, manifest }) as never,
+    );
+    vi.mocked(publishRig).mockImplementation(async (request) => {
+      revision = 'next';
+      phase = 'starting';
+      return {
+        revision,
+        manifest: JSON.parse(request.manifest_json),
+      } as never;
+    });
+    render(<NoticeProbe />);
+    const chain = await screen.findByRole('group', { name: 'Signal chain' });
+    fireEvent.click(
+      await within(chain).findByRole('button', { name: /^dirt(?: |$)/i }),
+    );
+    await screen.findByRole('button', { name: 'Remove dirt' });
+    fireEvent.keyDown(document.body, { key: 'Delete' });
+    await screen.findByText(/Removed dirt/);
+    await act(() => vi.advanceTimersByTimeAsync(15000));
+    expect(screen.getByText(/Removed dirt/)).toBeVisible();
+    // Let the page read that the sound has loaded, which starts the countdown.
+    phase = 'stopped';
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(screen.getByText(/Removed dirt/)).toBeVisible();
+    await act(() => vi.advanceTimersByTimeAsync(15000));
+    expect(screen.queryByText(/Removed dirt/)).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('keeps confirmed path levels and bypass settings when changing routing', async () => {
   const { state, manifest } = twoPaths();
   state.control!.modified = true;
