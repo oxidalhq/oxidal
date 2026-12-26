@@ -13,15 +13,8 @@ import {
   type Split,
 } from '../lib/route';
 import type { BlockModel } from '../widgets/block-editor';
+import { PathRow } from '../widgets/path-row';
 import { SILENT } from '../widgets/scene-editor';
-import {
-  Fader,
-  FaderRange,
-  FaderThumb,
-  FaderTrack,
-  FaderValue,
-} from './audiocn/fader';
-import { PanControl } from './audiocn/pan-control';
 import { KnobView } from './knob-view';
 import type { Sound } from './session-model';
 
@@ -47,7 +40,7 @@ export function PathMix(props: PathMixProps) {
 }
 
 function withBalance(
-  { sound, owner, index }: PathMixProps,
+  { sound, owner, index }: Pick<PathMixProps, 'sound' | 'owner' | 'index'>,
   balance: PathBalance,
 ) {
   return {
@@ -63,18 +56,10 @@ function withBalance(
 // Each change goes straight to the preset, one Undo step per gesture.
 function LivePathMix(props: PathMixProps) {
   const { owner, index, sound, edit } = props;
-  const saved = Math.max(SILENT, owner.levels?.[index] ?? 0);
-  const balance = sound.balance?.[owner.id]?.[index] ?? {
-    pan: 0,
-    invert: false,
-  };
-  const [level, setLevel] = useState<number | null>(null);
-  const [pan, setPan] = useState<number | null>(null);
-  const side = pan ?? balance.pan;
   const label = branchName(owner, index);
   return (
-    <div role="group" aria-label={'Path mix · ' + label} className="grid gap-3">
-      <div className="flex items-center gap-1">
+    <div role="group" aria-label={'Path mix · ' + label} className="grid gap-1">
+      <div className="mb-1 flex items-center gap-1">
         <input
           key={owner.names?.[index] ?? ''}
           className="min-h-touch min-w-0 flex-1 rounded-lg border border-border bg-background px-3"
@@ -90,70 +75,44 @@ function LivePathMix(props: PathMixProps) {
         />
         {props.menu}
       </div>
-      <Fader
-        aria-label="Level"
-        className="min-h-control flex-row items-center"
-        min={SILENT}
-        max={12}
-        step={0.5}
-        taper="audio"
-        resetValue={0}
-        format={(db) => (db <= SILENT ? 'Off' : db.toFixed(1) + ' dB')}
-        value={level ?? saved}
-        onValueChange={setLevel}
-        onValueCommitted={(db) => {
-          setLevel(null);
-          if (db !== saved)
-            edit({ route: setBranchLevel(sound.route, owner.id, index, db) });
-        }}
-      >
-        <span className="w-12 shrink-0 text-sm font-medium">Level</span>
-        <FaderTrack>
-          <FaderRange />
-          <FaderThumb />
-        </FaderTrack>
-        <FaderValue
-          editable
-          className="w-20 shrink-0 text-right whitespace-nowrap"
-        />
-      </Fader>
-      <div className="flex min-h-control items-center gap-2">
-        <span className="w-12 shrink-0 text-sm font-medium">Pan</span>
-        <PanControl
-          aria-label="Pan"
-          value={side / 100}
-          onValueChange={(v) => setPan(Math.round(v * 100))}
-          onValueCommitted={(v) => {
-            const next = Math.round(v * 100);
-            setPan(null);
-            if (next !== balance.pan)
-              edit({
-                balance: withBalance(props, { ...balance, pan: next }),
-              });
-          }}
-        />
-        <span className="w-16 shrink-0 text-right font-mono text-xs tabular-nums">
-          {side === 0 ? 'Centre' : (side < 0 ? 'L' : 'R') + Math.abs(side)}
-        </span>
-        <Button
-          size="icon-sm"
-          variant={balance.invert ? 'default' : 'outline'}
-          className="shrink-0"
-          title="Invert polarity"
-          aria-label="Invert polarity"
-          aria-pressed={balance.invert}
-          onClick={() =>
-            edit({
-              balance: withBalance(props, {
-                ...balance,
-                invert: !balance.invert,
-              }),
-            })
-          }
-        >
-          Ø
-        </Button>
-      </div>
+      {owner.branches.map((_, i) => {
+        const level = Math.max(SILENT, owner.levels?.[i] ?? 0);
+        const balance = sound.balance?.[owner.id]?.[i] ?? {
+          pan: 0,
+          invert: false,
+        };
+        return (
+          <PathRow
+            key={i}
+            path={i + 1}
+            name={owner.names?.[i]}
+            selected={i === index}
+            value={{ level, pan: balance.pan / 100, invert: balance.invert }}
+            onCommit={(next) =>
+              edit(
+                next.level === level
+                  ? {
+                      balance: withBalance(
+                        { sound, owner, index: i },
+                        {
+                          pan: Math.round(next.pan * 100),
+                          invert: next.invert,
+                        },
+                      ),
+                    }
+                  : {
+                      route: setBranchLevel(
+                        sound.route,
+                        owner.id,
+                        i,
+                        next.level,
+                      ),
+                    },
+              )
+            }
+          />
+        );
+      })}
     </div>
   );
 }

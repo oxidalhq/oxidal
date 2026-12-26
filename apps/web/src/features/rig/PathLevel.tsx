@@ -2,18 +2,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
-import { FormField } from '@oxidal/design-system/components/form-layout';
+import {
+  PATH_OFF,
+  PathRow,
+  type PathSetting,
+} from '@oxidal/design-system/widgets/path-row';
 
-import { panLabel } from '../../lib/panLabel';
 import { mixGains, type PathMix, pathMix } from '../../rigRoute';
 
-/** A path's level into its merge, set on both channels when released (7.26).
- * Live and unsaved until Save, like every other control.
- * @see docs/interface.md
- */
 /**
  * A silent path's gains are 0 and 0, which cannot carry its polarity or pan.
  * They are remembered here by path while the page is open, so a path taken to
@@ -21,13 +20,25 @@ import { mixGains, type PathMix, pathMix } from '../../rigRoute';
  */
 const silent = new Map<string, PathMix>();
 
+const toDb = (gain: number) =>
+  gain > 0 ? Math.max(PATH_OFF, 20 * Math.log10(gain)) : PATH_OFF;
+const toGain = (db: number) => (db <= PATH_OFF ? 0 : 10 ** (db / 20));
+
+/**
+ * A path's level into its merge, set on both channels when released (7.26).
+ * Live and unsaved until Save, like every other control.
+ * @see docs/interface.md
+ */
 export function PathLevel({
   id,
   path,
   left,
   right,
+  maximum = 2,
+  selected,
   disabled,
   onCommit,
+  children,
 }: {
   /** The path's merge and port, to remember its polarity and pan at level 0. */
   id?: string;
@@ -35,140 +46,75 @@ export function PathLevel({
   /** The path's left and right merge gains. */
   left: number;
   right: number;
+  /** The highest gain the device accepts. */
+  maximum?: number;
+  selected?: boolean;
   disabled: boolean;
   onCommit: (left: number, right: number) => Promise<void>;
+  children?: ReactNode;
 }) {
-  const [draft, setDraft] = useState(() => {
-    const read = pathMix(left, right);
+  // Shown until the device answers, then the device's own value again.
+  const [sent, setSent] = useState<PathMix | null>(null);
+  const read = pathMix(left, right);
+  useEffect(() => {
     // A path heard again was set elsewhere: what was remembered is stale.
     if (id && read.level !== 0) silent.delete(id);
-    const kept = id ? silent.get(id) : undefined;
-    return kept ? { ...kept, level: 0 } : read;
-  });
-  const commit = (mix: PathMix = draft) => {
-    const [l, r] = mixGains(mix);
-    if (id && mix.level === 0) silent.set(id, mix);
-    else if (id) silent.delete(id);
-    if (Math.abs(l - left) > 0.0001 || Math.abs(r - right) > 0.0001)
-      void onCommit(l, r);
-  };
-  /** Step buttons for E-paper, where there is no dragging. */
-  const step = (
-    key: 'level' | 'pan',
-    delta: number,
-    lo: number,
-    hi: number,
-  ) => {
-    const next = {
-      ...draft,
-      [key]: Math.min(
-        hi,
-        Math.max(lo, Math.round((draft[key] + delta) * 20) / 20),
-      ),
+  }, [id, read.level]);
+  const kept = id && read.level === 0 ? silent.get(id) : undefined;
+  const mix = sent ?? (kept ? { ...kept, level: 0 } : read);
+  const shown = toDb(mix.level);
+  const commit = async (next: PathSetting) => {
+    const to: PathMix = {
+      pan: next.pan,
+      invert: next.invert,
+      // Keep the exact gain when only the pan or polarity changed.
+      level: next.level === shown ? mix.level : toGain(next.level),
     };
-    setDraft(next);
-    commit(next);
+    const [l, r] = mixGains(to);
+    if (id && to.level === 0) silent.set(id, to);
+    setSent(to);
+    try {
+      if (Math.abs(l - left) > 0.0001 || Math.abs(r - right) > 0.0001)
+        await onCommit(l, r);
+    } finally {
+      setSent(null);
+    }
   };
+  const max = Math.floor(toDb(maximum) * 2) / 2;
+  const steps = [
+    ['−', `Lower path ${path} level`, { level: Math.max(PATH_OFF, shown - 1) }],
+    ['+', `Raise path ${path} level`, { level: Math.min(max, shown + 1) }],
+    ['L', `Pan path ${path} left`, { pan: Math.max(-1, mix.pan - 0.1) }],
+    ['R', `Pan path ${path} right`, { pan: Math.min(1, mix.pan + 0.1) }],
+  ] as const;
+  const setting = { level: shown, pan: mix.pan, invert: mix.invert };
   return (
-    <div
-      className="grid gap-1 min-[641px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] min-[641px]:items-end min-[641px]:gap-3 [[data-display=epaper]_&_input[type=range]]:hidden"
-      role="group"
-      aria-label={`Path ${path} mix`}
-    >
-      <FormField>
-        <span>
-          Path {path} level · {Math.round(draft.level * 100)}%
-        </span>
-        <input
-          type="range"
-          aria-label={`Path ${path} level`}
-          min={0}
-          max={2}
-          step={0.05}
-          value={draft.level}
-          disabled={disabled}
-          onChange={(event) =>
-            setDraft({ ...draft, level: Number(event.target.value) })
-          }
-          onPointerUp={() => commit()}
-          onKeyUp={() => commit()}
-          onBlur={() => commit()}
-        />
-        <span className="hidden gap-1 [[data-display=epaper]_&]:inline-flex">
+    <div className="min-w-0">
+      <PathRow
+        path={path}
+        value={setting}
+        max={max}
+        selected={selected}
+        disabled={disabled}
+        onCommit={(next) => void commit(next)}
+      >
+        {children}
+      </PathRow>
+      {/* Step buttons for E-paper, where dragging is slow to redraw. */}
+      <div className="hidden justify-end gap-1 [[data-display=epaper]_&]:flex">
+        {steps.map(([sign, label, change]) => (
           <Button
+            key={label}
             variant="outline"
             size="icon"
-            aria-label={`Lower path ${path} level`}
+            aria-label={label}
             disabled={disabled}
-            onClick={() => step('level', -0.1, 0, 2)}
+            onClick={() => void commit({ ...setting, ...change })}
           >
-            −
+            {sign}
           </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={`Raise path ${path} level`}
-            disabled={disabled}
-            onClick={() => step('level', 0.1, 0, 2)}
-          >
-            +
-          </Button>
-        </span>
-      </FormField>
-      <FormField>
-        <span>
-          Path {path} pan · {panLabel(draft.pan)}
-        </span>
-        <input
-          type="range"
-          aria-label={`Path ${path} pan`}
-          min={-1}
-          max={1}
-          step={0.05}
-          value={draft.pan}
-          disabled={disabled}
-          onChange={(event) =>
-            setDraft({ ...draft, pan: Number(event.target.value) })
-          }
-          onPointerUp={() => commit()}
-          onKeyUp={() => commit()}
-          onBlur={() => commit()}
-        />
-        <span className="hidden gap-1 [[data-display=epaper]_&]:inline-flex">
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={`Pan path ${path} left`}
-            disabled={disabled}
-            onClick={() => step('pan', -0.1, -1, 1)}
-          >
-            L
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={`Pan path ${path} right`}
-            disabled={disabled}
-            onClick={() => step('pan', 0.1, -1, 1)}
-          >
-            R
-          </Button>
-        </span>
-      </FormField>
-      <label className="flex min-h-11 items-center gap-2">
-        <input
-          type="checkbox"
-          aria-label={`Invert path ${path} polarity`}
-          checked={draft.invert}
-          disabled={disabled}
-          onChange={(event) => {
-            const next = { ...draft, invert: event.target.checked };
-            setDraft(next);
-            commit(next);
-          }}
-        />
-        Invert polarity
-      </label>
+        ))}
+      </div>
     </div>
   );
 }

@@ -64,13 +64,14 @@ flowchart LR
 
 ### Arrange blocks
 
-| To                      | Do this                                                                         |
-| ----------------------- | ------------------------------------------------------------------------------- |
-| Tidy the picture        | Drag a card on the map. This changes the drawing, not the sound.                |
-| Change the signal order | Drag the six-dot grip and drop on a highlighted connection.                     |
-| Cancel a move           | Press Escape.                                                                   |
-| Add a block or a path   | Press **+** on a line: **Add a block here** or **Branch a parallel path here**. |
-| Start an empty rig      | Open the preset picker and choose **New empty preset**.                         |
+| To                                     | Do this                                                                         |
+| -------------------------------------- | ------------------------------------------------------------------------------- |
+| Tidy the picture                       | Drag a card on the map. This changes the drawing, not the sound.                |
+| Change the signal order                | Drag the six-dot grip and drop on a highlighted connection.                     |
+| Cancel a move                          | Press Escape.                                                                   |
+| Move it with buttons, or mix its paths | Select the block and press **Routing**. The rig stays in view above.            |
+| Add a block or a path                  | Press **+** on a line: **Add a block here** or **Branch a parallel path here**. |
+| Start an empty rig                     | Open the preset picker and choose **New empty preset**.                         |
 
 A preview follows the pointer while you drag the grip. The original block and
 its wires stay in place until you drop.

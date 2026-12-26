@@ -24,6 +24,7 @@ import {
   type RouteTreeProps,
 } from '../../components/RouteTree';
 import { useEpaper } from '../../components/RouteTree.display';
+import { levelLabel } from '../../lib/panLabel';
 import { routeSpot } from '../../rigChain';
 import { canRemoveSceneMixBlock, pathMix, type RouteAt } from '../../rigRoute';
 import { blockNamSize } from './blockNamSize';
@@ -620,7 +621,7 @@ export function SplitControls({ rig, vm }: RigViewProps) {
                     mix.pan === 0
                       ? 'C'
                       : `${mix.pan < 0 ? 'L' : 'R'} ${Math.round(Math.abs(mix.pan) * 100)}`;
-                  return `Path ${path + 1} ${Math.round(mix.level * 100)}% ${pan}`;
+                  return `Path ${path + 1} ${levelLabel(mix.level)} ${pan}`;
                 })
                 .join(' · ')}{' '}
               ›

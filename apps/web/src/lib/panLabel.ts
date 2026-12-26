@@ -8,3 +8,10 @@ export function panLabel(pan: number): string {
   if (amount === 0) return 'Centre';
   return `${amount}% ${pan < 0 ? 'left' : 'right'}`;
 }
+
+/** A path's level for people, from its gain: "0.0 dB", or Off when silent. */
+export function levelLabel(gain: number): string {
+  if (gain <= 0.001) return 'Off';
+  const db = Math.round(200 * Math.log10(gain)) / 10;
+  return `${(db || 0).toFixed(1)} dB`;
+}

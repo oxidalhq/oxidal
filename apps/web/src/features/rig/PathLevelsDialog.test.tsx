@@ -7,6 +7,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -128,46 +129,64 @@ it('titles the effect chooser for Replace… and for Add', () => {
   expect(screen.getByRole('dialog', { name: 'Add an effect' })).toBeVisible();
 });
 
-it('keeps Invert when a path is taken to level 0 and raised again', () => {
+it('keeps Invert when a path is taken to Off and raised again', async () => {
   const onCommit = vi.fn(async () => {});
-  const mount = (left: number, right: number) =>
-    render(
-      <PathLevel
-        key={`${left}:${right}`}
-        id="merge:1"
-        path={2}
-        left={left}
-        right={right}
-        disabled={false}
-        onCommit={onCommit}
-      />,
-    );
-  // An inverted path at half level is taken to 0.
-  const first = mount(-0.5, -0.5);
-  expect(screen.getByLabelText('Invert path 2 polarity')).toBeChecked();
-  const level = screen.getByLabelText('Path 2 level');
-  fireEvent.change(level, { target: { value: '0' } });
-  fireEvent.pointerUp(level);
-  expect(onCommit).toHaveBeenLastCalledWith(0, 0);
+  const row = (id: string, path: number, gain: number) => (
+    <PathLevel
+      id={id}
+      path={path}
+      left={gain}
+      right={gain}
+      disabled={false}
+      onCommit={onCommit}
+    />
+  );
+  const type = (db: string) => {
+    fireEvent.click(screen.getByRole('button', { name: /dB$|^Off$/ }));
+    const box = screen.getByLabelText('Value in dB');
+    fireEvent.change(box, { target: { value: db } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+  };
+  const invert = (path: number) =>
+    screen.getByRole('button', { name: `Invert path ${path} polarity` });
+  // An inverted path at half level is taken to Off.
+  const first = render(row('merge:1', 2, -0.5));
+  expect(invert(2)).toHaveAttribute('aria-pressed', 'true');
+  type('-60');
+  await waitFor(() => expect(onCommit).toHaveBeenLastCalledWith(0, 0));
   first.unmount();
   // The gains read back as 0 and 0, which cannot carry the polarity.
-  mount(0, 0);
-  expect(screen.getByLabelText('Invert path 2 polarity')).toBeChecked();
-  const again = screen.getByLabelText('Path 2 level');
-  fireEvent.change(again, { target: { value: '1' } });
-  fireEvent.pointerUp(again);
-  expect(onCommit).toHaveBeenLastCalledWith(-1, -1);
-  cleanup();
-  // Another path at 0 is not inverted by it.
+  const second = render(row('merge:1', 2, 0));
+  expect(screen.getByText('Off')).toBeVisible();
+  expect(invert(2)).toHaveAttribute('aria-pressed', 'true');
+  type('0');
+  await waitFor(() => expect(onCommit).toHaveBeenLastCalledWith(-1, -1));
+  second.unmount();
+  // Another path at Off is not inverted by it.
+  render(row('merge:0', 1, 0));
+  expect(invert(1)).toHaveAttribute('aria-pressed', 'false');
+});
+
+it('shows the device level again when a change is refused', async () => {
+  let refuse = () => {};
+  const onCommit = vi.fn(
+    () => new Promise<void>((resolve) => (refuse = resolve)),
+  );
   render(
     <PathLevel
-      id="merge:0"
       path={1}
-      left={0}
-      right={0}
+      left={1}
+      right={1}
       disabled={false}
       onCommit={onCommit}
     />,
   );
-  expect(screen.getByLabelText('Invert path 1 polarity')).not.toBeChecked();
+  fireEvent.keyDown(screen.getByRole('slider', { name: 'Path 1 pan' }), {
+    key: 'Home',
+  });
+  expect(onCommit).toHaveBeenCalledExactlyOnceWith(1, 0);
+  const pan = screen.getByRole('slider', { name: 'Path 1 pan' });
+  expect(pan).toHaveAttribute('aria-valuetext', '100% left');
+  refuse();
+  await waitFor(() => expect(pan).toHaveAttribute('aria-valuetext', 'Centre'));
 });

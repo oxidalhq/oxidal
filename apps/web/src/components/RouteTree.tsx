@@ -23,7 +23,7 @@ import { ChainPort } from '@oxidal/design-system/widgets/chain';
 import { SilentBranchesToggle } from '@oxidal/design-system/widgets/silent-branches-toggle';
 
 import { RigTile, SlotTile } from '../ChainView';
-import { panLabel } from '../lib/panLabel';
+import { levelLabel, panLabel } from '../lib/panLabel';
 import type { IdStep, RigBlockVM } from '../rigChain';
 import { pathMix, type RouteAt } from '../rigRoute';
 
@@ -257,14 +257,14 @@ function parseGap(key: string): RouteAt {
   const [split, path, index] = key.split('|');
   return { split: split || null, path: Number(path), index: Number(index) };
 }
-/** Path 1 · 100% · Centre, from the split's merge gains. */
+/** Path 1 · 0.0 dB · Centre, from the split's merge gains. */
 function caption(split: Split, path: number) {
   // A stereo TONE3000 chain's two lanes.
   if (split.split.endsWith('~stereo')) return path === 0 ? 'Left' : 'Right';
   const mix = pathMix(split.gains[path] ?? 1, split.rightGains?.[path]);
   return [
     `Path ${path + 1}`,
-    `${Math.round(mix.level * 100)}%`,
+    levelLabel(mix.level),
     panLabel(mix.pan),
     ...(mix.invert ? ['inverted'] : []),
   ].join(' · ');

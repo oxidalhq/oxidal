@@ -111,11 +111,12 @@ export function PathLevelsDialog({ rig, vm }: RigViewProps) {
                     >
                       {sides[0] && sides[1] ? (
                         <PathLevel
-                          key={`${split.merge}:${port}:${sides[0]!.value}:${sides[1]!.value}`}
+                          key={`${split.merge}:${port}`}
                           id={`${split.merge}:${port}`}
                           path={port + 1}
                           left={sides[0]!.value}
                           right={sides[1]!.value}
+                          maximum={sides[0]!.maximum}
                           disabled={waiting}
                           onCommit={(left, right) =>
                             setPathSides([

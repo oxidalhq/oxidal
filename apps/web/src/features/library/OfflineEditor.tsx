@@ -38,7 +38,7 @@ import {
   friendlyError,
   type Recovery,
 } from '../../lib/friendlyError';
-import { panLabel } from '../../lib/panLabel';
+import { levelLabel, panLabel } from '../../lib/panLabel';
 import { NativeEditor } from '../../NativeEditor';
 import { replaceNativeFiles } from '../../nativeResourceEdit';
 import { type DraftEffect, lv2Effect, type NativeDraft } from '../../rigDraft';
@@ -509,7 +509,7 @@ export function OfflineEditor({
                   <div className="grid gap-1 min-[641px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] min-[641px]:items-end min-[641px]:gap-3 [[data-display=epaper]_&_input[type=range]]:hidden">
                     <FormField>
                       <span>
-                        Path {path + 1} level · {Math.round(mix.level * 100)}%
+                        Path {path + 1} level · {levelLabel(mix.level)}
                       </span>
                       <input
                         type="range"

@@ -13,14 +13,13 @@ import { AdjustmentDialog } from '../../AdjustmentDialog';
 import { LedToggle } from '../../ChainView';
 import type { IdStep } from '../../rigChain';
 import {
-  canRemoveSceneMixBlock,
-  MAX_PATHS,
   routeAddBranch,
   routeAddPath,
   routeCopyBranch,
   routeDuplicate,
   routeRemoveBranch,
 } from '../../rigRoute';
+import { blockRouting } from './blockRouting';
 import { laneBlockId, rigBusy, rigEditBusy } from './mixedRigViewModel';
 import { PathLevel } from './PathLevel';
 import {
@@ -29,15 +28,6 @@ import {
   useNodeBlocks,
 } from './rigLoad';
 import type { RigViewProps } from './useMixedRigSession';
-
-/** Why the routing actions are unavailable for this block, or null. */
-const SCENE_PATH =
-  'Each scene is one path. Add or remove scenes with the scene pads.';
-const SCENE_TONE =
-  'A scene’s tone starts its path. Split here on an effect after it.';
-const PATH_LIMIT = `A split holds up to ${MAX_PATHS} paths.`;
-const NOT_EDITABLE = 'This preset’s routing cannot be edited here.';
-const SERIAL = 'Split here to make this block one of two paths.';
 
 /** Blocks on the path that holds `id`, nested splits included. */
 function pathBlocks(route: IdStep[] | null, id: string): number | null {
@@ -109,7 +99,6 @@ export function SelectedBlockPanel({
   const {
     command,
     editChain,
-    matching,
     removeBlock,
     setCanvasChoice,
     setPathSides,
@@ -125,8 +114,6 @@ export function SelectedBlockPanel({
     sceneCanvas,
     selected,
     selectedBranch,
-    selectedInScene,
-    selectedSpot,
     selectedView,
     state,
   } = vm;
@@ -151,17 +138,16 @@ export function SelectedBlockPanel({
   const editBusy = rigEditBusy(vm, rig);
   const id = selected!.id;
   const label = selectedView.label;
-  /** The split nearest the block, and whether it is the scene lanes. */
-  const owner = selectedSpot?.owners.at(-1);
-  const sceneOwner = !!owner && owner.split === sceneCanvas?.split;
-  const sceneTone = selectedInScene && sceneOwner && selectedSpot!.index === 0;
-  const movable =
-    editable && !sceneTone && ['lv2', 'tone3000'].includes(selected!.kind);
-  const removable =
-    movable ||
-    (vm.sceneMixRouting &&
-      matching &&
-      canRemoveSceneMixBlock(matching.manifest, id));
+  const {
+    owner,
+    sceneOwner,
+    movable,
+    removable,
+    routable,
+    inSplit,
+    full,
+    why: routeWhy,
+  } = blockRouting(rig, vm)!;
   const kind = selectedView.branch
     ? 'Path'
     : selected!.kind === 'lv2'
@@ -169,20 +155,6 @@ export function SelectedBlockPanel({
       : selected!.kind === 'tone3000'
         ? 'TONE3000'
         : 'Mix';
-  const routable = editable && !sceneTone;
-  const inSplit = editable && !!owner && !sceneOwner;
-  const full = inSplit && owner!.paths >= MAX_PATHS;
-  const routeWhy = !editable
-    ? NOT_EDITABLE
-    : sceneTone
-      ? SCENE_TONE
-      : sceneOwner
-        ? SCENE_PATH
-        : !inSplit
-          ? SERIAL
-          : full
-            ? PATH_LIMIT
-            : '';
   const sides =
     inLane && inSplit && selectedBranch.paths > 0
       ? ['left', 'right'].map((side) =>
@@ -371,11 +343,12 @@ export function SelectedBlockPanel({
           </p>
           {sides[0] && sides[1] && (
             <PathLevel
-              key={`${selectedBranch.merge}:${selectedBranch.port}:${sides[0].value}:${sides[1].value}`}
+              key={`${selectedBranch.merge}:${selectedBranch.port}`}
               id={`${selectedBranch.merge}:${selectedBranch.port}`}
               path={selectedBranch.port + 1}
               left={sides[0].value}
               right={sides[1].value}
+              maximum={sides[0].maximum}
               disabled={busy}
               onCommit={(left, right) =>
                 setPathSides([

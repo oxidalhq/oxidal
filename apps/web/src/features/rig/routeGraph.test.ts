@@ -107,8 +107,8 @@ describe('routeGraph', () => {
   it('gives every block a path number and says each path’s level', () => {
     const g = routeGraph([split('s', [['b'], ['c']], [1, 0.5])], tiles);
     expect(g.lanes).toHaveLength(2);
-    expect(g.lanes[0]).toMatch(/^Path 1 · 100%/);
-    expect(g.lanes[1]).toMatch(/^Path 2 · 50%/);
+    expect(g.lanes[0]).toMatch(/^Path 1 · 0.0 dB/);
+    expect(g.lanes[1]).toMatch(/^Path 2 · -6.0 dB/);
     expect(g.graph.nodes.find((n) => n.id === 'b-tile')?.lane).toBe(0);
     expect(g.graph.nodes.find((n) => n.id === 'c-tile')?.lane).toBe(1);
   });

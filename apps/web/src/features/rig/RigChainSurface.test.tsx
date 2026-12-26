@@ -339,7 +339,7 @@ it('keeps stopped-audio guidance out of the canvas header', () => {
 it('draws a split as paths, with its levels in the split row', () => {
   const { chain, rig } = show(parallel());
   const split = within(chain).getByRole('group', { name: 'Split · 2 paths' });
-  expect(within(split).getByText('Path 1 · 100% · Centre')).toBeVisible();
+  expect(within(split).getByText('Path 1 · 0.0 dB · Centre')).toBeVisible();
   fireEvent.click(
     screen.getByRole('button', { name: 'Split 1 · 2 paths: path levels' }),
   );

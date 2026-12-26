@@ -43,6 +43,7 @@ import { BlockEq } from './BlockEq';
 import { BlockPresetSettings } from './BlockPresetSettings';
 import { FocusCapture } from './FocusCapture';
 import { FocusEffect } from './FocusEffect';
+import { FocusRouting } from './FocusRouting';
 import { LiveLv2Panel } from './LiveLv2Panel';
 import { key, rigBusy } from './mixedRigViewModel';
 import { NativeLoad } from './NativeLoad';
@@ -107,7 +108,11 @@ export function BlockBox({
       : null;
   const [all, setAll] = useState(false);
   const allControls = useAllControls();
-  const [routing, setRouting] = useState(false);
+  // Which block's routing is open, so choosing another block shows its knobs.
+  const [routingFor, setRoutingFor] = useState<string | null>(null);
+  const routing = !!selected && routingFor === selected.id;
+  const setRouting = (open: boolean) =>
+    setRoutingFor(open ? (selected?.id ?? null) : null);
   const [minimised, setMinimised] = useState(false);
   const tone = useToneSource(selectedToneId ?? null);
   const { plugins, shown, writeControl, controlsBusy } = useBlockControls();
@@ -146,9 +151,11 @@ export function BlockBox({
   // A rig that is not playing has no live controls, but its chain stays
   // editable: the block's edit buttons are all the panel offers.
   if (!running)
-    return vm.draft ? (
+    return !vm.draft ? null : focus ? (
+      <FocusRouting rig={rig} vm={vm} />
+    ) : (
       <RoutingPanel rig={rig} vm={vm} onRemoved={() => undefined} />
-    ) : null;
+    );
   const busy = rigBusy(vm, rig);
   const bypass = selectedView.branch ? undefined : selectedView.bypass;
   const on = selectedView.branch
@@ -402,7 +409,9 @@ export function BlockBox({
   );
   return (
     <>
-      {captureEditor ? (
+      {focus && routing ? (
+        <FocusRouting rig={rig} vm={vm} onDone={() => setRouting(false)} />
+      ) : captureEditor ? (
         <FocusCapture
           key={JSON.stringify([selected.id, captureEditor.block_id])}
           rig={rig}
@@ -571,7 +580,7 @@ export function BlockBox({
         )}
         {everything}
       </DockableSheet>
-      {routing && (
+      {!focus && routing && (
         <Dialog open onOpenChange={setRouting}>
           <DialogContent size="lg" aria-describedby={undefined}>
             <DialogHeader title={`${label}: routing`} />

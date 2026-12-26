@@ -9,6 +9,7 @@ import { expect, within } from 'storybook/test';
 import '../../web/src/features/rig/focus.css';
 import { FocusCapture } from '../../web/src/features/rig/FocusCapture';
 import { FocusEffect } from '../../web/src/features/rig/FocusEffect';
+import { FocusRouting } from '../../web/src/features/rig/FocusRouting';
 import type { RigViewProps } from '../../web/src/features/rig/useMixedRigSession';
 
 const none = () => {};
@@ -156,5 +157,100 @@ export const Amp: StoryObj<typeof meta> = {
     input.focus();
     await userEvent.keyboard('{ArrowRight}');
     await expect(input).toHaveAttribute('aria-valuetext', '0.1 dB');
+  },
+};
+
+const mergeAt = (side: string, port: number) => ({
+  kind: 'merge' as const,
+  node: `merge-${side}`,
+  port,
+});
+
+function RoutingPanel() {
+  const [path, setPath] = useState(1);
+  const [gains, setGains] = useState<Record<string, number>>({});
+  const session = {
+    rig: {
+      shift: none,
+      shiftPath: (_: string, step: number) => setPath((p) => p + step),
+      setPathSides: (sides: [ReturnType<typeof mergeAt>, number][]) => {
+        setGains((g) => ({
+          ...g,
+          ...Object.fromEntries(
+            sides.map(([at, value]) => [at.node + at.port, value]),
+          ),
+        }));
+        return Promise.resolve();
+      },
+      editChain: none,
+      setCanvasChoice: none,
+      deleteBlock: none,
+    },
+    vm: {
+      editable: true,
+      running: true,
+      fullRoute: [
+        {
+          split: 'split',
+          merge: 'merge',
+          branches: [0, 1, 2].map((p) => (p === path ? ['echo'] : [])),
+        },
+      ],
+      place: { first: false, last: false },
+      selected: { id: 'echo', kind: 'lv2' },
+      selectedSpot: {
+        index: 0,
+        length: 1,
+        owners: [{ split: 'split', path, paths: 3 }],
+      },
+      selectedView: { block: { kind: 'delay' }, label: 'Echo' },
+      state: {
+        control: {
+          controls: [0, 1, 2].flatMap((port) =>
+            ['left', 'right'].map((side) => {
+              const at = mergeAt(side, port);
+              return {
+                target: at,
+                value: gains[at.node + port] ?? [1, 0.7, 0.4][port],
+                minimum: -4,
+                maximum: 4,
+              };
+            }),
+          ),
+        },
+      },
+    },
+  } as unknown as RigViewProps;
+  return (
+    <Panel name="Echo">
+      <FocusRouting {...session} onDone={none} />
+    </Panel>
+  );
+}
+
+/** Routing takes the place of the knobs, so the rig above stays in view. */
+export const Routing: StoryObj = {
+  render: () => <RoutingPanel />,
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    const own = () => canvasElement.querySelector('[aria-current]');
+    await expect(own()).toHaveAccessibleName('Path 2 mix');
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Move Echo to the path below' }),
+    );
+    await expect(own()).toHaveAccessibleName('Path 3 mix');
+    const level = canvas.getByRole('slider', { name: 'Path 1 level' });
+    level.focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect(level).toHaveAttribute('aria-valuetext', '-0.5 dB');
+    const pan = canvas.getByRole('slider', { name: 'Path 1 pan' });
+    pan.focus();
+    await userEvent.keyboard('{Home}');
+    await expect(pan).toHaveAttribute('aria-valuetext', '100% left');
+    await expect(level).toHaveAttribute('aria-valuetext', '-0.5 dB');
+    // Every path fits the panel's width.
+    await expect(
+      canvasElement.ownerDocument.body.scrollWidth,
+    ).toBeLessThanOrEqual(window.innerWidth);
   },
 };

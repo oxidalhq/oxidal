@@ -51,7 +51,7 @@ it('draws a split as stacked paths with captions, and an empty path asks for an 
   );
   const chain = screen.getByRole('group', { name: 'Signal chain' });
   expect(chain.textContent).toMatch(
-    /^IN.*comp.*Path 1 · 100% · Centre.*ac30.*cab.*Path 2 · 80% · 50% left.*muff.*Path 1 · 100% · Centre.*magnatone.*Path 2 · 100% · Centre.*Add effect.*Path 3 · 50% · Centre.*Add effect.*reverb.*OUT$/,
+    /^IN.*comp.*Path 1 · 0.0 dB · Centre.*ac30.*cab.*Path 2 · -1.9 dB · 50% left.*muff.*Path 1 · 0.0 dB · Centre.*magnatone.*Path 2 · 0.0 dB · Centre.*Add effect.*Path 3 · -6.0 dB · Centre.*Add effect.*reverb.*OUT$/,
   );
   // No gaps without an editor.
   expect(screen.queryByRole('button', { name: /^Add or split/ })).toBeNull();
@@ -219,7 +219,7 @@ it('reads as a numbered list with path labels and buttons only on E-paper', () =
     'true',
   );
   expect(list.textContent).toMatch(
-    /comp.*Split, 3 paths.*Path 1.*\(100%, Centre\).*ac30.*cab \(off\).*Path 2.*\(80%, 50% left\).*muff.*Split, 2 paths.*Path 3.*reverb.*Add effect at the end/,
+    /comp.*Split, 3 paths.*Path 1.*\(0.0 dB, Centre\).*ac30.*cab \(off\).*Path 2.*\(-1.9 dB, 50% left\).*muff.*Split, 2 paths.*Path 3.*reverb.*Add effect at the end/,
   );
   expect(
     screen.getByRole('button', { name: /^muff(?: lv2)?$/ }),

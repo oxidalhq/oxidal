@@ -106,7 +106,7 @@ export const Routing: Story = {
       tool.getByRole('button', { name: 'Path above' }),
     ).toBeEnabled();
     await userEvent.click(tool.getByRole('button', { name: 'Path above' }));
-    const invert = tool.getByRole('button', { name: 'Invert polarity' });
+    const invert = tool.getByRole('button', { name: /^Invert path 1/ });
     await userEvent.click(invert);
     await expect(invert).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(tool.getByRole('button', { name: /^More for path/ }));

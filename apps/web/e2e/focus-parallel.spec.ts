@@ -93,10 +93,17 @@ test('mixed rig authoring: the hover bar switches and deletes a block, and Undo 
   await exerciseParallelRig(page, request, 'hover');
 });
 
+test('mixed rig authoring: Routing opens inside the block panel and keeps the moving block in view', async ({
+  page,
+  request,
+}) => {
+  await exerciseParallelRig(page, request, 'routing');
+});
+
 async function exerciseParallelRig(
   page: Page,
   request: APIRequestContext,
-  scenario: 'controls' | 'spillover' | 'performance' | 'hover',
+  scenario: 'controls' | 'spillover' | 'performance' | 'hover' | 'routing',
 ) {
   test.setTimeout(150000);
   page.setDefaultTimeout(20000);
@@ -107,7 +114,9 @@ async function exerciseParallelRig(
         ? 'Performance Echoes'
         : scenario === 'hover'
           ? 'Hover Echoes'
-          : 'Spillover Echoes';
+          : scenario === 'routing'
+            ? 'Routed Echoes'
+            : 'Spillover Echoes';
   const echoes = [
     {
       ...lv2Effect(echo),
@@ -244,7 +253,8 @@ async function exerciseParallelRig(
             source_revision: emptyRevision,
             revision: 1,
             modified: false,
-            controls: [],
+            // Moving a block keeps the path levels.
+            controls: scenario === 'routing' ? state.control!.controls : [],
           };
         }
         if (action.kind === 'control') {
@@ -281,6 +291,57 @@ async function exerciseParallelRig(
     });
     await expect(echoA).toBeVisible();
     await expect(echoB).toBeVisible();
+
+    if (scenario === 'routing') {
+      await echoA.click();
+      await button('Routing').click();
+      const routing = focus.getByRole('group', { name: 'Routing for Echo A' });
+      const second = routing.getByRole('group', { name: 'Path 2 mix' });
+      // The block stays in view while the open panel moves it.
+      const panel = focus.getByRole('region', { name: /editor$/ });
+      const hidden = async () => {
+        const block = (await echoA.boundingBox())!;
+        const at = (await panel.boundingBox())!;
+        return block.x + block.width <= at.x
+          ? 0
+          : Math.max(0, Math.round(block.y + block.height - at.y));
+      };
+      await expect.poll(hidden).toBe(0);
+      // Zoomed in, the lower path would sit behind the panel.
+      if ((page.viewportSize()?.width ?? 0) >= 1240)
+        for (let i = 0; i < 3; i++) await button('Zoom in').click();
+      await page.screenshot({
+        path: test.info().outputPath('routing.png'),
+        scale: 'css',
+      });
+      await routing
+        .getByRole('button', { name: 'Move Echo A to the path below' })
+        .click();
+      await expect(
+        routing.getByRole('button', { name: 'Move Echo A to the path above' }),
+      ).toBeEnabled({ timeout: 20000 });
+      await expect(second).toHaveAttribute('aria-current', 'true');
+      await expect.poll(hidden).toBe(0);
+      await page.screenshot({
+        path: test.info().outputPath('routing-moved.png'),
+        scale: 'css',
+      });
+      // A level typed in the row reaches both sides of that path.
+      await expect(second.getByText('-3.7 dB')).toBeVisible();
+      await second.getByRole('button', { name: '-3.7 dB' }).click();
+      await second.getByLabel('Value in dB').fill('-6');
+      await page.keyboard.press('Enter');
+      await expect(second.getByText('-6.0 dB')).toBeVisible();
+      expect(
+        writes.flatMap((w) => (w.kind === 'control' ? [w.command.target] : [])),
+      ).toEqual([
+        { kind: 'merge', node: 'merge-left', port: 1 },
+        { kind: 'merge', node: 'merge-right', port: 1 },
+      ]);
+      await routing.getByRole('button', { name: 'Done' }).click();
+      await expect(routing).toHaveCount(0);
+      return;
+    }
 
     if (scenario === 'hover') {
       const bypass = button('Bypass Echo A');
@@ -563,10 +624,10 @@ async function exerciseParallelRig(
     const split = page.getByRole('dialog', { name: 'Split · 2 paths' });
     await expect(
       split.getByRole('slider', { name: 'Path 1 level' }),
-    ).toHaveValue('1');
+    ).toHaveAttribute('aria-valuetext', '0.0 dB');
     await expect(
       split.getByRole('slider', { name: 'Path 2 level' }),
-    ).toHaveValue('0.65');
+    ).toHaveAttribute('aria-valuetext', '-3.7 dB');
     await split.getByRole('button', { name: 'Close dialog' }).click();
 
     if (

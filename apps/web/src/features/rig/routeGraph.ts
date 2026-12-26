@@ -9,7 +9,7 @@ import type {
   GraphNode,
 } from '@oxidal/design-system/lib/chain-graph';
 
-import { panLabel } from '../../lib/panLabel';
+import { levelLabel, panLabel } from '../../lib/panLabel';
 import type { BlockKind, IdStep, RigBlockVM } from '../../rigChain';
 import { pathMix, type RouteAt } from '../../rigRoute';
 
@@ -69,14 +69,14 @@ const GLYPH: Record<BlockKind, GlyphKey> = {
   other: 'plugin',
 };
 
-/** Path 1 · 100% · Centre. */
+/** Path 1 · 0.0 dB · Centre. */
 function caption(split: Split, path: number) {
   // A stereo TONE3000 chain's two lanes.
   if (split.split.endsWith('~stereo')) return path === 0 ? 'Left' : 'Right';
   const mix = pathMix(split.gains[path] ?? 1, split.rightGains?.[path]);
   return [
     `Path ${path + 1}`,
-    `${Math.round(mix.level * 100)}%`,
+    levelLabel(mix.level),
     panLabel(mix.pan),
     ...(mix.invert ? ['inverted'] : []),
   ].join(' · ');

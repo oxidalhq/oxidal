@@ -135,6 +135,16 @@ function closeTop() {
   const top = dialogs.at(-1);
   if (top) fireEvent.keyDown(top, { key: 'Escape' });
 }
+/** A gain of one half, in dB. */
+const HALF_DB = 20 * Math.log10(0.5);
+/** Types a path's level in dB and presses Enter. */
+async function typeLevel(path: number, db: string) {
+  const row = await screen.findByRole('group', { name: `Path ${path} mix` });
+  fireEvent.click(within(row).getByRole('button', { name: /dB$|^Off$/ }));
+  const box = within(row).getByLabelText('Value in dB');
+  fireEvent.change(box, { target: { value: db } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+}
 /** The block box's routing: split, paths, move and remove. */
 async function openRouting() {
   fireEvent.click(await screen.findByRole('button', { name: 'Routing…' }));
@@ -1717,9 +1727,7 @@ it('copies a path into a third path through the routing tree (7.26)', async () =
     within(routing).getByRole('button', { name: 'Remove path' }),
   ).toBeVisible();
   // The selected path's level is set live on both channels when released.
-  const level = screen.getByLabelText('Path 2 level');
-  fireEvent.change(level, { target: { value: '0.5' } });
-  fireEvent.pointerUp(level);
+  await typeLevel(2, String(HALF_DB));
   await waitFor(() =>
     expect(
       vi
@@ -1728,7 +1736,7 @@ it('copies a path into a third path through the routing tree (7.26)', async () =
           ([, action]) =>
             action.kind === 'control' &&
             action.command.target.kind === 'merge' &&
-            action.command.value === 0.5,
+            Math.abs(action.command.value - 0.5) < 1e-6,
         )
         .map(([, action]) =>
           action.kind === 'control' && action.command.target.kind === 'merge'
@@ -1747,12 +1755,12 @@ it('copies a path into a third path through the routing tree (7.26)', async () =
           : [],
       );
   vi.mocked(rigAudioCommand).mockClear();
-  const pan = screen.getByLabelText('Path 2 pan');
-  fireEvent.change(pan, { target: { value: '-1' } });
-  fireEvent.pointerUp(pan);
+  fireEvent.keyDown(screen.getByRole('slider', { name: 'Path 2 pan' }), {
+    key: 'Home',
+  });
   await waitFor(() =>
     expect(merges()).toEqual([
-      ['merge-left', 0.5],
+      ['merge-left', 1],
       ['merge-right', 0],
     ]),
   );
@@ -1760,8 +1768,8 @@ it('copies a path into a third path through the routing tree (7.26)', async () =
   fireEvent.click(screen.getByLabelText('Invert path 2 polarity'));
   await waitFor(() =>
     expect(merges()).toEqual([
-      ['merge-left', -0.5],
-      ['merge-right', 0],
+      ['merge-left', -1],
+      ['merge-right', -1],
     ]),
   );
   fireEvent.click(within(routing).getByRole('button', { name: 'Copy path' }));
@@ -1828,7 +1836,6 @@ it('puts the first side back when the second side of a pan fails', async () => {
     ).findByRole('button', { name: /^dirt(?: |$)/i }),
   );
   await openRouting();
-  const level = await screen.findByLabelText('Path 2 level');
   vi.mocked(rigAudioCommand).mockClear();
   vi.mocked(rigAudioCommand).mockImplementation(async (_, action) => {
     if (
@@ -1839,13 +1846,12 @@ it('puts the first side back when the second side of a pan fails', async () => {
       throw new Error('worker refused');
     return state;
   });
-  fireEvent.change(level, { target: { value: '0.5' } });
-  fireEvent.pointerUp(level);
+  await typeLevel(2, String(HALF_DB));
   // Left is set, right is refused, so left goes back to what it was.
   await waitFor(() =>
     expect(merges()).toEqual([
-      ['merge-left', 0.5],
-      ['merge-right', 0.5],
+      ['merge-left', expect.closeTo(0.5, 6)],
+      ['merge-right', expect.closeTo(0.5, 6)],
       ['merge-left', 1],
     ]),
   );
@@ -2434,9 +2440,7 @@ it('leaves factory controls on their saved baseline and undoes both sides of a r
     ).findByRole('button', { name: /^dirt(?: |$)/i }),
   );
   await openRouting();
-  const level = await screen.findByRole('slider', { name: 'Path 2 level' });
-  fireEvent.change(level, { target: { value: '0.8' } });
-  fireEvent.keyUp(level);
+  await typeLevel(2, '-2');
   await waitFor(() => expect(rigAudioCommand).toHaveBeenCalledTimes(2));
   closeTop();
 
@@ -2446,7 +2450,7 @@ it('leaves factory controls on their saved baseline and undoes both sides of a r
   const undo = within(changes).getByRole('button', {
     name: /^Undo: Path 2 mix/,
   });
-  expect(undo).toHaveAccessibleName(/100%.*80%/);
+  expect(undo).toHaveAccessibleName(/0\.0 dB.*-2\.0 dB/);
   fireEvent.click(undo);
   await waitFor(() => expect(rigAudioCommand).toHaveBeenCalledTimes(4));
   expect(

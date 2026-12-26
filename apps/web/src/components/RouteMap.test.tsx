@@ -86,8 +86,8 @@ it('shows no + when the chain is locked', () => {
 
 it('says what each parallel path is, with its level', () => {
   map();
-  expect(screen.getByText(/^Path 1 · 100%/)).toBeVisible();
-  expect(screen.getByText(/^Path 2 · 100%/)).toBeVisible();
+  expect(screen.getByText(/^Path 1 · 0.0 dB/)).toBeVisible();
+  expect(screen.getByText(/^Path 2 · 0.0 dB/)).toBeVisible();
 });
 
 it('names scene lanes by scene and marks the one sounding', () => {

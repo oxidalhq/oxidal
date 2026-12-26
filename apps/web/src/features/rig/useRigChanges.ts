@@ -3,7 +3,7 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 import type { RigControl } from '../../api';
-import { panLabel } from '../../lib/panLabel';
+import { levelLabel, panLabel } from '../../lib/panLabel';
 import { controlDisplay, controlLabel } from '../../lv2Control';
 import { rigNodeLabel } from '../../rigDraft';
 import { pathMix } from '../../rigRoute';
@@ -30,7 +30,6 @@ const unitOf = (display: string) =>
   /^[-+]?[\d.,]+\s*(.*)$/.exec(display.trim())?.[1] ?? '';
 const number = (value: number) =>
   Number.isInteger(value) ? String(value) : value.toFixed(2);
-const percent = (value: number) => `${Number((value * 100).toFixed(2))}%`;
 
 // The engine stores controls as float32 but older replies compare against the
 // manifest's double-precision scene values. Compare at the device's precision.
@@ -40,9 +39,9 @@ const differs = (c: RigControl) =>
 function mixText(values: number[]) {
   const [left, right] = values;
   if (left === undefined) return '';
-  if (right === undefined) return percent(left);
+  if (right === undefined) return levelLabel(left);
   const { level, pan, invert } = pathMix(left, right);
-  return [percent(level), panLabel(pan), invert ? 'inverted' : null]
+  return [levelLabel(level), panLabel(pan), invert ? 'inverted' : null]
     .filter(Boolean)
     .join(', ');
 }

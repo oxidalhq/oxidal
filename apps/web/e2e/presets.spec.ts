@@ -6830,17 +6830,16 @@ test('mixed rig authoring builds a split and changes a level with buttons only o
   ).toBeVisible();
   await list.getByRole('button', { name: 'Echo', exact: true }).click();
   routing = await openRouting(page, rig, 'Echo');
-  await expect(
-    routing.getByLabel('Path 1 level', { exact: true }),
-  ).toBeHidden();
   await routing.getByRole('button', { name: 'Lower path 1 level' }).click();
   await expect
-    .poll(() => unit.writes.map((w) => [w.node.split('-').pop(), w.value]))
+    .poll(() =>
+      unit.writes.map((w) => [w.node.split('-').pop(), w.value.toFixed(3)]),
+    )
     .toEqual([
-      ['left', 0.9],
-      ['right', 0.9],
+      ['left', '0.891'],
+      ['right', '0.891'],
     ]);
-  await expect(routing).toContainText('Path 1 level · 90%');
+  await expect(routing).toContainText('-1.0 dB');
   await page.screenshot({
     path: info.outputPath('rig-canvas-epaper.png'),
     fullPage: true,
