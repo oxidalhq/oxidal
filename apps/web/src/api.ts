@@ -1336,6 +1336,30 @@ export async function guitarProfiles(
   return body;
 }
 
+export type AssistantsState = Contract['assistants'];
+export type AssistantsCommand = Contract['assistants_command'];
+const assistantsValidator = ajv.compile<AssistantsState>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/AssistantsState',
+});
+/** Programs such as Claude Code that may use this device, and their switch. */
+export async function assistants(
+  command?: AssistantsCommand,
+): Promise<AssistantsState> {
+  const body = await presetResponse(
+    await fetch(
+      '/api/v1/assistants',
+      command && {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(command),
+      },
+    ),
+  );
+  if (!assistantsValidator(body)) throw new Error('Incompatible assistants');
+  return body;
+}
+
 export type TunerState = Contract['tuner_state'];
 export type TunerUpdate = Contract['tuner_update'];
 const tunerValidator = ajv.compile<TunerState>({

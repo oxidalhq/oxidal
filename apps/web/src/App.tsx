@@ -73,6 +73,7 @@ import {
 import { CaptureArtworkSetting } from '@oxidal/design-system/widgets/capture-cover';
 
 import { About } from './About';
+import { AiAssistants } from './AiAssistants';
 import {
   type Action,
   capabilities,
@@ -1383,6 +1384,11 @@ function InstrumentApp({
                     )}
                     {settingsSection === 'accounts' && (
                       <Tone3000Account connected={connected} />
+                    )}
+                    {settingsSection === 'assistants' && (
+                      <AiAssistants
+                        onCertificate={() => setSettingsSection('connections')}
+                      />
                     )}
                     {settingsSection === 'audio' && (
                       <AudioSettings connected={connected} />

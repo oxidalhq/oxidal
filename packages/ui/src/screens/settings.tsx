@@ -21,6 +21,7 @@ import { Readout } from '../components/ui/text';
 import { STACK_CREDITS } from '../lib/credits';
 import { DEFAULT_MAP } from '../lib/midi';
 import { AboutPage } from '../patterns/about-page';
+import { AiAssistantsDemo } from '../patterns/ai-assistants.demo';
 import { PageHeading } from '../patterns/app-shell';
 import { AudioChangeDemo } from '../patterns/audio-change.demo';
 import {
@@ -344,6 +345,7 @@ const PAGES: Record<string, () => React.JSX.Element> = {
   audio: Audio,
   connections: NetworkSettingsDemo,
   accounts: Accounts,
+  assistants: () => <AiAssistantsDemo />,
   midi: Midi,
   nam: NamEngineDemo,
   effects: BuiltInEffectsDemo,

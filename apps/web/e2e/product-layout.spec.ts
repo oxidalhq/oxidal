@@ -22,6 +22,7 @@ const settings = [
   ['audio', 'Audio'],
   ['connections', 'Network'],
   ['accounts', 'Accounts'],
+  ['assistants', 'AI assistants'],
   ['midi', 'MIDI'],
   ['effects', 'Effects'],
   ['display', 'Display'],

@@ -10,6 +10,7 @@ import {
   Monitor,
   Plug,
   PuzzlePiece,
+  Robot,
   SlidersHorizontal,
   SpeakerHifi,
   UserCircle,
@@ -75,6 +76,13 @@ export const SETTINGS_SECTIONS = [
     icon: <UserCircle />,
     description:
       'Accounts the device signs in to, such as TONE3000 for getting tones. Sign-in happens on the device; only a code reaches this screen.',
+  },
+  {
+    id: 'assistants',
+    label: 'AI assistants',
+    icon: <Robot />,
+    description:
+      'Let Claude Code, Codex or another AI program on your computer find gear and build presets on this Oxidal. Each program gets its own key, which you can remove at any time.',
   },
   {
     id: 'display',
