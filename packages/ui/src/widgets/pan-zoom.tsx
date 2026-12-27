@@ -119,7 +119,11 @@ export function PanZoom({
         1.5,
       );
       // Open a long Focus tree at reading size. Fit still shows the whole route.
-      const s = whole ? all : (initialZoom ?? Math.max(all, freePan ? 1 : 0.6));
+      // A phone opens it with every path across the screen in view.
+      const across = freePan && !insetSide ? clamp((w - 32) / c.w, 0.6, 1) : 1;
+      const s = whole
+        ? all
+        : (initialZoom ?? Math.max(all, freePan ? across : 0.6));
       if (freePan && !whole && (initialZoom || s > all)) {
         const tile =
           inner.current?.querySelector<HTMLElement>(
@@ -130,14 +134,20 @@ export function PanZoom({
           const x = (w - c.w * s) / 2;
           const y = (insetTop + h - c.h * s) / 2;
           setSmooth(false);
-          setView(
-            frameSelection(
-              { x, y, s },
-              centre,
-              { width: tile.offsetWidth, height: tile.offsetHeight },
-              { w, h, top: insetTop, side: insetSide },
-            ),
+          const framed = frameSelection(
+            { x, y, s },
+            centre,
+            { width: tile.offsetWidth, height: tile.offsetHeight },
+            { w, h, top: insetTop, side: insetSide },
           );
+          // What fits stays centred. A tree taller than the screen starts under
+          // the bars, not halfway down with empty space above it.
+          const tall = c.h * s > h - insetTop;
+          setView({
+            s,
+            x: c.w * s > w ? framed.x : x,
+            y: tall ? Math.min(framed.y, insetTop + 16) : y,
+          });
           return;
         }
       }

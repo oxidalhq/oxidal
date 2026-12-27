@@ -255,3 +255,36 @@ it('reads as a numbered list with path labels and buttons only on E-paper', () =
   );
   expect(add).toHaveBeenCalledWith({ split: 'split-a', path: 2, index: 0 });
 });
+
+it('runs a split side by side on a phone in Focus, and stacks it in Classic', () => {
+  const wide = window.matchMedia;
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes('max-width'),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+  try {
+    const onKey = vi.fn();
+    const chain = () => screen.getByRole('group', { name: 'Signal chain' });
+    const press = () =>
+      fireEvent.keyDown(screen.getByRole('button', { name: /muff/ }), {
+        key: 'ArrowRight',
+        altKey: true,
+      });
+    const props = { route, tiles, onSelect: () => {}, onKey };
+    const { rerender } = render(
+      <RouteTree {...props} movable={() => true} pins={[]} />,
+    );
+    expect(chain()).toHaveAttribute('data-fork');
+    // The next path is to the right, so Alt+Right moves there.
+    press();
+    expect(onKey).toHaveBeenLastCalledWith('muff', 'down');
+    rerender(<RouteTree {...props} movable={() => true} />);
+    expect(chain()).not.toHaveAttribute('data-fork');
+    press();
+    expect(onKey).toHaveBeenLastCalledWith('muff', 'right');
+  } finally {
+    window.matchMedia = wide;
+  }
+});

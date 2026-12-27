@@ -514,3 +514,88 @@ body:has([data-slot='focus-navigation'] .focus-nav-group):has(
   ):not([class*='rounded-none']) {
   border-radius: 12px;
 }
+
+/* Tree on a phone: the graph runs down the screen. A split opens into columns
+   side by side under one bar, and a second bar joins them again. */
+.route-canvas[data-fork] {
+  --fork-gap: 1rem;
+  width: max-content;
+  min-width: 100%;
+  & [role='region'] > div {
+    width: max-content;
+    min-width: 100%;
+    align-items: center;
+  }
+  & [role='region'] > div > :is(button, [data-slot='chain-port']) {
+    margin-left: 0;
+    align-self: center;
+  }
+  & [data-node] {
+    width: 14rem;
+    &::before {
+      left: 50%;
+    }
+    & > button {
+      align-self: center;
+    }
+  }
+  & :has(> .route-path) {
+    display: flex;
+    align-items: stretch;
+    gap: var(--fork-gap);
+    padding: 0;
+    border-left: 0;
+  }
+  & .route-path {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    width: auto;
+    padding: 0;
+    /* The split bar crosses the middle of the path labels; the join bar
+       closes the bottom of every column. */
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      left: calc(var(--fork-gap) / -2);
+      right: calc(var(--fork-gap) / -2);
+      border-top: 1px dashed var(--wire);
+    }
+    &::before {
+      top: 0.7rem;
+    }
+    &::after {
+      bottom: 0;
+    }
+    &:not(.route-path + *)::before,
+    &:not(.route-path + *)::after {
+      left: 50%;
+    }
+    &:not(:has(+ .route-path))::before,
+    &:not(:has(+ .route-path))::after {
+      right: 50%;
+    }
+  }
+  & [data-path-label] {
+    position: relative;
+    z-index: 1;
+    max-width: 14rem;
+    text-align: center;
+  }
+  & [data-line] {
+    flex: 1;
+    align-items: center;
+    & > button,
+    & > span:not(.route-link) {
+      align-self: center;
+    }
+    /* The shorter path's last line runs on to the join. */
+    & > .route-link:last-child {
+      flex: 1 0 auto;
+      min-width: 0;
+    }
+  }
+}

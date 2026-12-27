@@ -39,7 +39,7 @@ const LINK = [
   'before:absolute before:inset-x-0 before:top-1/2 before:h-px before:-translate-y-1/2 before:border-t before:border-dashed before:border-wire',
   'after:absolute after:top-1/2 after:right-0 after:-translate-y-1/2 after:border-y-4 after:border-l-[6px] after:border-y-transparent after:border-l-wire',
   'group-data-[orientation=vertical]/route:min-h-5 group-data-[orientation=vertical]/route:w-13 group-data-[orientation=vertical]/route:has-[button]:min-h-touch',
-  'group-data-[orientation=vertical]/route:before:inset-x-auto group-data-[orientation=vertical]/route:before:inset-y-0 group-data-[orientation=vertical]/route:before:h-auto group-data-[orientation=vertical]/route:before:left-1/2 group-data-[orientation=vertical]/route:before:border-t-0 group-data-[orientation=vertical]/route:before:border-l',
+  'group-data-[orientation=vertical]/route:before:inset-x-auto group-data-[orientation=vertical]/route:before:inset-y-0 group-data-[orientation=vertical]/route:before:h-auto group-data-[orientation=vertical]/route:before:left-1/2 group-data-[orientation=vertical]/route:before:translate-y-0 group-data-[orientation=vertical]/route:before:border-t-0 group-data-[orientation=vertical]/route:before:border-l',
   'group-data-[orientation=vertical]/route:after:top-auto group-data-[orientation=vertical]/route:after:right-auto group-data-[orientation=vertical]/route:after:bottom-0 group-data-[orientation=vertical]/route:after:left-1/2 group-data-[orientation=vertical]/route:after:-translate-x-1/2 group-data-[orientation=vertical]/route:after:translate-y-0 group-data-[orientation=vertical]/route:after:rotate-90',
 ].join(' ');
 
@@ -79,6 +79,13 @@ function useBus(frame: RefObject<HTMLDivElement | null>, key: string) {
 type Split = Exclude<IdStep, string>;
 /** A key that moves the focused block: Alt+arrow, the keyboard drag. */
 export type MoveKey = 'left' | 'right' | 'up' | 'down';
+/** Running down the screen, down is along the path and right is the next path. */
+const ACROSS: Record<MoveKey, MoveKey> = {
+  left: 'up',
+  right: 'down',
+  up: 'left',
+  down: 'right',
+};
 
 /** Scene lanes: the split whose paths are the scenes, named and lit. */
 export type SceneLanes = {
@@ -153,6 +160,7 @@ export function RouteTree(props: Props) {
   const { route, list, label = 'Signal chain' } = props;
   const root = useRef<HTMLDivElement>(null);
   const vertical = useVerticalRig();
+  const fork = vertical && !!props.pins;
   const scroller = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState<boolean | null>(null);
   useFlip(scroller, JSON.stringify(route, ['split', 'branches']));
@@ -191,6 +199,9 @@ export function RouteTree(props: Props) {
       ref={root}
       className="route-canvas group/route relative min-w-0 data-dragging:select-none"
       data-orientation={vertical ? 'vertical' : 'horizontal'}
+      // Focus pans its canvas, so a phone shows the paths side by side as a
+      // graph. Classic scrolls the page and stacks them.
+      data-fork={fork || undefined}
       data-flowing={props.flowing || undefined}
       role="group"
       aria-label={label}
@@ -214,6 +225,11 @@ export function RouteTree(props: Props) {
           <TreeEndpoint side="input" onSelect={props.onEndpoint} />
           <RowSteps
             {...props}
+            onKey={
+              fork && props.onKey
+                ? (id, key) => props.onKey!(id, ACROSS[key])
+                : props.onKey
+            }
             drag={drag}
             steps={route}
             owner={null}
