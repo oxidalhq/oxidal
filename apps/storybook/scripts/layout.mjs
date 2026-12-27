@@ -166,8 +166,9 @@ async function checkCanvas(page, width, height) {
   if (!before || !editor || canvas?.width !== width || canvas.height !== height)
     return false;
   const x = Math.floor(width * 0.55);
-  const y = height - 52;
-  if (y <= editor.y + editor.height) return false;
+  // Between the editor's last row and the bottom bar, whose buttons differ by width.
+  const y = Math.floor(editor.y + editor.height + 75);
+  if (y >= height - 80) return false;
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x - 120, y - 12, { steps: 8 });
