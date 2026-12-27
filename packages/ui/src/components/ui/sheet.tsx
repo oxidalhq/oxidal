@@ -110,7 +110,9 @@ export function SheetHeader({
     <header
       data-slot="sheet-header"
       className={cn(
-        'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 border-b border-border px-4 pt-1 pb-3 md:pt-4',
+        'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 border-b border-border px-4 pt-1 pb-3 md:pt-3',
+        // A title on its own lines up with Close.
+        description || children ? 'items-start' : 'items-center',
         className,
       )}
       {...props}
