@@ -41,6 +41,9 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
   .focus-rig:has(.focus-top) [data-focus-connection] {
     top: 5.5rem;
   }
+  .focus-rig:has([data-card='full']) [data-focus-connection] {
+    top: 8.5rem;
+  }
 }
 .focus-stage .focus-branches {
   position: absolute;
@@ -221,7 +224,26 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
   padding: 0 12px 12px;
 }
 .focus-peaks {
-  inset: 50px 10px auto;
+  inset: 60px 10px auto;
+}
+/* The now playing card is one line taller than the scene bar. */
+.focus-rig:has([data-card='full']) .focus-peaks {
+  top: 108px;
+}
+.focus-rig:has([data-card='full']) .focus-branches {
+  top: calc(4rem + 110px);
+}
+.focus-now {
+  border-radius: 12px;
+}
+.focus-now .focus-scene {
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 14px 8px;
+}
+.focus-now [data-slot='preset-actions'] {
+  margin-left: auto;
+  border-left: 0;
 }
 @container (max-width:767px) {
   .focus-inspector {

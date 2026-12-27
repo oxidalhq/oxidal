@@ -10,6 +10,7 @@ import {
   MagnifyingGlass,
 } from '@phosphor-icons/react';
 import { type ReactNode, type Ref, useId } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Button } from '../components/ui/button';
 import {
@@ -20,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu';
 import { cn } from '../lib/cn';
+import { useNowPlayingSlot } from '../lib/now-playing-slots';
 import { useMedia } from '../lib/use-media';
 import type { CapsuleShell, Destination } from './app-shell';
 import { MenuGroups } from './menu-groups';
@@ -62,6 +64,20 @@ export function FocusNavigation({
 }: Props) {
   const compact = useMedia('(max-width: 47.99rem)');
   const tray = useId();
+  const slot = useNowPlayingSlot('menu');
+  const presetSlot = useNowPlayingSlot('preset');
+  const more = (
+    <Button
+      size="icon"
+      variant="ghost"
+      className="size-touch"
+      aria-label="Preset actions"
+      title="Preset actions and device health"
+      popoverTarget={tray}
+    >
+      <DotsThree />
+    </Button>
+  );
   return (
     <header
       data-slot="focus-navigation"
@@ -71,7 +87,7 @@ export function FocusNavigation({
           when a zoomed map passes under the header, as on the Open header. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[calc(var(--safe-top,0px)+4.5rem)] bg-linear-to-b from-background via-background/80 to-transparent [[data-display=epaper]_&]:hidden"
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[calc(var(--safe-top,0px)+4.5rem)] bg-linear-to-b from-background via-background/80 to-transparent max-md:via-background [[data-display=epaper]_&]:hidden"
       />
       <div className="flex min-w-0 items-center gap-0.5 lg:contents md:pointer-fine:relative md:pointer-fine:translate-y-6 md:pointer-fine:pt-8">
         <div className="contents lg:flex lg:min-w-0 lg:items-center lg:gap-2 lg:justify-self-start">
@@ -106,35 +122,42 @@ export function FocusNavigation({
           data-slot="focus-preset-nav"
           className="focus-nav-group pointer-events-auto flex min-w-0 items-center gap-0.5 lg:max-w-[48vw] lg:justify-self-center"
         >
-          <span
-            ref={identity}
-            className={cn(
-              'peer flex min-w-0 items-center [&_[aria-haspopup]]:font-sans [&_[data-preset-prefix]]:sr-only',
-              'md:[&_[aria-haspopup]]:max-w-[min(48vw,42rem)] md:[&_[aria-haspopup]]:text-2xl md:[&_[aria-haspopup]]:tracking-tight md:[&_[data-no-neighbour]]:hidden',
-              'lg:[&_[aria-haspopup]]:max-w-[min(36vw,35rem)]',
-              'max-md:[&_[aria-haspopup]]:min-h-11 max-md:[&_[data-no-neighbour]]:hidden max-[480px]:[&_[data-preset-step]]:hidden',
-              'max-[380px]:[&_[aria-haspopup]]:gap-0.5 max-[380px]:[&_[aria-haspopup]]:px-0 max-[380px]:[&_[aria-haspopup]_svg]:size-3',
-              'max-[480px]:[&_.truncate]:line-clamp-2 max-[480px]:[&_.truncate]:text-sm max-[480px]:[&_.truncate]:leading-tight max-[480px]:[&_.truncate]:wrap-anywhere max-[480px]:[&_.truncate]:text-clip max-[480px]:[&_.truncate]:whitespace-normal',
-            )}
-          />
-          <strong className="hidden truncate text-lg peer-empty:inline">
-            {presetName}
-          </strong>
-          {compact && (
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label="Preset actions"
-              title="Preset actions and device health"
-              popoverTarget={tray}
-            >
-              <DotsThree />
-            </Button>
+          {presetSlot ? (
+            createPortal(
+              <span
+                ref={identity}
+                className="flex w-full min-w-0 items-center justify-center [&_[aria-haspopup]]:min-h-11 [&_[aria-haspopup]]:max-w-full [&_[aria-haspopup]]:font-sans [&_[aria-haspopup]]:text-xl [&_[aria-haspopup]]:font-semibold [&_[aria-haspopup]]:tracking-tight [&_[data-no-neighbour]]:invisible [&_[data-preset-prefix]]:sr-only [&_[data-preset-step]]:size-touch"
+              />,
+              presetSlot,
+            )
+          ) : (
+            <>
+              <span
+                ref={identity}
+                className={cn(
+                  'peer flex min-w-0 items-center [&_[aria-haspopup]]:font-sans [&_[data-preset-prefix]]:sr-only',
+                  'md:[&_[aria-haspopup]]:max-w-[min(48vw,42rem)] md:[&_[aria-haspopup]]:text-2xl md:[&_[aria-haspopup]]:tracking-tight md:[&_[data-no-neighbour]]:hidden',
+                  'lg:[&_[aria-haspopup]]:max-w-[min(36vw,35rem)]',
+                  'max-md:[&_[aria-haspopup]]:min-h-11 max-md:[&_[data-no-neighbour]]:hidden max-[480px]:[&_[data-preset-step]]:hidden',
+                  'max-[380px]:[&_[aria-haspopup]]:gap-0.5 max-[380px]:[&_[aria-haspopup]]:px-0 max-[380px]:[&_[aria-haspopup]_svg]:size-3',
+                  'max-[480px]:[&_.truncate]:line-clamp-2 max-[480px]:[&_.truncate]:text-sm max-[480px]:[&_.truncate]:leading-tight max-[480px]:[&_.truncate]:wrap-anywhere max-[480px]:[&_.truncate]:text-clip max-[480px]:[&_.truncate]:whitespace-normal',
+                )}
+              />
+              <strong className="hidden truncate text-lg peer-empty:inline">
+                {presetName}
+              </strong>
+            </>
           )}
+          {compact && (slot ? createPortal(more, slot) : more)}
           <div
             id={tray}
             popover={compact ? 'auto' : undefined}
-            className="m-0 items-center gap-1 text-foreground open:flex max-md:fixed max-md:inset-auto max-md:top-16 max-md:left-2 max-md:max-w-[calc(100vw-1rem)] max-md:flex-wrap max-md:rounded-xl max-md:border max-md:border-border max-md:bg-card max-md:p-1 max-md:shadow-raised md:flex"
+            className={cn(
+              'm-0 items-center gap-1 text-foreground open:flex max-md:fixed max-md:inset-auto max-md:max-w-[calc(100vw-1rem)] max-md:flex-wrap max-md:rounded-xl max-md:border max-md:border-border max-md:bg-card max-md:p-1 max-md:shadow-raised md:flex',
+              slot
+                ? 'max-md:top-48 max-md:right-2'
+                : 'max-md:top-16 max-md:left-2',
+            )}
           >
             <span ref={extras} className="flex shrink-0 items-center" />
             {compact && health}

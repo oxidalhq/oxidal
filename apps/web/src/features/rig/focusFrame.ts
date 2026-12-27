@@ -21,11 +21,15 @@ export function focusFrame(focus?: FocusMap) {
       : phone
         ? window.innerHeight * 0.5 + 36
         : window.innerHeight * 0.48 + 44;
+  // The bar above the rig while a block's panel is open.
+  const editorTop = phone ? 158 : 128;
   return {
-    insetTop: phone ? 158 : 128,
+    // An upright phone's now playing card has one more line than the scene bar.
+    insetTop: phone && !tab && window.innerWidth <= 480 ? 206 : editorTop,
     frame: {
       right: docked && tab ? 388 : 0,
       editorBottom,
+      editorTop,
       bottom: tab ? editorBottom : 68,
     },
   };

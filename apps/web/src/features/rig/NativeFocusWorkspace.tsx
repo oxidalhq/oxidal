@@ -8,7 +8,9 @@ import { type ComponentProps, type ReactNode, useState } from 'react';
 import { Button } from '@oxidal/design-system/components/button';
 import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
 import { focusDensity } from '@oxidal/design-system/lib/focus-layout';
+import { useUprightPhone } from '@oxidal/design-system/lib/use-media';
 import { FocusCanvasMenu } from '@oxidal/design-system/patterns/focus-canvas-menu';
+import { NowPlayingCard } from '@oxidal/design-system/patterns/now-playing-card';
 import { PresetActions } from '@oxidal/design-system/patterns/rig-edit-history';
 import { FocusHint } from '@oxidal/design-system/widgets/focus-zoom';
 
@@ -91,6 +93,7 @@ export function NativeFocusWorkspace({
       if (!id) close();
     },
   };
+  const upright = useUprightPhone();
   const actions = (
     <PresetActions
       compact
@@ -130,10 +133,16 @@ export function NativeFocusWorkspace({
           {chain(view === 'map', frame, open)}
         </FocusCanvasMenu>
       </div>
-      {!tab && (
-        <div className="focus-top" data-folded>
-          <div className="focus-strip">{actions}</div>
+      {upright ? (
+        <div className="focus-top" data-card={tab ? 'preset' : 'full'}>
+          <NowPlayingCard folded={!!tab}>{actions}</NowPlayingCard>
         </div>
+      ) : (
+        !tab && (
+          <div className="focus-top" data-folded>
+            <div className="focus-strip">{actions}</div>
+          </div>
+        )
       )}
       {phone && <PhoneMeters show={show} />}
       <FocusPanel

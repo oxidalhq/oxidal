@@ -65,6 +65,9 @@ needs it. On a phone they are one plain line under the controls.
 - The input panel includes the guitar picker when you have more than one
   guitar. The output panel includes the master level.
 - Map and Tree draw the same block cards and differ only in their lines.
+- On an upright phone, one card at the top holds the preset, its scene, Undo,
+  Save and the preset menu. An open panel leaves only the preset. There the
+  picture switch is in **Rig preferences**.
 - While audio runs, dashes move along the lines the sound takes. Nothing moves
   on e-paper or when your device asks for reduced motion.
 

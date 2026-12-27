@@ -327,6 +327,8 @@ export function ChainCanvas({
     right: number;
     bottom: number;
     editorBottom?: number;
+    /** Where the bar above ends once an editor is open, if that changes it. */
+    editorTop?: number;
     /** Centring a block keeps every path in view, zooming out if needed. */
     showPaths?: boolean;
     zoom?: number;
@@ -491,6 +493,7 @@ export function ChainCanvas({
   // Selection opens the editor after the pointer event. Frame the paths
   // for that panel immediately, while Fit still uses the visible canvas.
   const editorBottom = frame?.editorBottom ?? bottom;
+  const editorTop = frame?.editorTop ?? insetTop;
   const padding = frame ? 88 : 64;
   const minZoom = freePan ? (frame ? 0.02 : 0.1) : 0.3;
   const fit = useCallback(
@@ -500,6 +503,7 @@ export function ChainCanvas({
       whole = true,
       selection = openingTarget.current,
       reserve = bottom,
+      above = insetTop,
     ) => {
       if (!w) return;
       // Fit rig takes in every note too; opening a block frames the chain.
@@ -514,7 +518,7 @@ export function ChainCanvas({
       w = Math.max(1, w - right);
       h = Math.max(1, h - reserve);
       // The toolbar sits along the top; the chain is centred in the space below it.
-      const top = floating ? TOOLBAR_H : insetTop;
+      const top = floating ? TOOLBAR_H : above;
       const side = floating ? 0 : insetSide;
       const scaleIn = (width: number) =>
         clamp(
@@ -636,6 +640,36 @@ export function ChainCanvas({
   // window) changes the reserved header and editor space: fit again once the
   // canvas has its new size, so the chain is not left under the readings,
   // off screen or tiny.
+  // A bar that grows, as a phone's now playing card does when a panel closes,
+  // must not cover the blocks that were in view below it. When it shrinks again
+  // the chain goes back, unless the player moved it, so it stays clear of the
+  // panel that opens below.
+  const barHeight = useRef(insetTop);
+  const madeRoom = useRef<{ y: number; by: number } | null>(null);
+  const makeRoom = useEffectEvent((grown: number) => {
+    if (!nodes.length) return;
+    const first =
+      Math.min(...nodes.map((n) => nodeY(n))) -
+      (graph.cardSize?.height ?? 114) / 2;
+    const v = viewRef.current;
+    const by = clamp(insetTop + 8 - (v.y + first * v.s), 0, grown);
+    if (!by) return;
+    madeRoom.current = { y: v.y + by, by };
+    setView({ ...v, y: v.y + by });
+  });
+  const giveBack = useEffectEvent(() => {
+    const made = madeRoom.current;
+    madeRoom.current = null;
+    const v = viewRef.current;
+    if (made && v.y === made.y) setView({ ...v, y: v.y - made.by });
+  });
+  useEffect(() => {
+    const grown = insetTop - barHeight.current;
+    barHeight.current = insetTop;
+    if (!freePan) return;
+    if (grown > 0) makeRoom(grown);
+    else if (grown < 0) giveBack();
+  }, [insetTop, freePan]);
   const wasRows = useRef(fitRows);
   const refitLayout = useEffectEvent(() => {
     refitPending.current = false;
@@ -664,13 +698,15 @@ export function ChainCanvas({
         false,
         { x: nodeX(n, lay), y: nodeY(n) },
         editorBottom,
+        editorTop,
       );
       return;
     }
     setSmooth(true);
     setView((v) => {
       const reserve = following ? editorBottom : bottom;
-      const available = size.h - reserve - insetTop;
+      const above = following ? editorTop : insetTop;
+      const available = size.h - reserve - above;
       const height = Math.max(1, bounds.h - 80);
       const current = freePan && size.w >= 680 ? v.s : Math.max(v.s, 0.9);
       const showPaths =
@@ -689,7 +725,7 @@ export function ChainCanvas({
       return {
         s,
         x: (size.w - right) / 2 - nodeX(n, lay) * s,
-        y: (size.h - reserve + (frame ? insetTop : 0)) / 2 - centreY * s,
+        y: (size.h - reserve + (frame ? above : 0)) / 2 - centreY * s,
       };
     });
   };
@@ -714,7 +750,7 @@ export function ChainCanvas({
         {
           w: size.w - right,
           h: size.h - editorBottom,
-          top: insetTop,
+          top: editorTop,
           side: insetSide,
         },
       ),

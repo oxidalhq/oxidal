@@ -52,3 +52,8 @@ export function useWideWorkspace(query: string) {
   const wide = useMedia(query);
   return wide && !compact;
 }
+
+/** A phone held upright, where the preset has its own line. */
+export function useUprightPhone() {
+  return useMedia('(max-width: 480px)');
+}

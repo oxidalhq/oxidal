@@ -2422,7 +2422,7 @@ test('mixed rig authoring: Focus uses the playing rig and keeps layout gestures 
       command: { target, value: 375 },
     });
     await page.keyboard.press('Escape');
-    await expect(button('Scenes · Clean')).toContainText('Scene · Clean');
+    await expect(button('Scenes · Clean')).toContainText('Clean');
     await button('Scenes · Clean').click();
     if ((page.viewportSize()?.width ?? 0) >= 768) {
       const editor = focus.getByRole('region', { name: 'Scenes editor' });

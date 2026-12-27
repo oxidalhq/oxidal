@@ -19,11 +19,13 @@ import {
   PopoverTrigger,
 } from '@oxidal/design-system/components/popover';
 import { focusDensity } from '@oxidal/design-system/lib/focus-layout';
+import { useUprightPhone } from '@oxidal/design-system/lib/use-media';
 import type { ChainWorkspace } from '@oxidal/design-system/patterns/chain-workspace';
 import {
   FocusConnection,
   FocusLoading,
 } from '@oxidal/design-system/patterns/focus-loading';
+import { NowPlayingCard } from '@oxidal/design-system/patterns/now-playing-card';
 import { PresetActions } from '@oxidal/design-system/patterns/rig-edit-history';
 import { FocusHint } from '@oxidal/design-system/widgets/focus-zoom';
 import { CompareToggle } from '@oxidal/design-system/widgets/versions';
@@ -113,6 +115,7 @@ export function FocusWorkspace({
   // Parameter changes have individual reverts, separate from rig history.
   const individual =
     open && changes && !rig.canUndo && !rig.canRedo && edits.count > 0;
+  const upright = useUprightPhone();
   const sceneButton = (
     <Button
       variant="ghost"
@@ -124,7 +127,7 @@ export function FocusWorkspace({
       }
     >
       <span className="truncate">
-        {vm.soundingScene ? <>Scene · {showScene}</> : showScene}
+        {vm.soundingScene && !upright ? <>Scene · {showScene}</> : showScene}
       </span>
       <CaretDown />
     </Button>
@@ -261,13 +264,22 @@ export function FocusWorkspace({
       }}
     >
       <div className="focus-stage">{chain}</div>
-      {!open && (
-        <div className="focus-top" data-folded>
-          <div className="focus-strip">
+      {upright ? (
+        <div className="focus-top" data-card={open ? 'preset' : 'full'}>
+          <NowPlayingCard folded={open}>
             {sceneButton}
             {actions}
-          </div>
+          </NowPlayingCard>
         </div>
+      ) : (
+        !open && (
+          <div className="focus-top" data-folded>
+            <div className="focus-strip">
+              {sceneButton}
+              {actions}
+            </div>
+          </div>
+        )
       )}
       {f.phone && <PhoneMeters show={f.show} />}
       {!vm.performSwitching &&
