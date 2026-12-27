@@ -27,6 +27,51 @@ const colours = {
 } as CSSProperties;
 
 /**
+ * One level standing at the edge of the rig, in the same blocks. A clip lights
+ * the top of the bar.
+ */
+export function SegmentLane({
+  label,
+  value,
+  clipped = false,
+}: {
+  label: string;
+  /** Peak level in dBFS; null when there is no current reading. */
+  value: number | null;
+  clipped?: boolean;
+}) {
+  return (
+    <LevelMeter
+      aria-label={label}
+      peakDb={value ?? -Infinity}
+      minDb={FLOOR}
+      maxDb={0}
+      zones={zones}
+      orientation="vertical"
+      variant="segmented"
+      data-clipped={clipped || undefined}
+      style={{ ...colours, '--meter-thickness': '0.75rem' } as CSSProperties}
+      className="h-full min-h-0"
+    >
+      <LevelMeterChannels>
+        <LevelMeterChannel>
+          <LevelMeterTrack className="rounded-sm">
+            <LevelMeterBar />
+            <LevelMeterHold />
+            {clipped && (
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-1.5 bg-brand"
+              />
+            )}
+          </LevelMeterTrack>
+        </LevelMeterChannel>
+      </LevelMeterChannels>
+    </LevelMeter>
+  );
+}
+
+/**
  * One level in a row, in blocks big enough to read at arm's length. The loudest
  * recent level stays marked for about a second. Give it each new reading; it
  * smooths the steps between them. Without a reading it is empty and shows a dash.

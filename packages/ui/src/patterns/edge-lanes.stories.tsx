@@ -80,8 +80,8 @@ function Lanes({
     ...(heavy
       ? [
           {
-            label: 'Load',
-            value: '2.5×',
+            label: 'Rig',
+            value: '30 NAM · 3 FX',
             attention: true,
             stays: true,
             title:
@@ -114,7 +114,6 @@ function Lanes({
         playing={playing}
         input={{
           level: inputLevel,
-          peak: inputLevel == null ? null : inputLevel + 4,
           figures: left,
           control: (
             <GuitarSelector
@@ -126,7 +125,6 @@ function Lanes({
         }}
         output={{
           level: outputLevel,
-          peak: outputLevel == null ? null : outputLevel + 3,
           figures: right,
           control: (
             <OutputLevelControl

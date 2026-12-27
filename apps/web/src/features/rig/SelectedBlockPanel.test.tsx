@@ -16,14 +16,20 @@ import type { RigViewProps } from './useMixedRigSession';
 
 vi.mock('../../api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api')>()),
-  presetBlocks: vi.fn(async (sha: string) =>
-    Array.from({ length: sha.startsWith('a') ? 4 : 26 }, (_, i) => ({
-      id: `${sha[0]}${i}`,
-      lane: 'left',
-      kind: 'nam',
-      title: '',
-      gear: '',
-    })),
+  rigBlocks: vi.fn(
+    async () =>
+      new Map(
+        ['a', 'b'].map((letter) => [
+          letter.repeat(64),
+          Array.from({ length: letter === 'a' ? 4 : 26 }, (_, i) => ({
+            id: `${letter}${i}`,
+            lane: 'left',
+            kind: 'nam',
+            title: '',
+            gear: '',
+          })),
+        ]),
+      ),
   ),
 }));
 afterEach(cleanup);

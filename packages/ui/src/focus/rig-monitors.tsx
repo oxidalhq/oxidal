@@ -7,7 +7,11 @@ import { useContext } from 'react';
 import { useSideLabels } from '../lib/rig-preferences';
 import { CompactRig } from '../patterns/compact-rig';
 import { EdgeLanes } from '../patterns/edge-lanes';
-import { matchFigure, rigFigures } from '../patterns/rig-figures';
+import {
+  arrangeFigures,
+  matchFigure,
+  rigFigures,
+} from '../patterns/rig-figures';
 import { usePerformancePreview } from '../patterns/rig-performance.demo';
 import { KnobView } from './knob-view';
 import { SimulatedMeter } from './meter-audiocn.demo';
@@ -77,6 +81,36 @@ export function RigMonitors({
     selected?.namSize !== undefined
       ? 'A2 · ' + sizeLabel(selected.namSize)
       : (selected?.mode ?? tone?.format ?? selected?.category);
+  const sides = arrangeFigures({
+    left: [
+      ...left.map((f) =>
+        f.label === 'Input'
+          ? { ...f, onOpen: levels, title: 'Input levels' }
+          : { ...f, onOpen: diagnostics },
+      ),
+      {
+        label: 'Rig',
+        value: '4 NAM · 3 FX',
+        title:
+          'On this rig, bypassed blocks included: 4 NAMs, 1 IR and 3 effects.',
+      },
+      {
+        label: 'MIDI',
+        value: 'STD 10',
+        active: true,
+        light: 'on',
+        onOpen: () => launch('MIDI'),
+        title: 'MIDI Captain STD 10 · MIDI settings',
+      },
+    ],
+    right: right.map((f) =>
+      f.label === 'Output'
+        ? { ...f, onOpen: levels }
+        : f.label === 'Xruns'
+          ? { ...f, onOpen: diagnostics }
+          : f,
+    ),
+  });
   return (
     <div className="rf-monitor-lanes">
       {performance.sheet}
@@ -87,44 +121,17 @@ export function RigMonitors({
         figuresFrom={0}
         input={{
           level: input,
-          peak: -12,
           meter: audiocn ? (
             <SimulatedMeter label="In" level={-12} />
           ) : undefined,
-          figures: [
-            ...left.map((f) =>
-              f.label === 'Input'
-                ? { ...f, onOpen: levels, title: 'Input levels' }
-                : { ...f, onOpen: diagnostics },
-            ),
-            {
-              label: 'Load',
-              value: '3 blocks',
-              title: 'Three TONE3000 blocks play together.',
-            },
-            {
-              label: 'MIDI',
-              value: 'STD 10',
-              active: true,
-              light: 'on',
-              onOpen: () => launch('MIDI'),
-              title: 'MIDI Captain STD 10 · MIDI settings',
-            },
-          ],
+          figures: sides.left,
         }}
         output={{
           level: muted ? -60 : output,
-          peak: muted ? null : -3.2,
           meter: audiocn ? (
             <SimulatedMeter label="Out" level={-3.2} muted={muted} />
           ) : undefined,
-          figures: right.map((f) =>
-            f.label === 'Output'
-              ? { ...f, onOpen: levels }
-              : f.label === 'Xruns'
-                ? { ...f, onOpen: diagnostics }
-                : f,
-          ),
+          figures: sides.right,
         }}
       />
       {selected && maker && (

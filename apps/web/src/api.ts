@@ -93,6 +93,25 @@ const blocksValidator = ajv.compile<PresetBlock[]>({
   type: 'array',
   items: { $ref: '#/$defs/PresetBlock' },
 });
+/**
+ * The model blocks of every TONE3000 preset inside a saved rig, by SHA-256. A
+ * rig carries its own copies, so this works when the library lists none.
+ */
+export async function rigBlocks(
+  revision: string,
+): Promise<Map<string, PresetBlock[]>> {
+  const body: unknown = await presetResponse(
+    await fetch(`/api/v1/presets/rigs/${encodeURIComponent(revision)}/blocks`),
+  );
+  if (!body || typeof body !== 'object')
+    throw new Error('Incompatible rig blocks');
+  return new Map(
+    Object.entries(body).map(([sha, blocks]) => {
+      if (!blocksValidator(blocks)) throw new Error('Incompatible rig blocks');
+      return [sha, blocks];
+    }),
+  );
+}
 const blocksCache = new Map<string, Promise<PresetBlock[]>>();
 /**
  * The model blocks of a saved preset, in signal order and without empty

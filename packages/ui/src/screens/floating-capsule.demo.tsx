@@ -494,7 +494,6 @@ export function C2Sample({
                       moving={moving}
                       input={{
                         level: running ? input.level : null,
-                        peak: running ? input.peak : null,
                         control: (
                           <span className="flex items-center gap-4">
                             {guitarSelector}
@@ -528,7 +527,6 @@ export function C2Sample({
                       }}
                       output={{
                         level: running ? output.level : null,
-                        peak: running ? output.peak : null,
                         control: (
                           <span className="flex items-center gap-4">
                             {strips.right}

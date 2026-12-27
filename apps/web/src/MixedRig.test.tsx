@@ -232,6 +232,7 @@ function setup(
                 }
               : {}),
           },
+          resources: [],
           tone3000: { instances: [{ id: 'native' }] },
           oxidal: {
             lv2: [],
@@ -1172,6 +1173,7 @@ it('performs a preset with effects: a Hold tile engages the hold, other tiles sw
       extensions: {
         'urn:oxidal:authoring': { labels: { hold: 'Oxidal Hold (Stereo)' } },
       },
+      resources: [],
       tone3000: { instances: [{ id: 'native' }] },
       oxidal: {
         lv2: [{ id: 'hold', pluginUri: 'urn:oxidal:plugin:hold#stereo' }],
@@ -1276,6 +1278,7 @@ it('performs Echo with a Hold control as an on and off tile', async () => {
       extensions: {
         'urn:oxidal:authoring': { labels: { hold: 'Oxidal Echo (Stereo)' } },
       },
+      resources: [],
       tone3000: { instances: [{ id: 'native' }] },
       oxidal: {
         lv2: [{ id: 'hold', pluginUri: 'urn:oxidal:plugin:echo#stereo' }],

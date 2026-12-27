@@ -7,7 +7,12 @@ import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { EdgeLanes } from './edge-lanes';
-import { matchFigure, rigContextFigures, rigFigures } from './rig-figures';
+import {
+  arrangeFigures,
+  matchFigure,
+  rigContextFigures,
+  rigFigures,
+} from './rig-figures';
 import { EvenOutPresetPanel, RigLevelDetails } from './rig-levels';
 import { usePerformancePreview } from './rig-performance.demo';
 
@@ -40,9 +45,10 @@ function Preview({
   });
   left.push(
     {
-      label: 'Load',
-      value: '3 blocks',
-      title: 'Three TONE3000 blocks play together.',
+      label: 'Rig',
+      value: '4 NAM · 3 FX',
+      title:
+        'On this rig, bypassed blocks included: 4 NAMs, 1 IR and 3 effects.',
     },
     {
       label: 'MIDI',
@@ -97,12 +103,13 @@ function Preview({
   );
   const performance = usePerformancePreview(64);
   right.splice(1, 0, level, ...performance.figures);
+  const sides = arrangeFigures({ left, right });
   return (
     <div className="relative h-dvh bg-background text-foreground">
       {performance.sheet}
       <EdgeLanes
-        input={{ level: -18.4, figures: left }}
-        output={{ level: hot ? -1 : -12.4, figures: right }}
+        input={{ level: -18.4, figures: sides.left }}
+        output={{ level: hot ? -1 : -12.4, figures: sides.right }}
         playing
         figureBackdrop
         figuresFrom={0}

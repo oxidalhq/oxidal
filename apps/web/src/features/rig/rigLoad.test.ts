@@ -10,7 +10,9 @@ import {
   rigBlockGuide,
   rigLoadFor,
   rigLoadTitle,
-  rigLoadValue,
+  rigParts,
+  rigPartsTitle,
+  rigPartsValue,
   tone3000Blocks,
 } from './rigLoad';
 
@@ -48,7 +50,6 @@ it('is bound by the processor, so a bigger buffer helps less than its length', (
 
 it('words the reading as a multiple of the guide, with plain advice', () => {
   const load = rigLoadFor(27, 64)!;
-  expect(rigLoadValue(load)).toMatch(/^\d+(\.\d)?×$/);
   expect(rigLoadTitle(load)).toContain('About 27 TONE3000 blocks');
   expect(rigLoadTitle(load)).toContain('Playing is still allowed');
   expect(rigLoadTitle(load)).toContain('Settings › Audio');
@@ -150,4 +151,43 @@ it('counts the blocks on one path of a split, nested splits included', () => {
   expect(pathBlocks(route, 's2', 1, byNode)).toBe(6);
   expect(pathBlocks(route, 'missing', 0, byNode)).toBe(0);
   expect(pathBlocks(null, 's1', 0, byNode)).toBe(0);
+});
+
+it('counts what is on the rig, bypassed blocks included', () => {
+  const block = (kind: string) => ({
+    id: kind,
+    lane: 'left',
+    kind,
+    title: '',
+    gear: '',
+  });
+  const read = new Map([
+    ['a'.repeat(64), [block('nam'), block('nam'), block('ir')]],
+    ['b'.repeat(64), [block('nam')]],
+  ]);
+  const rig = {
+    ...manifest([
+      { id: 'n1', instance: 'i-a' },
+      { id: 'n2', instance: 'i-b', bypassed: true },
+    ]),
+    extensions: {},
+  };
+  const parts = rigParts(rig, read)!;
+  expect(parts).toEqual({ nams: 3, irs: 1, effects: 1 });
+  expect(rigPartsValue(parts)).toBe('3 NAM · 1 FX');
+  expect(rigPartsTitle(parts)).toContain('3 NAMs, 1 IR and 1 effect');
+  // One preset not read yet: no half count.
+  expect(rigParts(rig, new Map([['a'.repeat(64), []]]))).toBeNull();
+  expect(rigPartsValue({ nams: 0, irs: 0, effects: 3 })).toBe('3 FX');
+  expect(rigPartsValue({ nams: 0, irs: 0, effects: 0 })).toBeUndefined();
+  // Oxidal's own helper nodes are not effects.
+  expect(
+    rigParts(
+      {
+        ...rig,
+        extensions: { 'urn:oxidal:authoring': { internal_nodes: ['fx'] } },
+      } as never,
+      read,
+    )!.effects,
+  ).toBe(0);
 });

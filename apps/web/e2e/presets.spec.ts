@@ -7685,7 +7685,7 @@ test('rig telemetry explains processing and offers level matching without changi
   });
   await page.goto('/#rig');
   const dsp = page
-    .locator('[data-side=left]')
+    .locator('[data-side]')
     .getByRole('button', { name: /^DSP / });
   await dsp.hover();
   await expect(page.getByRole('tooltip')).toContainText('audio buffer');

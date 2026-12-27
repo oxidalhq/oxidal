@@ -249,15 +249,15 @@ The Library still allows download, build and playback above the guide. If switch
 | Effects before the amp, reverb only, or up to 16 effects on parallel branches | Ran cleanly                                               |
 | Processing time per effect                                                    | About 20–70 µs, highest for reverbs and parallel branches |
 
-## The Load reading in the Rig
+## The Rig reading
 
-| Reading                  | How to use it                                                                                            |
-| ------------------------ | -------------------------------------------------------------------------------------------------------- |
-| **Load** on the left     | Estimate how many NAM and IR blocks play together. Empty slots and presets saved in bypass are excluded. |
-| **Routing** on each path | Check how much that path adds to the total.                                                              |
-| **DSP** and **Xruns**    | Check how the actual rig performs. Two rigs with the same block count can have very different costs.     |
+| Reading                  | How to use it                                                                                        |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| **Rig** on the left      | See what is on the rig, such as **4 NAM · 3 FX**. Bypassed blocks count. Press it to include IRs.    |
+| **Routing** on each path | Check how much that path adds to the total.                                                          |
+| **DSP** and **Xruns**    | Check how the actual rig performs. Two rigs with the same block count can have very different costs. |
 
-Above the guide, **Load** shows a multiple of the estimate for your selected buffer. It stays visible while audio is stopped. You can still import, edit and play the rig.
+**Rig** turns amber when more NAM and IR blocks play together than the guide suggests for your buffer. That estimate leaves out empty slots and presets saved in bypass. Press the reading for the numbers. It stays visible while audio is stopped. You can still import, edit and play the rig.
 
 ### What the guide is built from
 

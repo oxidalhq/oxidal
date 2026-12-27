@@ -159,6 +159,45 @@ export function rigFigures(
   return { left, right };
 }
 
+/** Each side reads from level, to music, to health. */
+const ORDER = {
+  left: {
+    music: ['Rig', 'Source', 'Gapless Bank', 'MIDI'],
+    health: ['CPU', 'Temp', 'RAM'],
+  },
+  right: {
+    music: ['Scenes', 'Auto Scene', 'Scene trim', 'Rig level'],
+    health: ['DSP', 'Buffer', 'Processing', 'Clips', 'Xruns'],
+  },
+};
+
+/**
+ * Puts every reading in its place: what goes in and the device on the left,
+ * what comes out and the audio engine on the right. A reading without a place,
+ * such as the metronome, joins the music on the side it came from.
+ * @see docs/interface.md
+ */
+export function arrangeFigures(sides: {
+  left: EdgeFigure[];
+  right: EdgeFigure[];
+}): { left: EdgeFigure[]; right: EdgeFigure[] } {
+  const all = [...sides.left, ...sides.right];
+  const placed = new Set([
+    ...Object.values(ORDER.left).flat(),
+    ...Object.values(ORDER.right).flat(),
+    'Input',
+    'Output',
+  ]);
+  const pick = (labels: string[]) =>
+    labels.flatMap((label) => all.filter((f) => f.label === label));
+  const arrange = (side: 'left' | 'right', level: string) => [
+    ...pick([level, ...ORDER[side].music]),
+    ...sides[side].filter((f) => !placed.has(f.label)),
+    ...pick(ORDER[side].health),
+  ];
+  return { left: arrange('left', 'Input'), right: arrange('right', 'Output') };
+}
+
 /** The bank order belongs to the Library. Only the worker can confirm standby rigs. */
 export function rigContextFigures({
   source,

@@ -4,7 +4,48 @@
 
 import { expect, it } from 'vitest';
 
-import { matchFigure, rigContextFigures, rigFigures } from './rig-figures';
+import {
+  arrangeFigures,
+  matchFigure,
+  rigContextFigures,
+  rigFigures,
+} from './rig-figures';
+
+it('reads from level, to music, to health on each side', () => {
+  const figures = (...labels: string[]) =>
+    labels.map((label) => ({ label, value: '1' }));
+  const { left, right } = arrangeFigures({
+    left: figures(
+      'Input',
+      'DSP',
+      'CPU',
+      'Temp',
+      'RAM',
+      'Rig',
+      'MIDI',
+      'Source',
+    ),
+    right: figures('Output', 'Rig level', 'Buffer', 'Scenes', 'Xruns', 'Beat'),
+  });
+  expect(left.map((f) => f.label)).toEqual([
+    'Input',
+    'Rig',
+    'Source',
+    'MIDI',
+    'CPU',
+    'Temp',
+    'RAM',
+  ]);
+  expect(right.map((f) => f.label)).toEqual([
+    'Output',
+    'Scenes',
+    'Rig level',
+    'Beat',
+    'DSP',
+    'Buffer',
+    'Xruns',
+  ]);
+});
 it('groups system and signal figures and shows normal memory use', () => {
   const { left, right } = rigFigures(-12, -8, {
     sceneName: 'Lead',

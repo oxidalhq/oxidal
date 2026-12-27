@@ -528,11 +528,9 @@ export function C2PerformSample({
                   playing={playing}
                   input={{
                     level: playing ? input.level : null,
-                    peak: playing ? input.peak : null,
                   }}
                   output={{
                     level: playing ? output.level : null,
-                    peak: playing ? output.peak : null,
                   }}
                 />
               </>

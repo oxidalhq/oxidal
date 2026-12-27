@@ -12,7 +12,7 @@ import {
 
 import { duration, STILL, useGlowOnce } from '../lib/capsule-motion';
 import { cn } from '../lib/cn';
-import { Meter } from '../widgets/meter';
+import { SegmentLane } from '../widgets/segment-meter';
 import { EdgeReading } from './edge-reading';
 
 /**
@@ -60,8 +60,6 @@ export type EdgeFigure = {
 export type EdgeSide = {
   /** Level in dBFS, or null with no reading. */
   level: number | null;
-  /** Held peak in dBFS. */
-  peak?: number | null;
   clipped?: boolean;
   /** Drawn in place of the built-in meter. */
   meter?: ReactNode;
@@ -202,7 +200,6 @@ function useSignal(level: number | null) {
 export function EdgeLane({
   side,
   level,
-  peak,
   clipped = false,
   meter: ownMeter,
   figures = [],
@@ -237,22 +234,11 @@ export function EdgeLane({
       className={cn(
         'grid h-full grid-rows-[minmax(0,1fr)_auto] justify-items-center gap-1 transition-opacity ease-out',
         live ? 'opacity-100' : 'opacity-60',
-        // The fill eases: up fast, down slower. Its label is drawn as a
-        // picture, so a resting meter keeps the contrast rules.
-        '[&_[data-slot=meter]>div>div]:transition-[height] [&_[data-slot=meter]>div>div]:duration-150 [&_[data-slot=meter]>div>div]:ease-out [&_[data-slot=meter]>span]:hidden',
         STILL,
       )}
     >
       {ownMeter ?? (
-        <Meter
-          label={label}
-          value={level}
-          peak={peak}
-          clipped={clipped}
-          orientation="vertical"
-          size="md"
-          showValue={false}
-        />
+        <SegmentLane label={label} value={level} clipped={clipped} />
       )}
       {!control && (
         <svg

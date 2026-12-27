@@ -129,7 +129,7 @@
 /* Leave the meter strip and a gap clear on both sides, including
    the opposite meter when the user stretches a panel across the canvas. */
 [data-slot='dock-zones']:has(
-  .focus-rig [data-slot='edge-lanes'] [data-slot='meter']
+  .focus-rig [data-slot='edge-lanes'] [role='meter']
 ) {
   --dock-edge: 2.25rem;
   &

@@ -4,7 +4,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-import { type PresetBlock, presetBlocks, type RigDocument } from '../../api';
+import { type PresetBlock, rigBlocks, type RigDocument } from '../../api';
 import { BUFFER_SIZES } from '../../bufferTiming';
 import type { IdStep } from '../../rigChain';
 
@@ -71,13 +71,7 @@ export function rigLoadFor(
   };
 }
 
-/** The value beside the DSP and CPU readings: how many times the guide. */
-export function rigLoadValue(load: RigLoad): string {
-  const times = load.blocks / Math.max(1, load.guide);
-  return `${times < 10 ? times.toFixed(1) : Math.round(times)}×`;
-}
-
-/** The same reading as one plain sentence. */
+/** The estimate as one plain sentence. */
 export function rigLoadLine(load: RigLoad): string {
   const advice = load.suggestedFrames
     ? `A buffer of ${load.suggestedFrames} frames carries it.`
@@ -85,14 +79,14 @@ export function rigLoadLine(load: RigLoad): string {
   return `About ${load.blocks} TONE3000 blocks play at once. This device carries about ${load.guide} at ${load.frames} frames. ${advice} Playing is still allowed; if audio stops, the rig stays open to edit.`;
 }
 
-/** The reading's tooltip. */
+/** The same, with where to change the buffer. */
 export function rigLoadTitle(load: RigLoad): string {
   return `${rigLoadLine(load)} Open Settings › Audio.`;
 }
 
 /**
  * TONE3000 blocks in each node that plays. A node saved as bypassed is
- * skipped; a preset the library does not list counts as nothing.
+ * skipped; a preset that has not been read counts as nothing.
  */
 function tone3000BlocksByNode(
   manifest: RigDocument['manifest'],
@@ -162,9 +156,8 @@ function presetShas(manifest: RigDocument['manifest']): string[] {
 }
 
 /**
- * The model blocks of every saved preset the open rig plays, read from the
- * files and kept by SHA-256. Empty until read; a preset that cannot be read
- * is left out, and the Rig draws without it.
+ * The model blocks of every preset the open rig carries, by SHA-256. Empty
+ * until read; when they cannot be read, the Rig draws without them.
  */
 export function usePresetBlocks(
   matching: RigDocument | null,
@@ -172,33 +165,87 @@ export function usePresetBlocks(
   const [blocks, setBlocks] = useState<ReadonlyMap<string, PresetBlock[]>>(
     () => new Map(),
   );
-  const key = useMemo(() => {
+  const revision = useMemo(() => {
     try {
-      return matching ? presetShas(matching.manifest).join(' ') : '';
+      return matching && presetShas(matching.manifest).length
+        ? matching.revision
+        : '';
     } catch {
       // A hint never stops the Rig from drawing.
       return '';
     }
   }, [matching]);
   useEffect(() => {
-    const shas = key ? key.split(' ') : [];
-    if (!shas.length) return;
+    if (!revision) return;
     let live = true;
-    void Promise.all(
-      shas.map((sha) =>
-        Promise.resolve()
-          .then(() => presetBlocks(sha))
-          .then((read) => [sha, read] as const)
-          .catch(() => null),
-      ),
-    ).then((rows) => {
-      if (live) setBlocks(new Map(rows.flatMap((row) => (row ? [row] : []))));
-    });
+    void Promise.resolve()
+      .then(() => rigBlocks(revision))
+      .then((read) => {
+        if (live) setBlocks(read);
+      })
+      .catch(() => {});
     return () => {
       live = false;
     };
-  }, [key]);
+  }, [revision]);
   return blocks;
+}
+
+/** What is on the rig, bypassed blocks included. */
+export type RigParts = { nams: number; irs: number; effects: number };
+
+/** `null` until every preset on the rig has been read. */
+export function rigParts(
+  manifest: RigDocument['manifest'],
+  blocks: ReadonlyMap<string, PresetBlock[]>,
+): RigParts | null {
+  const internal = manifest.extensions['urn:oxidal:authoring']?.internal_nodes;
+  const parts: RigParts = { nams: 0, irs: 0, effects: 0 };
+  for (const node of manifest.oxidal?.graph.nodes ?? []) {
+    if (Array.isArray(internal) && internal.includes(node.id)) continue;
+    if (node.kind === 'lv2') parts.effects++;
+    if (node.kind !== 'tone3000') continue;
+    const instance = manifest.tone3000.instances.find(
+      (i) => i.id === node.instance,
+    );
+    const resource = manifest.resources.find((r) => r.id === instance?.preset);
+    const read = resource && blocks.get(resource.sha256);
+    if (!read) return null;
+    for (const block of read) {
+      if (block.kind === 'nam') parts.nams++;
+      else if (block.kind === 'ir') parts.irs++;
+    }
+  }
+  return parts;
+}
+
+/** "4 NAM · 3 FX"; undefined when the rig has neither. */
+export function rigPartsValue({ nams, effects }: RigParts): string | undefined {
+  return (
+    [nams && `${nams} NAM`, effects && `${effects} FX`]
+      .filter(Boolean)
+      .join(' · ') || undefined
+  );
+}
+
+/** The full count, cab IRs included, as one plain sentence. */
+export function rigPartsTitle({ nams, irs, effects }: RigParts): string {
+  const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  return `On this rig, bypassed blocks included: ${count(nams, 'NAM')}, ${count(irs, 'IR')} and ${count(effects, 'effect')}.`;
+}
+
+/** What is on the open rig, or null while that is being read. */
+export function useRigParts(matching: RigDocument | null): RigParts | null {
+  const blocks = usePresetBlocks(matching);
+  return useMemo(() => {
+    if (!matching) return null;
+    try {
+      return rigParts(matching.manifest, blocks);
+    } catch {
+      // A hint never stops the Rig from drawing.
+      return null;
+    }
+  }, [matching, blocks]);
 }
 
 /** TONE3000 blocks of each playing node in the open rig; empty until read. */

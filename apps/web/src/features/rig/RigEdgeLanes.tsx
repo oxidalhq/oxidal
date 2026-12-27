@@ -7,6 +7,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useSideLabels } from '@oxidal/design-system/lib/rig-preferences';
 import { EdgeLanes } from '@oxidal/design-system/patterns/edge-lanes';
 import {
+  arrangeFigures,
   matchFigure,
   rigContextFigures,
   rigFigures,
@@ -35,9 +36,13 @@ import {
   type RigLoad,
   rigLoadFor,
   rigLoadTitle,
-  rigLoadValue,
+  type RigParts,
+  rigPartsTitle,
+  rigPartsValue,
+  useRigParts,
   useTone3000Blocks,
 } from './rigLoad';
+import { shortPort } from './shortPort';
 import { useBankControllers, useBankOrder } from './useBankControllers';
 import type { RigViewProps } from './useMixedRigSession';
 import { usePerformanceEditor } from './usePerformanceEditor';
@@ -157,7 +162,7 @@ function useAutoScene(control?: RigAudioState['control']) {
  * @see docs/interface.md
  */
 export function DeviceEdgeLanes({
-  blocks,
+  parts,
   nativeStatus,
   mixed,
   midi,
@@ -168,7 +173,8 @@ export function DeviceEdgeLanes({
   figureBackdrop,
   className,
 }: {
-  blocks?: number;
+  /** What is on the rig: NAM captures, IRs and effects. */
+  parts?: RigParts | null;
   nativeStatus?: AudioState['authoring'];
   mixed?: {
     /** The bank order its workspace already reads; undefined while unknown. */
@@ -183,7 +189,7 @@ export function DeviceEdgeLanes({
     draft: boolean;
     save: () => void;
   };
-  /** The estimate beside DSP and CPU, shown only when the rig is heavy. */
+  /** The estimate added to the rig's count, only when the rig is heavy. */
   load?: RigLoad | null;
   /** The sounding engine's MIDI status, when it listens to a controller. */
   midi?: RigMidi;
@@ -229,21 +235,14 @@ export function DeviceEdgeLanes({
       (() => requestScreen({ screen: 'settings', section: 'audio' })),
   );
   right.splice(output == null ? 0 : 1, 0, ...processing);
-  if (load)
+  const partsValue = parts && rigPartsValue(parts);
+  if (parts && partsValue)
     left.push({
-      label: 'Load',
-      value: rigLoadValue(load),
-      title: rigLoadTitle(load),
+      label: 'Rig',
+      value: partsValue,
+      title: rigPartsTitle(parts) + (load ? ' ' + rigLoadTitle(load) : ''),
+      attention: !!load,
       // It describes the rig, so it shows while trimming with audio stopped.
-      stays: true,
-      onOpen: () => requestScreen({ screen: 'settings', section: 'audio' }),
-    });
-  else if (blocks)
-    left.push({
-      label: 'Load',
-      value: blocks + (blocks === 1 ? ' block' : ' blocks'),
-      title:
-        'Estimated number of TONE3000 blocks playing together. DSP shows the measured cost.',
       stays: true,
     });
   // A port missing from the device list is a controller that is not
@@ -251,7 +250,7 @@ export function DeviceEdgeLanes({
   if (midiPort)
     left.push({
       label: 'MIDI',
-      value: message ?? midiName ?? 'Not connected',
+      value: message ?? (midiName ? shortPort(midiName) : 'Not connected'),
       light: midi?.connected ? 'on' : 'off',
       active: !!message,
       attention: !!midi?.error,
@@ -324,6 +323,7 @@ export function DeviceEdgeLanes({
     }
     right.splice(output == null ? 0 : 1, 0, level);
   }
+  const sides = arrangeFigures({ left, right });
   return (
     <EdgeLanes
       figureScale={percent / 100}
@@ -335,7 +335,7 @@ export function DeviceEdgeLanes({
       moving={moving}
       input={{
         level: input,
-        figures: left,
+        figures: sides.left,
         control: (
           <span className="flex items-center gap-4">
             <GuitarLane />
@@ -345,7 +345,7 @@ export function DeviceEdgeLanes({
       }}
       output={{
         level: output,
-        figures: right,
+        figures: sides.right,
         control: (
           <span className="flex items-center gap-4">
             {strips?.right}
@@ -385,6 +385,7 @@ export function RigEdgeLanes({
   );
   const scene = vm.soundingScene;
   const blocks = useTone3000Blocks(matching);
+  const parts = useRigParts(matching);
   const load = rigLoadFor(
     blocks,
     vm.state.configured?.stream?.output?.period_frames,
@@ -437,7 +438,7 @@ export function RigEdgeLanes({
               true,
           save: () => rig.openSave(vm.state),
         }}
-        blocks={blocks}
+        parts={parts}
         load={load}
         figuresFrom={figuresFrom}
         figureBackdrop={figureBackdrop}

@@ -79,8 +79,8 @@ function Stopped({ heavy }: { heavy: boolean }) {
           figures: heavy
             ? [
                 {
-                  label: 'Load',
-                  value: '3.0×',
+                  label: 'Rig',
+                  value: '30 NAM',
                   attention: true,
                   stays: true,
                   title: LOAD_TITLE,
@@ -126,7 +126,7 @@ export const StoppedAndHeavy: StoryObj = {
   name: 'Stopped, over the guide',
   render: () => <Stopped heavy />,
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText('Load')).toBeVisible();
+    await expect(within(canvasElement).getByText('30 NAM')).toBeVisible();
   },
 };
 
@@ -186,7 +186,7 @@ export const ChainFromTheFile: StoryObj = {
   },
 };
 
-/** 1.3 Playing a heavy rig: DSP and CPU high, Load beside them, no blocking. */
+/** 1.3 Playing a heavy rig: DSP and CPU high, the rig's count beside them, no blocking. */
 export const PlayingHeavy: StoryObj = {
   name: 'Playing, over the guide',
   render: () => (
@@ -214,8 +214,8 @@ export const PlayingHeavy: StoryObj = {
             { label: 'DSP', value: '96%', active: true, attention: true },
             { label: 'CPU', value: '88%', active: true, attention: true },
             {
-              label: 'Load',
-              value: '3.0×',
+              label: 'Rig',
+              value: '30 NAM',
               attention: true,
               stays: true,
               title: LOAD_TITLE,

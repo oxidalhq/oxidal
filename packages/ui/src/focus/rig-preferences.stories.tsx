@@ -108,7 +108,6 @@ export const DisconnectedMidi: StoryObj<typeof meta> = {
       <EdgeLane
         side="left"
         level={-18}
-        peak={-6}
         figureBackdrop
         figureScale={1.75}
         figures={[

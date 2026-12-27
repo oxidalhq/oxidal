@@ -19,7 +19,6 @@ const lanes = (more: Partial<Parameters<typeof EdgeLanes>[0]> = {}) => (
     figuresFrom={0}
     input={{
       level: -20,
-      peak: -12,
       control: <button type="button">IN Telecaster</button>,
       figures: [
         {
@@ -33,7 +32,6 @@ const lanes = (more: Partial<Parameters<typeof EdgeLanes>[0]> = {}) => (
     }}
     output={{
       level: -10,
-      peak: -6,
       control: <button type="button">OUT −6.0 dB</button>,
       figures: [
         { label: 'Output', value: '−8 dBFS', active: true, light: 'on' },
@@ -105,7 +103,7 @@ describe('EdgeLanes', () => {
       lanes({ input: { level: null }, output: { level: null } }),
     );
     const lane = () =>
-      container.querySelector('[data-side=left] [data-slot=meter]')!
+      container.querySelector('[data-side=left] [data-slot=level-meter]')!
         .parentElement!;
     act(() => vi.advanceTimersByTime(300));
     expect(lane()).toHaveClass('opacity-60');
@@ -131,13 +129,13 @@ describe('EdgeLanes', () => {
           level: null,
           figures: [
             { label: 'DSP', value: '31%' },
-            { label: 'Load', value: '2.5×', attention: true, stays: true },
+            { label: 'Rig', value: '30 NAM', attention: true, stays: true },
           ],
         },
       }),
     );
     const group = screen.getByRole('group', { name: 'Processing and output' });
-    expect(group).toHaveTextContent('Load 2.5×');
+    expect(group).toHaveTextContent('Rig 30 NAM');
     expect(group).not.toHaveTextContent('DSP');
     // Nothing stays on the input side: no figure there is marked to.
     expect(screen.queryByRole('group', { name: 'Input' })).toBeNull();

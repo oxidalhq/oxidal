@@ -54,11 +54,6 @@ function explanation(f: EdgeFigure) {
         'Memory used by the system, loaded models and prepared rigs.' +
         (high ? ' Free memory by preparing fewer rigs.' : '')
       );
-    case 'Load':
-      return (
-        'Estimated processing demand from this rig’s signal chain. ' +
-        (f.title ?? '')
-      );
     case 'Clips':
       return high
         ? 'Signal peaks exceeded available headroom. Check input gain and output level.'
