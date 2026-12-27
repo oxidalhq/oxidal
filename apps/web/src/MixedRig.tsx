@@ -459,26 +459,31 @@ export function MixedRig(props: {
           />
           <RigWorkspace
             scenes={
-              <>
-                <div className="min-w-0">
-                  {!stage && bank}
+              props.focus ? (
+                <div className="grid min-w-0 gap-3">
                   <SceneEditor
-                    key={
-                      props.focus
-                        ? (rig.copyOnEdit?.source ?? rig.matching?.manifest.id)
-                        : 'classic'
-                    }
+                    key={rig.copyOnEdit?.source ?? rig.matching?.manifest.id}
                     rig={rig}
                     vm={vm}
-                    focus={!!props.focus}
+                    focus
+                    stomps={<StompControls rig={rig} vm={vm} card />}
                   />
+                  {/* Other rigs come after this rig's own scenes. */}
+                  {!stage && bank}
                 </div>
-                {/* Stomp switches follow the scenes, before the block, as
+              ) : (
+                <>
+                  <div className="min-w-0">
+                    {!stage && bank}
+                    <SceneEditor key="classic" rig={rig} vm={vm} />
+                  </div>
+                  {/* Stomp switches follow the scenes, before the block, as
                     Storybook's Rig orders them. */}
-                <div className="contents">
-                  <StompControls rig={rig} vm={vm} />
-                </div>
-              </>
+                  <div className="contents">
+                    <StompControls rig={rig} vm={vm} />
+                  </div>
+                </>
+              )
             }
             rig={rig}
             vm={vm}

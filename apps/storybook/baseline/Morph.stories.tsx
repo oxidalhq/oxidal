@@ -19,7 +19,7 @@ const meta = {
 export default meta;
 
 /** Browser animation for the preview only. The worker measures actual audio frames. @see docs/morph.md */
-function Preview({ numberFields = false }: { numberFields?: boolean }) {
+function Preview() {
   const [p, set] = useState<MorphProfile>({
     revision: 'demo',
     base: 'beef',
@@ -51,7 +51,6 @@ function Preview({ numberFields = false }: { numberFields?: boolean }) {
         inputs={['Chocolate 1', 'MIDI Captain']}
         onChange={set}
         busy={false}
-        numberFields={numberFields}
         live={live}
         onSave={(clear) =>
           say(clear ? 'Cleared in preview' : 'Saved in preview')
@@ -119,9 +118,9 @@ export const Footswitch: StoryObj<typeof meta> = {
   },
 };
 
-/** Proposed: the MIDI channel and program number as fields instead of sliders. */
+/** The MIDI channel and program number are fields with − and +. */
 export const NumberFields: StoryObj<typeof meta> = {
-  render: () => <Preview numberFields />,
+  render: () => <Preview />,
   play: async ({ canvasElement, userEvent }) => {
     const canvas = within(canvasElement);
     await expect(

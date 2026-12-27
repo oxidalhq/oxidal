@@ -12,7 +12,7 @@ Try **Freeze** if you want to find a sound somewhere between rhythm and lead.
 ## Try it on screen first
 
 1. Start a mixed rig with at least two saved scenes. Choose a scene with a different path mix or smooth LV2 setting from another scene.
-2. In **Edit**, open **Scenes → Morph**. In Focus **Perform**, look beside the scene pads in **Play**.
+2. In **Edit**, open **Scenes** and press the **Morph** card. In Focus **Perform**, look beside the scene pads in **Play**.
 3. Your playing scene is **Base**. Pick a **Target scene**. Try the slider and listen at 50%.
 4. Set **Rise** and **Fall**. Try 1.2 seconds up and 2 seconds back. Press **Target**, then **Base**.
 5. At Base, choose a footswitch mode. Keep **Screen only** to practise or select an enabled MIDI input, channel and unused message. Choose **Save Morph**.
@@ -82,7 +82,7 @@ This example uses **Manual** with four dedicated scene switches and **one** four
 Wire PC           8          9         10         11
 ```
 
-Choose **Four positions**, select the Chocolate input and set **First PC (wire)** to **8** for this example. Some controllers display those programs as 9–12. A page change alone does nothing. Each switch moves the current sound to a fixed position.
+Choose **Four positions**, select the Chocolate input and set **First program** to **8** for this example. Some controllers display those programs as 9–12. A page change alone does nothing. Each switch moves the current sound to a fixed position.
 
 - If page 03 already selects rigs 5–8, leave it alone. Use another unassigned range of four consecutive programs.
 - **Auto Scene** starts the rigs on page 01. It still uses a second tap on the selected scene to return to rig selection. Use a separate Morph switch or page.

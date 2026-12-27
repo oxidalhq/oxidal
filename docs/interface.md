@@ -307,6 +307,15 @@ rig at the same scene, with your pins in place.
 Scene pads change the routing inside the playing preset. **Update scene** keeps
 the current routing in that scene. **Save** saves the whole preset.
 
+In Focus, **Scenes** lists every scene, then what you can do with them:
+
+- [**Morph**](morph.md) blends smoothly from this scene into another.
+- **Edit scene blocks** shows every block against every scene. Choose which
+  ones play in each.
+- **Assign a stomp switch** turns several blocks on and off with one press.
+
+**Gapless Bank** sits below them and holds your other loaded rigs.
+
 Other loaded presets are shown with their state:
 
 | State          | Meaning                                       |

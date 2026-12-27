@@ -202,7 +202,7 @@ export function GaplessBank({
                   >
                     <span className="flex w-full min-w-0 items-baseline gap-2">
                       {entry.binding && (
-                        <span className="max-w-[45%] font-mono">
+                        <span className="max-w-[45%] shrink-0 font-mono [overflow-wrap:normal]">
                           {entry.binding}
                         </span>
                       )}{' '}

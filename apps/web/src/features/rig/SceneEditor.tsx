@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { DotsThree, SlidersHorizontal } from '@phosphor-icons/react';
-import { useEffect, useRef, useState } from 'react';
+import { DotsThree, GridFour, SlidersHorizontal } from '@phosphor-icons/react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Badge } from '@oxidal/design-system/components/badge';
 import { Button } from '@oxidal/design-system/components/button';
@@ -20,6 +20,10 @@ import { Caption } from '@oxidal/design-system/components/text';
 import { playingCue } from '@oxidal/design-system/patterns/gig-guides';
 import { SceneNote } from '@oxidal/design-system/patterns/scene-note';
 import { DockableSheet } from '@oxidal/design-system/patterns/tool-dock';
+import {
+  ActionCard,
+  ActionCards,
+} from '@oxidal/design-system/widgets/action-card';
 
 import { AdjustmentDialog } from '../../AdjustmentDialog';
 import { sceneNotes } from '../../api';
@@ -51,7 +55,12 @@ export function SceneEditor({
   rig,
   vm,
   focus = false,
-}: RigViewProps & { focus?: boolean }) {
+  stomps,
+}: RigViewProps & {
+  focus?: boolean;
+  /** Focus: the stomp switches, among the panel's cards. */
+  stomps?: ReactNode;
+}) {
   const waiting = rigBusy(vm, rig) || rig.sceneSharing.conflict;
   const [menu, setMenu] = useState<string | null>(null);
   // A notice belongs to the preset it was about; another preset hides it.
@@ -289,15 +298,6 @@ export function SceneEditor({
           close={() => setNote(undefined)}
         />
       )}
-      {focus && !!sceneList?.length && (
-        <Button
-          variant="outline"
-          disabled={waiting || !matching}
-          onClick={() => setGridOpen(true)}
-        >
-          Edit scene blocks
-        </Button>
-      )}
       {!!state.control?.scenes?.scenes.length && (
         <ScenePads
           extra={
@@ -388,6 +388,7 @@ export function SceneEditor({
           }
           onMenu={setMenu}
           compact
+          wrap={focus}
           scenes={state.control.scenes.scenes}
           active={
             state.control.branch_sleep?.active_scene ??
@@ -416,11 +417,33 @@ export function SceneEditor({
             close={() => setCompare(false)}
           />
         )}
-      <Morph
-        state={state}
-        rig={rig}
-        disabled={waiting || !matching || !vm.running}
-      />
+      {focus ? (
+        !!sceneList?.length && (
+          <ActionCards>
+            <Morph
+              card
+              state={state}
+              rig={rig}
+              disabled={waiting || !matching || !vm.running}
+            />
+            <ActionCard
+              icon={<GridFour />}
+              title="Edit scene blocks"
+              disabled={waiting || !matching}
+              onClick={() => setGridOpen(true)}
+            >
+              Choose which blocks play in each scene
+            </ActionCard>
+            {stomps}
+          </ActionCards>
+        )
+      ) : (
+        <Morph
+          state={state}
+          rig={rig}
+          disabled={waiting || !matching || !vm.running}
+        />
+      )}
       {menu && (
         <SceneMenu
           rig={rig}

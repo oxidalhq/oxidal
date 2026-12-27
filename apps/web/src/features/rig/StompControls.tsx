@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
+import { Footprints } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
+import { ActionCard } from '@oxidal/design-system/widgets/action-card';
 import {
   StompAssignmentDialog,
   StompSwitch,
@@ -19,7 +21,12 @@ export function StompControls({
   rig,
   vm,
   stage = false,
-}: RigViewProps & { stage?: boolean }) {
+  card = false,
+}: RigViewProps & {
+  stage?: boolean;
+  /** Among the Scenes panel's cards. */
+  card?: boolean;
+}) {
   const [editing, setEditing] = useState<{
     revision: string;
     id: string | null;
@@ -67,9 +74,35 @@ export function StompControls({
       ? scenes[(index + 1) % scenes.length]
       : undefined;
   if (stage && !groups.length) return null;
-  return (
+  const create = {
+    disabled: locked,
+    onClick: () => setEditing({ revision: matching.revision, id: null }),
+  };
+  const assign =
+    !stage &&
+    !!blocks.length &&
+    groups.length < 16 &&
+    (card ? (
+      <ActionCard
+        icon={<Footprints />}
+        title="Assign a stomp switch"
+        {...create}
+      >
+        Turn several blocks on and off with one press
+      </ActionCard>
+    ) : (
+      <Button variant="outline" size="sm" {...create}>
+        Assign a stomp switch
+      </Button>
+    ));
+  const switches = (
     <div
-      className="flex min-w-0 flex-wrap items-start gap-2"
+      className={
+        card && !groups.length
+          ? 'hidden'
+          : 'col-span-full flex min-w-0 flex-wrap items-start gap-2' +
+            (card ? ' order-first' : '')
+      }
       role="group"
       aria-label="Stomp switches"
     >
@@ -134,16 +167,13 @@ export function StompControls({
           </div>
         );
       })}
-      {!stage && !!blocks.length && groups.length < 16 && (
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={locked}
-          onClick={() => setEditing({ revision: matching.revision, id: null })}
-        >
-          Assign a stomp switch
-        </Button>
-      )}
+      {!card && assign}
+    </div>
+  );
+  return (
+    <>
+      {card && assign}
+      {switches}
       {editing && (
         <StompAssignmentDialog
           initial={selected}
@@ -169,6 +199,6 @@ export function StompControls({
           }}
         />
       )}
-    </div>
+    </>
   );
 }

@@ -2631,7 +2631,7 @@ test('mixed rig authoring: Focus Morph targets the selected scene without recall
     await page.goto('/#rig');
     await expect(page.getByTestId('active-preset')).toHaveText('Morph test');
     await page.getByRole('button', { name: 'Scenes · Clean' }).click();
-    await page.getByRole('button', { name: 'Morph', exact: true }).click();
+    await page.getByRole('button', { name: /^Morph/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Morph' });
     await dialog.getByRole('button', { name: 'Toggle', exact: true }).click();
     await expect.poll(() => actions.length).toBe(1);
@@ -3532,7 +3532,7 @@ test('mixed rig authoring: Focus compare scenes leaves the playing scene unchang
     ).toBeFocused();
     if (desktop) {
       await page
-        .getByRole('button', { name: 'Morph', exact: true })
+        .getByRole('button', { name: /^Morph/ })
         .click({ timeout: 3000 });
       await expect(page.getByRole('dialog', { name: 'Morph' })).toBeVisible();
       await page.keyboard.press('Escape');

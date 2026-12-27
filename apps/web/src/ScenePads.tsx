@@ -37,6 +37,7 @@ export function ScenePads({
   extra,
   onMenu,
   compact = false,
+  wrap = false,
   details,
   fill = false,
 }: {
@@ -53,6 +54,8 @@ export function ScenePads({
   onMenu?: (id: string) => void;
   /** Tabs in a thin strip instead of large pads: the chain and the controls get the room. */
   compact?: boolean;
+  /** With `compact`: rows of equal tiles, so every scene shows without scrolling. */
+  wrap?: boolean;
   /**
    * Perform (C2): what each pad's switch does: the pedals the scene turns on
    * and off, and the MIDI it answers to.
@@ -163,13 +166,21 @@ export function ScenePads({
   if (compact)
     return (
       <section
-        className="flex items-end gap-x-3 border-b border-border"
+        className={
+          wrap
+            ? 'flex items-start gap-x-1'
+            : 'flex items-end gap-x-3 border-b border-border'
+        }
         aria-label="Scenes"
       >
         <div
           ref={strip}
           // A row that runs past the edge on a phone fades out there and scrolls.
-          className="relative flex min-w-0 flex-1 items-end gap-1 overflow-x-auto overflow-y-hidden max-md:mask-r-from-[calc(100%-1.5rem)] md:flex-initial"
+          className={
+            wrap
+              ? 'grid min-w-0 flex-1 grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-1.5'
+              : 'relative flex min-w-0 flex-1 items-end gap-1 overflow-x-auto overflow-y-hidden max-md:mask-r-from-[calc(100%-1.5rem)] md:flex-initial'
+          }
           role="group"
           aria-label="Scenes"
           aria-busy={fading}
@@ -177,7 +188,10 @@ export function ScenePads({
           {scenes.map((scene, i) => {
             const on = scene.id === active;
             return (
-              <div key={scene.id} className="group/tab relative flex shrink-0">
+              <div
+                key={scene.id}
+                className={`group/tab relative flex ${wrap ? 'min-w-0' : 'shrink-0'}`}
+              >
                 <button
                   type="button"
                   aria-pressed={on}
@@ -188,17 +202,29 @@ export function ScenePads({
                   {...holdProps(scene)}
                   // As C2 on a phone: the sounding scene keeps its name, the
                   // others show their number (the label still names them).
-                  className={`relative flex min-h-control items-center gap-2 rounded-t-lg border border-b-0 py-1 pr-9 pl-3 text-sm focus-visible:outline-2 focus-visible:outline-ring [@media(pointer:coarse)]:min-h-touch [@media(pointer:coarse)]:min-w-28 [@media(pointer:coarse)]:pr-14 ${on ? '-mb-px border-border bg-card font-semibold' : 'border-transparent text-muted-foreground hover:bg-accent max-md:min-w-10! max-md:justify-center max-md:pr-3!'} ${on && fading ? 'animate-pulse' : ''}`}
+                  className={`relative flex items-center gap-2 py-1 pl-3 text-sm focus-visible:outline-2 focus-visible:outline-ring ${wrap ? `min-h-touch w-full min-w-0 overflow-hidden rounded-md border pr-9 text-left ${on ? 'border-foreground bg-accent font-semibold' : 'border-border hover:bg-accent'}` : `min-h-control rounded-t-lg border border-b-0 pr-9 [@media(pointer:coarse)]:min-h-touch [@media(pointer:coarse)]:min-w-28 [@media(pointer:coarse)]:pr-14 ${on ? '-mb-px border-border bg-card font-semibold' : 'border-transparent text-muted-foreground hover:bg-accent max-md:min-w-10! max-md:justify-center max-md:pr-3!'}`} ${on && fading ? 'animate-pulse' : ''}`}
                 >
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-2 top-0 h-0.5 rounded-full"
+                    className={
+                      wrap
+                        ? 'absolute inset-x-0 top-0 h-0.75'
+                        : 'absolute inset-x-2 top-0 h-0.5 rounded-full'
+                    }
                     style={{ background: sceneColour(i) }}
                   />
                   <span className="font-mono text-xs text-muted-foreground">
                     {i + 1}
-                  </span>
-                  <span className={on ? undefined : 'max-md:hidden'}>
+                  </span>{' '}
+                  <span
+                    className={
+                      wrap
+                        ? 'line-clamp-2 min-w-0 leading-tight'
+                        : on
+                          ? undefined
+                          : 'max-md:hidden'
+                    }
+                  >
                     {scene.name}
                   </span>
                 </button>
@@ -208,7 +234,7 @@ export function ScenePads({
                     size="icon-sm"
                     // A phone has no hover: a number-only tab has no room for
                     // a hidden ⋯, and pressing the tab brings its own ⋯.
-                    className={`absolute top-1/2 right-0.5 size-7 -translate-y-1/2 ${on ? '' : 'opacity-0 group-hover/tab:opacity-100 focus-visible:opacity-100 max-md:hidden'}`}
+                    className={`absolute top-1/2 right-0.5 size-7 -translate-y-1/2 ${on ? '' : `opacity-0 group-hover/tab:opacity-100 focus-visible:opacity-100 ${wrap ? '[@media(hover:none)]:hidden' : 'max-md:hidden'}`}`}
                     aria-label={`More for scene ${scene.name}`}
                     aria-haspopup="dialog"
                     disabled={disabled}

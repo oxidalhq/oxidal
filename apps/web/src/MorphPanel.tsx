@@ -47,8 +47,6 @@ type PanelProps = {
   onChange: (profile: MorphProfile) => void;
   onSave: (remove: boolean) => void;
   busy: boolean;
-  /** MIDI numbers as fields with − and +, not sliders. Storybook only for now. */
-  numberFields?: boolean;
 };
 
 /** A whole number set with − and +, by dragging, or by typing. */
@@ -116,7 +114,6 @@ export function MorphPanel({
   onChange,
   onSave,
   busy,
-  numberFields = false,
 }: PanelProps) {
   const set = (patch: Partial<MorphProfile>) => onChange({ ...p, ...patch });
   const position = Math.round((live?.position ?? 0) * 100);
@@ -285,64 +282,25 @@ export function MorphPanel({
               change={(id) => set({ binding: { ...b, program: id === 'pc' } })}
             />
           )}
-          {numberFields ? (
-            <div className="grid grid-cols-2 items-start gap-4">
-              <NumberSteps
-                label="Channel"
-                value={b.channel}
-                min={1}
-                max={16}
-                onChange={(channel) => set({ binding: { ...b, channel } })}
-              />
-              <NumberSteps
-                label={
-                  b.program
-                    ? first
-                      ? 'First program'
-                      : 'Program'
-                    : 'CC number'
-                }
-                value={b.number}
-                min={b.program ? 0 : 1}
-                max={first ? 124 : b.program ? 127 : 119}
-                note={first ? `Uses ${b.number} to ${b.number + 3}` : undefined}
-                onChange={(number) => set({ binding: { ...b, number } })}
-              />
-            </div>
-          ) : (
-            <>
-              <Slider
-                label="Channel"
-                value={[b.channel]}
-                min={1}
-                max={16}
-                step={1}
-                readout={b.channel}
-                onValueChange={([channel]) =>
-                  channel && set({ binding: { ...b, channel } })
-                }
-              />
-              <Slider
-                label={
-                  b.program
-                    ? first
-                      ? 'First PC (wire)'
-                      : 'PC (wire)'
-                    : 'CC number'
-                }
-                value={[b.number]}
-                min={b.program ? 0 : 1}
-                max={first ? 124 : b.program ? 127 : 119}
-                step={1}
-                readout={
-                  first ? String(b.number) + '–' + (b.number + 3) : b.number
-                }
-                onValueChange={([number]) =>
-                  number != null && set({ binding: { ...b, number } })
-                }
-              />
-            </>
-          )}
+          <div className="grid grid-cols-2 items-start gap-4">
+            <NumberSteps
+              label="Channel"
+              value={b.channel}
+              min={1}
+              max={16}
+              onChange={(channel) => set({ binding: { ...b, channel } })}
+            />
+            <NumberSteps
+              label={
+                b.program ? (first ? 'First program' : 'Program') : 'CC number'
+              }
+              value={b.number}
+              min={b.program ? 0 : 1}
+              max={first ? 124 : b.program ? 127 : 119}
+              note={first ? `Uses ${b.number} to ${b.number + 3}` : undefined}
+              onChange={(number) => set({ binding: { ...b, number } })}
+            />
+          </div>
           <Caption>
             Use an unused message. A saved PC assignment takes priority over
             ordinary set list recall on this scene.

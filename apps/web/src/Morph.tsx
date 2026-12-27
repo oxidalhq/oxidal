@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
+import { Intersect } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import { Caption } from '@oxidal/design-system/components/text';
+import { ActionCard } from '@oxidal/design-system/widgets/action-card';
 
 import { AdjustmentDialog } from './AdjustmentDialog';
 import { morphProfiles, type RigAudioState } from './api';
@@ -17,9 +19,11 @@ type Props = {
   state: RigAudioState;
   rig: RigViewProps['rig'];
   disabled: boolean;
+  /** Among the Scenes panel's cards. */
+  card?: boolean;
 };
 /** @see docs/morph.md */
-export function Morph({ state, rig, disabled }: Props) {
+export function Morph({ state, rig, disabled, card }: Props) {
   const c = state.control;
   if (
     !c?.scene ||
@@ -33,6 +37,7 @@ export function Morph({ state, rig, disabled }: Props) {
       key={JSON.stringify([c.session, c.scene])}
       rig={rig}
       disabled={disabled}
+      card={card}
       scenes={c.scenes.scenes}
       base={c.scene}
       control={c}
@@ -42,6 +47,7 @@ export function Morph({ state, rig, disabled }: Props) {
 function MorphControl({
   rig,
   disabled,
+  card,
   scenes,
   base,
   control: c,
@@ -150,25 +156,37 @@ function MorphControl({
       sending.current = false;
     }
   }
+  const percent = Math.round((c.morph?.position ?? 0) * 100) + '%';
+  const show = () => {
+    setTarget(
+      c.morph && (c.morph.position || c.morph.destination)
+        ? c.morph.target
+        : '',
+    );
+    set(null);
+    setError('');
+    setOpen(true);
+  };
   return (
     <>
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={disabled}
-        onClick={() => {
-          setTarget(
-            c.morph && (c.morph.position || c.morph.destination)
-              ? c.morph.target
-              : '',
-          );
-          set(null);
-          setError('');
-          setOpen(true);
-        }}
-      >
-        Morph{c.morph ? ' · ' + Math.round(c.morph.position * 100) + '%' : ''}
-      </Button>
+      {card ? (
+        <ActionCard
+          icon={<Intersect />}
+          title="Morph"
+          value={c.morph ? percent : undefined}
+          active={!!c.morph?.position}
+          disabled={disabled}
+          onClick={show}
+        >
+          Blend smoothly from {scenes.find((s) => s.id === base)?.name} into
+          another scene
+        </ActionCard>
+      ) : (
+        <Button variant="ghost" size="sm" disabled={disabled} onClick={show}>
+          <Intersect aria-hidden="true" /> Morph
+          {c.morph ? ' · ' + percent : ''}
+        </Button>
+      )}
       {open && (
         <AdjustmentDialog
           title="Morph"
