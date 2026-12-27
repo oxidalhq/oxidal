@@ -26,15 +26,19 @@ const WIDTHS = [
 ];
 // The four display modes (Settings › Display); Storybook switches them with
 // the `display` global, which sets the page's data-display.
-const MODES = ['default', 'stage', 'sunlight', 'epaper'];
+// `--quick` checks only the first one, for a large change before a push.
+const quick = process.argv.includes('--quick');
+const MODES = quick ? ['default'] : ['default', 'stage', 'sunlight', 'epaper'];
 // Colour contrast is checked in each non-default mode on the device that
 // uses it: phones outdoors and at night, the BOOX in e-paper.
-const CONTRAST = [
-  ['iPhone 16', 'stage'],
-  ['iPhone 16', 'sunlight'],
-  ['BOOX portrait', 'epaper'],
-  ['Z Fold 4 cover', 'epaper'],
-];
+const CONTRAST = quick
+  ? []
+  : [
+      ['iPhone 16', 'stage'],
+      ['iPhone 16', 'sunlight'],
+      ['BOOX portrait', 'epaper'],
+      ['Z Fold 4 cover', 'epaper'],
+    ];
 // These viewports scroll, pan or cut off their contents on purpose.
 const SCROLLERS =
   '[data-slot=route],[data-slot=chain],[data-slot=chain-canvas],[data-slot=pan-zoom],[data-slot=tabs-list],[data-slot=stem-mixer],[data-slot=scroll-area],[data-slot=sheet-viewer],[data-slot=setup-art],.orb-stage';

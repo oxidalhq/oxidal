@@ -10,7 +10,7 @@ import { existsSync, globSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Enough for a screen and its parts. More would take over ten minutes here.
+// Enough for a screen and its parts. More would take too long in every mode.
 const MOST_LAYOUT_STORIES = 200;
 const app = fileURLToPath(new URL('..', import.meta.url));
 const root = resolve(app, '../..');
@@ -81,8 +81,10 @@ const shared = [...changed].some(
     file === join(app, 'vite.config.ts') ||
     (file.startsWith(ui) && !/\.tsx?$/.test(file) && !file.endsWith('.md')),
 );
-const files = globSync('**/*.stories.{ts,tsx}', { cwd: ui })
-  .map((file) => join(ui, file))
+const files = [ui, join(app, 'baseline')]
+  .flatMap((cwd) =>
+    globSync('**/*.stories.{ts,tsx}', { cwd }).map((file) => join(cwd, file)),
+  )
   .filter((file) => shared || usesChange(file))
   .map((file) => relative(root, file))
   .sort();
@@ -122,18 +124,20 @@ if (
     ({ type, importPath }) =>
       type === 'story' && files.includes(relative(root, join(app, importPath))),
   ).length;
-  if (count > MOST_LAYOUT_STORIES)
-    console.log(`The weekly CI run checks the layout of these ${count} stories.`);
-  // The narrowest and the widest screen. CI checks the ones between.
-  else
-    await Promise.all(
-      ['Z Fold 4 cover', 'Laptop'].map((device) =>
-        run(
-          `Layout on ${device}`,
-          'node',
-          ['scripts/layout.mjs', `--files=${files.join(',')}`],
-          { OXIDAL_LAYOUT_DEVICE: device },
-        ),
+  // A phone, a tablet and a computer. The weekly CI run checks every size. A
+  // large change checks every story, but only in the default display mode.
+  const large = count > MOST_LAYOUT_STORIES;
+  await Promise.all(
+    ['Z Fold 4 cover', 'BOOX portrait', 'Laptop'].map((device) =>
+      run(
+        `Layout on ${device}`,
+        'node',
+        [
+          'scripts/layout.mjs',
+          large ? '--quick' : `--files=${files.join(',')}`,
+        ],
+        { OXIDAL_LAYOUT_DEVICE: device },
       ),
-    );
+    ),
+  );
 }
