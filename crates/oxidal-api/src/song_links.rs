@@ -80,6 +80,35 @@ pub struct Update {
     pub mix: Option<MixLink>,
 }
 
+/// Only this module writes the file. A running split holds the wider song
+/// lock for minutes, so saving a preset must not wait for that one.
+static WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// A saved preset keeps its backing track when a new version replaces it.
+pub(crate) fn follow(
+    store: &Store,
+    old: &LibraryReference,
+    new: &LibraryReference,
+) -> Result<(), MediaError> {
+    let _write = WRITE.lock().unwrap_or_else(|e| e.into_inner());
+    let mut record = load(store)?;
+    if old == new || !record.links.iter().any(|entry| entry.target.preset == *old) {
+        return Ok(());
+    }
+    record.links.retain(|entry| entry.target.preset != *new);
+    for entry in &mut record.links {
+        if entry.target.preset == *old {
+            entry.target.preset = new.clone();
+        }
+    }
+    record.revision = new_id();
+    write_atomic(
+        &path(store),
+        &serde_json::to_vec(&record).expect("links serialize"),
+    )?;
+    Ok(())
+}
+
 fn path(store: &Store) -> PathBuf {
     store.root().join("song-links.json")
 }
@@ -154,6 +183,7 @@ pub(crate) async fn update(
     let guard = shared.library_access.clone().read_owned().await;
     song_api::change(shared, move |store, shared| {
         let _guard = guard;
+        let _write = WRITE.lock().unwrap_or_else(|e| e.into_inner());
         let mut record = load(store)?;
         if record.revision != request.expected {
             return Err(SongError::Stale);

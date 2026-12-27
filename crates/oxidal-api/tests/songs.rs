@@ -643,6 +643,54 @@ async fn prepared_song_mixes_save_reopen_cue_and_export_both_stem_counts() {
     app = router(config.clone()).unwrap();
     let (_, restored_order) = json_request(&app, "GET", order_path, Value::Null).await;
     assert_eq!(restored_order, reordered);
+    // An edited preset keeps its backing track and chord sheet, and so does the
+    // version before when the player goes back to it.
+    let sheet_links = "/media/sheets/links";
+    let page = json_request(&app, "GET", sheet_links, Value::Null).await.1;
+    let (status, linked) = json_request(&app, "PUT", sheet_links, json!({
+        "expected":page["registry_revision"],"target":{"kind":"preset","preset":{"kind":"rig","id":rig}},"sheet":sheet_id,
+    })).await;
+    assert_eq!(status, 200, "{linked}");
+    let first = json_request(&app, "GET", &format!("/presets/rigs/{rig}"), Value::Null)
+        .await
+        .1["manifest"]
+        .clone();
+    let mut second = first.clone();
+    second["name"] = "Edited name".into();
+    let mut held = rig.clone();
+    for manifest in [&second, &first] {
+        let resources: serde_json::Map<_, _> = manifest["resources"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| {
+                let id = r["id"].as_str().unwrap();
+                (
+                    id.into(),
+                    json!({"kind":"bundle","revision":held,"resource":id}),
+                )
+            })
+            .collect();
+        let (status, saved) = json_request(&app, "POST", "/presets/rigs", json!({
+            "manifest_json":manifest.to_string(),"resources":resources,"source":{"kind":"rig","id":held},
+        })).await;
+        assert_eq!(status, 200, "{saved}");
+        assert_ne!(saved["revision"], held.as_str());
+        held = saved["revision"].as_str().unwrap().to_owned();
+        let songs = json_request(&app, "GET", "/media/song-links", Value::Null)
+            .await
+            .1;
+        let songs = songs["links"].as_array().unwrap();
+        assert_eq!(songs.len(), 2);
+        assert!(
+            songs
+                .iter()
+                .all(|l| l["target"]["preset"]["id"] == held.as_str())
+        );
+        let sheets = json_request(&app, "GET", sheet_links, Value::Null).await.1;
+        assert_eq!(sheets["links"][0]["target"]["preset"]["id"], held.as_str());
+        assert_eq!(sheets["links"][0]["available"], true);
+    }
     let (_, restored) = json_request(&app, "GET", "/player", Value::Null).await;
     assert_eq!(restored["track"]["id"], asset);
     assert_eq!(restored["stems"]["split"], "01JD2W8T3N8M4K6V0P7Q9R1S2V");
@@ -731,7 +779,9 @@ async fn prepared_song_mixes_save_reopen_cue_and_export_both_stem_counts() {
             .0,
         422
     );
-    let mut latest = latest_links;
+    let mut latest = json_request(&app, "GET", "/media/song-links", Value::Null)
+        .await
+        .1;
     for target in &targets {
         let (status, result) = json_request(
             &app,

@@ -298,6 +298,22 @@ async fn read_with(
     }
 }
 
+/// A saved preset keeps its chord sheet when a new version replaces it. The
+/// preset is saved by then, so an unreadable registry is left for its own page.
+pub(super) fn follow(
+    shared: &Shared,
+    store: &Store,
+    old: &LibraryReference,
+    new: &LibraryReference,
+) {
+    let _lock = shared.sheet_write.lock();
+    if let Ok(mut registry) = Registry::load(store)
+        && registry.follow(old, new)
+    {
+        let _ = registry.save(store);
+    }
+}
+
 async fn write_with(
     shared: Arc<Shared>,
     work: impl FnOnce(&Store, &Shared) -> Result<Response, SheetError> + Send + 'static,

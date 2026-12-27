@@ -616,6 +616,7 @@ pub async fn publish(
     }
     let calibration = shared.calibration.clone();
     let mono = shared.levels.current().mono;
+    let worker = shared.clone();
     job(shared, false, move |root| {
         if request.working && (request.source.is_none() || request.version_target.is_some()) {
             return Err(Error::Invalid("A working copy names its source"));
@@ -812,7 +813,14 @@ pub async fn publish(
             // the scene id, so renaming or reordering scenes keeps them.
             // Assignments of a removed scene, path or block are dropped, and
             // the map moves so the earlier revision keeps no copy.
-            oxidal_presets::MidiMapStore::new(root.clone()).follow_rig(&manifest, source, &oxidal_presets::LibraryReference { kind: oxidal_presets::LibraryKind::Rig, id: revision.clone() }, false)?;
+            let saved = oxidal_presets::LibraryReference { kind: oxidal_presets::LibraryKind::Rig, id: revision.clone() };
+            oxidal_presets::MidiMapStore::new(root.clone()).follow_rig(&manifest, source, &saved, false)?;
+            // Its backing track and chord sheet follow too. The preset is saved
+            // by now, so a damaged link file must not report a failed save.
+            if let Ok(media) = &worker.media {
+                let _ = crate::song_links::follow(media, source, &saved);
+                crate::sheets::follow(&worker, media, source, &saved);
+            }
         }
         if let Some(source) = request.source {
             let target = oxidal_presets::LibraryReference {

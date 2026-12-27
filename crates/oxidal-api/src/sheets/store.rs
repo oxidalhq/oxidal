@@ -8,7 +8,7 @@ use super::{
 };
 use crate::media::{MediaError, Store, new_id, sync_dir, valid_id, valid_title};
 use axum::http::StatusCode;
-use oxidal_presets::LibraryKind;
+use oxidal_presets::{LibraryKind, LibraryReference};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -418,6 +418,25 @@ impl Registry {
         }
         self.revision = new_id();
         Ok(())
+    }
+
+    /// Moves the link of a replaced preset version to the new one.
+    /// Returns false when there was nothing to move.
+    pub(super) fn follow(&mut self, old: &LibraryReference, new: &LibraryReference) -> bool {
+        let at = |preset: &LibraryReference| SheetTarget::Preset {
+            preset: preset.clone(),
+        };
+        if old == new || !self.links.iter().any(|link| link.target == at(old)) {
+            return false;
+        }
+        self.links.retain(|link| link.target != at(new));
+        for link in &mut self.links {
+            if link.target == at(old) {
+                link.target = at(new);
+            }
+        }
+        self.revision = new_id();
+        true
     }
 
     fn bytes(&self) -> Result<Vec<u8>, SheetError> {
