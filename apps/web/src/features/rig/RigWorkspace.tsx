@@ -48,7 +48,9 @@ const FIGURES_FROM = 1200;
 /** The chain area's width, so the map keeps clear of the edge lanes. */
 function useWidth() {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
-  const [width, setWidth] = useState(0);
+  // The window's width stands in until the first measurement, so the rig is
+  // not fitted once with a narrow screen's margins.
+  const [width, setWidth] = useState(() => window.innerWidth);
   useEffect(() => {
     if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(([entry]) => {

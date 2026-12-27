@@ -679,6 +679,9 @@ export function ChainCanvas({
   useEffect(() => {
     if (wasRows.current === fitRows) return;
     wasRows.current = fitRows;
+    // Not shown yet, as when the app opens in Gig Mode: the first size report
+    // opens the chain at reading size.
+    if (!lastFrame.current) return;
     refitPending.current = true;
     // When the size does not change, the observer never reports; fit anyway.
     const fallback = window.setTimeout(() => {
