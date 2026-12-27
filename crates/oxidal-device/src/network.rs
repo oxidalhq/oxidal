@@ -218,13 +218,17 @@ fn network_profile(interface: &str, ssid: &str, mode: ProfileMode<'_>, uuid: &st
     };
     let ssid_bytes = ssid.bytes().map(|b| format!("{b};")).collect::<String>();
     format!(
-        "[connection]\nid={}\nuuid={uuid}\ntype=wifi\ninterface-name={interface}\nautoconnect=false\nautoconnect-priority={}\n[wifi]\nmode={}\nssid={ssid_bytes}\n{}{security}[ipv4]\nmethod={}\n{}[ipv6]\nmethod=disabled\n",
+        "[connection]\nid={}\nuuid={uuid}\ntype=wifi\ninterface-name={interface}\nautoconnect=false\nautoconnect-priority={}\n[wifi]\nmode={}\nssid={ssid_bytes}\n{}{security}[ipv4]\nmethod={}\n{}[ipv6]\nmethod={}\n",
         if ap { "oxidal-hotspot" } else { "oxidal-wifi" },
         if ap { -100 } else { 100 },
         if ap { "ap" } else { "infrastructure" },
         if ap { "band=bg\n" } else { "" },
         if ap { "shared" } else { "auto" },
-        if ap { "address1=10.42.0.1/24\n" } else { "" }
+        if ap { "address1=10.42.0.1/24\n" } else { "" },
+        // Computers ask for the IPv6 address of oxidal.local too, and some wait
+        // five seconds when none exists. A link-local one answers at once and
+        // cannot be reached from outside the home network.
+        if ap { "disabled" } else { "link-local" }
     )
 }
 
@@ -2585,6 +2589,11 @@ mod tests {
         assert!(text.contains("psk=\\spass\\\\word\\s\n"));
         assert!(text.contains("ssid=83;116;117;100;105;111;58;111;110;101;\n"));
         assert!(text.contains("autoconnect=false"));
+        assert!(text.ends_with("[ipv6]\nmethod=link-local\n"));
+        assert!(
+            profile("wlan0", "Oxidal", "password", true, "id")
+                .ends_with("[ipv6]\nmethod=disabled\n")
+        );
         assert!(
             Command::Forget {
                 uuid: uuid("Studio:one")

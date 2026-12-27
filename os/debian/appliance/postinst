@@ -21,8 +21,15 @@ if [ "$1" = configure ]; then
     plymouth-set-default-theme oxidal
     if command -v update-initramfs > /dev/null; then update-initramfs -u; fi
   fi
+  # Saved Wi-Fi networks get the local IPv6 address that new ones have. It
+  # applies the next time each one connects; the hotspot stays as it is.
+  for saved in /etc/NetworkManager/system-connections/oxidal-*.nmconnection; do
+    [ -f "$saved" ] && grep -qx 'id=oxidal-wifi' "$saved" || continue
+    sed -i '/^\[ipv6\]$/,/^\[/ s/^method=disabled$/method=link-local/' "$saved"
+  done
   if [ -d /run/systemd/system ]; then
     systemctl daemon-reload
+    nmcli connection reload || true
     if [ -e /run/oxidal-appliance-new-install ]; then
       echo 'Restart the device to finish setting up Oxidal OS.'
     else
