@@ -207,7 +207,7 @@ The browser sends the owner session, source revision and control revision to `PO
 ### Even out a saved preset
 
 1. Save and play any draft first. Unsaved edits stay out of the measurement.
-2. Choose **Even out this preset** from **Boost** or **Rig preferences** in the bottom bar. On a smaller Focus screen, open **Tools**.
+2. Choose **Even out this preset** from **Boost** or **Rig preferences** in the bottom bar. On a smaller Focus screen, open **Tools → Rig preferences**.
 3. Allow a break in playing. The device runs the reference phrase through the saved version, including every scene of a mixed rig, then applies the correction.
 
 Factory sounds include reference measurements. A direct stereo copy of a measured TONE3000 chain can reuse its reading if the file and output mode match. Measure again after editing the signal path or changing between Mono and Stereo.

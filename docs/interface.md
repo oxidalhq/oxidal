@@ -25,7 +25,7 @@ restart audio.
 
 ### Rig preferences
 
-Open the gear marked **Ask** on the bottom bar, or **Tools** on a smaller Focus screen. The browser remembers both settings.
+Open the gear marked **Ask** on the bottom bar, or **Tools → Rig preferences** on a smaller Focus screen. The browser remembers both settings.
 
 - **Ask** keeps the normal confirmation when opening another preset would discard edits. **Auto-discard** skips that confirmation when switching presets, including unsaved working copies. Selecting it does not change the playing rig. Choose **Ask** again before editing sounds you want to keep. Creating an empty preset and manually discarding changes still require confirmation.
 - **[Rig spillover](mixed-engine.md#spillover-and-scene-blend)** sets whether echoes and reverb continue when leaving this rig for another prepared rig. For transitions within the rig, use **⋯ → Scene change → Blend** in the scene row.

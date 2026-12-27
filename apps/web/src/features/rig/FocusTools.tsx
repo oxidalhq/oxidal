@@ -5,7 +5,6 @@
 import {
   ArrowLeft,
   BookOpen,
-  CaretRight,
   ChartLine,
   Faders,
   FileText,
@@ -24,6 +23,7 @@ import {
   Record,
   SlidersHorizontal,
   Stack,
+  ToggleLeft,
   Waveform,
   WifiHigh,
 } from '@phosphor-icons/react';
@@ -44,12 +44,14 @@ import {
   SheetHeader,
   SheetTrigger,
 } from '@oxidal/design-system/components/sheet';
+import { SkeletonRows } from '@oxidal/design-system/components/states';
 import { Eyebrow } from '@oxidal/design-system/components/text';
 import {
   matchesRigPreferences,
   useAutoDiscard,
 } from '@oxidal/design-system/lib/rig-preferences';
 import { MetronomeButton } from '@oxidal/design-system/patterns/metronome';
+import { LoadingScreen } from '@oxidal/design-system/patterns/skeletons';
 import { CaptureArtworkSetting } from '@oxidal/design-system/widgets/capture-cover';
 
 import type { RigControl, RigDocument } from '../../api';
@@ -108,6 +110,12 @@ const groups = [
       ['network', 'Network', WifiHigh, 'Wi-Fi'],
       ['accounts', 'TONE3000 account', Stack, 'Sign in'],
       ['settings', 'All settings', Gear, 'Display, storage and power'],
+      [
+        'preferences',
+        'Rig preferences',
+        ToggleLeft,
+        'Switching, spillover, labels and artwork',
+      ],
     ],
   ],
 ] as const;
@@ -120,8 +128,10 @@ const dock = (id: Tool): id is ToolId =>
   id === 'setlist' ||
   id === 'tuner' ||
   id === 'venue';
+const artwork = 'block pictures artwork capture photos drawings';
 
-function ToolsList({
+/** The tools first, two to a row. Search also finds what a page holds. */
+export function ToolsList({
   query,
   choose,
 }: {
@@ -132,14 +142,15 @@ function ToolsList({
   const visible = groups
     .map(([title, items]) => ({
       title,
-      items: items.filter(([, name, , hint]) =>
-        (name + ' ' + hint + ' ' + title).toLowerCase().includes(match),
+      items: items.filter(
+        ([id, name, , hint]) =>
+          (name + ' ' + hint + ' ' + title).toLowerCase().includes(match) ||
+          (id === 'preferences' &&
+            (matchesRigPreferences(match) || artwork.includes(match))),
       ),
     }))
     .filter((g) => g.items.length);
-  const artwork = 'nam block artwork capture photos'.includes(match);
-  const preferences = matchesRigPreferences(match);
-  if (!visible.length && !artwork && !preferences)
+  if (!visible.length)
     return (
       <p role="status" className="text-sm text-muted-foreground">
         No matching tools.
@@ -147,21 +158,20 @@ function ToolsList({
     );
   return (
     <>
-      {preferences && <RigPreferences />}
-      {artwork && <CaptureArtworkSetting />}
       {visible.map(({ title, items }) => (
         <section key={title} className="grid gap-1">
           <Eyebrow>{title}</Eyebrow>
-          {items.map(([id, name, Icon, hint]) => (
-            <Button
-              className="h-auto min-h-12 justify-start gap-3 px-2 py-2 text-left"
-              variant="ghost"
-              key={id}
-              aria-label={name}
-              onClick={() => choose(id)}
-            >
-              <Icon aria-hidden="true" />
-              <span className="grid flex-1 gap-1">
+          <div className="grid grid-cols-2 gap-x-2">
+            {items.map(([id, name, Icon, hint]) => (
+              <Button
+                className="h-auto min-h-touch min-w-0 justify-start gap-2 px-2 text-left whitespace-normal"
+                variant="ghost"
+                key={id}
+                aria-label={name}
+                title={hint}
+                onClick={() => choose(id)}
+              >
+                <Icon aria-hidden="true" />
                 {id === 'tone3000' ? (
                   <img
                     src="/brand/credits/tone3000.svg"
@@ -169,15 +179,11 @@ function ToolsList({
                     className="h-4 w-auto"
                   />
                 ) : (
-                  name
+                  <span className="min-w-0">{name}</span>
                 )}
-                <span className="text-xs font-normal text-muted-foreground">
-                  {hint}
-                </span>
-              </span>
-              <CaretRight />
-            </Button>
-          ))}
+              </Button>
+            ))}
+          </div>
         </section>
       ))}
     </>
@@ -271,7 +277,18 @@ export function FocusTools({
     requestAnimationFrame(() => list.current?.focus());
   };
   let content: ReactNode;
-  if (panel === 'transpose')
+  if (panel === 'tempo') content = <MetronomeTool />;
+  else if (panel === 'preferences')
+    content = (
+      <>
+        <RigPreferences />
+        {/* A menu row elsewhere: line it up with this page's edge. */}
+        <div className="-mx-2">
+          <CaptureArtworkSetting />
+        </div>
+      </>
+    );
+  else if (panel === 'transpose')
     content = (
       <>
         {shift.panel}
@@ -280,10 +297,16 @@ export function FocusTools({
         </p>
       </>
     );
-  else if (panel === 'tempo') content = <MetronomeTool />;
   else if (panel)
     content = (
-      <Suspense fallback={<span role="status">Opening {title}…</span>}>
+      <Suspense
+        fallback={
+          <LoadingScreen
+            label={'Opening ' + title}
+            skeleton={<SkeletonRows rows={6} />}
+          />
+        }
+      >
         <ToolPanel
           key={panel}
           panel={panel}
@@ -326,7 +349,10 @@ export function FocusTools({
         <SheetContent
           onOpenChange={change}
           className={
-            panel && panel !== 'tempo' && panel !== 'transpose'
+            panel &&
+            panel !== 'tempo' &&
+            panel !== 'preferences' &&
+            panel !== 'transpose'
               ? 'md:w-[min(50rem,88vw)]'
               : ''
           }

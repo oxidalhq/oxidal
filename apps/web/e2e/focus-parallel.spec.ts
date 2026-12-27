@@ -474,10 +474,10 @@ async function exerciseParallelRig(
       await tools
         .getByRole('searchbox', { name: 'Find a tool' })
         .fill('buffer');
-      const open = tools.getByRole('button', {
-        name: 'Rig performance',
-        exact: true,
-      });
+      await tools.getByRole('button', { name: 'Rig preferences' }).click();
+      const open = page
+        .getByRole('dialog', { name: 'Rig preferences', exact: true })
+        .getByRole('button', { name: 'Rig performance', exact: true });
       await open.click();
       const sheet = page.getByRole('dialog', {
         name: 'Rig performance',
@@ -580,7 +580,10 @@ async function exerciseParallelRig(
       await tools
         .getByRole('searchbox', { name: 'Find a tool' })
         .fill('spillover');
-      const spill = tools.getByRole('group', { name: 'Rig spillover' });
+      await tools.getByRole('button', { name: 'Rig preferences' }).click();
+      const spill = page
+        .getByRole('dialog', { name: 'Rig preferences', exact: true })
+        .getByRole('group', { name: 'Rig spillover' });
       await spill.getByRole('button', { name: 'Preserve' }).click();
       await expect(
         spill.getByRole('button', { name: 'Apply and reload' }),
@@ -786,15 +789,23 @@ async function exerciseParallelRig(
     await button('Pin Echo A').click();
     await button('Tools').click();
     const tools = page.getByRole('dialog', { name: 'Tools', exact: true });
-    await tools.getByLabel('Side labels').selectOption('XL');
-    await tools
+    await tools.getByRole('button', { name: 'Rig preferences' }).click();
+    const preferences = page.getByRole('dialog', {
+      name: 'Rig preferences',
+      exact: true,
+    });
+    await preferences.getByLabel('Side labels').selectOption('XL');
+    await preferences
       .getByRole('button', { name: 'Auto-discard', exact: true })
       .click();
     await expect(
-      tools.getByRole('button', { name: 'Auto-discard', exact: true }),
+      preferences.getByRole('button', { name: 'Auto-discard', exact: true }),
     ).toHaveAttribute('aria-pressed', 'true');
-    await tools.getByRole('button', { name: 'Ask', exact: true }).click();
-    await tools.getByLabel('Side labels').selectOption('Default');
+    await preferences.getByRole('button', { name: 'Ask', exact: true }).click();
+    await preferences.getByLabel('Side labels').selectOption('Default');
+    await preferences
+      .getByRole('button', { name: 'Tools', exact: true })
+      .click();
     await tools.getByRole('searchbox', { name: 'Find a tool' }).fill('LV2');
     await tools.getByRole('button', { name: 'Installed effects' }).click();
     const effects = page.getByRole('dialog', { name: 'Installed effects' });
