@@ -783,6 +783,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
             post(capture_rig::build).layer(DefaultBodyLimit::max(4096)),
         )
         .route("/presets/rigs/{revision}", get(rig_library::read))
+        .route("/presets/rigs/{revision}/blocks", get(rig_library::blocks))
         .route(
             "/presets/rigs/{revision}/sleep-plan",
             get(rig_library::sleep_plan),

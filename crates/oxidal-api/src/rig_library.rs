@@ -521,6 +521,28 @@ pub async fn read(State(shared): State<Arc<Shared>>, Path(revision): Path<String
     })
     .await
 }
+/// The NAM and IR blocks of every TONE3000 preset inside a saved rig, by the
+/// preset's SHA-256. A rig carries its own copies, which the preset library may
+/// not list. No audio starts and nothing is imported.
+pub async fn blocks(State(shared): State<Arc<Shared>>, Path(revision): Path<String>) -> Response {
+    if !valid_revision(&revision) {
+        return failure(StatusCode::UNPROCESSABLE_ENTITY, "Invalid rig revision");
+    }
+    job(shared, true, move |root| {
+        let bundle = BundleStore::new(root.join("bundles")).read(&revision)?;
+        let mut blocks = std::collections::BTreeMap::new();
+        for resource in &bundle.manifest().resources {
+            if resource.kind != oxidal_presets::manifest::ResourceKind::Tone3000Preset {
+                continue;
+            }
+            if let Some(bytes) = bundle.resource(&resource.id) {
+                blocks.insert(resource.sha256.clone(), oxidal_presets::layout(bytes)?);
+            }
+        }
+        Ok::<_, Error>(blocks)
+    })
+    .await
+}
 pub async fn sleep_plan(
     State(shared): State<Arc<Shared>>,
     Path(revision): Path<String>,

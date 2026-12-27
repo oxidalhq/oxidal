@@ -2311,6 +2311,21 @@ async fn portable_library_publishes_verified_revisions_without_changing_audio() 
     // A saved rig's TONE3000 file can be copied into the library for offline
     // settings edits (7.3); the same bytes resolve to the same original.
     let rev = native["revision"].as_str().unwrap();
+    // The rig lists the blocks of its own copy, by the file's SHA-256.
+    let blocks = get(&c, &url, &format!("presets/rigs/{rev}/blocks")).await;
+    assert_eq!(blocks.as_object().unwrap().len(), 1);
+    assert_eq!(
+        blocks[id],
+        serde_json::to_value(oxidal_presets::layout(bytes).unwrap()).unwrap()
+    );
+    for (unknown, status) in [("0".repeat(64), 404), ("not-a-rig".to_string(), 422)] {
+        let response = c
+            .get(format!("{url}/presets/rigs/{unknown}/blocks"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), status);
+    }
     let copied = c
         .post(format!("{url}/presets/rigs/{rev}/resources/payload/import"))
         .send()

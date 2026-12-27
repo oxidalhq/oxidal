@@ -279,6 +279,10 @@ each path of a split in turn before what follows the paths, with `bypassed` for
 a block saved turned off. A library list draws a preset's chain from it without
 opening the preset; it names effects from its own plugin catalog.
 
+`GET /api/v1/presets/rigs/{revision}/blocks` lists the NAM and IR blocks inside
+each TONE3000 preset the rig carries, keyed by the preset's SHA-256. It reads
+the rig's own copies, so the preset library does not need to hold them.
+
 ## Whole-native authoring and portable instance settings
 
 Whole-native blocks support live control and EQ edits, NAM and IR audition, and
