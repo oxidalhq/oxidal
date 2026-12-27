@@ -27,7 +27,13 @@ import { MuteToggle } from './rig-top-bar';
 
 type Props = Pick<
   CapsuleShell,
-  'muted' | 'onMute' | 'muteDisabled' | 'menu' | 'presetName' | 'wordmark'
+  | 'muted'
+  | 'onMute'
+  | 'muteDisabled'
+  | 'menu'
+  | 'presetName'
+  | 'wordmark'
+  | 'credit'
 > & {
   identity: Ref<HTMLSpanElement>;
   actions: Ref<HTMLSpanElement>;
@@ -52,6 +58,7 @@ export function FocusNavigation({
   menu,
   presetName,
   wordmark,
+  credit,
 }: Props) {
   const compact = useMedia('(max-width: 47.99rem)');
   const tray = useId();
@@ -67,28 +74,34 @@ export function FocusNavigation({
         className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[calc(var(--safe-top,0px)+4.5rem)] bg-linear-to-b from-background via-background/80 to-transparent [[data-display=epaper]_&]:hidden"
       />
       <div className="flex min-w-0 items-center gap-0.5 lg:contents md:pointer-fine:relative md:pointer-fine:translate-y-6 md:pointer-fine:pt-8">
-        <Button
-          size="sm"
-          className="pointer-events-auto h-11 shrink-0 px-1 max-sm:min-w-11 lg:justify-self-start md:pointer-fine:absolute md:pointer-fine:top-0 md:pointer-fine:left-0 md:pointer-fine:h-6 md:pointer-fine:gap-2 lg:pointer-fine:static lg:pointer-fine:h-11"
-          variant="ghost"
-          title="Oxidal · Library"
-          aria-label="Library"
-          onClick={() => onNavigate('library')}
-        >
-          <picture>
-            {/* A phone keeps only the ø, so the preset name has room. */}
-            <source media="(max-width: 39.99rem)" srcSet="/brand/mark.svg" />
-            <img
-              src={wordmark || '/brand/wordmark.svg'}
-              alt="Oxidal"
-              className={cn(
-                'h-auto w-[90px] max-sm:size-5 md:w-[108px]',
-                'max-sm:[[data-display=stage]_&]:invert',
-                !wordmark && '[[data-display=stage]_&]:invert',
-              )}
-            />
-          </picture>
-        </Button>
+        <div className="contents lg:flex lg:min-w-0 lg:items-center lg:gap-2 lg:justify-self-start">
+          <Button
+            size="sm"
+            className="pointer-events-auto h-11 shrink-0 px-1 max-sm:min-w-11 lg:justify-self-start md:pointer-fine:absolute md:pointer-fine:top-0 md:pointer-fine:left-0 md:pointer-fine:h-6 md:pointer-fine:gap-2 lg:pointer-fine:static lg:pointer-fine:h-11"
+            variant="ghost"
+            title="Oxidal · Library"
+            aria-label="Library"
+            onClick={() => onNavigate('library')}
+          >
+            <picture>
+              {/* A phone keeps only the ø, so the preset name has room. */}
+              <source media="(max-width: 39.99rem)" srcSet="/brand/mark.svg" />
+              <img
+                src={wordmark || '/brand/wordmark.svg'}
+                alt="Oxidal"
+                className={cn(
+                  'h-auto w-[90px] max-sm:size-5 md:w-[108px]',
+                  'max-sm:[[data-display=stage]_&]:invert',
+                  !wordmark && '[[data-display=stage]_&]:invert',
+                )}
+              />
+            </picture>
+          </Button>
+          {/* A phone, upright or on its side, keeps this line at the bottom. */}
+          <div className="mr-2 hidden min-w-0 shrink-[999] md:pointer-fine:absolute md:pointer-fine:top-0 md:pointer-fine:left-[8.25rem] lg:pointer-fine:static [&_a]:pointer-events-auto [@media(min-width:680px)_and_(min-height:561px)]:flex">
+            {credit}
+          </div>
+        </div>
         <div
           data-slot="focus-preset-nav"
           className="focus-nav-group pointer-events-auto flex min-w-0 items-center gap-0.5 lg:max-w-[48vw] lg:justify-self-center"

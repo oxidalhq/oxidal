@@ -227,7 +227,7 @@ export const RigProductFooter: StoryObj = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('link', { name: 'v0.1.0' })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: '0.1.0' })).toHaveAttribute(
       'href',
       `${REPOSITORY}/releases/tag/v0.1.0`,
     );
@@ -248,7 +248,7 @@ export const RigProductFooterBuild: StoryObj = {
       footer={
         <ProductFooter
           version="0.1.0"
-          build="3359a20"
+          build="dev"
           releaseHref={`${REPOSITORY}/releases/tag/v0.1.0`}
           author="Richard Sentino"
           aboutHref="#about"

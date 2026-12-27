@@ -45,6 +45,11 @@ flowchart LR
     Perform[Perform] -->|Edit| Canvas
 ```
 
+The version, author and licence sit beside the Oxidal logo on a computer, a
+tablet and an open folding phone. A long preset name takes that room when it
+needs it. On a phone they are one plain line under the controls.
+**Settings → About** always has them, with links.
+
 ### Move around the canvas
 
 | To                         | Do this                                                    |

@@ -382,6 +382,15 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
     display: none;
   }
 }
+/* Room for the version, author and licence under the controls of a phone. */
+@container (max-width: 679px) {
+  .focus-bottom {
+    bottom: 12px;
+  }
+  .focus-inspector {
+    bottom: 66px;
+  }
+}
 @container (max-width: 670px) {
   .focus-tools span,
   [data-focus-toggle] span {

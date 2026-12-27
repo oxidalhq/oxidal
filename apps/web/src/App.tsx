@@ -87,7 +87,7 @@ import {
   type Snapshot,
   type StorageState,
 } from './api';
-import { AppFooter } from './AppFooter';
+import { AppCredit, AppFooter } from './AppFooter';
 import { AppSearch } from './AppSearch';
 import { AudioSettings } from './AudioSettings';
 import { SplitStatus } from './components/media/NowPlaying';
@@ -796,6 +796,7 @@ function InstrumentApp({
             displayMode === 'stage'
               ? '/brand/wordmark-white.svg'
               : '/brand/wordmark.svg',
+          credit: lock.protect ? undefined : <AppCredit />,
           onHome: () => {
             window.location.hash = '#rig';
           },

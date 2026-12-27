@@ -799,12 +799,21 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   }
-  .rf header > .rf-wordmark {
+  .rf header > .rf-brand {
     justify-self: start;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .rf .rf-brand a {
+    pointer-events: auto;
+  }
+  .rf header .rf-brand > .rf-wordmark {
     padding-inline: 0.25rem;
     height: 44px;
   }
-  .rf header > .rf-wordmark img {
+  .rf header .rf-brand > .rf-wordmark img {
     width: 108px;
   }
   .rf header > .rf-toolbar {

@@ -56,6 +56,8 @@ export type CapsuleShell = {
   media?: React.ComponentProps<typeof FloatingCapsule>['media'];
   midi?: { name: string; connected: boolean };
   wordmark?: string;
+  /** The version and author, beside the Focus logo where the screen has room. */
+  credit?: React.ReactNode;
   /** The wordmark goes home (the Rig) when pressed. */
   onHome?: () => void;
 };
@@ -254,6 +256,7 @@ export function AppShell({
           onSearch={() => onSearch?.()}
           presetName={capsule.presetName}
           wordmark={capsule.wordmark}
+          credit={capsule.credit}
           muted={capsule.muted}
           onMute={capsule.onMute}
           muteDisabled={capsule.muteDisabled}

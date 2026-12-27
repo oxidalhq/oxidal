@@ -4,37 +4,49 @@
 
 import { ProductFooter } from '@oxidal/design-system/patterns/product-footer';
 
-import { AUTHOR, LICENCE, REPOSITORY, VERSION } from './productInfo';
+import {
+  AUTHOR,
+  DEVELOPMENT,
+  LICENCE,
+  REPOSITORY,
+  VERSION,
+} from './productInfo';
+
+const DETAILS = {
+  version: VERSION,
+  build: DEVELOPMENT ? 'dev' : undefined,
+  releaseHref: `${REPOSITORY}/releases/tag/v${VERSION}`,
+  author: AUTHOR,
+  aboutHref: '#settings/about',
+  licence: LICENCE,
+  licenceHref: `${REPOSITORY}/blob/main/LICENSE`,
+};
+
+/** The version, author and licence beside the Focus logo. @see docs/interface.md */
+export function AppCredit() {
+  return <ProductFooter {...DETAILS} beside />;
+}
 
 /**
  * The product footer: the release version, the author and the licence. It
  * takes no space of its own.
  *
- * Focus draws a canvas that never scrolls, so the label floats over the bottom
- * edge, above the phone controls' own line. A phone has no spare line there, so
- * Focus hides it. Classic scrolls, so the label sits in the page's bottom
- * padding at the end of the content and never prints over it.
+ * Focus shows these beside the logo. A phone has no room there, so it gets one
+ * line under the controls. That line is plain text on a phone: a thumb reaching
+ * for a control must not open a page. Classic scrolls, so the label sits in the
+ * page's bottom padding at the end of the content and never prints over it.
  * @see docs/interface.md
  */
 export function AppFooter({ focus }: { focus: boolean }) {
-  const label = (
-    <ProductFooter
-      className="leading-3"
-      version={VERSION}
-      releaseHref={`${REPOSITORY}/releases/tag/v${VERSION}`}
-      author={AUTHOR}
-      aboutHref="#settings/about"
-      licence={LICENCE}
-      licenceHref={`${REPOSITORY}/blob/main/LICENSE`}
-    />
-  );
+  const label = <ProductFooter {...DETAILS} />;
   if (focus)
     return (
       <div
         data-slot="app-footer"
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--app-bottom-height,0px)+2px)] z-strip flex justify-center max-[679px]:hidden [&_a]:pointer-events-auto"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--app-bottom-height,0px)+5px)] z-strip flex justify-center max-md:bottom-[calc(var(--app-bottom-height,0px)+3px)] [@media(min-width:680px)_and_(min-height:561px)]:hidden"
       >
-        {label}
+        {/* Its own background, so blocks panned behind it never print through. */}
+        <div className="rounded-full bg-background px-2">{label}</div>
       </div>
     );
   return (

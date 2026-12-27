@@ -505,28 +505,27 @@ export const DocksAndNotes: Story = {
 };
 
 const REPOSITORY = 'https://github.com/oxidalhq/oxidal';
-const footer = (
-  <ProductFooter
-    version="0.1.0"
-    releaseHref={`${REPOSITORY}/releases/tag/v0.1.0`}
-    author="Richard Sentino"
-    aboutHref="#about"
-    licence="AGPL-3.0"
-    licenceHref={`${REPOSITORY}/blob/main/LICENSE`}
-  />
-);
+const details = {
+  version: '0.1.0',
+  releaseHref: `${REPOSITORY}/releases/tag/v0.1.0`,
+  author: 'Richard Sentino',
+  aboutHref: '#about',
+  licence: 'AGPL-3.0',
+  licenceHref: `${REPOSITORY}/blob/main/LICENSE`,
+};
+const footer = <ProductFooter {...details} />;
+const credit = <ProductFooter {...details} beside />;
 
 /**
- * The product footer on the Focus canvas: one small label on the bottom edge,
- * under the scene and playback controls. The version, author and licence are separate links. Performing and the locked stage view
- * hide it, and so does a phone, where the controls leave no spare line. The
- * About page shows the same details.
+ * The version, author and licence: beside the logo where the screen has room,
+ * and one line under the controls on a phone. Performing and the locked stage
+ * view hide both. The About page shows the same details.
  */
 export const ProductFooterLine: Story = {
   name: 'Product footer',
-  render: () => <RigFocus example="studio" footer={footer} />,
+  render: () => <RigFocus example="studio" footer={footer} credit={credit} />,
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('link', { name: 'v0.1.0' })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: '0.1.0' })).toHaveAttribute(
       'href',
       `${REPOSITORY}/releases/tag/v0.1.0`,
     );
@@ -542,11 +541,9 @@ export const ProductFooterLine: Story = {
 /** The same line while performing: hidden, so the stage stays clear. */
 export const ProductFooterHiddenWhilePerforming: Story = {
   name: 'Product footer hidden while performing',
-  render: () => <RigFocus example="perform" footer={footer} />,
+  render: () => <RigFocus example="perform" footer={footer} credit={credit} />,
   play: async ({ canvas }) => {
-    await expect(
-      canvas.queryByRole('contentinfo', { name: 'About this build' }),
-    ).toBeNull();
+    await expect(canvas.queryByLabelText('About this build')).toBeNull();
   },
 };
 

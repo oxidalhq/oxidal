@@ -107,6 +107,7 @@ export function RigFocus({
   dockInset = 0,
   initialSelection,
   footer,
+  credit,
 }: {
   example?: Example;
   memory?: string;
@@ -117,6 +118,8 @@ export function RigFocus({
   initialSelection?: string | null;
   /** The product footer: a quiet line at the bottom edge, hidden while performing. */
   footer?: ReactNode;
+  /** The same details beside the logo, where the screen has room. */
+  credit?: ReactNode;
 }) {
   const [preset, setPreset] = useState(() => initialPreset(example));
   const [notes, setNotes] = useState(initialNotes);
@@ -163,6 +166,7 @@ export function RigFocus({
         dockInset,
         initialSelection,
         footer,
+        credit,
       }}
       versions={
         library[preset.id] ?? [
@@ -201,6 +205,7 @@ function Workspace({
   dockInset,
   initialSelection,
   footer,
+  credit,
   versions,
   save,
 }: {
@@ -230,6 +235,8 @@ function Workspace({
   dockInset: number;
   initialSelection?: string | null;
   footer?: ReactNode;
+  /** The same details beside the logo, where the screen has room. */
+  credit?: ReactNode;
   versions: Version[];
   save: (v: Version[]) => void;
 }) {
@@ -641,7 +648,12 @@ function Workspace({
           )}
         </div>
         <header className="rf-overlay">
-          {desktop && wordmark}
+          {desktop && (
+            <div className="rf-brand">
+              {wordmark}
+              {!perform && !protect && credit}
+            </div>
+          )}
           <div className="rf-name" role="group" aria-label="Preset and scenes">
             <small>
               {perform
