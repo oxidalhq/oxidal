@@ -352,6 +352,18 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
     pointer-events: none;
   }
 }
+.focus-shift {
+  display: none;
+  font-variant-numeric: tabular-nums;
+}
+.focus-rig:has(.focus-restore) .focus-shift {
+  display: inline;
+}
+@container (max-width: 980px) {
+  .focus-shift {
+    display: inline;
+  }
+}
 .focus-rehearsal {
   display: flex;
   align-items: center;

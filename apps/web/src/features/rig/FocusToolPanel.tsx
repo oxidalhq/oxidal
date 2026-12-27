@@ -26,7 +26,7 @@ export default function FocusToolPanel({
   choose,
   close,
 }: {
-  panel: Exclude<Panel, 'tempo'>;
+  panel: Exclude<Panel, 'tempo' | 'transpose'>;
   rig: ToolRig;
   choose: (id: Panel | 'library') => void;
   close: () => void;

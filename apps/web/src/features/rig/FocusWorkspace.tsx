@@ -403,7 +403,11 @@ export function FocusWorkspace({
             {open ? <CaretDown /> : <CaretUp />}
             <span>{open ? 'Fold' : 'Controls'}</span>
           </Button>
-          <FocusTools rig={rig} />
+          <FocusTools
+            rig={rig}
+            host={rig.matching?.manifest.oxidal}
+            controls={vm.state.control?.controls}
+          />
           {!narrow && barTrail}
         </div>
         <FocusCanvasTools

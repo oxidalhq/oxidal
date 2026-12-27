@@ -8,6 +8,7 @@ import {
   CaretLeft,
   CaretRight,
   DotsThree,
+  MusicNotes,
 } from '@phosphor-icons/react';
 import { useContext, useEffect, useRef, useState } from 'react';
 
@@ -58,6 +59,7 @@ import { OutLevelButton } from './MasterLevel';
 import { useMonitorReadings } from './monitorFeed';
 import { setPerform, usePerform } from './performState';
 import type { RigLaneVM } from './rigChain';
+import { useTranspose } from './Transpose';
 import { TunerButton } from './TunerButton';
 
 const FLOOR_DB = -60;
@@ -854,6 +856,7 @@ export function PerformView({
                 <MetronomeTool />
               </PopoverContent>
             </Popover>
+            <PerformTranspose />
             {!focus && <TunerButton />}
             {/* One height per row: these take the row's full height. */}
             <GuitarLane className="h-auto min-h-touch" />
@@ -934,5 +937,22 @@ export function PerformView({
         />
       </div>
     </section>
+  );
+}
+
+function PerformTranspose() {
+  const { panel, label, active } = useTranspose();
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant={active ? 'default' : 'outline'}>
+          <MusicNotes />
+          Transpose {label}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[min(22rem,calc(100vw-2rem))]">
+        {panel}
+      </PopoverContent>
+    </Popover>
   );
 }

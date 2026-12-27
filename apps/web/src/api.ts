@@ -1235,6 +1235,34 @@ export async function captureEngine(): Promise<CaptureEngine> {
   return body;
 }
 
+export type Transpose = Contract['transpose'];
+const validTranspose = ajv.compile<Transpose>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/Transpose',
+});
+
+export async function transpose(
+  update?: Transpose,
+  signal?: AbortSignal,
+): Promise<Transpose> {
+  const value = await presetResponse(
+    await fetch(
+      '/api/v1/transpose',
+      update
+        ? {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(update),
+            signal,
+          }
+        : { signal },
+    ),
+  );
+  if (!validTranspose(value))
+    throw new Error('Incompatible transpose settings');
+  return value;
+}
+
 export type UnitLevels = Contract['unit_levels'];
 const unitLevelsValidator = ajv.compile<UnitLevels>({
   $defs: schema.$defs,

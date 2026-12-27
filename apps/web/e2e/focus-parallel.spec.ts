@@ -100,10 +100,23 @@ test('mixed rig authoring: Routing opens inside the block panel and keeps the mo
   await exerciseParallelRig(page, request, 'routing');
 });
 
+test('global transpose follows the device and leaves the playing preset clean', async ({
+  page,
+  request,
+}) => {
+  await exerciseParallelRig(page, request, 'transpose');
+});
+
 async function exerciseParallelRig(
   page: Page,
   request: APIRequestContext,
-  scenario: 'controls' | 'spillover' | 'performance' | 'hover' | 'routing',
+  scenario:
+    | 'controls'
+    | 'spillover'
+    | 'performance'
+    | 'hover'
+    | 'routing'
+    | 'transpose',
 ) {
   test.setTimeout(150000);
   page.setDefaultTimeout(20000);
@@ -116,7 +129,9 @@ async function exerciseParallelRig(
           ? 'Hover Echoes'
           : scenario === 'routing'
             ? 'Routed Echoes'
-            : 'Spillover Echoes';
+            : scenario === 'transpose'
+              ? 'Transposed Echoes'
+              : 'Spillover Echoes';
   const echoes = [
     {
       ...lv2Effect(echo),
@@ -292,6 +307,85 @@ async function exerciseParallelRig(
     await expect(echoA).toBeVisible();
     await expect(echoB).toBeVisible();
 
+    if (scenario === 'transpose') {
+      const endpoint = '/api/v1/transpose';
+      const device = async () =>
+        (await (await request.get(endpoint)).json()) as {
+          revision: number;
+          semitones: number;
+          enabled: boolean;
+        };
+      const before = await device();
+      const open = async () => {
+        if (await button('Transpose Off').isVisible())
+          await button('Transpose Off').click();
+        else {
+          await button('Tools').click();
+          await page
+            .getByRole('dialog')
+            .getByRole('button', { name: 'Transpose', exact: true })
+            .click();
+        }
+      };
+      try {
+        await open();
+        const panel = page.getByRole('region', { name: 'Global transpose' });
+        const click = (name: string) =>
+          panel.getByRole('button', { name, exact: true }).click();
+        await click('Transpose −1');
+        await expect
+          .poll(device)
+          .toMatchObject({ enabled: true, semitones: -1 });
+        await expect(panel.getByLabel('Transpose interval')).toHaveText('−1');
+        const down = panel.getByRole('button', { name: 'Down one semitone' });
+        await expect(down).toBeEnabled();
+        await down.press('Enter');
+        await expect
+          .poll(device)
+          .toMatchObject({ enabled: true, semitones: -2 });
+        await click('Guitar transpose On');
+        await expect
+          .poll(device)
+          .toMatchObject({ enabled: false, semitones: -2 });
+        await page.reload();
+        await expect(page.getByTestId('active-preset')).toHaveText(name, {
+          timeout: 45000,
+        });
+        await expect(echoA).toBeVisible();
+        await open();
+        await expect(panel.getByLabel('Transpose interval')).toHaveText('−2');
+        const other = await request.post(endpoint, {
+          data: {
+            revision: (await device()).revision,
+            semitones: 2,
+            enabled: true,
+          },
+        });
+        expect(other.ok()).toBe(true);
+        await expect(panel.getByLabel('Transpose interval')).toHaveText('+2');
+        await page.route(endpoint, (route) => route.abort());
+        await expect(
+          page.getByText('Waiting for the device…', { exact: true }),
+        ).toBeVisible();
+        await page.unroute(endpoint);
+        await expect(panel.getByLabel('Transpose interval')).toHaveText('+2');
+        await click('Reset transpose');
+        await expect
+          .poll(device)
+          .toMatchObject({ enabled: false, semitones: 0 });
+        await page.getByRole('button', { name: 'Close tools' }).click();
+        await expect(
+          page.getByRole('status', { name: 'Unsaved preset changes' }),
+        ).toHaveCount(0);
+        expect(writes).toEqual([]);
+      } finally {
+        const restore = await request.post(endpoint, {
+          data: { ...before, revision: (await device()).revision },
+        });
+        expect(restore.ok()).toBe(true);
+      }
+      return;
+    }
     if (scenario === 'routing') {
       await echoA.click();
       await button('Routing').click();

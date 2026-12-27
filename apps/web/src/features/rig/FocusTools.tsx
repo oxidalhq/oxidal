@@ -16,6 +16,7 @@ import {
   ListNumbers,
   Metronome,
   MusicNote,
+  MusicNotes,
   Pause,
   PianoKeys,
   Play,
@@ -51,6 +52,7 @@ import {
 import { MetronomeButton } from '@oxidal/design-system/patterns/metronome';
 import { CaptureArtworkSetting } from '@oxidal/design-system/widgets/capture-cover';
 
+import type { RigControl, RigDocument } from '../../api';
 import { setCommands } from '../../commandStore';
 import { MetronomeTool } from '../../components/media/MetronomeTool';
 import { useSessionMedia } from '../../components/media/sessionMedia';
@@ -60,9 +62,11 @@ import {
   useMetronome,
 } from '../../components/media/useMetronome';
 import { useResource } from '../../resourceContext';
+import { useTranspose } from '../../Transpose';
 import { PlayerTime } from '../dock/AppDock';
 import { requestTool, type ToolId } from '../dock/toolNavigation';
 import { LibrarySearch } from '../library/LibrarySearch';
+import { presetPitch } from './presetPitch';
 import { RigPreferences, RigPreferencesButton } from './RigPreferences';
 import type { RigViewProps } from './useMixedRigSession';
 
@@ -76,6 +80,7 @@ const groups = [
       ['sheet', 'Chord sheet', FileText, 'Current song'],
       ['stems', 'Stems', Faders, 'Live mix'],
       ['tempo', 'Metronome', Metronome, 'Click and tempo'],
+      ['transpose', 'Transpose', MusicNotes, 'Global guitar pitch'],
       ['tuner', 'Tuner', Waveform, 'Pitch'],
       ['venue', 'Venue EQ', SlidersHorizontal, 'Whole mix'],
     ],
@@ -182,7 +187,16 @@ function ToolsList({
 // Browsing a tool keeps the rig mounted. Docked tools still use AppDock's
 // single player, chart, set list and tuner. See docs/interface.md.
 export type ToolRig = Pick<RigViewProps['rig'], 'connected' | 'choose'>;
-export function FocusTools({ rig }: { rig: ToolRig }) {
+export function FocusTools({
+  rig,
+  host,
+  controls,
+}: {
+  rig: ToolRig;
+  host?: RigDocument['manifest']['oxidal'];
+  controls?: readonly RigControl[];
+}) {
+  const shift = useTranspose();
   const discard = useAutoDiscard();
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -257,7 +271,16 @@ export function FocusTools({ rig }: { rig: ToolRig }) {
     requestAnimationFrame(() => list.current?.focus());
   };
   let content: ReactNode;
-  if (panel === 'tempo') content = <MetronomeTool />;
+  if (panel === 'transpose')
+    content = (
+      <>
+        {shift.panel}
+        <p className="mt-3 text-sm">
+          {presetPitch(host, controls ?? [], shift.semitones)}
+        </p>
+      </>
+    );
+  else if (panel === 'tempo') content = <MetronomeTool />;
   else if (panel)
     content = (
       <Suspense fallback={<span role="status">Opening {title}…</span>}>
@@ -297,11 +320,16 @@ export function FocusTools({ rig }: { rig: ToolRig }) {
           >
             <List />
             <span>Tools</span>
+            {shift.active && <b className="focus-shift">{shift.label}</b>}
           </Button>
         </SheetTrigger>
         <SheetContent
           onOpenChange={change}
-          className={panel && panel !== 'tempo' ? 'md:w-[min(50rem,88vw)]' : ''}
+          className={
+            panel && panel !== 'tempo' && panel !== 'transpose'
+              ? 'md:w-[min(50rem,88vw)]'
+              : ''
+          }
           aria-describedby={undefined}
           onOpenAutoFocus={(event) => {
             // With a mouse, start in search so typing finds a tool at once.
@@ -382,6 +410,18 @@ export function FocusTools({ rig }: { rig: ToolRig }) {
             setOpen(true);
           }}
         />
+        <Button
+          variant={shift.active ? 'default' : 'ghost'}
+          aria-label={'Transpose ' + shift.label}
+          title="Transpose guitar"
+          onClick={() => {
+            setPanel('transpose');
+            setOpen(true);
+          }}
+        >
+          <MusicNotes />
+          {shift.active ? shift.label : 'Transpose'}
+        </Button>
         <Button
           variant="ghost"
           size="icon"

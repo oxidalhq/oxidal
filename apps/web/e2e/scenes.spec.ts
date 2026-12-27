@@ -691,6 +691,14 @@ test('Gapless Bank switches only ready rigs in Perform without stepping the set 
   page,
   request,
 }) => {
+  const endpoint = '/api/v1/transpose';
+  const readShift = async () =>
+    (await (await request.get(endpoint)).json()) as {
+      revision: number;
+      semitones: number;
+      enabled: boolean;
+    };
+  const initial = await readShift();
   const bank = [];
   const steps: string[] = [];
   const scenes = [
@@ -739,6 +747,16 @@ test('Gapless Bank switches only ready rigs in Perform without stepping the set 
       .getByRole('button', { name: 'Perform view', exact: true })
       .click();
     const stage = page.getByRole('region', { name: 'Perform', exact: true });
+    const shift = stage.getByRole('button', { name: /^Transpose / });
+    await expect(shift).toHaveText('Transpose Off');
+    await shift.click();
+    const panel = page.getByRole('region', { name: 'Global transpose' });
+    await panel
+      .getByRole('button', { name: 'Transpose −1', exact: true })
+      .click();
+    await expect(shift).toHaveText('Transpose −1');
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
     const pads = stage.getByRole('region', { name: 'Gapless Bank' });
     await expect(
       pads.getByRole('button', { name: /Waiting bank/ }),
@@ -751,10 +769,16 @@ test('Gapless Bank switches only ready rigs in Perform without stepping the set 
     ).toBeVisible();
     await expect(pads.getByRole('button', { name: /Blue bank/ })).toBeEnabled();
     expect(steps).toEqual(['bank']);
+    await expect(shift).toHaveText('Transpose −1');
+    expect(await readShift()).toMatchObject({ enabled: true, semitones: -1 });
     await page.getByRole('button', { name: 'Edit, back to Rig' }).click();
     await expect(page.getByTestId('active-preset')).toHaveText('Green bank');
   } finally {
+    const restored = await request.post(endpoint, {
+      data: { ...initial, revision: (await readShift()).revision },
+    });
     await remove(request, revisions);
+    expect(restored.ok()).toBe(true);
   }
 });
 
