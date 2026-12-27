@@ -103,6 +103,10 @@ const preview: Preview = {
       },
     },
   },
+  // Every story starts with block pictures off, whatever the last one left on.
+  beforeEach: () => {
+    localStorage.removeItem('oxidal.focus.capture-artwork');
+  },
   decorators: [
     (Story, context) => {
       const display = String(context.globals.display ?? 'default');

@@ -24,13 +24,13 @@ export const Phone: Story = { globals: { viewport: { value: 'iphone16' } } };
 export const RestoreCapture: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(
-      canvas.getByRole('button', { name: /^NAM Tweed 57$/ }),
+      canvas.getByRole('button', { name: /^NAM Tweed 57\b/ }),
     );
     await userEvent.click(canvas.getByRole('button', { name: 'Swap NAM' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Brit 800' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Undo' }));
     await expect(
-      canvas.getByRole('button', { name: /^NAM Tweed 57$/ }),
+      canvas.getByRole('button', { name: /^NAM Tweed 57\b/ }),
     ).toHaveAttribute('aria-pressed', 'true');
   },
 };

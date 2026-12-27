@@ -279,7 +279,7 @@ const nameGlyphs: [RegExp, GlyphKey][] = [
   [/reverb|plate|hall|spring|room|shimmer/, 'reverb'],
   [/freeze|\bhold\b|sustain/, 'space'],
   [/delay|echo/, 'delay'],
-  [/ambien|space|spatial|stereo|width/, 'space'],
+  [/ambien|space|spatial/, 'space'],
   [/limit/, 'limit'],
   [/compress|\bcomp\b|dyn/, 'comp'],
   [/gate/, 'gate'],
@@ -294,6 +294,8 @@ const nameGlyphs: [RegExp, GlyphKey][] = [
   [/distort|saturat|clip|waveshap/, 'dist'],
   [/split|mix/, 'split'],
   [/impulse|\bir\b|cab/, 'ir'],
+  // Many effects say Stereo in their name, so it only decides when nothing else does.
+  [/stereo|width/, 'space'],
 ];
 
 /** Glyph for a block: provider gear type first, then name hints, then a generic plugin. */

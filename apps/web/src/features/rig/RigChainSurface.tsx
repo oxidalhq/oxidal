@@ -10,13 +10,13 @@ import { Caption } from '@oxidal/design-system/components/text';
 import { readingSummary } from '@oxidal/design-system/lib/block-readings';
 import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
 import { namSizeLabel } from '@oxidal/design-system/lib/nam-size';
+import { oxidalEffectId } from '@oxidal/design-system/lib/oxidal-art';
 import { sceneColour } from '@oxidal/design-system/lib/scene-colours';
 import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
 import type { CanvasNoteData } from '@oxidal/design-system/widgets/canvas-note';
-import { ToneBlock } from '@oxidal/design-system/widgets/capture-cover';
 import { PanZoom } from '@oxidal/design-system/widgets/pan-zoom';
 
-import { toneImage } from '../../api';
+import { toneCardImage } from '../../api';
 import { RouteMap } from '../../components/RouteMap';
 import {
   type MoveKey,
@@ -25,6 +25,7 @@ import {
 } from '../../components/RouteTree';
 import { useEpaper } from '../../components/RouteTree.display';
 import { levelLabel } from '../../lib/panLabel';
+import { isOxidalEffect } from '../../lv2Source';
 import { routeSpot } from '../../rigChain';
 import { canRemoveSceneMixBlock, pathMix, type RouteAt } from '../../rigRoute';
 import { blockNamSize } from './blockNamSize';
@@ -40,6 +41,7 @@ import {
 import { RigChainSurfaceChooser } from './RigChainSurfaceChooser';
 import type { FocusMap, FocusView } from './useFocusView';
 import {
+  captureReadings,
   effectControls,
   effectReadings,
   useLv2Catalog,
@@ -415,31 +417,54 @@ export function RigChainSurface({
                 settings && blockNamSize(settings, laneTarget(b.id)?.block);
               const namSize = size && namSizeLabel(size.value, size.display);
               const tone = card ? focus?.toneFor(b.id) : undefined;
+              const block = laneTarget(b.id)?.block;
+              const shown =
+                readings ??
+                (focus && block
+                  ? captureReadings(
+                      n.id,
+                      block,
+                      vm.state.control?.controls ?? [],
+                      [...vm.sceneList, ...vm.addedScenes],
+                      rig.sceneUpdates?.session === vm.state.control?.session
+                        ? rig.sceneUpdates?.native_controls
+                        : undefined,
+                      colour,
+                    )
+                  : undefined);
               return {
                 ...b,
                 unsaved:
                   changedBlocks?.has(b.id) ||
                   changedBlocks?.has(laneBlockId(id, '')),
-                cover:
-                  tone != null ? (
-                    <ToneBlock
-                      src={toneImage(tone)}
-                      label={b.label}
-                      format={b.caption ?? KIND_LABEL[b.kind]}
-                      namSize={namSize}
-                      enabled={b.on}
-                      fallback={b.face}
-                    />
-                  ) : undefined,
+                photo: tone != null ? toneCardImage(tone) : undefined,
+                brand:
+                  n.kind === 'tone3000'
+                    ? tone != null
+                      ? 'tone3000'
+                      : undefined
+                    : uri && isOxidalEffect(uri)
+                      ? 'oxidal'
+                      : 'lv2',
+                type: b.type ?? fx?.category,
+                art:
+                  uri && isOxidalEffect(uri) ? oxidalEffectId(uri) : undefined,
+                detail: namSize
+                  ? 'NAM · ' + namSize
+                  : uri && isOxidalEffect(uri)
+                    ? 'Oxidal'
+                    : (fx?.plugin?.author ?? undefined),
                 ...(card
                   ? {
                       caption: b.caption ?? fx?.category ?? KIND_LABEL[b.kind],
-                      readings,
-                      preview: readings?.length
-                        ? readingSummary(readings)
-                        : namSize
-                          ? 'NAM · ' + namSize
-                          : undefined,
+                      readings: shown,
+                      preview:
+                        [
+                          namSize && 'NAM · ' + namSize,
+                          shown?.length && readingSummary(shown),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ') || undefined,
                     }
                   : {}),
                 tint: b.on && audible.has(b.id) ? colour : undefined,
@@ -570,7 +595,14 @@ export function ChainDrawing({
       />
     );
   if (!control || props.list)
-    return <RouteTree {...props} onEndpoint={focus?.show} flowing={flowing} />;
+    return (
+      <RouteTree
+        {...props}
+        onEndpoint={focus?.show}
+        pins={focus?.pins}
+        flowing={flowing}
+      />
+    );
   return (
     <PanZoom
       control={control}
@@ -590,7 +622,12 @@ export function ChainDrawing({
             : undefined
         }
       >
-        <RouteTree {...props} onEndpoint={focus?.show} flowing={flowing} />
+        <RouteTree
+          {...props}
+          onEndpoint={focus?.show}
+          pins={focus?.pins}
+          flowing={flowing}
+        />
       </div>
     </PanZoom>
   );

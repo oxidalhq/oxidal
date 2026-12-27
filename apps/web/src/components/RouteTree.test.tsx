@@ -14,7 +14,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { IdStep, RigBlockVM } from '../rigChain';
 import { RouteTree } from './RouteTree';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 // Comp → split A (Clean | Dirt → split B (2a | dry) | dry) → Reverb.
 const route: IdStep[] = [
@@ -59,6 +62,27 @@ it('draws a split as stacked paths with captions, and an empty path asks for an 
     screen.getByRole('button', { name: 'Add effect to path 2 of path 2' }),
   );
   expect(add).toHaveBeenCalledWith({ split: 'split-b', path: 1, index: 0 });
+});
+
+it('shows the Map cards and their pictures on the Focus Rig', () => {
+  localStorage.setItem('oxidal.focus.capture-artwork', 'on');
+  const { container } = render(
+    <RouteTree
+      route={['comp', 'reverb']}
+      tiles={(id) =>
+        tiles(id).map((tile) => ({
+          ...tile,
+          brand: 'lv2' as const,
+          type: 'Dynamics',
+          drawing: 'comp' as const,
+        }))
+      }
+      pins={[{ id: 'reverb::' }]}
+      onSelect={() => {}}
+    />,
+  );
+  expect(container.querySelectorAll('[data-art="lv2"]')).toHaveLength(2);
+  expect(screen.getByLabelText('Pinned 1')).toBeInTheDocument();
 });
 
 it('puts a + in every allowed gap, naming its place', () => {

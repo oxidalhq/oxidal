@@ -41,10 +41,8 @@ import {
   type BlockModel,
 } from '@oxidal/design-system/widgets/block-editor';
 import { SourceCard } from '@oxidal/design-system/widgets/block-source';
-import {
-  CaptureArtworkSetting,
-  ToneBlock,
-} from '@oxidal/design-system/widgets/capture-cover';
+import { CaptureArtworkSetting } from '@oxidal/design-system/widgets/capture-cover';
+import { FocusCard } from '@oxidal/design-system/widgets/focus-card';
 import { IrStereo } from '@oxidal/design-system/widgets/ir-facts';
 import {
   BlockPanelControl,
@@ -68,7 +66,7 @@ import {
   rigAudioState,
   rigLibrary,
   startOxidalWorkingRig,
-  toneImage,
+  toneCardImage,
 } from './api';
 import { ArtworkDeck } from './AssetArtwork';
 import { BoostControl } from './BoostControl';
@@ -82,14 +80,16 @@ import {
 } from './features/rig/nativeLanes';
 import { usePresetSlot } from './features/rig/PresetSlot';
 import { RigPresetPanel } from './features/rig/RigPresetPanel';
+import { presetLevelReadings } from './features/rig/useLv2Controls';
 import { StageControls } from './features/stage/StageControls';
 import { GearIcon } from './GearIcon';
 import type { VersionTarget } from './generated/contract';
 import { GuitarPicker } from './GuitarSettings';
+import { layoutBlocks } from './layoutBlocks';
 import { LevelMatch } from './LevelMatch';
 import { WAITING_FOR_DEVICE } from './lib/deviceWait';
 import { errorDetails, friendlyError } from './lib/friendlyError';
-import { gearLabel } from './lib/gearLabel';
+import { gearLabel, gearType } from './lib/gearLabel';
 import { LiveEq } from './LiveEq';
 import { MasterLevel } from './MasterLevel';
 import { requestMidiAssignments } from './midiNavigation';
@@ -253,9 +253,8 @@ export function LiveRig({
     : undefined;
   const nativeLayout = state?.authoring?.layout;
   const providerToneId =
-    [...(nativeLayout?.left ?? []), ...(nativeLayout?.right ?? [])].find(
-      (b) => b.id === selectedId && !b.insert,
-    )?.tone_id ?? null;
+    layoutBlocks(nativeLayout).find((b) => b.id === selectedId)?.tone_id ??
+    null;
   const { source: toneSource } = useToneSource(
     state?.models?.some((model) => model.target === selectedId)
       ? null
@@ -1103,10 +1102,7 @@ export function LiveRig({
             const gear = image?.gear ?? '';
             const tone =
               focus && !model
-                ? [
-                    ...(nativeLayout?.left ?? []),
-                    ...(nativeLayout?.right ?? []),
-                  ].find((b) => !b.insert && b.id === id)?.tone_id
+                ? layoutBlocks(nativeLayout).find((b) => b.id === id)?.tone_id
                 : null;
             const kind = blockKind(gear);
             const size = focus
@@ -1123,17 +1119,21 @@ export function LiveRig({
               label: blockName(c.label),
               cover:
                 tone != null ? (
-                  <ToneBlock
-                    src={
+                  <FocusCard
+                    name={blockName(c.label)}
+                    category={gearType(gear) ?? 'NAM'}
+                    brand="tone3000"
+                    drawing={glyphFor(gear)}
+                    detail={namSize ? 'NAM · ' + namSize : undefined}
+                    photo={
                       image?.key && artworkId
                         ? artworkPath(artworkId, artworkOwned, image.key)
-                        : toneImage(tone)
+                        : toneCardImage(tone)
                     }
-                    label={blockName(c.label)}
-                    format={gear ? gearLabel(gear) : 'Model'}
-                    namSize={namSize}
+                    readings={presetLevelReadings(state.controls, id)}
                     enabled={c.value === 1}
-                    fallback={<GearIcon gear={gear} />}
+                    icon={<GearIcon gear={gear} />}
+                    pin={-1}
                   />
                 ) : undefined,
               kind,

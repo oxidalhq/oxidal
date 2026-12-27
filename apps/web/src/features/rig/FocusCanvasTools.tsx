@@ -8,6 +8,7 @@ import { Button } from '@oxidal/design-system/components/button';
 import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
 import { CompactRig } from '@oxidal/design-system/patterns/compact-rig';
 import { ZenButton } from '@oxidal/design-system/patterns/dock-zones';
+import { BlockPicturesButton } from '@oxidal/design-system/widgets/capture-cover';
 import { FocusZoom } from '@oxidal/design-system/widgets/focus-zoom';
 
 import { useResource } from '../../resourceContext';
@@ -64,6 +65,7 @@ export function FocusCanvasTools({
       >
         {map ? 'Tree' : 'Map'}
       </Button>
+      <BlockPicturesButton />
       <FocusZoom canvas={canvas} compact={phone} />
       <ZenButton onScenes={onScenes} />
       {options}

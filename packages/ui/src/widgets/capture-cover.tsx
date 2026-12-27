@@ -2,15 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import {
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { ImagesSquare } from '@phosphor-icons/react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
+import { Button } from '../components/ui/button';
 import { Switch } from '../components/ui/switch';
+import type { GlyphKey } from '../lib/block-glyphs';
+import type { OxidalEffectId } from '../lib/oxidal-art';
+import { usePhotoAttempt } from '../lib/photo-retry';
+import { CaptureArt } from './capture-art';
+import { EffectArt } from './effect-art';
 
 const key = 'oxidal.focus.capture-artwork';
 let temporary: boolean | undefined;
@@ -44,22 +45,68 @@ function change(enabled: boolean) {
 }
 
 const off = () => false;
+
+/** The same setting as a button, for the canvas tools beside Map and Tree. */
+export function BlockPicturesButton() {
+  const enabled = useSyncExternalStore(subscribe, read, off);
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label="Block pictures"
+      title={enabled ? 'Hide block pictures' : 'Show block pictures'}
+      aria-pressed={enabled}
+      onClick={() => change(!enabled)}
+      // An upright phone has no room for it. The switch is also in Rig preferences.
+      className="max-[429px]:hidden"
+    >
+      <ImagesSquare weight={enabled ? 'fill' : 'regular'} aria-hidden="true" />
+    </Button>
+  );
+}
+
 export function CaptureArtworkSetting() {
   const enabled = useSyncExternalStore(subscribe, read, off);
   return (
     <label className="flex min-h-12 items-center justify-between gap-3 px-2 py-2 text-sm">
       <span className="grid gap-1">
-        NAM block artwork
+        Block pictures
         <span className="text-xs text-muted-foreground">
-          Show capture photos across the entire block.
+          Fill each block with its photo or picture. Select one to see its
+          settings.
         </span>
       </span>
       <Switch
-        aria-label="NAM block artwork"
+        aria-label="Block pictures"
         checked={enabled}
         onCheckedChange={change}
       />
     </label>
+  );
+}
+
+/** An effect's picture, or plain gear for a capture, in place of a photo. */
+export function DrawingCover({
+  glyph,
+  art,
+  lv2,
+}: {
+  glyph?: GlyphKey;
+  /** One of Oxidal's own effects, which has its own pedal. */
+  art?: OxidalEffectId;
+  /** Another plug-in, which shows the LV2 pedal. */
+  lv2?: boolean;
+}) {
+  const enabled = useSyncExternalStore(subscribe, read, off);
+  if (!enabled) return null;
+  return (
+    <span data-slot="drawing-cover" aria-hidden="true">
+      {art || lv2 ? (
+        <EffectArt effect={art} glyph={glyph} className="size-full" />
+      ) : (
+        <CaptureArt glyph={glyph} className="size-full" />
+      )}
+    </span>
   );
 }
 
@@ -70,16 +117,37 @@ export function CaptureCover({ src }: { src: string }) {
 }
 
 function Picture({ src }: { src: string }) {
-  const [loaded, setLoaded] = useState(false);
+  const [state, setState] = useState<'waiting' | 'loaded' | 'failed'>(
+    'waiting',
+  );
+  const loaded = state === 'loaded';
+  const attempt = usePhotoAttempt();
+  const [tried, setTried] = useState(attempt);
+  if (!loaded && tried !== attempt) {
+    setTried(attempt);
+    setState('waiting');
+  }
   return (
-    <span data-slot="capture-cover" aria-hidden="true" hidden={!loaded}>
+    <span
+      data-slot="capture-cover"
+      data-waiting={state === 'waiting' || undefined}
+      aria-hidden="true"
+      hidden={!loaded}
+    >
       <img
+        key={tried}
         src={src}
         alt=""
         draggable={false}
         decoding="async"
-        onLoad={() => setLoaded(true)}
-        onError={() => setLoaded(false)}
+        onLoad={(event) => {
+          // Wait until it can be painted, so the block never flashes empty.
+          const show = () => setState('loaded');
+          const image = event.currentTarget;
+          if (image.decode) image.decode().then(show, show);
+          else show();
+        }}
+        onError={() => setState('failed')}
       />
     </span>
   );
@@ -140,64 +208,5 @@ export function ToneLogo({
       draggable={false}
       className={className}
     />
-  );
-}
-
-export function ToneBlock({
-  src,
-  label,
-  format,
-  by,
-  namSize,
-  enabled,
-  fallback,
-}: {
-  src?: string;
-  label: string;
-  format: string;
-  by?: string;
-  namSize?: string;
-  enabled: boolean;
-  fallback: ReactNode;
-}) {
-  const details = [!enabled && 'Bypass', format, by]
-    .filter(Boolean)
-    .join(' · ');
-  return (
-    <>
-      {src && <CaptureCover src={src} />}
-      <span
-        data-slot="tone-block"
-        title={[label, details, namSize && `NAM · ${namSize}`]
-          .filter(Boolean)
-          .join(' · ')}
-        className="flex w-full min-w-0 items-center gap-2.5 self-center text-left"
-      >
-        <span
-          data-slot="tone-gear-icon"
-          className="grid size-7 shrink-0 place-items-center [&_svg]:size-7"
-        >
-          {fallback}
-        </span>
-        <span className="grid min-w-0 flex-1 grid-cols-1 content-center gap-1">
-          <ToneLogo
-            compact
-            className="h-3 w-auto max-w-full justify-self-start"
-          />
-          <span className="truncate text-xl leading-tight font-semibold tracking-tight">
-            {label}
-          </span>
-          <span className="truncate text-xs">{details}</span>
-          {namSize && (
-            <span
-              data-slot="capture-nam-size"
-              className="truncate font-mono text-xs"
-            >
-              NAM · {namSize}
-            </span>
-          )}
-        </span>
-      </span>
-    </>
   );
 }

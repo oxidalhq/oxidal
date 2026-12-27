@@ -20,7 +20,10 @@ export function BlockReadings({
         'grid w-full min-w-0 font-sans',
         compact
           ? 'gap-y-0.5 text-xs'
-          : 'auto-cols-fr grid-flow-col gap-x-2 text-sm',
+          : cn(
+              'auto-cols-fr grid-flow-col',
+              readings.length > 2 ? 'gap-x-1 text-xs' : 'gap-x-2 text-sm',
+            ),
       )}
     >
       {readings.map((reading) => (

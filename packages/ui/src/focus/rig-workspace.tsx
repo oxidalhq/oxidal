@@ -61,6 +61,7 @@ import type { BlockModel } from '../widgets/block-editor';
 import { BlockFullEditor } from '../widgets/block-editor';
 import { SourceCard } from '../widgets/block-source';
 import type { CanvasNoteData } from '../widgets/canvas-note';
+import { BlockPicturesButton } from '../widgets/capture-cover';
 import { FocusHint, FocusZoom } from '../widgets/focus-zoom';
 import { PanZoom } from '../widgets/pan-zoom';
 import { PresetUnsaved } from '../widgets/preset-steps';
@@ -887,6 +888,7 @@ function Workspace({
                 {tree ? <Graph /> : <TreeStructure />}
                 <span className="rf-wide">{tree ? 'Map' : 'Tree'}</span>
               </Button>
+              <BlockPicturesButton />
               <FocusZoom canvas={canvas} compact={compact} />
               <Button
                 variant="ghost"

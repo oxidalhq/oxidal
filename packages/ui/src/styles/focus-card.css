@@ -55,11 +55,6 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
-:is(.rf, .focus-rig)[data-overview='true']
-  :is(.rf-graph, .focus-stage)
-  .rf-maker {
-  font-size: 18px;
-}
 :is(.rf, .focus-rig)[data-overview='true'] :is(.rf-graph, .focus-stage) small {
   font-size: 19px;
 }
@@ -75,9 +70,6 @@
 }
 :is(.rf, .focus-rig)[data-small='true'] :is(.rf-graph, .focus-stage) small {
   font-size: 24px;
-}
-:is(.rf, .focus-rig)[data-small='true'] :is(.rf-graph, .focus-stage) .rf-maker {
-  font-size: 22px;
 }
 :is(.rf-graph, .focus-stage)
   :is([data-block] > button, [data-slot='chain-block']):has(.rf-tone-mark) {
@@ -164,9 +156,11 @@
     strong {
     font-size: 24px;
   }
-  :is(.rf, .focus-rig) :is(.rf-graph, .focus-stage) [data-block] small,
+  :is(.rf, .focus-rig) :is(.rf-graph, .focus-stage) [data-block] small {
+    font-size: 15px;
+  }
   :is(.rf, .focus-rig) :is(.rf-graph, .focus-stage) [data-block] .rf-maker {
-    font-size: 17px;
+    font-size: 13px;
   }
   :is(.rf-graph, .focus-stage)
     [data-orientation='horizontal']
@@ -271,6 +265,108 @@
   font-weight: 500;
   letter-spacing: 0;
 }
-:is(.rf-graph, .focus-stage) [data-block] small {
-  max-width: 70%;
+/* The name and settings matter most, so the detail line gives way first. */
+:is(.rf, .focus-rig)[data-overview='true']
+  :is(.rf-graph, .focus-stage)
+  .rf-maker {
+  display: none;
+}
+@media (max-width: 679px), (max-height: 560px) {
+  :is(.rf-graph, .focus-stage)
+    button:has([data-slot='block-readings'])
+    .rf-maker {
+    display: none;
+  }
+}
+
+/* A picture fills the whole block. Only the maker's mark, the name and a
+   bypassed state stay on it; the settings are one press away. */
+[data-slot='drawing-cover'] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+[data-slot='drawing-cover'] > svg {
+  width: 100%;
+  height: 100%;
+}
+button:has(
+    > :is(
+      [data-slot='capture-cover']:not([hidden]),
+      [data-slot='drawing-cover']
+    )
+  )
+  :is(.focus-symbol, .rf-maker, .rf-block-summary) {
+  display: none;
+}
+button:has(
+    > :is(
+      [data-slot='capture-cover']:not([hidden]),
+      [data-slot='drawing-cover']
+    )
+  )
+  [data-bypassed='false']
+  > small {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+:is(.rf, .focus-rig)
+  :is(.rf-graph, .focus-stage)
+  :is([data-block] > button, [data-slot='chain-block']):has(
+    > :is(
+      [data-slot='capture-cover']:not([hidden]),
+      [data-slot='drawing-cover']
+    )
+  ) {
+  justify-content: space-between;
+}
+/* No stand-in for a photo that is on its way: it would flash first. */
+[data-slot='capture-cover'][data-waiting] ~ [data-slot='drawing-cover'] {
+  background: #2a2723;
+}
+[data-slot='capture-cover'][data-waiting] ~ [data-slot='drawing-cover'] > * {
+  visibility: hidden;
+}
+[data-slot='capture-cover']:not([hidden]) ~ [data-slot='drawing-cover'] {
+  display: none;
+}
+
+/* An effect's picture works like a capture's photo. */
+button:has(> [data-slot='drawing-cover'] > [data-art]) {
+  isolation: isolate;
+  color: white;
+}
+[data-slot='drawing-cover']:has(> [data-art]) {
+  z-index: -1;
+}
+button:has(> [data-slot='drawing-cover'] > [data-art])[aria-pressed='true'] {
+  color: white;
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+/* A bypassed block looks like gear with its lights out: dark and without
+   colour on any screen, and it says so on a solid label. */
+button:has([data-bypassed='true'])
+  > :is([data-slot='capture-cover'], [data-slot='drawing-cover'])
+  > * {
+  filter: grayscale(1) brightness(0.4);
+}
+button:has(
+    > :is(
+      [data-slot='capture-cover']:not([hidden]),
+      [data-slot='drawing-cover']
+    )
+  )
+  [data-bypassed='true']
+  > small {
+  flex-shrink: 0;
+  padding: 3px 7px;
+  border-radius: var(--radius-sm);
+  color: #1c1a17;
+  background: #f2efe9;
 }

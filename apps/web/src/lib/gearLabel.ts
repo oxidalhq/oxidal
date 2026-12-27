@@ -17,3 +17,15 @@ const gearLabels: Record<string, string> = {
 export function gearLabel(gear: string) {
   return gearLabels[gear] ?? (gear || 'Model');
 }
+
+const gearTypes: Record<string, string> = {
+  amp: 'Amp',
+  combo: 'Combo',
+  'amp-cab': 'Full rig',
+  cab: 'Cab',
+  ir: 'IR',
+};
+/** The same gear in one or two words, for a block on the Rig. */
+export function gearType(gear: string) {
+  return gearTypes[gear] ?? gearLabels[gear];
+}

@@ -7,10 +7,11 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it } from 'vitest';
 
 import {
+  BlockPicturesButton,
   CaptureArtworkSetting,
   CaptureCover,
-  ToneBlock,
 } from './capture-cover';
+import { FocusCard } from './focus-card';
 
 afterEach(() => {
   cleanup();
@@ -30,8 +31,7 @@ it('only requests artwork on opt-in, remembers it, and falls back on an error', 
     </>
   );
   const { container, rerender, unmount } = render(view('/a'));
-  const toggle = () =>
-    screen.getByRole('switch', { name: 'NAM block artwork' });
+  const toggle = () => screen.getByRole('switch', { name: 'Block pictures' });
   expect(toggle()).not.toBeChecked();
   expect(container.querySelector('img')).toBeNull();
   await user.click(toggle());
@@ -54,12 +54,14 @@ it('only requests artwork on opt-in, remembers it, and falls back on an error', 
 
 it('shows a gear icon and the primary logo without requesting a capture photo by default', () => {
   const face = (
-    <ToneBlock
-      src="/capture"
-      label="Lake"
-      format="NAM"
+    <FocusCard
+      photo="/capture"
+      name="Lake"
+      category="Amp"
+      brand="tone3000"
       enabled
-      fallback={<span>Amp</span>}
+      pin={-1}
+      icon={<span>Icon</span>}
     />
   );
   const first = render(face);
@@ -68,6 +70,7 @@ it('shows a gear icon and the primary logo without requesting a capture photo by
     '/brand/credits/tone3000.svg',
   );
   expect(first.container.querySelector('img[src="/capture"]')).toBeNull();
+  expect(screen.getByText('Icon')).toBeVisible();
   expect(screen.getByText('Amp')).toBeVisible();
   expect(screen.getByText('Lake')).toBeVisible();
   first.unmount();
@@ -77,4 +80,45 @@ it('shows a gear icon and the primary logo without requesting a capture photo by
     'src',
     '/brand/credits/t3k.svg',
   );
+});
+
+it('turns pictures on from the canvas button and gives each effect its pedal', async () => {
+  const user = userEvent.setup();
+  const { container } = render(
+    <>
+      <BlockPicturesButton />
+      <CaptureArtworkSetting />
+      <FocusCard
+        name="Oxidal Echo"
+        brand="oxidal"
+        art="echo"
+        drawing="delay"
+        enabled
+        icon={null}
+        pin={-1}
+      />
+      <FocusCard
+        name="Compressor"
+        brand="lv2"
+        drawing="comp"
+        enabled
+        icon={null}
+        pin={-1}
+      />
+    </>,
+  );
+  const button = screen.getByRole('button', { name: 'Block pictures' });
+  expect(button).toHaveAttribute('aria-pressed', 'false');
+  expect(container.querySelector('[data-art]')).toBeNull();
+  await user.click(button);
+  expect(button).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('switch', { name: 'Block pictures' })).toBeChecked();
+  expect(
+    [...container.querySelectorAll('[data-art] img')].map((image) =>
+      image.getAttribute('src'),
+    ),
+  ).toEqual(['/brand/effects/echo.webp', '/brand/effects/lv2.webp']);
+  expect(
+    container.querySelector('[data-art="lv2"] [data-glyph="comp"]'),
+  ).not.toBeNull();
 });

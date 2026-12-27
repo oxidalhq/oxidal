@@ -4,6 +4,8 @@
 
 import { createElement } from 'react';
 
+import { glyphFor } from '@oxidal/design-system/lib/block-glyphs';
+
 import type {
   PresetBlock,
   RigAudioState,
@@ -16,7 +18,8 @@ import type {
   SceneNativeBypass,
   SceneNativeControl,
 } from '../../generated/contract';
-import { gearLabel } from '../../lib/gearLabel';
+import { layoutBlocks } from '../../layoutBlocks';
+import { gearLabel, gearType } from '../../lib/gearLabel';
 import { lv2Control } from '../../lv2Control';
 import { oxidalEffectControls } from '../../oxidalEffectLabels';
 import {
@@ -245,12 +248,7 @@ export function mixedRigViewModel({
   const nativeLoad = (() => {
     const engines = state.control?.authoring ?? [];
     const blocks = engines.reduce(
-      (count, row) =>
-        count +
-        [
-          ...(row.status.layout?.left ?? []),
-          ...(row.status.layout?.right ?? []),
-        ].filter((block) => !block.insert).length,
+      (count, row) => count + layoutBlocks(row.status.layout).length,
       0,
     );
     const sizes = engines.flatMap((row) =>
@@ -335,9 +333,7 @@ export function mixedRigViewModel({
     if (selected?.kind !== 'tone3000') return null;
     const layout = state.control?.authoring?.find((a) => a.node === selected.id)
       ?.status.layout;
-    const blocks = [...(layout?.left ?? []), ...(layout?.right ?? [])].filter(
-      (b) => !b.insert,
-    );
+    const blocks = layoutBlocks(layout);
     // With no block chosen, a node of one block is that block.
     const block =
       blocks.find((b) => b.id === nativeTarget) ??
@@ -392,6 +388,22 @@ export function mixedRigViewModel({
         scale_points: edit.control.scale_points,
       })
     : undefined;
+  /** Each capture's type: from its artwork, else from the rig's own copy. */
+  const gearsOf = (instance: string): Record<string, string> => {
+    const preset = matching?.manifest.tone3000.instances.find(
+      (i) => i.id === instance,
+    )?.preset;
+    const sha = matching?.manifest.resources.find(
+      (r) => r.id === preset,
+    )?.sha256;
+    const file = (sha && fileBlocks?.get(sha)) || [];
+    return {
+      ...Object.fromEntries(file.map((b) => [b.id, b.gear])),
+      ...Object.fromEntries(
+        Object.entries(gears[instance] ?? {}).filter(([, gear]) => gear),
+      ),
+    };
+  };
   const describeNode = (n: (typeof nodes)[number]) => {
     const branch = state.control?.branches?.find((b) => b.id === n.id);
     const bypass = state.control?.controls.find(
@@ -421,9 +433,7 @@ export function mixedRigViewModel({
         : n.kind === 'lv2'
           ? (plugin?.pluginUri.split(/[/#]/).pop() ?? 'Effect')
           : 'Mix');
-    const knownGears = [
-      ...new Set(Object.values(gears[n.instance ?? ''] ?? {})),
-    ];
+    const knownGears = [...new Set(Object.values(gearsOf(n.instance ?? '')))];
     const gear =
       role === 'amp' || role === 'cab'
         ? role
@@ -446,6 +456,8 @@ export function mixedRigViewModel({
           n.kind === 'tone3000'
             ? `TONE3000 · ${gear ? gearLabel(gear) : 'Preset'}`
             : undefined,
+        type: n.kind === 'tone3000' ? gearType(gear) : undefined,
+        drawing: n.kind === 'merge' ? undefined : glyphFor(gear, hint),
         // A bypass control value of 1 means bypassed; branches report enabled.
         on: branch ? branch.enabled : bypass?.value !== 1,
         face: createElement(GearIcon, { gear, name: hint }),
@@ -575,7 +587,7 @@ export function mixedRigViewModel({
       for (const b of right) laneOf.set(b, 'right');
       for (const b of tail) laneOf.set(b, 'tail');
     }
-    const instance = n.instance ?? '';
+    const known = gearsOf(n.instance ?? '');
     // Until the engine reports this node, draw its blocks from the saved file,
     // under the ids the engine will use, so the live state replaces them in
     // place. They are tagged Loading while audio is coming up.
@@ -602,6 +614,8 @@ export function mixedRigViewModel({
           label: b.title || 'Block',
           kind: blockKind(b.gear, b.title),
           caption: `TONE3000 · ${b.gear ? gearLabel(b.gear) : 'Model'}`,
+          type: gearType(b.gear),
+          drawing: glyphFor(b.gear, b.title),
           on: true,
           face: createElement(GearIcon, { gear: b.gear, name: b.title }),
           load: coming ? ('loading' as const) : undefined,
@@ -641,7 +655,7 @@ export function mixedRigViewModel({
         const assigned = state.control?.models
           ?.find((row) => row.node === n.id)
           ?.assignments.some((assignment) => assignment.target === block.id);
-        const gear = assigned ? '' : (gears[instance]?.[block.id] ?? '');
+        const gear = assigned ? '' : (known[block.id] ?? '');
         return {
           stereoLane: laneOf.get(block),
           // Lanes reuse block ids; the lane prefix keeps selection to one tile.
@@ -649,6 +663,8 @@ export function mixedRigViewModel({
           label: name,
           kind: blockKind(gear, name),
           caption: `${assigned ? 'NAM / IR' : 'TONE3000'} · ${gear ? gearLabel(gear) : 'Model'}`,
+          type: gearType(gear),
+          drawing: glyphFor(gear, name),
           on: enabled?.value !== 0,
           face: createElement(GearIcon, { gear, name }),
           load,

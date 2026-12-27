@@ -26,6 +26,7 @@ import { RigTile, SlotTile } from '../ChainView';
 import { levelLabel, panLabel } from '../lib/panLabel';
 import type { IdStep, RigBlockVM } from '../rigChain';
 import { pathMix, type RouteAt } from '../rigRoute';
+import { RigCard } from './RigCard';
 
 /**
  * A connection between two parts of the chain: a dashed line ending in an
@@ -93,6 +94,8 @@ export type RouteTreeProps = Props;
 
 type Props = {
   onEndpoint?: (side: 'input' | 'output') => void;
+  /** Set on the Focus Rig, where a block shows the same card as on the Map. */
+  pins?: readonly { id: string }[];
   /** A split or merge was clicked: its split step's id. */
   onJunction?: (split: string) => void;
   route: IdStep[];
@@ -539,7 +542,19 @@ function Block(props: Props & { drag: Drag; id: string }) {
               data-movable={canMove || undefined}
             >
               <RigTile
-                block={t}
+                block={
+                  props.pins
+                    ? {
+                        ...t,
+                        cover: (
+                          <RigCard
+                            block={t}
+                            pin={props.pins.findIndex((p) => p.id === t.id)}
+                          />
+                        ),
+                      }
+                    : t
+                }
                 selected={props.selected === t.id}
                 disabled={props.disabled}
                 movable={canMove && !!props.onMove}

@@ -23,7 +23,10 @@ const config: StorybookConfig = {
     '@storybook/addon-vitest',
   ],
   framework: { name: '@storybook/react-vite', options: {} },
-  staticDirs: ['../../../packages/ui/public'],
+  staticDirs: [
+    '../../../packages/ui/public',
+    { from: '../../../apps/web/public/brand/effects', to: '/brand/effects' },
+  ],
   core: { disableTelemetry: true },
 };
 

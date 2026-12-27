@@ -102,7 +102,7 @@ function ToolList({
     tool.toLowerCase().includes(text) ||
     (tool === 'Rig preferences' &&
       (matchesRigPreferences(text) ||
-        'nam block artwork capture photos'.includes(text)));
+        'block pictures artwork capture photos drawings'.includes(text)));
   return groups.map(([name, tools]) => {
     const shown = tools.filter(
       (t) =>
@@ -242,7 +242,7 @@ export function ToolSheet({
             {audiocn && <ToolList query={query} show={show} go={go} />}
             {!audiocn && matchesRigPreferences(query) && <PreviewPreferences />}
             {!audiocn &&
-              'nam block artwork capture photos'.includes(
+              'block pictures artwork capture photos drawings'.includes(
                 query.trim().toLowerCase(),
               ) && <CaptureArtworkSetting />}
             {!audiocn &&

@@ -85,12 +85,8 @@ export async function checkFocusRig(browser, origin) {
   await fly.waitFor();
   await page.evaluate(() => document.fonts.ready);
   await settle();
-  await expect(
-    card('nam-A').locator('[data-slot="capture-nam-size"]'),
-  ).toHaveText('NAM · Full');
-  await expect(
-    card('nam-B').locator('[data-slot="capture-nam-size"]'),
-  ).toHaveCount(0);
+  await expect(card('nam-A').locator('.rf-maker')).toHaveText('NAM · Full');
+  await expect(card('nam-B').locator('.rf-maker')).not.toContainText('·');
   const midi = page.getByRole('button', { name: 'MIDI STD 10', exact: true });
   const midiText = midi.locator('[data-figure-backdrop] text').last();
   await expect(midiText).toHaveCSS('paint-order', 'stroke');

@@ -9,13 +9,18 @@ import { controlLabel } from '@oxidal/design-system/lib/plugin';
 import type { PluginControl } from '@oxidal/design-system/patterns/plugin-panel';
 
 import { installedLv2, type Lv2Plugin, type RigControl } from '../../api';
+import type { SceneNativeControl } from '../../generated/contract';
 import { liveLv2Controls, quickEffectLayout } from '../../lv2PluginPanel';
 import type { NewScene, SceneControl } from '../../sceneEdit';
 import type { RigViewProps } from './useMixedRigSession';
 
+const NONE: Lv2Plugin[] = [];
+
 /**
  * The installed LV2 plugins, read once per session and sample rate, so the
  * chain and the block box can show each effect's own kind, names and units.
+ * An audio restart reads them again and keeps showing the ones it had.
+ * Undefined until the first answer.
  * @see docs/lv2.md
  */
 export function useLv2Catalog({ rig, vm }: RigViewProps) {
@@ -23,7 +28,6 @@ export function useLv2Catalog({ rig, vm }: RigViewProps) {
   const session = vm.state.control?.session;
   const rate = vm.state.configured?.stream?.input?.sample_rate ?? 48000;
   const [catalog, setCatalog] = useState<{
-    session: string;
     rate: number;
     plugins: Lv2Plugin[];
   }>();
@@ -34,19 +38,18 @@ export function useLv2Catalog({ rig, vm }: RigViewProps) {
       .then(() => installedLv2(rate))
       .then(
         (plugins) => {
-          if (active && plugins) setCatalog({ session, rate, plugins });
+          if (active) setCatalog({ rate, plugins: plugins ?? NONE });
         },
         () => {
-          if (active) setCatalog(undefined);
+          if (active) setCatalog({ rate, plugins: NONE });
         },
       );
     return () => {
       active = false;
     };
   }, [connected, rate, session]);
-  return connected && catalog?.session === session && catalog?.rate === rate
-    ? catalog.plugins
-    : [];
+  if (!connected || !session) return NONE;
+  return catalog?.rate === rate ? catalog.plugins : undefined;
 }
 
 /**
@@ -55,7 +58,7 @@ export function useLv2Catalog({ rig, vm }: RigViewProps) {
  * Oxidal effects, else its first ordinary controls.
  */
 export function effectControls(
-  plugins: readonly Lv2Plugin[],
+  plugins: readonly Lv2Plugin[] = NONE,
   uri: string | undefined,
   node: string,
   controls: readonly RigControl[],
@@ -136,9 +139,75 @@ export function effectReadings(
   }));
 }
 
+const LEVELS = [
+  ['inputGain', 'In'],
+  ['outputGain', 'Out'],
+  ['mix', 'Mix'],
+] as const;
+
+/** A level as a card shows it. The engine keeps each from 0 to 1, with 0 dB
+ * in the middle of a gain. */
+function levelReading(name: string, label: string, value: number) {
+  const shown = name === 'mix' ? value * 100 : (value - 0.5) * 48;
+  const rounded = Number(shown.toFixed(Math.abs(shown) < 10 ? 1 : 0)) || 0;
+  return {
+    symbol: name,
+    label,
+    value: `${rounded} ${name === 'mix' ? '%' : 'dB'}`,
+  };
+}
+
+/** The same levels for a preset played without a rig, which has no scenes. */
+export function presetLevelReadings(
+  controls: readonly { target: string; value: number }[],
+  block: string,
+): BlockReading[] {
+  return LEVELS.flatMap(([name, label]) => {
+    const control = controls.find((c) => c.target === `block:${block}:${name}`);
+    return control
+      ? [{ ...levelReading(name, label, control.value), varies: false }]
+      : [];
+  });
+}
+
+/** A capture's own levels as its card shows them: "In 0 dB", "Mix 100 %". */
+export function captureReadings(
+  node: string,
+  block: string,
+  controls: readonly RigControl[],
+  scenes: readonly Pick<NewScene, 'id' | 'native_controls'>[],
+  drafts?: Record<string, SceneNativeControl[]>,
+  colour?: string,
+): BlockReading[] {
+  return LEVELS.flatMap(([name, label]) => {
+    const parameter = `block:${block}:${name}`;
+    const control = controls.find(
+      (c) =>
+        c.target.kind === 'native' &&
+        c.target.node === node &&
+        c.target.parameter === parameter,
+    );
+    if (!control) return [];
+    const base = control.saved ?? control.value;
+    const inScene = scenes.map((scene) => {
+      const own = (rows?: readonly SceneNativeControl[]) =>
+        rows?.find((r) => r.node === node && r.parameter === parameter)?.value;
+      return own(drafts?.[scene.id]) ?? own(scene.native_controls) ?? base;
+    });
+    const varies = inScene.some((value) => value !== inScene[0]);
+    return [
+      {
+        ...levelReading(name, label, control.value),
+        varies,
+        sceneColour: varies ? colour : undefined,
+      },
+    ];
+  });
+}
+
 /** The selected LV2 effect's controls. */
 export function selectedEffect(
-  plugins: readonly Lv2Plugin[],
+  plugins: readonly Lv2Plugin[] | undefined,
   vm: RigViewProps['vm'],
 ) {
   const { selected, selectedPluginUri, visibleControls } = vm;

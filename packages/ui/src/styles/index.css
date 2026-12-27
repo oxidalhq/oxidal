@@ -100,14 +100,6 @@ button:has(> [data-slot='capture-cover']:not([hidden]))[aria-pressed='true'] {
   outline: 3px solid var(--brand);
   outline-offset: 2px;
 }
-button:has(> [data-slot='capture-cover']:not([hidden]))
-  > [data-slot='tone-block'] {
-  align-self: end;
-}
-button:has(> [data-slot='capture-cover']:not([hidden]))
-  [data-slot='tone-gear-icon'] {
-  display: none;
-}
 [data-slot='capture-cover'] {
   position: absolute;
   inset: 0;
@@ -122,15 +114,17 @@ button:has(> [data-slot='capture-cover']:not([hidden]))
   height: 100%;
   object-fit: cover;
 }
-[data-slot='capture-cover']::after {
+/* Dark enough for the name along the bottom and the maker's mark on top. */
+[data-slot='capture-cover']::after,
+[data-slot='drawing-cover']:has(> [data-art])::after {
   content: '';
   position: absolute;
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgb(0 0 0 / 12%),
-    rgb(0 0 0 / 26%) 30%,
-    rgb(0 0 0 / 78%) 68%,
-    rgb(0 0 0 / 92%)
+    rgb(0 0 0 / 30%),
+    transparent 26%,
+    transparent 48%,
+    rgb(0 0 0 / 82%) 88%
   );
 }

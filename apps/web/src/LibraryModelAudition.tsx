@@ -23,7 +23,10 @@ import {
   type RigAudioState,
   rigAudioState,
 } from './api';
-import { BLOCK_ENABLED_SUFFIX_OPTIONAL_LANE } from './features/rig/nativeLanes';
+import {
+  BLOCK_ENABLED_SUFFIX_OPTIONAL_LANE,
+  laneName,
+} from './features/rig/nativeLanes';
 import { friendlyError } from './lib/friendlyError';
 import { assertAuditionOwner } from './rigControls';
 
@@ -37,7 +40,7 @@ function targets(owner: Owner): Target[] {
       ? [{ node: undefined, status: owner.state.authoring }]
       : (owner.state.control?.authoring ?? []);
   return nodes.flatMap(({ node, status }) =>
-    (['left', 'right'] as const).flatMap((lane) =>
+    (['head', 'left', 'right', 'tail'] as const).flatMap((lane) =>
       (status?.layout[lane] ?? [])
         .filter((b) => !b.insert)
         .map((block) => {
@@ -58,7 +61,7 @@ function targets(owner: Owner): Target[] {
             key: `${node ?? ''}/${block.id}`,
             target: block.id,
             node,
-            label: `${lane === 'left' ? 'Left' : 'Right'} chain · ${name}`,
+            label: `${laneName(['left', 'right', 'head', 'tail'].indexOf(lane))} · ${name}`,
           };
         }),
     ),

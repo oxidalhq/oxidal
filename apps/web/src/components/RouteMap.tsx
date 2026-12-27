@@ -15,7 +15,6 @@ import { focusDesktopCard } from '@oxidal/design-system/lib/focus-layout';
 import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
 import type { CanvasNoteData } from '@oxidal/design-system/widgets/canvas-note';
 import { ChainCanvas } from '@oxidal/design-system/widgets/chain-canvas';
-import { FocusCard } from '@oxidal/design-system/widgets/focus-card';
 import { SilentBranchesToggle } from '@oxidal/design-system/widgets/silent-branches-toggle';
 
 import { focusCardWidth, focusFrame } from '../features/rig/focusFrame';
@@ -23,6 +22,7 @@ import { edgeKey, routeGraph } from '../features/rig/routeGraph';
 import type { FocusMap } from '../features/rig/useFocusView';
 import { routeSpot } from '../rigChain';
 import { useCanvasBeat } from './media/useMetronome';
+import { RigCard } from './RigCard';
 import type { RouteTreeProps } from './RouteTree';
 
 /**
@@ -208,19 +208,7 @@ export function RouteMap(
                   const t = tile.get(n.id);
                   if (!t) return undefined;
                   const pin = f.pins.findIndex((item) => item.id === n.id);
-                  return (
-                    <FocusCard
-                      name={t.label}
-                      category={t.caption}
-                      enabled={t.on}
-                      icon={t.face}
-                      pin={pin}
-                      unsaved={t.unsaved}
-                      cover={t.cover}
-                      readings={t.readings}
-                      summary={t.preview ?? (t.on ? '' : t.caption)}
-                    />
-                  );
+                  return <RigCard block={t} pin={pin} />;
                 }
               : undefined
           }

@@ -6,31 +6,52 @@ import type { BlockSource } from '@oxidal/design-system/widgets/block-source';
 
 import type { EffectPacks, Lv2Plugin } from './api';
 
-// These are the ten exact URIs in the five Oxidal bundle manifests.
-const own = new Map<string, string>(
-  ['bloom', 'echo', 'motion', 'sustain', 'moment'].flatMap((effect) =>
+// The exact URIs in Oxidal's own bundle manifests, and where each effect lives.
+const own = new Map<string, { folder: string; licence: string }>(
+  (
+    [
+      ['bloom', 'crates/oxidal-bloom'],
+      ['echo', 'crates/oxidal-echo'],
+      ['motion', 'crates/oxidal-motion'],
+      ['sustain', 'crates/oxidal-sustain'],
+      ['moment', 'crates/oxidal-moment'],
+      ['wah', 'crates/oxidal-wah'],
+      ['fuzz', 'crates/oxidal-fuzz'],
+      ['filter', 'crates/oxidal-filter'],
+      ['hold', 'native/hold'],
+      ['swell', 'native/swell'],
+      ['pitch', 'native/pitch', 'MIT'],
+    ] as const
+  ).flatMap(([effect, folder, licence = 'AGPL-3.0']) =>
     ['mono', 'stereo'].map(
       (layout) =>
-        [`urn:oxidal:plugin:${effect}#${layout}`, `oxidal-${effect}`] as const,
+        [`urn:oxidal:plugin:${effect}#${layout}`, { folder, licence }] as const,
     ),
   ),
 );
+
+/** Whether Oxidal builds this effect. */
+export const isOxidalEffect = (uri: string) => own.has(uri);
 
 /** Source details use the bundle owner found by discovery, never a URI prefix. */
 export function lv2Source(
   plugin: Lv2Plugin,
   packs: EffectPacks['packs'] = [],
 ): BlockSource | undefined {
-  const crate = own.get(plugin.uri);
-  if (crate) {
+  const effect = own.get(plugin.uri);
+  if (effect) {
+    const { folder, licence } = effect;
     return {
       kind: 'oxidal',
       title: plugin.name,
-      crate,
-      licence: 'AGPL-3.0',
-      repo: `https://github.com/oxidalhq/oxidal/tree/main/crates/${crate}`,
-      references: ['REFERENCES.md in the crate'],
-      referencesUrl: `https://github.com/oxidalhq/oxidal/blob/main/crates/${crate}/REFERENCES.md`,
+      crate: folder.replace('crates/', ''),
+      licence,
+      repo: `https://github.com/oxidalhq/oxidal/tree/main/${folder}`,
+      // Pitch builds a pinned engine and has no algorithm references.
+      ...(folder !== 'native/pitch' && {
+        references: ['REFERENCES.md in the crate'],
+        referencesUrl: `https://github.com/oxidalhq/oxidal/blob/main/${folder}/REFERENCES.md`,
+      }),
     };
   }
   const pack = packs.find((p) => p.id === plugin.pack_id && p.installed);

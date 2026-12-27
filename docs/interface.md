@@ -52,14 +52,15 @@ needs it. On a phone they are one plain line under the controls.
 
 ### Move around the canvas
 
-| To                         | Do this                                                    |
-| -------------------------- | ---------------------------------------------------------- |
-| Zoom                       | Scroll over the part you want, or pinch on a touch screen. |
-| Pan                        | Drag the background.                                       |
-| See the whole chain        | **Fit rig**                                                |
-| Switch drawing             | **Map** or **Tree**. The zoom level is kept.               |
-| Undo your own arrangement  | **Tidy** resets the positions you dragged.                 |
-| See input or output levels | Select **IN** or **OUT** for channel peaks in dBFS.        |
+| To                         | Do this                                                                 |
+| -------------------------- | ----------------------------------------------------------------------- |
+| Zoom                       | Scroll over the part you want, or pinch on a touch screen.              |
+| Pan                        | Drag the background.                                                    |
+| See the whole chain        | **Fit rig**                                                             |
+| Switch drawing             | **Map** or **Tree**. The zoom level is kept.                            |
+| Show pictures on blocks    | The picture button beside **Map** and **Tree**, or **Rig preferences**. |
+| Undo your own arrangement  | **Tidy** resets the positions you dragged.                              |
+| See input or output levels | Select **IN** or **OUT** for channel peaks in dBFS.                     |
 
 - The input panel includes the guitar picker when you have more than one
   guitar. The output panel includes the master level.
@@ -108,14 +109,36 @@ Hover over a reading for its full label and value. Zoom in if the overview hides
 - Closing a pinned panel removes its pin. Pins clear when you load a different
   rig.
 
+### What a block shows
+
+Every block on the Rig uses the same layout, whoever made it.
+
+| Place     | What it shows                                                                                    |
+| --------- | ------------------------------------------------------------------------------------------------ |
+| Top left  | Its icon and who it comes from: the TONE3000 logo, the ø for Oxidal's own effects, or **LV2**.   |
+| Top right | What it is, such as Full rig, Amp, Cab, Pedal, Delay or Reverb. A block that is off says Bypass. |
+| Middle    | Its name, with the NAM size or the maker below when there is room.                               |
+| Bottom    | Its main settings. A capture shows its input gain, output gain and mix.                          |
+
+- Turn on **Block pictures** in **Tools → Rig preferences** or
+  **Settings → Display** to fill each block with its picture instead. A capture
+  uses its photo. One without a photo, such as a NAM file from outside TONE3000,
+  shows plain gear of its kind. Each of Oxidal's own effects has its own pedal, and other
+  plug-ins share a bare metal LV2 pedal with the effect's symbol. Select a block to
+  see its settings.
+- The settings panel has the picture, maker, name, type and licence on the left
+  and the knobs on the right. An effect also says what it does: Oxidal's
+  own summary for Oxidal effects, or the maker's own words for other plug-ins.
+  Point at a shortened description, or tap
+  it, to read all of it. A plug-in without a description shows none. Echo, Bloom, Motion and Fuzz also have a **Graph**
+  button, and this device remembers your choice.
+
 ### TONE3000 blocks
 
 - A TONE3000 block shows its picture, capture, model, creator, licence and
   links when the device has them.
 - **Lite** and **Full** appear only when the block has a size setting. Changing
   size briefly restarts audio.
-- Blocks show gear icons by default. Turn on **NAM block artwork** in **Tools**
-  or **Settings → Display** to show capture photos on the blocks instead.
 - To blend several presets, drop two or more `.t3kpreset` files onto an empty
   canvas, or onto a connection's **+**. Choose **Import presets**, then
   **Add parallel paths**. Two paths start at 50% each; more paths share the

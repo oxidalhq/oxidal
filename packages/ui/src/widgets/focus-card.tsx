@@ -5,84 +5,124 @@
 import { PushPin } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 
+import type { GlyphKey } from '../lib/block-glyphs';
 import type { BlockReading } from '../lib/block-readings';
+import type { OxidalEffectId } from '../lib/oxidal-art';
 import { BlockReadings } from './block-readings';
+import { CaptureCover, DrawingCover, ToneLogo } from './capture-cover';
+import { OxidalMark } from './oxidal-mark';
 import { UnsavedBlock } from './unsaved-block';
 
-/** Shared contents for Focus signal-path cards. @see docs/interface.md */
+/** Who made the block: a known brand's logo, or the format of a plug-in. */
+export type BlockBrand = 'tone3000' | 'oxidal' | 'lv2';
+
+function BrandMark({ brand }: { brand: BlockBrand }) {
+  if (brand === 'tone3000')
+    return <ToneLogo compact className="h-3 w-auto max-w-16" />;
+  if (brand === 'oxidal') return <OxidalMark className="size-4" />;
+  return (
+    <span className="rounded border border-current px-1 font-mono text-2xs leading-4 opacity-70">
+      LV2
+    </span>
+  );
+}
+
+/**
+ * Shared contents for Focus signal-path cards. Captures and effects keep the
+ * same places: icon, maker's mark and type, then the name, a detail and the
+ * main settings.
+ * @see docs/interface.md
+ */
 export function FocusCard({
   name,
   category,
   enabled,
   icon,
-  cover,
+  brand,
+  detail,
+  photo,
+  drawing,
+  art,
   summary,
   readings,
-  maker,
   pin,
   unsaved,
   linked,
   preview,
 }: {
   name: string;
+  /** What the block is, such as Full rig, Cab or Reverb. */
   category?: string;
   enabled: boolean;
   icon: ReactNode;
-  cover?: ReactNode;
+  brand?: BlockBrand;
+  /** One line under the name: a capture's NAM size, or an effect's maker. */
+  detail?: string;
+  /** A capture's photo, shown when the player has turned pictures on. */
+  photo?: string;
+  /** The block's symbol, shown large while there is no photo. */
+  drawing?: GlyphKey;
+  /** One of Oxidal's own effects, which shows its artwork instead. */
+  art?: OxidalEffectId;
   summary?: ReactNode;
   readings?: BlockReading[];
-  maker?: string;
   pin: number;
   unsaved?: boolean;
   linked?: boolean;
   preview?: boolean;
 }) {
-  const badge = pin >= 0 && (
-    <span
-      className={
-        cover
-          ? 'absolute top-2 right-2 inline-flex items-center gap-1 text-xs'
-          : 'mr-2 ml-auto inline-flex items-center gap-1'
-      }
-      aria-label={'Pinned ' + (pin + 1)}
-    >
-      <PushPin weight="fill" />
-      {pin + 1}
-    </span>
-  );
+  // The mark already says Oxidal, so the name gets the room.
+  const short =
+    brand === 'oxidal' && name.startsWith('Oxidal ')
+      ? name.slice('Oxidal '.length)
+      : undefined;
   return (
     <>
       {unsaved && <UnsavedBlock />}
-      {cover ? (
-        <>
-          {badge}
-          {cover}
-        </>
-      ) : (
-        <>
-          <span
-            className="flex w-full items-center justify-between"
-            data-preview={preview || undefined}
-            data-linked={!!linked}
-            data-bypassed={!enabled}
-          >
-            <span className="focus-symbol" aria-hidden="true">
-              {icon}
-            </span>
-            {badge}
-            <small className="truncate font-mono uppercase">
-              {enabled ? category : 'Bypass'}
-            </small>
-          </span>{' '}
-          <span className="rf-identity">
-            <strong>{name}</strong>
-            {maker && <span className="rf-maker">{maker}</span>}
-          </span>{' '}
-          <span aria-hidden="true" className="rf-block-summary">
-            {readings?.length ? <BlockReadings readings={readings} /> : summary}
-          </span>
-        </>
+      {/* A plain plate until the photo loads; the drawing only without one. */}
+      {photo && <CaptureCover src={photo} />}
+      {(drawing || art) && (
+        <DrawingCover glyph={drawing} art={art} lv2={brand === 'lv2'} />
       )}
+      <span
+        className="flex w-full items-center gap-1.5"
+        data-preview={preview || undefined}
+        data-linked={!!linked}
+        data-bypassed={!enabled}
+      >
+        <span className="focus-symbol" aria-hidden="true">
+          {icon}
+        </span>
+        {brand && <BrandMark brand={brand} />}
+        {pin >= 0 && (
+          <span
+            className="inline-flex items-center gap-1"
+            aria-label={'Pinned ' + (pin + 1)}
+          >
+            <PushPin weight="fill" />
+            {pin + 1}
+          </span>
+        )}
+        <small className="ml-auto truncate font-mono uppercase">
+          {enabled ? category : 'Bypass'}
+        </small>
+      </span>{' '}
+      <span className="rf-identity" title={name}>
+        <strong>
+          {short ? (
+            <>
+              <span className="sr-only">Oxidal </span>
+              {short}
+            </>
+          ) : (
+            name
+          )}
+        </strong>{' '}
+        {detail && <span className="rf-maker">{detail}</span>}
+      </span>{' '}
+      <span aria-hidden="true" className="rf-block-summary">
+        {readings?.length ? <BlockReadings readings={readings} /> : summary}
+      </span>
     </>
   );
 }

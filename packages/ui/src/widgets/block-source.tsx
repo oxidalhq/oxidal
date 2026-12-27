@@ -21,6 +21,7 @@ import { glyphForSource, type GlyphKey } from '../lib/block-glyphs';
 import { cn } from '../lib/cn';
 import { safeLink } from '../lib/links';
 import { BlockGlyph } from './block-glyph';
+import { OxidalMark } from './oxidal-mark';
 
 /**
  * Where a block comes from. Every block names its maker and how to reach
@@ -176,7 +177,7 @@ export function ProviderMark({
   if (source.kind === 'oxidal')
     return (
       <span className={cn('inline-flex items-center gap-1', className)}>
-        <img src="/brand/mark.svg" alt="" className="size-3.5" />
+        <OxidalMark />
         Oxidal
       </span>
     );
@@ -382,12 +383,17 @@ export function SourcePicture({
   source,
   glyph,
   pictureUrl,
+  placeholder,
+  onMissing,
   className,
 }: {
   source?: BlockSource;
   /** The glyph to fall back on; from the source when not given. */
   glyph?: GlyphKey;
   pictureUrl?: string;
+  /** Shown instead of the glyph when there is no picture. */
+  placeholder?: React.ReactNode;
+  onMissing?: () => void;
   className?: string;
 }) {
   const image =
@@ -407,11 +413,16 @@ export function SourcePicture({
           src={image}
           alt=""
           loading="lazy"
-          onError={() => setBroken(image)}
+          onError={() => {
+            setBroken(image);
+            onMissing?.();
+          }}
           className="size-full object-cover"
         />
       ) : source?.kind === 'oxidal' ? (
         <img src="/brand/mark.svg" alt="" className="size-1/2" />
+      ) : placeholder ? (
+        placeholder
       ) : (
         <BlockGlyph
           glyph={glyph ?? (source ? glyphForSource(source) : 'plugin')}
@@ -429,9 +440,13 @@ export function SourcePicture({
  */
 export function ExpandablePicture({
   source,
+  placeholder,
+  onMissing,
   className,
 }: {
   source: BlockSource;
+  placeholder?: React.ReactNode;
+  onMissing?: () => void;
   className?: string;
 }) {
   const pictures =
@@ -445,7 +460,13 @@ export function ExpandablePicture({
   const [at, setAt] = React.useState(0);
   const [broken, setBroken] = React.useState<string[]>([]);
   if (source.kind !== 'tone3000' || pictures.length === 0)
-    return <SourcePicture source={source} className={className} />;
+    return (
+      <SourcePicture
+        source={source}
+        placeholder={placeholder}
+        className={className}
+      />
+    );
   const shown = pictures[Math.min(at, pictures.length - 1)]!;
   return (
     <Dialog onOpenChange={(open) => open && setAt(0)}>
@@ -455,7 +476,12 @@ export function ExpandablePicture({
           aria-label={`Show pictures of ${source.title}${pictures.length > 1 ? `, ${pictures.length} pictures` : ''}`}
           className="relative shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-ring"
         >
-          <SourcePicture source={source} className={className} />
+          <SourcePicture
+            source={source}
+            placeholder={placeholder}
+            onMissing={onMissing}
+            className={className}
+          />
           {pictures.length > 1 && (
             <span
               aria-hidden="true"

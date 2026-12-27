@@ -4,8 +4,14 @@
 
 import type { ReactNode } from 'react';
 
-import { glyphFor, glyphs } from '@oxidal/design-system/lib/block-glyphs';
+import {
+  glyphFor,
+  type GlyphKey,
+  glyphs,
+} from '@oxidal/design-system/lib/block-glyphs';
 import type { BlockReading } from '@oxidal/design-system/lib/block-readings';
+import type { OxidalEffectId } from '@oxidal/design-system/lib/oxidal-art';
+import type { BlockBrand } from '@oxidal/design-system/widgets/focus-card';
 
 /**
  * Engine-neutral chain view model shared by native, hybrid and LV2 rigs.
@@ -26,6 +32,14 @@ export interface RigBlockVM {
   /** Model artwork or gear glyph drawn inside the tile face. */
   face: ReactNode;
   cover?: ReactNode;
+  /** One or two words for what it is, such as Full rig, Cab or Reverb. */
+  type?: string;
+  brand?: BlockBrand;
+  /** A capture's NAM size, or an effect's maker. */
+  detail?: string;
+  photo?: string;
+  drawing?: GlyphKey;
+  art?: OxidalEffectId;
   unsaved?: boolean;
   /** Its model is still loading, or could not be loaded (the engine's word). */
   load?: 'loading' | 'failed';

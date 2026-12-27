@@ -13,6 +13,7 @@ import {
   Waves,
 } from '@phosphor-icons/react';
 
+import type { BlockReading } from '../lib/block-readings';
 import { namSizeLabel as sizeLabel } from '../lib/nam-size';
 import { BUNDLED_EFFECTS, OXIDAL_EFFECTS } from '../lib/oxidal-effects';
 import { CORES, PROCESSING } from '../patterns/device-dashboard.data';
@@ -240,6 +241,42 @@ export const previewLevels = {
 };
 
 export { sizeLabel };
+
+const UNITS: Record<string, string> = {
+  Input: 'dB',
+  Output: 'dB',
+  Level: 'dB',
+  Threshold: 'dB',
+  THRESHOLD: 'dB',
+  Bass: 'dB',
+  Mids: 'dB',
+  Treble: 'dB',
+  Time: 'ms',
+  Decay: 's',
+  Rate: 'Hz',
+  Volume: '',
+  RATIO: '',
+  ATTACK: 's',
+};
+const SHORT: Record<string, string> = { Input: 'In', Output: 'Out' };
+
+/** The settings a card shows: a capture's levels, or an effect's first two. */
+export function readingsOf(block: Block): BlockReading[] {
+  const reading = (label: string, value: number, unit = '') => ({
+    symbol: label,
+    label: SHORT[label] ?? label,
+    value: Number(value.toFixed(2)) + (unit.trim() ? ' ' + unit.trim() : ''),
+    varies: false,
+  });
+  if (block.ports?.length && !block.gear.tone)
+    return block.ports
+      .slice(0, 2)
+      .map((port) => reading(port.label, port.value, port.unit));
+  const names = block.gear.controls ?? block.slot.controls;
+  return names
+    .slice(0, block.gear.tone ? 3 : 2)
+    .map((name, i) => reading(name, block.values[i] ?? 0, UNITS[name] ?? '%'));
+}
 
 export function blockSummary(block: Block) {
   const tone = block.gear.tone;

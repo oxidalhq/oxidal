@@ -6,6 +6,7 @@ import { useState } from 'react';
 
 import type { PanelPosition } from '@oxidal/design-system/lib/use-panel-drag';
 
+import { layoutBlocks } from '../../layoutBlocks';
 import { laneBlockId } from './mixedRigViewModel';
 import type { RigViewProps } from './useMixedRigSession';
 
@@ -148,9 +149,7 @@ export function useFocusView({ rig, vm }: RigViewProps, phone: boolean) {
       if (!tile?.block) return;
       const layout = state.control?.authoring?.find((a) => a.node === tile.node)
         ?.status.layout;
-      return [...(layout?.left ?? []), ...(layout?.right ?? [])].find(
-        (b) => !b.insert && b.id === tile.block,
-      )?.tone_id;
+      return layoutBlocks(layout).find((b) => b.id === tile.block)?.tone_id;
     },
     position,
     place,

@@ -9,10 +9,11 @@ import { glyphForBlock } from '../lib/block-glyphs';
 import type { ChainCanvasControl } from '../lib/chain-canvas-control';
 import type { GraphEdge } from '../lib/chain-graph';
 import { focusGraph, type Offsets } from '../lib/focus-graph';
+import { oxidalEffectId } from '../lib/oxidal-art';
+import { BUNDLED_EFFECTS, OXIDAL_EFFECTS } from '../lib/oxidal-effects';
 import { edgeKey, type RouteAt, routeGraph } from '../lib/route-graph';
 import { sceneColour } from '../lib/scene-colours';
 import type { CanvasNoteData } from '../widgets/canvas-note';
-import { ToneBlock } from '../widgets/capture-cover';
 import { ChainCanvas } from '../widgets/chain-canvas';
 import { FocusCard } from '../widgets/focus-card';
 import { moveTarget } from './path-edit';
@@ -20,6 +21,7 @@ import {
   type Block,
   blockSummary,
   nameOf,
+  readingsOf,
   type Rig,
   sizeLabel,
 } from './rig-model';
@@ -179,37 +181,49 @@ export function BlockFace({
 }) {
   const pin = pins.indexOf(b.id);
   const tone = b.gear.tone;
+  const own = b.gear.maker === 'Oxidal';
+  // A sample capture has no TONE3000 details, and it is not a plug-in either.
+  const plugin = b.slot.type === 'LV2';
+  const kind = [...OXIDAL_EFFECTS, ...BUNDLED_EFFECTS].find(
+    (effect) => effect.name === b.gear.name,
+  )?.kind;
   return (
     <FocusCard
       name={nameOf(b)}
       enabled={b.enabled}
       pin={pin}
       unsaved={b.unsaved}
-      category={b.slot.type}
+      category={
+        tone?.gear?.replace(/ \(.*/, '') ??
+        (plugin ? (b.category ?? kind) : b.slot.type)
+      }
       icon={<b.slot.icon className="size-6!" />}
-      maker={b.gear.maker}
+      brand={tone ? 'tone3000' : own ? 'oxidal' : plugin ? 'lv2' : undefined}
+      detail={
+        tone
+          ? [
+              tone.format,
+              b.namSize === undefined ? undefined : sizeLabel(b.namSize),
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : b.gear.maker
+      }
+      photo={tone?.image}
+      art={own ? oxidalEffectId(`oxidal ${b.gear.name}`) : undefined}
+      drawing={glyphForBlock({
+        kind: 'lv2',
+        label: b.gear.name,
+        role: b.category ?? b.slot.type,
+        origin: tone && {
+          kind: 'tone3000',
+          gear: tone.gear?.replace(/ \(.*/, ''),
+        },
+      })}
+      readings={readingsOf(b)}
       summary={b.preview ?? blockSummary(b)}
       preview={!!b.preview}
       linked={inspect === b.id}
-      cover={
-        tone && (
-          <ToneBlock
-            label={nameOf(b)}
-            src={tone.image}
-            fallback={<b.slot.icon />}
-            enabled={b.enabled}
-            namSize={b.namSize === undefined ? undefined : sizeLabel(b.namSize)}
-            format={[tone.gear, tone.format ?? b.slot.type]
-              .filter(Boolean)
-              .join(' · ')}
-            by={
-              tone.creator.username
-                ? '@' + tone.creator.username
-                : tone.creator.name
-            }
-          />
-        )
-      }
     />
   );
 }

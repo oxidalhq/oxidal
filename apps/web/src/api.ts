@@ -1593,6 +1593,8 @@ const localModelsValidator = ajv.compile<LocalModelPage>({
 /** A tone's picture, fetched once through the unit and kept there. */
 export const toneImage = (id: number, n = 0) =>
   `/api/v1/tone3000/tones/${id}/image${n ? `?n=${n}` : ''}`;
+/** The smaller copy for a block on the Rig map. */
+export const toneCardImage = (id: number) => `${toneImage(id)}?small=true`;
 export async function localModels(
   after: string | null,
   signal: AbortSignal,

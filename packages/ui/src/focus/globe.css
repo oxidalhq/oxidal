@@ -61,9 +61,6 @@
   cursor: pointer;
   text-align: center;
 }
-.orb-block:has([data-slot='tone-block']) {
-  justify-content: center;
-}
 .orb-block[aria-pressed='true'] {
   background: var(--foreground);
   color: var(--background);

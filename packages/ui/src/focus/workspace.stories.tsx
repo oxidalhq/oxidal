@@ -117,7 +117,7 @@ export const CaptureArtwork: Story = {
       canvas.getByRole('navigation', { name: 'Signal path' }),
     );
     await userEvent.click(
-      path.getByRole('button', { name: /TONE3000 AC30 swell/ }),
+      path.getByRole('button', { name: /^TONE3000 Amp AC30 swell/ }),
     );
     await userEvent.click(
       canvas.getByRole('button', { name: 'Find selected block' }),
@@ -202,21 +202,23 @@ export const EditAndRecall: Story = {
     ).toHaveAttribute('aria-checked', 'true');
     await userEvent.click(canvas.getByRole('button', { name: 'Apply scenes' }));
     await expect(
-      canvas.getByRole('button', { name: 'Unsaved Bypass Gate' }),
+      canvas.getByRole('button', { name: /^Unsaved LV2 Bypass Gate/ }),
     ).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Undo' }));
     await expect(
-      canvas.getByRole('button', { name: 'LV2 Gate' }),
+      canvas.getByRole('button', { name: /^LV2 gate Gate/ }),
     ).toBeVisible();
   },
 };
 export const PinnedAmpAndCab: Story = {
   args: { example: 'quiet', memory: 'two-forms' },
   play: async ({ canvas, userEvent }) => {
-    const amp = canvas.getByRole('button', { name: 'NAM Tweed 57' });
+    const amp = canvas.getByRole('button', { name: /^NAM Tweed 57\b/ });
     await userEvent.click(amp);
     await userEvent.click(canvas.getByRole('button', { name: 'Pin block' }));
-    await userEvent.click(canvas.getByRole('button', { name: 'IR Open 2×12' }));
+    await userEvent.click(
+      canvas.getByRole('button', { name: /^IR Open 2×12/ }),
+    );
     await expect(canvas.getByRole('slider', { name: 'Level' })).toBeVisible();
     if (window.matchMedia('(min-width:680px)').matches) {
       const output = canvas.getByRole('slider', { name: 'Output' });
@@ -244,7 +246,9 @@ export const DelayAndReverb: Story = {
     await expect(slider('Time')).toHaveAttribute('aria-valuenow', '375');
     await userEvent.click(button('Undo'));
     await expect(slider('Feedback')).toHaveAttribute('aria-valuenow', '42');
-    await userEvent.click(button('LV2 Bloom Oxidal'));
+    await userEvent.click(
+      canvas.getByRole('button', { name: /^Reverb Bloom/ }),
+    );
     slider('Decay and mix').focus();
     await userEvent.keyboard('{ArrowUp}');
     await expect(slider('Mix')).toHaveAttribute('aria-valuenow', '25');
