@@ -56,8 +56,10 @@ export async function checkFocusRig(browser, origin) {
     return [box.x + box.width * fraction, box.y + box.height / 2];
   }
   async function drag(from, [x, y], cancel = false, during) {
-    if (await from.getAttribute('data-reorder')) {
-      await from.locator('xpath=ancestor::*[@data-slot="chain-node"]').hover();
+    // On the Map the handle is in a bar that shows on hover. Tree has no bar.
+    const node = from.locator('xpath=ancestor::*[@data-slot="chain-node"]');
+    if ((await from.getAttribute('data-reorder')) && (await node.count())) {
+      await node.hover();
       await settle();
     }
     assert.ok(
@@ -85,8 +87,10 @@ export async function checkFocusRig(browser, origin) {
   await fly.waitFor();
   await page.evaluate(() => document.fonts.ready);
   await settle();
-  await expect(card('nam-A').locator('.rf-maker')).toHaveText('NAM · Full');
-  await expect(card('nam-B').locator('.rf-maker')).not.toContainText('·');
+  await expect(card('nam-A').locator('.rf-maker')).toHaveText('NAM A2 · Full');
+  // A capture without a known size says nothing about it.
+  await expect(card('nam-B')).toBeVisible();
+  await expect(card('nam-B').locator('.rf-maker')).toHaveCount(0);
   const midi = page.getByRole('button', { name: 'MIDI STD 10', exact: true });
   const midiText = midi.locator('[data-figure-backdrop] text').last();
   await expect(midiText).toHaveCSS('paint-order', 'stroke');
@@ -208,6 +212,7 @@ export async function checkFocusRig(browser, origin) {
     'Escape must cancel the drop',
   );
   await gap('Compressor', 'LittleFly').waitFor();
+  await fly.click();
   await fit.click();
   await settle();
   const placed = await fly.boundingBox();

@@ -47,7 +47,14 @@ function Screen({ preset }: { preset: string }) {
 /** Each frame is a page of its own, so every size rule applies as on the device. */
 function Devices({ story }: { story: string }) {
   return (
-    <div className="grid justify-items-start gap-8 bg-muted p-6 text-foreground">
+    <div
+      // Wider than most screens on purpose, so it scrolls sideways.
+      data-slot="scroll-area"
+      tabIndex={0}
+      role="region"
+      aria-label="Every device"
+      className="grid justify-items-start gap-8 overflow-x-auto bg-muted p-6 text-foreground"
+    >
       {DEVICES.map(({ name, width, height }) => (
         <figure key={name} className="m-0 grid gap-2">
           <figcaption className="text-sm">
