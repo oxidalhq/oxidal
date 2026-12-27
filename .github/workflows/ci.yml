@@ -76,8 +76,8 @@ jobs:
     uses: ./.github/workflows/check.yml
     with:
       tag: ${{ needs.version.outputs.tag }}
-  # A Mac is only a development computer, so this check reports faults but does
-  # not hold up a release. GitHub sometimes has no Mac free for hours.
+  # It reports faults, but nothing waits for it. Nobody installs Oxidal on a
+  # Mac, and GitHub sometimes has no Mac free for hours.
   mac:
     name: Mac
     needs: version
@@ -97,8 +97,10 @@ jobs:
     uses: ./.github/workflows/browser.yml
     with:
       tag: ${{ needs.version.outputs.tag }}
+  # Weekly and by hand only: every story at every size is the slowest check.
   layout:
     name: Layouts
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     needs: version
     concurrency:
       group: ci-layout-${{ github.event_name }}-${{ github.ref }}
@@ -125,10 +127,10 @@ jobs:
     with:
       tag: ${{ needs.version.outputs.tag }}
   # The one result that decides a release, and the one check a branch rule needs.
-  # The Mac check is left out on purpose.
+  # The Mac and weekly layout checks are left out on purpose.
   result:
     name: All checks
-    needs: [version, check, browser, layout, native, platform]
+    needs: [version, check, browser, native, platform]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 360

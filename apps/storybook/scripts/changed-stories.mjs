@@ -3,7 +3,7 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 // Run the story tests and the layout check for the screens that a push
-// changes. The pre-push hook gives the commit already on GitHub. CI still
+// changes. The pre-push hook gives the commit already on GitHub. Once a week, CI
 // checks every story on every device. `--list` only names the story files.
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, globSync, readFileSync, statSync } from 'node:fs';
@@ -123,7 +123,7 @@ if (
       type === 'story' && files.includes(relative(root, join(app, importPath))),
   ).length;
   if (count > MOST_LAYOUT_STORIES)
-    console.log(`CI checks the layout of these ${count} stories.`);
+    console.log(`The weekly CI run checks the layout of these ${count} stories.`);
   // The narrowest and the widest screen. CI checks the ones between.
   else
     await Promise.all(

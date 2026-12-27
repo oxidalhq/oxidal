@@ -39,7 +39,7 @@ flowchart LR
 
 - **`main` is never changed.** The version files and CHANGELOG entry are in one commit that only the release tag leads to. `main` keeps an older version number, and the next version follows the newest tag. A local build shows the newest release it contains, followed by `dev`.
 - **The published files are the tested files.** Each build job records the checksums right after its tests. Collecting refuses a file without a record.
-- **The Mac check does not hold up a release.** Oxidal runs on Linux, and GitHub sometimes has no Mac free. The **Mac** job runs the code checks on macOS and reports faults, but **All checks** does not wait for it. A fault there still needs a fix, because people develop Oxidal on a Mac.
+- **Some checks do not hold up a release.** The Mac code checks run on every push, but nothing waits for them. The Storybook layouts at every size and the PC half of the browser tests on a real rig run every Sunday (UTC). To run them sooner, start the CI workflow by hand on `main`. That never publishes a release. A fault found there still needs a fix.
 - **A failed release can continue.** Use **Re-run failed jobs** on the same run. It replaces files in the unpublished draft. A published release is never changed.
 - **A newer push to `main`** stops older checks and gets its own release. It never stops a release that is being published.
 
