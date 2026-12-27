@@ -14,7 +14,7 @@ license.workspace = true
 crate-type = ["cdylib"]
 
 [dependencies]
-oxidal-pitch-core = { path = "../oxidal-pitch-core" }
+oxidal-pitch-core = { path = "../oxidal-pitch-core", version = "1.0.0" }
 
 [lints.rust]
 unsafe_code = "deny"
