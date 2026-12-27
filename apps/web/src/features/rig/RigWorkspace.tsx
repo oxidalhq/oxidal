@@ -215,7 +215,7 @@ export function RigWorkspace({
       />
       {/* The Tree has no room for notes on its canvas: list them to read. */}
       {active && view === 'tree' && notes.notes && (
-        <div className="pointer-events-none absolute inset-x-0 top-20 z-10 flex justify-center">
+        <div className="focus-notes pointer-events-none absolute inset-x-0 top-20 z-10 flex justify-center">
           <CanvasNoteList
             className="pointer-events-auto"
             notes={notes.notes}

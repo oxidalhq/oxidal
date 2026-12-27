@@ -120,6 +120,8 @@ test('canvas notes are added from the canvas menu and kept beside the preset', a
 
     // The Tree lists notes to read and sends you to the Map to edit.
     await page.getByRole('button', { name: 'Tree', exact: true }).click();
+    // A phone keeps the space for the block while its panel is open.
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Notes · 1' }).click();
     const list = page.getByRole('dialog', { name: 'Canvas notes' });
     await expect(

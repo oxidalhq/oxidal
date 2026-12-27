@@ -233,6 +233,14 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
 .focus-rig:has([data-card='full']) .focus-branches {
   top: calc(4rem + 110px);
 }
+/* The Notes button in Tree sits below the card and the level readings. With a
+   panel open, that room belongs to the block. */
+.focus-rig:has([data-card='preset']) .focus-notes {
+  display: none;
+}
+.focus-rig:has([data-card='full']) .focus-notes {
+  top: 212px;
+}
 .focus-now {
   border-radius: 12px;
 }
