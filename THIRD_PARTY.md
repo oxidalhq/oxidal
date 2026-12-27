@@ -18,8 +18,7 @@ linked with JUCE is distributed under AGPLv3. Anyone building or distributing a
 JUCE-linked component must independently comply with the JUCE terms that apply
 to them.
 
-The JUCE-linked boundary currently includes the native TONE3000 adapter and native
-pitch component. See [`native/tone3000`](native/tone3000) and
+The JUCE-linked boundary covers the native TONE3000 adapter and the optional C++ Pitch comparison build. See [`native/tone3000`](native/tone3000) and
 [`native/pitch`](native/pitch) for their build-specific notices.
 
 The repository includes patches with excerpts of JUCE source. Those excerpts
@@ -75,10 +74,7 @@ references are kept with their source and copied into the LV2 bundles:
 - [`native/hold`](native/hold)
 - [`native/swell`](native/swell)
 
-The Oxidal Pitch adapter source is MIT-licensed. It builds the separately
-licensed TONE3000 pitch engine and JUCE dependency described in
-[`native/pitch/NOTICE`](native/pitch/NOTICE), so the built plugin is
-distributed under AGPLv3.
+The [Rust Pitch core](crates/oxidal-pitch-core/NOTICE) ports the MIT TONE3000 pitch algorithm. The [LV2 adapter](crates/oxidal-pitch/NOTICE) retains the PiPedal adapter credit. Both ship under AGPLv3 with MIT notices. They have no JUCE dependency.
 
 ## Other native and model code
 

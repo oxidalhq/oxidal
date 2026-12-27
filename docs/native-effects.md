@@ -1,14 +1,14 @@
 # Oxidal's own effects
 
 Oxidal ships these LV2 effects with the appliance; no effect pack is needed.
-Hold, Swell and Pitch are C++ components under `native/`. The other effects are
+Hold and Swell are C++ components under `native/`. The other effects are
 Rust crates.
 
 | Effect         | Directory               | Page                                   |
 | -------------- | ----------------------- | -------------------------------------- |
 | Oxidal Hold    | `native/hold`           | [native-hold.md](native-hold.md)       |
 | Oxidal Swell   | `native/swell`          | [native-swell.md](native-swell.md)     |
-| Oxidal Pitch   | `native/pitch`          | [native-pitch.md](native-pitch.md)     |
+| Oxidal Pitch   | `crates/oxidal-pitch`   | [native-pitch.md](native-pitch.md)     |
 | Oxidal Bloom   | `crates/oxidal-bloom`   | [native-bloom.md](native-bloom.md)     |
 | Oxidal Sustain | `crates/oxidal-sustain` | [native-sustain.md](native-sustain.md) |
 | Oxidal Echo    | `crates/oxidal-echo`    | [native-echo.md](native-echo.md)       |
@@ -32,7 +32,7 @@ flowchart LR
 
 ## Clean code rule
 
-Oxidal's own effects are original code. Oxidal Pitch is the one exception: it builds a third-party pitch engine and says so in its NOTICE. For every other effect, in `native/` or in a crate:
+Oxidal's own effects are original code. Oxidal Pitch is the one exception: it ports the MIT TONE3000 pitch engine and says so in its NOTICE. For every other effect, in `native/` or in a crate:
 
 **Allowed sources**
 

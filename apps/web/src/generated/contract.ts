@@ -187,6 +187,10 @@ export type HostUtility =
       kind: 'tuner';
     }
   | {
+      kind: 'transpose';
+      setting: Transpose;
+    }
+  | {
       kind: 'test_tone';
     }
   | {
@@ -1733,6 +1737,7 @@ export interface Contract {
   test_sound_result: TestSoundResult;
   tone_page: Page;
   tone_query: ToneQuery;
+  transpose: Transpose;
   tuner_state: TunerState;
   tuner_update: TunerUpdate;
   unit_levels: HostLevels;
@@ -1850,6 +1855,14 @@ export interface AudioCommand {
   session: string;
 }
 /**
+ * Session-wide live guitar tuning, independent of every preset.
+ */
+export interface Transpose {
+  enabled: boolean;
+  revision: number;
+  semitones: number;
+}
+/**
  * Unit-wide gain staging around every rig: guitar input trim before the rig,
  * master output level after it. Never stored in presets.
  */
@@ -1878,6 +1891,7 @@ export interface HostLevels {
    * Master output level in dB, applied after the rig (−60 to +12; −60 is silent).
    */
   output_level_db: number;
+  transpose?: Transpose | null;
 }
 /**
  * What the daemon asks the worker's backing player to do.
@@ -2156,6 +2170,7 @@ export interface HostLevels1 {
    * Master output level in dB, applied after the rig (−60 to +12; −60 is silent).
    */
   output_level_db: number;
+  transpose?: Transpose | null;
 }
 export interface StartAudio {
   /**
@@ -3172,6 +3187,10 @@ export interface HostState {
   reference?: ReferenceReading | null;
   test_tone_active: boolean;
   /**
+   * Nominal input delay, separate from the latency of the rig.
+   */
+  transpose_frames?: number | null;
+  /**
    * The input tuner's newest pitch; none without a clear note.
    */
   tuner?: TunerReading | null;
@@ -3264,6 +3283,7 @@ export interface HostLevels2 {
    * Master output level in dB, applied after the rig (−60 to +12; −60 is silent).
    */
   output_level_db: number;
+  transpose?: Transpose | null;
 }
 /**
  * Where the metronome is, reported with every telemetry snapshot.

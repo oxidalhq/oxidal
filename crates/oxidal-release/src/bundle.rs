@@ -32,7 +32,7 @@ pub const FEATURES: &str =
     "oxidal-api/alsa,oxidal-tone3000/audio-worker,oxidal-lv2/worker,oxidal-engine/worker";
 /// Oxidal's own Rust effects. See docs/native-effects.md.
 const RUST_EFFECTS: &[&str] = &[
-    "bloom", "sustain", "echo", "motion", "moment", "fuzz", "wah", "filter",
+    "bloom", "sustain", "echo", "motion", "moment", "fuzz", "wah", "filter", "pitch",
 ];
 const FILES: &[(&str, &str)] = &[
     ("LICENSE", "LICENSE"),
@@ -287,19 +287,6 @@ pub fn build(args: &[String]) -> Result<()> {
     }
     cmake_effect("hold", &[], &staging)?;
     cmake_effect("swell", &[], &staging)?;
-    let source = root.join(".local/tone3000/source");
-    cmake_effect(
-        "pitch",
-        &[
-            format!("-DOXIDAL_PITCH_TONE3000_SOURCE={}", source.display()),
-            format!(
-                "-DOXIDAL_PITCH_JUCE_SOURCE={}",
-                source.join("libs/juce").display()
-            ),
-        ],
-        &staging,
-    )?;
-
     let mut names = BTreeSet::new();
     super::inventory(&staging, &staging, &mut names)?;
     let mut files = serde_json::Map::new();

@@ -209,7 +209,7 @@ fn web(report: &str) -> Result<Texts> {
     Ok(texts)
 }
 
-/// C and C++ source of the TONE3000 adapter and Oxidal Pitch, by folder.
+/// C and C++ source of the TONE3000 adapter, by folder.
 fn native(source: &Path) -> Result<Texts> {
     let mut files = Vec::new();
     find(source, &mut files)?;
@@ -239,7 +239,7 @@ pub fn write(folder: &Path) -> Result<()> {
         ),
         (
             "native.txt",
-            "C and C++ source used by the TONE3000 adapter and Oxidal Pitch",
+            "C and C++ source used by the TONE3000 adapter",
             native(Path::new(NATIVE))?,
         ),
     ] {

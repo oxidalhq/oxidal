@@ -8,6 +8,7 @@
 #include <lv2/buf-size/buf-size.h>
 #include <lv2/options/options.h>
 #include <lv2/urid/urid.h>
+#include <algorithm>
 #include <atomic>
 #include <array>
 #include <cmath>
@@ -23,6 +24,7 @@ namespace {
 thread_local bool auditAllocations = false;
 std::atomic<size_t> allocations{0};
 size_t checks = 0;
+float peakError = 0;
 void check(bool condition, const char* message) {
     ++checks; if (!condition) throw std::runtime_error(message);
 }
@@ -116,7 +118,11 @@ ReferencePitchShift::Params nativeParams(const std::array<float, InputL>& contro
 void sameSamples(const Fixture& actual, const std::array<std::vector<float>, 2>& expected, uint32_t count) {
     for (int ch = 0; ch < actual.channels; ++ch) for (uint32_t i = 0; i < count; ++i) {
         check(std::isfinite(actual.output[ch][i]), "Nonfinite output");
+#ifdef COMPARE_RUST
+        peakError = std::max(peakError, std::abs(actual.output[ch][i] - expected[ch][i]));
+#else
         check(actual.output[ch][i] == expected[ch][i], "Wrapper differs from independently compiled upstream engine");
+#endif
     }
 }
 
@@ -296,11 +302,47 @@ void inputRouting() {
 }
 }
 
+// Same separated attacks as the Rust live timing test. Measure first arrival,
+// not the LV2 latency port, which reports the midpoint of the moving tap.
+static void referenceAttacks() {
+    for (float bed : {0.f, 0.0005f}) for (int interval : {-1, -2, -5, 2}) for (int window : {0, 1}) {
+        ReferencePitchShift engine;
+        engine.prepare(48000, 8192);
+        engine.setEnabled(true);
+        ReferencePitchShift::Params params;
+        params.semitones = float(interval);
+        params.window = ReferencePitchShift::windowFromIndex(window);
+        engine.setParams(params);
+        std::array<int, 24> frames{};
+        for (int n = 0; n < 24; ++n) {
+            const int gap = 3200 + n * 43;
+            juce::AudioBuffer<float> take(1, gap + 2000);
+            take.clear();
+            auto* samples = take.getWritePointer(0);
+            for (int i = 0; i < gap; ++i)
+                samples[i] = bed * std::cos(float(i) * 0.038f);
+            for (int i = 0; i < 2000; ++i)
+                samples[gap+i] = std::cos(float(i) * 0.03f) * std::exp(-0.003f * float(i));
+            engine.process(take);
+            const auto start = samples + gap;
+            frames[n] = int(std::find_if(start, start+2000, [](float x){ return std::abs(x)>0.01f; }) - start);
+            check(frames[n]<2000, "Reference lost an attack");
+        }
+        std::sort(frames.begin(), frames.end());
+        std::cout << "Reference background " << bed << ", " << interval << " st, " << (window ? 30 : 20)
+                  << " ms, middle arrival " << frames[12] << " frames" << std::endl;
+    }
+}
+
 int main() {
     try {
         for (double rate : {44100., 48000., 96000., 192000.})
             for (int channels : {1, 2}) upstreamSequence(rate, channels, channels == 1 ? 16 : 0);
-        safety(); serialAndStereo(); inputRouting();
+        safety(); serialAndStereo(); inputRouting(); referenceAttacks();
+#ifdef COMPARE_RUST
+        std::cout << "Maximum absolute Rust sample error " << peakError << std::endl;
+        check(peakError <= 0.0001f, "Rust output exceeds tolerance");
+#endif
         std::cout << checks << " checks passed; independent upstream sequences, lifecycle, controls, aliasing, stereo and serial instances.\n";
         return 0;
     } catch (const std::exception& error) { auditAllocations = false; std::cerr << error.what() << '\n'; return 1; }

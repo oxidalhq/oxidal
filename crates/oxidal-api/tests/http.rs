@@ -2485,6 +2485,56 @@ async fn portable_library_publishes_verified_revisions_without_changing_audio() 
 }
 
 #[tokio::test]
+async fn transpose_is_shared_revision_checked_and_independent_of_levels() {
+    let (url, task, path) = start(false).await;
+    let client = reqwest::Client::new();
+    let endpoint = format!("{url}/transpose");
+    let post = |value| client.post(&endpoint).json(&value).send();
+    let get = || async {
+        client
+            .get(&endpoint)
+            .send()
+            .await
+            .unwrap()
+            .json::<Value>()
+            .await
+            .unwrap()
+    };
+    let initial = get().await;
+    assert_eq!(initial, json!({"semitones":0,"enabled":false,"revision":0}));
+    for invalid in [0, 13, -13] {
+        assert_eq!(
+            post(json!({"semitones":invalid,"enabled":true,"revision":0}))
+                .await
+                .unwrap()
+                .status(),
+            422
+        );
+    }
+    let request = json!({"semitones":-1,"enabled":true,"revision":0});
+    let (a, b) = tokio::join!(post(request.clone()), post(request));
+    let mut statuses = [a.unwrap().status().as_u16(), b.unwrap().status().as_u16()];
+    statuses.sort();
+    assert_eq!(statuses, [200, 409]);
+    assert_eq!(
+        get().await,
+        json!({"semitones":-1,"enabled":true,"revision":1})
+    );
+    assert_eq!(post(initial).await.unwrap().status(), 409);
+    assert_eq!(
+        post(json!({"semitones":0,"enabled":false,"revision":1}))
+            .await
+            .unwrap()
+            .status(),
+        200
+    );
+    let root = path.with_extension("presets");
+    assert!(!root.join("unit-levels.json").exists());
+    task.abort();
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
 async fn unit_levels_are_validated_durable_and_outside_presets() {
     let (url, task, path) = start(false).await;
     let client = reqwest::Client::new();

@@ -76,9 +76,8 @@ References: LV2 [buffer size](https://lv2plug.in/ns/ext/buf-size),
 
 ## Oxidal's own effects
 
-Oxidal ships ten LV2 effects. Hold, Swell and Pitch are C++; Bloom, Echo,
-Motion, Moment, Sustain, Fuzz and Wah are Rust. Pitch builds the TONE3000
-pitch engine. The other nine are original, with their algorithm references
+Hold and Swell use C++. Pitch, Bloom, Echo, Filter, Motion, Moment, Sustain, Fuzz and Wah use Rust.
+Pitch ports the MIT TONE3000 pitch engine. The other effects are original, with their algorithm references
 beside the source. See [Oxidal effects](native-effects.md).
 
 ## Installed effects

@@ -939,6 +939,7 @@ version = "1.0.0"
 dependencies = [
  "alsa",
  "libc",
+ "oxidal-pitch-core",
  "schemars",
  "serde",
  "serde_json",
@@ -1078,6 +1079,20 @@ dependencies = [
  "allocation-counter",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "oxidal-pitch"
+version = "1.0.0"
+dependencies = [
+ "oxidal-pitch-core",
+]
+
+[[package]]
+name = "oxidal-pitch-core"
+version = "1.0.0"
+dependencies = [
+ "allocation-counter",
 ]
 
 [[package]]

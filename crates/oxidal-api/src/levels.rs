@@ -11,7 +11,7 @@ use axum::{
     http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
-use oxidal_audio::tools::HostLevels;
+use oxidal_audio::tools::{HostLevels, Transpose};
 use std::{
     io::Write,
     path::PathBuf,
@@ -22,6 +22,8 @@ use std::{
 pub(crate) struct Levels {
     path: PathBuf,
     value: RwLock<HostLevels>,
+    transpose: RwLock<Transpose>,
+    change: tokio::sync::Mutex<()>,
     /// The venue EQ the outputs use now (saved profile or live preview),
     /// attached to every stream start. Persisted by the venue store.
     venue: RwLock<Option<oxidal_audio::venue::VenueApplied>>,
@@ -35,7 +37,18 @@ impl Levels {
             .and_then(|bytes| serde_json::from_slice::<HostLevels>(&bytes).ok())
             .filter(|levels| levels.validate().is_ok())
             .unwrap_or_default();
+        let mut setting = std::fs::read(path.with_extension("transpose.json"))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Transpose>(&bytes).ok())
+            .filter(|v| v.valid())
+            .unwrap_or_default();
+        setting.enabled = false;
+        if setting.revision != 0 {
+            setting.revision = setting.revision.wrapping_add(1);
+        }
         Self {
+            transpose: RwLock::new(setting),
+            change: Default::default(),
             path,
             value: RwLock::new(value),
             venue: RwLock::new(None),
@@ -55,7 +68,9 @@ impl Levels {
     /// A new worker has no confirmed preset yet. Keep the unit settings,
     /// but never carry over the previous sound's correction. @see docs/audio.md
     pub(crate) fn for_start(&self) -> HostLevels {
+        let setting = self.setting();
         HostLevels {
+            transpose: (setting != Transpose::default()).then_some(setting),
             boost_db: 0.0,
             ..self.current()
         }
@@ -69,7 +84,26 @@ impl Levels {
     ) -> Result<Option<HostLevels>, String> {
         use oxidal_audio::tools::HostUtility;
         let levels = match command {
-            HostUtility::Levels { levels } => levels,
+            HostUtility::Transpose { setting } => {
+                if confirmed.transpose != Some(setting) {
+                    return Err("The audio worker did not confirm Transpose".into());
+                }
+                if let Err(reason) = self.remember(setting) {
+                    if let Ok(mut current) = self.transpose.write()
+                        && current.revision.wrapping_add(1) == setting.revision
+                    {
+                        *current = setting;
+                    }
+                    return Err(format!(
+                        "Transpose applied, but could not remember the interval: {reason}"
+                    ));
+                }
+                return Ok(Some(confirmed));
+            }
+            HostUtility::Levels { levels } => HostLevels {
+                transpose: confirmed.transpose,
+                ..levels
+            },
             HostUtility::OutputLevel { value } => {
                 if confirmed.output_level_db != HostLevels::midi_output_db(value) {
                     return Err("The audio worker did not confirm the master level".into());
@@ -82,7 +116,36 @@ impl Levels {
         Ok(Some(levels))
     }
 
-    pub(crate) fn save(&self, levels: HostLevels) -> Result<(), String> {
+    fn setting(&self) -> Transpose {
+        self.transpose.read().map(|v| *v).unwrap_or_default()
+    }
+    fn remember(&self, setting: Transpose) -> Result<(), String> {
+        let mut current = self
+            .transpose
+            .write()
+            .map_err(|_| "Transpose store unavailable")?;
+        if !setting.valid() || setting.revision != current.revision.wrapping_add(1) {
+            return Err("Transpose changed on another screen".into());
+        }
+        let dest = self.path.with_extension("transpose.json");
+        let tmp = dest.with_extension("tmp");
+        let parent = dest.parent().ok_or("Missing settings directory")?;
+        let bytes = serde_json::to_vec(&Transpose {
+            enabled: false,
+            ..setting
+        })
+        .map_err(|e| e.to_string())?;
+        // If a live worker already applied this change, keep the device and
+        // all screens in sync even if storing the next boot preference fails.
+        std::fs::create_dir_all(parent)
+            .and_then(|_| std::fs::write(&tmp, bytes))
+            .and_then(|_| std::fs::rename(tmp, dest))
+            .map_err(|e| e.to_string())?;
+        *current = setting;
+        Ok(())
+    }
+    pub(crate) fn save(&self, mut levels: HostLevels) -> Result<(), String> {
+        levels.transpose = None;
         levels.validate()?;
         let mut value = self.value.write().map_err(|_| "Levels store unavailable")?;
         if *value == levels {
@@ -182,6 +245,7 @@ pub(super) async fn update(
     };
     // Trim and gate belong to the guitar, boost to the playing preset.
     let levels = HostLevels {
+        transpose: None,
         boost_db: shared.levels.current().boost_db,
         ..shared.guitars.current().own(levels)
     };
@@ -199,11 +263,104 @@ pub(super) async fn update(
     }
 }
 
+pub(super) async fn transpose(State(shared): State<Arc<Shared>>) -> Response {
+    (
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(shared.levels.setting()),
+    )
+        .into_response()
+}
+pub(super) async fn set_transpose(
+    State(shared): State<Arc<Shared>>,
+    body: Result<Json<Transpose>, JsonRejection>,
+) -> Response {
+    if let Some(reason) = shared.protect.refuse(false) {
+        return crate::protect::locked(reason).into_response();
+    }
+    let Ok(Json(mut setting)) = body else {
+        return failure(StatusCode::BAD_REQUEST, "Invalid Transpose setting");
+    };
+    if !setting.valid() {
+        return failure(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Choose −12 to +12 semitones. Zero is off.",
+        );
+    }
+    let _change = shared.levels.change.lock().await;
+    if shared.levels.setting().revision != setting.revision {
+        return failure(StatusCode::CONFLICT, "Transpose changed on another screen");
+    }
+    let Ok(_operation) = shared.audio_change.operation() else {
+        return failure(StatusCode::CONFLICT, "Audio settings are changing");
+    };
+    setting.revision = setting.revision.wrapping_add(1);
+    use oxidal_audio::{lifecycle::AudioPhase, tools::HostUtility};
+    let phases = [
+        shared.playback.snapshot().phase,
+        shared.rig_playback.snapshot().phase,
+        shared.graph_playback.snapshot().phase,
+    ];
+    if phases
+        .iter()
+        .any(|p| matches!(p, AudioPhase::Starting | AudioPhase::Stopping))
+    {
+        return failure(StatusCode::CONFLICT, "Audio is restarting. Try again.");
+    }
+    if phases.contains(&AudioPhase::Running) {
+        if let Err((status, e)) =
+            crate::player::send_utility(&shared, HostUtility::Transpose { setting }).await
+        {
+            return failure(status, &e);
+        }
+    } else {
+        let store = shared.levels.clone();
+        if !matches!(
+            tokio::task::spawn_blocking(move || store.remember(setting)).await,
+            Ok(Ok(()))
+        ) {
+            return failure(StatusCode::CONFLICT, "Could not save Transpose");
+        }
+    }
+    transpose(State(shared.clone())).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use oxidal_audio::tools::HostUtility;
 
+    #[test]
+    fn transpose_is_confirmed_by_the_worker_but_boot_remembers_only_the_interval() {
+        let root = std::env::temp_dir().join(format!("oxidal-shift-{}", std::process::id()));
+        let path = root.join("levels.json");
+        let store = Levels::load(path.clone());
+        let setting = Transpose {
+            enabled: true,
+            semitones: -2,
+            revision: 1,
+        };
+        let command = HostUtility::Transpose { setting };
+        assert!(store.confirm(command, HostLevels::default()).is_err());
+        assert_eq!(store.setting(), Transpose::default());
+        let confirmed = HostLevels {
+            transpose: Some(setting),
+            ..Default::default()
+        };
+        store.confirm(command, confirmed).unwrap();
+        assert_eq!(store.for_start().transpose, Some(setting));
+        store.save(confirmed).unwrap();
+        let next = Levels::load(path);
+        assert_eq!(
+            next.setting(),
+            Transpose {
+                enabled: false,
+                revision: 2,
+                ..setting
+            }
+        );
+        assert!(!next.current().mono);
+        std::fs::remove_dir_all(root).unwrap();
+    }
     #[test]
     fn new_worker_keeps_master_but_drops_previous_tone_offset() {
         let store = Levels::load(PathBuf::new());

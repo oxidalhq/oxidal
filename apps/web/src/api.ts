@@ -25,6 +25,7 @@ const ajv = new Ajv2020({
     uint16: true,
     uint32: true,
     uint64: true,
+    int8: true,
     int32: true,
     double: true,
     float: true,

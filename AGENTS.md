@@ -78,7 +78,7 @@ after changing the contract; CI checks the result with `pnpm contract:check`.
 - Keep allocation, file access, logging, blocking locks and process work out of audio callbacks.
 - LV2 support is limited to the capabilities documented in [docs/lv2.md](docs/lv2.md). Do not claim general LV2 compatibility.
 - Oxidal effects keep their algorithm sources in `REFERENCES.md` and their licence statement in `NOTICE`. Update both when an algorithm or source changes.
-- Do not copy, port or translate third-party DSP source into Oxidal's original effects. Oxidal Pitch is the documented exception because it builds the pinned TONE3000 pitch engine.
+- Do not copy, port or translate third-party DSP source into Oxidal's original effects. Oxidal Pitch is the documented exception for the attributed Rust port of the pinned MIT TONE3000 pitch engine. Implement JUCE-dependent helpers independently.
 
 ## Build and release rules
 

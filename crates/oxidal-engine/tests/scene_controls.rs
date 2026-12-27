@@ -814,3 +814,109 @@ fn named_settings_change_the_running_moment_atomically() {
     assert!(!restored.modified);
     assert_eq!(restored.revision, state.revision + 1);
 }
+
+/// Exercise the real Lilv loader and persisted port names, including early
+/// presets written before Mix was appended to the two different port lists.
+#[test]
+#[ignore = "Requires the Oxidal Pitch LV2 bundle"]
+fn pitch_saved_presets_reopen_with_their_mix_and_recall_parallel_scenes() {
+    use oxidal_presets::BundleStore;
+    let path = std::env::var_os("OXIDAL_PITCH_LV2_BUNDLE").expect("Pitch bundle");
+    let world = World::bundle(std::path::Path::new(&path)).unwrap();
+    let root = std::env::temp_dir().join(format!("oxidal-pitch-recall-{}", std::process::id()));
+    let store = BundleStore::new(root.clone());
+    for channels in [1, 2] {
+        let uri = if channels == 1 {
+            "urn:oxidal:plugin:pitch#mono"
+        } else {
+            "urn:oxidal:plugin:pitch#stereo"
+        };
+        for mix in [None, Some(0.375)] {
+            let mut controls = json!({"enabled":1,"semitones":-1,"step":1,"tonality":20000,"window":1,"input_mode":0});
+            if let Some(amount) = mix {
+                controls["mix"] = json!(amount);
+            }
+            let mut edges = vec![
+                edge("in", 0, "split", 0),
+                edge("split", 0, "fx", 0),
+                edge("fx", 0, "merge", 0),
+                edge("split", 1, "merge", 1),
+                edge("merge", 0, "out", 0),
+            ];
+            if channels == 2 {
+                edges.extend([edge("in", 1, "fx", 1), edge("fx", 1, "out", 1)]);
+            } else {
+                edges.push(edge("in", 1, "out", 1));
+            }
+            // Scenes switch the blend. The host forbids scene automation on
+            // plugins with a latency port, so adjust semitones separately.
+            let recall = |id, wet: f64| {
+                scene(
+                    id,
+                    json!([{"node":"merge","port":0,"value":wet},{"node":"merge","port":1,"value":1.-wet}]),
+                    json!([]),
+                )
+            };
+            let bundle = preset(
+                json!([
+                    {"id":"in","kind":"input","audioInputs":0,"audioOutputs":2},
+                    {"id":"split","kind":"split","audioInputs":1,"audioOutputs":2},
+                    {"id":"fx","kind":"lv2","audioInputs":channels,"audioOutputs":channels,"instance":"fx","bypassed":false},
+                    {"id":"merge","kind":"merge","audioInputs":2,"audioOutputs":1,"inputGains":[0.75,0.25]},
+                    {"id":"out","kind":"output","audioInputs":2,"audioOutputs":0}
+                ]),
+                json!(edges),
+                json!([{"id":"fx","pluginUri":uri,"controls":controls,"assets":[],"requiredFeatures":[]}]),
+                4,
+                json!([recall("blend", 0.75), recall("dry", 0.)]),
+            );
+            let revision = store.save(&bundle).unwrap();
+            let open = || {
+                Session::new(
+                    store.read(&revision).unwrap(),
+                    &world,
+                    RATE,
+                    FRAMES,
+                    1 << 24,
+                )
+                .unwrap()
+            };
+            let mut session = open();
+            let mut clock = 0;
+            assert_eq!(control(&session.snapshot(), "fx", "semitones"), -1.);
+            for (id, steps) in [("dry", 2.), ("blend", -1.)] {
+                let cursor = session.snapshot();
+                session
+                    .apply(ControlCommand {
+                        session: cursor.session,
+                        expected_revision: cursor.revision,
+                        target: Target::Lv2 {
+                            node: "fx".into(),
+                            symbol: "semitones".into(),
+                        },
+                        value: steps,
+                    })
+                    .unwrap();
+                select(&mut session, id).unwrap();
+                for _ in 0..80 {
+                    assert!(
+                        render(&mut session, |i| 0.1 * (i as f32 * 0.03).sin(), &mut clock)
+                            .iter()
+                            .all(|v| v.is_finite())
+                    );
+                }
+                let snap = session.snapshot();
+                assert!(!snap.scene_transitioning);
+                assert_eq!(control(&snap, "fx", "mix"), mix.unwrap_or(1.));
+                assert_eq!(control(&snap, "fx", "semitones"), steps);
+                assert_eq!(snap.latency_frames, 768);
+            }
+            assert_eq!(
+                store.save(&store.read(&revision).unwrap()).unwrap(),
+                revision
+            );
+            assert_eq!(control(&open().snapshot(), "fx", "mix"), mix.unwrap_or(1.));
+        }
+    }
+    std::fs::remove_dir_all(root).unwrap();
+}

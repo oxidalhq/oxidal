@@ -436,6 +436,7 @@ impl Duplex {
             _ => (),
         }
         self.host.command(command);
+        self.config.levels.transpose = self.host.transpose();
     }
     /// See [`crate::tools::HostSignal::set_input_source`].
     pub fn set_input_source(

@@ -102,7 +102,7 @@ HTTP_CERTIFICATE_ROUTES = '''    # Oxidal public certificate: hotspot bootstrap 
 # Oxidal's own Rust effects. Bundles are replaced whole, in the directory the
 # daemon's LV2_PATH reads. Nothing temporary may sit in that directory: the
 # LV2 host loads every bundle it finds there, hidden ones included.
-LV2_EFFECTS = ('bloom', 'sustain', 'echo', 'motion', 'moment', 'fuzz', 'wah', 'filter')
+LV2_EFFECTS = ('bloom', 'sustain', 'echo', 'motion', 'moment', 'fuzz', 'wah', 'filter', 'pitch')
 LV2_BUNDLE_FILES = {
     **{
         f'oxidal-{effect}.lv2': {
@@ -113,7 +113,6 @@ LV2_BUNDLE_FILES = {
         }
         for effect in LV2_EFFECTS
     },
-    'oxidal-pitch.lv2': {'manifest.ttl', 'pitch.ttl', 'oxidal_pitch.so', 'NOTICE', 'TONE3000-LICENSE', 'JUCE-LICENSE.md'},
     'littlefly.lv2': {'manifest.ttl', 'LittleFly.ttl', 'LittleFly.so', 'LICENSE', 'README.md'},
 }
 LV2_DIRECTORY = Path('/usr/local/lib/lv2')

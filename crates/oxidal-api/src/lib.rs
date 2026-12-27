@@ -292,6 +292,7 @@ pub struct Contract {
     pub audio_change_state: audio_change::AudioChangeState,
     pub audio_change_request: audio_change::AudioChangeRequest,
     pub audio_devices: oxidal_audio::AudioDevices,
+    pub transpose: oxidal_audio::tools::Transpose,
     pub unit_levels: oxidal_audio::tools::HostLevels,
     pub guitars: guitars::Guitars,
     pub tuner_state: tuner::TunerState,
@@ -710,6 +711,10 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
             get(audio_change::state)
                 .post(audio_change::command)
                 .layer(DefaultBodyLimit::max(audio_change::REQUEST_BYTES)),
+        )
+        .route(
+            "/transpose",
+            get(levels::transpose).post(levels::set_transpose),
         )
         .route("/levels", get(levels::state).post(levels::update))
         .route("/protect", get(protect::state).post(protect::update))

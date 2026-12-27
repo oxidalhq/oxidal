@@ -1208,3 +1208,94 @@ async fn saved_graph_recall_checks_dependencies_and_recovers_live_edits() {
     server.abort();
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[tokio::test]
+#[ignore = "pnpm lv2:check runs this with the actual Linux graph worker and ALSA null"]
+async fn transpose_is_confirmed_and_restored_across_graph_worker_replacement() {
+    let executable =
+        std::path::PathBuf::from(std::env::var_os("OXIDAL_TEST_GRAPH_WORKER").unwrap());
+    assert_eq!(std::env::var("OXIDAL_GRAPH_QUALIFY_NULL").unwrap(), "1");
+    let root = std::env::temp_dir().join(format!("oxidal-graph-transpose-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let (shutdown, signal) = tokio::sync::watch::channel(false);
+    let config = Config {
+        debug_socket: None,
+        device_socket: None,
+        graph_worker: Some(executable.clone()),
+        rig_worker: None,
+        audio_worker: Some(executable),
+        native_worker: None,
+        simulator: true,
+        mapping_path: root.join("mappings.json"),
+        preset_dir: root.join("presets"),
+        media_dir: Some(root.join("media")),
+        ui_dir: root.join("ui"),
+        shutdown: Some(signal),
+    };
+    let (app, stopped) = router_with_shutdown(config).unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/api/v1", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+    let c = Client::builder()
+        .timeout(Duration::from_secs(20))
+        .build()
+        .unwrap();
+
+    let mut start = settings();
+    // Use a direct path. Global Transpose must survive replacement even
+    // when the preset has no effects and reports no plugin latency.
+    start["rig"]["nodes"].as_array_mut().unwrap().remove(1);
+    start["rig"]["edges"] = json!([{"from":"in","to":"out"}]);
+    start["bindings"] = json!([]);
+    let mut state = get(&c, &url, "graph-audio").await;
+    apply(
+        &c,
+        &url,
+        &mut state,
+        json!({"kind":"start","settings":start}),
+    )
+    .await;
+    let original = state["control"].clone();
+    let change = |enabled, revision| {
+        c.post(format!("{url}/transpose"))
+            .json(&json!({"enabled":enabled,"semitones":-2,"revision":revision}))
+            .send()
+    };
+    let applied = change(true, 0)
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json::<Value>()
+        .await
+        .unwrap();
+    state = get(&c, &url, "graph-audio").await;
+    assert_eq!(state["control"], original);
+    let assert_shift = |s: &Value| {
+        assert_eq!(s["configured"]["stream"]["levels"]["transpose"], applied);
+        assert_eq!(s["telemetry"]["monitoring"]["levels"]["transpose"], applied);
+        assert_eq!(s["telemetry"]["monitoring"]["transpose_frames"], 456);
+    };
+    assert_shift(&state);
+    assert_eq!(change(false, 0).await.unwrap().status(), 409);
+    apply(&c, &url, &mut state, json!({"kind":"stop"})).await;
+    apply(&c, &url, &mut state, json!({"kind":"restart"})).await;
+    assert_ne!(state["control"]["session"], original["session"]);
+    assert_shift(&state);
+    change(false, 1).await.unwrap().error_for_status().unwrap();
+    state = get(&c, &url, "graph-audio").await;
+    assert!(state["telemetry"]["monitoring"]["transpose_frames"].is_null());
+    assert_eq!(
+        state["telemetry"]["monitoring"]["levels"]["transpose"]["enabled"],
+        false
+    );
+    shutdown.send_replace(true);
+    tokio::time::timeout(Duration::from_secs(5), stopped.wait())
+        .await
+        .unwrap()
+        .unwrap();
+    server.abort();
+    std::fs::remove_dir_all(root).unwrap();
+}

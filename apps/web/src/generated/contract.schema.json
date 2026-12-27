@@ -505,6 +505,9 @@
     "tone_query": {
       "$ref": "#/$defs/ToneQuery"
     },
+    "transpose": {
+      "$ref": "#/$defs/Transpose"
+    },
     "tuner_state": {
       "$ref": "#/$defs/TunerState"
     },
@@ -654,6 +657,7 @@
     "audio_change_state",
     "audio_change_request",
     "audio_devices",
+    "transpose",
     "unit_levels",
     "guitars",
     "tuner_state",
@@ -6586,6 +6590,16 @@
           "description": "Master output level in dB, applied after the rig (−60 to +12; −60 is silent).",
           "type": "number",
           "format": "float"
+        },
+        "transpose": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Transpose"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -6659,6 +6673,12 @@
         },
         "test_tone_active": {
           "type": "boolean"
+        },
+        "transpose_frames": {
+          "description": "Nominal input delay, separate from the latency of the rig.",
+          "type": ["integer", "null"],
+          "format": "uint32",
+          "minimum": 0
         },
         "tuner": {
           "description": "The input tuner's newest pitch; none without a clear note.",
@@ -6768,6 +6788,20 @@
           },
           "additionalProperties": false,
           "required": ["kind", "enabled"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "transpose"
+            },
+            "setting": {
+              "$ref": "#/$defs/Transpose"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "setting"]
         },
         {
           "type": "object",
@@ -17267,6 +17301,28 @@
         }
       },
       "additionalProperties": false
+    },
+    "Transpose": {
+      "description": "Session-wide live guitar tuning, independent of every preset.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "semitones": {
+          "type": "integer",
+          "format": "int8",
+          "maximum": 127,
+          "minimum": -128
+        }
+      },
+      "additionalProperties": false,
+      "required": ["semitones", "enabled", "revision"]
     },
     "Trigger": {
       "description": "One PC or CC press that runs a device-wide action. A Program Change fires\non arrival; a CC fires on a value of 64 or more, like scene buttons.",

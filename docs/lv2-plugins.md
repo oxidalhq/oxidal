@@ -9,19 +9,19 @@ for every rig or Raspberry Pi workload. See [LV2 host limits](lv2.md).
 
 Each effect provides mono and stereo LV2 plugins.
 
-| Effect  | Licence                                         | Source and algorithm references                                                                           |
-| ------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Bloom   | AGPL-3.0-only                                   | [`crates/oxidal-bloom`](../crates/oxidal-bloom), [references](../crates/oxidal-bloom/REFERENCES.md)       |
-| Echo    | AGPL-3.0-only                                   | [`crates/oxidal-echo`](../crates/oxidal-echo), [references](../crates/oxidal-echo/REFERENCES.md)          |
-| Motion  | AGPL-3.0-only                                   | [`crates/oxidal-motion`](../crates/oxidal-motion), [references](../crates/oxidal-motion/REFERENCES.md)    |
-| Moment  | AGPL-3.0-only                                   | [`crates/oxidal-moment`](../crates/oxidal-moment), [references](../crates/oxidal-moment/REFERENCES.md)    |
-| Sustain | AGPL-3.0-only                                   | [`crates/oxidal-sustain`](../crates/oxidal-sustain), [references](../crates/oxidal-sustain/REFERENCES.md) |
-| Fuzz    | AGPL-3.0-only                                   | [`crates/oxidal-fuzz`](../crates/oxidal-fuzz), [references](../crates/oxidal-fuzz/REFERENCES.md)          |
-| Wah     | AGPL-3.0-only                                   | [`crates/oxidal-wah`](../crates/oxidal-wah), [references](../crates/oxidal-wah/REFERENCES.md)             |
-| Filter  | AGPL-3.0-only                                   | [`crates/oxidal-filter`](../crates/oxidal-filter), [references](../crates/oxidal-filter/REFERENCES.md)    |
-| Hold    | AGPL-3.0-only                                   | [`native/hold`](../native/hold), [references](../native/hold/REFERENCES.md)                               |
-| Swell   | AGPL-3.0-only                                   | [`native/swell`](../native/swell), [references](../native/swell/REFERENCES.md)                            |
-| Pitch   | MIT adapter; TONE3000 and JUCE terms also apply | [`native/pitch`](../native/pitch), [notice](../native/pitch/NOTICE)                                       |
+| Effect  | Licence                                | Source and algorithm references                                                                           |
+| ------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Bloom   | AGPL-3.0-only                          | [`crates/oxidal-bloom`](../crates/oxidal-bloom), [references](../crates/oxidal-bloom/REFERENCES.md)       |
+| Echo    | AGPL-3.0-only                          | [`crates/oxidal-echo`](../crates/oxidal-echo), [references](../crates/oxidal-echo/REFERENCES.md)          |
+| Motion  | AGPL-3.0-only                          | [`crates/oxidal-motion`](../crates/oxidal-motion), [references](../crates/oxidal-motion/REFERENCES.md)    |
+| Moment  | AGPL-3.0-only                          | [`crates/oxidal-moment`](../crates/oxidal-moment), [references](../crates/oxidal-moment/REFERENCES.md)    |
+| Sustain | AGPL-3.0-only                          | [`crates/oxidal-sustain`](../crates/oxidal-sustain), [references](../crates/oxidal-sustain/REFERENCES.md) |
+| Fuzz    | AGPL-3.0-only                          | [`crates/oxidal-fuzz`](../crates/oxidal-fuzz), [references](../crates/oxidal-fuzz/REFERENCES.md)          |
+| Wah     | AGPL-3.0-only                          | [`crates/oxidal-wah`](../crates/oxidal-wah), [references](../crates/oxidal-wah/REFERENCES.md)             |
+| Filter  | AGPL-3.0-only                          | [`crates/oxidal-filter`](../crates/oxidal-filter), [references](../crates/oxidal-filter/REFERENCES.md)    |
+| Hold    | AGPL-3.0-only                          | [`native/hold`](../native/hold), [references](../native/hold/REFERENCES.md)                               |
+| Swell   | AGPL-3.0-only                          | [`native/swell`](../native/swell), [references](../native/swell/REFERENCES.md)                            |
+| Pitch   | Rust, with MIT terms for upstream work | [`crates/oxidal-pitch`](../crates/oxidal-pitch), [notice](../crates/oxidal-pitch/NOTICE)                  |
 
 Except for Pitch, these effects are original Oxidal code. Their reference files
 identify the papers, books and standards used for each algorithm. They do not

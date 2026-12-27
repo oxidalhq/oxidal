@@ -387,14 +387,14 @@ Oxidal's own code and documentation use the
 component says otherwise. The Oxidal name and logo are not
 granted under that licence.
 
-| What                                    | Where it comes from                                                |
-| --------------------------------------- | ------------------------------------------------------------------ |
-| Oxidal effects and factory rigs         | Included.                                                          |
-| LittleFly drive plugin                  | Included, under its own 0BSD licence.                              |
-| TONE3000 captures and presets           | Not included. You download them with your own TONE3000 account.    |
-| LV2 effect packs                        | Not included. The device installs them from Debian when you ask.   |
-| Stem-splitter model files               | Not included. You supply them.                                     |
-| Native TONE3000 preset engine and Pitch | Optional. They build against JUCE, which Oxidal uses under AGPLv3. |
+| What                            | Where it comes from                                               |
+| ------------------------------- | ----------------------------------------------------------------- |
+| Oxidal effects and factory rigs | Included.                                                         |
+| LittleFly drive plugin          | Included, under its own 0BSD licence.                             |
+| TONE3000 captures and presets   | Not included. You download them with your own TONE3000 account.   |
+| LV2 effect packs                | Not included. The device installs them from Debian when you ask.  |
+| Stem-splitter model files       | Not included. You supply them.                                    |
+| Native TONE3000 preset engine   | Optional. It builds against JUCE, which Oxidal uses under AGPLv3. |
 
 Read [third-party licences and notices](THIRD_PARTY.md) before you build or
 distribute the native components.

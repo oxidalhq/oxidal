@@ -148,6 +148,9 @@ pub enum HostUtility {
     Tuner {
         enabled: bool,
     },
+    Transpose {
+        setting: Transpose,
+    },
     TestTone,
     StopTestTone,
     Levels {
@@ -195,11 +198,30 @@ impl HostUtility {
     }
 }
 
+/// Session-wide live guitar tuning, independent of every preset.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Transpose {
+    pub semitones: i8,
+    pub enabled: bool,
+    pub revision: u32,
+}
+impl Transpose {
+    pub fn valid(self) -> bool {
+        (-12..=12).contains(&self.semitones) && (!self.enabled || self.semitones != 0)
+    }
+    fn interval(self) -> i8 {
+        if self.enabled { self.semitones } else { 0 }
+    }
+}
+
 /// Unit-wide gain staging around every rig: guitar input trim before the rig,
 /// master output level after it. Never stored in presets.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct HostLevels {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transpose: Option<Transpose>,
     /// Input trim in dB, applied before the rig (−24 to +24).
     pub input_trim_db: f32,
     /// Master output level in dB, applied after the rig (−60 to +12; −60 is silent).
@@ -230,7 +252,8 @@ impl HostLevels {
     pub const OFFSET_RANGE: (f32, f32) = (-24.0, 24.0);
     pub fn validate(&self) -> Result<(), String> {
         let within = |v: f32, (lo, hi): (f32, f32)| v.is_finite() && (lo..=hi).contains(&v);
-        if within(self.input_trim_db, Self::INPUT_RANGE)
+        if self.transpose.is_none_or(Transpose::valid)
+            && within(self.input_trim_db, Self::INPUT_RANGE)
             && within(self.output_level_db, Self::OUTPUT_RANGE)
             && self.gate_db.is_none_or(|g| within(g, Self::GATE_RANGE))
             && within(self.boost_db, Self::OFFSET_RANGE)
@@ -274,6 +297,9 @@ pub const fn hear_yourself_default() -> bool {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct HostState {
+    /// Nominal input delay, separate from the latency of the rig.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transpose_frames: Option<u32>,
     pub hear_yourself: bool,
     #[serde(default)]
     pub output_muted: bool,
@@ -303,6 +329,7 @@ pub struct HostState {
 }
 #[derive(Debug)]
 pub struct HostSignal {
+    pitch: oxidal_pitch_core::Pitch,
     tuner: crate::tuner::Tuner,
     hear: bool,
     output_muted: bool,
@@ -460,6 +487,7 @@ impl Glide {
 impl HostSignal {
     pub fn new(rate: u32, hear: bool, levels: HostLevels) -> Self {
         Self {
+            pitch: oxidal_pitch_core::Pitch::new(rate.into()),
             tuner: crate::tuner::Tuner::new(rate),
             hear,
             output_muted: false,
@@ -631,7 +659,21 @@ impl HostSignal {
                 self.levels.output_level_db = HostLevels::midi_output_db(value);
                 self.master_gain.target = self.levels.master_gain();
             }
-            HostUtility::Levels { levels } => {
+            HostUtility::Transpose { setting } => {
+                if setting.valid()
+                    && setting.revision
+                        == self
+                            .levels
+                            .transpose
+                            .unwrap_or_default()
+                            .revision
+                            .wrapping_add(1)
+                {
+                    self.levels.transpose = Some(setting);
+                }
+            }
+            HostUtility::Levels { mut levels } => {
+                levels.transpose = self.levels.transpose;
                 // Invalid levels never reach the audio path; the caller validates first.
                 if levels.validate().is_ok() {
                     self.levels = levels;
@@ -643,8 +685,21 @@ impl HostSignal {
             }
         }
     }
+    pub fn transpose(&self) -> Option<Transpose> {
+        self.levels.transpose
+    }
     pub fn state(&self) -> HostState {
         HostState {
+            transpose_frames: self
+                .levels
+                .transpose
+                .filter(|t| {
+                    t.enabled
+                        && self.hear
+                        && !self.reference.active()
+                        && matches!(self.source, crate::session_media::InputSource::Live)
+                })
+                .map(|_| oxidal_pitch_core::Window::Live.latency(self.rate.into())),
             hear_yourself: self.hear,
             output_muted: self.output_muted,
             boost_active: self.boost_active,
@@ -687,6 +742,12 @@ impl HostSignal {
         }
         // The tuner hears the same raw input, before trim, gate and mute.
         self.tuner.input(left);
+        if self.reference.active()
+            || !self.hear
+            || !matches!(self.source, crate::session_media::InputSource::Live)
+        {
+            self.pitch.interrupt();
+        }
         // The riff stands in for a guitar at the reference level: no trim or gate.
         if self.reference.active() {
             self.reference.input(left, right);
@@ -723,6 +784,11 @@ impl HostSignal {
         }
         self.input_gain.apply(left, right);
         self.gate.apply(left, right);
+        self.pitch.live(
+            self.levels.transpose.unwrap_or_default().interval(),
+            left,
+            right,
+        );
     }
     pub fn output(&mut self, left: &mut [f32], right: &mut [f32]) {
         if self.reference.active() {
@@ -1019,6 +1085,7 @@ mod host_tests {
                 mono: false,
                 gate_db: None,
                 boost_db: 0.0,
+                transpose: None,
             },
         );
         let (mut l, mut r) = ([1.0; 64], [1.0; 64]);
@@ -1031,6 +1098,7 @@ mod host_tests {
                 mono: false,
                 gate_db: None,
                 boost_db: 0.0,
+                transpose: None,
             },
         });
         assert_eq!(signal.state().levels.output_level_db, -60.0);
@@ -1053,6 +1121,7 @@ mod host_tests {
                 mono: false,
                 gate_db: None,
                 boost_db: 0.0,
+                transpose: None,
             },
         });
         assert_eq!(signal.state().levels.output_level_db, -60.0);
@@ -1063,6 +1132,7 @@ mod host_tests {
                 mono: false,
                 gate_db: None,
                 boost_db: 0.0,
+                transpose: None,
             }
             .validate()
             .is_err()
@@ -1074,6 +1144,7 @@ mod host_tests {
                 mono: false,
                 gate_db: None,
                 boost_db: 0.0,
+                transpose: None,
             }
             .validate()
             .is_err()
