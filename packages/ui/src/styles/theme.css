@@ -657,32 +657,24 @@
 }
 
 /*
- * A dock left alone rests: its frame and shadow fade and its contents dim,
- * so the canvas reads clearly while the tuner, curve or set list stay legible.
+ * A dock left alone rests: its frame and shadow fade, so the canvas stands
+ * out. Its contents keep their full strength and stay readable.
  * It fades out slowly and comes back at once.
  */
 [data-slot='dock-zone'] {
   transition-property: background-color, border-color, box-shadow;
   transition-duration: var(--duration-fast);
 }
-[data-slot='dock-zone'] > * {
-  transition: opacity var(--duration-fast) ease-out;
-}
 [data-slot='dock-zone'][data-resting] {
-  /* Solid enough that readings behind the dock never show through its text. */
-  background-color: color-mix(in oklab, var(--color-card) 88%, transparent);
+  /* Solid, so readings behind the dock never show through its text. */
+  background-color: var(--color-card);
   border-color: transparent;
   box-shadow: none;
   backdrop-filter: none;
   transition-duration: 700ms;
 }
-[data-slot='dock-zone'][data-resting] > * {
-  opacity: 0.4;
-  transition-duration: 700ms;
-}
 @media (prefers-reduced-motion: reduce) {
-  [data-slot='dock-zone'],
-  [data-slot='dock-zone'] > * {
+  [data-slot='dock-zone'] {
     transition: none;
   }
 }

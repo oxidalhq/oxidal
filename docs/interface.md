@@ -254,11 +254,11 @@ On a desktop or tablet, tools open in docks at the left, right or bottom. Each
 dock has a menu to move it and a button to minimise it. On a phone, one sheet
 is open at a time.
 
-| Dock setting      | Behaviour                                                                          |
-| ----------------- | ---------------------------------------------------------------------------------- |
-| **Dim when idle** | The default. A dock left alone for 8 seconds fades. Move near it to bring it back. |
-| **Keep open**     | Never dims.                                                                        |
-| **Auto-hide**     | Folds to its icons until the pointer rests on them.                                |
+| Dock setting      | Behaviour                                                                                       |
+| ----------------- | ----------------------------------------------------------------------------------------------- |
+| **Dim when idle** | The default. The frame of a dock left alone for 8 seconds fades. Move near it to bring it back. |
+| **Keep open**     | Never dims.                                                                                     |
+| **Auto-hide**     | Folds to its icons until the pointer rests on them.                                             |
 
 - Drag the inner edge of a side dock to resize it, or focus the grip and use
   the arrow keys.

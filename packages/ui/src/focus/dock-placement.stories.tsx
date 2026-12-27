@@ -507,7 +507,7 @@ export const FoldedEdges: StoryObj = {
 
 /**
  * Docks left alone rest so the chain reads clearly: after a quiet spell the
- * frame turns see-through and the contents dim, still legible. The pointer
+ * frame and shadow fade and the contents stay readable. The pointer
  * coming near, keyboard focus or a tap wakes a dock; on a touch screen that
  * first tap only wakes it. "Keep visible" in a dock's ⋯ menu stops it
  * resting, and e-paper never rests. Here docks rest after 3 seconds; the app
