@@ -18,7 +18,7 @@ export type BlockBrand = 'tone3000' | 'oxidal' | 'lv2';
 
 function BrandMark({ brand }: { brand: BlockBrand }) {
   if (brand === 'tone3000')
-    return <ToneLogo compact className="h-3 w-auto max-w-16" />;
+    return <ToneLogo compact className="max-h-3 max-w-16" />;
   if (brand === 'oxidal') return <OxidalMark className="size-4" />;
   return (
     <span className="rounded border border-current px-1 font-mono text-2xs leading-4 opacity-70">
