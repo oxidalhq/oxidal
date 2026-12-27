@@ -6,16 +6,21 @@ import { type ReactNode, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import { Switch } from '@oxidal/design-system/components/switch';
+import type { GlyphKey } from '@oxidal/design-system/lib/block-glyphs';
 import { safeLink } from '@oxidal/design-system/lib/links';
 import { modelCount } from '@oxidal/design-system/lib/model-count';
+import { usePhotoAttempt } from '@oxidal/design-system/lib/photo-retry';
 import type { BlockControl } from '@oxidal/design-system/widgets/block-editor';
+import { BlockIdentity } from '@oxidal/design-system/widgets/block-identity';
 import {
   type BlockSource,
   CreatorBadge,
   ExpandablePicture,
   ProviderMark,
 } from '@oxidal/design-system/widgets/block-source';
+import { CaptureArt } from '@oxidal/design-system/widgets/capture-art';
 import { EffectKnobs } from '@oxidal/design-system/widgets/effect-knobs';
+import { GetPhoto } from '@oxidal/design-system/widgets/get-photo';
 import { NamSize } from '@oxidal/design-system/widgets/nam-size';
 import {
   type PackModel,
@@ -32,6 +37,8 @@ import { usePackModels } from './usePackModels';
 type Props = RigViewProps & {
   label: string;
   source?: BlockSource;
+  /** The block's symbol, which picks the drawing shown without a photo. */
+  glyph?: GlyphKey;
   controls: BlockControl[];
   disabled: boolean;
   busy: boolean;
@@ -46,63 +53,69 @@ type Props = RigViewProps & {
 
 type Tone = Extract<BlockSource, { kind: 'tone3000' }>;
 
-function CaptureCredit({ tone, model }: { tone: Tone; model?: string }) {
+function CaptureCredit({ tone, glyph }: { tone: Tone; glyph?: GlyphKey }) {
+  const attempt = usePhotoAttempt();
+  const shown = `${tone.image} ${attempt}`;
+  const [missing, setMissing] = useState('');
   const profile = safeLink(tone.creator.profile);
   const page = safeLink(tone.page);
   const by = tone.creator.username
     ? '@' + tone.creator.username
     : tone.creator.name;
   return (
-    <div className="flex min-w-0 items-center gap-3">
-      <ExpandablePicture
-        key={tone.image ?? tone.title}
-        source={tone}
-        className="size-20 rounded-xl @min-[570px]:size-28"
-      />
-      <div className="grid min-w-0 gap-1 text-xs wrap-anywhere">
-        <ProviderMark source={tone} />
-        <strong className="text-sm">{tone.title}</strong>
-        {model && model !== tone.title && <span>Playing {model}</span>}
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm [&_a]:underline [&_a]:decoration-wire [&_a]:underline-offset-4 [&_a]:hover:text-brand">
-          {by && (
-            <CreatorBadge src={tone.creator.avatar} name={tone.creator.name} />
-          )}
-          {profile && by ? (
-            <a
-              href={profile}
-              title={tone.creator.name}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {by}
-            </a>
-          ) : (
-            by
-          )}
-          {page && (
-            <a href={page} target="_blank" rel="noopener noreferrer">
-              View {tone.format === 'IR' ? 'IR' : 'capture'} ↗
-            </a>
-          )}
-        </div>
-        {tone.description && (
-          <details className="max-h-28 overflow-auto">
-            <summary className="cursor-pointer">Creator description</summary>
-            <p className="whitespace-pre-line">{tone.description}</p>
-          </details>
+    // The creator and licence arrive later; keep their lines free.
+    <BlockIdentity
+      className="min-h-32"
+      picture={
+        <ExpandablePicture
+          key={tone.image ? shown : tone.title}
+          source={tone}
+          placeholder={
+            <CaptureArt glyph={glyph} square className="size-full" />
+          }
+          onMissing={() => setMissing(shown)}
+          className="size-20 rounded-xl @min-[570px]:size-28"
+        />
+      }
+      mark={<ProviderMark source={tone} />}
+      title={tone.title}
+      details={[
+        tone.gear,
+        tone.format,
+        modelCount(tone.models, tone.onDevice),
+        tone.licence,
+      ]}
+    >
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm [&_a]:underline [&_a]:decoration-wire [&_a]:underline-offset-4 [&_a]:hover:text-brand">
+        {by && (
+          <CreatorBadge src={tone.creator.avatar} name={tone.creator.name} />
         )}
-        <span className="text-muted-foreground">
-          {[
-            tone.gear,
-            tone.format,
-            modelCount(tone.models, tone.onDevice),
-            tone.licence,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
+        {profile && by ? (
+          <a
+            href={profile}
+            title={tone.creator.name}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {by}
+          </a>
+        ) : (
+          by
+        )}
+        {page && (
+          <a href={page} target="_blank" rel="noopener noreferrer">
+            View {tone.format === 'IR' ? 'IR' : 'capture'} ↗
+          </a>
+        )}
       </div>
-    </div>
+      {tone.image && missing === shown && <GetPhoto src={tone.image} />}
+      {tone.description && (
+        <details className="max-h-28 overflow-auto">
+          <summary className="cursor-pointer">Creator description</summary>
+          <p className="whitespace-pre-line">{tone.description}</p>
+        </details>
+      )}
+    </BlockIdentity>
   );
 }
 
@@ -121,13 +134,13 @@ function ModelSize({
   );
   if (!size || !control || !selected || !eqBlock) return null;
   return (
-    <div className="grid min-w-0 gap-1 text-xs">
+    <div className="mt-1 min-w-0">
       <NamSize
         name={label}
         size={size.value}
         display={size.display}
         locked={busy}
-        note="This block · Audio restarts briefly"
+        note="Audio restarts briefly"
         change={(next) => {
           const current = rig.current.current;
           if (
@@ -169,6 +182,7 @@ export function FocusCapture({
   vm,
   label,
   source,
+  glyph,
   controls,
   disabled,
   busy,
@@ -191,6 +205,7 @@ export function FocusCapture({
     selectedToneId,
     selectedCapture?.ir_image ? 'ir' : 'nam',
   );
+  const reading = selectedToneId != null && pack === null;
   const playingName =
     model ??
     (variants.length
@@ -348,9 +363,11 @@ export function FocusCapture({
             format: selectedCapture?.ir_image ? 'IR' : undefined,
           }
         : undefined;
+  // A file on its own has no other model to choose.
+  const chooses = selectedToneId != null || (list?.models.length ?? 0) > 1;
   return (
     <section aria-label="Block editor" className="focus-effect">
-      <div className="grid min-w-0 items-start gap-x-5 gap-y-1 py-2 @min-[570px]:grid-cols-2">
+      <div className="grid min-w-0 items-start gap-x-5 gap-y-4 py-2 @min-[570px]:grid-cols-2 @min-[570px]:gap-y-1">
         <div className="grid min-w-0 gap-2">
           {tone ? (
             <CaptureCredit
@@ -361,16 +378,42 @@ export function FocusCapture({
                   ? { ...tone, onDevice: Math.max(variants.length, 1) }
                   : tone
               }
-              model={variants.length > 1 ? undefined : model}
+              glyph={glyph}
             />
           ) : (
-            <strong className="text-sm wrap-anywhere">{model ?? label}</strong>
+            // A file from elsewhere has no photo, creator or page to show.
+            <BlockIdentity
+              picture={
+                <CaptureArt
+                  glyph={glyph}
+                  square
+                  className="size-20 shrink-0 rounded-xl border border-border @min-[570px]:size-28"
+                />
+              }
+              title={label}
+              details={[
+                selectedCapture?.ir_image ? 'IR' : 'NAM',
+                'File on this device',
+              ]}
+            >
+              {!chooses && model && model !== label && (
+                <span>Playing {model}</span>
+              )}
+            </BlockIdentity>
           )}
-          {list && (
+          {chooses && (
             <PackModels
-              models={list.models}
+              models={list?.models ?? []}
+              current={playingName ?? model}
+              loading={reading}
+              expected={tone?.models}
               disabled={busy || disabled}
-              note={list.note}
+              note={
+                list?.note ??
+                (pack === 'failed' && !list
+                  ? 'Connect to the internet and sign in to TONE3000 to see the other models.'
+                  : undefined)
+              }
               onPlay={(id) => {
                 const local = variants.find((v) => 'v' + v.id === id);
                 if (local) selectVariant(local.id);
@@ -379,16 +422,9 @@ export function FocusCapture({
               onGet={eqBlock ? get : undefined}
             />
           )}
-          <ModelSize
-            rig={rig}
-            vm={vm}
-            busy={busy || disabled}
-            label={tone?.title ?? label}
-          />
         </div>
-        {/* A tone can list many models. The knobs stay in view beside them, and
-            come first where there is one column. */}
-        <div className="order-first min-w-0 @min-[570px]:sticky @min-[570px]:top-0 @min-[570px]:order-none">
+        {/* The knobs come first where there is one column. */}
+        <div className="order-first min-w-0 @min-[570px]:order-none">
           <EffectKnobs
             name={label}
             controls={levels.map(({ control, scale }) => scale(control))}
@@ -415,6 +451,12 @@ export function FocusCapture({
               />
             </label>
           )}
+          <ModelSize
+            rig={rig}
+            vm={vm}
+            busy={busy || disabled}
+            label={tone?.title ?? label}
+          />
         </div>
         {irStereo}
       </div>

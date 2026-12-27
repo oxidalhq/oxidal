@@ -2,12 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { localModels, tone3000Models } from '../../api';
 import { FocusCapture } from './FocusCapture';
 import type { RigViewProps } from './useMixedRigSession';
+import { forgetPacks } from './usePackModels';
 
 vi.mock('../../api', async (actual) => ({
   ...(await actual<typeof import('../../api')>()),
@@ -15,7 +22,10 @@ vi.mock('../../api', async (actual) => ({
   localModels: vi.fn().mockRejectedValue(new Error('offline')),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  forgetPacks();
+});
 
 const tone = {
   kind: 'tone3000' as const,
@@ -106,7 +116,7 @@ it('credits the sounding capture, preserving the active model and existing actio
     'href',
     tone.page,
   );
-  expect(screen.getByText('Playing Bright')).toBeVisible();
+  expect(screen.getByRole('button', { name: /^Model Bright/ })).toBeVisible();
   expect(p.rig.command).not.toHaveBeenCalled();
   for (const [name, action] of [
     ['Change model', p.onReplace],
@@ -219,6 +229,7 @@ it.each([false, true])(
       ],
     });
     render(<FocusCapture {...p} />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Model / }));
     if (stale) p.rig.current.current = null;
     fireEvent.click(await screen.findByRole('button', { name: /^Warm/ }));
     if (stale) expect(p.rig.command).not.toHaveBeenCalled();
@@ -278,10 +289,11 @@ it('lists every model in the tone and gets one that is not on the device', async
     ],
   } as never);
   render(<FocusCapture {...p} vm={{ ...p.vm, selectedToneId: 42 }} />);
-  const list = await screen.findByRole('region', {
+  fireEvent.click(await screen.findByRole('button', { name: /^Model / }));
+  const list = await screen.findByRole('dialog', {
     name: 'Models in this tone',
   });
-  expect(list).toHaveTextContent('1 on this device');
+  await waitFor(() => expect(list).toHaveTextContent('1 on this device'));
   fireEvent.click(screen.getByRole('button', { name: /Drive 6.*Get/ }));
   expect(p.rig.setPicker).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -306,11 +318,79 @@ it('marks the model a block plays even when its file came with the preset', asyn
   } as never);
   vi.mocked(localModels).mockResolvedValueOnce({ data: [] } as never);
   render(<FocusCapture {...p} vm={{ ...p.vm, selectedToneId: 42 }} />);
-  const list = await screen.findByRole('region', {
+  fireEvent.click(await screen.findByRole('button', { name: /^Model / }));
+  const list = await screen.findByRole('dialog', {
     name: 'Models in this tone',
   });
-  expect(list).toHaveTextContent('1 on this device');
+  await waitFor(() => expect(list).toHaveTextContent('1 on this device'));
   expect(
     screen.getByRole('button', { name: /Drive 6.*Playing/ }),
   ).toHaveAttribute('aria-current', 'true');
+});
+
+it('holds a place for each model while TONE3000 answers, and remembers it', async () => {
+  const p = props();
+  Object.assign(p.vm.selectedCapture!, { variants: [] });
+  let answer: (value: unknown) => void = () => {};
+  vi.mocked(tone3000Models).mockReturnValueOnce(
+    new Promise((resolve) => (answer = resolve)) as never,
+  );
+  vi.mocked(localModels).mockResolvedValue({ data: [] } as never);
+  const panel = (
+    <FocusCapture
+      {...p}
+      source={{ ...tone, models: 8 }}
+      vm={{ ...p.vm, selectedToneId: 42 }}
+    />
+  );
+  const { unmount } = render(panel);
+  fireEvent.click(screen.getByRole('button', { name: /^Model .*8 models/ }));
+  const list = screen.getByRole('dialog', { name: 'Models in this tone' });
+  expect(list).toHaveAttribute('aria-busy', 'true');
+  expect(list).toHaveTextContent('Loading from TONE3000');
+  expect(list.querySelectorAll('li')).toHaveLength(8);
+  // The device's own files are asked for at the same time.
+  expect(localModels).toHaveBeenCalled();
+  answer({
+    data: Array.from({ length: 8 }, (_, i) => ({ id: i, name: `Drive ${i}` })),
+    total_pages: 1,
+  });
+  await waitFor(() => expect(list).not.toHaveAttribute('aria-busy'));
+  expect(list.querySelectorAll('li')).toHaveLength(8);
+  unmount();
+  // Coming back to the block shows the list at once.
+  vi.mocked(tone3000Models).mockReturnValueOnce(new Promise(() => {}) as never);
+  render(panel);
+  fireEvent.click(screen.getByRole('button', { name: /^Model / }));
+  expect(screen.getByRole('button', { name: /Drive 3/ })).toBeVisible();
+});
+
+it('shows a drawing and offers the photo again when it did not load', () => {
+  const { container } = render(<FocusCapture {...props()} glyph="pedal" />);
+  expect(screen.queryByRole('button', { name: 'Get photo' })).toBeNull();
+  fireEvent.error(
+    container.querySelector('[data-slot=source-picture] img[src*=tone3000]')!,
+  );
+  expect(container.querySelector('[data-art=capture-pedal]')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Get photo' })).toBeTruthy();
+});
+
+it('describes a file from outside TONE3000 without a photo or credit', () => {
+  const own = props();
+  own.vm = { ...own.vm, selectedToneId: null };
+  const { container } = render(
+    <FocusCapture
+      {...own}
+      source={undefined}
+      label="My amp file"
+      glyph="amp"
+    />,
+  );
+  expect(container.querySelector('[data-art=capture-amp]')).toBeTruthy();
+  expect(screen.getByText('My amp file', { selector: 'strong' })).toBeTruthy();
+  expect(screen.getByText('NAM · File on this device')).toBeTruthy();
+  // On its own it has no other model to choose.
+  expect(screen.queryByRole('button', { name: /^Model / })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Get photo' })).toBeNull();
+  expect(screen.queryByAltText('TONE3000')).toBeNull();
 });

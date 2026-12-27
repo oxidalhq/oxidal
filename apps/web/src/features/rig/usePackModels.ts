@@ -15,9 +15,16 @@ export type Pack = {
 
 const MAX_PAGES = 5;
 
+// Lists read since the page opened, so going back to a block shows its models
+// at once. Each visit still reads the list again.
+const seen = new Map<string, Pack>();
+
+/** Forgets every list. For tests. */
+export const forgetPacks = () => seen.clear();
+
 /**
  * Reads every model of the tone a capture block plays, for the block
- * editor's model list. `null` while reading or when there is no tone;
+ * editor's model list. `null` while first reading or when there is no tone;
  * 'failed' when TONE3000 cannot be reached, so the list falls back to the
  * models the block already holds.
  * @see docs/interface.md
@@ -37,6 +44,9 @@ export function usePackModels(
     const { signal } = controller;
     void (async () => {
       try {
+        // Ask the device for its files while TONE3000 answers.
+        const reading = localModels(null, signal, true);
+        reading.catch(() => {});
         const models: Pack['models'] = [];
         for (let page = 1; page <= MAX_PAGES; page++) {
           const next = await tone3000Models(tone, page, signal, format);
@@ -56,18 +66,22 @@ export function usePackModels(
           );
           if (page >= (next.total_pages ?? 1)) break;
         }
-        const files = await localModels(null, signal, true);
+        const files = await reading;
         const local = new Set(
           files.data.filter((f) => f.tone_id === tone).map((f) => f.name),
         );
-        if (!signal.aborted)
-          setPack({ key: `${tone}:${format}`, value: { models, local } });
+        if (signal.aborted) return;
+        seen.set(`${tone}:${format}`, { models, local });
+        setPack({ key: `${tone}:${format}`, value: { models, local } });
       } catch {
         if (!signal.aborted)
-          setPack({ key: `${tone}:${format}`, value: 'failed' });
+          setPack({
+            key: `${tone}:${format}`,
+            value: seen.get(`${tone}:${format}`) ?? 'failed',
+          });
       }
     })();
     return () => controller.abort();
   }, [tone, format]);
-  return pack && pack.key === key ? pack.value : null;
+  return pack?.key === key ? pack.value : (seen.get(key) ?? null);
 }

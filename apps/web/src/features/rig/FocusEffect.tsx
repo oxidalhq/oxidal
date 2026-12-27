@@ -2,56 +2,168 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
+import type { GlyphKey } from '@oxidal/design-system/lib/block-glyphs';
+import { pictureFor } from '@oxidal/design-system/lib/effect-picture';
+import type { EffectSummary } from '@oxidal/design-system/lib/effect-summary';
+import { safeLink } from '@oxidal/design-system/lib/links';
+import { oxidalEffectId } from '@oxidal/design-system/lib/oxidal-art';
 import type { BlockControl } from '@oxidal/design-system/widgets/block-editor';
+import { BlockIdentity } from '@oxidal/design-system/widgets/block-identity';
+import {
+  type BlockSource,
+  ProviderMark,
+} from '@oxidal/design-system/widgets/block-source';
+import { EffectArt } from '@oxidal/design-system/widgets/effect-art';
 import { EffectKnobs } from '@oxidal/design-system/widgets/effect-knobs';
 
 type Props = {
   label: string;
-  /** The kind of effect, which picks its picture. */
+  /** The kind of effect, which picks its graph. */
   role?: string;
+  /** What the plug-in calls itself, such as Reverb. */
+  category?: string;
+  /** What the effect does, in a line or two. */
+  summary?: EffectSummary;
+  glyph: GlyphKey;
   controls: BlockControl[];
   /** The saved preset's values, which a knob goes back to. */
   saved: Record<string, number>;
   on: boolean;
   disabled: boolean;
-  credit: ReactNode;
+  /** The plugin's own names, units and ranges are still on their way. */
+  loading?: boolean;
+  source?: BlockSource;
   power: ReactNode;
   onChange: (id: string, value: number) => void;
   onAll: () => void;
   onRouting: () => void;
 };
 
+const graphKey = 'oxidal.focus.effect-graph';
+
+/** Whether effects show their graph, kept on this device. */
+function useGraph() {
+  const [shown, setShown] = useState(() => {
+    try {
+      return window.localStorage.getItem(graphKey) !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const toggle = () => {
+    setShown(!shown);
+    try {
+      window.localStorage.setItem(graphKey, shown ? 'off' : 'on');
+    } catch {
+      /* It still changes until the page closes. */
+    }
+  };
+  return [shown, toggle] as const;
+}
+
+/** The maker, linking to its page: the same line a capture gives its creator. */
+function Maker({ source }: { source: BlockSource }) {
+  const [name, page] =
+    source.kind === 'oxidal'
+      ? ['Oxidal', source.repo]
+      : source.kind === 'lv2'
+        ? [source.author ?? source.pack.name, source.homepage]
+        : [];
+  const link = safeLink(page);
+  if (!name) return null;
+  return (
+    <span className="text-sm">
+      {link ? (
+        <a
+          href={link}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline decoration-wire underline-offset-4 hover:text-brand"
+        >
+          {name} ↗
+        </a>
+      ) : (
+        name
+      )}
+    </span>
+  );
+}
+
 // The panel only changes how the selected plugin is presented. BlockBox
 // resolves each port, queues writes and checks the worker's revision.
 export function FocusEffect({
   label,
   role,
+  category,
+  summary,
+  glyph,
   controls,
   saved,
   on,
   disabled,
-  credit,
+  loading,
+  source,
   power,
   onChange,
   onAll,
   onRouting,
 }: Props) {
+  const [graph, toggleGraph] = useGraph();
+  const found = pictureFor(role, label, controls);
+  // A gate's graph needs a level reading that the app does not have.
+  const hasGraph = !!found && found !== 'gate';
+  const art =
+    source?.kind === 'oxidal' ? oxidalEffectId(source.crate) : undefined;
+  const licence =
+    source?.kind === 'oxidal'
+      ? source.licence
+      : source?.kind === 'lv2'
+        ? source.pack.licence
+        : undefined;
   return (
     <div className="focus-effect">
-      {credit && <div className="mb-2 flex px-1.5">{credit}</div>}
-      <EffectKnobs
-        name={label}
-        role={role}
-        controls={controls}
-        saved={saved}
-        on={on}
-        disabled={disabled}
-        onChange={onChange}
-      />
+      <div className="grid min-w-0 items-center gap-x-5 gap-y-1 py-2 @min-[570px]:grid-cols-2">
+        <BlockIdentity
+          // The maker arrives a moment later; its place is held.
+          className="min-h-32"
+          picture={
+            <EffectArt
+              effect={art}
+              glyph={glyph}
+              square
+              className="size-20 shrink-0 rounded-xl @min-[570px]:size-28"
+            />
+          }
+          mark={source && <ProviderMark source={source} />}
+          title={label}
+          summary={summary}
+          details={[category, 'LV2', licence]}
+        >
+          {source && <Maker source={source} />}
+        </BlockIdentity>
+        <div className="order-first min-w-0 @min-[570px]:order-none">
+          <EffectKnobs
+            name={label}
+            role={role}
+            controls={controls}
+            saved={saved}
+            on={on}
+            disabled={disabled}
+            loading={loading}
+            graph={graph}
+            onChange={onChange}
+          />
+        </div>
+      </div>
       <div className="flex flex-wrap items-center border-t border-border">
+        {hasGraph && (
+          <Button variant="ghost" aria-pressed={graph} onClick={toggleGraph}>
+            Graph
+          </Button>
+        )}
         <Button variant="ghost" onClick={onAll}>
           All controls
         </Button>

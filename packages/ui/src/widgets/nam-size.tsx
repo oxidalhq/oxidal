@@ -3,7 +3,6 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 import { Segment, SegmentedControl } from '../components/ui/segmented';
-import { cn } from '../lib/cn';
 import { namSizeLabel } from '../lib/nam-size';
 
 export function NamSize({
@@ -21,40 +20,38 @@ export function NamSize({
   change: (value: number) => void;
   note?: string;
 }) {
-  return (
-    <div
-      className={
-        note
-          ? 'rounded-lg border border-border bg-background/60 px-3 py-2'
-          : undefined
-      }
+  const control = (
+    <SegmentedControl
+      size="sm"
+      aria-label={'NAM size · ' + name}
+      disabled={locked}
+      value={String(size)}
+      onValueChange={(next) => {
+        if (!locked && next && Number(next) !== size) change(Number(next));
+      }}
     >
-      <div
-        className={cn(
-          'flex min-w-0 flex-wrap items-center text-xs',
-          note ? 'gap-3' : 'justify-between gap-2',
-        )}
-      >
-        <span>
-          NAM size
-          {size !== 0 && size !== 1 ? ' · ' + namSizeLabel(size, display) : ''}
+      <Segment value="0">Lite</Segment>
+      <Segment value="1">Full</Segment>
+    </SegmentedControl>
+  );
+  const label =
+    'NAM size' +
+    (size !== 0 && size !== 1 ? ' · ' + namSizeLabel(size, display) : '');
+  // With a note it is a settings row, like the switches it sits beside.
+  if (note)
+    return (
+      <div className="flex min-h-11 min-w-0 items-center justify-between gap-3 rounded-md bg-muted/40 px-2.5 py-1">
+        <span className="grid min-w-0">
+          <span className="text-sm font-medium">{label}</span>
+          <span className="text-xs text-muted-foreground">{note}</span>
         </span>
-        <SegmentedControl
-          size="sm"
-          aria-label={'NAM size · ' + name}
-          disabled={locked}
-          value={String(size)}
-          onValueChange={(next) => {
-            if (!locked && next && Number(next) !== size) change(Number(next));
-          }}
-        >
-          <Segment value="0">Lite</Segment>
-          <Segment value="1">Full</Segment>
-        </SegmentedControl>
+        {control}
       </div>
-      {note && (
-        <p className="mt-1 mb-0 text-xs text-muted-foreground">{note}</p>
-      )}
+    );
+  return (
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs">
+      <span>{label}</span>
+      {control}
     </div>
   );
 }

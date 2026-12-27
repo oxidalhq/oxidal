@@ -15,6 +15,7 @@ import { Slider } from '@oxidal/design-system/components/slider';
 import { Switch } from '@oxidal/design-system/components/switch';
 import { glyphFor } from '@oxidal/design-system/lib/block-glyphs';
 import { cn } from '@oxidal/design-system/lib/cn';
+import { effectSummary } from '@oxidal/design-system/lib/effect-summary';
 import { controlLabel as pluginLabel } from '@oxidal/design-system/lib/plugin';
 import { pluginStep, pluginValue } from '@oxidal/design-system/lib/plugin';
 import { useAllControls } from '@oxidal/design-system/lib/use-all-controls';
@@ -23,10 +24,7 @@ import {
   type BlockControl,
   BlockFullEditor,
 } from '@oxidal/design-system/widgets/block-editor';
-import {
-  ProviderMark,
-  SourceCard,
-} from '@oxidal/design-system/widgets/block-source';
+import { SourceCard } from '@oxidal/design-system/widgets/block-source';
 import { IrStereo } from '@oxidal/design-system/widgets/ir-facts';
 import {
   BlockPanelControl,
@@ -338,8 +336,12 @@ export function BlockBox({
   // Every control of the block: in the card on a laptop, in a sheet on a
   // narrower screen.
   const captureEditor = focus && selected.kind === 'tone3000' && eqBlock;
+  // Its knobs, units and picture come from the plugin list. Until that
+  // arrives their places are held, so the panel does not change shape.
+  const reading = !!focus && selected.kind === 'lv2' && !plugins;
   const compact =
     !!captureEditor ||
+    reading ||
     (focus && effect && lv2.main.every((c) => c.kind === 'range'));
   const power = (bypass || selectedView.branch) && (
     <span className="flex shrink-0 items-center gap-2 px-1.5 py-1 text-xs">
@@ -418,6 +420,11 @@ export function BlockBox({
           vm={vm}
           label={label}
           source={tone.source}
+          glyph={
+            vm
+              .nativeTiles(selected)
+              .find((tile) => tile.id === vm.selectedLaneTile)?.drawing
+          }
           controls={fullControls}
           disabled={controlsBusy}
           busy={busy}
@@ -442,10 +449,14 @@ export function BlockBox({
           )}
           on={on}
           disabled={controlsBusy}
+          loading={reading}
           onChange={setValue}
           onAll={() => setAll(true)}
           onRouting={() => setRouting(true)}
-          credit={source && <ProviderMark source={source} />}
+          category={lv2.category}
+          summary={lv2.plugin ? effectSummary(lv2.plugin) : undefined}
+          glyph={glyphFor(selectedView.block.kind, label)}
+          source={source}
           power={power}
         />
       ) : (

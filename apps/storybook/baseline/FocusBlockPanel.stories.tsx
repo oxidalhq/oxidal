@@ -4,13 +4,16 @@
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { type ReactNode, useState } from 'react';
-import { expect, within } from 'storybook/test';
+import { expect, screen, spyOn, within } from 'storybook/test';
+
+import { effectSummary } from '@oxidal/design-system/lib/effect-summary';
 
 import '../../web/src/features/rig/focus.css';
 import { FocusCapture } from '../../web/src/features/rig/FocusCapture';
 import { FocusEffect } from '../../web/src/features/rig/FocusEffect';
 import { FocusRouting } from '../../web/src/features/rig/FocusRouting';
 import type { RigViewProps } from '../../web/src/features/rig/useMixedRigSession';
+import { forgetPacks } from '../../web/src/features/rig/usePackModels';
 
 const none = () => {};
 
@@ -27,9 +30,11 @@ function Panel({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
+const echoSummary = effectSummary({ uri: 'urn:oxidal:plugin:echo#stereo' });
+
 const start = { time: 375, feedback: 42, mix: 28, tone: 60 };
 
-function EchoPanel() {
+function EchoPanel({ loading = false }: { loading?: boolean }) {
   const [values, setValues] = useState<Record<string, number>>(start);
   const setting = (id: string, label: string, max: number, unit: string) => ({
     id,
@@ -47,6 +52,7 @@ function EchoPanel() {
         role="delay"
         on
         disabled={false}
+        loading={loading}
         controls={[
           setting('time', 'Time', 4000, 'ms'),
           setting('feedback', 'Feedback', 110, '%'),
@@ -54,7 +60,16 @@ function EchoPanel() {
           setting('tone', 'Tone', 100, '%'),
         ]}
         saved={start}
-        credit={null}
+        category="Delay"
+        summary={echoSummary}
+        glyph="delay"
+        source={{
+          kind: 'oxidal',
+          title: 'Oxidal Echo',
+          crate: 'oxidal-echo',
+          licence: 'AGPL-3.0',
+          repo: 'https://github.com/oxidalhq/oxidal',
+        }}
         power={null}
         onChange={(id, value) => setValues((v) => ({ ...v, [id]: value }))}
         onAll={none}
@@ -76,21 +91,23 @@ const target = (name: string) => ({
   parameter: 'block:amp:' + name,
 });
 
-function AmpPanel() {
+function AmpPanel({ tone = false }: { tone?: boolean }) {
   const [values, setValues] = useState<Record<string, number>>(opening);
   const ids = Object.keys(names) as (keyof typeof names)[];
   const session = {
     rig: { command: none, current: { current: null } },
     vm: {
-      state: { control: null },
+      state: { control: tone ? { controls: [] } : null },
       selected: { id: 'amp', kind: 'tone3000' },
       eqBlock: { block_id: 'amp' },
       visibleControls: ids.map((id) => ({
         target: target(id),
         saved: opening[id],
       })),
-      selectedToneId: null,
-      selectedCapture: null,
+      selectedToneId: tone ? 42 : null,
+      selectedCapture: tone
+        ? { id: 'amp', model_id: 0, active_model: null, variants: [] }
+        : null,
     },
   } as unknown as RigViewProps;
   return (
@@ -98,7 +115,21 @@ function AmpPanel() {
       <FocusCapture
         {...session}
         label="Studio amp"
-        source={undefined}
+        source={
+          tone
+            ? {
+                kind: 'tone3000',
+                title: 'Morning Glory V4',
+                creator: { name: 'Sample creator', username: 'sample' },
+                licence: 'TONE3000 license',
+                page: 'https://www.tone3000.com/',
+                gear: 'Pedal',
+                format: 'NAM',
+                models: variations.length,
+                onDevice: 1,
+              }
+            : undefined
+        }
         controls={ids.map((id) => ({
           id: JSON.stringify(target(id)),
           label: names[id],
@@ -252,5 +283,119 @@ export const Routing: StoryObj = {
     await expect(
       canvasElement.ownerDocument.body.scrollWidth,
     ).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+/** An effect waiting for its plugin's names and ranges: the places are held. */
+export const Loading: StoryObj<typeof meta> = {
+  render: () => <EchoPanel loading />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Loading Echo')).toBeInTheDocument();
+    await expect(canvas.queryByRole('slider')).toBeNull();
+    await expect(canvas.getByRole('button', { name: 'Routing' })).toBeVisible();
+  },
+};
+
+const variations = [
+  'Red G2',
+  'Red G12',
+  'Red G3',
+  'Red G9',
+  'Blue G2',
+  'Blue G9',
+  'Green G3',
+  'Green G9',
+];
+
+/** A TONE3000 block. Its other models arrive four seconds after it opens. */
+export const VariationsLoading: StoryObj<typeof meta> = {
+  beforeEach: () => {
+    forgetPacks();
+    const fetch = window.fetch.bind(window);
+    const mock = spyOn(window, 'fetch').mockImplementation(
+      async (input, init) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (url.includes('/tone3000/models')) {
+          await new Promise((done) => setTimeout(done, 4000));
+          return Response.json({
+            data: variations.map((name, id) => ({
+              id,
+              name: `Morning Glory ${name}`,
+              tone_id: 42,
+              architecture_version: '2',
+            })),
+            page: 1,
+            page_size: 10,
+            total: variations.length,
+            total_pages: 1,
+          });
+        }
+        if (url.includes('/api/v1/')) return Response.json({ data: [] });
+        return fetch(input, init);
+      },
+    );
+    return () => mock.mockRestore();
+  },
+  render: () => <AmpPanel tone />,
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    const panel = canvas.getByRole('region', { name: 'Amp editor' });
+    const height = panel.getBoundingClientRect().height;
+    await userEvent.click(canvas.getByRole('button', { name: /^Model / }));
+    const list = within(
+      await screen.findByRole('dialog', { name: 'Models in this tone' }),
+    );
+    await expect(list.getByText('Loading from TONE3000…')).toBeVisible();
+    await list.findByRole(
+      'button',
+      { name: /Morning Glory Red G9/ },
+      { timeout: 10000 },
+    );
+    // The list opens over the form, so the form never changes height.
+    await expect(
+      Math.abs(panel.getBoundingClientRect().height - height),
+    ).toBeLessThan(1);
+  },
+};
+
+const makerText =
+  'An example plug-in that repeats what you play. Time sets the gap between repeats, and Feedback sets how many you hear.\n\nTurn Tone down to darken each repeat, or raise Mix to hear more of the effect.';
+
+/** Another maker's plug-in: its own words, shortened, with the rest on hover or tap. */
+export const MakerDescription: StoryObj = {
+  render: () => (
+    <Panel name="Example Delay">
+      <FocusEffect
+        label="Example Delay"
+        role="delay"
+        on
+        disabled={false}
+        controls={[
+          { id: 'mix', label: 'Mix', value: 28, min: 0, max: 100, step: 1 },
+        ]}
+        saved={{ mix: 28 }}
+        category="Delay"
+        summary={effectSummary({
+          uri: 'https://example.org/delay',
+          comment: makerText,
+        })}
+        glyph="delay"
+        power={null}
+        onChange={none}
+        onAll={none}
+        onRouting={none}
+      />
+    </Panel>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const line = within(canvasElement).getByRole('button', {
+      name: /^An example plug-in/,
+    });
+    await userEvent.click(line);
+    const all = await within(document.body).findByRole('dialog', {
+      name: 'Full description',
+    });
+    await expect(all).toHaveTextContent('Turn Tone down');
   },
 };

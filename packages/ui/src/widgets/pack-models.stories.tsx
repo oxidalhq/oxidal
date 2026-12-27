@@ -4,7 +4,7 @@
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { type PackModel, PackModels } from './pack-models';
 
@@ -75,29 +75,48 @@ function Example({ start, slow }: { start: PackModel[]; slow?: boolean }) {
   );
 }
 
+const open = async (canvasElement: HTMLElement) => {
+  await userEvent.click(
+    within(canvasElement).getByRole('button', { name: /^Model / }),
+  );
+  return within(
+    await screen.findByRole('dialog', { name: 'Models in this tone' }),
+  );
+};
+
 export const OneOfThree: StoryObj = {
   name: 'One of three on the device',
   render: () => <Example start={TONE} />,
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    await expect(c.getByText('1 on this device')).toBeVisible();
-    await userEvent.click(c.getByRole('button', { name: /Drive 6/ }));
+    let list = await open(canvasElement);
+    await expect(list.getByText('1 on this device')).toBeVisible();
+    await userEvent.click(list.getByRole('button', { name: /Drive 6/ }));
+    // Choosing closes the list, and the row then names the new model.
     await expect(
-      await c.findByRole('button', { name: /Drive 6.*Playing/ }),
+      await c.findByRole('button', { name: /^Model .*Drive 6/ }),
+    ).toBeVisible();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    list = await open(canvasElement);
+    await expect(
+      list.getByRole('button', { name: /Drive 6.*Playing/ }),
     ).toHaveAttribute('aria-current', 'true');
-    await expect(c.getByText('2 on this device')).toBeVisible();
+    await expect(list.getByText('2 on this device')).toBeVisible();
   },
 };
 
 export const EightModels: StoryObj = {
-  name: 'Eight models, folded',
+  name: 'Eight models',
   render: () => <Example start={BIG} />,
   play: async ({ canvasElement }) => {
-    const c = within(canvasElement);
-    // Six rows, plus the playing seventh kept in view.
-    await expect(c.getAllByRole('listitem')).toHaveLength(7);
-    await userEvent.click(c.getByRole('button', { name: 'Show all 8' }));
-    await expect(c.getAllByRole('listitem')).toHaveLength(8);
+    const row = within(canvasElement).getByRole('button', { name: /^Model / });
+    const height = row.getBoundingClientRect().height;
+    const list = await open(canvasElement);
+    await expect(list.getAllByRole('listitem')).toHaveLength(8);
+    await expect(row.getBoundingClientRect().height).toBe(height);
+    await expect(
+      list.getByRole('button', { name: /Vibrato B.*Playing/ }),
+    ).toBeVisible();
   },
 };
 
@@ -105,10 +124,12 @@ export const Getting: StoryObj = {
   name: 'Downloading a model',
   render: () => <Example start={TONE} slow />,
   play: async ({ canvasElement }) => {
-    const c = within(canvasElement);
-    await userEvent.click(c.getByRole('button', { name: /Drive 9/ }));
-    await expect(c.getByText('Getting…')).toBeVisible();
-    await expect(c.getByRole('button', { name: /Drive 6/ })).toBeDisabled();
+    let list = await open(canvasElement);
+    await userEvent.click(list.getByRole('button', { name: /Drive 9/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await expect(within(canvasElement).getByText('Getting…')).toBeVisible();
+    list = await open(canvasElement);
+    await expect(list.getByRole('button', { name: /Drive 6/ })).toBeDisabled();
   },
 };
 

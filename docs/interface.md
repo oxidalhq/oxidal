@@ -135,8 +135,12 @@ Every block on the Rig uses the same layout, whoever made it.
 
 ### TONE3000 blocks
 
+- **Model** names the model a TONE3000 block plays. Select it to list every model in the tone; the list opens over the panel. **NAM size** is below the knobs, with **Normalize**.
 - A TONE3000 block shows its picture, capture, model, creator, licence and
   links when the device has them.
+- If its photo did not download, choose **Get photo** in the block's settings.
+  The device needs the internet and a TONE3000 sign-in. Other photos that are
+  missing try again at the same time.
 - **Lite** and **Full** appear only when the block has a size setting. Changing
   size briefly restarts audio.
 - To blend several presets, drop two or more `.t3kpreset` files onto an empty

@@ -16,11 +16,10 @@ import {
   KnobTrack,
   KnobValue,
 } from '../focus/audiocn/knob';
+import { type Picture, pictureFor } from '../lib/effect-picture';
 import { readable } from '../lib/readable';
 import type { BlockControl } from './block-editor';
 import { SettingBar, type SettingProps } from './setting-bar';
-
-type Picture = 'echo' | 'bloom' | 'motion' | 'fuzz' | 'gate';
 
 // A tall level bar while a finger is on a knob, so the finger never hides the
 // value.
@@ -404,20 +403,6 @@ function GatePicture({
   );
 }
 
-function pictureFor(
-  role: string | undefined,
-  name: string,
-  controls: BlockControl[],
-): Picture | undefined {
-  const has = (...ids: string[]) =>
-    ids.every((id) => controls.some((c) => c.id.toLowerCase() === id));
-  if (role === 'delay' && has('time', 'feedback', 'mix')) return 'echo';
-  if (role === 'reverb' && has('decay', 'mix')) return 'bloom';
-  if (role === 'mod' && has('rate', 'depth')) return 'motion';
-  if (/\bfuzz\b/i.test(name) && has('drive')) return 'fuzz';
-  if (role === 'gate' && has('threshold')) return 'gate';
-}
-
 // Four settings fit one row; more than four make rows of three.
 const columnsFor = (count: number) =>
   ['grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4'][count - 1] ??
@@ -475,6 +460,7 @@ export function EffectKnobs({
   loading = false,
   input,
   shape = 'knob',
+  graph = true,
   onChange,
   onBegin,
   onEnd,
@@ -494,6 +480,8 @@ export function EffectKnobs({
   input?: { level: number; simulated?: boolean };
   /** A wide bar holds its name and value, so it needs less height. */
   shape?: 'knob' | 'bar';
+  /** Draw the graph above the settings, where the effect has one. */
+  graph?: boolean;
   onChange: (id: string, value: number) => void;
   onBegin?: () => void;
   onEnd?: () => void;
@@ -503,7 +491,7 @@ export function EffectKnobs({
   const value = (id: string) =>
     controls.find((c) => c.id.toLowerCase() === id)?.value ?? 0;
   const found = pictureFor(role, name, controls);
-  const effect = found === 'gate' && !input ? undefined : found;
+  const effect = !graph || (found === 'gate' && !input) ? undefined : found;
   const Control = shape === 'bar' ? SettingBar : Setting;
   if (loading)
     return <KnobSkeleton effect={effect} count={controls.length} name={name} />;
