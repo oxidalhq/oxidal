@@ -7,7 +7,7 @@ import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 
-// The footer shows this release version, read from the web app's package.json.
+// A release build has its version here. `main` keeps an older one.
 const { version } = JSON.parse(
   readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
 ) as { version: string };
@@ -15,6 +15,8 @@ const { version } = JSON.parse(
 export default defineConfig({
   define: {
     __OXIDAL_VERSION__: JSON.stringify(version),
+    // The newest release a build from `main` contains. Empty when unknown.
+    __OXIDAL_RELEASE__: JSON.stringify(process.env.OXIDAL_RELEASE ?? ''),
     // Packaged builds name their source commit; development builds have none.
     __OXIDAL_COMMIT__: JSON.stringify(process.env.OXIDAL_BUILD_COMMIT ?? ''),
   },

@@ -31,18 +31,42 @@ export function rustEnv() {
  * @see os/README.md
  */
 export function buildIdentity() {
-  const { OXIDAL_BUILD_COMMIT, OXIDAL_BUILD_MODIFIED } = process.env;
+  const { OXIDAL_BUILD_COMMIT, OXIDAL_BUILD_MODIFIED, OXIDAL_RELEASE } =
+    process.env;
   if (OXIDAL_BUILD_COMMIT && OXIDAL_BUILD_MODIFIED)
-    return { OXIDAL_BUILD_COMMIT, OXIDAL_BUILD_MODIFIED };
+    return {
+      OXIDAL_BUILD_COMMIT,
+      OXIDAL_BUILD_MODIFIED,
+      ...(OXIDAL_RELEASE ? { OXIDAL_RELEASE } : {}),
+    };
   const git = (...args) => {
     const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
     if (result.status !== 0) throw new Error(result.stderr);
     return result.stdout.trim();
   };
+  const release = newestRelease(
+    git('tag', '--list', 'v*', '--sort=-v:refname'),
+  );
   return {
     OXIDAL_BUILD_COMMIT: git('rev-parse', 'HEAD'),
     OXIDAL_BUILD_MODIFIED: git('status', '--porcelain') ? '1' : '0',
+    ...(release ? { OXIDAL_RELEASE: release } : {}),
   };
+}
+
+/** The newest release whose changes this checkout contains. A release raises
+ * the version in a commit of its own, so `main` holds that commit's parent.
+ * @see docs/development.md
+ */
+function newestRelease(tags) {
+  const contains = (commit) =>
+    spawnSync('git', ['merge-base', '--is-ancestor', commit, 'HEAD'], {
+      cwd: root,
+    }).status === 0;
+  return tags
+    .split('\n')
+    .find((tag) => tag && (contains(tag) || contains(tag + '^')))
+    ?.slice(1);
 }
 /** Run a reproducible local/CI command and preserve failures.
  * @see docs/architecture.md

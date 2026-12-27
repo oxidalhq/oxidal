@@ -24,7 +24,13 @@ import { AboutPage } from '@oxidal/design-system/patterns/about-page';
 import { BlockTile } from '@oxidal/design-system/widgets/block-tile';
 
 import { capabilities } from './api';
-import { COMMIT, REPOSITORY } from './productInfo';
+import {
+  COMMIT,
+  DEVELOPMENT,
+  REPOSITORY,
+  SOURCE_VERSION,
+  VERSION,
+} from './productInfo';
 
 type Health = Awaited<ReturnType<typeof capabilities>>;
 
@@ -79,6 +85,12 @@ const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
   },
 ];
 
+/** A device built from the same source as this page has the same release. */
+const versionText = (version: string) =>
+  DEVELOPMENT && version === SOURCE_VERSION
+    ? VERSION + ' development build'
+    : version;
+
 /**
  * About: what Oxidal is, what it does, what this device reports, how it is
  * built, its licence and its author. Unknown device values say so.
@@ -106,7 +118,7 @@ export function About({ audio }: { audio?: string } = {}) {
   }, []);
   const unknown = failed ? 'Unavailable' : 'Reading…';
   const rows: [string, string][] = [
-    ['Version', health?.version ?? unknown],
+    ['Version', health ? versionText(health.version) : unknown],
     ['Build', health ? buildText(health.build, COMMIT) : unknown],
     [
       'Audio',

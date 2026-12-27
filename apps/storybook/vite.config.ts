@@ -20,6 +20,7 @@ const storybook = fileURLToPath(new URL('./.storybook', import.meta.url));
 export default defineConfig({
   define: {
     __OXIDAL_VERSION__: JSON.stringify(webPackage.version),
+    __OXIDAL_RELEASE__: JSON.stringify(''),
     __OXIDAL_COMMIT__: JSON.stringify(''),
   },
   plugins: [react(), tailwindcss()],
