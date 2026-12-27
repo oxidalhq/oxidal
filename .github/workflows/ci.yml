@@ -76,6 +76,18 @@ jobs:
     uses: ./.github/workflows/check.yml
     with:
       tag: ${{ needs.version.outputs.tag }}
+  # A Mac is only a development computer, so this check reports faults but does
+  # not hold up a release. GitHub sometimes has no Mac free for hours.
+  mac:
+    name: Mac
+    needs: version
+    concurrency:
+      group: ci-mac-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/check.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+      os: '["macos-15"]'
   browser:
     name: Browser
     needs: version
@@ -113,6 +125,7 @@ jobs:
     with:
       tag: ${{ needs.version.outputs.tag }}
   # The one result that decides a release, and the one check a branch rule needs.
+  # The Mac check is left out on purpose.
   result:
     name: All checks
     needs: [version, check, browser, layout, native, platform]
