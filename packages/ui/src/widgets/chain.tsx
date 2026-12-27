@@ -45,20 +45,14 @@ export type ChainLaneModel = {
 export function DragGrip({
   selected = false,
   reorder = false,
-  hoverOnly = false,
-  scale,
 }: {
   selected?: boolean;
   reorder?: boolean;
-  /** With hover actions: a mouse sees it on hover only; touch keeps it on the selected block. */
-  hoverOnly?: boolean;
-  scale?: number;
 }) {
   return (
     <span
       aria-hidden="true"
       data-slot="drag-grip"
-      style={{ scale }}
       data-reorder={reorder || undefined}
       title={reorder ? 'Drag to change the signal order' : undefined}
       className={cn(
@@ -66,7 +60,6 @@ export function DragGrip({
         selected
           ? 'opacity-100'
           : 'opacity-0 group-hover/block:opacity-100 group-focus-visible/block:opacity-100',
-        hoverOnly && selected && '[@media(hover:hover)]:opacity-0',
         'group-focus-within/node:opacity-100 group-hover/node:opacity-100',
       )}
     >

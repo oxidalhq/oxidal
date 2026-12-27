@@ -5,6 +5,7 @@
 import {
   CornersOut,
   Crosshair,
+  DotsSix,
   GitFork,
   ListBullets,
   MagnifyingGlassMinus,
@@ -877,6 +878,18 @@ export function ChainCanvas({
     const alone = !can.remove && !canMove(n);
     return alone && !can.toggle ? null : { ...can, alone };
   };
+  // With a mouse the grip is part of the bar. A finger gets it on the block.
+  const hovers = useMedia('(hover: hover)');
+  const gripInBar = (n: GraphNode) => hovers && canMove(n) && !!actionsOf(n);
+  const choose = (n: GraphNode) => {
+    if (didMove.current) {
+      didMove.current = false;
+      return;
+    }
+    if (endpoint(n)) onEndpoint?.(n.id === 'in' ? 'in' : 'out');
+    else if (n.junction && onJunction) onJunction(n.id);
+    else if (n.kind !== 'cap') pick(n.id);
+  };
   // Zoomed out, the bar shrinks less than its block, so it stays pressable.
   const actionScale = Math.min(1.5, Math.max(1, 1 / view.s));
   const startMove = (e: ReactPointerEvent, n: GraphNode) => {
@@ -1708,15 +1721,7 @@ export function ChainCanvas({
                         }
                       : undefined
                 }
-                onClick={() => {
-                  if (didMove.current) {
-                    didMove.current = false;
-                    return;
-                  }
-                  if (endpoint(n)) onEndpoint?.(n.id === 'in' ? 'in' : 'out');
-                  else if (n.junction && onJunction) onJunction(n.id);
-                  else if (!cap) pick(n.id);
-                }}
+                onClick={() => choose(n)}
                 aria-pressed={sel}
                 aria-label={
                   endpoint(n)
@@ -1794,13 +1799,8 @@ export function ChainCanvas({
                         ),
                 )}
               >
-                {canMove(n) && (
-                  <DragGrip
-                    selected={sel}
-                    reorder={!!onPosition}
-                    hoverOnly={!!actionsOf(n)}
-                    scale={actionsOf(n) ? actionScale : undefined}
-                  />
+                {canMove(n) && !gripInBar(n) && (
+                  <DragGrip selected={sel} reorder={!!onPosition} />
                 )}
                 {custom ??
                   (slot ? (
@@ -1914,21 +1914,19 @@ export function ChainCanvas({
               </button>
               {actionsOf(n) && (
                 <span
-                  style={{ scale: actionScale, transformOrigin: '50% 1px' }}
+                  data-slot="block-bar"
+                  // One pill across the block's top edge, whatever border the
+                  // block has.
+                  style={{ scale: actionScale }}
                   className={cn(
-                    'pointer-events-none absolute inset-x-0 top-0 z-10 opacity-0 transition-opacity duration-[var(--duration-fast)] group-focus-within/node:opacity-100 group-hover/node:opacity-100 motion-reduce:transition-none [&>button]:pointer-events-none [&>button]:absolute [&>button]:top-px [&>button]:grid [&>button]:h-8 [&>button]:w-9 [&>button]:-translate-y-1/2 [&>button]:place-items-center [&>button]:border [&>button]:border-input [&>button]:bg-card [&>button]:text-muted-foreground [&>button]:shadow-raised group-focus-within/node:[&>button]:pointer-events-auto group-hover/node:[&>button]:pointer-events-auto',
+                    'pointer-events-none absolute top-0 left-1/2 z-10 flex h-8 -translate-x-1/2 -translate-y-1/2 divide-x divide-border overflow-hidden rounded-full border border-input bg-card text-muted-foreground opacity-0 shadow-raised transition-opacity duration-[var(--duration-fast)] group-focus-within/node:pointer-events-auto group-focus-within/node:opacity-100 group-hover/node:pointer-events-auto group-hover/node:opacity-100 group-data-[dragging=order]/node:opacity-100 group-data-[dragging=position]/node:opacity-0! motion-reduce:transition-none [&>*]:grid [&>*]:w-9 [&>*]:place-items-center [&>*]:outline-none [&>*]:focus-visible:ring-2 [&>*]:focus-visible:ring-ring [&>*]:focus-visible:ring-inset',
                     // Too small for a finger; the open panel has both actions.
                     '[@media(hover:none)]:hidden',
                   )}
                 >
                   <button
                     type="button"
-                    className={cn(
-                      'enabled:hover:text-foreground disabled:[&>svg]:opacity-40',
-                      actionsOf(n)!.alone
-                        ? 'left-1/2 -translate-x-1/2 rounded-full'
-                        : 'right-[calc(50%+25px)] rounded-l-full',
-                    )}
+                    className="enabled:hover:bg-accent enabled:hover:text-foreground disabled:[&>svg]:opacity-40"
                     disabled={!actionsOf(n)!.toggle}
                     aria-label={(off?.(n.id) ? 'Turn on ' : 'Bypass ') + n.name}
                     title={off?.(n.id) ? 'Turn on' : 'Bypass'}
@@ -1940,10 +1938,26 @@ export function ChainCanvas({
                       className={cn('size-4', !off?.(n.id) && 'text-brand')}
                     />
                   </button>
+                  {gripInBar(n) && (
+                    // Alt and the arrow keys do the same from the block.
+                    <span
+                      aria-hidden="true"
+                      data-slot="drag-grip"
+                      data-reorder={!!onPosition || undefined}
+                      title={
+                        onPosition ? 'Drag to change the signal order' : 'Drag'
+                      }
+                      className="w-12! cursor-grab touch-none hover:bg-accent hover:text-foreground active:cursor-grabbing"
+                      onPointerDown={(e) => startMove(e, n)}
+                      onClick={() => choose(n)}
+                    >
+                      <DotsSix weight="bold" className="size-5" />
+                    </span>
+                  )}
                   {!actionsOf(n)!.alone && (
                     <button
                       type="button"
-                      className="left-[calc(50%+25px)] rounded-r-full enabled:hover:text-destructive disabled:[&>svg]:opacity-40"
+                      className="enabled:hover:bg-accent enabled:hover:text-destructive disabled:[&>svg]:opacity-40"
                       disabled={!actionsOf(n)!.remove}
                       aria-label={'Delete ' + n.name}
                       title="Delete"

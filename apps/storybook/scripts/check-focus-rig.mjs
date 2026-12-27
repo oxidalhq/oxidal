@@ -57,7 +57,7 @@ export async function checkFocusRig(browser, origin) {
   }
   async function drag(from, [x, y], cancel = false, during) {
     if (await from.getAttribute('data-reorder')) {
-      await from.locator('..').hover();
+      await from.locator('xpath=ancestor::*[@data-slot="chain-node"]').hover();
       await settle();
     }
     assert.ok(
@@ -80,7 +80,7 @@ export async function checkFocusRig(browser, origin) {
     await page.mouse.up();
     await settle();
   }
-  const grip = (block) => block.locator('[data-reorder]');
+  const grip = (block) => block.locator('..').locator('[data-reorder]');
   const fly = card('drive');
   await fly.waitFor();
   await page.evaluate(() => document.fonts.ready);

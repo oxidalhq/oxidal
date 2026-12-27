@@ -784,7 +784,7 @@ async function exerciseParallelRig(
     await button('Tidy').click();
     await echoA.click();
     if ((page.viewportSize()?.width ?? 0) >= 768) {
-      await expect(echoA.locator('[data-reorder]')).toBeVisible();
+      await expect(echoA.locator('..').locator('[data-reorder]')).toBeVisible();
     }
     await button('Pin Echo A').click();
     await button('Tools').click();

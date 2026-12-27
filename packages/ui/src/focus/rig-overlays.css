@@ -430,7 +430,7 @@
 }
 
 /* Only the grip edits routing. Keep it attached to the card at every zoom. */
-.rf-graph [data-reorder] {
+.rf-graph button > [data-reorder] {
   top: 0;
   translate: -50% -50%;
   min-width: 50px;
@@ -440,16 +440,7 @@
   touch-action: none;
   pointer-events: none;
 }
-/* With hover actions the grip is the middle of one pill. */
-@media (hover: hover) {
-  .rf-graph [data-actions] [data-reorder] {
-    border-radius: 0;
-  }
-}
-.rf-graph [data-actions]:is(:hover, :focus-within) [data-reorder] {
-  pointer-events: auto;
-}
-.rf-graph [data-reorder] svg {
+.rf-graph button > [data-reorder] svg {
   width: 20px;
   height: 20px;
 }
@@ -458,17 +449,17 @@
   [data-reorder] {
   pointer-events: auto;
 }
-.rf-graph [data-reorder]:hover,
-.rf-graph [data-dragging='order'] [data-reorder],
-.rf-graph [data-lifted] [data-reorder] {
+.rf-graph button > [data-reorder]:hover,
+.rf-graph [data-dragging='order'] button > [data-reorder],
+.rf-graph [data-lifted] button > [data-reorder] {
   color: var(--brand);
   border-color: currentColor;
   opacity: 1;
 }
-.rf-graph [data-reorder]:active {
+.rf-graph button > [data-reorder]:active {
   cursor: grabbing;
 }
-.rf-graph [data-lifted] [data-reorder] {
+.rf-graph [data-lifted] button > [data-reorder] {
   pointer-events: none;
 }
 .rf-path [data-block] {
@@ -488,12 +479,12 @@
 .rf-graph [data-drag-handle] [data-flip]:has([data-lifted]) {
   opacity: 0.68;
 }
-.rf-graph [data-reorder]::after {
+.rf-graph button > [data-reorder]::after {
   content: '';
   position: absolute;
   inset: -5px -3px;
 }
-.rf[data-small='true'] .rf-graph [data-reorder] {
+.rf[data-small='true'] .rf-graph button > [data-reorder] {
   scale: 1.45;
 }
 

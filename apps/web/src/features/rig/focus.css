@@ -101,7 +101,7 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
   width: 16px;
   height: 16px;
 }
-.focus-rig [data-reorder] {
+.focus-rig button > [data-reorder] {
   cursor: grab;
   min-width: 44px;
   height: 26px;
@@ -112,25 +112,11 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
   [data-reorder] {
   pointer-events: auto;
 }
-.focus-rig [data-reorder]:hover {
+.focus-rig button > [data-reorder]:hover {
   color: var(--brand);
   border-color: currentColor;
 }
-/* With hover actions the grip is the middle of one pill. */
-@media (hover: hover) {
-  .focus-rig [data-actions] [data-reorder] {
-    top: 1px;
-    translate: -50% -50%;
-    min-width: 50px;
-    height: calc(var(--spacing) * 8);
-    justify-content: center;
-    border-radius: 0;
-  }
-  .focus-rig [data-actions]:is(:hover, :focus-within) [data-reorder] {
-    pointer-events: auto;
-  }
-}
-.focus-rig [data-reorder]::after {
+.focus-rig button > [data-reorder]::after {
   content: '';
   position: absolute;
   inset: -9px 0;

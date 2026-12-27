@@ -412,3 +412,26 @@ it('offers On/Off and Delete per block, and only what each block allows', async 
   expect(onToggle).toHaveBeenCalledWith('amp');
   expect(screen.queryByRole('button', { name: 'Delete Plexi 50' })).toBeNull();
 });
+
+it('keeps the drag handle inside the hover bar with a mouse', () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(hover: hover)',
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  const { container } = render(
+    <ChainCanvas
+      graph={graph}
+      selected="amp"
+      onSelect={() => undefined}
+      onMove={() => undefined}
+      onToggle={() => undefined}
+      onRemove={() => undefined}
+    />,
+  );
+  const grips = [...container.querySelectorAll('[data-slot="drag-grip"]')];
+  expect(grips.length).toBeGreaterThan(0);
+  for (const grip of grips)
+    expect(grip.parentElement).toHaveAttribute('data-slot', 'block-bar');
+  vi.unstubAllGlobals();
+});

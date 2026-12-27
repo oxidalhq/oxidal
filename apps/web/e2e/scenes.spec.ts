@@ -3167,7 +3167,7 @@ test('Focus moves a scene-mix block by its grip and reports the unsaved routing 
     await expect(unsaved).toHaveCount(0);
 
     await card.click();
-    const grip = card.locator('[data-reorder]');
+    const grip = card.locator('..').locator('[data-reorder]');
     await expect(grip).toHaveCSS('opacity', '1');
     // Following the selected block can still be animating the canvas.
     await grip.click({ trial: true });
