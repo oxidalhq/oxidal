@@ -604,7 +604,8 @@ export function StemMixEditor({
                 </span>
                 <SegmentedControl
                   size="sm"
-                  className="max-w-full flex-wrap"
+                  // Each choice keeps its own width, so nine of them wrap.
+                  className="max-w-full flex-wrap *:flex-none"
                   role="radiogroup"
                   aria-label="Start from"
                   value={quick?.name ?? ''}

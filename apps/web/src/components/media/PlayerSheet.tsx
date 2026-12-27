@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { DownloadSimple, Stop, Warning } from '@phosphor-icons/react';
+import { DownloadSimple, Warning } from '@phosphor-icons/react';
 import { useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
@@ -10,22 +10,27 @@ import {
   ActionRow,
   FormField,
 } from '@oxidal/design-system/components/form-layout';
-import { Slider } from '@oxidal/design-system/components/slider';
 import { Caption, Eyebrow } from '@oxidal/design-system/components/text';
+import { LevelFader } from '@oxidal/design-system/widgets/level-fader';
+import { SongList } from '@oxidal/design-system/widgets/song-list';
 
 import { AdjustmentDialog } from '../../AdjustmentDialog';
 import { type MediaAsset, originalPath, updateAsset } from '../../api';
 import { LiveSections } from '../../features/library/LinkedSheet';
 import { deviceSentence } from '../../lib/friendlyError';
 import { formatDb, formatTime } from '../../lib/playerClock';
+import { MetronomeTool } from './MetronomeTool';
 import { PerformanceTempo } from './PerformanceTempo';
 import { PositionBar } from './PositionBar';
 import { PracticeControls } from './PracticeControls';
 import {
+  canSplitBackingTrack,
   channelsLabel,
   durationOf,
   fileSize,
   formatLabel,
+  isStemSong,
+  mixSourceOf,
   nextUp,
   PROTECT_REASON,
   stateWord,
@@ -33,7 +38,6 @@ import {
   useProtect,
   useSessionMedia,
 } from './sessionMedia';
-import { StateChip } from './StateChip';
 import { StemMixEditor } from './StemMixEditor';
 import { LiveStemsPanel } from './StemMixer';
 import { DeleteDialog, RenameDialog } from './TrackDialogs';
@@ -143,23 +147,70 @@ function PlayerLevel() {
       </div>
     );
   return (
-    <Slider
+    <LevelFader
       label="Level"
       min={LEVEL_MIN}
       max={LEVEL_MAX}
-      step={1}
-      value={[db]}
-      aria-valuetext={formatDb(db)}
-      readout={formatDb(db)}
-      onValueChange={([next]) => void change(next!)}
+      resetValue={-6}
+      value={db}
+      onChange={(next) => void change(next)}
     />
+  );
+}
+
+/** Stems on the song's own screen: mix them live, or go and split the song. */
+function SongStems({ track, asset }: { track: string; asset?: MediaAsset }) {
+  const { player, split, sheet, setSheet, tracks } = useSessionMedia();
+  if (player?.stems) return <LiveStemsPanel />;
+  if (!asset) return null;
+  const original = mixSourceOf(asset);
+  const song = original ? tracks.find((t) => t.id === original) : undefined;
+  if (!song && !isStemSong(asset) && !canSplitBackingTrack(asset)) return null;
+  const splitting =
+    split?.phase === 'running' && split.source === (song?.id ?? track);
+  return (
+    <section
+      aria-label="Stems"
+      className="flex min-w-0 flex-wrap items-center justify-between gap-3"
+    >
+      {splitting ? (
+        <label className="flex min-w-0 flex-1 items-center gap-3 text-sm font-medium">
+          Splitting
+          <progress
+            value={split.percent}
+            max={100}
+            className="h-2 min-w-0 flex-1 accent-brand"
+          />
+          <span className="font-mono text-xs tabular-nums">
+            {split.percent}%
+          </span>
+        </label>
+      ) : (
+        <Caption className="min-w-0 flex-1 basis-32">
+          Mute your part or mix the band.
+        </Caption>
+      )}
+      <Button
+        variant="outline"
+        onClick={() =>
+          setSheet({
+            kind: 'stems',
+            source: song?.id ?? track,
+            ...(song && { mix: track }),
+            ...(sheet?.kind === 'player' && { back: 'player' as const }),
+          })
+        }
+      >
+        Stems and mixes
+      </Button>
+    </section>
   );
 }
 
 /** The player's controls, in the full player and in the Rig's side panel. */
 export function FullPlayerBody({ docked }: { docked?: boolean }) {
   const media = useSessionMedia();
-  const { player, shown, muted, slow, tracks, send, pending } = media;
+  const { player, shown, muted, slow, tracks, send } = media;
   const { at, length } = usePlayerPosition();
   const track = player?.track;
   const asset = tracks.find((t) => t.id === track?.id);
@@ -201,7 +252,7 @@ export function FullPlayerBody({ docked }: { docked?: boolean }) {
             </Caption>
           </div>
           <Banner />
-          {slow ? (
+          {slow && (
             <p className="media-slow-position">
               <strong>{stateWord[shown].toUpperCase()}</strong> · Position{' '}
               <span className="font-mono text-sm whitespace-nowrap tabular-nums">
@@ -210,25 +261,10 @@ export function FullPlayerBody({ docked }: { docked?: boolean }) {
               of {formatTime(length)}{' '}
               <Caption as="span">(updates every second)</Caption>
             </p>
-          ) : (
-            <PositionBar
-              key={`position-${track.id}`}
-              disabled={shown === 'unavailable'}
-            />
           )}
           <FullTransport />
-          <Button
-            variant="outline"
-            className="w-full"
-            aria-busy={pending || undefined}
-            disabled={shown === 'ready'}
-            onClick={() => void send({ kind: 'stop' })}
-          >
-            <Stop aria-hidden="true" weight="fill" />
-            Stop track
-          </Button>
           <PlayerLevel />
-          <LiveStemsPanel />
+          <SongStems track={track.id} asset={asset} />
           <PracticeControls key={`practice-${track.id}`} />
           <div
             className="flex min-w-0 flex-wrap items-center gap-1"
@@ -307,66 +343,49 @@ function BackingList({
 }) {
   const media = useSessionMedia();
   const { player, tracks, send } = media;
+  const cue = async (id: string) =>
+    player?.track?.id === id || (await send({ kind: 'cue', asset: id }));
+  async function open(id: string) {
+    if (!(await cue(id))) return;
+    if (docked) onClose();
+    else media.setSheet({ kind: 'player' });
+  }
+  async function play(id: string) {
+    if (player?.track?.id === id && player.state === 'playing')
+      await send({ kind: 'pause' }, id);
+    else if (await cue(id)) await send({ kind: 'play' }, id);
+  }
   return (
     <AdjustmentDialog title="Backing list" onCancel={onClose} sideSheet>
       <div className="grid min-w-0 content-start gap-3">
         {tracks.length ? (
-          <ol
-            className="m-0 grid min-w-0 list-none divide-y divide-border border-y border-border p-0"
-            aria-label="Backing list"
-          >
-            {tracks.map((track, index) => {
+          <SongList
+            label="Backing list"
+            songs={tracks.map((track) => {
               const cued = player?.track?.id === track.id;
-              return (
-                <li
-                  key={track.id}
-                  className="group relative grid min-w-0 grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-1 px-2 py-3 data-[cued]:bg-secondary min-[600px]:grid-cols-[2rem_minmax(0,1fr)_auto] [&>:last-child]:max-[599px]:col-start-2"
-                  data-cued={cued || undefined}
-                >
-                  <span className="self-start pt-0.5 text-center font-mono text-xs text-muted-foreground tabular-nums">
-                    {index + 1}
-                  </span>
-                  <div className="grid min-w-0 gap-0.5">
-                    <span className="text-sm font-semibold break-words">
-                      {track.title}
-                    </span>
-                    <span className="min-w-0 text-xs break-words text-muted-foreground">
-                      {formatTime(durationOf(track))}
-                    </span>
-                  </div>
-                  <div className="flex min-w-0 flex-wrap items-center gap-1 min-[600px]:justify-end">
-                    {cued ? (
-                      <StateChip state="cued" />
-                    ) : (
-                      <Button
-                        variant="outline"
-                        aria-label={`Cue ${track.title}`}
-                        onClick={() =>
-                          void send({ kind: 'cue', asset: track.id }).then(
-                            (ok) => {
-                              if (ok) {
-                                if (docked) onClose();
-                                else media.setSheet({ kind: 'player' });
-                              }
-                            },
-                          )
-                        }
-                      >
-                        Cue
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              );
+              const playing = cued && player?.state === 'playing';
+              return {
+                id: track.id,
+                title: track.title,
+                openLabel: `${cued ? 'Open' : 'Cue'} ${track.title}`,
+                caption: playing ? 'Playing' : cued ? 'Cued' : undefined,
+                duration: durationOf(track),
+                active: cued,
+                playing,
+              };
             })}
-          </ol>
+            onOpen={(id) => void open(id)}
+            onPlay={(id) => void play(id)}
+          />
         ) : (
           <p>No backing tracks yet. Import a WAV or MP3 in Library.</p>
         )}
         {media.refusal && <p role="alert">{media.refusal}</p>}
-        <Caption>
-          Cue fades out the current track and cues the one you pick, stopped.
-        </Caption>
+        {tracks.length > 1 && (
+          <Caption>
+            Opening another track fades out the current one and waits for Play.
+          </Caption>
+        )}
         <Button
           variant="outline"
           onClick={() => {
@@ -562,8 +581,27 @@ export function MediaSheets() {
   if (sheet.kind === 'player') return <FullPlayer onClose={close} />;
   if (sheet.kind === 'list')
     return <BackingList onClose={close} docked={sheet.docked} />;
+  if (sheet.kind === 'metronome')
+    return (
+      <AdjustmentDialog
+        title="Metronome"
+        onCancel={() =>
+          sheet.back ? media.setSheet({ kind: sheet.back }) : close()
+        }
+        sideSheet
+      >
+        <MetronomeTool />
+      </AdjustmentDialog>
+    );
   if (sheet.kind === 'stems')
-    return <StemsSheet sheet={sheet} onClose={close} />;
+    return (
+      <StemsSheet
+        sheet={sheet}
+        onClose={() =>
+          sheet.back ? media.setSheet({ kind: sheet.back }) : close()
+        }
+      />
+    );
   const asset = tracks.find((track) => track.id === sheet.asset);
   // A new stored trim (from here or another client) starts the form afresh.
   return asset ? (

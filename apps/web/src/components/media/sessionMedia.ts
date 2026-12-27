@@ -28,8 +28,10 @@ export type MediaSheet =
   | { kind: 'player' }
   | { kind: 'list'; docked?: boolean }
   | { kind: 'details'; asset: string }
+  /** The metronome, returning to the full player when opened from it. */
+  | { kind: 'metronome'; back?: 'player' }
   /** Stems and mixes for a song, optionally opened on one mix. */
-  | { kind: 'stems'; source: string; mix?: string }
+  | { kind: 'stems'; source: string; mix?: string; back?: 'player' }
   | null;
 
 /** A split on this device: running, or just finished and still worth showing. */

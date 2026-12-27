@@ -7,7 +7,7 @@
  * device metronome, with the tempo source choice underneath.
  * @see docs/media.md#metronome
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Caption } from '@oxidal/design-system/components/text';
 import {
@@ -19,6 +19,7 @@ import {
 } from '@oxidal/design-system/patterns/metronome';
 
 import { PerformanceTempo } from './PerformanceTempo';
+import { useSessionMedia } from './sessionMedia';
 import {
   gapOf,
   saved,
@@ -30,11 +31,36 @@ import {
   withTrainer,
 } from './useMetronome';
 
+/**
+ * A backing track has its own click. Its level is set here with the
+ * metronome's, so one control covers whichever of them is sounding.
+ */
+function useSongClickLevel() {
+  const { player, send } = useSessionMedia();
+  const [draft, setDraft] = useState<number | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const level = player?.click?.level_db;
+  function set(level_db: number) {
+    setDraft(level_db);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(
+      () =>
+        void send({ kind: 'set_click_level', level_db }).finally(() =>
+          setDraft(null),
+        ),
+      200,
+    );
+  }
+  return level === undefined ? null : { level: draft ?? level, set };
+}
+
 const SOURCES = { tap: 'Tap', song: 'Song', preset: 'Preset' } as const;
 
 export function MetronomeTool() {
   const metronome = useMetronome();
   const { state, settings, status } = metronome;
+  const song = useSongClickLevel();
   const { beat } = useBeatClock(
     status,
     metronome.statusAt,
@@ -53,6 +79,7 @@ export function MetronomeTool() {
   });
   if (!state || !settings)
     return <Caption role="status">Reading the metronome…</Caption>;
+  const now = { ...shown(settings), ...(song && { level: song.level }) };
   const source =
     state.follows_tempo && metronome.tempoSource
       ? SOURCES[metronome.tempoSource]
@@ -61,8 +88,17 @@ export function MetronomeTool() {
     <div className="grid gap-6">
       {state.reason && <Caption role="status">{state.reason}</Caption>}
       <MetronomePanel
-        settings={shown(settings)}
-        onChange={(next) => metronome.change(saved(next, settings))}
+        settings={now}
+        onChange={(next) => {
+          const moved = next.level !== now.level;
+          if (song && moved) song.set(next.level);
+          metronome.change(
+            saved(
+              { ...next, level: moved ? next.level : settings.level_db },
+              settings,
+            ),
+          );
+        }}
         running={state.on}
         onToggle={() =>
           void metronome.send(
@@ -72,6 +108,7 @@ export function MetronomeTool() {
         beat={beat}
         monoOutput={metronome.mono}
         source={source}
+        songClick={!!song}
       />
       <MetronomePractice
         target={settings.bpm_tenths / 10}

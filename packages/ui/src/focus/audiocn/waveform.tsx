@@ -2,7 +2,7 @@
 
 // SPDX-FileCopyrightText: 2026 OrcDev
 // SPDX-License-Identifier: MIT
-// Copied from audiocn 92aabca; only import paths and formatting are changed. See LICENSE.md.
+// Copied from audiocn 92aabca; import paths, formatting, the loop labels, onSeekCancelled and overlay are changed. See LICENSE.md.
 /* eslint-disable */
 
 import {
@@ -20,6 +20,7 @@ import type {
   CSSProperties,
   KeyboardEvent,
   PointerEvent,
+  ReactNode,
 } from 'react';
 
 import { useFrameSource } from './use-frame-source';
@@ -490,7 +491,7 @@ export const WaveformRegion = ({
       {resizable ? (
         <>
           <span
-            aria-label="Region start"
+            aria-label="Loop start"
             aria-valuemax={Math.round(end)}
             aria-valuemin={0}
             aria-valuenow={Math.round(start)}
@@ -503,7 +504,7 @@ export const WaveformRegion = ({
             tabIndex={0}
           />
           <span
-            aria-label="Region end"
+            aria-label="Loop end"
             aria-valuemax={Math.round(duration)}
             aria-valuemin={Math.round(start)}
             aria-valuenow={Math.round(end)}
@@ -561,6 +562,8 @@ export interface WaveformProps extends Omit<
   ComponentProps<'div'>,
   'onSeeked' | 'defaultValue'
 > {
+  /** Controls of their own over the waveform, kept outside its slider. */
+  overlay?: ReactNode;
   /** Peaks, 0..1, from `useWaveformData`. */
   peaks: ArrayLike<number> | null;
   /** Length in seconds. */
@@ -574,6 +577,8 @@ export interface WaveformProps extends Omit<
   onSeek?: (time: number) => void;
   /** Fires when the pointer is released or after keyboard seeking. */
   onSeekCommitted?: (time: number) => void;
+  /** The browser took the pointer away, for example to scroll the page. */
+  onSeekCancelled?: () => void;
   /** Seconds per arrow key. Default 5. */
   step?: number;
   /** Seconds per Shift+arrow. Default 15. */
@@ -626,6 +631,7 @@ const createHoverChannel = () => {
 interface PointerOptions {
   setHover: (time: number | null) => void;
   seekTo: (time: number, commit: boolean) => void;
+  cancel: () => void;
   timeAtPointer: (event: PointerEvent<HTMLDivElement>) => number;
 }
 
@@ -633,6 +639,7 @@ interface PointerOptions {
 const useWaveformPointer = ({
   setHover,
   seekTo,
+  cancel,
   timeAtPointer,
 }: PointerOptions) => {
   const [dragging, setDragging] = useState(false);
@@ -646,6 +653,13 @@ const useWaveformPointer = ({
         event.currentTarget.setPointerCapture(event.pointerId);
         setDragging(true);
         seekTo(timeAtPointer(event), false);
+      },
+      onPointerCancel: () => {
+        if (!dragging) {
+          return;
+        }
+        setDragging(false);
+        cancel();
       },
       onPointerLeave: () => {
         setHover(null);
@@ -676,6 +690,7 @@ export const Waveform = ({
   time,
   onSeek,
   onSeekCommitted,
+  onSeekCancelled,
   step = 5,
   largeStep = 15,
   variant = 'bars',
@@ -687,6 +702,7 @@ export const Waveform = ({
   disabled = false,
   className,
   children,
+  overlay,
   ...props
 }: WaveformProps) => {
   const [internalTime, setInternalTime] = useState(defaultCurrentTime);
@@ -785,6 +801,7 @@ export const Waveform = ({
   );
 
   const pointer = useWaveformPointer({
+    cancel: () => onSeekCancelled?.(),
     seekTo,
     setHover: hover.set,
     timeAtPointer,
@@ -806,29 +823,40 @@ export const Waveform = ({
       }
     : inactiveProps;
 
+  const root = (
+    <div
+      className={cn(
+        'group/waveform relative h-20 w-full touch-none rounded-lg outline-none select-none [--waveform-cursor:var(--foreground)] [--waveform-position:0] [--waveform-progress:var(--primary)] [--waveform:var(--muted-foreground)] focus-visible:ring-3 focus-visible:ring-ring/30 data-disabled:opacity-50',
+        className,
+      )}
+      data-disabled={disabled ? '' : undefined}
+      data-dragging={pointer.dragging ? '' : undefined}
+      data-loading={loading ? '' : undefined}
+      data-slot="waveform"
+      data-variant={variant}
+      ref={rootRef}
+      {...interactiveProps}
+      {...props}
+    >
+      {children ?? (
+        <>
+          <WaveformCanvas />
+          <WaveformCursor />
+        </>
+      )}
+    </div>
+  );
+
   return (
     <WaveformContext.Provider value={contextValue}>
-      <div
-        className={cn(
-          'group/waveform relative h-20 w-full touch-none rounded-lg outline-none select-none [--waveform-cursor:var(--foreground)] [--waveform-position:0] [--waveform-progress:var(--primary)] [--waveform:var(--muted-foreground)] focus-visible:ring-3 focus-visible:ring-ring/30 data-disabled:opacity-50',
-          className,
-        )}
-        data-disabled={disabled ? '' : undefined}
-        data-dragging={pointer.dragging ? '' : undefined}
-        data-loading={loading ? '' : undefined}
-        data-slot="waveform"
-        data-variant={variant}
-        ref={rootRef}
-        {...interactiveProps}
-        {...props}
-      >
-        {children ?? (
-          <>
-            <WaveformCanvas />
-            <WaveformCursor />
-          </>
-        )}
-      </div>
+      {overlay ? (
+        <div className="relative">
+          {root}
+          <div className="pointer-events-none absolute inset-0">{overlay}</div>
+        </div>
+      ) : (
+        root
+      )}
     </WaveformContext.Provider>
   );
 };

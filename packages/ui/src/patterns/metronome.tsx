@@ -242,6 +242,7 @@ export function MetronomePanel({
   beat,
   monoOutput,
   source,
+  songClick = false,
 }: {
   settings: MetronomeSettings;
   onChange: (next: MetronomeSettings) => void;
@@ -252,6 +253,8 @@ export function MetronomePanel({
   monoOutput: boolean;
   /** Where the tempo comes from, as the Tempo panel shows it today. */
   source: string;
+  /** A backing track's own click is on, and uses the same level. */
+  songClick?: boolean;
 }) {
   const s = settings;
   const set = (patch: Partial<MetronomeSettings>) =>
@@ -386,7 +389,7 @@ export function MetronomePanel({
         value={[s.level]}
         min={-60}
         max={0}
-        disabled={s.visualOnly}
+        disabled={s.visualOnly && !songClick}
         onValueChange={([v]) => set({ level: v ?? s.level })}
       />
 

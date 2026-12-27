@@ -22,6 +22,7 @@ import {
   monitoring,
   playerCommand,
   type PlayerSnapshot,
+  practiceTiming,
   protectState,
   setPlayerOrder,
 } from '../../api';
@@ -40,6 +41,7 @@ vi.mock('../../api', async (original) => ({
   mediaLibrary: vi.fn(),
   monitoring: vi.fn(),
   playerCommand: vi.fn(),
+  practiceTiming: vi.fn(async () => null),
   protectState: vi.fn(),
   setPlayerOrder: vi.fn(),
 }));
@@ -312,6 +314,82 @@ it('holds a position preview until release and drops a cancelled seek', () => {
     kind: 'seek_to',
     frame: 110 * 48000,
   });
+});
+
+it('waveform: seeks once on release, pages by 30 s and moves a loop edge', async () => {
+  vi.mocked(practiceTiming).mockResolvedValueOnce({
+    source: 'x',
+    frames: 48000 * 222,
+    rate: 48000,
+    bpm: 120,
+    beats: [],
+    peaks: [0.2, 0.8, 0.5, 0.4],
+  } as never);
+  const value = media({
+    player: snapshot('paused', 72, {
+      range: { a: 48000 * 60, b: 48000 * 90 },
+    }),
+    sheet: { kind: 'player' },
+  });
+  withMedia(value, <MediaSheets />);
+  const edge = await screen.findByRole('slider', { name: 'Loop end' });
+  // The waveform is the only position control once it is there.
+  const position = screen.getByRole('slider', { name: 'Position' });
+  expect(position).toHaveAttribute(
+    'aria-valuetext',
+    '1 minute 12 of 3 minutes 42',
+  );
+  position.getBoundingClientRect = () => ({ left: 0, width: 222 }) as DOMRect;
+  position.setPointerCapture = vi.fn();
+  fireEvent.pointerDown(position, { button: 0, pointerId: 1, clientX: 100 });
+  fireEvent.pointerMove(position, { pointerId: 1, clientX: 120 });
+  expect(position).toHaveAttribute('aria-valuenow', '120');
+  fireEvent.pointerCancel(position, { pointerId: 1 });
+  expect(position).toHaveAttribute('aria-valuenow', '72');
+  expect(value.send).not.toHaveBeenCalled();
+  fireEvent.pointerDown(position, { button: 0, pointerId: 2, clientX: 95 });
+  fireEvent.pointerMove(position, { pointerId: 2, clientX: 110 });
+  fireEvent.pointerUp(position, { pointerId: 2, clientX: 110 });
+  expect(value.send).toHaveBeenCalledExactlyOnceWith({
+    kind: 'seek_to',
+    frame: 110 * 48000,
+  });
+  fireEvent.keyDown(position, { key: 'PageUp' });
+  expect(value.send).toHaveBeenLastCalledWith({
+    kind: 'seek_to',
+    frame: 102 * 48000,
+  });
+  // Holding a key previews; letting go sends the loop once.
+  vi.mocked(value.send).mockClear();
+  fireEvent.keyDown(edge, { key: 'ArrowRight', shiftKey: true });
+  fireEvent.keyDown(edge, { key: 'ArrowRight', shiftKey: true });
+  expect(value.send).not.toHaveBeenCalled();
+  fireEvent.keyUp(edge, { key: 'ArrowRight' });
+  expect(value.send).toHaveBeenCalledExactlyOnceWith({
+    kind: 'set_practice_range',
+    range: { a: 48000 * 60, b: 48000 * 92 },
+  });
+});
+
+it('Backing list plays a track, pauses the playing one and opens the cued one', async () => {
+  const value = media({
+    player: snapshot('playing'),
+    sheet: { kind: 'list' },
+  });
+  withMedia(value, <MediaSheets />);
+  fireEvent.click(screen.getByRole('button', { name: 'Pause Rehearsal 01' }));
+  expect(value.send).toHaveBeenLastCalledWith({ kind: 'pause' }, 't1');
+  fireEvent.click(screen.getByRole('button', { name: 'Play Rehearsal 02' }));
+  await waitFor(() =>
+    expect(value.send).toHaveBeenLastCalledWith({ kind: 'play' }, 't2'),
+  );
+  expect(value.send).toHaveBeenCalledWith({ kind: 'cue', asset: 't2' });
+  vi.mocked(value.send).mockClear();
+  fireEvent.click(screen.getByRole('button', { name: 'Open Rehearsal 01' }));
+  await waitFor(() =>
+    expect(value.setSheet).toHaveBeenCalledWith({ kind: 'player' }),
+  );
+  expect(value.send).not.toHaveBeenCalled();
 });
 
 it('e-paper player: text state, 1 Hz time and step buttons, no drag', () => {

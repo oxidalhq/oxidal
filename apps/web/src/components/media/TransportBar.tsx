@@ -12,6 +12,7 @@ import {
 import type { ReactNode } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
+import { cn } from '@oxidal/design-system/lib/cn';
 
 import { type ShownState, useSessionMedia } from './sessionMedia';
 
@@ -110,7 +111,7 @@ export function CompactTransport({
 }
 
 /**
- * The full player's transport: Previous, −10 s, Play/Pause, +10 s, Next.
+ * The full player's transport: Previous, −10 s, Play/Pause, +10 s, Next, Stop.
  * E-paper uses words on every button instead of icons.
  */
 export function FullTransport() {
@@ -126,7 +127,10 @@ export function FullTransport() {
   ) => (
     <Button
       variant={extra.main ? 'default' : 'outline'}
-      className={extra.main ? 'min-h-touch font-semibold' : undefined}
+      className={cn(
+        extra.main && 'min-h-touch font-semibold',
+        !slow && 'w-full min-w-0 px-0',
+      )}
       aria-busy={busy}
       aria-label={!slow && icon ? (extra.aria ?? label) : undefined}
       disabled={extra.disabled}
@@ -137,7 +141,11 @@ export function FullTransport() {
   );
   return (
     <div
-      className="flex min-w-0 flex-wrap items-center justify-center gap-1.5"
+      className={
+        slow
+          ? 'flex min-w-0 flex-wrap items-center justify-center gap-1.5'
+          : 'grid min-w-0 grid-cols-6 gap-1.5'
+      }
       role="group"
       aria-label="Transport"
       data-slow={slow || undefined}
@@ -171,6 +179,12 @@ export function FullTransport() {
         () => void send({ kind: 'next' }),
         <SkipForward aria-hidden="true" weight="fill" />,
         { aria: 'Next track' },
+      )}
+      {button(
+        'Stop track',
+        () => void send({ kind: 'stop' }),
+        <Stop aria-hidden="true" weight="fill" />,
+        { disabled: shown === 'ready' },
       )}
     </div>
   );

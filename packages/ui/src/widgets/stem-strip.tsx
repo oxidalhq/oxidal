@@ -7,20 +7,12 @@ import { Headphones, SpeakerSlash } from '@phosphor-icons/react';
 import { Slider } from '../components/ui/slider';
 import { Toggle } from '../components/ui/toggle';
 import { cn } from '../lib/cn';
+import { STEM_LABELS } from '../lib/stem-names';
 
 export type StemRole =
   'vocals' | 'drums' | 'bass' | 'guitar' | 'piano' | 'other';
 
 export type StemControls = { level: number; muted: boolean; solo: boolean };
-
-const LABELS: Record<StemRole, string> = {
-  vocals: 'Vocals',
-  drums: 'Drums',
-  bass: 'Bass',
-  guitar: 'Guitar',
-  piano: 'Piano',
-  other: 'Other',
-};
 
 /**
  * One stem: a fader for its level (−60 to +6 dB), Mute and Solo toggles
@@ -46,7 +38,7 @@ export function StemStrip({
   onCommit?: () => void;
   className?: string;
 }) {
-  const label = LABELS[role];
+  const label = STEM_LABELS[role];
   return (
     <div
       data-slot="stem-strip"

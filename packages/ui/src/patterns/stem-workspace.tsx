@@ -171,6 +171,7 @@ export function StemWorkspace({
               </span>
               <SegmentedControl
                 size="sm"
+                className="flex-wrap *:flex-none"
                 value={start}
                 onValueChange={(v) => {
                   const from = starts.find((m) => m.id === v);

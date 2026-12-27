@@ -9,32 +9,42 @@
  * @see docs/media.md#song-preparation-and-practice-timing
  */
 import { Metronome, Repeat, Waveform } from '@phosphor-icons/react';
-import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import {
   Segment,
   SegmentedControl,
 } from '@oxidal/design-system/components/segmented';
-import { Slider } from '@oxidal/design-system/components/slider';
 import { Switch } from '@oxidal/design-system/components/switch';
 import { Caption } from '@oxidal/design-system/components/text';
+import { SongWaveform } from '@oxidal/design-system/widgets/song-waveform';
 
 import { type PracticeTiming, practiceTiming, sendTempo } from '../../api';
 import type { PlayerCommand } from '../../generated/contract';
 import { deviceSentence } from '../../lib/friendlyError';
-import { clock } from '../../lib/playerClock';
+import { clock, spokenTime } from '../../lib/playerClock';
+import { PositionBar } from './PositionBar';
 import { PracticeSections } from './PracticeSections';
 import { usePlayerPosition, useProtect, useSessionMedia } from './sessionMedia';
+import { useMetronome } from './useMetronome';
 
 type ClickCommand = Extract<PlayerCommand, { kind: 'set_click' }>['click'];
 const SPEEDS = [50, 75, 100, 125, 150];
-const WIDTH = 240;
 /** Shortest loop the reader handles cleanly, in seconds. */
 const MIN_LOOP = 0.25;
 
 export function PracticeControls() {
-  const { player, send, pending, slow } = useSessionMedia();
+  const {
+    player,
+    shown: playerState,
+    send,
+    pending,
+    slow,
+    sheet,
+    setSheet,
+  } = useSessionMedia();
+  const metronome = useMetronome();
   const { at } = usePlayerPosition();
   const protect = useProtect();
   const track = player?.track;
@@ -50,9 +60,8 @@ export function PracticeControls() {
   const [first, setFirst] = useState(
     click?.kind === 'manual' ? click.first_frame : 0,
   );
-  const [savedLevel, setSavedLevel] = useState(click?.level_db ?? -12);
-  const [dragLevel, setDragLevel] = useState<number | null>(null);
-  const level = dragLevel ?? click?.level_db ?? savedLevel;
+  // The metronome holds the level of both clicks.
+  const level = click?.level_db ?? metronome.settings?.level_db ?? -12;
   const [follow, setFollow] = useState(
     click ? click.kind === 'detected' : true,
   );
@@ -70,10 +79,6 @@ export function PracticeControls() {
   const bpmEdited = useRef(false);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
-  const drag = useRef<number | null>(null);
-  const [dragging, setDragging] = useState<{ from: number; to: number } | null>(
-    null,
-  );
 
   useEffect(() => {
     if (!id) return;
@@ -135,29 +140,22 @@ export function PracticeControls() {
     next: Partial<{
       bpm: number;
       first: number;
-      level: number;
       follow: boolean;
     }> = {},
   ): ClickCommand {
-    const values = { bpm, first, level, follow, ...next };
+    const values = { bpm, first, follow, ...next };
     return values.follow && hasBeats && timing
-      ? { kind: 'detected', timing: timing.source, level_db: values.level }
+      ? { kind: 'detected', timing: timing.source, level_db: level }
       : {
           kind: 'manual',
           bpm_tenths: Math.round(Math.min(300, Math.max(30, values.bpm)) * 10),
           first_frame: values.first,
-          level_db: values.level,
+          level_db: level,
         };
   }
   /** While the click is on, every change is sent at once. */
   function updateClick(next: Parameters<typeof clickSettings>[0] = {}) {
     if (click) void send({ kind: 'set_click', click: clickSettings(next) });
-  }
-
-  function changeClickLevel(level_db: number) {
-    setDragLevel(null);
-    setSavedLevel(level_db);
-    if (click) void send({ kind: 'set_click_level', level_db });
   }
 
   async function analyse() {
@@ -205,21 +203,9 @@ export function PracticeControls() {
     }
   }
 
-  function framesAt(event: PointerEvent<SVGSVGElement>) {
-    const box = event.currentTarget.getBoundingClientRect();
-    if (box.width <= 0) return 0;
-    return Math.round(
-      Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * frames,
-    );
-  }
-  const x = (frame: number) => (frame / frames) * WIDTH;
-  const preview = dragging
-    ? {
-        a: Math.min(dragging.from, dragging.to),
-        b: Math.max(dragging.from, dragging.to),
-      }
-    : null;
-  const region = preview ?? (shown && shown.b !== null ? shown : null);
+  const region =
+    shown && shown.b !== null ? { a: shown.a / rate, b: shown.b / rate } : null;
+  const length = frames / rate;
 
   return (
     <section
@@ -240,7 +226,7 @@ export function PracticeControls() {
                 <Button
                   variant="ghost"
                   className="min-w-10"
-                  aria-label={`Use half: ${Math.round(timing.bpm / 2)} BPM`}
+                  aria-label={`½× tempo: ${Math.round(timing.bpm / 2)} BPM`}
                   title="The song feels half as fast"
                   onClick={() => retempo(0.5)}
                 >
@@ -249,7 +235,7 @@ export function PracticeControls() {
                 <Button
                   variant="ghost"
                   className="min-w-10"
-                  aria-label={`Use double: ${Math.round(timing.bpm * 2)} BPM`}
+                  aria-label={`2× tempo: ${Math.round(timing.bpm * 2)} BPM`}
                   title="The song feels twice as fast"
                   onClick={() => retempo(2)}
                 >
@@ -262,90 +248,37 @@ export function PracticeControls() {
       </div>
 
       {timing?.peaks.length ? (
-        <svg
-          className="block h-[4.5rem] w-full cursor-pointer touch-pan-y rounded-md border border-border bg-card"
-          viewBox={`0 0 ${WIDTH} 32`}
-          preserveAspectRatio="none"
-          role="img"
-          aria-label={`Waveform. Tap to move the playhead, drag to choose a loop.${
-            region && region.b !== null
-              ? ` Loop ${clock(region.a / rate)} to ${clock(region.b / rate)}.`
-              : ''
-          }`}
-          onPointerDown={(event) => {
-            if (slow) return;
-            const from = framesAt(event);
-            drag.current = from;
-            setDragging({ from, to: from });
-            event.currentTarget.setPointerCapture(event.pointerId);
-          }}
-          onPointerMove={(event) => {
-            const from = drag.current;
-            if (from !== null) setDragging({ from, to: framesAt(event) });
-          }}
-          onPointerCancel={() => {
-            drag.current = null;
-            setDragging(null);
-          }}
-          onPointerUp={(event) => {
-            const start = drag.current;
-            const end = framesAt(event);
-            drag.current = null;
-            setDragging(null);
-            if (start === null) return;
-            if (Math.abs(start - end) >= minFrames)
-              setRange(Math.min(start, end), Math.max(start, end));
-            else void send({ kind: 'seek_to', frame: end });
-          }}
-        >
-          {region && region.b !== null && (
-            <rect
-              className="fill-foreground opacity-15 data-[active]:fill-brand"
-              data-active={active ? '' : undefined}
-              x={x(region.a)}
-              y={0}
-              height={32}
-              width={x(region.b) - x(region.a)}
-            />
-          )}
-          {timing.peaks.map((peak, index) => (
-            <line
-              key={index}
-              className="stroke-muted-foreground stroke-1"
-              x1={index + 0.5}
-              x2={index + 0.5}
-              y1={16 - peak * 15}
-              y2={16 + peak * 15}
-            />
-          ))}
-          {usesBeats &&
-            timing.beats.map((beat) => (
-              <line
-                key={beat}
-                className="stroke-foreground stroke-1"
-                x1={(beat / timing.frames) * WIDTH}
-                x2={(beat / timing.frames) * WIDTH}
-                y1={30}
-                y2={32}
-              />
-            ))}
-          <line
-            className="stroke-brand stroke-2"
-            x1={x(atFrame)}
-            x2={x(atFrame)}
-            y1={0}
-            y2={32}
-          />
-        </svg>
+        <SongWaveform
+          peaks={timing.peaks}
+          duration={length}
+          position={Math.min(length, at)}
+          loop={region}
+          looping={!!active}
+          minLoop={MIN_LOOP}
+          readOnly={slow || playerState === 'unavailable'}
+          describe={(time) => `${spokenTime(time)} of ${spokenTime(length)}`}
+          onSeek={(time) =>
+            void send({ kind: 'seek_to', frame: Math.round(time * rate) })
+          }
+          onLoop={(loop) =>
+            setRange(
+              Math.round(loop.a * rate),
+              Math.min(frames, Math.round(loop.b * rate)),
+            )
+          }
+        />
       ) : (
-        <Button
-          variant="outline"
-          disabled={protect || working}
-          onClick={() => void analyse()}
-        >
-          <Waveform aria-hidden="true" />
-          {working ? 'Analysing…' : 'Show waveform and find the tempo'}
-        </Button>
+        <>
+          {!slow && <PositionBar disabled={playerState === 'unavailable'} />}
+          <Button
+            variant="outline"
+            disabled={protect || working}
+            onClick={() => void analyse()}
+          >
+            <Waveform aria-hidden="true" />
+            {working ? 'Analysing…' : 'Show waveform and find the tempo'}
+          </Button>
+        </>
       )}
 
       <div
@@ -427,21 +360,34 @@ export function PracticeControls() {
         role="group"
         aria-label="Click"
       >
-        <label className="flex min-w-0 flex-wrap items-center gap-2">
-          <Metronome aria-hidden="true" />
-          <span className="min-w-[4.5rem] text-sm font-semibold">Click</span>
-          <Switch
-            aria-label="Click"
-            checked={!!click}
-            disabled={pending}
-            onCheckedChange={(on) =>
-              void send({
-                kind: 'set_click',
-                click: on ? clickSettings() : null,
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <label className="flex min-w-0 flex-wrap items-center gap-2">
+            <Metronome aria-hidden="true" />
+            <span className="min-w-[4.5rem] text-sm font-semibold">Click</span>
+            <Switch
+              aria-label="Click"
+              checked={!!click}
+              disabled={pending}
+              onCheckedChange={(on) =>
+                void send({
+                  kind: 'set_click',
+                  click: on ? clickSettings() : null,
+                })
+              }
+            />
+          </label>
+          <Button
+            variant="ghost"
+            onClick={() =>
+              setSheet({
+                kind: 'metronome',
+                ...(sheet?.kind === 'player' && { back: 'player' as const }),
               })
             }
-          />
-        </label>
+          >
+            Metronome
+          </Button>
+        </div>
         {hasBeats && (
           <SegmentedControl
             aria-label="Click timing"
@@ -501,51 +447,6 @@ export function PracticeControls() {
             </Button>
           </div>
         )}
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {slow ? (
-            <>
-              <span className="min-w-[4.5rem] text-sm font-semibold">
-                Click level
-              </span>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Lower click"
-                disabled={level <= -60}
-                onClick={() => {
-                  changeClickLevel(Math.max(-60, level - 3));
-                }}
-              >
-                −
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Raise click"
-                disabled={level >= 0}
-                onClick={() => {
-                  changeClickLevel(Math.min(0, level + 3));
-                }}
-              >
-                +
-              </Button>
-            </>
-          ) : (
-            <Slider
-              className="max-w-56 min-w-0 flex-[1_1_8rem]"
-              label="Click level"
-              min={-60}
-              max={0}
-              step={1}
-              value={[level]}
-              onValueChange={([value]) => setDragLevel(value ?? -12)}
-              onValueCommit={([value]) => changeClickLevel(value ?? -12)}
-            />
-          )}
-          <output className="font-mono text-sm whitespace-nowrap tabular-nums">
-            {level} dB
-          </output>
-        </div>
         {!timing && !working && (
           <Caption>
             Find the tempo to show the waveform and let the click follow the

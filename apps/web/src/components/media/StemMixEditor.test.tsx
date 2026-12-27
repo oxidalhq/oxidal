@@ -193,12 +193,10 @@ it('restores mute, undoes an edit, saves the new level and switches to four stem
   expect(mute).toHaveAttribute('aria-pressed', 'false');
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
   expect(mute).toHaveAttribute('aria-pressed', 'true');
-  const drums = screen.getByRole('slider', { name: 'Drums' });
+  const drums = screen.getByRole('slider', { name: 'Drums level' });
   for (let step = 0; step < 5; step += 1)
     fireEvent.keyDown(drums, { key: 'ArrowRight' });
-  expect(
-    screen.getByRole('button', { name: /^Drums \+2\.5 dB/ }),
-  ).toBeVisible();
+  expect(drums).toHaveAttribute('aria-valuetext', '2.5');
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(screen.getByText('Saved')).toBeVisible());
   expect(updates).toEqual([
@@ -328,9 +326,9 @@ it('keeps the draft when another viewer renames its source track', async () => {
   );
   const mute = await screen.findByRole('button', { name: 'Mute Guitar' });
   fireEvent.click(mute);
-  const gain = screen.getByRole('slider', { name: 'Drums' });
+  const gain = screen.getByRole('slider', { name: 'Drums level' });
   fireEvent.keyDown(gain, { key: 'ArrowRight' });
-  expect(gain.closest('[data-slot="stem-strip"]')).toHaveTextContent('0.5');
+  expect(gain).toHaveAttribute('aria-valuetext', '0.5');
   view.rerender(
     <StemMixEditor
       source={{ ...source, title: 'New rehearsal title' }}
@@ -342,7 +340,7 @@ it('keeps the draft when another viewer renames its source track', async () => {
     await screen.findByRole('dialog', { name: 'New rehearsal title' }),
   ).toBeVisible();
   expect(mute).toHaveAttribute('aria-pressed', 'false');
-  expect(gain).toHaveAttribute('aria-valuenow', '0.5');
+  expect(gain).toHaveAttribute('aria-valuetext', '0.5');
   expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled();
   expect(
     fetch.mock.calls.filter(([url]) => url.endsWith('/songs/song')),
@@ -465,6 +463,12 @@ it('lets the player change a playing mix stem by stem and save it to that mix', 
   });
   const { send, wrap } = session(live, { tracks: [source, mixTrack] });
   render(wrap(<LiveStemsPanel />));
+  // The faders wait behind their button; the one-tap mixes do not.
+  expect(screen.getByRole('button', { name: 'No guitar' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Faders' }));
   const guitar = screen.getByRole('button', { name: 'Mute Guitar' });
   expect(guitar).toHaveAttribute('aria-pressed', 'true');
   // Other is listed last, as in the editor.
@@ -491,6 +495,41 @@ it('lets the player change a playing mix stem by stem and save it to that mix', 
       replace: { id: 'mix', revision: 'one' },
     },
   ]);
+});
+
+it('applies a one-tap mix to the playing song and undoes a whole key press', async () => {
+  const live = player({
+    state: 'playing',
+    stems: {
+      source: 'song',
+      split: 'six',
+      roles: ['vocals', 'drums', 'bass', 'other', 'guitar', 'piano'],
+      recipe: mix.recipe,
+    },
+  });
+  const { send, wrap } = session(live);
+  render(wrap(<LiveStemsPanel faders />));
+  const muted = (name: string) =>
+    screen.getByRole('button', { name: 'Mute ' + name });
+  const picked = (name: string) =>
+    screen.getByRole('button', { name }).getAttribute('aria-pressed');
+  fireEvent.click(screen.getByRole('button', { name: 'No bass' }));
+  expect(muted('Bass')).toHaveAttribute('aria-pressed', 'true');
+  expect(muted('Guitar')).toHaveAttribute('aria-pressed', 'false');
+  await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+  const drums = screen.getByRole('slider', { name: 'Drums level' });
+  fireEvent.keyDown(drums, { key: 'ArrowUp' });
+  expect(drums).toHaveAttribute('aria-valuetext', '0.5');
+  expect(picked('No bass')).toBe('false');
+  const undo = screen.getByRole('button', { name: 'Undo mix change' });
+  fireEvent.click(undo);
+  expect(drums).toHaveAttribute('aria-valuetext', '0.0');
+  expect(picked('No bass')).toBe('true');
+  fireEvent.click(undo);
+  expect(picked('No guitar')).toBe('true');
+  expect(undo).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Redo mix change' }));
+  expect(muted('Bass')).toHaveAttribute('aria-pressed', 'true');
 });
 
 it('lists songs with stems, plays a mix and offers only unsplit tracks to split', async () => {

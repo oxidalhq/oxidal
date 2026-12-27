@@ -99,7 +99,7 @@ function StemsTool() {
         </p>
       )}
       {player?.stems ? (
-        <LiveStemsPanel />
+        <LiveStemsPanel faders />
       ) : (
         <p className="m-0 text-sm text-muted-foreground">
           The playing track has no stems. Choose a split song in the Player.

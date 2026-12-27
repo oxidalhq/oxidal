@@ -581,7 +581,10 @@ test('backing click level follows two viewers without replacing the timing or lo
   const second = await context.newPage();
   try {
     await second.goto('/#rig');
-    for (const viewer of [page, second]) await openFullPlayer(viewer);
+    for (const viewer of [page, second]) {
+      const player = await openFullPlayer(viewer);
+      await player.getByRole('button', { name: 'Metronome' }).click();
+    }
     const knob = (viewer: Page) =>
       viewer.getByRole('slider', { name: 'Click level' });
     await expect(knob(second)).toHaveAttribute('aria-valuenow', '-18');
@@ -591,7 +594,6 @@ test('backing click level follows two viewers without replacing the timing or lo
       if (r.method() === 'POST' && r.url().endsWith('/api/v1/player/commands'))
         gestures.push(r.postDataJSON().command.kind);
     });
-    await second.getByRole('spinbutton', { name: 'BPM' }).focus();
     await knob(second).focus();
     const sent = second.waitForRequest(
       (r) =>

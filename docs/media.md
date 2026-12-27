@@ -64,15 +64,15 @@ Library and MIDI footswitches therefore always agree.
 Open the **Practice** section and choose
 **Show waveform and find the tempo**.
 
-| Tool            | How it works                                                              |
-| --------------- | ------------------------------------------------------------------------- |
-| Playhead        | Tap the waveform.                                                         |
-| Loop            | Drag across the waveform, or use **Set A** and **Set B** at the playhead. |
-| Speed           | 0.5×, 0.75×, 1×, 1.25× and 1.5×, without changing pitch.                  |
-| **Click**       | A metronome that follows the track. It has its own level.                 |
-| **Beat 1 here** | Sets the first beat at the playhead.                                      |
-| **Tap**         | Sets the click tempo by tapping.                                          |
-| **½×**, **2×**  | Corrects a tempo found at half or double time.                            |
+| Tool            | How it works                                                                         |
+| --------------- | ------------------------------------------------------------------------------------ |
+| Playhead        | Tap or drag the waveform.                                                            |
+| Loop            | **Set A** and **Set B** at the playhead, then drag the loop's edges on the waveform. |
+| Speed           | 0.5×, 0.75×, 1×, 1.25× and 1.5×, without changing pitch.                             |
+| **Click**       | A click that follows the track. **Metronome** sets its level.                        |
+| **Beat 1 here** | Sets the first beat at the playhead.                                                 |
+| **Tap**         | Sets the click tempo by tapping.                                                     |
+| **½×**, **2×**  | Corrects a tempo found at half or double time.                                       |
 
 - A loop includes A and wraps at B. Seeking outside it turns the loop off.
 - Changing song resets the loop, click and speed.
@@ -86,7 +86,7 @@ In **Library → Songbook**, open a song and choose **Link to…** to link the b
 | To                              | Action                                                                                                                                                 |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Remember a change while playing | Press **Mark here**. The position is captured immediately, so you can take your time naming it.                                                        |
-| Rehearse a passage              | Choose A and B on the waveform or with **Set A** and **Set B**, at least 0.25 seconds apart. Press **Save A–B**.                                       |
+| Rehearse a passage              | Choose **Set A** and **Set B**, at least 0.25 seconds apart. Press **Save A–B**.                                                                       |
 | Identify the sound              | Pick a song heading or enter a section name. Optionally enter a scene reminder such as **Lead**, then **Save cue**.                                    |
 | Return to a passage             | **Cue** seeks to its start. A paused track stays paused. **Loop** applies the saved range. If already inside the range, playback continues from there. |
 | Adjust timing                   | **Edit → Use playhead** replaces a loop with a marker. **Use A–B** replaces the saved timing with the current selection.                               |
@@ -177,8 +177,10 @@ flowchart LR
   a saved mix shows "Mix".
 
 A saved mix plays live wherever it is cued. The full player shows a **Stems**
-section with the same rows; **Save to this mix** keeps changes and **Reset**
-returns to the saved settings. If the stems were prepared at a different audio
+section: choose a ready-made mix such as **No guitar**, or open **Faders** to
+set each part. Undo and Redo cover every change, and **Save to this mix** keeps
+them. For any other track, **Stems and mixes** splits it or opens its mixes, and
+closing that returns to the player. If the stems were prepared at a different audio
 rate, the rendered WAV plays instead.
 
 | With Protect on | Behaviour                                       |
@@ -484,7 +486,7 @@ It runs with or without a backing track.
 - The click is added after the mono fold and before the master level and Mute.
   Left or Right only keeps it on one side even when your guitar is mono.
 - While a backing track plays its own click, the metronome is silent except
-  during a count-in.
+  during a count-in. **Click level** sets the level of both.
 - Settings are remembered. The metronome is off after a restart and never
   starts by itself. It keeps running when a preset change restarts the audio.
 - Beat positions are whole frames from a fixed start, so the click does not
