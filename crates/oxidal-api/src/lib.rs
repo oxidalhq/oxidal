@@ -3,6 +3,7 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 mod artwork;
+mod assistants;
 mod audio;
 mod audio_boot;
 mod audio_change;
@@ -295,6 +296,8 @@ pub struct Contract {
     pub transpose: oxidal_audio::tools::Transpose,
     pub unit_levels: oxidal_audio::tools::HostLevels,
     pub guitars: guitars::Guitars,
+    pub assistants: assistants::AssistantsState,
+    pub assistants_command: assistants::AssistantsCommand,
     pub tuner_state: tuner::TunerState,
     pub tuner_update: tuner::TunerUpdate,
     pub boosts: boosts::BoostState,
@@ -388,6 +391,7 @@ struct Shared {
     set_position: std::sync::Mutex<Option<midi_recall::PlayingOccurrence>>,
     set_recall: tokio::sync::Mutex<()>,
     guitars: Arc<guitars::Store>,
+    assistants: Arc<assistants::Store>,
     tuner: tuner::Standalone,
     setup: setup::Store,
     boosts: Arc<boosts::Store>,
@@ -581,6 +585,9 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         set_recall: Default::default(),
         library_access,
         guitars: Arc::new(guitars::Store::load(config.preset_dir.join("guitars.json"))),
+        assistants: Arc::new(assistants::Store::load(
+            config.preset_dir.join("assistants.json"),
+        )),
         tuner: tuner::Standalone::default(),
         setup: setup::Store::load(config.preset_dir.join("setup.json")),
         boosts: Arc::new(boosts::Store::load(config.preset_dir.join("boosts.json"))),
@@ -726,6 +733,10 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         .route(
             "/startup",
             get(audio_boot::startup).post(audio_boot::set_startup),
+        )
+        .route(
+            "/assistants",
+            get(assistants::state).post(assistants::update),
         )
         .route("/guitars", get(guitars::state).post(guitars::update))
         .route("/tuner", get(tuner::state).post(tuner::update))
@@ -961,17 +972,27 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         .route("/rig/validate", post(validate))
         .route("/events", get(state_events))
         .fallback(|| async { failure(StatusCode::NOT_FOUND, "not_found") });
-    Ok((
-        Router::new()
-            .nest("/api/v1", api)
-            .fallback_service(ui)
-            .layer(DefaultBodyLimit::max(65536))
-            .layer(middleware::from_fn(local_origin))
+    let api = Router::new()
+        .nest("/api/v1", api)
+        .layer(DefaultBodyLimit::max(65536));
+    let assistants = assistants::connection(
+        shared.assistants.clone(),
+        &shared.config.preset_dir,
+        // Assistants call the API directly, so their requests are recorded here.
+        api.clone()
             .layer(middleware::from_fn_with_state(
                 shared.clone(),
                 audit::capture,
             ))
-            .with_state(shared),
+            .with_state(shared.clone()),
+    );
+    Ok((
+        api.with_state(shared.clone())
+            .merge(assistants)
+            .fallback_service(ui)
+            .layer(middleware::from_fn(local_origin))
+            // Outermost, so that requests refused above are recorded too.
+            .layer(middleware::from_fn_with_state(shared, audit::capture)),
         stopped,
     ))
 }

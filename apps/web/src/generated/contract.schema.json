@@ -16,6 +16,12 @@
         "$ref": "#/$defs/AssetArtwork"
       }
     },
+    "assistants": {
+      "$ref": "#/$defs/AssistantsState"
+    },
+    "assistants_command": {
+      "$ref": "#/$defs/AssistantsCommand"
+    },
     "audio_change_request": {
       "$ref": "#/$defs/AudioChangeRequest"
     },
@@ -660,6 +666,8 @@
     "transpose",
     "unit_levels",
     "guitars",
+    "assistants",
+    "assistants_command",
     "tuner_state",
     "tuner_update",
     "boosts",
@@ -1047,6 +1055,134 @@
       "description": "Which kind of preset assignment a [`Disabled`] marker refers to.",
       "type": "string",
       "enum": ["scene", "branch", "parameter"]
+    },
+    "Assistant": {
+      "type": "object",
+      "properties": {
+        "access": {
+          "$ref": "#/$defs/AssistantAccess"
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_used_ms": {
+          "type": ["integer", "null"],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        },
+        "program": {
+          "$ref": "#/$defs/AssistantProgram"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["id", "name", "program", "access"]
+    },
+    "AssistantAccess": {
+      "oneOf": [
+        {
+          "description": "Reads presets and gear.",
+          "type": "string",
+          "const": "look"
+        },
+        {
+          "description": "Also saves presets.",
+          "type": "string",
+          "const": "create"
+        },
+        {
+          "description": "Also changes what is playing.",
+          "type": "string",
+          "const": "play"
+        }
+      ]
+    },
+    "AssistantProgram": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": ["claude", "codex"]
+        },
+        {
+          "description": "Any other program that speaks MCP over HTTP.",
+          "type": "string",
+          "const": "other"
+        }
+      ]
+    },
+    "AssistantsCommand": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "enable"
+            },
+            "on": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["action", "on"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "access": {
+              "$ref": "#/$defs/AssistantAccess"
+            },
+            "action": {
+              "type": "string",
+              "const": "add"
+            },
+            "name": {
+              "type": "string"
+            },
+            "program": {
+              "$ref": "#/$defs/AssistantProgram"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["action", "name", "program", "access"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "remove"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["action", "id"]
+        }
+      ]
+    },
+    "AssistantsState": {
+      "type": "object",
+      "properties": {
+        "assistants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Assistant"
+          }
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "key": {
+          "description": "Only in the answer to `add`: the new key, which cannot be read again.",
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false,
+      "required": ["enabled", "assistants"]
     },
     "AudioAction": {
       "oneOf": [

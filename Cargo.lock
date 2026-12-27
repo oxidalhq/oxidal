@@ -918,6 +918,7 @@ dependencies = [
  "oxidal-engine",
  "oxidal-graph",
  "oxidal-lv2",
+ "oxidal-mcp",
  "oxidal-presets",
  "oxidal-splitter",
  "oxidal-tone3000",

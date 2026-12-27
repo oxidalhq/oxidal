@@ -1,0 +1,341 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+//! AI assistants: programs such as Claude Code or Codex that may use this
+//! device over the network. Off until the player turns it on. Each program has
+//! its own key and access; only a digest of the key is stored.
+//! @see docs/ai-assistants.md
+use crate::{Shared, failure};
+use axum::{
+    Json, Router,
+    body::{Body, Bytes},
+    extract::{DefaultBodyLimit, State, rejection::JsonRejection},
+    http::{HeaderMap, Request, StatusCode, header},
+    response::{IntoResponse, Response},
+    routing::post,
+};
+use oxidal_mcp::{Access, Setup, Tools, respond};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    io::Write,
+    path::PathBuf,
+    sync::{Arc, Mutex, PoisonError},
+    time::Duration,
+};
+use tower::ServiceExt;
+
+const MOST: usize = 20;
+const LARGEST_REPLY: usize = 64 * 1024 * 1024;
+/// Rendering a preset to measure it takes the longest.
+const SLOWEST: Duration = Duration::from_secs(90);
+/// How often a new "last used" time is written to storage.
+const USED_EVERY_MS: u64 = 10 * 60 * 1000;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AssistantProgram {
+    Claude,
+    Codex,
+    /// Any other program that speaks MCP over HTTP.
+    Other,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AssistantAccess {
+    /// Reads presets and gear.
+    Look,
+    /// Also saves presets.
+    Create,
+    /// Also changes what is playing.
+    Play,
+}
+impl From<AssistantAccess> for Access {
+    fn from(access: AssistantAccess) -> Self {
+        match access {
+            AssistantAccess::Look => Self::Look,
+            AssistantAccess::Create => Self::Create,
+            AssistantAccess::Play => Self::Play,
+        }
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Assistant {
+    pub id: String,
+    pub name: String,
+    pub program: AssistantProgram,
+    pub access: AssistantAccess,
+    pub last_used_ms: Option<u64>,
+}
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AssistantsState {
+    pub enabled: bool,
+    pub assistants: Vec<Assistant>,
+    /// Only in the answer to `add`: the new key, which cannot be read again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+pub enum AssistantsCommand {
+    Enable {
+        on: bool,
+    },
+    Add {
+        name: String,
+        program: AssistantProgram,
+        access: AssistantAccess,
+    },
+    Remove {
+        id: String,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Held {
+    #[serde(flatten)]
+    assistant: Assistant,
+    sha256: String,
+}
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct File {
+    enabled: bool,
+    held: Vec<Held>,
+}
+#[derive(Debug)]
+pub(crate) struct Store {
+    path: PathBuf,
+    value: Mutex<File>,
+}
+
+fn random() -> Result<String, String> {
+    let mut bytes = [0u8; 32];
+    getrandom::getrandom(&mut bytes).map_err(|_| "No random numbers are available")?;
+    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+}
+fn digest(key: &str) -> String {
+    Sha256::digest(key)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+impl Store {
+    /// A missing or damaged file means off, with no keys.
+    pub(crate) fn load(path: PathBuf) -> Self {
+        let value = std::fs::read(&path)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+        Self {
+            path,
+            value: Mutex::new(value),
+        }
+    }
+    fn write(&self, file: &File) -> Result<(), String> {
+        let bytes = serde_json::to_vec(file).map_err(|e| e.to_string())?;
+        if let Some(parent) = self.path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        let next = self.path.with_extension("tmp");
+        let mut out = std::fs::File::create(&next).map_err(|e| e.to_string())?;
+        out.write_all(&bytes)
+            .and_then(|()| out.sync_all())
+            .and_then(|()| std::fs::rename(&next, &self.path))
+            .map_err(|e| e.to_string())
+    }
+    fn state(&self) -> AssistantsState {
+        let file = self.value.lock().unwrap_or_else(PoisonError::into_inner);
+        AssistantsState {
+            enabled: file.enabled,
+            assistants: file.held.iter().map(|h| h.assistant.clone()).collect(),
+            key: None,
+        }
+    }
+    fn change(&self, command: AssistantsCommand) -> Result<AssistantsState, (StatusCode, String)> {
+        let refuse = |why: &str| (StatusCode::UNPROCESSABLE_ENTITY, why.to_owned());
+        let broken = |why: String| (StatusCode::INTERNAL_SERVER_ERROR, why);
+        let mut key = None;
+        {
+            let mut held = self.value.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut next = held.clone();
+            match command {
+                AssistantsCommand::Enable { on } => next.enabled = on,
+                AssistantsCommand::Add {
+                    name,
+                    program,
+                    access,
+                } => {
+                    let name = name.trim().to_owned();
+                    if !(1..=40).contains(&name.chars().count())
+                        || name.chars().any(char::is_control)
+                    {
+                        return Err(refuse("Use a name of 1 to 40 characters"));
+                    }
+                    if next.held.len() >= MOST {
+                        return Err(refuse("There are already 20 assistants. Remove one first."));
+                    }
+                    let made = format!("oxidal_{}", random().map_err(broken)?);
+                    next.held.push(Held {
+                        assistant: Assistant {
+                            id: random().map_err(broken)?[..16].to_owned(),
+                            name,
+                            program,
+                            access,
+                            last_used_ms: None,
+                        },
+                        sha256: digest(&made),
+                    });
+                    key = Some(made);
+                }
+                AssistantsCommand::Remove { id } => next.held.retain(|h| h.assistant.id != id),
+            }
+            self.write(&next).map_err(broken)?;
+            *held = next;
+        }
+        Ok(AssistantsState {
+            key,
+            ..self.state()
+        })
+    }
+    /// What the key in these headers may do, while assistants are allowed.
+    fn allowed(&self, headers: &HeaderMap) -> Option<AssistantAccess> {
+        let key = headers
+            .get(header::AUTHORIZATION)?
+            .to_str()
+            .ok()?
+            .strip_prefix("Bearer ")?;
+        let given = digest(key.trim());
+        let mut file = self.value.lock().unwrap_or_else(PoisonError::into_inner);
+        if !file.enabled {
+            return None;
+        }
+        let held = file.held.iter_mut().find(|h| h.sha256 == given)?;
+        let (now, access) = (now_ms(), held.assistant.access);
+        let due = held
+            .assistant
+            .last_used_ms
+            .is_none_or(|was| now.saturating_sub(was) > USED_EVERY_MS);
+        held.assistant.last_used_ms = Some(now);
+        if due {
+            // Only the time is lost if this fails.
+            let _ = self.write(&file);
+        }
+        Some(access)
+    }
+}
+
+pub(super) async fn state(State(shared): State<Arc<Shared>>) -> Response {
+    (
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(shared.assistants.state()),
+    )
+        .into_response()
+}
+pub(super) async fn update(
+    State(shared): State<Arc<Shared>>,
+    body: Result<Json<AssistantsCommand>, JsonRejection>,
+) -> Response {
+    let Ok(Json(command)) = body else {
+        return failure(StatusCode::BAD_REQUEST, "Invalid assistant change");
+    };
+    let store = shared.assistants.clone();
+    match tokio::task::spawn_blocking(move || store.change(command)).await {
+        Ok(Ok(state)) => ([(header::CACHE_CONTROL, "no-store")], Json(state)).into_response(),
+        Ok(Err((status, why))) => failure(status, &why),
+        Err(_) => failure(StatusCode::INTERNAL_SERVER_ERROR, "Assistant task failed"),
+    }
+}
+
+#[derive(Clone)]
+struct Connection {
+    store: Arc<Store>,
+    tools: Arc<Mutex<Tools>>,
+    setup: Setup,
+}
+/// `/mcp`, where the programs connect. `api` is the server's own API, which
+/// the tools call directly.
+pub(super) fn connection(store: Arc<Store>, preset_dir: &std::path::Path, api: Router) -> Router {
+    let direct = move |method: &str, path: &str, body: Option<String>| {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(body.map_or_else(Body::empty, Body::from))
+            .map_err(|e| e.to_string())?;
+        let api = api.clone();
+        let answer = async move {
+            let Ok(reply) = api.oneshot(request).await;
+            let status = reply.status().as_u16();
+            let body = axum::body::to_bytes(reply.into_body(), LARGEST_REPLY)
+                .await
+                .map_err(|e| e.to_string())?;
+            Ok((status, String::from_utf8_lossy(&body).into_owned()))
+        };
+        // Tools run on a blocking thread, so waiting here holds up nothing else.
+        tokio::runtime::Handle::current()
+            .block_on(async { tokio::time::timeout(SLOWEST, answer).await })
+            .map_err(|_| "Oxidal took too long to answer".to_owned())?
+    };
+    let setup = Setup {
+        direct: Some(Arc::new(direct)),
+        taste: preset_dir.join("ai-taste.md"),
+        models: Some(preset_dir.join("audition-models")),
+    };
+    Router::new()
+        .route("/mcp", post(message))
+        .layer(DefaultBodyLimit::max(1024 * 1024))
+        .with_state(Connection {
+            store,
+            tools: Arc::new(Mutex::new(Tools::new(Access::Look, setup.clone()))),
+            setup,
+        })
+}
+async fn message(
+    State(connection): State<Connection>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let Some(access) = connection.store.allowed(&headers) else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            [(header::WWW_AUTHENTICATE, "Bearer")],
+            "This needs a key from Oxidal: Settings, AI assistants.",
+        )
+            .into_response();
+    };
+    let message = match serde_json::from_slice::<serde_json::Value>(&body) {
+        Ok(message) if message.is_object() => message,
+        _ => return StatusCode::BAD_REQUEST.into_response(),
+    };
+    // Requests take turns, so that one program's edit is whole before the next.
+    // A loudness check only waits and reads for up to a minute: it gets its own
+    // tools, or nobody could turn a knob meanwhile.
+    let waits = message["params"]["name"] == "check_preset";
+    let reply = tokio::task::spawn_blocking(move || {
+        if waits {
+            return respond(&mut Tools::new(access.into(), connection.setup), &message);
+        }
+        let mut tools = connection
+            .tools
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        tools.access = access.into();
+        respond(&mut tools, &message)
+    })
+    .await;
+    match reply {
+        Ok(Some(reply)) => Json(reply).into_response(),
+        Ok(None) => StatusCode::ACCEPTED.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}

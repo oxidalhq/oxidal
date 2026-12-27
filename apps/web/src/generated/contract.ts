@@ -18,6 +18,23 @@ export type AccountPhase =
   | 'connected'
   | 'reconnecting'
   | 'error';
+export type AssistantAccess = 'look' | 'create' | 'play';
+export type AssistantProgram = ('claude' | 'codex') | 'other';
+export type AssistantsCommand =
+  | {
+      action: 'enable';
+      on: boolean;
+    }
+  | {
+      access: AssistantAccess;
+      action: 'add';
+      name: string;
+      program: AssistantProgram;
+    }
+  | {
+      action: 'remove';
+      id: string;
+    };
 export type AudioChangeRequest =
   | {
       expected_revision: number;
@@ -1578,6 +1595,8 @@ export interface Contract {
   account_command: AccountCommand;
   account_state: AccountState;
   artwork: AssetArtwork[];
+  assistants: AssistantsState;
+  assistants_command: AssistantsCommand;
   audio_change_request: AudioChangeRequest;
   audio_change_state: AudioChangeState;
   audio_command: AudioCommand;
@@ -1784,6 +1803,21 @@ export interface AssetArtwork {
    * preset file itself; absent when the block carries no TONE3000 record.
    */
   tone_id?: number | null;
+}
+export interface AssistantsState {
+  assistants: Assistant[];
+  enabled: boolean;
+  /**
+   * Only in the answer to `add`: the new key, which cannot be read again.
+   */
+  key?: string | null;
+}
+export interface Assistant {
+  access: AssistantAccess;
+  id: string;
+  last_used_ms?: number | null;
+  name: string;
+  program: AssistantProgram;
 }
 export interface AudioProbe {
   channels: number;
