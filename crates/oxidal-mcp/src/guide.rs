@@ -1,0 +1,150 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+//! The skill's references, readable over MCP, so that every client has them.
+use serde_json::{Value, json};
+use std::sync::LazyLock;
+
+macro_rules! pages {
+    ($($name:literal: $about:literal),* $(,)?) => {
+        pub const PAGES: &[(&str, &str, &str)] = &[$(($name, $about,
+            include_str!(concat!("../skill/oxidal-presets/references/", $name, ".md")))),*];
+    };
+}
+pages! {
+    "nam": "NAM and impulse response files: format, Lite and Full, levels, gate, tone stack and every setting",
+    "captures": "Amps, pedals and cabinets chosen for Oxidal's presets, with character, gain and IDs",
+    "effects": "Oxidal's own effects: when to use each, modes and starting settings",
+    "effects-used": "Every effect in Oxidal's presets, with all controls and the values presets use",
+    "lv2-catalogue": "All LV2 effects of the supported packs",
+    "presets": "Oxidal's own presets: purpose, gear, scenes and how to play them. Use find",
+    "chains": "Chain and scene patterns, simple to complex, with complete recipes",
+    "format": "How presets, captures, effects and scenes are stored",
+    "oxidal/bloom": "Bloom reverb in detail",
+    "oxidal/echo": "Echo delay in detail",
+    "oxidal/motion": "Motion modulation in detail",
+    "oxidal/moment": "Moment micro-looper in detail",
+    "oxidal/hold": "Hold freeze in detail",
+    "oxidal/sustain": "Sustain in detail",
+    "oxidal/swell": "Swell in detail",
+    "oxidal/pitch": "Pitch in detail",
+    "oxidal/wah": "Wah in detail",
+    "oxidal/fuzz": "Fuzz in detail",
+    "oxidal/filter": "Filter in detail",
+    "oxidal/scenes": "Mixed rigs, scenes, tails, stomp groups and sleeping paths",
+    "oxidal/morph": "Morph between scenes",
+    "oxidal/preset-format": "The full preset format",
+    "oxidal/lv2-host": "What the LV2 host supports",
+    "oxidal/lv2-packs": "Effect packs, makers and licences",
+    "oxidal/capacity": "CPU, buffer size and how many captures fit",
+    "oxidal/performance": "Lite, Full, oversampling and buffer choices, with timings",
+    "oxidal/library": "Library, set lists, gapless bank and TONE3000",
+    "oxidal/midi": "MIDI and foot controllers",
+    "oxidal/audio": "Audio setup, guitars, levels and Even out",
+    "oxidal/nam-engine": "The NAM engine and TONE3000 compatibility",
+    "oxidal/factory-collection": "How Oxidal's preset collection is organised",
+}
+
+const LONGEST: usize = 24_000;
+
+pub fn read(topic: &str, find: &str) -> Result<Value, String> {
+    let list = || -> Vec<Value> {
+        PAGES
+            .iter()
+            .map(|(name, about, _)| json!({"topic": name, "about": about}))
+            .chain([json!({"topic": "taste", "about": "What this player told earlier sessions they like and dislike. Read it first."})])
+            .collect()
+    };
+    if topic.is_empty() {
+        return Ok(json!({"topics": list()}));
+    }
+    let (_, _, text) = PAGES
+        .iter()
+        .find(|(name, _, _)| *name == topic || name.strip_prefix("oxidal/") == Some(topic))
+        .ok_or_else(|| {
+            let names: Vec<_> = PAGES.iter().map(|(name, _, _)| *name).collect();
+            format!("No topic \"{topic}\". Choose from {}", names.join(", "))
+        })?;
+    if find.trim().is_empty() {
+        if text.len() <= LONGEST {
+            return Ok(json!({"topic": topic, "text": text}));
+        }
+        let headings: Vec<_> = text.lines().filter_map(|l| l.strip_prefix("## ")).collect();
+        return Ok(json!({"topic": topic, "sections": headings,
+            "note": "This page is long. Call again with find: a section name, or words to look for."}));
+    }
+    let words: Vec<String> = find
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.len() > 1)
+        .map(str::to_owned)
+        .collect();
+    let score = |s: &str| {
+        let s = s.to_lowercase();
+        words.iter().filter(|w| s.contains(w.as_str())).count()
+    };
+    let mut parts: Vec<(usize, String)> = Vec::new();
+    for (n, section) in text.split("\n## ").enumerate() {
+        let section = if n == 0 {
+            section.to_owned()
+        } else {
+            format!("## {section}")
+        };
+        let heading = section.lines().next().unwrap_or("").to_owned();
+        if section.len() < 5_000 {
+            // A match in the heading says the most.
+            parts.push((score(&section) + score(&heading), section));
+            continue;
+        }
+        let top: Vec<_> = section
+            .lines()
+            .filter(|l| l.starts_with('|'))
+            .take(2)
+            .collect();
+        for line in section.lines().skip(1).filter(|l| !top.contains(l)) {
+            let columns = if line.starts_with('|') {
+                format!("{}\n{}\n", top[0], top[1])
+            } else {
+                String::new()
+            };
+            parts.push((score(line), format!("{heading}\n{columns}{line}")));
+        }
+    }
+    parts.retain(|(points, _)| *points > 0);
+    parts.sort_by_key(|(points, _)| std::cmp::Reverse(*points));
+    let total = parts.len();
+    let mut size = 0;
+    let shown: Vec<_> = parts
+        .into_iter()
+        .map(|(_, part)| part)
+        .take_while(|part| {
+            size += part.len();
+            size <= LONGEST
+        })
+        .collect();
+    Ok(json!({"topic": topic, "matches": total, "shown": shown.len(), "text": shown.join("\n\n")}))
+}
+
+/// What Oxidal's own presets say about a capture or effect, by its ID.
+pub static CAPTURES: LazyLock<Value> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../data/captures.json")).unwrap_or_default()
+});
+pub static EFFECTS: LazyLock<Value> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../data/effects.json")).unwrap_or_default()
+});
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn every_topic_opens_and_long_ones_can_be_searched() {
+        for (name, _, _) in PAGES {
+            assert!(read(name, "").is_ok(), "{name}");
+        }
+        let found = read("captures", "Centaur").unwrap()["text"].to_string();
+        assert!(found.contains("79454:688261") && found.len() < LONGEST * 2);
+        assert!(CAPTURES["86314:733130"]["character"].is_string());
+        assert!(EFFECTS["urn:oxidal:plugin:echo#stereo"]["typical"]["mix"].is_array());
+    }
+}
