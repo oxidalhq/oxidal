@@ -85,14 +85,28 @@ export const rigTopologyLabel = (rig: {
   lv2_instances: number;
 }) =>
   [
-    rig.topology === 'scenes'
-      ? `${rig.scenes.length} ${rig.scenes.length === 1 ? 'scene' : 'scenes'}`
-      : rig.topology === 'parallel'
-        ? 'Parallel paths'
-        : 'Serial chain',
-    `${rig.native_instances} NAM ${rig.native_instances === 1 ? 'block' : 'blocks'}`,
-    `${rig.lv2_instances} ${rig.lv2_instances === 1 ? 'effect' : 'effects'}`,
-  ].join(' · ');
+    // One TONE3000 preset may split and join inside, so it is not called serial.
+    rig.topology === 'serial' &&
+    !rig.lv2_instances &&
+    rig.native_instances === 1
+      ? ''
+      : rig.topology === 'scenes'
+        ? `${rig.scenes.length} ${rig.scenes.length === 1 ? 'scene' : 'scenes'}`
+        : rig.topology === 'parallel'
+          ? 'Parallel paths'
+          : 'Serial chain',
+    // Each instance is a whole TONE3000 chain, which holds its own blocks.
+    rig.native_instances === 1
+      ? 'NAM chain'
+      : rig.native_instances
+        ? `${rig.native_instances} NAM chains`
+        : '',
+    rig.lv2_instances
+      ? `${rig.lv2_instances} ${rig.lv2_instances === 1 ? 'effect' : 'effects'}`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
 /**
  * One short line for a preset everywhere it is listed (7.27):

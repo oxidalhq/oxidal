@@ -27,7 +27,7 @@ import {
   SheetContent,
   SheetHeader,
 } from '../components/ui/sheet';
-import { EmptyState } from '../components/ui/states';
+import { EmptyState, Skeleton } from '../components/ui/states';
 import { Caption } from '../components/ui/text';
 import { Toggle } from '../components/ui/toggle';
 import { glyphForBlock } from '../lib/block-glyphs';
@@ -394,6 +394,7 @@ export function LibraryList({
   tile,
   noun = ['item', 'items'],
   empty,
+  loading = false,
   emptyContent,
   primary,
   sortable = true,
@@ -432,6 +433,8 @@ export function LibraryList({
   /** What the rows are: one and many. */
   noun?: [string, string];
   empty: { title: string; text?: string };
+  /** The list is on its way: hold its place and leave the count out. */
+  loading?: boolean;
   emptyContent?: React.ReactNode;
   /** The one action for this section: New preset, Import…, Split a track… */
   primary?: React.ReactNode;
@@ -493,8 +496,10 @@ export function LibraryList({
     />
   );
   const asideNode = shown.length > 0 && view === 'list' ? aside?.(shown) : null;
-  const count =
-    shown.length === items.length
+  const waiting = loading && items.length === 0;
+  const count = waiting
+    ? `Loading ${noun[1]}…`
+    : shown.length === items.length
       ? `${items.length} ${items.length === 1 ? noun[0] : noun[1]}`
       : `${shown.length} of ${items.length} ${noun[1]}`;
   return (
@@ -638,7 +643,19 @@ export function LibraryList({
           asideNode && 'grid-cols-[minmax(0,1fr)_24rem] items-start',
         )}
       >
-        {shown.length === 0 ? (
+        {waiting ? (
+          <ul aria-hidden="true" className="m-0 grid list-none gap-2 p-0">
+            {Array.from({ length: 6 }, (_, i) => (
+              <li
+                key={i}
+                className="flex h-16 items-center gap-3 rounded-pad border border-border px-3"
+              >
+                <Skeleton className="size-10 shrink-0" />
+                <Skeleton className={cn('h-4', i % 2 ? 'w-1/3' : 'w-1/2')} />
+              </li>
+            ))}
+          </ul>
+        ) : shown.length === 0 ? (
           !query.trim() && !favouritesOnly && emptyContent ? (
             emptyContent
           ) : (

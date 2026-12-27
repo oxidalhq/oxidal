@@ -736,12 +736,9 @@ export function SavedRigs({
         layout="list"
         noun={['preset', 'presets']}
         empty={{
-          title: loaded
-            ? category
-              ? 'No presets in this category'
-              : 'No presets yet'
-            : 'Loading presets…',
+          title: category ? 'No presets in this category' : 'No presets yet',
         }}
+        loading={!loaded}
         emptyContent={loaded && !category && !next && empty}
         sortable={loaded}
         sortOptions={['library', 'name', 'added']}

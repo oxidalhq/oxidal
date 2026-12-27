@@ -83,7 +83,7 @@ it('describes routing and actual processor counts without treating scenes as lan
       native_instances: 2,
       lv2_instances: 6,
     }),
-  ).toBe('Serial chain · 2 NAM blocks · 6 effects');
+  ).toBe('Serial chain · 2 NAM chains · 6 effects');
   expect(
     rigTopologyLabel({
       topology: 'parallel',
@@ -91,7 +91,7 @@ it('describes routing and actual processor counts without treating scenes as lan
       native_instances: 2,
       lv2_instances: 1,
     }),
-  ).toBe('Parallel paths · 2 NAM blocks · 1 effect');
+  ).toBe('Parallel paths · 2 NAM chains · 1 effect');
   expect(
     rigTopologyLabel({
       topology: 'scenes',
@@ -99,7 +99,15 @@ it('describes routing and actual processor counts without treating scenes as lan
       native_instances: 3,
       lv2_instances: 0,
     }),
-  ).toBe('3 scenes · 3 NAM blocks · 0 effects');
+  ).toBe('3 scenes · 3 NAM chains');
+  expect(
+    rigTopologyLabel({
+      topology: 'serial',
+      scenes: [],
+      native_instances: 1,
+      lv2_instances: 0,
+    }),
+  ).toBe('NAM chain');
 });
 
 it('asks before another scenes preset replaces unsaved edits, unless it is kept ready', () => {
