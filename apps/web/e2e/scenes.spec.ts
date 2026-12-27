@@ -1438,14 +1438,13 @@ test('mixed rig authoring: scene grid saves block On/Off with the initial scene 
     await openEditScenes(page);
     const grid = page.getByRole('dialog', { name: 'Edit scenes' });
     const cleanEcho = grid.getByRole('button', {
-      name: 'Echo in Clean',
-      exact: true,
+      name: /^Echo in Clean: /,
     });
     await expect(cleanEcho).toHaveAttribute('aria-pressed', 'true');
     await cleanEcho.click();
     await expect(cleanEcho).toHaveAttribute('aria-pressed', 'false');
     await expect(
-      grid.getByRole('button', { name: 'Echo in Lead', exact: true }),
+      grid.getByRole('button', { name: 'Echo in Lead: On' }),
     ).toHaveAttribute('aria-pressed', 'true');
     // Edit scenes stays a sheet (the dock holds the C2 tools only).
     const saveScenes = grid.getByRole('button', {
@@ -1470,7 +1469,7 @@ test('mixed rig authoring: scene grid saves block On/Off with the initial scene 
     await expect(
       page
         .getByRole('dialog', { name: 'Edit scenes' })
-        .getByRole('button', { name: 'Echo in Clean', exact: true }),
+        .getByRole('button', { name: 'Echo in Clean: Off' }),
     ).toHaveAttribute('aria-pressed', 'false');
   } finally {
     await remove(request, [first, playing()]);

@@ -460,25 +460,25 @@ it('shares exact block scene drafts and retains the local draft after a stale wr
   await waitFor(() => expect(editScenes).toBeEnabled());
   fireEvent.click(editScenes);
   const grid = screen.getByRole('dialog', { name: 'Edit scenes' });
-  const clean = within(grid).getByRole('button', { name: / in Clean$/ });
+  const clean = within(grid).getByRole('button', { name: / in Clean: O/ });
   fireEvent.click(clean);
   await waitFor(() =>
     expect(device.draft?.bypass?.clean).toEqual([{ node: 'amp', value: true }]),
   );
   expect(clean).toHaveAttribute('aria-pressed', 'false');
   expect(
-    within(grid).getByRole('button', { name: / in Lead$/ }),
+    within(grid).getByRole('button', { name: / in Lead: O/ }),
   ).toHaveAttribute('aria-pressed', 'true');
   expect(vi.mocked(rigAudioCommand)).not.toHaveBeenCalled();
   device = { ...device, revision: device.revision + 1 };
-  fireEvent.click(within(grid).getByRole('button', { name: / in Lead$/ }));
+  fireEvent.click(within(grid).getByRole('button', { name: / in Lead: O/ }));
   await waitFor(() =>
     expect(
       within(grid).getByRole('button', { name: 'Save scenes' }),
     ).toBeDisabled(),
   );
   expect(
-    within(grid).getByRole('button', { name: / in Lead$/ }),
+    within(grid).getByRole('button', { name: / in Lead: O/ }),
   ).toHaveAttribute('aria-pressed', 'false');
   expect(device.draft?.bypass?.lead).toBeUndefined();
   fireEvent.click(within(grid).getByRole('button', { name: 'Close' }));
@@ -522,7 +522,7 @@ it('edits exact inner block scene states from saved defaults without using curre
   fireEvent.click(edit);
   const grid = screen.getByRole('dialog', { name: 'Edit scenes' });
   const clean = within(grid).getByRole('button', {
-    name: /Pedal power in Clean$/,
+    name: /Pedal power in Clean: O/,
   });
   expect(clean).toHaveAttribute('aria-pressed', 'false');
   fireEvent.click(clean);
@@ -532,7 +532,7 @@ it('edits exact inner block scene states from saved defaults without using curre
     ]),
   );
   expect(
-    within(grid).getByRole('button', { name: /Pedal power in Lead$/ }),
+    within(grid).getByRole('button', { name: /Pedal power in Lead: O/ }),
   ).toHaveAttribute('aria-pressed', 'false');
   expect(within(grid).getByRole('button', { name: 'Clean' })).toBeDisabled();
   expect(rigAudioCommand).not.toHaveBeenCalled();
