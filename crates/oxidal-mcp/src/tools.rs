@@ -6,7 +6,7 @@
 use crate::{
     app,
     device::{Device, Setup, add_line, new_id},
-    edit, guide, morph, notes,
+    edit, guide, listen, morph, notes,
     recipe::{self, Capture, PREFIX, Shelf},
     songs,
 };
@@ -58,6 +58,8 @@ pub struct Tools {
     scene: Option<(String, String)>,
     /// Loaded rigs that wait while the player tries edits.
     aside: Vec<Value>,
+    /// Sounds that were already played in the background, by their request.
+    heard: BTreeMap<String, Value>,
     /// When the lists of captures and effects were read.
     read: Instant,
 }
@@ -102,6 +104,7 @@ impl Tools {
             undo: Vec::new(),
             scene: None,
             aside: Vec::new(),
+            heard: BTreeMap::new(),
             read: Instant::now(),
         }
     }
@@ -241,6 +244,15 @@ impl Tools {
             }
             "guide" => guide::read(text(args, "topic"), text(args, "find")),
             "check_preset" => self.check_preset(args),
+            "listen" if args["record"].is_string() && self.access < Access::Play => Err(
+                "Recording needs Play. The player can record in Oxidal: Library, DI and reamps, Record DI.".into(),
+            ),
+            "listen" => {
+                let mut heard = std::mem::take(&mut self.heard);
+                let result = self.device().and_then(|d| listen::listen(d, &mut heard, args));
+                self.heard = heard;
+                result
+            }
             "remember_taste" => self.remember(args),
             "find_song" => songs::find(self.device()?, text(args, "query")),
             "add_note" => {
@@ -1517,6 +1529,12 @@ pub const LIST: &[Tool] = &[
         access: Access::Create,
         input: BY_REVISION,
         about: "Plays each scene silently in the background and measures it, about half a minute for each scene. Oxidal then plays every scene equally loud, so there is nothing to balance by hand; level_db is added on top. lufs is before that correction: a big difference means a scene drives the amp much harder. Playing is not interrupted. Call it again while finished is false.",
+    },
+    Tool {
+        name: "listen",
+        access: Access::Look,
+        about: "Your ears. Plays the player's own dry guitar recording through saved presets, silently and without touching what is playing, and describes each result in numbers. It can also describe a song or one part of a split song, such as its guitar. The first sound is the target: every other one gets its difference from it, so send the current preset first to check an improvement, or a song's guitar first to match it. Without sounds it lists the recordings. Takes about 20 seconds for each scene; call it again with the same values while finished is false. Read guide topic listening before you act on the numbers.",
+        input: r##"{"type":"object","properties":{"sounds":{"type":"array","maxItems":6,"items":{"type":"object","properties":{"revision":{"type":"string","description":"A saved preset"},"scene":{"type":"string","description":"Scene name. Left out: the opening scene"},"song":{"type":"string","description":"Instead of a preset: ID from find_song"},"part":{"type":"string","enum":["guitar","bass","vocals","drums","piano","other"],"description":"One part of a split song"},"start":{"type":"number","description":"Second in the song. Left out: the part with the most playing"}}}},"recording":{"type":"string","description":"ID of a dry recording. Left out: the newest one, or a built-in test phrase when there is none"},"seconds":{"type":"number","description":"How much to play, 2 to 20. Usually 10"},"record":{"type":"string","enum":["start","keep","cancel"],"description":"Records the dry guitar while the player plays. Only after they say they are ready. start, let them play 10 to 15 seconds, then keep."}}}"##,
     },
     Tool {
         name: "find_song",

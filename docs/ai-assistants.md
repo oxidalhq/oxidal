@@ -56,7 +56,7 @@ you chat in. A small local model may choose the wrong tools, so start with
 
 | Access | What it adds                                                                                              |
 | ------ | --------------------------------------------------------------------------------------------------------- |
-| Look   | Reads presets, captures and effects. Changes nothing                                                      |
+| Look   | Reads presets, captures and effects, and listens to presets. Changes nothing                              |
 | Create | Saves new presets in **Mine**, edits your own, prepares songs                                             |
 | Play   | Loads presets, switches scenes, turns knobs and runs Morph while you play, and changes the settings below |
 
@@ -78,11 +78,27 @@ you chat in. A small local model may choose the wrong tools, so start with
   installing effects, TONE3000 and deleting.
 - Factory presets are never changed. A program that wants to change one makes a
   copy in **Mine**.
-- Programs cannot hear. They choose from names, descriptions, settings and
-  loudness measurements, so your ears decide.
+- Programs receive no sound, only measurements. Your ears decide.
 - Programs use only gear that is already on the device.
 - What you type goes to the company behind the program, with the names and
   settings that the program reads from Oxidal.
+
+## Let it listen
+
+A program can play your own dry guitar through any saved preset in the
+background and measure the result: lows to fizz, punch, width, noise and how
+long it rings out. What you are playing is not touched.
+
+1. In **Library → DI and reamps**, choose **Record DI** and play for 10 to 15
+   seconds: soft and hard, chords and single notes, with a short pause. A
+   program with **Play** access can also start this recording for you.
+2. Ask, for example, "Compare my last three presets with my own guitar", "Is my
+   lead too harsh?" or "Bring this closer to the guitar in that song". The song
+   has to be split into six parts first.
+
+The newest recording is used unless you name another. Without one, Oxidal plays
+its test phrase. A song's guitar part is a guide, not an exact target: it holds
+other notes, studio processing and traces of other instruments.
 
 ## Try sounds while you play
 

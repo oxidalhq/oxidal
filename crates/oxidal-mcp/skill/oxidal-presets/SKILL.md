@@ -11,7 +11,7 @@ description: Build, improve and explain guitar presets on an Oxidal device throu
 
 Oxidal is a guitar multi-effects unit. It plays NAM captures of real gear and LV2 effects, and changes between scenes without a gap. The `oxidal` MCP tools do the work. This guide helps you choose well.
 
-You cannot hear. You know what gear is known for, what a capture's name says and what Oxidal measures. Offer a starting point, say why, and let the player judge.
+You do not receive sound, but `listen` measures it: it plays the player's own dry guitar recording through a preset in the background and describes the tone. Use what gear is known for to start, `listen` to check and compare, and let the player's ears decide.
 
 ## Whose preset it is
 
@@ -28,8 +28,9 @@ You cannot hear. You know what gear is known for, what a capture's name says and
 5. **Build or edit.** Use `build_preset` for something new and `edit_preset` to start from an existing one. Try a complex rig with `only_check` first. Read `chains` before one with parallel sections.
 6. **Look at the chain.** Every answer draws it in one line. Check that it is what you meant.
 7. **Check.** Call `check_preset` until `finished` is true.
-8. **Report.** Give the name, each scene in a few words, the gear and why, and anything you were unsure of. Ask before `load_preset`, unless the player already asked for it to be loaded.
-9. **React.** Move one thing at a time. Write a clear like or dislike with `remember_taste`, in the player's words.
+8. **Listen.** Use `listen` to compare versions, to check that a change did what you meant, or to come closer to a song's guitar. Read the `listening` topic first.
+9. **Report.** Give the name, each scene in a few words, the gear and why, and anything you were unsure of. Ask before `load_preset`, unless the player already asked for it to be loaded.
+10. **React.** Move one thing at a time. Write a clear like or dislike with `remember_taste`, in the player's words.
 
 For an open request such as "surprise me", build two or three that differ in amp, not three versions of one amp.
 
@@ -159,7 +160,7 @@ After turning knobs with `adjust`, or when the player turned some, `save_changes
 - When the player is in the Rig view and wants to hear changes, use `play` with `build_preset` or `edit_preset`. It saves, loads and stays on the same scene. The other loaded rigs are set aside, so it takes seconds. When the player is happy, offer to bring them back with `load_preset`, which can be silent for half a minute. For one quick knob move use `adjust`, which has no gap but is not saved.
 - `load_preset` can stop the sound for some seconds, and it takes longer when many rigs are loaded.
 - Drive levels before an amp depend on the player's guitar and input level. Offer to adjust them.
-- Matching a recording by ear is the player's job. Do not claim a preset is identical to a record.
+- `listen` narrows the choice, but the last step of matching a recording is the player's ear. Do not claim a preset is identical to a record.
 
 ## References
 
