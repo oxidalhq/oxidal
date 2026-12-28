@@ -200,11 +200,12 @@ impl Tools {
             self.read = Instant::now();
         }
         // The rig moved on between reading it and sending the change, for example
-        // while a preset was still starting. Nothing was done, so try again.
+        // while a preset was starting or a scene was fading. Nothing was done, so try again.
         for _ in 0..4 {
             match self.dispatch(name, args) {
                 Err(why)
-                    if why.starts_with("rig_audio_state_conflict")
+                    if (why.starts_with("rig_audio_state_conflict")
+                        || why.starts_with("Finish the current rig change"))
                         && ["play_scene", "adjust", "undo", "morph", "app"].contains(&name) =>
                 {
                     std::thread::sleep(Duration::from_millis(300));
