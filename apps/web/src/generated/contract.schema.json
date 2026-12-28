@@ -11765,7 +11765,7 @@
           "format": "float"
         },
         "notice": {
-          "description": "Shown once after a preset change made the track pause briefly.",
+          "description": "Shown once for a timeline warning or a gap while loading a preset.",
           "type": ["string", "null"]
         },
         "order": {

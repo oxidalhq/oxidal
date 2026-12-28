@@ -49,6 +49,7 @@ import {
   usePlayerPosition,
   useSessionMedia,
 } from '../../components/media/sessionMedia';
+import { TimelineSaveStatus } from '../../components/media/SongTimelineSheet';
 import { LiveStemsPanel } from '../../components/media/StemMixer';
 import { VenueEq } from '../../components/media/VenueEq';
 import { TunerRailNote, TunerTool } from '../../GlobalTuner';
@@ -399,6 +400,13 @@ export function PhoneMiniPlayer() {
       onClear={() => void send({ kind: 'clear' })}
       onOpen={() => requestTool('player')}
       note={note || undefined}
+      status={
+        <TimelineSaveStatus
+          compact
+          asset={track.id}
+          track={media.tracks.find((item) => item.id === track.id)}
+        />
+      }
     />
   );
 }

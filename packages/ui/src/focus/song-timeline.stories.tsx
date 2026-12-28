@@ -169,6 +169,32 @@ export const PresetNotLoaded: StoryObj = {
   ),
 };
 
+export const FollowAndMissingPreset: StoryObj = {
+  name: 'Follow off and an unavailable sound after Rest',
+  render: () => (
+    <Player
+      start={[
+        change(0, 'glass', 'Clean', {}),
+        change(30, 'glass', 'Clean', {}, { rest: true }),
+        change(60, 'tide', 'Wall', {}),
+      ]}
+      at={75}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const header = view.getByLabelText('Timeline at playhead');
+    const follow = view.getByRole('switch', { name: 'Follow the timeline' });
+    await expect(header).toHaveTextContent('Previous sound');
+    await expect(header).toHaveTextContent('Tide Morph is not loaded');
+    await userEvent.click(follow);
+    await expect(header).toHaveTextContent('Follow off');
+    await expect(header).not.toHaveTextContent('Tide Morph');
+    await userEvent.click(follow);
+    await expect(header).toHaveTextContent('Previous sound');
+  },
+};
+
 const names = (view: ReturnType<typeof within>) =>
   within(view.getByRole('group', { name: 'Clips' }))
     .getAllByRole('button')

@@ -33,6 +33,7 @@ import {
   type SplitActivity,
   stateWord,
 } from './sessionMedia';
+import { TimelineDraftContext, TimelineDrafts } from './timelineDrafts';
 
 /** How often the device's split is checked while one runs and while idle. */
 const SPLIT_RUNNING_MS = 1500;
@@ -121,6 +122,7 @@ export function SessionMediaProvider({ children }: { children: ReactNode }) {
       });
   }, []);
 
+  const [drafts] = useState(() => new TimelineDrafts());
   const [queue] = useState(() => new UploadQueue());
   useEffect(
     () =>
@@ -410,7 +412,7 @@ export function SessionMediaProvider({ children }: { children: ReactNode }) {
   );
   return (
     <SessionMediaContext.Provider value={value}>
-      {children}
+      <TimelineDraftContext value={drafts}>{children}</TimelineDraftContext>
       <div className="sr-only" aria-live="polite">
         {announcement}
       </div>

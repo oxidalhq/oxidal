@@ -4703,7 +4703,7 @@ export interface PlayerSnapshot {
   frame: number;
   levelDb: number;
   /**
-   * Shown once after a preset change made the track pause briefly.
+   * Shown once for a timeline warning or a gap while loading a preset.
    */
   notice?: string | null;
   /**

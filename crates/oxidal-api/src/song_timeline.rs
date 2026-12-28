@@ -15,7 +15,7 @@ use crate::{
     media::{Store, valid_id, write_atomic},
     media_api::{blocking, no_store, store},
     midi_recall::bank::{SongSound, song_sound},
-    player::PlayerState,
+    player::{Player, PlayerSnapshot, PlayerState},
 };
 use axum::{
     Json,
@@ -24,7 +24,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use oxidal_audio::{
-    backing::{BackingCommand, MediaId, STEM_NAMES, StemCue},
+    backing::{BackingCommand, BackingStatus, MediaId, STEM_NAMES, StemCue},
     lifecycle::AudioPhase,
     tools::HostUtility,
 };
@@ -143,7 +143,6 @@ pub struct Timelines {
     read: Mutex<HashMap<String, Arc<SongTimeline>>>,
     /// Preset version to preset identity. A version never changes.
     identities: Mutex<HashMap<String, String>>,
-    notice: Mutex<Option<(String, String)>>,
 }
 
 impl SongTimeline {
@@ -182,12 +181,11 @@ impl SongTimeline {
         Ok(())
     }
 
-    /// The last change at or before `ms`.
-    fn at(&self, ms: f64) -> Option<&TimelineChange> {
+    /// Compare at the same whole frames the worker uses for stem cues. Converting
+    /// a frame back to milliseconds can put it just before the cue at 44.1 kHz.
+    fn begun(&self, rate: u32, position: u64) -> usize {
         self.changes
-            .iter()
-            .take_while(|change| f64::from(change.at_ms) <= ms)
-            .last()
+            .partition_point(|c| frame(c.at_ms, rate) <= position)
     }
 
     fn cues(&self, rate: u32) -> Vec<StemCue> {
@@ -257,12 +255,6 @@ impl Timelines {
         ready
             .into_iter()
             .find(|r| self.identity(shared, r).as_ref() == Some(&preset.id))
-    }
-
-    fn tell(&self, source: &str, reason: Option<String>) {
-        if let Ok(mut notice) = self.notice.lock() {
-            *notice = reason.map(|reason| (source.to_owned(), reason));
-        }
     }
 }
 
@@ -365,17 +357,12 @@ fn show(shared: &Shared, source: String, timeline: &SongTimeline) -> TimelineVie
             scene: rig.control.as_ref().and_then(|c| c.scene.clone()),
         })
     });
-    let notice = shared.song_timelines.notice.lock().ok().and_then(|n| {
-        n.as_ref()
-            .filter(|(song, _)| *song == source)
-            .map(|(_, reason)| reason.clone())
-    });
     TimelineView {
         source,
         timeline: timeline.clone(),
         presets,
         playing,
-        notice,
+        notice: None,
     }
 }
 
@@ -396,7 +383,10 @@ pub(crate) async fn view(
     })
     .await
     {
-        Ok(view) => no_store(StatusCode::OK, view),
+        Ok(mut view) => {
+            view.notice = shared.player.timeline_warning(&view.source).await;
+            no_store(StatusCode::OK, view)
+        }
         Err(response) => *response,
     }
 }
@@ -430,7 +420,7 @@ pub(crate) async fn save(
     if before.revision != request.expected {
         return failure(
             StatusCode::CONFLICT,
-            "This timeline changed on another screen. Reload it first",
+            "This timeline changed on another screen. Compare your draft with the device before choosing which copy to keep",
         );
     }
     let next = SongTimeline {
@@ -458,7 +448,6 @@ pub(crate) async fn save(
     if let Ok(mut read) = shared.song_timelines.read.lock() {
         read.insert(source.clone(), next.clone());
     }
-    shared.song_timelines.tell(&source, None);
     // Heard at once when this song's stems are playing.
     let playing = shared
         .player
@@ -505,7 +494,8 @@ struct Follower {
     clock: Clock,
     /// The song and the change that was made last.
     made: Option<(u32, TimelineChange)>,
-    tries: u32,
+    /// Failed attempts belong only to this playback and this exact cue.
+    retry: Option<(u32, TimelineChange, u32)>,
     resting: bool,
     track: Option<(String, String)>,
 }
@@ -526,15 +516,38 @@ pub(crate) fn follow(shared: Weak<Shared>) {
 }
 
 impl Follower {
-    async fn step(&mut self, shared: &Shared) {
-        let player = shared.player.subscribe().borrow().clone();
-        let Some(track) = player
-            .track
-            .filter(|_| player.state == PlayerState::Playing)
-        else {
-            // The worker brings the guitar back when the song stops.
-            self.made = None;
+    fn retry(&mut self, seq: u32, change: &TimelineChange) -> bool {
+        if let Some((play, cue, attempts)) = &mut self.retry
+            && *play == seq
+            && *cue == *change
+        {
+            if *attempts >= TRIES {
+                return false;
+            }
+            *attempts += 1;
+        } else {
+            self.retry = Some((seq, change.clone(), 1));
+        }
+        true
+    }
+
+    /// Follow was turned off, or the player jumped before the first clip.
+    async fn leave_cue(&mut self, rig: &impl TimelineRig) {
+        self.made = None;
+        self.retry = None;
+        if self.resting && rig.set_rest(false, 0, None).await {
             self.resting = false;
+        }
+    }
+
+    async fn step(&mut self, shared: &Shared) {
+        let snapshot = shared.player.subscribe().borrow().clone();
+        let Some(track) = snapshot
+            .track
+            .as_ref()
+            .filter(|_| snapshot.state == PlayerState::Playing)
+        else {
+            self.stopped();
             return;
         };
         let Ok(store) = &shared.media else { return };
@@ -545,112 +558,178 @@ impl Follower {
             return;
         };
         let timeline = shared.song_timelines.load(store, &source);
+        let status = (timeline.following && !timeline.changes.is_empty())
+            .then(|| crate::player::worker_host(shared))
+            .flatten()
+            .and_then(|(_, host)| host)
+            .and_then(|host| host.backing);
+        self.advance(
+            shared,
+            &shared.player,
+            &source,
+            &timeline,
+            &snapshot,
+            status,
+        )
+        .await;
+    }
+
+    fn stopped(&mut self) {
+        // The worker brings the guitar back when the song stops.
+        self.made = None;
+        self.retry = None;
+        self.resting = false;
+        self.clock = Clock::default();
+    }
+
+    /// Reconcile one report with a saved timeline. No editor needs to be open.
+    async fn advance(
+        &mut self,
+        rig: &impl TimelineRig,
+        player: &Player,
+        source: &str,
+        timeline: &SongTimeline,
+        snapshot: &PlayerSnapshot,
+        status: Option<BackingStatus>,
+    ) {
+        let Some(track) = &snapshot.track else { return };
         if !timeline.following || timeline.changes.is_empty() {
-            self.made = None;
-            if self.resting {
-                self.rest(shared, false, 0, None).await;
+            if (self.made.is_some() || self.resting || self.retry.is_some())
+                && let Some(seq) = player.playing_sequence(&track.id).await
+            {
+                self.leave_cue(rig).await;
+                self.clock = Clock::default();
+                player
+                    .timeline_notice(seq, source, self.resting.then(|| RELEASE_FAILED.to_owned()))
+                    .await;
             }
             return;
         }
-        let Some(status) = crate::player::worker_host(shared)
-            .and_then(|(_, host)| host)
-            .and_then(|host| host.backing)
-            .filter(|status| status.playing && !status.missing)
-        else {
+        let Some(status) = status.filter(|status| status.playing && !status.missing) else {
             return;
         };
-        let speed = f64::from(player.speed_percent.unwrap_or(100)) / 100.0;
-        let rate = f64::from(track.rate);
-        let now = self.clock.read(status.seq, status.frame, rate * speed);
-        let ms = |frames: f64| frames * 1000.0 / rate;
-        // What should be heard now, after a start, a jump or an edit.
-        if let Some(change) = timeline.at(ms(now)) {
-            let made = self
+        if player.playing_sequence(&track.id).await != Some(status.seq) {
+            return;
+        }
+        let per_second =
+            f64::from(track.rate) * f64::from(snapshot.speed_percent.unwrap_or(100)) / 100.0;
+        // Even if the next report is late, never extrapolate through a loop boundary.
+        let end = snapshot.range.map_or(track.frames, |range| range.b);
+        let now = self
+            .clock
+            .read(status.seq, status.frame, per_second)
+            .min(end.saturating_sub(1) as f64);
+        let begun = timeline.begun(track.rate, now as u64);
+        let (past, future) = timeline.changes.split_at(begun);
+        if let Some(change) = past.last() {
+            // Leave a manual selection alone until the next cue.
+            if !self
                 .made
                 .as_ref()
-                .is_some_and(|(seq, made)| *seq == status.seq && made == change);
-            if !made {
-                self.make(shared, &source, change, status.seq, None).await;
+                .is_some_and(|(seq, made)| *seq == status.seq && made == change)
+            {
+                if let Some(result) = self.apply(rig, change, status.seq, None).await {
+                    player
+                        .timeline_notice(status.seq, source, result.err())
+                        .await;
+                }
                 return;
             }
+        } else if self.made.is_some() || self.resting {
+            self.leave_cue(rig).await;
+            player
+                .timeline_notice(
+                    status.seq,
+                    source,
+                    self.resting.then(|| RELEASE_FAILED.to_owned()),
+                )
+                .await;
         }
-        // What comes next, a moment early.
-        let Some(next) = timeline
-            .changes
-            .iter()
-            .find(|change| f64::from(change.at_ms) > ms(now))
-        else {
-            return;
-        };
+        let Some(next) = future.first() else { return };
         let at = frame(next.at_ms, track.rate);
-        if at as f64 - now > LEAD_SECONDS * rate * speed
-            || player.range.is_some_and(|range| at >= range.b)
-        {
+        if at >= end || at as f64 - now > LEAD_SECONDS * per_second {
             return;
         }
         let song = SongTime {
             seq: status.seq,
             frame: at,
         };
-        if self
-            .make(shared, &source, next, status.seq, Some(song))
-            .await
-        {
+        if let Some(result) = self.apply(rig, next, status.seq, Some(song)).await {
             self.clock.floor = at as f64;
+            player
+                .timeline_notice(status.seq, source, result.err())
+                .await;
         }
     }
 
-    async fn make(
+    /// None leaves this cue pending. Only advance the clock after a final result.
+    async fn apply(
         &mut self,
-        shared: &Shared,
-        source: &str,
+        rig: &impl TimelineRig,
         change: &TimelineChange,
         seq: u32,
         song: Option<SongTime>,
-    ) -> bool {
-        match self.sound(shared, change, song).await {
-            Ok(()) => shared.song_timelines.tell(source, None),
-            Err(reason) if self.tries < TRIES && reason != NOT_LOADED => {
-                // Another change is under way, or the player moved the song.
-                self.tries += 1;
-                return false;
-            }
-            Err(reason) => {
-                let reason = if reason == NOT_LOADED {
-                    format!("{} is not loaded", change.preset.name)
-                } else {
-                    reason
-                };
-                shared.song_timelines.tell(source, Some(reason));
-            }
-        }
-        self.tries = 0;
-        self.made = Some((seq, change.clone()));
-        true
-    }
-
-    async fn sound(
-        &mut self,
-        shared: &Shared,
-        change: &TimelineChange,
-        song: Option<SongTime>,
-    ) -> Result<(), String> {
-        if change.rest {
-            return if self.rest(shared, true, change.fade_ms, song).await {
+    ) -> Option<Result<(), String>> {
+        let mut result = if change.rest {
+            if rig.set_rest(true, change.fade_ms, song).await {
+                self.resting = true;
                 Ok(())
             } else {
                 Err("Rest could not start".into())
-            };
+            }
+        } else {
+            // While muted we can switch early, then fade the guitar in on the beat.
+            rig.select(change, self.resting, song).await
+        };
+        if let Err(reason) = &result {
+            if reason == NOT_LOADED {
+                result = Err(format!("{} is not loaded", change.preset.name));
+            } else if (!self.resting || change.rest) && self.retry(seq, change) {
+                return None;
+            }
         }
-        let revision = shared
+        // A refused scene change must not delay unmuting for a second of retries.
+        // A missing preset leaves the old sound in place. It must still come
+        // out of Rest at the original deadline, just as a loaded preset would.
+        if self.resting && !change.rest {
+            if rig.set_rest(false, change.fade_ms, song).await {
+                self.resting = false;
+            } else if self.retry(seq, change) {
+                return None;
+            } else {
+                result = Err(RELEASE_FAILED.into());
+            }
+        }
+        self.retry = None;
+        self.made = Some((seq, change.clone()));
+        Some(result)
+    }
+}
+
+/// The two commands a timeline sends to the playing rig.
+trait TimelineRig {
+    async fn select(
+        &self,
+        change: &TimelineChange,
+        silent: bool,
+        song: Option<SongTime>,
+    ) -> Result<(), String>;
+    async fn set_rest(&self, on: bool, fade_ms: u32, song: Option<SongTime>) -> bool;
+}
+
+impl TimelineRig for Shared {
+    async fn select(
+        &self,
+        change: &TimelineChange,
+        silent: bool,
+        song: Option<SongTime>,
+    ) -> Result<(), String> {
+        let revision = self
             .song_timelines
-            .loaded(shared, &change.preset)
+            .loaded(self, &change.preset)
             .ok_or(NOT_LOADED)?;
-        // After a rest the guitar is still silent, so change the sound early
-        // and bring the guitar in on time.
-        let silent = self.resting;
         song_sound(
-            shared,
+            self,
             SongSound {
                 revision: &revision,
                 scene: change.scene.as_deref(),
@@ -658,28 +737,17 @@ impl Follower {
                 song: song.filter(|_| !silent),
             },
         )
-        .await?;
-        if silent && !self.rest(shared, false, change.fade_ms, song).await {
-            return Err("The guitar could not come back".into());
-        }
-        Ok(())
+        .await
     }
 
-    async fn rest(
-        &mut self,
-        shared: &Shared,
-        on: bool,
-        fade_ms: u32,
-        song: Option<SongTime>,
-    ) -> bool {
-        let rig = shared.rig_playback.snapshot();
+    async fn set_rest(&self, on: bool, fade_ms: u32, song: Option<SongTime>) -> bool {
+        let rig = self.rig_playback.snapshot();
         let Some(rate) = rig
             .configured
             .as_ref()
             .filter(|_| rig.phase == AudioPhase::Running)
             .map(|c| c.stream.input.sample_rate)
         else {
-            self.resting = false;
             return false;
         };
         let action = RigAudioCommand {
@@ -692,19 +760,15 @@ impl Follower {
                 },
             },
         };
-        let done = shared
-            .rig_playback
+        self.rig_playback
             .dispatch_at(action, None, song)
             .await
-            .is_ok();
-        if done {
-            self.resting = on;
-        }
-        done
+            .is_ok()
     }
 }
 
 const NOT_LOADED: &str = "not loaded";
+const RELEASE_FAILED: &str = "The guitar could not come back after Rest";
 
 #[cfg(test)]
 mod tests {
@@ -724,6 +788,389 @@ mod tests {
             rest: false,
             fade_ms: 0,
         }
+    }
+
+    #[derive(Default)]
+    struct TestRig {
+        muted: std::cell::Cell<bool>,
+        reject_release: std::cell::Cell<bool>,
+        release: std::cell::Cell<Option<(u32, Option<SongTime>)>>,
+    }
+
+    impl TimelineRig for TestRig {
+        async fn select(
+            &self,
+            change: &TimelineChange,
+            silent: bool,
+            _: Option<SongTime>,
+        ) -> Result<(), String> {
+            assert_eq!(silent, self.muted.get());
+            match change.id.as_str() {
+                "lead" => Err(NOT_LOADED.into()),
+                "clean" => Ok(()),
+                "scene" => Err("Scene unavailable".into()),
+                _ => panic!("unexpected sound"),
+            }
+        }
+
+        async fn set_rest(&self, on: bool, fade_ms: u32, when: Option<SongTime>) -> bool {
+            if !on {
+                if self.reject_release.get() {
+                    return false;
+                }
+                self.release.set(Some((fade_ms, when)));
+            }
+            self.muted.set(on);
+            true
+        }
+    }
+
+    const RATE: u32 = 48_000;
+    const LOOP_END: u64 = 4 * RATE as u64;
+    const SONG: &str = "01JD2W8T3N8M4K6V0P7Q9R1S2T";
+    const CLEAN: f32 = 0.25;
+    const MANUAL: f32 = 0.5;
+
+    /// A real backing reader and host output, with a constant input identifying
+    /// the selected sound. Only preset selection and worker dispatch are simulated.
+    struct OfflineRig {
+        host: std::cell::RefCell<oxidal_audio::tools::HostSignal>,
+        level: std::cell::Cell<f32>,
+        player: Player,
+    }
+
+    impl OfflineRig {
+        async fn transport(&self, from: Option<u64>) {
+            let track = crate::player::CuedTrack {
+                id: SONG.into(),
+                title: "Test backing".into(),
+                frames: LOOP_END + u64::from(RATE),
+                rate: RATE,
+                channels: 1,
+                trim_db: 0.0,
+            };
+            let range = oxidal_audio::backing::LoopRange { a: 0, b: LOOP_END };
+            let command = self.player.test_transport(track, from, Some(range)).await;
+            self.host
+                .borrow_mut()
+                .command(HostUtility::Backing { command });
+        }
+
+        fn block(&self, size: usize) -> f32 {
+            let mut left = [self.level.get(); 128];
+            let mut right = left;
+            self.host
+                .borrow_mut()
+                .output(&mut left[..size], &mut right[..size]);
+            assert_eq!(left, right);
+            left[size - 1]
+        }
+
+        /// Stop precisely at the requested frame. The reader may still be filling
+        /// its ring, so never use the wall clock to decide where a cue landed.
+        fn render_to(&self, target: u64) -> f32 {
+            let started = Instant::now();
+            let mut sample = 0.0;
+            loop {
+                let status = self.host.borrow().song();
+                assert!(
+                    status.playing && !status.missing && started.elapsed() < Duration::from_secs(5),
+                    "{status:?}"
+                );
+                if status.frame == target {
+                    return sample;
+                }
+                let end = if target == 0 { LOOP_END } else { target };
+                assert!(status.frame < end);
+                sample = self.block((end - status.frame).min(128) as usize);
+                if self.host.borrow().song().frame == status.frame {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            }
+        }
+
+        async fn report(&self, follower: &mut Follower, timeline: &SongTimeline) {
+            let snapshot = self.player.subscribe().borrow().clone();
+            let status = self.host.borrow().song();
+            follower
+                .advance(self, &self.player, SONG, timeline, &snapshot, Some(status))
+                .await;
+        }
+
+        fn wait_for(&self, when: Option<SongTime>) {
+            if let Some(at) = when {
+                assert_eq!(at.seq, self.host.borrow().song().seq);
+                assert!(at.frame < LOOP_END);
+                self.render_to(at.frame);
+            }
+        }
+    }
+
+    impl TimelineRig for OfflineRig {
+        async fn select(
+            &self,
+            change: &TimelineChange,
+            silent: bool,
+            when: Option<SongTime>,
+        ) -> Result<(), String> {
+            if change.preset.id == "missing" {
+                return Err(NOT_LOADED.into());
+            }
+            if change.scene.as_deref() == Some("removed") {
+                return Err("Scene unavailable".into());
+            }
+            if !silent {
+                self.wait_for(when);
+            }
+            self.level.set(CLEAN);
+            Ok(())
+        }
+        async fn set_rest(&self, on: bool, fade_ms: u32, when: Option<SongTime>) -> bool {
+            self.wait_for(when);
+            self.host.borrow_mut().command(HostUtility::Rest {
+                on,
+                fade_frames: frame(fade_ms, RATE) as u32,
+            });
+            true
+        }
+    }
+
+    #[tokio::test]
+    async fn offline_timeline_recovers_sound_and_warns_through_transport_changes() {
+        use oxidal_audio::{backing, tools::HostSignal};
+        struct Render(std::path::PathBuf);
+        impl Drop for Render {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("oxidal-timeline-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let root = Render(dir);
+        let asset = root.0.join("assets").join(SONG);
+        std::fs::create_dir_all(&asset).unwrap();
+        std::fs::write(
+            asset.join("play-48000.f32"),
+            vec![0u8; 5 * RATE as usize * 4],
+        )
+        .unwrap();
+        let mut host = HostSignal::new(RATE, true, Default::default());
+        host.attach_backing(backing::start(RATE, root.0.clone()));
+        let rig = OfflineRig {
+            host: std::cell::RefCell::new(host),
+            level: std::cell::Cell::new(0.0),
+            player: Player::load(root.0.join("player.json"), None),
+        };
+        let events = rig.player.subscribe();
+        let mut follower = Follower::default();
+        let mut timeline = SongTimeline {
+            revision: 1,
+            following: true,
+            changes: vec![
+                change("clean", 0),
+                change("rest", 1000),
+                change("lead", 2000),
+                change("return", 3000),
+                change("outside", 4000),
+            ],
+        };
+        timeline.changes[1].rest = true;
+        timeline.changes[2].preset.id = "missing".into();
+        timeline.changes[2].preset.name = "Lead".into();
+        timeline.changes[4].rest = true;
+        timeline.validate().unwrap();
+        rig.transport(Some(0)).await;
+        for expected in ["Lead is not loaded", "Scene unavailable"] {
+            rig.report(&mut follower, &timeline).await;
+            assert_eq!(rig.render_to(36_000), CLEAN);
+            rig.report(&mut follower, &timeline).await;
+            assert_eq!(rig.host.borrow().song().frame, 48_000);
+            assert_eq!(rig.render_to(84_000), 0.0);
+            rig.report(&mut follower, &timeline).await;
+            assert_eq!(rig.host.borrow().song().frame, 96_000);
+            assert_eq!(events.borrow().notice.as_deref(), Some(expected));
+            assert_eq!(
+                rig.player.timeline_warning(SONG).await.as_deref(),
+                Some(expected)
+            );
+            assert!(rig.block(1) > 0.0);
+            assert_eq!(rig.render_to(97_024), CLEAN);
+            // A switch by the player lasts until the next scheduled clip.
+            rig.level.set(MANUAL);
+            rig.report(&mut follower, &timeline).await;
+            assert_eq!(rig.render_to(132_000), MANUAL);
+            rig.report(&mut follower, &timeline).await;
+            assert_eq!(events.borrow().notice, None);
+            assert_eq!(rig.render_to(189_000), CLEAN);
+            // Hold the same report past the loop boundary. A late worker
+            // report must not activate the Rest at the excluded end frame.
+            rig.report(&mut follower, &timeline).await;
+            follower.clock.seen = Some(Instant::now() - Duration::from_millis(250));
+            rig.report(&mut follower, &timeline).await;
+            assert_eq!(rig.render_to(0), CLEAN);
+            timeline.changes[2] = change("scene", 2000);
+            timeline.changes[2].scene = Some("removed".into());
+        }
+        rig.transport(Some(60_000)).await;
+        rig.report(&mut follower, &timeline).await;
+        assert_eq!(rig.render_to(62_000), 0.0);
+        timeline.following = false;
+        rig.report(&mut follower, &timeline).await;
+        assert_eq!(rig.render_to(64_000), CLEAN);
+        rig.level.set(MANUAL);
+        rig.report(&mut follower, &timeline).await;
+        assert_eq!(rig.render_to(66_000), MANUAL);
+        timeline.following = true;
+        rig.report(&mut follower, &timeline).await;
+        assert_eq!(rig.render_to(68_000), 0.0);
+        rig.transport(None).await;
+        follower.stopped();
+        for _ in 0..8 {
+            rig.block(128);
+        }
+        assert_eq!(rig.block(1), MANUAL);
+        rig.transport(Some(70_000)).await;
+        rig.report(&mut follower, &timeline).await;
+        assert_eq!(rig.render_to(72_000), 0.0);
+        // A seek directly into a refused scene restores the last live selection.
+        rig.transport(Some(104_000)).await;
+        rig.report(&mut follower, &timeline).await;
+        assert_eq!(rig.render_to(106_000), MANUAL);
+        assert_eq!(events.borrow().notice.as_deref(), Some("Scene unavailable"));
+        rig.transport(None).await;
+        assert_eq!(events.borrow().notice, None);
+        assert_eq!(rig.player.timeline_warning(SONG).await, None);
+    }
+
+    #[test]
+    fn fractional_millisecond_cues_use_the_same_frame_as_the_backing_track() {
+        let timeline = SongTimeline {
+            revision: 1,
+            following: true,
+            changes: vec![change("lead", 1001)],
+        };
+        let at = timeline.cues(44_100)[0].at;
+        assert_eq!(at, 44_144);
+        assert_eq!(timeline.begun(44_100, at - 1), 0);
+        assert_eq!(timeline.begun(44_100, at), 1);
+    }
+
+    #[tokio::test]
+    async fn missing_lead_after_rest_releases_the_previous_sound_on_time() {
+        let mut follower = Follower::default();
+        let rig = TestRig::default();
+        let mut rest = change("rest", 2000);
+        rest.rest = true;
+        let mut lead = change("lead", 3000);
+        lead.preset.name = "Lead".into();
+        lead.fade_ms = 150;
+        let clean = change("clean", 0);
+        let deadline = SongTime {
+            seq: 7,
+            frame: 144000,
+        };
+        // Scheduled playback, then a jump straight into the same passage.
+        for when in [Some(deadline), None] {
+            rig.release.set(None);
+            assert_eq!(follower.apply(&rig, &clean, 7, None).await, Some(Ok(())));
+            assert_eq!(follower.apply(&rig, &rest, 7, None).await, Some(Ok(())));
+            assert!(rig.muted.get());
+            let warning = Some(Err("Lead is not loaded".to_owned()));
+            assert_eq!(follower.apply(&rig, &lead, 7, when).await, warning);
+            assert_eq!(rig.release.get(), Some((150, when)));
+            assert!(!rig.muted.get());
+            assert_eq!(follower.apply(&rig, &clean, 7, None).await, Some(Ok(())));
+            rig.release.set(None);
+            assert_eq!(follower.apply(&rig, &lead, 8, None).await, warning);
+            assert_eq!(rig.release.get(), None);
+            assert!(!rig.muted.get());
+        }
+    }
+
+    #[tokio::test]
+    async fn refused_scene_ends_rest_on_each_loop_and_reports_a_stuck_mute() {
+        let mut follower = Follower::default();
+        let rig = TestRig::default();
+        let mut rest = change("rest", 1000);
+        rest.rest = true;
+        let mut scene = change("scene", 2000);
+        scene.scene = Some("removed".into());
+        let when = Some(SongTime {
+            seq: 1,
+            frame: 96_000,
+        });
+        for _ in 0..2 {
+            assert_eq!(follower.apply(&rig, &rest, 1, None).await, Some(Ok(())));
+            rig.release.set(None);
+            assert_eq!(
+                follower.apply(&rig, &scene, 1, when).await,
+                Some(Err("Scene unavailable".into()))
+            );
+            assert_eq!(rig.release.get(), Some((0, when)));
+            assert!(!rig.muted.get());
+        }
+        assert_eq!(follower.apply(&rig, &rest, 1, None).await, Some(Ok(())));
+        rig.reject_release.set(true);
+        for _ in 0..TRIES {
+            assert_eq!(follower.apply(&rig, &scene, 1, None).await, None);
+        }
+        assert_eq!(
+            follower.apply(&rig, &scene, 1, None).await,
+            Some(Err(RELEASE_FAILED.into()))
+        );
+        assert!(follower.resting);
+        rig.reject_release.set(false);
+        assert_eq!(
+            follower.apply(&rig, &change("clean", 3000), 1, None).await,
+            Some(Ok(()))
+        );
+        assert!(!rig.muted.get());
+    }
+
+    #[tokio::test]
+    async fn failed_release_does_not_mark_the_cue_done_while_retrying() {
+        let mut follower = Follower::default();
+        let rig = TestRig::default();
+        let mut rest = change("rest", 2000);
+        rest.rest = true;
+        let lead = change("lead", 3000);
+        assert_eq!(follower.apply(&rig, &rest, 1, None).await, Some(Ok(())));
+        rig.reject_release.set(true);
+        assert_eq!(follower.apply(&rig, &lead, 1, None).await, None);
+        assert_eq!(follower.made, Some((1, rest)));
+        assert!(rig.muted.get());
+        rig.reject_release.set(false);
+        assert!(matches!(
+            follower.apply(&rig, &lead, 1, None).await,
+            Some(Err(_))
+        ));
+        assert!(!rig.muted.get());
+        assert_eq!(follower.made, Some((1, lead)));
+    }
+
+    #[tokio::test]
+    async fn retries_are_local_to_one_cue_and_leave_rest_before_the_first_clip() {
+        let mut follower = Follower::default();
+        let rig = TestRig::default();
+        let mut rest = change("rest", 2000);
+        rest.rest = true;
+        assert_eq!(follower.apply(&rig, &rest, 1, None).await, Some(Ok(())));
+        let lead = change("lead", 3000);
+        rig.reject_release.set(true);
+        for _ in 0..TRIES {
+            assert_eq!(follower.apply(&rig, &lead, 1, None).await, None);
+        }
+        // A seek starts another play. Its first refusal must not use the old budget.
+        assert_eq!(follower.apply(&rig, &lead, 2, None).await, None);
+        follower.leave_cue(&rig).await;
+        assert!(follower.resting);
+        assert!(follower.made.is_none());
+        assert!(follower.retry.is_none());
+        rig.reject_release.set(false);
+        follower.leave_cue(&rig).await;
+        assert!(!rig.muted.get());
+        assert!(!follower.resting);
+        assert_eq!(rig.release.get(), Some((0, None)));
     }
 
     #[test]
@@ -758,9 +1205,9 @@ mod tests {
         assert!((cues[0].gains[bass] - 0.1).abs() < 1e-6);
         // While resting the track plays every part.
         assert_eq!(cues[1].gains, [1.0; 6]);
-        assert_eq!(timeline.at(2999.0), None);
-        assert_eq!(timeline.at(180_249.0).unwrap().id, "a");
-        assert_eq!(timeline.at(180_250.0).unwrap().id, "b");
+        assert_eq!(timeline.begun(48_000, 143_999), 0);
+        assert_eq!(timeline.begun(48_000, 8_651_999), 1);
+        assert_eq!(timeline.begun(48_000, 8_652_000), 2);
         timeline.following = false;
         assert!(timeline.cues(48_000).is_empty());
     }

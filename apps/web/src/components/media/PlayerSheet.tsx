@@ -38,7 +38,7 @@ import {
   useProtect,
   useSessionMedia,
 } from './sessionMedia';
-import { SongTimelineSheet } from './SongTimelineSheet';
+import { SongTimelineSheet, TimelineSaveStatus } from './SongTimelineSheet';
 import { StemMixEditor } from './StemMixEditor';
 import { LiveStemsPanel } from './StemMixer';
 import { DeleteDialog, RenameDialog } from './TrackDialogs';
@@ -287,6 +287,7 @@ export function FullPlayerBody({ docked }: { docked?: boolean }) {
               >
                 Timeline
               </Button>
+              <TimelineSaveStatus asset={track.id} track={asset} />
             </section>
           )}
           <PracticeControls key={`practice-${track.id}`} />
@@ -723,6 +724,7 @@ export function BackingPanelBody({
                 </Button>
               )}
             </div>
+            <TimelineSaveStatus asset={track.id} track={asset} />
             <LiveSections />
             {notice && (
               <Caption role="status" className="text-xs">

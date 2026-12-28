@@ -3,6 +3,7 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 import { Pause, Play, X } from '@phosphor-icons/react';
+import type { ReactNode } from 'react';
 
 import { Button } from '../components/ui/button';
 import { cn } from '../lib/cn';
@@ -25,6 +26,7 @@ export function MiniPlayer({
   onClear,
   onOpen,
   note,
+  status,
   className,
 }: {
   title: string;
@@ -43,6 +45,8 @@ export function MiniPlayer({
   onOpen: () => void;
   /** Beside the time, such as "Splitting 64%". */
   note?: string;
+  /** A pending change or a warning that must stay visible on narrow screens. */
+  status?: ReactNode;
   className?: string;
 }) {
   const done = Math.min(1, Math.max(0, progress));
@@ -66,6 +70,7 @@ export function MiniPlayer({
           {position} / {duration}
           {note && ` · ${note}`}
         </span>
+        {status}
       </button>
       <Button
         variant="outline"

@@ -2,58 +2,44 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
-import { type SongChange, toMs } from '@oxidal/design-system/lib/song-changes';
+import {
+  fineTime,
+  type SongChange,
+  toMs,
+} from '@oxidal/design-system/lib/song-changes';
 import { SongTimeline } from '@oxidal/design-system/patterns/song-timeline';
 
 import { AdjustmentDialog } from '../../AdjustmentDialog';
-import { songTimeline, type SongTimelineView, songView } from '../../api';
+import {
+  type MediaAsset,
+  songTimeline,
+  type SongTimelineView,
+  songView,
+} from '../../api';
 import { deviceSentence } from '../../lib/friendlyError';
 import { positionAt } from '../../lib/playerClock';
 import { peakStore } from '../../lib/songPeaks';
-import { useProtect, useSessionMedia } from './sessionMedia';
+import { mixSourceOf, useProtect, useSessionMedia } from './sessionMedia';
 import { blankRecipe } from './stemMix';
+import {
+  fromDevice,
+  partName,
+  type TimelineDraft,
+  TimelineDraftContext,
+} from './timelineDrafts';
 
-type DeviceChange = SongTimelineView['timeline']['changes'][number];
-type Role = DeviceChange['room'][number]['role'];
-
-/** Wait for the end of a drag before saving. */
-const SAVE_AFTER = 400;
 /** Wait for the finger to rest before moving the song. */
 const SEEK_AFTER = 120;
-
-const partName = (role: Role) => role[0]!.toUpperCase() + role.slice(1);
-
-const fromDevice = (change: DeviceChange): SongChange => ({
-  id: change.id,
-  at: change.atMs / 1000,
-  preset: change.preset.id,
-  scene: change.scene ?? '',
-  room: Object.fromEntries(
-    change.room.map(({ role, db }) => [partName(role), db ?? 'mute']),
-  ),
-  rest: change.rest,
-  fade: change.fadeMs / 1000,
-});
-
-function toDevice(change: SongChange, view: SongTimelineView): DeviceChange {
-  const choice = view.presets.find((p) => p.preset.id === change.preset);
-  if (!choice) throw new Error('That preset is no longer loaded');
-  return {
-    id: change.id,
-    atMs: Math.round(change.at * 1000),
-    preset: choice.preset,
-    scene: change.scene || null,
-    room: Object.entries(change.room).map(([part, level]) => ({
-      role: part.toLowerCase() as Role,
-      db: level === 'mute' ? null : level,
-    })),
-    rest: change.rest,
-    fadeMs: Math.round(change.fade * 1000),
-  };
-}
 
 /** The shown time, smooth enough for the song to slide while it plays. */
 function useSmoothPosition() {
@@ -77,85 +63,21 @@ function useSmoothPosition() {
  * @see docs/media.md
  */
 export function SongTimelineSheet({ onClose }: { onClose: () => void }) {
-  const { player, send, refusal } = useSessionMedia();
+  const { player, send, refusal, notice } = useSessionMedia();
   const protect = useProtect();
   const track = player?.track;
   const asset = track?.id ?? '';
   const duration = track ? track.frames / track.rate : 0;
-  const [view, setView] = useState<SongTimelineView | null>(null);
-  const [changes, setChanges] = useState<SongChange[]>([]);
-  const [following, setFollowing] = useState(true);
-  const [error, setError] = useState('');
-
-  const show = useCallback((next: SongTimelineView) => {
-    setView(next);
-    setChanges(next.timeline.changes.map(fromDevice));
-    // A new timeline is on as soon as it has something to follow.
-    setFollowing(!next.timeline.changes.length || next.timeline.following);
-  }, []);
-  const load = useCallback(async () => {
-    try {
-      show(await songTimeline(asset));
-      setError('');
-    } catch (cause) {
-      setError(deviceSentence(cause, 'open the timeline'));
-    }
-  }, [asset, show]);
-  useEffect(() => {
-    let mounted = true;
-    songTimeline(asset).then(
-      (next) => mounted && show(next),
-      (cause: unknown) =>
-        mounted && setError(deviceSentence(cause, 'open the timeline')),
-    );
-    return () => {
-      mounted = false;
-    };
-  }, [asset, show]);
-
-  // One save at a time; the newest edit waits for the one before it.
-  const latest = useRef<SongTimelineView | null>(null);
-  useEffect(() => {
-    latest.current = view;
-  }, [view]);
-  const edit = useRef<{ changes: SongChange[]; following: boolean } | null>(
-    null,
+  const drafts = useContext(TimelineDraftContext);
+  const state = useSyncExternalStore(drafts.subscribe, () =>
+    drafts.snapshot(asset),
   );
-  const timer = useRef(0);
-  const saving = useRef(false);
-  const flush = useCallback(async () => {
-    window.clearTimeout(timer.current);
-    if (saving.current) return;
-    saving.current = true;
-    while (edit.current && latest.current) {
-      const now = edit.current;
-      const known = latest.current;
-      edit.current = null;
-      try {
-        const next = await songTimeline(known.source, {
-          expected: known.timeline.revision,
-          following: now.following,
-          changes: now.changes.map((change) => toDevice(change, known)),
-        });
-        latest.current = next;
-        setView(next);
-        setError('');
-      } catch (cause) {
-        setError(deviceSentence(cause, 'save the timeline'));
-        break;
-      }
-    }
-    saving.current = false;
-  }, []);
-  // Closing the editor keeps the last edit.
-  useEffect(() => () => void flush(), [flush]);
-  function change(next: SongChange[], follow = following) {
-    setChanges(next);
-    setFollowing(follow);
-    edit.current = { changes: next, following: follow };
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => void flush(), SAVE_AFTER);
-  }
+  const draft = typeof state === 'string' ? null : state;
+  const view = draft?.view;
+  useEffect(() => {
+    void drafts.open(asset);
+    return () => drafts.close(asset);
+  }, [asset, drafts]);
 
   const [, redraw] = useState(0);
   const picture = useMemo(
@@ -208,11 +130,16 @@ export function SongTimelineSheet({ onClose }: { onClose: () => void }) {
     loaded: choice.loaded,
   }));
   const rig = view?.playing ?? null;
-  const status = [error, refusal, view?.notice].filter(Boolean).map((line) => (
-    <p key={line} role="alert" className="text-sm">
-      {line}
-    </p>
-  ));
+  // A player event can clear the warning before the banner expires, or keep
+  // it active after that. A timeline read may describe an earlier play.
+  const warning = player?.notice === null ? null : player?.notice || notice;
+  const alerts = [...new Set([refusal, warning])]
+    .filter(Boolean)
+    .map((line) => (
+      <p key={line} role="alert" className="text-sm">
+        {line}
+      </p>
+    ));
   return (
     <AdjustmentDialog
       title={track?.title ?? 'Song timeline'}
@@ -220,24 +147,51 @@ export function SongTimelineSheet({ onClose }: { onClose: () => void }) {
       sideSheet
       className="min-[600px]:max-w-[calc(100vw-2rem)] lg:w-[min(84rem,100vw)] lg:max-w-none"
     >
-      {!view || !track || !choices || !picture ? (
+      {!draft || !view || !track || !choices || !picture ? (
         <div className="grid gap-3">
-          {status.length ? status : <p role="status">Opening the timeline…</p>}
+          {alerts}
+          {typeof state === 'string' ? (
+            <>
+              <p role="alert">{state}</p>
+              <Button variant="outline" onClick={() => void drafts.open(asset)}>
+                Retry opening
+              </Button>
+            </>
+          ) : (
+            <p role="status">Opening the timeline…</p>
+          )}
         </div>
       ) : !choices.length ? (
-        <p>Start a preset in the Rig, then come back to use it in this song.</p>
+        <>
+          {alerts}
+          {draft.status === 'failed' ? (
+            <TimelineRecovery draft={draft} />
+          ) : (
+            <div className="grid justify-items-start gap-3">
+              <p>Start a preset in the Rig to use it in this song.</p>
+              <Button
+                variant="outline"
+                disabled={draft.status === 'pending'}
+                onClick={() => void drafts.open(asset)}
+              >
+                Reload presets
+              </Button>
+            </div>
+          )}
+        </>
       ) : (
         <SongTimeline
+          key={draft.generation}
           duration={duration}
           position={position}
           // A new function each time a piece of the picture arrives.
           peaks={(from, to, count) => picture.peaks(from, to, count)}
-          changes={changes}
-          onChanges={(next) => change(next)}
+          changes={draft.changes}
+          onChanges={(next) => drafts.edit(view.source, next, draft.following)}
           presets={choices}
           parts={parts}
-          following={following}
-          onFollowing={(on) => change(changes, on)}
+          following={draft.following}
+          onFollowing={(on) => drafts.edit(view.source, draft.changes, on)}
           onSeek={seek}
           playing={player.state === 'playing'}
           onPlaying={(on) => void send({ kind: on ? 'play' : 'pause' })}
@@ -245,18 +199,20 @@ export function SongTimelineSheet({ onClose }: { onClose: () => void }) {
             preset: rig?.preset ?? choices[0]!.id,
             scene: rig?.scene ?? '',
           }}
+          playbackWarning={warning || undefined}
+          draft={draft.status === 'pending' || draft.status === 'failed'}
+          recovery={
+            draft.status === 'failed' && <TimelineRecovery draft={draft} />
+          }
           status={
             <>
-              {status}
-              {error && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="self-start justify-self-start"
-                  onClick={() => void load()}
-                >
-                  Reload the timeline
-                </Button>
+              {refusal && refusal !== warning && (
+                <p role="alert" className="text-sm">
+                  {refusal}
+                </p>
+              )}
+              {draft.status !== 'failed' && (
+                <TimelineSaveStatus asset={asset} />
               )}
               {protect && (
                 <p className="text-sm">
@@ -299,4 +255,189 @@ export function SongTimelineSheet({ onClose }: { onClose: () => void }) {
       recipe,
     });
   }
+}
+
+/** Keep the result beside the Timeline button even after the sheet closes. */
+export function TimelineSaveStatus({
+  asset,
+  track,
+  compact = false,
+}: {
+  asset: string;
+  track?: MediaAsset;
+  compact?: boolean;
+}) {
+  const source = (track && mixSourceOf(track)) ?? asset;
+  const drafts = useContext(TimelineDraftContext);
+  const status = useSyncExternalStore(drafts.subscribe, () =>
+    drafts.status(source),
+  );
+  if (status === undefined) return null;
+  if (compact) {
+    if (typeof status === 'number') return null;
+    return (
+      <span
+        role={status === 'failed' ? 'alert' : 'status'}
+        className="text-xs font-semibold"
+      >
+        {status === 'failed'
+          ? 'Timeline not saved. Tap to open.'
+          : 'Saving timeline…'}
+      </span>
+    );
+  }
+  return (
+    <p
+      role={status === 'failed' ? 'alert' : 'status'}
+      className="w-full text-sm"
+    >
+      {status === 'failed'
+        ? 'Timeline not saved. Open Timeline to recover your draft in this tab.'
+        : status === 'pending'
+          ? 'Saving timeline…'
+          : `Timeline saved as revision ${status}.`}
+    </p>
+  );
+}
+
+function TimelineRecovery({ draft }: { draft: TimelineDraft }) {
+  const drafts = useContext(TimelineDraftContext);
+  const [device, setDevice] = useState<SongTimelineView | null>(null);
+  const [reading, setReading] = useState(false);
+  const [error, setError] = useState('');
+  const revision = device?.timeline.revision;
+  const changed =
+    revision !== undefined && revision !== draft.view.timeline.revision;
+
+  async function compare(discardRevision?: number) {
+    setReading(true);
+    setError('');
+    setDevice(null);
+    try {
+      const latest = await songTimeline(draft.view.source);
+      if (latest.source !== draft.view.source)
+        throw new Error('The device returned a different song');
+      if (discardRevision !== undefined) {
+        if (latest.timeline.revision === discardRevision) {
+          drafts.discard(draft, latest);
+          return;
+        }
+        setError(
+          'The song changed again. Compare the new revision before discarding your draft.',
+        );
+      }
+      setDevice(latest);
+    } catch (cause) {
+      setError(deviceSentence(cause, 'read the saved timeline'));
+    } finally {
+      setReading(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-2 text-sm">
+      <p role="alert">{draft.error}</p>
+      <p>
+        Your draft stays in this tab. Further edits stay here until you save.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {!changed && (
+          <Button size="sm" onClick={() => drafts.retry(draft)}>
+            Retry save
+          </Button>
+        )}
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={reading}
+          onClick={() => void compare()}
+        >
+          {device ? 'Compare again' : 'Compare with device'}
+        </Button>
+      </div>
+      {reading && <p role="status">Reading the saved timeline…</p>}
+      {error && <p role="alert">{error}</p>}
+      {device && (
+        <>
+          <div className="grid max-h-[35dvh] gap-3 overflow-y-auto sm:grid-cols-2">
+            <TimelineSummary
+              title={`Your draft from revision ${draft.view.timeline.revision}`}
+              view={draft.view}
+              changes={draft.changes}
+              following={draft.following}
+            />
+            <TimelineSummary
+              title={`Device revision ${revision}`}
+              view={device}
+              changes={device.timeline.changes.map(fromDevice)}
+              following={device.timeline.following}
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void compare(device.timeline.revision)}
+            >
+              Discard draft and reload
+            </Button>
+            {changed && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => drafts.retry(draft, revision)}
+              >
+                Replace revision {revision} with my draft
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function TimelineSummary({
+  title,
+  view,
+  changes,
+  following,
+}: {
+  title: string;
+  view: SongTimelineView;
+  changes: SongChange[];
+  following: boolean;
+}) {
+  return (
+    <section aria-label={title} className="min-w-0 wrap-anywhere">
+      <strong>{title}</strong>
+      <p>Follow {following ? 'on' : 'off'}</p>
+      {!changes.length && <p>No clips</p>}
+      <ol>
+        {changes.map((change) => {
+          const choice = view.presets.find(
+            (p) => p.preset.id === change.preset,
+          );
+          const scene = choice?.scenes.find((s) => s.id === change.scene);
+          const parts = Object.entries(change.room).map(([part, level]) =>
+            level === 'mute' ? `${part} muted` : `${part} ${level} dB`,
+          );
+          return (
+            <li key={change.id}>
+              {[
+                fineTime(change.at),
+                change.rest && 'Rest',
+                choice?.preset.name ?? change.preset,
+                scene?.name ?? change.scene,
+                ...parts,
+                change.fade ? `Fade ${change.fade} s` : 'Quick',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
 }

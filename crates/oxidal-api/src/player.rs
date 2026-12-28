@@ -86,7 +86,7 @@ pub struct PlayerSnapshot {
     /// The Backing list, in Library order (asset IDs).
     pub order: Vec<String>,
     pub reason: Option<String>,
-    /// Shown once after a preset change made the track pause briefly.
+    /// Shown once for a timeline warning or a gap while loading a preset.
     pub notice: Option<String>,
     pub underruns: u64,
     /// Stems playing live instead of a render, with the mix being heard.
@@ -249,6 +249,16 @@ struct Saved {
 
 type Refusal = (StatusCode, String);
 
+#[derive(Debug, PartialEq)]
+enum PlaybackNotice {
+    Gap(String),
+    Timeline {
+        seq: u32,
+        source: String,
+        reason: String,
+    },
+}
+
 #[derive(Debug)]
 struct Inner {
     state: PlayerState,
@@ -264,7 +274,7 @@ struct Inner {
     level_db: f32,
     order: Vec<String>,
     reason: Option<String>,
-    notice: Option<String>,
+    notice: Option<PlaybackNotice>,
     underruns: u64,
     revision: u64,
     seq: u32,
@@ -293,6 +303,12 @@ fn db_gain(level_db: f32, trim_db: f64) -> f32 {
 }
 
 impl Inner {
+    fn clear_gap(&mut self) {
+        if matches!(self.notice, Some(PlaybackNotice::Gap(_))) {
+            self.notice = None;
+        }
+    }
+
     fn snapshot(&self) -> PlayerSnapshot {
         PlayerSnapshot {
             revision: self.revision,
@@ -306,7 +322,15 @@ impl Inner {
             level_db: self.level_db,
             order: self.order.clone(),
             reason: self.reason.clone(),
-            notice: self.notice.clone(),
+            notice: match &self.notice {
+                Some(PlaybackNotice::Gap(text)) => Some(text.clone()),
+                Some(PlaybackNotice::Timeline { seq, reason, .. })
+                    if self.state == PlayerState::Playing && self.seq == *seq =>
+                {
+                    Some(reason.clone())
+                }
+                _ => None,
+            },
             underruns: self.underruns,
             stems: self.stems.map(|(stems, recipe)| LiveStemMix {
                 muted_part: self.muted_part,
@@ -430,6 +454,49 @@ impl Player {
 
     pub fn subscribe(&self) -> watch::Receiver<PlayerSnapshot> {
         self.events.subscribe()
+    }
+
+    /// Worker reports can still refer to the previous song or seek.
+    pub(crate) async fn playing_sequence(&self, track: &str) -> Option<u32> {
+        let inner = self.inner.lock().await;
+        (inner.state == PlayerState::Playing && inner.track.as_ref().is_some_and(|t| t.id == track))
+            .then_some(inner.seq)
+    }
+
+    /// The saved timeline and live player must agree after a seek or pause.
+    pub(crate) async fn timeline_warning(&self, source: &str) -> Option<String> {
+        let inner = self.inner.lock().await;
+        match &inner.notice {
+            Some(PlaybackNotice::Timeline {
+                seq,
+                source: song,
+                reason,
+            }) if inner.state == PlayerState::Playing && inner.seq == *seq && song == source => {
+                Some(reason.clone())
+            }
+            _ => None,
+        }
+    }
+
+    /// Reuse player events so an open editor can show the warning without
+    /// reloading the timeline over a draft. Ignore replies from an earlier play.
+    pub(crate) async fn timeline_notice(&self, seq: u32, source: &str, reason: Option<String>) {
+        let mut inner = self.inner.lock().await;
+        if inner.seq != seq || inner.state != PlayerState::Playing {
+            return;
+        }
+        if reason.is_none() && !matches!(inner.notice, Some(PlaybackNotice::Timeline { .. })) {
+            return;
+        }
+        let notice = reason.map(|reason| PlaybackNotice::Timeline {
+            seq,
+            source: source.into(),
+            reason,
+        });
+        if inner.notice != notice {
+            inner.notice = notice;
+            self.publish(&mut inner, false).await;
+        }
     }
 
     async fn publish(&self, inner: &mut Inner, persist: bool) {
@@ -889,7 +956,8 @@ async fn run(
     }
     let rate = running_rate(shared);
     let mut persist = false;
-    inner.notice = None;
+    // A level or repeat change does not resolve a failed timeline cue.
+    inner.clear_gap();
     match request.command {
         PlayerCommand::TogglePlay | PlayerCommand::ToggleRepeat | PlayerCommand::ToggleClick => {
             let command = match request.command {
@@ -1543,10 +1611,10 @@ async fn observe(shared: &Shared, inner: &mut Inner, view: WorkerView) -> bool {
             match send(shared, command).await {
                 Ok(()) => {
                     inner.frame = from;
-                    inner.notice = Some(format!(
+                    inner.notice = Some(PlaybackNotice::Gap(format!(
                         "Track continued after a {:.1} s gap while the preset loaded",
                         gap.as_secs_f64()
-                    ));
+                    )));
                 }
                 Err(_) => {
                     inner.state = PlayerState::Interrupted;
@@ -1672,5 +1740,102 @@ pub(crate) async fn library_changed(shared: &Shared) {
         shared.player.publish(&mut inner, true).await;
     } else {
         shared.player.publish(&mut inner, false).await;
+    }
+}
+
+#[cfg(test)]
+impl Player {
+    /// Drive the real transport commands and event stream without opening an audio interface.
+    pub(crate) async fn test_transport(
+        &self,
+        track: CuedTrack,
+        from: Option<u64>,
+        range: Option<LoopRange>,
+    ) -> BackingCommand {
+        let mut inner = self.inner.lock().await;
+        inner.track = Some(track);
+        inner.range = range;
+        let command = if let Some(frame) = from {
+            inner.state = PlayerState::Playing;
+            inner.frame = frame;
+            inner.play_command(frame).unwrap()
+        } else {
+            inner.state = PlayerState::Paused;
+            inner.stop_command()
+        };
+        self.publish(&mut inner, false).await;
+        command
+    }
+}
+
+#[cfg(test)]
+mod timeline_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn timeline_warnings_reach_only_the_current_play_and_do_not_clear_gap_messages() {
+        let player = Player::load(PathBuf::new(), None);
+        let events = player.subscribe();
+        {
+            let mut inner = player.inner.lock().await;
+            inner.state = PlayerState::Playing;
+            inner.seq = 42;
+            inner.track = Some(CuedTrack {
+                id: "song".into(),
+                title: "Test song".into(),
+                frames: 480_000,
+                rate: 48_000,
+                channels: 2,
+                trim_db: 0.0,
+            });
+            inner.notice = Some(PlaybackNotice::Gap("Gap".into()));
+        }
+        assert_eq!(player.playing_sequence("song").await, Some(42));
+        assert_eq!(player.playing_sequence("other").await, None);
+        player.timeline_notice(42, "song", None).await;
+        assert!(matches!(
+            player.inner.lock().await.notice,
+            Some(PlaybackNotice::Gap(_))
+        ));
+        player
+            .timeline_notice(41, "song", Some("Earlier song".into()))
+            .await;
+        assert!(!events.has_changed().unwrap());
+        player
+            .timeline_notice(42, "song", Some("Lead is not loaded".into()))
+            .await;
+        let first = events.borrow().clone();
+        assert_eq!(first.notice.as_deref(), Some("Lead is not loaded"));
+        assert_eq!(player.timeline_warning("song").await, first.notice);
+        assert_eq!(player.timeline_warning("other").await, None);
+        {
+            let mut inner = player.inner.lock().await;
+            inner.clear_gap();
+            inner.level_db = -10.0;
+            assert_eq!(inner.snapshot().notice, first.notice);
+        }
+        player
+            .timeline_notice(42, "song", first.notice.clone())
+            .await;
+        assert_eq!(events.borrow().revision, first.revision);
+        player.timeline_notice(42, "song", None).await;
+        assert_eq!(events.borrow().notice, None);
+        assert!(events.borrow().revision > first.revision);
+        player
+            .timeline_notice(42, "song", Some("Next cue failed".into()))
+            .await;
+        let mut inner = player.inner.lock().await;
+        inner.state = PlayerState::Paused;
+        assert!(inner.snapshot().notice.is_none());
+        drop(inner);
+        assert_eq!(player.playing_sequence("song").await, None);
+        assert_eq!(player.timeline_warning("song").await, None);
+        player
+            .timeline_notice(42, "song", Some("Too late".into()))
+            .await;
+        let mut inner = player.inner.lock().await;
+        inner.stop_command();
+        inner.state = PlayerState::Playing;
+        assert!(inner.snapshot().notice.is_none());
     }
 }

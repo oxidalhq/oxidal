@@ -742,8 +742,14 @@ async fn prepared_song_mixes_save_reopen_cue_and_export_both_stem_counts() {
     .await;
     assert_eq!(status, 200, "{written}");
     assert_eq!(written["presets"][0]["loaded"], false);
-    let (status, _) = json_request(&app, "PUT", &timeline, edit(0, json!([]))).await;
+    let (status, refusal) = json_request(&app, "PUT", &timeline, edit(0, json!([]))).await;
     assert_eq!(status, 409, "another screen saved first");
+    assert!(
+        refusal["error"]
+            .as_str()
+            .is_some_and(|reason| reason.contains("Compare your draft")),
+        "{refusal}"
+    );
     let (status, _) = json_request(
         &app,
         "PUT",
@@ -760,6 +766,30 @@ async fn prepared_song_mixes_save_reopen_cue_and_export_both_stem_counts() {
     )
     .await;
     assert_eq!(kept["timeline"], written["timeline"]);
+
+    // Protect allows a manual override during playback. The refused edit must
+    // leave the saved song and its revision available to both screens.
+    let protect = |on: bool| json!({"on":on});
+    let (status, locked) = json_request(&app, "POST", "/protect", protect(true)).await;
+    assert_eq!(status, 200, "{locked}");
+    let draft = edit(1, json!([change("a", 0)]));
+    assert_eq!(
+        json_request(&app, "PUT", &timeline, draft.clone()).await.0,
+        423
+    );
+    let mut manual = edit(1, kept["timeline"]["changes"].clone());
+    manual["following"] = json!(false);
+    let (status, paused) = json_request(&app, "PUT", &timeline, manual).await;
+    assert_eq!(status, 200, "{paused}");
+    assert_eq!(paused["timeline"]["following"], false);
+    assert_eq!(
+        paused["timeline"]["changes"],
+        written["timeline"]["changes"]
+    );
+    assert_eq!(paused["timeline"]["revision"], 2);
+    let (status, unlocked) = json_request(&app, "POST", "/protect", protect(false)).await;
+    assert_eq!(status, 200, "{unlocked}");
+    assert_eq!(json_request(&app, "PUT", &timeline, draft).await.0, 409);
     let midi_toggle = async |id: &str, kind: &str| {
         let (status, receipt) = json_request(
             &app,
@@ -863,6 +893,17 @@ async fn prepared_song_mixes_save_reopen_cue_and_export_both_stem_counts() {
         0
     );
     drop(app);
+    let reopened = router(config).unwrap();
+    let (status, restored) = json_request(
+        &reopened,
+        "GET",
+        &format!("/media/songs/{source}/timeline"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, 200, "{restored}");
+    assert_eq!(restored["timeline"], paused["timeline"]);
+    drop(reopened);
     std::fs::remove_dir_all(root).unwrap();
 }
 

@@ -88,8 +88,13 @@ export function SongTimeline(props: {
   onSeek: (time: number) => void;
   playing: boolean;
   onPlaying: (on: boolean) => void;
-  /** Shown while the song is being saved or could not be. */
+  /** Keep the recovery actions by the playhead, above a tall clip editor. */
+  recovery?: React.ReactNode;
   status?: React.ReactNode;
+  /** A report from the player takes priority over the planned clip. */
+  playbackWarning?: string;
+  /** Unsaved clip settings can differ from what the player follows. */
+  draft?: boolean;
   /** Preset and scene in the rig now; the first clip starts with these. */
   rig: { preset: string; scene: string };
 }) {
@@ -147,7 +152,8 @@ export function SongTimeline(props: {
   const clips: SongChange[] = changes.length
     ? inOrder(changes)
     : [{ ...props.rig, id: 'start', at: 0, room: {}, rest: false, fade: 0 }];
-  const now = changeAt(clips, position) ?? clips[0]!;
+  const active = changeAt(clips, position);
+  const now = active ?? clips[0]!;
   const next = clips.find((clip) => clip.at > position);
   const clip = clips.find((c) => c.id === picked) ?? now;
   const index = clips.indexOf(clip);
@@ -216,6 +222,21 @@ export function SongTimeline(props: {
   const missing = clips.filter(
     (c) => !c.rest && !presets.find((p) => p.id === c.preset)?.loaded,
   );
+  const current = () => {
+    if (props.playbackWarning)
+      return ['Playback warning', props.playbackWarning];
+    if (props.draft)
+      return ['Unsaved draft', props.following ? sound(now) : 'Follow off'];
+    if (!props.following) return ['Follow off', 'Play manually'];
+    if (!active) return ['Before the first clip', 'Play manually'];
+    if (missing.includes(active))
+      return ['Previous sound', nameOf(active.preset) + ' is not loaded'];
+    return [
+      sound(now),
+      parts.length || now.rest ? whoPlays(now) : 'Not split into stems',
+    ];
+  };
+  const [headline, detail] = current();
   const lanes = wide
     ? parts
     : parts.filter((p) => clips.some((c) => !c.rest && p in c.room));
@@ -280,14 +301,20 @@ export function SongTimeline(props: {
       }}
     >
       <header className="flex items-center justify-between gap-3">
-        <p className="grid min-w-0" aria-label="Playing now">
-          <strong className="truncate text-lg font-semibold">
-            {sound(now)}
-          </strong>
-          <span className="truncate text-sm text-muted-foreground">
-            {parts.length ? whoPlays(now) : 'Not split into stems'}
+        <div
+          role="group"
+          className="grid min-w-0"
+          aria-label="Timeline at playhead"
+          aria-live={props.playbackWarning ? undefined : 'polite'}
+        >
+          <strong className="truncate text-lg font-semibold">{headline}</strong>
+          <span
+            role={props.playbackWarning ? 'alert' : undefined}
+            className="text-sm wrap-anywhere text-muted-foreground"
+          >
+            {detail}
           </span>
-        </p>
+        </div>
         <label className="flex shrink-0 items-center gap-2 text-sm font-medium">
           Follow
           <Switch
@@ -297,6 +324,7 @@ export function SongTimeline(props: {
           />
         </label>
       </header>
+      {props.recovery}
 
       <div className="flex items-center gap-1">
         <Button
@@ -434,10 +462,11 @@ export function SongTimeline(props: {
         </p>
       )}
       {props.status}
-      {missing.length > 0 && (
+      {props.following && missing.length > 0 && (
         <p role="status" className="text-sm">
-          {[...new Set(missing.map((c) => nameOf(c.preset)))].join(', ')} is not
-          loaded. Load it in the Rig, or the sound before it carries on.
+          Not loaded:{' '}
+          {[...new Set(missing.map((c) => nameOf(c.preset)))].join(', ')}. Load
+          missing presets in the Rig or the previous sound will continue.
         </p>
       )}
 
@@ -1080,7 +1109,7 @@ function SoundTool({ clip, presets, edit }: ToolProps) {
   );
 }
 
-/** One tap each; long lists scroll sideways. */
+/** Show short lists in full. Keep long lists within the clip panel. */
 function Choices({
   label,
   value,
@@ -1092,13 +1121,25 @@ function Choices({
   options: [id: string, name: string][];
   onChange: (id: string) => void;
 }) {
+  const group = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const box = group.current;
+    const selected = box?.querySelector<HTMLElement>('[aria-pressed=true]');
+    if (!box || !selected) return;
+    const top = selected.offsetTop;
+    const bottom = top + selected.offsetHeight;
+    if (top < box.scrollTop) box.scrollTop = top;
+    else if (bottom > box.scrollTop + box.clientHeight)
+      box.scrollTop = bottom - box.clientHeight;
+  }, [value, options.length]);
   return (
     <div className="grid min-w-0 gap-1">
       <Label>{label}</Label>
       <div
         role="group"
         aria-label={label}
-        className="flex [scrollbar-width:none] gap-2 overflow-x-auto"
+        ref={group}
+        className="relative flex max-h-40 flex-wrap gap-2 overflow-y-auto"
       >
         {options.map(([id, name]) => (
           <button
@@ -1107,7 +1148,7 @@ function Choices({
             aria-pressed={id === value}
             onClick={() => onChange(id)}
             className={cn(
-              'min-h-touch shrink-0 rounded-lg border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+              'min-h-touch max-w-full rounded-lg border px-3 text-sm font-medium wrap-anywhere focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
               id === value
                 ? 'border-foreground bg-foreground text-background'
                 : 'border-input',

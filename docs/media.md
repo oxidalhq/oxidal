@@ -135,18 +135,29 @@ guitar stem back from 4:00.
 - Zoom in with the buttons or a pinch. Times are kept in milliseconds.
 - **Quick** blends for 10 ms, so a change does not click. A fade lasts up to 4
   seconds.
-- Edits are saved on the device a moment after you make them. The device follows
-  the timeline by itself, so you can close the page.
+- You can close the editor while saving. Wait for **Timeline saved** before
+  refreshing or closing the tab. On a phone the mini player shows saves in
+  progress and any failure. Tap the track to see the saved revision or reopen
+  **Timeline**. The device plays the saved timeline on its own.
+- If a save fails, your draft stays in this tab. Open **Timeline** again and
+  choose **Retry save** to retry against the original revision.
+- If another screen changed the song, **Compare with device** shows both copies.
+  Keep editing, discard your draft and reload, or replace the revision you
+  reviewed with your draft. If the saved revision changes again, compare again.
 - Jumping to any place in the song gives the sound of that place.
 - Turn **Follow** off to play the song without its changes. They stay saved.
 - A rest ends when the song stops, so your guitar always comes back.
-- Protect lets the song follow its timeline and blocks edits.
+- Protect lets you turn **Follow** on or off. It blocks changes to the clips.
 
 Limits:
 
 - Only loaded presets can start without a gap. When a preset is not loaded, the
-  sound before it carries on and the timeline says so. A new version of a preset
-  is used in place of the one you chose.
+  previous sound carries on and the timeline says so. If the previous part was
+  a rest, the guitar fades back in with the last available sound. The same
+  applies if the requested scene cannot start after a rest. If the guitar cannot
+  come back, the timeline warns you. Stop playback to end the rest.
+- If the loaded preset is a newer version of the one you chose, the song uses
+  the loaded version.
 - Levels for the parts of the track need a split song that plays its stems.
 - Stem levels change at the exact sample. A preset, scene or rest is sent early
   and starts within a few milliseconds of its time.

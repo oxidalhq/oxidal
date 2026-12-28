@@ -35,6 +35,7 @@ import { PerformPlayerRow } from './PerformPlayerRow';
 import { BackingPanelBody, MediaSheets } from './PlayerSheet';
 import { type SessionMedia, SessionMediaContext } from './sessionMedia';
 import { SessionMediaProvider } from './SessionMediaProvider';
+import { TimelineDraftContext, TimelineDrafts } from './timelineDrafts';
 
 vi.mock('../../api', async (original) => ({
   ...(await original<typeof import('../../api')>()),
@@ -159,6 +160,33 @@ function asPhone() {
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
 }
+
+it('shows the unsaved timeline on the phone only for its own song', () => {
+  asPhone();
+  const drafts = new TimelineDrafts();
+  vi.spyOn(drafts, 'status').mockImplementation((source) =>
+    source === 't1' ? 'failed' : undefined,
+  );
+  const strip = (id: string) => {
+    const player = snapshot('ready');
+    return (
+      <SessionMediaContext.Provider
+        value={media({
+          player: { ...player, track: { ...player.track!, id } },
+        })}
+      >
+        <TimelineDraftContext value={drafts}>
+          <PhoneMiniPlayer />
+        </TimelineDraftContext>
+      </SessionMediaContext.Provider>
+    );
+  };
+  const view = render(strip('t1'));
+  expect(screen.getByRole('alert')).toHaveTextContent('Timeline not saved');
+  expect(screen.getByText('Rehearsal 01')).toBeVisible();
+  view.rerender(strip('t2'));
+  expect(screen.queryByRole('alert')).toBeNull();
+});
 
 it('hides the phone mini player until a track is cued', () => {
   asPhone();
