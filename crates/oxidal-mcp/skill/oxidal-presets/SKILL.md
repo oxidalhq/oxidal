@@ -114,6 +114,15 @@ Oxidal has its own Splitter, Player and chord sheets. Never suggest another prog
 
 Write the chord sheet in ChordPro from what the player gave you, with `{start_of_verse}`, `{end_of_verse}`, `{start_of_chorus}`, `{end_of_chorus}` and chords as `[Am]`. Never write out lyrics that the player did not give. Scenes do not change by themselves during a song.
 
+## Notes
+
+`add_note` keeps words with a preset and never changes its sound. `read_preset` shows the ones that are there as `player_notes`.
+
+- **With `scene`:** one short line that Gig Mode shows below the scene name. Write what the hands must do, such as "Neck pickup, volume at 7".
+- **Without `scene`:** a card on the rig's map, for a riff, a reminder or why the rig is built this way.
+
+Add notes when the player asks, or offer them after a rig with scenes that need explaining.
+
 ## Words players use
 
 | They say          | Try, one at a time                                                                         |

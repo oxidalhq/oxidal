@@ -63,6 +63,8 @@ you chat in. A small local model may choose the wrong tools, so start with
 - **Songs:** ask for a backing track without the guitar and give the chords.
   Oxidal splits the song itself and joins the track and the chord sheet to the
   preset. Add the song in the Player first, because a program cannot send audio.
+- **Notes:** ask for a note on a scene, which Gig Mode shows, or on the rig's
+  map. A program adds notes and keeps the ones you wrote.
 - Factory presets are never changed. A program that wants to change one makes a
   copy in **Mine**.
 - Programs cannot hear. They choose from names, descriptions, settings and

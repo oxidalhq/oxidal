@@ -5,7 +5,7 @@
 //! Nothing here deletes, overwrites, downloads or changes device settings.
 use crate::{
     device::{Device, Setup, add_line, new_id},
-    edit, guide,
+    edit, guide, notes,
     recipe::{self, Capture, PREFIX, Shelf},
     songs,
 };
@@ -222,6 +222,17 @@ impl Tools {
             "check_preset" => self.check_preset(args),
             "remember_taste" => self.remember(args),
             "find_song" => songs::find(self.device()?, text(args, "query")),
+            "add_note" => {
+                let revision = revision(args)?;
+                self.load_plugins()?;
+                self.load_captures()?;
+                let saved = self.device()?.get(&format!("presets/rigs/{revision}"))?;
+                // The chain only decides how far down the note goes.
+                let recipe = self
+                    .open_recipe(&revision, &saved["manifest"])
+                    .map_or(Value::Null, |(recipe, _)| recipe);
+                notes::add(self.device()?, args, &recipe)
+            }
             "prepare_song" => songs::prepare(self.device()?, args),
             "archive_preset" => self.archive(args),
             "load_preset" => self.load_preset(args),
@@ -324,8 +335,9 @@ impl Tools {
             && let Ok((recipe, notes)) = self.open_recipe(&revision, &saved["manifest"])
         {
             let chain = recipe::sketch(&recipe, &self.shelf(String::new()));
+            let player_notes = notes::read(self.device()?, &revision, &saved["manifest"]);
             return Ok(
-                json!({"name": saved["manifest"]["name"], "chain": chain, "recipe": recipe, "notes": notes}),
+                json!({"name": saved["manifest"]["name"], "chain": chain, "recipe": recipe, "notes": notes, "player_notes": player_notes}),
             );
         }
         let device = self.device()?;
@@ -1261,6 +1273,12 @@ pub const LIST: &[Tool] = &[
         access: Access::Create,
         about: "Gets a song ready to play along with. Oxidal's own Splitter separates it on the device, then this makes a backing track without the player's part, saves the chord sheet and joins both to a preset. Splitting takes minutes: call it again with the same values until finished is true. The song must already be in Oxidal's player, see find_song. It also works with only a chord sheet and a preset. The player's own sheets, tracks and links are never replaced.",
         input: r##"{"type":"object","properties":{"song":{"type":"string","description":"Song ID from find_song"},"without":{"type":"array","items":{"type":"string","enum":["vocals","drums","bass","other","guitar","piano"]},"description":"Parts to leave out. Usually guitar, which is what it does without this."},"preset":{"type":"string","description":"Revision of the preset to join them to"},"chord_sheet":{"type":"object","required":["title","text"],"properties":{"title":{"type":"string"},"text":{"type":"string","description":"ChordPro made from what the player gave you, such as {start_of_verse} and [Am]words. Never write out lyrics that the player did not give."}}}}}"##,
+    },
+    Tool {
+        name: "add_note",
+        access: Access::Create,
+        about: "Adds a note to a preset without changing its sound. With scene: one line of up to 80 characters that Gig Mode shows below that scene's name, such as \"Neck pickup, palm mute\". Without scene: a card on the rig's map for anything longer. Notes the player already has stay. For a whole song's lyrics and chords use the chord_sheet of prepare_song.",
+        input: r##"{"type":"object","required":["revision","text"],"properties":{"revision":{"type":"string"},"text":{"type":"string","description":"A map note can use **bold**, *italic* and line breaks"},"scene":{"type":"string","description":"Name of the scene"},"chords":{"type":"boolean","description":"Map note in fixed-width text, so chords stay above their words"},"gig":{"type":"boolean","description":"Show the map note in Perform too"},"replace":{"type":"boolean","description":"Replace a scene note that the player agreed to lose"}}}"##,
     },
     Tool {
         name: "remember_taste",
