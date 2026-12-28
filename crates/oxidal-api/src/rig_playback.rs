@@ -119,6 +119,8 @@ struct Export {
     working: bool,
 }
 struct Owner {
+    /// The next sound change waits for this moment in the song.
+    timed: Option<oxidal_engine::protocol::SongTime>,
     morphs: Arc<crate::morph::Store>,
     morph_sent: Option<(String, u64, u64)>,
     change: Arc<Change>,
@@ -462,6 +464,20 @@ impl Owner {
         error
     }
     async fn exchange(&mut self, request: &WorkerRequest) -> Result<WorkerReply, String> {
+        let timed = matches!(
+            request,
+            WorkerRequest::Switch { .. }
+                | WorkerRequest::RecallSwitch { .. }
+                | WorkerRequest::Scene { .. }
+                | WorkerRequest::HostUtility { .. }
+        )
+        .then(|| self.timed.take())
+        .flatten()
+        .map(|song| WorkerRequest::At {
+            song,
+            request: Box::new(request.clone()),
+        });
+        let request = timed.as_ref().unwrap_or(request);
         let worker = self.worker.as_mut().ok_or("Mixed audio is not running")?;
         tokio::time::timeout(
             Duration::from_secs(if matches!(request, WorkerRequest::Authoring { .. }) {
@@ -1194,6 +1210,18 @@ impl Owner {
                 self.change.admits(AudioChangeOwner::Mixed, false, None)?;
                 self.command_with_scene(action, false, false, Some(scene))
                     .await
+            }
+
+            OwnerRequest::Timed {
+                action,
+                scene,
+                song,
+            } => {
+                self.change.admits(AudioChangeOwner::Mixed, false, None)?;
+                self.timed = Some(song);
+                let result = self.command_with_scene(action, false, false, scene).await;
+                self.timed = None;
+                result
             }
 
             OwnerRequest::Action(command) => {
@@ -2283,6 +2311,7 @@ impl RigPlayback {
             runtime: config.preset_dir.join("rig-runtime"),
             worker: None,
             export: None,
+            timed: None,
             rollback: None,
             restored_error: None,
             recovery_path,
@@ -2485,6 +2514,26 @@ impl RigPlayback {
         let access = self.library_access.clone().read_owned().await;
         self.send_recall(OwnerRequest::Occurrence { action, scene }, Some(access))
             .await
+    }
+
+    /// A sound change that begins when the song reaches `song`, or now.
+    pub(super) async fn dispatch_at(
+        &self,
+        action: RigAudioCommand,
+        scene: Option<String>,
+        song: Option<oxidal_engine::protocol::SongTime>,
+    ) -> Reply {
+        let access = self.library_access.clone().read_owned().await;
+        let request = match (song, scene) {
+            (Some(song), scene) => OwnerRequest::Timed {
+                action,
+                scene,
+                song,
+            },
+            (None, Some(scene)) => OwnerRequest::Occurrence { action, scene },
+            (None, None) => OwnerRequest::Action(action),
+        };
+        self.send_recall(request, Some(access)).await
     }
 
     pub(super) async fn confirm_occurrence(

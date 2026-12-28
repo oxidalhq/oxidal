@@ -1862,7 +1862,7 @@ impl Owner {
         match request {
             OwnerRequest::Tempo { .. } => Err("Native playback has no linked effects".into()),
 
-            OwnerRequest::Occurrence { .. } => {
+            OwnerRequest::Occurrence { .. } | OwnerRequest::Timed { .. } => {
                 Err("Only Mixed presets have starting scenes".into())
             }
             OwnerRequest::Action(command) => {

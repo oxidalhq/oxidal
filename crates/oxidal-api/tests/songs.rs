@@ -722,6 +722,44 @@ async fn prepared_song_mixes_save_reopen_cue_and_export_both_stem_counts() {
         let (status, _) = json_request(&app, "GET", &stretch(refused), Value::Null).await;
         assert_ne!(status, 200);
     }
+    // The saved mix and its song share one timeline, kept through a restart.
+    let timeline = format!("/media/songs/{asset}/timeline");
+    let (status, empty) = json_request(&app, "GET", &timeline, Value::Null).await;
+    assert_eq!(status, 200, "{empty}");
+    assert_eq!(empty["source"], source);
+    assert_eq!(empty["timeline"]["changes"], json!([]));
+    let change = |id: &str, at: u32| {
+        json!({"id": id, "atMs": at, "preset": {"id": "p", "name": "Glass Clean", "revision": "r"},
+            "scene": null, "room": [{"role": "vocals", "db": null}], "rest": false, "fadeMs": 1000})
+    };
+    let edit = |expected: u64, changes: Value| json!({"expected": expected, "following": true, "changes": changes});
+    let (status, written) = json_request(
+        &app,
+        "PUT",
+        &timeline,
+        edit(0, json!([change("a", 0), change("b", 250)])),
+    )
+    .await;
+    assert_eq!(status, 200, "{written}");
+    assert_eq!(written["presets"][0]["loaded"], false);
+    let (status, _) = json_request(&app, "PUT", &timeline, edit(0, json!([]))).await;
+    assert_eq!(status, 409, "another screen saved first");
+    let (status, _) = json_request(
+        &app,
+        "PUT",
+        &timeline,
+        edit(1, json!([change("a", 0), change("b", 50)])),
+    )
+    .await;
+    assert_eq!(status, 400);
+    let (_, kept) = json_request(
+        &app,
+        "GET",
+        &format!("/media/songs/{source}/timeline"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(kept["timeline"], written["timeline"]);
     let midi_toggle = async |id: &str, kind: &str| {
         let (status, receipt) = json_request(
             &app,

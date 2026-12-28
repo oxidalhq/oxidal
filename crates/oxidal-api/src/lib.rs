@@ -61,6 +61,7 @@ mod setup;
 mod sheets;
 mod song_api;
 mod song_links;
+mod song_timeline;
 mod songs;
 mod split_jobs;
 mod split_models;
@@ -218,6 +219,8 @@ pub struct Contract {
     pub metronome_state: metronome::MetronomeState,
     pub metronome_request: metronome::MetronomeRequest,
     pub player_snapshot: player::PlayerSnapshot,
+    pub song_timeline: song_timeline::TimelineView,
+    pub save_song_timeline: song_timeline::SaveTimeline,
     pub player_request: player::PlayerRequest,
     pub player_order: player::PlayerOrder,
     pub venue_state: venues::VenueState,
@@ -412,6 +415,7 @@ struct Shared {
     sheet_write: std::sync::Mutex<()>,
     split_jobs: split_jobs::Jobs,
     player: player::Player,
+    song_timelines: song_timeline::Timelines,
     switch_gates: tokio::sync::Mutex<switch_layout::Gates>,
     tempo: tempo::Tempo,
     metronome: metronome::Metronome,
@@ -528,6 +532,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
                 .with_file_name("splitter-models"),
         ),
         player,
+        song_timelines: song_timeline::Timelines::default(),
         switch_gates: Default::default(),
         tempo: tempo::Tempo::load(config.preset_dir.join("tempo.json")),
         metronome: metronome::Metronome::load(config.preset_dir.join("metronome.json")),
@@ -612,6 +617,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
     boosts::watch_playback(Arc::downgrade(&shared));
     midi_recall::start(Arc::downgrade(&shared), midi_event_rx);
     player::follow(Arc::downgrade(&shared));
+    song_timeline::follow(Arc::downgrade(&shared));
     tempo::follow(Arc::downgrade(&shared));
     metronome::follow(Arc::downgrade(&shared));
     venues::expire(Arc::downgrade(&shared));
@@ -919,6 +925,10 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         .merge(sheets::routes())
         .route("/media/songs", get(song_api::list))
         .route("/media/songs/{source}", get(song_api::view))
+        .route(
+            "/media/songs/{source}/timeline",
+            get(song_timeline::view).put(song_timeline::save),
+        )
         .route("/media/songs/import-stems", post(song_api::import_stems))
         .route(
             "/media/songs/{source}/splits/{split}",

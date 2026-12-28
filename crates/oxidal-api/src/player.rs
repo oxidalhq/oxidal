@@ -696,6 +696,23 @@ async fn send(shared: &Shared, command: BackingCommand) -> Result<(), Refusal> {
 /// Sends a host utility to whichever audio owner is running (native, graph
 /// or mixed); refused when no audio runs.
 pub(crate) async fn send_utility(shared: &Shared, utility: HostUtility) -> Result<(), Refusal> {
+    // A new worker knows no plan, so each play brings the song's stem levels.
+    if let HostUtility::Backing {
+        command: BackingCommand::Play {
+            stems: Some(stems), ..
+        },
+    }
+    | HostUtility::CountInPlay {
+        command: BackingCommand::Play {
+            stems: Some(stems), ..
+        },
+    } = &utility
+    {
+        let cues = crate::song_timeline::cues(shared, stems.source).await;
+        if let Some(command) = cues {
+            Box::pin(send_utility(shared, HostUtility::Backing { command })).await?;
+        }
+    }
     use oxidal_audio::lifecycle::{AudioAction, AudioCommand, AudioPhase};
     use oxidal_engine::protocol::{RigAudioAction, RigAudioCommand};
     use oxidal_lv2::protocol::{GraphAudioAction, GraphAudioCommand};

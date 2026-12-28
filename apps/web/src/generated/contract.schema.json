@@ -358,6 +358,9 @@
     "rig_sleep_plan": {
       "$ref": "#/$defs/RigSleepPlan"
     },
+    "save_song_timeline": {
+      "$ref": "#/$defs/SaveTimeline"
+    },
     "scene_blend_update": {
       "$ref": "#/$defs/BlendUpdate"
     },
@@ -453,6 +456,9 @@
     },
     "song_start_split": {
       "$ref": "#/$defs/StartSplit"
+    },
+    "song_timeline": {
+      "$ref": "#/$defs/TimelineView"
     },
     "song_view": {
       "$ref": "#/$defs/SongView"
@@ -590,6 +596,8 @@
     "metronome_state",
     "metronome_request",
     "player_snapshot",
+    "song_timeline",
+    "save_song_timeline",
     "player_request",
     "player_order",
     "venue_state",
@@ -14079,6 +14087,28 @@
       "additionalProperties": false,
       "required": ["source_session", "source_control_revision", "running"]
     },
+    "SaveTimeline": {
+      "type": "object",
+      "properties": {
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TimelineChange"
+          }
+        },
+        "expected": {
+          "description": "The revision being edited.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "following": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["expected", "following", "changes"]
+    },
     "SavedGraph": {
       "type": "object",
       "properties": {
@@ -15560,6 +15590,28 @@
       },
       "additionalProperties": false,
       "required": ["songs"]
+    },
+    "SongTimeline": {
+      "type": "object",
+      "properties": {
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TimelineChange"
+          }
+        },
+        "following": {
+          "description": "Off keeps the changes but plays the song without them.",
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["revision", "following", "changes"]
     },
     "SongView": {
       "type": "object",
@@ -17402,6 +17454,159 @@
       },
       "additionalProperties": false,
       "required": ["output"]
+    },
+    "TimelineChange": {
+      "description": "What plays from `atMs` until the next change.",
+      "type": "object",
+      "properties": {
+        "atMs": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "fadeMs": {
+          "description": "How long it blends with the part before. 0 is the quickest blend.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "id": {
+          "type": "string"
+        },
+        "preset": {
+          "$ref": "#/$defs/TimelinePreset"
+        },
+        "rest": {
+          "description": "Nothing to play: the guitar is silent and the track plays every part.",
+          "type": "boolean"
+        },
+        "room": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TimelineRoom"
+          }
+        },
+        "scene": {
+          "description": "A scene ID of the preset. None keeps the scene it starts on.",
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false,
+      "required": ["id", "atMs", "preset", "room", "rest", "fadeMs"]
+    },
+    "TimelineChoice": {
+      "type": "object",
+      "properties": {
+        "loaded": {
+          "description": "Only a loaded preset can start without a gap.",
+          "type": "boolean"
+        },
+        "preset": {
+          "$ref": "#/$defs/TimelinePreset"
+        },
+        "scenes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TimelineScene"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": ["preset", "scenes", "loaded"]
+    },
+    "TimelinePreset": {
+      "description": "A preset by its identity, which stays the same when it gets a new version.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "revision": {
+          "description": "The version chosen in the editor.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["id", "name", "revision"]
+    },
+    "TimelineRoom": {
+      "type": "object",
+      "properties": {
+        "db": {
+          "description": "How much this part of the track is turned down. None mutes it.",
+          "type": ["number", "null"],
+          "format": "float"
+        },
+        "role": {
+          "$ref": "#/$defs/StemRole"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["role"]
+    },
+    "TimelineScene": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["id", "name"]
+    },
+    "TimelineSound": {
+      "type": "object",
+      "properties": {
+        "preset": {
+          "type": "string"
+        },
+        "scene": {
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false,
+      "required": ["preset"]
+    },
+    "TimelineView": {
+      "type": "object",
+      "properties": {
+        "notice": {
+          "description": "Why the last change was not made.",
+          "type": ["string", "null"]
+        },
+        "playing": {
+          "description": "The preset and scene in the rig now.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimelineSound"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "presets": {
+          "description": "The loaded presets in their order, then those a change still names.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TimelineChoice"
+          }
+        },
+        "source": {
+          "type": "string"
+        },
+        "timeline": {
+          "$ref": "#/$defs/SongTimeline"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["source", "timeline", "presets"]
     },
     "Timing": {
       "type": "object",

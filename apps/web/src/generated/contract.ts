@@ -1715,6 +1715,7 @@ export interface Contract {
   rig_native_sources: RigNativeSource[];
   rig_publish: RigPublish;
   rig_sleep_plan: RigSleepPlan;
+  save_song_timeline: SaveTimeline;
   scene_blend_update: BlendUpdate;
   scene_blends: Blends;
   scene_draft: SceneDraftState;
@@ -1747,6 +1748,7 @@ export interface Contract {
   song_split_job: SplitJob;
   song_split_options: Options;
   song_start_split: StartSplit;
+  song_timeline: TimelineView;
   song_view: SongView;
   splitter_install: InstallSplitterModel;
   splitter_setup: SplitterSetup;
@@ -5501,6 +5503,53 @@ export interface SleepBranch {
    */
   sends: string[];
 }
+export interface SaveTimeline {
+  changes: TimelineChange[];
+  /**
+   * The revision being edited.
+   */
+  expected: number;
+  following: boolean;
+}
+/**
+ * What plays from `atMs` until the next change.
+ */
+export interface TimelineChange {
+  atMs: number;
+  /**
+   * How long it blends with the part before. 0 is the quickest blend.
+   */
+  fadeMs: number;
+  id: string;
+  preset: TimelinePreset;
+  /**
+   * Nothing to play: the guitar is silent and the track plays every part.
+   */
+  rest: boolean;
+  room: TimelineRoom[];
+  /**
+   * A scene ID of the preset. None keeps the scene it starts on.
+   */
+  scene?: string | null;
+}
+/**
+ * A preset by its identity, which stays the same when it gets a new version.
+ */
+export interface TimelinePreset {
+  id: string;
+  name: string;
+  /**
+   * The version chosen in the editor.
+   */
+  revision: string;
+}
+export interface TimelineRoom {
+  /**
+   * How much this part of the track is turned down. None mutes it.
+   */
+  db?: number | null;
+  role: StemRole;
+}
 /**
  * Sets one preset's blend; 0 returns it to trails.
  */
@@ -5844,6 +5893,46 @@ export interface Options {
 export interface StartSplit {
   mode: SplitMode;
   requestId: string;
+}
+export interface TimelineView {
+  /**
+   * Why the last change was not made.
+   */
+  notice?: string | null;
+  /**
+   * The preset and scene in the rig now.
+   */
+  playing?: TimelineSound | null;
+  /**
+   * The loaded presets in their order, then those a change still names.
+   */
+  presets: TimelineChoice[];
+  source: string;
+  timeline: SongTimeline;
+}
+export interface TimelineSound {
+  preset: string;
+  scene?: string | null;
+}
+export interface TimelineChoice {
+  /**
+   * Only a loaded preset can start without a gap.
+   */
+  loaded: boolean;
+  preset: TimelinePreset;
+  scenes: TimelineScene[];
+}
+export interface TimelineScene {
+  id: string;
+  name: string;
+}
+export interface SongTimeline {
+  changes: TimelineChange[];
+  /**
+   * Off keeps the changes but plays the song without them.
+   */
+  following: boolean;
+  revision: number;
 }
 export interface InstallSplitterModel {
   /**

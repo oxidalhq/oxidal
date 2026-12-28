@@ -393,6 +393,81 @@ async fn select_scene(shared: &Shared, state: &RigAudioState, id: &str) -> Resul
     Ok(format!("Playing scene {}", scene.name))
 }
 
+/// A sound for one part of a song. `fade_ms` is how long it blends with the
+/// sound before; `song` holds the change until the backing track gets there.
+pub(crate) struct SongSound<'a> {
+    pub revision: &'a str,
+    pub scene: Option<&'a str>,
+    pub fade_ms: u32,
+    pub song: Option<oxidal_engine::protocol::SongTime>,
+}
+
+/// Plays a loaded preset and scene for the song. Does nothing when that is
+/// what plays already.
+pub(crate) async fn song_sound(shared: &Shared, sound: SongSound<'_>) -> Result<(), String> {
+    let _guard = shared.set_recall.try_lock().map_err(|_| BUSY)?;
+    let state = playing(shared)?;
+    let config = state.configured.as_ref().ok_or("No playing rig")?;
+    let control = state.control.as_ref().ok_or("No playing rig")?;
+    let (session, expected_revision) = (control.session.clone(), control.revision);
+    let same = config.revision == sound.revision;
+    let action = if same {
+        let Some(scene) = sound
+            .scene
+            .filter(|id| control.scene.as_deref() != Some(id))
+        else {
+            return Ok(());
+        };
+        RigAudioAction::Scene {
+            command: SceneCommand {
+                session,
+                expected_revision,
+                scene: scene.into(),
+                release_ms: (sound.fade_ms > 0).then_some(sound.fade_ms),
+                native_bypass_preview: None,
+            },
+        }
+    } else {
+        let rate = config.stream.input.sample_rate;
+        RigAudioAction::Switch {
+            command: SwitchCommand {
+                session,
+                expected_revision,
+                revision: sound.revision.into(),
+                fade_frames: (rate * sound.fade_ms.max(10) / 1000).max(2),
+            },
+        }
+    };
+    let mut action = RigAudioCommand {
+        session: state.session.clone(),
+        expected_revision: state.revision,
+        action,
+    };
+    // A quick change to a louder sound turns down first. In a slow one the
+    // new sound starts silent, so its level can follow.
+    if sound.fade_ms < 250 {
+        crate::rig_playback::prepare_gain(shared, &mut action, sound.scene).await?;
+    }
+    let scene = sound.scene.filter(|_| !same).map(str::to_owned);
+    let result = shared
+        .rig_playback
+        .dispatch_at(action, scene, sound.song)
+        .await;
+    crate::boosts::follow(shared).await;
+    result?;
+    // The set list stays on its song when only the sound changes.
+    if !same
+        && let Ok(mut cursor) = shared.set_position.lock()
+        && let Some(last) = cursor.as_mut()
+        && last.session == state.session
+        && last.row.entry.preset.kind == LibraryKind::Rig
+        && last.sound() == config.revision
+    {
+        last.bank_sound = Some(sound.revision.into());
+    }
+    Ok(())
+}
+
 pub(crate) async fn switch_bank(
     shared: &Arc<Shared>,
     id: &str,

@@ -579,7 +579,7 @@ impl Owner {
                 }
             }
 
-            OwnerRequest::Occurrence { .. } => {
+            OwnerRequest::Occurrence { .. } | OwnerRequest::Timed { .. } => {
                 Err("Only Mixed presets have starting scenes".into())
             }
             OwnerRequest::Action(command) => {

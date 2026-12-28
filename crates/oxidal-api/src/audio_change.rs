@@ -172,6 +172,12 @@ pub(super) enum OwnerRequest<C> {
         action: C,
         scene: String,
     },
+    /// Hold the sound change until the backing track gets there.
+    Timed {
+        action: C,
+        scene: Option<String>,
+        song: oxidal_engine::protocol::SongTime,
+    },
     Apply {
         id: String,
         action: C,
