@@ -256,7 +256,17 @@ impl Tools {
     fn find_preset(&mut self, args: &Value) -> Result<Value, String> {
         let device = self.device()?;
         let details = device.get("presets/details")?;
-        let rigs = device.pages("presets/rigs", "presets")?;
+        let catalog = device.get("presets/catalog")?;
+        // What the player archived is out of sight, here too.
+        let hidden: std::collections::BTreeSet<&str> = list(&catalog, "items")
+            .iter()
+            .filter(|i| i["archived"] == true || i["superseded"] == true)
+            .map(|i| text(i, "id"))
+            .collect();
+        let mut rigs = device.pages("presets/rigs", "presets")?;
+        rigs.retain(|r| {
+            !hidden.contains(text(r, "revision")) && (args["mine"] != true || r["origin"] == "mine")
+        });
         let query = text(args, "query");
         let wanted = |key: &str, held: &Value| {
             args[key].as_str().is_none_or(|w| {
@@ -287,12 +297,12 @@ impl Tools {
                 held,
                 rig["blocks"]
             );
-            let points = score(&all, query);
+            let points = score(&all, query) + 3 * score(text(rig, "name"), query);
             if !query.is_empty() && points == 0 {
                 continue;
             }
             found.push((points, json!({
-                "revision": rig["revision"], "name": rig["name"], "scenes": rig["scenes"], "genres": more["genres"], "era": more["era"],
+                "revision": rig["revision"], "name": rig["name"], "mine": rig["origin"] == "mine", "scenes": rig["scenes"], "genres": more["genres"], "era": more["era"],
                 "techniques": more["techniques"], "inspiration": short(text(more, "inspiration"), 260),
                 "description": short(text(held, "description"), 260)})));
         }
@@ -1202,8 +1212,8 @@ pub const LIST: &[Tool] = &[
     Tool {
         name: "find_preset",
         access: Access::Look,
-        about: "Searches the presets on the device. Results are ranked by how many of your words match, across names, genres, techniques, gear and written notes on what inspired each one. A player or band is rarely named, so describe the sound and gear instead, then judge the inspiration text yourself.",
-        input: r##"{"type":"object","properties":{"query":{"type":"string"},"genre":{"type":"string"},"technique":{"type":"string"},"limit":{"type":"integer"}}}"##,
+        about: "Searches the presets on the device. Results are ranked by how many of your words match, across names, genres, techniques, gear and written notes on what inspired each one. A player or band is rarely named, so describe the sound and gear instead, then judge the inspiration text yourself. Presets that AI programs made are in Mine, with names that start with \"AI - \".",
+        input: r##"{"type":"object","properties":{"query":{"type":"string"},"mine":{"type":"boolean","description":"Only the player's own presets"},"genre":{"type":"string"},"technique":{"type":"string"},"limit":{"type":"integer"}}}"##,
     },
     Tool {
         name: "read_preset",
