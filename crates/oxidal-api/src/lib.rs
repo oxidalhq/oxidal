@@ -614,6 +614,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
     metronome::follow(Arc::downgrade(&shared));
     venues::expire(Arc::downgrade(&shared));
     capture::follow(Arc::downgrade(&shared));
+    song_links::follow_saves(Arc::downgrade(&shared));
     let stopped = WorkersStopped {
         audio: shared.playback.finished.clone(),
         graph: shared.graph_playback.finished.clone(),

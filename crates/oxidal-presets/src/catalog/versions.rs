@@ -383,6 +383,13 @@ impl CatalogStore {
             VersionAction::Publish { content } => {
                 let key = kind.key(&content)?;
                 if family.default_version == edit.version {
+                    // Saving over a replaced version would hide the new sound.
+                    let old = kind.key(&edit.expected_content)?;
+                    if self.preferences.superseded.contains(&old) {
+                        return Err(Error::Conflict(
+                            "This preset was saved again somewhere else. Load the latest version, or save a copy",
+                        ));
+                    }
                     self.move_default_content(
                         &mut candidate,
                         kind.key(&edit.expected_content)?,
@@ -492,6 +499,37 @@ mod tests {
                 .catalog_revision,
             reply.catalog_revision
         );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_replaced_version_cannot_be_saved_over() {
+        let root = std::env::temp_dir().join(format!("oxidal-replaced-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let kind = LibraryKind::Rig;
+        let (first, second, third) = ("c".repeat(64), "d".repeat(64), "e".repeat(64));
+        CatalogStore::open(root.clone())
+            .unwrap()
+            .supersede(kind, &first, &second)
+            .unwrap();
+        let save = |from: &str| {
+            let catalog = CatalogStore::open(root.clone()).unwrap();
+            let logical = catalog.logical_source(kind, from).unwrap();
+            let view = catalog.versions(kind, &logical).unwrap();
+            let target = oxidal_audio::lifecycle::VersionTarget {
+                first: logical,
+                version: "main".into(),
+                expected_content: from.into(),
+                expected_revision: view.catalog_revision,
+                request_id: format!("save-{}", &from[..1]),
+            };
+            CatalogStore::publish_version(&root, kind, from, target, &third, || Ok(()))
+        };
+        assert!(matches!(save(&first), Err(Error::Conflict(_))));
+        save(&second).unwrap();
+        let after = CatalogStore::open(root.clone()).unwrap();
+        assert!(after.visible(kind, &third).unwrap());
+        assert!(!after.visible(kind, &second).unwrap());
         fs::remove_dir_all(root).unwrap();
     }
 

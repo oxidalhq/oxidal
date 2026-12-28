@@ -84,6 +84,48 @@ pub struct Update {
 /// lock for minutes, so saving a preset must not wait for that one.
 static WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+/// Saving the playing rig over its preset happens in the background, so its
+/// backing track and chord sheet move when that save has finished.
+pub(super) fn follow_saves(shared: std::sync::Weak<Shared>) {
+    let Some(mut states) = shared.upgrade().map(|s| s.rig_playback.subscribe()) else {
+        return;
+    };
+    tokio::spawn(async move {
+        let mut last = None;
+        while states.changed().await.is_ok() {
+            let Some((old, new)) = states.borrow_and_update().save.as_ref().and_then(|save| {
+                let done = !save.running && save.error.is_none();
+                done.then(|| Some((save.replaces.clone()?, save.saved_revision.clone()?)))?
+            }) else {
+                continue;
+            };
+            if last.replace((old.clone(), new.clone())) == Some((old.clone(), new.clone())) {
+                continue;
+            }
+            let Some(shared) = shared.upgrade() else {
+                return;
+            };
+            let work = tokio::task::spawn_blocking(move || {
+                let kind = LibraryKind::Rig;
+                // A save to a version that is not the main one leaves the preset
+                // where it was, and its songs with it.
+                let moved = oxidal_presets::CatalogStore::open(shared.config.preset_dir.clone())
+                    .and_then(|catalog| catalog.is_superseded(kind, &old))
+                    .unwrap_or(false);
+                if let (true, Ok(media)) = (moved, &shared.media) {
+                    let (old, new) = (
+                        LibraryReference { kind, id: old },
+                        LibraryReference { kind, id: new },
+                    );
+                    let _ = follow(media, &old, &new);
+                    crate::sheets::follow(&shared, media, &old, &new);
+                }
+            });
+            let _ = work.await;
+        }
+    });
+}
+
 /// A saved preset keeps its backing track when a new version replaces it.
 pub(crate) fn follow(
     store: &Store,

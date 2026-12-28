@@ -505,13 +505,21 @@ fn save_with_assets(
         {
             return Err("Choose an owned rig version".into());
         }
+        // A second save in one session replaces the version that the first one
+        // made, while the rig still plays from the version it started with.
+        let earlier = target.expected_content.clone();
+        if earlier != request.settings.revision
+            && store.manifest(&earlier).map_err(|e| e.to_string())?.id != original.manifest().id
+        {
+            return Err("The selected version belongs to another preset".into());
+        }
         let revision = bundle.revision().to_owned();
         let kind = oxidal_presets::LibraryKind::Rig;
         let version = target.version.clone();
         let result = oxidal_presets::CatalogStore::publish_export(
             root,
             kind,
-            &request.settings.revision,
+            &earlier,
             target,
             &revision,
             input_hash.as_deref(),
@@ -519,7 +527,7 @@ fn save_with_assets(
                 store.save(&bundle)?;
                 let source = oxidal_presets::LibraryReference {
                     kind,
-                    id: request.settings.revision.clone(),
+                    id: earlier.clone(),
                 };
                 let dest = oxidal_presets::LibraryReference {
                     kind,

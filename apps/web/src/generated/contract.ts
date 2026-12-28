@@ -5259,6 +5259,10 @@ export interface StompGroupState {
 export interface SaveState {
   copy_id?: string | null;
   error?: string | null;
+  /**
+   * The version this save takes the place of; empty for a new preset.
+   */
+  replaces?: string | null;
   running: boolean;
   saved_revision?: string | null;
   source_control_revision: number;

@@ -554,7 +554,42 @@ async fn scene_bypass_survives_mixed_worker_restart_and_independent_save() {
         store.read(&published).unwrap().manifest().name,
         "Sounding scene revision"
     );
+    // The rig still plays from the version it started with. A second save goes
+    // over the first one, never over the version that was already replaced.
+    let family = get(&client, &url, &versions).await;
+    let version = |content: &str, id: &str| {
+        json!({"kind":"save_version","name":"Sounding scene revision","target":{
+            "first": saved, "expected_content": content, "expected_revision": family["catalog_revision"],
+            "version":"main","request_id": id}
+        })
+    };
+    let state = get(&client, &url, "rig-audio").await;
+    assert_eq!(state["save"]["replaces"], saved);
     let gain = json!({"kind":"lv2","node":"amp","symbol":"gain"});
+    let louder = apply(&client, &url, set(&state, gain.clone(), -9.0)).await;
+    apply(&client, &url, version(&published, "mixed-scene-save-again")).await;
+    let mut again = Value::Null;
+    for _ in 0..200 {
+        again = get(&client, &url, "rig-audio").await["save"].clone();
+        if again["running"] == false {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert_eq!(again["error"], Value::Null, "{again}");
+    assert_eq!(again["replaces"], published);
+    let catalog = get(&client, &url, "presets/catalog").await;
+    let shown = |id: &Value| {
+        catalog["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["id"] == *id)
+            .map(|i| i["archived"] == false)
+    };
+    assert_eq!(shown(&again["saved_revision"]), Some(true));
+    assert_eq!(shown(&json!(published)), Some(false));
+    apply(&client, &url, set(&louder, gain.clone(), -6.0)).await;
     let before_edit = get(&client, &url, "rig-audio").await;
     let edited = apply(&client, &url, set(&before_edit, gain.clone(), -15.0)).await;
     assert_eq!(control(&edited, &gain), -15.0);

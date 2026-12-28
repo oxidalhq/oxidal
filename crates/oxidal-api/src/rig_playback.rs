@@ -963,6 +963,18 @@ impl Owner {
             name: name.clone(),
         };
         let source = request.settings.revision.clone();
+        let replaces = target.as_ref().map(|t| t.expected_content.clone());
+        // Only the version that plays, or the one this session saved from it.
+        if replaces.as_ref().is_some_and(|content| {
+            *content != source
+                && !self.state.save.as_ref().is_some_and(|save| {
+                    save.replaces.is_some()
+                        && save.source_session == control.session
+                        && save.saved_revision.as_ref() == Some(content)
+                })
+        }) {
+            return Err("This preset was saved again somewhere else. Load it to continue from the latest version, or save a copy.".into());
+        }
         let input = match target {
             Some(version_target) => oxidal_audio::lifecycle::SaveInput::Version {
                 request,
@@ -1008,6 +1020,7 @@ impl Owner {
         self.state.save = Some(SaveState {
             copy_id,
             working,
+            replaces,
             source_session: control.session.clone(),
             source_control_revision: control.revision,
             running: true,

@@ -13982,6 +13982,10 @@
         "error": {
           "type": ["string", "null"]
         },
+        "replaces": {
+          "description": "The version this save takes the place of; empty for a new preset.",
+          "type": ["string", "null"]
+        },
         "running": {
           "type": "boolean"
         },

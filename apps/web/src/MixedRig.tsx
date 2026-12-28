@@ -162,6 +162,14 @@ export function MixedRig(props: {
     !state.save?.running &&
     !!name.trim() &&
     !saveStale;
+  // After a save, the rig plays on from the version it started with, and the
+  // next save goes over the newer one.
+  const latest =
+    state.save?.replaces &&
+    state.save.saved_revision &&
+    state.save.source_session === state.control?.session
+      ? state.save.saved_revision
+      : rig.revision;
   const bank = running && (
     <LiveBank
       key={performing ? 'perform' : 'edit'}
@@ -675,25 +683,23 @@ export function MixedRig(props: {
                         {busy ? 'Saving…' : copyOnEdit ? 'Save a copy' : 'Save'}
                       </Button>
                     </FormGrid>
-                    {!copyOnEdit &&
-                      rig.sourceOrigin === 'mine' &&
-                      rig.revision && (
-                        <SaveSoundVersion
-                          key={rig.revision}
-                          kind="rig"
-                          source={rig.revision}
-                          name={name}
-                          disabled={
-                            disabled ||
-                            !matching ||
-                            !!edit ||
-                            busy ||
-                            !!state.save?.running ||
-                            saveStale
-                          }
-                          onSave={saveCopy}
-                        />
-                      )}
+                    {!copyOnEdit && rig.sourceOrigin === 'mine' && latest && (
+                      <SaveSoundVersion
+                        key={latest}
+                        kind="rig"
+                        source={latest}
+                        name={name}
+                        disabled={
+                          disabled ||
+                          !matching ||
+                          !!edit ||
+                          busy ||
+                          !!state.save?.running ||
+                          saveStale
+                        }
+                        onSave={saveCopy}
+                      />
+                    )}
                     {saveStale && (
                       <p role="status">
                         The rig changed. Close and reopen Save copy.
