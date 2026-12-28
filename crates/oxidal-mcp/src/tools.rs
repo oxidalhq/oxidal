@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 //! What Claude or Codex can do. Each tool gives facts or makes one safe change.
-//! Nothing here deletes, overwrites, downloads or changes device settings.
+//! See docs/ai-assistants.md for live edits and their limits.
 use crate::{
     app,
     device::{Device, Setup, add_line, new_id},
@@ -39,14 +39,32 @@ impl Access {
 
 #[derive(Debug, Clone)]
 struct Undo {
+    checkpoint: String,
+    revision: u64,
     session: String,
+    source: String,
+    scene: Option<String>,
+    applied: f64,
     target: Value,
     was: f64,
     label: String,
 }
+impl Undo {
+    // Editing different scenes can produce the same unnamed scene. Only
+    // continue the history across writes that we confirmed ourselves.
+    fn matches(&self, control: &Value) -> bool {
+        control["revision"].as_u64() == Some(self.revision)
+            && text(control, "session") == self.session
+            && text(control, "source_revision") == self.source
+            && control["scene"].as_str() == self.scene.as_deref()
+            && control["scene_transitioning"] != true
+    }
+}
+
 #[derive(Debug)]
 pub struct Tools {
     setup: Setup,
+    connection: String,
     device: Option<Device>,
     pub access: Access,
     captures: Option<BTreeMap<String, Capture>>,
@@ -96,6 +114,7 @@ impl Tools {
     pub fn new(access: Access, setup: Setup) -> Self {
         Self {
             setup,
+            connection: format!("local-{access:?}"),
             device: None,
             access,
             captures: None,
@@ -107,6 +126,12 @@ impl Tools {
             heard: listen::Heard::default(),
             read: Instant::now(),
         }
+    }
+    /// Bind the journal to the stable device-side assistant ID, never the key.
+    pub fn for_assistant(access: Access, setup: Setup, id: u64) -> Self {
+        let mut tools = Self::new(access, setup);
+        tools.connection = format!("assistant-{id:016x}");
+        tools
     }
     pub fn taste_file(&self) -> &Path {
         &self.setup.taste
@@ -196,6 +221,116 @@ impl Tools {
                 "{name} is off for this connection. The player can allow it with a higher access level."
             ));
         }
+        if name == "session" {
+            let begin = args["action"] == "begin";
+            let Some(mut session) =
+                crate::session::Session::open(&self.setup, &self.connection, begin)?
+            else {
+                if args["action"] == "status" {
+                    return Ok(json!({"state":"none"}));
+                }
+                return Err("Start a session first.".into());
+            };
+            return session.run(&self.setup, args);
+        }
+        if name == "timeline" && args.get("save").is_some() && self.access < Access::Play {
+            return Err("Changing the timeline requires Play.".into());
+        }
+        let read_only = matches!(
+            name,
+            "guide"
+                | "find_preset"
+                | "find_song"
+                | "read_preset"
+                | "find_gear"
+                | "look"
+                | "check_preset"
+        ) || (name == "timeline" && args.get("save").is_none())
+            || (name == "app" && !app::is_change(args));
+        if read_only
+            || self.access == Access::Look
+            || (name == "listen" && args["record"] == "cancel")
+        {
+            return self.perform(name, args);
+        }
+        let Some(session) = crate::session::Session::open(&self.setup, &self.connection, false)?
+        else {
+            return self.perform(name, args);
+        };
+        let Some(path) = session.recording()? else {
+            return self.perform(name, args);
+        };
+        let consequence = match name {
+            "prepare_song" => {
+                Some("New sheets, split stems and mixes remain in the library after restore.")
+            }
+            "listen" if args["record"].is_string() || !list(args, "sounds").is_empty() => Some(
+                "Recording, analysis, kept takes and clips sent to a program cannot be undone.",
+            ),
+            "remember_taste" => Some("Saved taste notes remain in the file after restore."),
+            "app" | "morph" | "load_preset" | "play_scene" => {
+                Some("Live playback and settings cannot be restored by the session.")
+            }
+            "save_changes" => {
+                Some("The live rig and any exported files remain after restoring saved versions.")
+            }
+            "adjust" | "undo" if name == "adjust" || args["preview"] != true => {
+                Some("A live adjustment requires separate Undo before a rig change or restart.")
+            }
+            "build_preset" | "edit_preset"
+                if args["play"] == true || args["only_check"] != true =>
+            {
+                Some(
+                    "Rendered captures, level settings and live playback may remain. New presets are archived, never deleted.",
+                )
+            }
+            _ => None,
+        };
+        let pending = if let Some(reason) = consequence {
+            if args["confirm_consequences"] != true {
+                return Err(format!(
+                    "{reason} Explain this to the player and ask before sending confirm_consequences."
+                ));
+            }
+            Some(crate::session::intent(
+                &path,
+                json!({"kind":"effect","target":name,"consequence":reason}),
+            )?)
+        } else {
+            None
+        };
+        self.device()?;
+        if let Some(d) = &mut self.device {
+            d.recording = Some(path.clone())
+        }
+        let result = self.perform(name, args);
+        if let Some(d) = &mut self.device {
+            d.recording = None
+        }
+        if let Some(index) = pending {
+            let mut outcome = json!({"completed":result.is_ok()});
+            if let Ok(value) = &result {
+                for key in [
+                    "revision",
+                    "checkpoint",
+                    "now",
+                    "was",
+                    "control",
+                    "sheet",
+                    "finished",
+                    "recording_now",
+                ] {
+                    if let Some(v) = value.get(key) {
+                        outcome[key] = v.clone()
+                    }
+                }
+            }
+            crate::session::receipt(&path, index, outcome)?;
+        }
+        result
+    }
+
+    fn perform(&mut self, name: &str, args: &Value) -> Result<Value, String> {
         // The player may have installed something since.
         if self.read.elapsed() > Duration::from_secs(300) {
             self.captures = None;
@@ -209,7 +344,7 @@ impl Tools {
                 Err(why)
                     if (why.starts_with("rig_audio_state_conflict")
                         || why.starts_with("Finish the current rig change"))
-                        && ["play_scene", "adjust", "undo", "morph", "app"].contains(&name) =>
+                        && ["play_scene", "morph", "app"].contains(&name) =>
                 {
                     std::thread::sleep(Duration::from_millis(300));
                 }
@@ -221,6 +356,7 @@ impl Tools {
     fn dispatch(&mut self, name: &str, args: &Value) -> Result<Value, String> {
         match name {
             "look" => self.look(),
+            "timeline" => crate::session::timeline(self.device()?,args),
             "find_preset" => self.find_preset(args),
             "read_preset" => self.read_preset(args),
             "find_gear" => self.find_gear(args),
@@ -263,13 +399,12 @@ impl Tools {
             "find_song" => songs::find(self.device()?, text(args, "query")),
             "add_note" => {
                 let revision = revision(args)?;
-                self.load_plugins()?;
-                self.load_captures()?;
                 let saved = self.device()?.get(&format!("presets/rigs/{revision}"))?;
                 // The chain only decides how far down the note goes.
-                let recipe = self
-                    .open_recipe(&revision, &saved["manifest"])
-                    .map_or(Value::Null, |(recipe, _)| recipe);
+                let recipe = if args["scene"].is_string(){Value::Null}else{
+                    self.open_recipe(&revision, &saved["manifest"])
+                        .map_or(Value::Null, |(recipe, _)| recipe)
+                };
                 notes::add(self.device()?, args, &recipe)
             }
             "prepare_song" => songs::prepare(self.device()?, args),
@@ -277,7 +412,7 @@ impl Tools {
             "load_preset" => self.load_preset(args),
             "play_scene" => self.play_scene(args),
             "adjust" => self.adjust(args),
-            "undo" => self.undo(),
+            "undo" => self.undo(args),
             "morph" => morph::run(self.device()?, args),
             "save_changes" => self.save_changes(args),
             "app" if app::is_change(args) && self.access < Access::Play => {
@@ -945,6 +1080,12 @@ impl Tools {
         if note.is_empty() {
             return Err("Say what the player liked or disliked.".into());
         }
+        // Taste notes are written here, outside the preset API's Protect check.
+        match self.device()?.get("protect")?["on"].as_bool() {
+            Some(false) => {}
+            Some(true) => return Err("Protect is on. The taste note was not saved.".into()),
+            None => return Err("Could not check Protect. The taste note was not saved.".into()),
+        }
         add_line(self.taste_file(), &format!("- {note}")).map_err(|e| e.to_string())?;
         Ok(json!({"remembered": note}))
     }
@@ -1109,12 +1250,36 @@ impl Tools {
         } else { "" }}))
     }
 
-    fn set(&mut self, target: &Value, value: f64) -> Result<Value, String> {
-        let device = self.device()?;
-        let rig = device.get("rig-audio")?;
+    // Use the revisions of the exact snapshot we checked. A fresh read here
+    // could silently replace a newer edit with our old value.
+    fn set(&mut self, rig: &Value, target: &Value, value: f64) -> Result<(Value, u64), String> {
         let control = &rig["control"];
-        device.post("rig-audio", &json!({"session": rig["session"], "expected_revision": rig["revision"], "action": {"kind": "control", "command": {
-            "session": control["session"], "expected_revision": control["revision"], "target": target, "value": value}}}))
+        if control["scene_transitioning"] == true {
+            return Err("Wait for the scene change to finish before adjusting a control.".into());
+        }
+        let revision = control["revision"]
+            .as_u64()
+            .and_then(|r| r.checked_add(1))
+            .ok_or("Cannot confirm the current control revision. Check the rig.")?;
+        let after = self.device()?.post("rig-audio", &json!({"session": rig["session"], "expected_revision": rig["revision"], "action": {"kind": "control", "command": {
+            "session": control["session"], "expected_revision": control["revision"], "target": target, "value": value}}}))?;
+        // The API reads the rig again after the write. Another edit may
+        // already have landed, or a sleeping branch may still be waking.
+        let read = &after["control"];
+        let actual = list(read, "controls")
+            .iter()
+            .find(|c| c["target"] == *target)
+            .and_then(|c| c["value"].as_f64());
+        if after["session"] != rig["session"]
+            || read["session"] != control["session"]
+            || read["source_revision"] != control["source_revision"]
+            || read["revision"].as_u64() != Some(revision)
+            || read["scene_transitioning"] == true
+            || !(actual == Some(value) || actual == Some(f64::from(value as f32)))
+        {
+            return Err("The device accepted the command but the change could not be confirmed. Check the rig before trying again.".into());
+        }
+        Ok((after, revision))
     }
     fn adjust(&mut self, args: &Value) -> Result<Value, String> {
         let wanted = text(args, "control").to_owned();
@@ -1128,7 +1293,6 @@ impl Tools {
             .ok_or("No control has that ID. Use look for the list.")?
             .clone();
         let session = text(&rig["control"], "session");
-        self.undo.retain(|u| u.session == session);
         let was = held["value"].as_f64().ok_or("That control has no value")?;
         let value = match (args["value"].as_f64(), args["change"].as_f64()) {
             (Some(v), None) => v,
@@ -1145,21 +1309,37 @@ impl Tools {
                 text(&held, "label")
             ));
         }
-        let after = self.set(&held["target"], value)?;
+        let checkpoint = new_id()?;
+        let (after, revision) = self.set(&rig, &held["target"], value)?;
+        if self
+            .undo
+            .last()
+            .is_some_and(|entry| !entry.matches(&rig["control"]))
+        {
+            self.undo.clear();
+        }
         let now = list(&after["control"], "controls")
             .iter()
             .find(|c| c["target"] == held["target"])
             .cloned()
             .unwrap_or(Value::Null);
+        let applied = now["value"].as_f64().ok_or(
+            "The device accepted the change but did not report the new value. Check the rig before trying again."
+        )?;
         self.undo.push(Undo {
-            session: text(&rig["control"], "session").into(),
+            checkpoint: checkpoint.clone(),
+            revision,
+            session: session.to_owned(),
+            source: text(&rig["control"], "source_revision").to_owned(),
+            scene: after["control"]["scene"].as_str().map(str::to_owned),
+            applied,
             target: held["target"].clone(),
             was,
             label: text(&held, "label").into(),
         });
         Ok(
             json!({"control": held["label"], "was": was, "was_shown": held["display"], "now": now["value"], "now_shown": now["display"],
-            "note": "Playing now, not saved. undo puts it back."}),
+            "checkpoint": checkpoint, "note": "Live change only. Pass this checkpoint to undo to put it back."}),
         )
     }
     /// Keeps what plays now, as the app's Save does.
@@ -1209,6 +1389,26 @@ impl Tools {
                 "first": text(family, "logical_id").trim_start_matches("rig:"), "version": version["id"],
                 "expected_content": version["content"], "expected_revision": view["catalog_revision"], "request_id": crate::device::new_id()?}})
         };
+        // A live export finishes asynchronously. Capture its old version before
+        // requesting the export and confirm only the worker's completed save.
+        let export = if let Some(file) = &device.recording {
+            let mut next = manifest.clone();
+            next["name"] = json!(name);
+            let from = if copy {
+                Value::Null
+            } else {
+                json!({"kind":"rig","id":latest})
+            };
+            let entry = crate::session_presets::capture(
+                device,
+                "presets/rigs",
+                &json!({"source":from,"manifest_json":next.to_string(),"version_target":action["target"]}),
+            )?;
+            let index = crate::session::intent(file, entry.clone())?;
+            Some((file, index, entry))
+        } else {
+            None
+        };
         let mut after = device.post("rig-audio", &json!({"session": rig["session"], "expected_revision": rig["revision"], "action": action}))?;
         // The device saves in the background while the sound goes on.
         for _ in 0..60 {
@@ -1229,6 +1429,26 @@ impl Tools {
             );
         }
         let revision = text(save, "saved_revision").to_owned();
+        if let Some((file, index, mut entry)) = export {
+            if save["source_session"] != control["session"] {
+                return Err(
+                    "The export belongs to another live session. Review the saved version.".into(),
+                );
+            }
+            let document = device.get(&format!("presets/rigs/{revision}"))?;
+            if copy {
+                let id = document["manifest"]["id"]
+                    .as_str()
+                    .ok_or("Missing saved preset ID.")?;
+                if id == text(&manifest, "id") {
+                    return Err("Cannot confirm the new copy. Review it in Mine.".into());
+                }
+                entry["request"]["id"] = json!(id);
+                entry["target"] = json!(format!("preset:{id}"));
+            }
+            let saved = crate::session_presets::confirm(device, &entry, &document)?;
+            crate::session::complete_export(file, index, entry, saved)?;
+        }
         let mut result =
             json!({"saved": true, "name": name, "revision": revision, "new_preset": copy});
         if copy && let Err(why) = leave_out_of_set(device, &revision) {
@@ -1295,18 +1515,57 @@ impl Tools {
         };
         Ok(result)
     }
-    fn undo(&mut self) -> Result<Value, String> {
+    fn undo(&mut self, args: &Value) -> Result<Value, String> {
         let last = self.undo.last().ok_or("There is nothing to undo.")?.clone();
-        let rig = self.device()?.get("rig-audio")?;
-        if text(&rig["control"], "session") != last.session {
-            self.undo.clear();
+        if let Some(id) = args.get("checkpoint")
+            && id.as_str() != Some(&last.checkpoint)
+        {
             return Err(
-                "Another preset or session is playing now, so the earlier changes are gone.".into(),
+                "That checkpoint is no longer the latest adjustment. Preview undo first.".into(),
             );
         }
-        self.set(&last.target, last.was)?;
+        let preview = match args.get("preview") {
+            None => false,
+            Some(flag) => flag.as_bool().ok_or("Use true or false for preview.")?,
+        };
+        let rig = self.device()?.get("rig-audio")?;
+        let control = &rig["control"];
+        if text(control, "session") != last.session {
+            return Err("Another preset or session is playing. No control changed.".into());
+        }
+        if !last.matches(control) {
+            return Err(
+                "The playing sound changed. Check the preset and scene before undoing.".into(),
+            );
+        }
+        let current = list(control, "controls")
+            .iter()
+            .find(|c| c["target"] == last.target)
+            .and_then(|c| c["value"].as_f64());
+        if current != Some(last.applied) {
+            return Err(
+                "That control changed after the adjustment. Its current value was left alone."
+                    .into(),
+            );
+        }
+        if preview {
+            return Ok(json!({"checkpoint": last.checkpoint, "control": last.label,
+                "from": last.applied, "to": last.was, "scope": "One live adjustment only"}));
+        }
+        let (response, revision) = self.set(&rig, &last.target, last.was)?;
+        let restored = list(&response["control"], "controls")
+            .iter()
+            .find(|c| c["target"] == last.target)
+            .and_then(|c| c["value"].as_f64());
+        if restored != Some(last.was) {
+            return Err("The device did not confirm the restored value. Check the rig.".into());
+        }
         self.undo.pop();
-        Ok(json!({"undone": last.label, "now": last.was, "more_to_undo": self.undo.len()}))
+        if let Some(previous) = self.undo.last_mut() {
+            previous.revision = revision;
+        }
+        Ok(json!({"undone": last.label, "checkpoint": last.checkpoint,
+            "now": last.was, "more_to_undo": self.undo.len()}))
     }
 }
 
@@ -1474,15 +1733,86 @@ pub struct Tool {
     input: &'static str,
 }
 impl Tool {
-    pub fn describe(&self) -> Value {
-        let input: Value = serde_json::from_str(self.input).unwrap_or(json!({"type": "object"}));
+    pub fn describe(&self, access: Access) -> Value {
+        let mut input: Value =
+            serde_json::from_str(self.input).unwrap_or(json!({"type": "object"}));
+        // A listed tool can mix reads and writes. Describe only the arguments
+        // available on this connection. Dispatch still checks every call.
+        if access < Access::Play
+            && let Some(fields) = input["properties"].as_object_mut()
+        {
+            match self.name {
+                "timeline" => {
+                    fields.remove("save");
+                }
+                "app" => {
+                    fields.remove("request");
+                }
+                "listen" => {
+                    fields.remove("record");
+                    if access == Access::Look
+                        && let Some(sound) = fields.get_mut("sounds")
+                        && let Some(options) = sound["items"]["properties"].as_object_mut()
+                    {
+                        options.remove("keep");
+                    }
+                }
+                "build_preset" | "edit_preset" => {
+                    fields.remove("play");
+                    fields.remove("discard_unsaved");
+                }
+                _ => {}
+            }
+        }
+        if access >= Access::Create
+            && matches!(
+                self.name,
+                "prepare_song"
+                    | "listen"
+                    | "remember_taste"
+                    | "app"
+                    | "morph"
+                    | "load_preset"
+                    | "play_scene"
+                    | "save_changes"
+                    | "adjust"
+                    | "undo"
+                    | "build_preset"
+                    | "edit_preset"
+            )
+        {
+            input["properties"]["confirm_consequences"] = json!({"type":"boolean","description":"Only after the player agrees to the stated irreversible effects in an open session."});
+        }
+        let read_only = match self.name {
+            "timeline" => access < Access::Play,
+            "listen" => access == Access::Look,
+            "app" => access < Access::Play,
+            _ => self.access == Access::Look,
+        };
+        let destructive = self.access == Access::Play
+            || matches!(self.name, "archive_preset" | "session")
+            || (self.name == "timeline" && access == Access::Play)
+            || (access == Access::Play
+                && matches!(self.name, "app" | "listen" | "build_preset" | "edit_preset"));
         json!({"name": self.name, "description": self.about, "inputSchema": input, "annotations": {
-            "readOnlyHint": self.access == Access::Look, "destructiveHint": self.access == Access::Play, "openWorldHint": false}})
+            "readOnlyHint": read_only, "destructiveHint": destructive, "openWorldHint": false}})
     }
 }
 const BY_REVISION: &str = r##"{"type":"object","properties":{"revision":{"type":"string","description":"The preset's 64 character revision"}},"required":["revision"]}"##;
 const NOTHING: &str = r##"{"type":"object","properties":{}}"##;
 pub const LIST: &[Tool] = &[
+    Tool {
+        name: "session",
+        access: Access::Create,
+        about: "Begin a durable session before editing. Checkpoint before a group of changes. Preview all changes for keep or discard, or preview a checkpoint ID to undo changes since it. Show conflicts and permanent effects to the player. Only after confirmation pass the returned review ID. After interruption use status, preview, then resume. Live control Undo is separate.",
+        input: r##"{"type":"object","required":["action"],"properties":{"action":{"type":"string","enum":["begin","status","checkpoint","preview","undo","discard","resume","keep"]},"name":{"type":"string"},"checkpoint":{"type":"string"},"review":{"type":"string"}}}"##,
+    },
+    Tool {
+        name: "timeline",
+        access: Access::Create,
+        about: "Read the saved song timeline from a song or mix ID. With Play and an open session, save a reviewed replacement only if the player requests it. Use expected equal to the read revision and preserve all unaffected changes.",
+        input: r##"{"type":"object","required":["source"],"properties":{"source":{"type":"string"},"save":{"type":"object","required":["expected","following","changes"],"properties":{"expected":{"type":"integer"},"following":{"type":"boolean"},"changes":{"type":"array","items":{"type":"object"}}}}}}"##,
+    },
     Tool {
         name: "guide",
         access: Access::Look,
@@ -1611,10 +1941,43 @@ pub const LIST: &[Tool] = &[
     Tool {
         name: "undo",
         access: Access::Play,
-        input: NOTHING,
-        about: "Puts back the last change made with adjust.",
+        input: r##"{"type":"object","properties":{"preview":{"type":"boolean","description":"Show the change without applying it"},"checkpoint":{"type":"string","description":"Only undo if this is the latest adjustment"}}}"##,
+        about: "Puts back one live adjustment. Preview first or pass the checkpoint returned by adjust. Stops after any other live control edit. Saved edits are outside this history.",
     },
 ];
+
+#[cfg(test)]
+#[test]
+fn taste_notes_need_an_explicitly_unlocked_device() {
+    use std::sync::Arc;
+
+    let path = std::env::temp_dir().join(format!("oxidal-taste-{}.md", new_id().unwrap()));
+    std::fs::write(&path, "- Original\n").unwrap();
+    for state in [json!({"on":true}), json!({}), json!({"on":false})] {
+        let unlocked = state["on"] == false;
+        let setup = Setup {
+            direct: Some(Arc::new(move |method, route, _| {
+                assert_eq!((method, route), ("GET", "/api/v1/protect"));
+                Ok((200, state.to_string()))
+            })),
+            taste: path.clone(),
+            models: None,
+        };
+        let mut tools = Tools::new(Access::Create, setup);
+        let result = tools.call("remember_taste", &json!({"note":"New"}));
+        if unlocked {
+            result.unwrap();
+            assert_eq!(
+                std::fs::read_to_string(&path).unwrap(),
+                "- Original\n- New\n"
+            );
+        } else {
+            assert!(result.unwrap_err().contains("Protect"));
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), "- Original\n");
+        }
+    }
+    std::fs::remove_file(path).unwrap();
+}
 
 #[cfg(test)]
 mod scene_tests {
@@ -1646,5 +2009,240 @@ mod scene_tests {
         let same =
             json!({"extensions": {"urn:oxidal:scenes:3": {"scenes": [scene("a"), scene("b")]}}});
         assert_eq!(closest(&same, &live), None);
+    }
+}
+
+#[cfg(test)]
+mod checkpoint_tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+
+    struct Rig {
+        state: Value,
+        writes: u32,
+        concurrent_edit: bool,
+        after_write: Option<fn(&mut Value)>,
+    }
+
+    fn example() -> (Tools, Arc<Mutex<Rig>>) {
+        let rig = Arc::new(Mutex::new(Rig {
+            state: json!({
+                "session":"device", "revision":1,
+                "control":{
+                    "session":"session-a", "revision":10, "source_revision":"preset-a", "scene":"clean",
+                    "controls":[
+                        {"label":"Mix", "target":{"kind":"lv2", "node":"echo","symbol":"mix"}, "value":30.0},
+                        {"label":"Time", "target":{"kind":"lv2", "node":"echo","symbol":"time"}, "value":100.0}
+                    ]
+                }
+            }),
+            writes: 0,
+            concurrent_edit: false,
+            after_write: None,
+        }));
+        let shared = Arc::clone(&rig);
+        let setup = Setup {
+            direct: Some(Arc::new(move |method, path, body| {
+                assert_eq!(path, "/api/v1/rig-audio");
+                let mut rig = shared.lock().unwrap();
+                if method == "GET" {
+                    return Ok((200, rig.state.to_string()));
+                }
+                assert_eq!(method, "POST");
+                let request: Value = serde_json::from_str(&body.unwrap()).unwrap();
+                let command = &request["action"]["command"];
+                rig.writes += 1;
+                if rig.concurrent_edit {
+                    rig.concurrent_edit = false;
+                    rig.state["control"]["controls"][0]["value"] = json!(45.0);
+                    rig.state["control"]["revision"] = json!(40);
+                }
+                let after_write = rig.after_write.take();
+                let state = &mut rig.state;
+                if request["expected_revision"] != state["revision"]
+                    || command["expected_revision"] != state["control"]["revision"]
+                {
+                    return Ok((409, json!({"error":"rig_audio_state_conflict"}).to_string()));
+                }
+                assert_eq!(command["target"], state["control"]["controls"][0]["target"]);
+                state["revision"] = json!(state["revision"].as_u64().unwrap() + 1);
+                state["control"]["revision"] =
+                    json!(state["control"]["revision"].as_u64().unwrap() + 1);
+                state["control"]["controls"][0]["value"] = command["value"].clone();
+                state["control"]["scene"] = if command["value"] == 30.0 {
+                    json!("clean")
+                } else {
+                    Value::Null
+                };
+                if let Some(edit) = after_write {
+                    edit(state);
+                }
+                Ok((200, state.to_string()))
+            })),
+            ..Default::default()
+        };
+        (Tools::new(Access::Play, setup), rig)
+    }
+
+    fn adjust(tools: &mut Tools) -> Value {
+        tools
+            .call("adjust", &json!({"control":"lv2:echo/mix","change":5}))
+            .unwrap()["checkpoint"]
+            .clone()
+    }
+
+    #[test]
+    fn preview_and_undo_leave_another_control_alone() {
+        let (mut tools, rig) = example();
+        rig.lock().unwrap().state["control"]["controls"][1]["value"] = json!(400.0);
+        let id = adjust(&mut tools);
+        assert!(id.is_string());
+        let preview = tools
+            .call("undo", &json!({"preview":true,"checkpoint":id}))
+            .unwrap();
+        assert_eq!(preview["from"], 35.0);
+        assert_eq!(preview["to"], 30.0);
+        assert_eq!(rig.lock().unwrap().writes, 1);
+        let restored = tools.call("undo", &json!({"checkpoint": id})).unwrap();
+        assert_eq!(restored["now"], 30.0);
+        assert!(tools.call("undo", &json!({"checkpoint":id})).is_err());
+        let rig = rig.lock().unwrap();
+        assert_eq!(rig.writes, 2);
+        assert_eq!(rig.state["control"]["controls"][0]["value"], 30.0);
+        assert_eq!(rig.state["control"]["controls"][1]["value"], 400.0);
+    }
+
+    #[test]
+    fn preview_of_an_older_adjustment_cannot_undo_a_newer_one() {
+        let (mut tools, rig) = example();
+        let id = adjust(&mut tools);
+        let newer = adjust(&mut tools);
+        assert_ne!(newer, id);
+        assert!(tools.call("undo", &json!({"checkpoint":id})).is_err());
+        assert!(tools.call("undo", &json!({"preview":"true"})).is_err());
+        assert_eq!(rig.lock().unwrap().writes, 2);
+        // Existing clients can still undo the top entry without a checkpoint.
+        assert_eq!(tools.call("undo", &json!({})).unwrap()["now"], 35.0);
+        assert_eq!(
+            tools.call("undo", &json!({"checkpoint":id})).unwrap()["now"],
+            30.0
+        );
+    }
+
+    #[test]
+    fn undo_refuses_a_changed_scene_preset_or_control() {
+        let (mut tools, rig) = example();
+        let id = adjust(&mut tools);
+        for (key, changed) in [
+            ("session", json!("session-b")),
+            ("source_revision", json!("preset-b")),
+            ("scene", json!("lead")),
+            ("scene_transitioning", json!(true)),
+        ] {
+            let saved = rig.lock().unwrap().state["control"][key].clone();
+            rig.lock().unwrap().state["control"][key] = changed;
+            assert!(tools.call("undo", &json!({"checkpoint":id})).is_err());
+            rig.lock().unwrap().state["control"][key] = saved;
+        }
+        rig.lock().unwrap().state["control"]["controls"][0]["value"] = json!(36.0);
+        assert!(tools.call("undo", &json!({"checkpoint":id})).is_err());
+        assert_eq!(rig.lock().unwrap().writes, 1);
+    }
+
+    #[test]
+    fn another_edit_after_preview_stops_undo_even_when_both_scenes_are_unnamed() {
+        let (mut tools, rig) = example();
+        let id = adjust(&mut tools);
+        tools
+            .call("undo", &json!({"preview":true,"checkpoint":id}))
+            .unwrap();
+        {
+            let mut rig = rig.lock().unwrap();
+            assert!(rig.state["control"]["scene"].is_null());
+            rig.state["control"]["controls"][1]["value"] = json!(400.0);
+            rig.state["control"]["revision"] = json!(13);
+        }
+        assert!(tools.call("undo", &json!({"checkpoint":id})).is_err());
+        // A later confirmed edit starts a new history.
+        adjust(&mut tools);
+        assert_eq!(tools.call("undo", &json!({})).unwrap()["more_to_undo"], 0);
+        let rig = rig.lock().unwrap();
+        assert_eq!(rig.writes, 3);
+        assert_eq!(rig.state["control"]["controls"][0]["value"], 35.0);
+        assert_eq!(rig.state["control"]["controls"][1]["value"], 400.0);
+    }
+
+    #[test]
+    fn successful_post_with_a_later_edit_neither_adds_nor_consumes_history() {
+        for undo in [true, false] {
+            let (mut tools, rig) = example();
+            let id = adjust(&mut tools);
+            rig.lock().unwrap().after_write = Some(|state| {
+                state["control"]["revision"] = json!(13);
+                state["control"]["controls"][0]["value"] = json!(45.0);
+            });
+            let result = if undo {
+                tools.call("undo", &json!({"checkpoint":id}))
+            } else {
+                tools.call("adjust", &json!({"control":"lv2:echo/mix","change":3}))
+            };
+            assert!(result.unwrap_err().contains("accepted"));
+            assert_eq!(tools.undo.len(), 1);
+            assert_eq!(tools.undo[0].checkpoint, id.as_str().unwrap());
+            assert!(tools.call("undo", &json!({})).is_err());
+            let rig = rig.lock().unwrap();
+            assert_eq!(rig.writes, 2);
+            assert_eq!(rig.state["control"]["controls"][0]["value"], 45.0);
+        }
+    }
+
+    #[test]
+    fn checkpoint_needs_a_settled_readback_of_the_same_edit() {
+        let edits: [fn(&mut Value); 6] = [
+            |state| state["control"]["revision"] = json!(12),
+            |state| state["control"]["session"] = json!("other"),
+            |state| state["control"]["source_revision"] = json!("preset-b"),
+            |state| state["control"]["scene_transitioning"] = json!(true),
+            |state| state["control"]["controls"][0]["value"] = json!(30.0),
+            |state| state["session"] = json!("other-device"),
+        ];
+        for edit in edits {
+            let (mut tools, rig) = example();
+            rig.lock().unwrap().after_write = Some(edit);
+            assert!(
+                tools
+                    .call("adjust", &json!({"control":"lv2:echo/mix","change":5}))
+                    .is_err()
+            );
+            assert!(tools.undo.is_empty());
+            assert_eq!(rig.lock().unwrap().writes, 1);
+        }
+        let (mut tools, rig) = example();
+        rig.lock().unwrap().after_write = Some(|state| {
+            state["control"]["controls"][0]["value"] = json!(f64::from(0.1_f32));
+        });
+        let result = tools
+            .call("adjust", &json!({"control":"lv2:echo/mix","value":0.1}))
+            .unwrap();
+        assert_eq!(result["now"], f64::from(0.1_f32));
+        assert_eq!(tools.call("undo", &json!({})).unwrap()["now"], 30.0);
+    }
+
+    #[test]
+    fn concurrent_writes_never_replay_an_old_adjustment_or_undo() {
+        for undo in [true, false] {
+            let (mut tools, rig) = example();
+            let id = adjust(&mut tools);
+            rig.lock().unwrap().concurrent_edit = true;
+            let result = if undo {
+                tools.call("undo", &json!({"checkpoint":id}))
+            } else {
+                tools.call("adjust", &json!({"control":"lv2:echo/mix","change":3}))
+            };
+            assert!(result.is_err());
+            let rig = rig.lock().unwrap();
+            assert_eq!(rig.writes, 2);
+            assert_eq!(rig.state["control"]["controls"][0]["value"], 45.0);
+        }
     }
 }

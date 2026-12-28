@@ -109,6 +109,9 @@ pub fn prepare(device: &Device, args: &Value) -> Result<Value, String> {
             }
             Ok((id, mode)) => {
                 let (mix, asset, made) = backing(device, song, title, &id, &mode, &without)?;
+                if !made {
+                    crate::session::reused(device, "mix", &mix)?;
+                }
                 done.push(if made {
                     format!("Made a backing track without {}.", without.join(" and "))
                 } else {
@@ -138,7 +141,7 @@ pub fn prepare(device: &Device, args: &Value) -> Result<Value, String> {
     let next = if waiting {
         "The song is being split on the device, which takes minutes and uses its processor. Tell the player, then call prepare_song again with the same values to finish."
     } else {
-        "Finished. Changing scenes is up to the player: Oxidal does not follow the song by itself."
+        "Finished. The player can open Timeline to set up scene changes and turn Follow on."
     };
     Ok(json!({"finished": !waiting, "steps": done, "sheet": kept, "next": next}))
 }
@@ -252,6 +255,7 @@ fn save_sheet(device: &Device, sheet: &Value) -> Result<(String, String), String
     for row in rows.iter().filter(|r| r["title"] == title) {
         let held = device.get(&format!("media/sheets/{}", text(row, "id")))?;
         if text(&held, "source").trim() == source {
+            crate::session::reused(device, "sheet", text(row, "id"))?;
             return Ok((
                 text(row, "id").into(),
                 "That chord sheet was already saved.".into(),

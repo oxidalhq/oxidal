@@ -20,8 +20,11 @@ to the device over your own network. Oxidal contains no AI of its own.
 4. Copy the command, paste it in a terminal on that computer and start the
    program. The page says when it is connected.
 
-Then ask in your own words, for example: "Build me a clean preset with four
-scenes: clean, rhythm, dirt and lead."
+With **Look**, try asking “What clean presets do I have?” With **Create**
+or **Play**, try “Build me a clean preset with four scenes for clean,
+rhythm, dirt and lead.” The preset prompt appears with Create and Play.
+Every level can ask for an explanation of the sound. With Create, open the
+new preset from **Mine** to try it.
 
 ### Terminal or desktop app
 
@@ -33,8 +36,10 @@ app, so one paste sets up both.
 | Claude  | Paste, then start `claude` | Paste in a terminal, reopen the app and use its **Code** tab, not ordinary chats |
 | Codex   | Paste, then start `codex`  | Paste in a terminal, reopen the app and type `/mcp` to check                     |
 
-The Codex command is for macOS, Linux and Git Bash. It adds the connection to
-`~/.codex/config.toml`.
+The Codex command works in a macOS or Linux shell or Git Bash with the
+Codex command-line app installed. It uses `$CODEX_HOME/config.toml` when you
+set that directory and `~/.codex/config.toml` otherwise. Run it in the same
+environment you use to start Codex.
 
 ### Other programs
 
@@ -54,11 +59,11 @@ you chat in. A small local model may choose the wrong tools, so start with
 
 ## What it may do
 
-| Access | What it adds                                                                                              |
-| ------ | --------------------------------------------------------------------------------------------------------- |
-| Look   | Reads presets, captures and effects, and listens to presets. Changes nothing                              |
-| Create | Saves new presets in **Mine**, edits your own, prepares songs                                             |
-| Play   | Loads presets, switches scenes, turns knobs and runs Morph while you play, and changes the settings below |
+| Access | What it adds                                                                                                          |
+| ------ | --------------------------------------------------------------------------------------------------------------------- |
+| Look   | Reads the rig, library, settings and taste notes. Can request audio clips and measurements                            |
+| Create | Saves and edits presets in **Mine**, archives AI presets, measures scenes, prepares songs, adds notes and keeps takes |
+| Play   | Changes playback, records dry guitar, saves live edits, runs Morph and changes the settings below                     |
 
 - **Songs:** ask for a backing track without the guitar and give the chords.
   Oxidal splits the song itself and joins the track and the chord sheet to the
@@ -76,13 +81,16 @@ you chat in. A small local model may choose the wrong tools, so start with
   preset.
 - **Stays with you:** Wi-Fi, passwords, the audio interface, storage, updates,
   installing effects, TONE3000 and deleting.
-- Factory presets are never changed. A program that wants to change one makes a
-  copy in **Mine**.
+- Factory and TONE3000 presets are copied to **Mine** before editing.
+- **Create** can also remember a preference in your taste notes. Ask the
+  assistant to record only preferences you explicitly choose to keep.
+  It can read existing notes while Protect is on. Saving a new note requires
+  a connection to Oxidal with Protect off.
 - What a program hears or measures only narrows the choice. Your ears decide.
 - Programs use only gear that is already on the device.
-- What you type goes to the company behind the program, with the names and
-  settings that the program reads from Oxidal and the clips it listens to. Part
-  of a song is sent as sound only when you ask to compare with it.
+- At every level your program can receive names, settings and clips. A
+  program using a remote model may send these and your messages to its AI
+  provider. Check the program's data settings before connecting it.
 
 ## Let it listen
 
@@ -97,20 +105,88 @@ long it rings out. What you are playing is not touched.
    lead too harsh?" or "Bring this closer to the guitar in that song". The song
    has to be split into six parts first.
 
-Codex can take in sound, so it gets the processed take itself. Claude cannot
-hear, so it gets measurements and a picture of the sound. Ask "keep that take"
-to save it in **Library → DI and reamps**, where you can play it and download it
-as WAV.
+A program that accepts audio can use the processed take. Otherwise ask for
+measurements and a picture of the sound. With **Create** or **Play**, ask
+“keep that take” to save it in **Library → DI and reamps**, where you can play
+it and download it as WAV.
 
 The newest recording is used unless you name another. Without one, Oxidal plays
 its test phrase. A song's guitar part is a guide, not an exact target: it holds
 other notes, studio processing and traces of other instruments.
+
+## Review and restore a session
+
+With **Create** or **Play**, ask the assistant to start a session before
+editing. Changes take effect as they are saved. A checkpoint marks a place
+you can return to. Each connection has its own session, even when two
+assistants use the same program. Finish the session before removing the
+connection. A new connection cannot resume the old one.
+
+1. Ask “Start a session and make a checkpoint before changing the lead scene.”
+2. After the edit, ask “Show me what changed and what would stay if we undo it.”
+3. Choose whether to keep the current work, undo changes since a checkpoint,
+   or discard the session's reversible changes. Ask to see the new preview if
+   anything changed in the meantime.
+
+A saved version can restore a previous sound and scenes while keeping the
+version history. A newly created preset can move into the archive. Notes
+and links are checked individually. If the current sound, version, related
+assignments or affected item no longer match, Oxidal preserves the new work
+and reports a conflict. Review each conflict before trying again. To finish
+with the remaining edits in place, choose **Keep**.
+
+Recordings, transfers, saved takes, new mixes, stems, sheets, preference
+notes and live playback may remain. Oxidal lists permanent effects for
+review. It never deletes a reused asset. A session cannot bring back an
+unsaved knob setting after the playing rig changes. Use live Undo first.
+
+### Instructions for connected programs
+
+- Call `session` with `action` set to `begin`, then `checkpoint` with an
+  optional name. Save the returned checkpoint ID. Only one session can be
+  open per connection. Use `status` to find it after a restart.
+- In an open session, explain any permanent effects to the player before
+  passing `confirm_consequences: true` for that request. A refused request
+  does not count as the player's agreement.
+- Call `preview` with a checkpoint ID for a checkpoint undo. Omit the ID
+  for a full review. Show the player the affected items, revisions and
+  conflicts. A conditional preset depends on restoring its links first.
+  Oxidal rechecks all links before changing the sound. Send the returned `review` ID with `undo`, `discard` or `keep`
+  only after the player chooses. A new edit invalidates the review.
+- After an interruption, ask for `status`. When the state is `restoring` or
+  `blocked`, use `preview` and then `resume` with the new review ID. Oxidal
+  checks existing values before writing. For an unconfirmed original save,
+  inspect the device directly before repeating it. Review-only entries
+  require separate action by the player.
+- The `timeline` tool takes the source song or mix ID. Read the returned
+  timeline first. Only **Play** can send `save` during an open session.
+  Include the reviewed revision as `expected`, the complete `changes` list
+  and the `following` switch. A rendered mix shares its song's timeline.
+
+Session records are local. Finishing a session clears the stored changes.
+They include earlier notes and clip settings while a session is open.
+The development client keeps its records in the local Oxidal configuration
+folder and checks the device address when reopening them.
 
 ## Try sounds while you play
 
 With **Play** access, keep the Rig open and ask for changes. A knob move is heard
 at once, can be undone and is not saved. A saved edit plays after a few seconds,
 with a short silence, and stays on the same scene.
+
+Ask the assistant to preview Undo to see the last live adjustment and the
+value it would restore. Each confirmed `adjust` returns a checkpoint. Pass
+that checkpoint to `undo` to check that the same adjustment is still last.
+Each assistant connection has its own history. Without a checkpoint, Undo
+targets the latest adjustment on that connection. A change by another
+program can still prevent Undo.
+
+Oxidal checks the playing session, preset, scene, control revision and knob
+value again before writing. An intervening edit in the Rig, even on a
+different knob, stops Undo because two edited scenes can both appear unnamed.
+If a change was accepted but could not be confirmed, check the rig before
+trying again. This history covers live adjustments only and ends when the
+assistant service restarts. Use a saved session for library edits.
 
 While you try edits, your other loaded rigs are set aside so that each one starts
 quickly. Ask for them back when you are done. With many rigs that can take half a

@@ -66,17 +66,17 @@ const ACCESS: Record<AssistantAccess, { name: string; meaning: string }> = {
   look: {
     name: 'Look',
     meaning:
-      'Reads your presets and gear, and listens to presets with your dry recordings. It changes nothing.',
+      'Reads your rig, library, settings and taste notes. Can request clips made from your recordings. Cannot save changes.',
   },
   create: {
     name: 'Create',
     meaning:
-      'Also saves presets in Mine and edits the ones you own. Factory presets are copied first. What you hear stays as it is.',
+      'Also edits presets in Mine, copies factory sounds, archives AI presets, prepares songs, saves takes and notes, and measures scenes. Can checkpoint a session and restore saved edits. Leaves playback alone.',
   },
   play: {
     name: 'Play',
     meaning:
-      'Also controls what you hear: presets, scenes, knobs and Morph, plus tempo, backing tracks, set list, levels and MIDI.',
+      'Also controls playback, switches sounds, records your guitar and saves live edits. Can edit song timelines and change levels, MIDI, the set list and the start-up preset.',
   },
 };
 
@@ -105,7 +105,7 @@ function guides(program: AssistantProgram, url: string, key: string): Guide[] {
     ];
   }
   if (program === 'codex') {
-    const text = `codex mcp remove oxidal; printf '\\n[mcp_servers.oxidal]\\nurl = "%s"\\nhttp_headers = { Authorization = "Bearer %s" }\\n' ${url} ${key} >> ~/.codex/config.toml`;
+    const text = `(dir="\${CODEX_HOME:-$HOME/.codex}" && mkdir -p "$dir" && codex mcp remove oxidal && printf '\\n[mcp_servers.oxidal]\\nurl = "%s"\\nhttp_headers = { Authorization = "Bearer %s" }\\n' ${url} ${key} >> "$dir/config.toml")`;
     return [
       { place: 'Terminal', label: paste, text, then: 'Then start codex.' },
       {
@@ -199,7 +199,6 @@ function Trouble({
 }) {
   const program = called(id);
   const problems = [
-    // Codex takes its setup from a file, so it needs no command of its own.
     ...(id === 'claude'
       ? [
           {
@@ -207,7 +206,14 @@ function Trouble({
             fix: 'You have only the desktop app. Install Claude Code for the terminal once, then paste again. The app uses the same connection.',
           },
         ]
-      : []),
+      : id === 'codex'
+        ? [
+            {
+              see: '“Command not found: codex”',
+              fix: 'Install the Codex command-line app, reopen the terminal and paste again.',
+            },
+          ]
+        : []),
     {
       see: '“Refused” or “unable to connect” on a Mac',
       fix: `Open System Settings, Privacy & Security, Local Network and turn on ${id === 'other' ? 'the program' : program} or your terminal app.`,
@@ -385,7 +391,9 @@ function AddAssistant({
                     <strong className="font-medium text-foreground">
                       {called(program)} is connected.
                     </strong>{' '}
-                    Try: “Build me a clean preset with four scenes.”
+                    {access === 'look'
+                      ? 'Try asking “What clean presets do I have?”'
+                      : 'Try asking “Build me a clean preset with four scenes.”'}
                   </>
                 ) : (
                   'Waiting for its first request.'
@@ -432,6 +440,10 @@ function AddAssistant({
                 </SegmentedControl>
                 <Caption aria-live="polite" className="min-h-[3.75rem]">
                   {ACCESS[access].meaning}
+                </Caption>
+                <Caption>
+                  At every level, your program may send text and audio clips to
+                  its AI provider.
                 </Caption>
               </div>
               <FormField>

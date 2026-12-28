@@ -98,3 +98,28 @@ it('makes a key, shows it in the command and removes the program only after a ye
   await user.click(await screen.findByRole('button', { name: 'Remove' }));
   expect(assistants).toHaveBeenCalledWith({ action: 'remove', id: 'a1' });
 });
+
+it('explains each access level and cancels setup without adding an assistant', async () => {
+  const user = userEvent.setup();
+  vi.mocked(deviceCertificate).mockRejectedValue(new Error('none'));
+  vi.mocked(deviceNetwork).mockRejectedValue(new Error('none'));
+  vi.mocked(assistants).mockResolvedValue({ enabled: true, assistants: [] });
+  render(<AiAssistants onCertificate={() => {}} />);
+  await user.click(
+    await screen.findByRole('button', { name: 'Add an assistant' }),
+  );
+  expect(
+    screen.getByText(/checkpoint a session and restore saved edits/),
+  ).toBeVisible();
+  expect(screen.getByText(/Leaves playback alone/)).toBeVisible();
+  expect(screen.getByText(/may send text and audio clips/)).toBeVisible();
+  await user.click(screen.getByRole('radio', { name: 'Look' }));
+  expect(screen.getByText(/Cannot save changes/)).toBeVisible();
+  await user.click(screen.getByRole('radio', { name: 'Play' }));
+  expect(screen.getByText(/records your guitar/)).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('button', { name: 'Create key' })).toBeNull();
+  expect(vi.mocked(assistants).mock.calls.every(([command]) => !command)).toBe(
+    true,
+  );
+});

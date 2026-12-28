@@ -54,6 +54,7 @@ enum Way {
 }
 pub struct Device {
     way: Way,
+    pub(crate) recording: Option<PathBuf>,
     models: Option<PathBuf>,
     tunnel: Option<Child>,
     ssh: Option<String>,
@@ -79,6 +80,7 @@ impl Device {
     pub fn connect(setup: &Setup) -> Result<Self, String> {
         if let Some(direct) = &setup.direct {
             return Ok(Self {
+                recording: None,
                 way: Way::Direct(direct.clone()),
                 models: setup.models.clone(),
                 tunnel: None,
@@ -98,6 +100,7 @@ impl Device {
                 return Err("OXIDAL_URL must be an address on this computer".into());
             }
             return Ok(Self {
+                recording: None,
                 way: Way::Http {
                     base: url.trim_end_matches('/').into(),
                     agent,
@@ -139,6 +142,7 @@ impl Device {
         for _ in 0..60 {
             if TcpStream::connect(("127.0.0.1", port)).is_ok() {
                 return Ok(Self {
+                    recording: None,
                     way: Way::Http {
                         base: format!("http://127.0.0.1:{port}"),
                         agent,
@@ -224,10 +228,14 @@ impl Device {
         self.send("GET", path, None)
     }
     pub fn post(&self, path: &str, body: &Value) -> Result<Value, String> {
-        self.send("POST", path, Some(body.to_string()))
+        crate::session::write(self, path, body, || {
+            self.send("POST", path, Some(body.to_string()))
+        })
     }
     pub fn put(&self, path: &str, body: &Value) -> Result<Value, String> {
-        self.send("PUT", path, Some(body.to_string()))
+        crate::session::write(self, path, body, || {
+            self.send("PUT", path, Some(body.to_string()))
+        })
     }
     /// Every page of a list that uses `next` as its cursor.
     pub fn pages(&self, path: &str, field: &str) -> Result<Vec<Value>, String> {

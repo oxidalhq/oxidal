@@ -46,6 +46,34 @@ export const Connected: StoryObj = {
   render: () => <Demo on start={CONNECTED} />,
 };
 
+export const LookOnly: StoryObj = {
+  name: 'Look suggests a request the program can carry out',
+  render: () => <Demo on connects />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: 'Add an assistant' }),
+    );
+    await expect(page.getByText(/Also edits presets in Mine/)).toBeVisible();
+    await expect(
+      page.getByText(/audio clips to its AI provider/),
+    ).toBeVisible();
+    await userEvent.click(page.getByRole('radio', { name: 'Play' }));
+    await expect(page.getByText(/records your guitar/)).toBeVisible();
+    await userEvent.click(page.getByRole('radio', { name: 'Look' }));
+    await expect(page.getByText(/Cannot save changes/)).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: 'Create key' }));
+    await expect(
+      await page.findByText(
+        /What clean presets do I have/,
+        {},
+        { timeout: 5000 },
+      ),
+    ).toBeVisible();
+    await expect(page.queryByText(/Build me a clean preset/)).toBeNull();
+  },
+};
+
 export const Connects: StoryObj = {
   name: 'The page says when the program is connected',
   render: () => <Demo on connects />,
@@ -63,6 +91,26 @@ export const Connects: StoryObj = {
     await expect(
       await page.findByText('Claude Code is connected.', {}, { timeout: 5000 }),
     ).toBeVisible();
+  },
+};
+
+export const CodexSetup: StoryObj = {
+  name: 'Codex uses the configured home folder',
+  render: () => <Demo on />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: 'Add an assistant' }),
+    );
+    await userEvent.click(page.getByRole('radio', { name: 'Codex' }));
+    await userEvent.click(page.getByRole('button', { name: 'Create key' }));
+    const command = await page.findByText(/codex mcp remove oxidal/);
+    await expect(command).toHaveTextContent('${CODEX_HOME:-$HOME/.codex}');
+    await expect(command).toHaveTextContent('>> "$dir/config.toml"');
+    await userEvent.click(page.getByRole('radio', { name: 'Desktop app' }));
+    await expect(page.getByText(/codex mcp remove oxidal/)).toHaveTextContent(
+      '>> "$dir/config.toml"',
+    );
   },
 };
 
@@ -100,7 +148,11 @@ export const AddAndRemove: StoryObj = {
     let dialog = within(await page.findByRole('dialog'));
     await userEvent.click(dialog.getByRole('radio', { name: 'Codex' }));
     await userEvent.click(dialog.getByRole('radio', { name: 'Look' }));
-    await expect(dialog.getByText(/changes nothing/)).toBeVisible();
+    await expect(
+      dialog.getByText(
+        /Can request clips made from your recordings\. Cannot save changes\./,
+      ),
+    ).toBeVisible();
     await userEvent.click(dialog.getByRole('button', { name: 'Create key' }));
     dialog = within(await page.findByRole('dialog', { name: 'Connect Codex' }));
     await expect(dialog.getByText(/mcp_servers.oxidal/)).toBeVisible();

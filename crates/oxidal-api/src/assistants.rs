@@ -20,6 +20,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
+    collections::BTreeMap,
     io::Write,
     path::PathBuf,
     sync::{Arc, Mutex, PoisonError},
@@ -208,7 +209,7 @@ impl Store {
         })
     }
     /// What the key in these headers may do, while assistants are allowed.
-    fn allowed(&self, headers: &HeaderMap) -> Option<AssistantAccess> {
+    fn allowed(&self, headers: &HeaderMap) -> Option<(AssistantAccess, u64)> {
         let key = headers
             .get(header::AUTHORIZATION)?
             .to_str()
@@ -220,6 +221,7 @@ impl Store {
             return None;
         }
         let held = file.held.iter_mut().find(|h| h.sha256 == given)?;
+        let id = u64::from_str_radix(&held.assistant.id, 16).ok()?;
         let (now, access) = (now_ms(), held.assistant.access);
         let due = held
             .assistant
@@ -230,7 +232,7 @@ impl Store {
             // Only the time is lost if this fails.
             let _ = self.write(&file);
         }
-        Some(access)
+        Some((access, id))
     }
 }
 
@@ -259,7 +261,7 @@ pub(super) async fn update(
 #[derive(Clone)]
 struct Connection {
     store: Arc<Store>,
-    tools: Arc<Mutex<Tools>>,
+    tools: Arc<Mutex<BTreeMap<u64, Tools>>>,
     setup: Setup,
 }
 /// `/mcp`, where the programs connect. `api` is the server's own API, which
@@ -296,7 +298,7 @@ pub(super) fn connection(store: Arc<Store>, preset_dir: &std::path::Path, api: R
         .layer(DefaultBodyLimit::max(1024 * 1024))
         .with_state(Connection {
             store,
-            tools: Arc::new(Mutex::new(Tools::new(Access::Look, setup.clone()))),
+            tools: Arc::new(Mutex::new(BTreeMap::new())),
             setup,
         })
 }
@@ -305,7 +307,7 @@ async fn message(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    let Some(access) = connection.store.allowed(&headers) else {
+    let Some((access, id)) = connection.store.allowed(&headers) else {
         return (
             StatusCode::UNAUTHORIZED,
             [(header::WWW_AUTHENTICATE, "Bearer")],
@@ -329,8 +331,25 @@ async fn message(
             .tools
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        tools.access = access.into();
-        respond(&mut tools, &message)
+        let state = connection.store.state();
+        tools.retain(|key, _| {
+            state
+                .assistants
+                .iter()
+                .any(|assistant| u64::from_str_radix(&assistant.id, 16) == Ok(*key))
+        });
+        if !state.enabled
+            || !state
+                .assistants
+                .iter()
+                .any(|a| u64::from_str_radix(&a.id, 16) == Ok(id))
+        {
+            return None;
+        }
+        let current = tools
+            .entry(id)
+            .or_insert_with(|| Tools::for_assistant(access.into(), connection.setup, id));
+        respond(current, &message)
     })
     .await;
     match reply {

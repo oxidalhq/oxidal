@@ -12,6 +12,9 @@ mod listen;
 mod morph;
 mod notes;
 mod recipe;
+mod session;
+mod session_media;
+mod session_presets;
 mod songs;
 mod tools;
 
@@ -20,26 +23,51 @@ use serde_json::{Value, json};
 use tools::LIST;
 pub use tools::{Access, Tools};
 
-const GUIDE: &str = "Oxidal is a guitar multi-effects unit. Work in this order: read the player's taste (the guide topic taste), find presets close to the sound and read the best one, find gear, build, then check. To improve it, use edit_preset. The guide tool holds the reference: read chains before a complex rig and nam before choosing capture sizes. Offer a few different choices when the request is open. Oxidal also splits songs into stems, plays backing tracks and shows chord sheets: use find_song and prepare_song for that, never another program. Use add_note for playing instructions and reminders. morph moves smoothly between two scenes, save_changes keeps what was turned by hand, and app reaches the rest of Oxidal: tempo, metronome, backing player, set list, levels, tuner, switches and MIDI. listen is your ears: it plays the player's own dry recording through presets in the background describes the tone in numbers and returns the processed sound. Use it before you say that a preset is brighter, tighter or closer to a song, and to choose between versions. Numbers narrow the choice; the player's ears decide. Ask before loading a preset unless the player already asked for it to be loaded.";
+fn instructions(access: Access) -> String {
+    let mut guide = String::from(
+        "Oxidal is a guitar multi-effects unit. Find presets close to the requested sound, read the best one and look up gear on the device. Read the player's taste with the guide tool. Offer a few choices when the request is open. Use find_song for songs on the device. Use app to read settings. Listen can return clips and measurements. Ask before sending audio. Say what you measured and let the player's ears decide.",
+    );
+    if access == Access::Look {
+        guide.push_str(
+            " Look access can explain the rig and suggest changes. Leave edits to the player.",
+        );
+    } else {
+        guide.push_str(" Before a group of changes use session begin, then checkpoint. Preview before a confirmed keep, undo or discard. Describe irreversible effects before asking for consent. Read the guide topics chains and nam before building a complex rig. Build and check the preset, then use edit_preset to improve it. Use prepare_song for backing tracks and chord sheets, and add_note for playing instructions.");
+        if access == Access::Play {
+            guide.push_str(" Play access can change the playing sound, record guitar and change settings. Ask before loading a preset unless the player already asked to load it. Use morph to move between scenes and save_changes to keep live edits.");
+        } else {
+            guide.push_str(" Create access saves presets without loading them. The player can open them from Mine.");
+        }
+    }
+    guide
+}
 
 const VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
-fn prompts() -> Value {
-    json!([
+fn prompts(access: Access) -> Vec<Value> {
+    let mut prompts = Vec::new();
+    if access >= Access::Create {
+        prompts.push(json!(
         {"name": "preset_like", "title": "Preset like…", "description": "Build a preset for a sound, from gear on the device",
             "arguments": [{"name": "sound", "description": "A sound, song, player or genre", "required": true},
-                {"name": "scenes", "description": "Scene names, such as Clean, Rhythm, Dirt, Lead"}]},
-        {"name": "why_this_sound", "title": "Why does it sound like this?", "description": "Explain the playing rig and suggest one change",
-            "arguments": [{"name": "problem", "description": "What bothers you, such as muddy or harsh", "required": true}]}
-    ])
+                {"name": "scenes", "description": "Scene names, such as Clean, Rhythm, Dirt, Lead"}]}));
+    }
+    prompts.push(json!({"name": "why_this_sound", "title": "Why does it sound like this?", "description": "Explain the playing rig and suggest one change",
+            "arguments": [{"name": "problem", "description": "What bothers you, such as muddy or harsh", "required": true}]}));
+    prompts
 }
-fn prompt(name: &str, args: &Value) -> Option<String> {
+fn prompt(access: Access, name: &str, args: &Value) -> Option<String> {
     let given = |key: &str, usual: &str| args[key].as_str().unwrap_or(usual).to_owned();
     match name {
-        "preset_like" => Some(format!(
-            "Build me a preset like this: {}. Scenes: {}. Use only gear on my Oxidal. Balance the scenes, tell me why you chose each block, and ask before you load it.",
+        "preset_like" if access >= Access::Create => Some(format!(
+            "Build me a preset like this: {}. Scenes: {}. Use only gear on my Oxidal. Balance the scenes and tell me why you chose each block. {}",
             given("sound", ""),
-            given("scenes", "Clean, Rhythm, Dirt, Lead")
+            given("scenes", "Clean, Rhythm, Dirt, Lead"),
+            if access == Access::Play {
+                "Ask before you load it."
+            } else {
+                "Leave it in Mine for me to try."
+            }
         )),
         "why_this_sound" => Some(format!(
             "Look at the rig that is playing on my Oxidal. This bothers me: {}. Explain the likely cause simply, then suggest one change at a time.",
@@ -54,10 +82,10 @@ fn answer(tools: &mut Tools, method: &str, params: &Value) -> Result<Value, (i32
         "initialize" => json!({
             "protocolVersion": params["protocolVersion"].as_str().filter(|v| VERSIONS.contains(v)).unwrap_or(VERSIONS[0]),
             "capabilities": {"tools": {}, "resources": {}, "prompts": {}},
-            "serverInfo": {"name": "oxidal", "title": "Oxidal", "version": env!("CARGO_PKG_VERSION")}, "instructions": GUIDE}),
+            "serverInfo": {"name": "oxidal", "title": "Oxidal", "version": env!("CARGO_PKG_VERSION")}, "instructions": instructions(tools.access)}),
         "ping" => json!({}),
         "tools/list" => {
-            json!({"tools": LIST.iter().filter(|t| t.access <= tools.access).map(tools::Tool::describe).collect::<Vec<_>>()})
+            json!({"tools": LIST.iter().filter(|t| t.access <= tools.access).map(|t| t.describe(tools.access)).collect::<Vec<_>>()})
         }
         "tools/call" => match tools.call(name, &params["arguments"]) {
             Ok(mut value) => {
@@ -79,8 +107,8 @@ fn answer(tools: &mut Tools, method: &str, params: &Value) -> Result<Value, (i32
             json!({"contents": [{"uri": "oxidal://taste", "mimeType": "text/markdown",
             "text": std::fs::read_to_string(tools.taste_file()).unwrap_or_else(|_| "Nothing yet.".into())}]})
         }
-        "prompts/list" => json!({"prompts": prompts()}),
-        "prompts/get" => match prompt(name, &params["arguments"]) {
+        "prompts/list" => json!({"prompts": prompts(tools.access)}),
+        "prompts/get" => match prompt(tools.access, name, &params["arguments"]) {
             Some(text) => {
                 json!({"messages": [{"role": "user", "content": {"type": "text", "text": text}}]})
             }
@@ -121,16 +149,82 @@ mod tests {
         assert_eq!(refused["isError"], true);
     }
     #[test]
+    fn setup_offers_only_the_actions_for_this_connection() {
+        for access in [Access::Look, Access::Create, Access::Play] {
+            let mut tools = Tools::new(access, Setup::default());
+            let create = access >= Access::Create;
+            let play = access == Access::Play;
+            let list = answer(&mut tools, "tools/list", &Value::Null).unwrap();
+            let tool = |name: &str| {
+                list["tools"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|item| item["name"] == name)
+            };
+            let listen = tool("listen").unwrap();
+            let app = tool("app").unwrap();
+            assert_eq!(listen["annotations"]["readOnlyHint"], !create);
+            assert_eq!(listen["annotations"]["destructiveHint"], play);
+            assert_eq!(app["annotations"]["destructiveHint"], play);
+            assert_eq!(
+                listen["inputSchema"]["properties"]["record"].is_object(),
+                play
+            );
+            assert_eq!(
+                listen["inputSchema"]["properties"]["sounds"]["items"]["properties"]["keep"]
+                    .is_object(),
+                create
+            );
+            assert_eq!(app["annotations"]["readOnlyHint"], !play);
+            assert_eq!(
+                app["inputSchema"]["properties"]["request"].is_object(),
+                play
+            );
+            assert_eq!(tool("undo").is_some(), play);
+            assert_eq!(tool("session").is_some(), create);
+            if create {
+                assert_eq!(
+                    tool("timeline").unwrap()["inputSchema"]["properties"]["save"].is_object(),
+                    play
+                );
+            }
+            for name in ["build_preset", "edit_preset"] {
+                assert_eq!(tool(name).is_some(), create);
+                if let Some(entry) = tool(name) {
+                    for field in ["play", "discard_unsaved"] {
+                        assert_eq!(entry["inputSchema"]["properties"][field].is_object(), play);
+                    }
+                }
+            }
+            let prompts = answer(&mut tools, "prompts/list", &Value::Null).unwrap();
+            assert_eq!(
+                prompts["prompts"].as_array().unwrap().len(),
+                if create { 2 } else { 1 }
+            );
+            assert_eq!(
+                answer(&mut tools, "prompts/get", &json!({"name":"preset_like"})).is_ok(),
+                create
+            );
+            assert!(answer(&mut tools, "prompts/get", &json!({"name":"why_this_sound"})).is_ok());
+            let hello = answer(&mut tools, "initialize", &Value::Null).unwrap();
+            let guide = hello["instructions"].as_str().unwrap();
+            assert_eq!(guide.contains("edit_preset"), create);
+            assert_eq!(guide.contains("save_changes"), play);
+        }
+    }
+
+    #[test]
     fn every_tool_describes_its_input() {
         for tool in LIST {
             assert_eq!(
-                tool.describe()["inputSchema"]["type"],
+                tool.describe(Access::Play)["inputSchema"]["type"],
                 "object",
                 "{}",
                 tool.name
             );
             assert!(
-                tool.describe()["inputSchema"]["properties"].is_object(),
+                tool.describe(Access::Play)["inputSchema"]["properties"].is_object(),
                 "{}",
                 tool.name
             );
