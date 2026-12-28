@@ -439,6 +439,9 @@
     "song_mix_revision": {
       "$ref": "#/$defs/MixRevision"
     },
+    "song_peaks": {
+      "$ref": "#/$defs/Peaks"
+    },
     "song_save_mix": {
       "$ref": "#/$defs/SaveMix"
     },
@@ -577,6 +580,7 @@
     "canvas_notes",
     "canvas_notes_update",
     "practice_timing",
+    "song_peaks",
     "switch_layout_state",
     "switch_layout_update",
     "release_switches",
@@ -11105,6 +11109,33 @@
       },
       "additionalProperties": false,
       "required": ["target", "controller"]
+    },
+    "Peaks": {
+      "description": "How loud one stretch of the song is, in equal steps from 0 to 255.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "peaks": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0
+          }
+        },
+        "to": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["from", "to", "peaks"]
     },
     "Pending": {
       "type": "object",

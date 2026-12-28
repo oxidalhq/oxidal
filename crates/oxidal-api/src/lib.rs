@@ -208,6 +208,7 @@ pub struct Contract {
     pub canvas_notes: canvas_notes::CanvasNotes,
     pub canvas_notes_update: canvas_notes::CanvasNotesUpdate,
     pub practice_timing: timing::Timing,
+    pub song_peaks: timing::Peaks,
     pub switch_layout_state: oxidal_presets::switches::SwitchLayoutState,
     pub switch_layout_update: oxidal_presets::switches::SwitchLayoutUpdate,
     pub release_switches: switch_layout::ReleaseSwitches,
@@ -961,6 +962,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
             "/media/assets/{id}/timing",
             get(timing::read).post(timing::analyse),
         )
+        .route("/media/assets/{id}/peaks", get(timing::peaks))
         .route("/media/uploads/{id}/import", post(media_api::import_copy))
         .route("/media/uploads", post(media_api::create_upload))
         .route(

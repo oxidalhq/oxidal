@@ -1742,6 +1742,7 @@ export interface Contract {
   song_links: Links;
   song_list: SongList;
   song_mix_revision: MixRevision;
+  song_peaks: Peaks;
   song_save_mix: SaveMix;
   song_split_job: SplitJob;
   song_split_options: Options;
@@ -5819,6 +5820,14 @@ export interface Split {
 export interface MixRevision {
   id: string;
   revision: string;
+}
+/**
+ * How loud one stretch of the song is, in equal steps from 0 to 255.
+ */
+export interface Peaks {
+  from: number;
+  peaks: number[];
+  to: number;
 }
 export interface SaveMix {
   recipe: MixRecipe;

@@ -703,6 +703,25 @@ async fn prepared_song_mixes_save_reopen_cue_and_export_both_stem_counts() {
     .await;
     assert_eq!(timing["source"], source);
     assert_eq!(timing["peaks"].as_array().unwrap().len(), 240);
+    // One stretch of the waveform, as fine as single milliseconds.
+    let stretch = |range: &str| format!("/media/assets/{asset}/peaks?{range}");
+    let (status, peaks) = json_request(
+        &app,
+        "GET",
+        &stretch("from=48&to=4848&count=100"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, 200, "{peaks}");
+    assert_eq!(
+        (peaks["from"].as_u64(), peaks["to"].as_u64()),
+        (Some(48), Some(4848))
+    );
+    assert_eq!(peaks["peaks"].as_array().unwrap().len(), 100);
+    for refused in ["from=9&to=9&count=1", "from=0&to=4800&count=5000"] {
+        let (status, _) = json_request(&app, "GET", &stretch(refused), Value::Null).await;
+        assert_ne!(status, 200);
+    }
     let midi_toggle = async |id: &str, kind: &str| {
         let (status, receipt) = json_request(
             &app,
