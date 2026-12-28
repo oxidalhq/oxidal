@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use tools::LIST;
 pub use tools::{Access, Tools};
 
-const GUIDE: &str = "Oxidal is a guitar multi-effects unit. Work in this order: read the player's taste (the guide topic taste), find presets close to the sound and read the best one, find gear, build, then check. To improve it, use edit_preset. The guide tool holds the reference: read chains before a complex rig and nam before choosing capture sizes. Offer a few different choices when the request is open. Oxidal also splits songs into stems, plays backing tracks and shows chord sheets: use find_song and prepare_song for that, never another program. Use add_note for playing instructions and reminders. morph moves smoothly between two scenes, save_changes keeps what was turned by hand, and app reaches the rest of Oxidal: tempo, metronome, backing player, set list, levels, tuner, switches and MIDI. listen is your ears: it plays the player's own dry recording through presets in the background and describes the tone in numbers. Use it before you say that a preset is brighter, tighter or closer to a song, and to choose between versions. Numbers narrow the choice; the player's ears decide. Ask before loading a preset unless the player already asked for it to be loaded.";
+const GUIDE: &str = "Oxidal is a guitar multi-effects unit. Work in this order: read the player's taste (the guide topic taste), find presets close to the sound and read the best one, find gear, build, then check. To improve it, use edit_preset. The guide tool holds the reference: read chains before a complex rig and nam before choosing capture sizes. Offer a few different choices when the request is open. Oxidal also splits songs into stems, plays backing tracks and shows chord sheets: use find_song and prepare_song for that, never another program. Use add_note for playing instructions and reminders. morph moves smoothly between two scenes, save_changes keeps what was turned by hand, and app reaches the rest of Oxidal: tempo, metronome, backing player, set list, levels, tuner, switches and MIDI. listen is your ears: it plays the player's own dry recording through presets in the background describes the tone in numbers and returns the processed sound. Use it before you say that a preset is brighter, tighter or closer to a song, and to choose between versions. Numbers narrow the choice; the player's ears decide. Ask before loading a preset unless the player already asked for it to be loaded.";
 
 const VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -60,7 +60,14 @@ fn answer(tools: &mut Tools, method: &str, params: &Value) -> Result<Value, (i32
             json!({"tools": LIST.iter().filter(|t| t.access <= tools.access).map(tools::Tool::describe).collect::<Vec<_>>()})
         }
         "tools/call" => match tools.call(name, &params["arguments"]) {
-            Ok(value) => json!({"content": [{"type": "text", "text": value.to_string()}]}),
+            Ok(mut value) => {
+                let media = value.as_object_mut().and_then(|v| v.remove("_media"));
+                let mut content = vec![json!({"type": "text", "text": value.to_string()})];
+                if let Some(Value::Array(media)) = media {
+                    content.extend(media);
+                }
+                json!({"content": content})
+            }
             Err(why) => json!({"content": [{"type": "text", "text": why}], "isError": true}),
         },
         "resources/list" => {

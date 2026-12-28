@@ -7,14 +7,34 @@
 //! @see docs/ai-assistants.md#let-it-listen
 use crate::device::Device;
 use serde_json::{Value, json};
-use std::{
-    collections::BTreeMap,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
+
+/// Sounds that were already played, by their request, oldest first. Clips take
+/// about a megabyte each, so only the newest few are kept.
+#[derive(Debug, Default)]
+pub struct Heard(Vec<(String, Value)>);
+impl Heard {
+    fn get(&self, key: &str) -> Option<&Value> {
+        self.0.iter().find(|(k, _)| k == key).map(|(_, v)| v)
+    }
+    fn add(&mut self, key: String, report: Value) {
+        let big = |v: &Value| v["wav"].is_string() || v["picture"].is_string();
+        if big(&report) && self.0.iter().filter(|(_, v)| big(v)).count() >= CLIPS {
+            let oldest = self.0.iter().position(|(_, v)| big(v)).unwrap_or(0);
+            self.0.remove(oldest);
+        }
+        if self.0.len() >= KEEP {
+            self.0.remove(0);
+        }
+        self.0.push((key, report));
+    }
+}
 
 /// Some programs give up after a minute, so a long list takes several calls.
 const PATIENCE: Duration = Duration::from_secs(22);
 const KEEP: usize = 200;
+const CLIPS: usize = 8;
+const PICTURE: &str = "Time runs from left to right. The bottom is 60 Hz and the top 12 kHz, on a musical scale, with dashed lines at 100, 200, 500, 1000, 2000, 5000 and 10000 Hz. Brighter means more energy; black is 70 dB below the loudest point of the same picture.";
 /// Rumble and air say little about a guitar tone.
 const COMPARED: [&str; 6] = ["lows", "low_mids", "mids", "high_mids", "presence", "fizz"];
 
@@ -51,9 +71,12 @@ fn request(
     sound: &Value,
     recording: Option<&str>,
     seconds: f64,
+    include: &[&str],
 ) -> Result<(String, Value), String> {
+    let picture = include.contains(&"picture");
     if !text(sound, "song").is_empty() {
-        let mut ask = json!({"kind": "song", "song": sound["song"], "seconds": seconds});
+        let mut ask = json!({"kind": "song", "song": sound["song"], "seconds": seconds,
+            "send": {"audio": include.contains(&"song_audio"), "picture": picture}});
         for key in ["part", "start"] {
             if !sound[key].is_null() {
                 ask[key] = sound[key].clone();
@@ -93,10 +116,12 @@ fn request(
         name = format!("{name} · {}", text(found, "name"));
         scene = found["id"].clone();
     }
-    Ok((
-        name,
-        json!({"kind": "rig", "revision": revision, "scene": scene, "recording": recording, "seconds": seconds}),
-    ))
+    let mut ask = json!({"kind": "rig", "revision": revision, "scene": scene, "recording": recording, "seconds": seconds,
+        "send": {"audio": include.contains(&"audio"), "picture": picture}});
+    if sound["keep"] == true {
+        ask["keep"] = json!(name);
+    }
+    Ok((name, ask))
 }
 
 /// How another sound differs from the first one. Loudness is left out on
@@ -138,11 +163,7 @@ fn record(device: &Device, action: &str) -> Result<Value, String> {
     }
 }
 
-pub fn listen(
-    device: &Device,
-    heard: &mut BTreeMap<String, Value>,
-    args: &Value,
-) -> Result<Value, String> {
+pub fn listen(device: &Device, heard: &mut Heard, args: &Value) -> Result<Value, String> {
     if let Some(action) = args["record"].as_str() {
         return record(device, action);
     }
@@ -168,27 +189,28 @@ pub fn listen(
                 .ok_or("No dry recording has that ID. Call listen without sounds to see them.")?,
         ),
     };
+    let include: Vec<&str> = match args["include"].as_array() {
+        None => vec!["audio"],
+        Some(given) => given.iter().filter_map(Value::as_str).collect(),
+    };
     let id = recording.map(|r| text(r, "recording"));
     let asked = sounds
         .iter()
-        .map(|sound| request(device, sound, id, seconds))
+        .map(|sound| request(device, sound, id, seconds, &include))
         .collect::<Result<Vec<_>, _>>()?;
     let start = Instant::now();
     let mut out: Vec<(usize, Value)> = Vec::new();
     let mut waiting = Vec::new();
     for (place, (name, ask)) in asked.iter().enumerate() {
         let key = ask.to_string();
-        if !heard.contains_key(&key) {
+        if heard.get(&key).is_none() {
             if start.elapsed() > PATIENCE {
                 waiting.push(name.clone());
                 continue;
             }
             match device.post("listen", ask) {
                 Ok(report) => {
-                    if heard.len() >= KEEP {
-                        heard.clear();
-                    }
-                    heard.insert(key.clone(), report);
+                    heard.add(key.clone(), report);
                 }
                 // Even out measures a new preset by itself first.
                 Err(why) if why.contains("Even out") || why.contains("measurement is active") => {
@@ -202,8 +224,11 @@ pub fn listen(
                 }
             }
         }
-        let mut sound = heard[&key].clone();
+        let mut sound = heard.get(&key).cloned().unwrap_or_default();
         sound["name"] = json!(name);
+        if let Some(id) = sound["kept"].as_str() {
+            sound["kept"] = json!({"id": id, "where": "Library, DI and reamps. The player can play it there and download it as WAV."});
+        }
         out.push((place, sound));
     }
     let finished = waiting.is_empty();
@@ -215,13 +240,29 @@ pub fn listen(
             }
         }
     }
-    let out: Vec<Value> = out.into_iter().map(|(_, sound)| sound).collect();
+    // The sound and the picture travel beside the text, not inside it.
+    let mut media = Vec::new();
+    let mut plain = Vec::new();
+    for (_, mut sound) in out {
+        for (key, kind, form) in [
+            ("wav", "audio", "audio/wav"),
+            ("picture", "image", "image/png"),
+        ] {
+            let Some(data) = sound.as_object_mut().and_then(|s| s.remove(key)) else {
+                continue;
+            };
+            media.push(json!({"type": "text", "text": format!("{} of {}:", if key == "wav" { "Sound" } else { "Picture" }, text(&sound, "name"))}));
+            media.push(json!({"type": kind, "data": data, "mimeType": form}));
+        }
+        plain.push(sound);
+    }
+    let pictures = include.contains(&"picture");
     let source = recording.map_or_else(
         || json!("A built-in test phrase, because there is no dry recording yet."),
         Clone::clone,
     );
     Ok(
-        json!({"finished": finished, "played_with": source, "sounds": out, "not_heard_yet": waiting,
+        json!({"finished": finished, "played_with": source, "sounds": plain, "how_to_read_the_pictures": pictures.then_some(PICTURE), "_media": media, "not_heard_yet": waiting,
         "next": if finished { "" } else { "Call listen again with the same values. What was heard already is kept." }}),
     )
 }
@@ -230,6 +271,16 @@ pub fn listen(
 mod tests {
     use super::*;
 
+    #[test]
+    fn keeps_only_the_newest_clips() {
+        let mut heard = Heard::default();
+        for i in 0..CLIPS + 3 {
+            heard.add(format!("n{i}"), json!({"lufs": i}));
+            heard.add(format!("c{i}"), json!({"wav": "AAAA"}));
+        }
+        assert!(heard.get("c0").is_none() && heard.get("c2").is_none());
+        assert!(heard.get("c3").is_some() && heard.get("n0").is_some());
+    }
     #[test]
     fn compares_the_shape_of_the_tone_and_not_its_loudness() {
         let sound = |fizz: f64| {

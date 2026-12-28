@@ -65,7 +65,8 @@ const called = (program: AssistantProgram) =>
 const ACCESS: Record<AssistantAccess, { name: string; meaning: string }> = {
   look: {
     name: 'Look',
-    meaning: 'Reads your presets and gear. It changes nothing.',
+    meaning:
+      'Reads your presets and gear, and listens to presets with your dry recordings. It changes nothing.',
   },
   create: {
     name: 'Create',

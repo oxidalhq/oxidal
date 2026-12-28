@@ -78,10 +78,11 @@ you chat in. A small local model may choose the wrong tools, so start with
   installing effects, TONE3000 and deleting.
 - Factory presets are never changed. A program that wants to change one makes a
   copy in **Mine**.
-- Programs receive no sound, only measurements. Your ears decide.
+- What a program hears or measures only narrows the choice. Your ears decide.
 - Programs use only gear that is already on the device.
 - What you type goes to the company behind the program, with the names and
-  settings that the program reads from Oxidal.
+  settings that the program reads from Oxidal and the clips it listens to. Part
+  of a song is sent as sound only when you ask to compare with it.
 
 ## Let it listen
 
@@ -95,6 +96,11 @@ long it rings out. What you are playing is not touched.
 2. Ask, for example, "Compare my last three presets with my own guitar", "Is my
    lead too harsh?" or "Bring this closer to the guitar in that song". The song
    has to be split into six parts first.
+
+Codex can take in sound, so it gets the processed take itself. Claude cannot
+hear, so it gets measurements and a picture of the sound. Ask "keep that take"
+to save it in **Library → DI and reamps**, where you can play it and download it
+as WAV.
 
 The newest recording is used unless you name another. Without one, Oxidal plays
 its test phrase. A song's guitar part is a guide, not an exact target: it holds

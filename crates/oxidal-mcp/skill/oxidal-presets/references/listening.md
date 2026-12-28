@@ -1,6 +1,10 @@
 # Listening
 
-`listen` plays the player's dry guitar recording through a saved preset in the background and measures the result. What is playing now is not touched. You never receive audio, only these numbers.
+`listen` plays the player's dry guitar recording through a saved preset in the background and measures the result. What is playing now is not touched. The processed sound comes with the numbers as a short clip, always equally loud.
+
+- **You can take in audio:** listen first and describe what you hear in the player's words. Then use the numbers to be exact and to check yourself.
+- **You cannot:** say so once, and send `include: ["picture"]`. It shows energy over time and frequency: a bright band above 5 kHz is fizz, a filled bottom is boom, long horizontal trails are reverb or echo, and dark gaps show how clean the pauses are. Do not claim to have heard anything.
+- **The player wants to hear it:** send `keep: true` on that preset. The take is saved in Library, DI and reamps, in full stereo quality, to play or download.
 
 ## What the numbers mean
 
