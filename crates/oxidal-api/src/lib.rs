@@ -26,6 +26,7 @@ mod guitars;
 mod keep_ready;
 mod levels;
 mod library_removal;
+mod listen;
 mod local_models;
 pub mod media;
 mod media_api;
@@ -750,6 +751,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         )
         .route("/calibration/preview", post(calibration::preview))
         .route("/calibration/compare", post(calibration::compare))
+        .route("/listen", post(listen::listen))
         .route(
             "/calibration/performance",
             post(calibration::performance::screen),

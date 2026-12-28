@@ -216,10 +216,10 @@ pub(crate) struct Store {
     path: PathBuf,
     value: Mutex<Calibration>,
     survey: Mutex<survey::Survey>,
-    yield_survey: tokio::sync::Notify,
+    pub(super) yield_survey: tokio::sync::Notify,
     progress: Mutex<Progress>,
     playback: Mutex<Option<Calibration>>,
-    command: tokio::sync::Mutex<()>,
+    pub(super) command: tokio::sync::Mutex<()>,
     cancel: AtomicBool,
 }
 impl Store {
@@ -277,7 +277,7 @@ impl Store {
             *value = hold.then(|| self.current());
         }
     }
-    fn progress(&self) -> Progress {
+    pub(super) fn progress(&self) -> Progress {
         self.progress.lock().map(|p| p.clone()).unwrap_or_default()
     }
     fn update(&self, change: impl FnOnce(&mut Progress)) {
@@ -814,7 +814,7 @@ async fn render_cursor(shared: Arc<Shared>, cursor: Comparison, preview: bool) -
     }
 }
 
-async fn run_worker(
+pub(super) async fn run_worker(
     executable: &std::path::Path,
     root: &std::path::Path,
     mut bytes: Vec<u8>,
@@ -826,6 +826,7 @@ async fn run_worker(
     let limit = match mode {
         "--compare-rig" => 8 * 1024 * 1024,
         "--measure-performance" => 1024 * 1024,
+        "--listen" => 16 * 1024,
         _ => 2048,
     };
 

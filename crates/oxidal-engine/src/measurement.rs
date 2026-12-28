@@ -41,16 +41,17 @@ pub fn measure_edit(
     (request, recall): (Request, crate::protocol::Recall),
 ) -> Result<f32, String> {
     let index = usize::from(request.stream.levels.mono);
-    render(root, request, None, Some(recall), None).map(|levels| levels[index])
+    render(root, request, None, Some(recall), None, None).map(|levels| levels[index])
 }
 
 /// One render read both ways: `[stereo, mono fold]` in LUFS. The factory level
 /// tool records both, so a sound is right in either output mode.
 #[cfg(feature = "native")]
 pub fn measure_both(root: &std::path::Path, request: Request) -> Result<[f32; 2], String> {
-    render(root, request, None, None, None)
+    render(root, request, None, None, None, None)
 }
 
+pub mod listen;
 #[cfg(feature = "native")]
 mod tone;
 
@@ -99,6 +100,7 @@ pub fn compare(
             None,
             edit,
             Some(&mut samples),
+            None,
         )?;
         // Skip the same settling second as the loudness meter.
         samples.drain(..(rate as usize).min(samples.len()));
@@ -162,7 +164,7 @@ fn comparison_attenuates_louder_side_and_preserves_channels() {
 pub fn measure_tone(root: &std::path::Path, request: Request) -> Result<serde_json::Value, String> {
     request.stream.validate()?;
     let mut profile = tone::Profile::new(request.stream.input.sample_rate);
-    let lufs = render(root, request, Some(&mut profile), None, None)?;
+    let lufs = render(root, request, Some(&mut profile), None, None, None)?;
     profile.report(lufs)
 }
 
@@ -173,6 +175,8 @@ fn render(
     mut profile: Option<&mut tone::Profile>,
     recall: Option<crate::protocol::Recall>,
     mut preview: Option<&mut Vec<[f32; 2]>>,
+    // Played in place of the reference phrase, then silence.
+    guitar: Option<&[[f32; 2]]>,
 ) -> Result<[f32; 2], String> {
     use oxidal_audio::tools::{HostLevels, HostSignal, HostUtility};
     use oxidal_tone3000::Engine;
@@ -310,10 +314,21 @@ fn render(
     let pause = if std::env::var_os("OXIDAL_MEASURE_UNPACED").is_some() {
         std::time::Duration::ZERO
     } else {
-        std::time::Duration::from_secs_f64(frames as f64 / f64::from(rate))
+        // Someone waits for a recording, so its pauses are shorter. It still
+        // leaves more than half of one core free at a low priority.
+        let share = if guitar.is_some() { 0.25 } else { 1.0 };
+        std::time::Duration::from_secs_f64(share * frames as f64 / f64::from(rate))
     };
+    let mut played = 0usize;
     loop {
         host.input(&mut left, &mut right);
+        // A held sound is still primed with the phrase.
+        if let Some(guitar) = guitar.filter(|_| holds.is_empty()) {
+            for (l, r) in left.iter_mut().zip(&mut right) {
+                [*l, *r] = guitar.get(played).copied().unwrap_or_default();
+                played += 1;
+            }
+        }
         match &mut renderer {
             Renderer::Native(engine) => {
                 engine.pump().map_err(|e| e.to_string())?;

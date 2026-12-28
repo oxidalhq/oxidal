@@ -1,0 +1,240 @@
+// SPDX-FileCopyrightText: 2026 Richard Sentino
+// SPDX-License-Identifier: AGPL-3.0-only
+// Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+//! Listens to a sound in the background: a saved preset with a dry guitar
+//! recording played through it, or a song or stem from the media store. It
+//! answers with a description in numbers and never touches what is playing.
+//! @see docs/ai-assistants.md#let-it-listen
+use crate::media::{MediaKind, Store};
+use crate::{Shared, calibration, failure};
+use axum::{
+    Json,
+    extract::{State, rejection::JsonRejection},
+    http::StatusCode,
+    response::{IntoResponse, Response},
+};
+use oxidal_engine::measurement::{
+    Target,
+    listen::{Clip, Listen},
+};
+use serde::Deserialize;
+use std::{
+    sync::{Arc, atomic::AtomicBool},
+    time::Duration,
+};
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub(super) enum Request {
+    Rig {
+        revision: String,
+        scene: Option<String>,
+        /// A DI recording. None plays the built-in test phrase.
+        recording: Option<String>,
+        #[serde(default = "usual")]
+        seconds: f32,
+    },
+    Song {
+        song: String,
+        /// Listen to one part of a split song, such as its guitar.
+        part: Option<oxidal_splitter::StemRole>,
+        start: Option<f32>,
+        #[serde(default = "usual")]
+        seconds: f32,
+    },
+}
+fn usual() -> f32 {
+    10.0
+}
+
+fn stored(store: &Store, id: &str, rate: Option<u32>) -> Result<Clip, String> {
+    let gone = || "That audio is no longer on the device".to_owned();
+    let manifest = store.manifest(id).map_err(|_| gone())?;
+    let render = match rate {
+        Some(rate) => manifest
+            .render(rate)
+            .ok_or("The recording was made at another sample rate. Record a new one.")?,
+        None => manifest.renders.first().ok_or_else(gone)?,
+    };
+    Ok(Clip {
+        file: store.file(id, &render.file).map_err(|_| gone())?,
+        rate: render.rate,
+        channels: render.channels,
+        start: None,
+        seconds: usual(),
+        gain_db: 0.0,
+    })
+}
+
+/// A DI is stored before the input trim, so it gets the trim of its guitar.
+fn guitar(shared: &Shared, store: &Store, id: &str, rate: u32) -> Result<Clip, String> {
+    let manifest = store
+        .manifest(id)
+        .ok()
+        .filter(|m| m.kind == MediaKind::Di)
+        .ok_or("Choose a DI recording")?;
+    let input = manifest.provenance.as_ref().map(|p| &p["input"]);
+    let profile = input.and_then(|i| i["guitar_profile"].as_str());
+    let trim = shared
+        .guitars
+        .current()
+        .guitars
+        .iter()
+        .find(|g| Some(g.name.as_str()) == profile)
+        .map(|g| g.trim_db)
+        .or_else(|| {
+            input
+                .and_then(|i| i["input_trim_db"].as_f64())
+                .map(|t| t as f32)
+        })
+        .unwrap_or(0.0);
+    Ok(Clip {
+        gain_db: trim,
+        ..stored(store, id, Some(rate))?
+    })
+}
+
+fn plan(shared: &Shared, request: Request) -> Result<(Listen, Vec<crate::media::Lease>), String> {
+    let store = || {
+        shared
+            .media
+            .as_ref()
+            .map_err(|why| format!("Media storage is unavailable: {why}"))
+    };
+    let lease = |id: &str| {
+        store()?
+            .lease(id)
+            .map_err(|_| "That audio is in use".to_owned())
+    };
+    Ok(match request {
+        Request::Rig {
+            revision,
+            scene,
+            recording,
+            seconds,
+        } => {
+            let mut stream = shared
+                .rig_playback
+                .snapshot()
+                .configured
+                .map(|c| c.stream)
+                .or_else(|| shared.playback.snapshot().configured.map(|c| c.stream))
+                .ok_or("Choose the input, output and buffer in Settings → Audio first")?;
+            stream.levels = shared.levels.current();
+            let (mut held, mut played) = (Vec::new(), None);
+            if let Some(id) = recording {
+                held.push(lease(&id)?);
+                played = Some(Clip {
+                    seconds,
+                    ..guitar(shared, store()?, &id, stream.input.sample_rate)?
+                });
+            }
+            let target = Target::Scene { revision, scene };
+            (
+                Listen::Rig {
+                    target,
+                    stream: Box::new(stream),
+                    guitar: played,
+                },
+                held,
+            )
+        }
+        Request::Song {
+            song,
+            part,
+            start,
+            seconds,
+        } => {
+            let held = vec![lease(&song)?];
+            let clip = match part {
+                None => stored(store()?, &song, None)?,
+                Some(role) => {
+                    let songs = crate::songs::view(store()?, &song)
+                        .map_err(|_| "This song is not split into parts yet")?;
+                    let (split, file) = songs
+                        .splits
+                        .iter()
+                        .find_map(|s| {
+                            crate::songs::stem_file(store().ok()?, &song, &s.id, role).ok()
+                        })
+                        .ok_or("This song has no such part. Split it into six parts first.")?;
+                    Clip {
+                        file,
+                        rate: split.rate,
+                        channels: 2,
+                        start: None,
+                        seconds,
+                        gain_db: 0.0,
+                    }
+                }
+            };
+            let clip = Clip {
+                start,
+                seconds,
+                ..clip
+            };
+            (Listen::Audio { clip }, held)
+        }
+    })
+}
+
+pub(super) async fn listen(
+    State(shared): State<Arc<Shared>>,
+    body: Result<Json<Request>, JsonRejection>,
+) -> Response {
+    let Ok(Json(request)) = body else {
+        return failure(StatusCode::BAD_REQUEST, "Choose a preset or a song");
+    };
+    if let Some(reason) = shared.protect.refuse(false) {
+        return crate::protect::locked(reason).into_response();
+    }
+    let Some(worker) = shared.config.rig_worker.clone() else {
+        return failure(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "This Oxidal cannot listen in the background",
+        );
+    };
+    // One background job at a time, so that playing is never short of power.
+    shared.calibration.yield_survey.notify_waiters();
+    let Ok(_command) = tokio::time::timeout(
+        Duration::from_millis(500),
+        shared.calibration.command.lock(),
+    )
+    .await
+    else {
+        return failure(StatusCode::CONFLICT, "Another measurement is active");
+    };
+    if shared.calibration.progress().running {
+        return failure(StatusCode::CONFLICT, "Wait for Even out to finish");
+    }
+    let owner = shared.clone();
+    let planned = tokio::task::spawn_blocking(move || {
+        let (listen, held) = plan(&owner, request)?;
+        let bytes = serde_json::to_vec(&listen).map_err(|e| e.to_string())?;
+        Ok::<_, String>((bytes, held))
+    })
+    .await
+    .unwrap_or_else(|_| Err("Could not read the audio".into()));
+    let (bytes, _held) = match planned {
+        Ok(planned) => planned,
+        Err(why) => return failure(StatusCode::UNPROCESSABLE_ENTITY, &why),
+    };
+    let _library = shared.library_access.read().await;
+    let reply = calibration::run_worker(
+        &worker,
+        &shared.config.preset_dir,
+        bytes,
+        &AtomicBool::new(false),
+        "--listen",
+    )
+    .await;
+    match reply.map(|r| serde_json::from_slice::<Result<serde_json::Value, String>>(&r)) {
+        Ok(Ok(Ok(heard))) => Json(heard).into_response(),
+        Ok(Ok(Err(why))) => failure(StatusCode::UNPROCESSABLE_ENTITY, &why),
+        _ => failure(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "This preset could not be played in the background. Check for missing models.",
+        ),
+    }
+}

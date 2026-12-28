@@ -17,6 +17,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 | "--measure-performance"
                 | "--measure-tone"
                 | "--compare-rig"
+                | "--listen"
                 | "--measure-loudness-both"
         )
     ) {
@@ -92,6 +93,16 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 request,
             )?;
             std::io::stdout().lock().write_all(&data)?;
+            return Ok(());
+        }
+        if args == ["--listen"] {
+            let request = serde_json::from_slice(&frame(&mut std::io::stdin().lock())?)?;
+            let result = oxidal_engine::measurement::listen::listen(
+                model_root.as_deref().ok_or("Model store unavailable")?,
+                request,
+            );
+            serde_json::to_writer(std::io::stdout().lock(), &result)?;
+            std::io::stdout().flush()?;
             return Ok(());
         }
         if args == ["--measure-tone"] {
