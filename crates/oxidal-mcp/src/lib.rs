@@ -5,6 +5,7 @@
 //! device's own server answers MCP messages with [`respond`]; the program in
 //! this crate does the same over standard input and output, for development.
 mod app;
+mod arrange;
 mod device;
 mod edit;
 mod guide;

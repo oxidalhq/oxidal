@@ -182,6 +182,21 @@ a photo as guesses. Confirm the signal order with the player. Review the
 recipe, then use the preset tools to check and build a copy. Recipes contain
 references to gear. They do not include the capture files.
 
+### Arrange and review a rehearsal
+
+1. Call `arrange` with a song ID. Keep the returned snapshot. Check the first
+   beat, time signature, tempo changes and uncertain sheet sections with the
+   player. One guitar stem cannot isolate individual guitar parts.
+2. Preview a draft with sections, repeats or a copied range. Inspect the cues
+   on either side of a transition. Count-in times, marker names and repeat
+   links describe the draft. Saving writes the resulting timeline cues and
+   Follow setting. Check preloading with `performance` before relying on Follow.
+3. Use the reviewed `timeline_args` with `timeline` on a Play connection.
+   Refresh and review again if another editor changed the revision. To go back,
+   supply the earlier snapshot to `arrange` as `restore` and review the proposed
+   changes before saving. A transition preview describes the states. Listen
+   separately to check the fade and tails.
+
 ## Review and restore a session
 
 With **Create** or **Play**, ask the assistant to start a session before
