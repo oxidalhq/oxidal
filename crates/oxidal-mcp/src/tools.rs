@@ -247,6 +247,12 @@ impl Tools {
             "listen" if args["record"].is_string() && self.access < Access::Play => Err(
                 "Recording needs Play. The player can record in Oxidal: Library, DI and reamps, Record DI.".into(),
             ),
+            "listen"
+                if self.access < Access::Create
+                    && list(args, "sounds").iter().any(|s| s["keep"] == true) =>
+            {
+                Err("Keeping a take needs Create. Listening without keep works.".into())
+            }
             "listen" => {
                 let mut heard = std::mem::take(&mut self.heard);
                 let result = self.device().and_then(|d| listen::listen(d, &mut heard, args));
