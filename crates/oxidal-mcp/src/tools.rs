@@ -4,8 +4,9 @@
 //! What Claude or Codex can do. Each tool gives facts or makes one safe change.
 //! Nothing here deletes, overwrites, downloads or changes device settings.
 use crate::{
+    app,
     device::{Device, Setup, add_line, new_id},
-    edit, guide, notes,
+    edit, guide, morph, notes,
     recipe::{self, Capture, PREFIX, Shelf},
     songs,
 };
@@ -36,7 +37,7 @@ impl Access {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Undo {
     session: String,
     target: Value,
@@ -53,6 +54,8 @@ pub struct Tools {
     about: BTreeMap<String, String>,
     plugins: Option<Vec<Value>>,
     undo: Vec<Undo>,
+    /// The session and the scene that was last seen playing in it.
+    scene: Option<(String, String)>,
     /// Loaded rigs that wait while the player tries edits.
     aside: Vec<Value>,
     /// When the lists of captures and effects were read.
@@ -97,6 +100,7 @@ impl Tools {
             about: BTreeMap::new(),
             plugins: None,
             undo: Vec::new(),
+            scene: None,
             aside: Vec::new(),
             read: Instant::now(),
         }
@@ -195,6 +199,22 @@ impl Tools {
             self.plugins = None;
             self.read = Instant::now();
         }
+        // The rig moved on between reading it and sending the change, for example
+        // while a preset was still starting. Nothing was done, so try again.
+        for _ in 0..4 {
+            match self.dispatch(name, args) {
+                Err(why)
+                    if why.starts_with("rig_audio_state_conflict")
+                        && ["play_scene", "adjust", "undo", "morph", "app"].contains(&name) =>
+                {
+                    std::thread::sleep(Duration::from_millis(300));
+                }
+                done => return done,
+            }
+        }
+        self.dispatch(name, args)
+    }
+    fn dispatch(&mut self, name: &str, args: &Value) -> Result<Value, String> {
         match name {
             "look" => self.look(),
             "find_preset" => self.find_preset(args),
@@ -239,6 +259,12 @@ impl Tools {
             "play_scene" => self.play_scene(args),
             "adjust" => self.adjust(args),
             "undo" => self.undo(),
+            "morph" => morph::run(self.device()?, args),
+            "save_changes" => self.save_changes(args),
+            "app" if app::is_change(args) && self.access < Access::Play => {
+                Err("Reading is allowed for this connection, but changes need Play.".into())
+            }
+            "app" => app::run(self.device()?, args),
             _ => Err(format!("No tool {name}")),
         }
     }
@@ -257,7 +283,7 @@ impl Tools {
             "shown": c["display"], "saved": c.get("saved")})).collect();
         Ok(json!({
             "state": rig["phase"], "error": rig["error"], "preset": name, "revision": playing, "unsaved_changes": unsaved(&rig, &Value::Null).is_err(),
-            "scene": control["scene"], "scenes": scene_names(control), "loaded_rigs": list(control, "prepared").len(),
+            "scene": control["scene"], "scenes": scene_names(control), "morph": control["morph"], "loaded_rigs": list(control, "prepared").len(),
             "protect": device.get("protect")?["on"], "telemetry": brief(&rig["telemetry"]),
             "access": format!("{:?}", self.access).to_lowercase(),
             "access_note": if self.access == Access::Play { "" } else { "The player chooses Look, Create or Play in Oxidal under Settings, AI assistants, when adding a program. To change it, they add the program again there." },
@@ -753,6 +779,11 @@ impl Tools {
             Err(why) => return Err(why),
         };
         let revision = text(&saved, "revision").to_owned();
+        if old.is_none()
+            && let Err(why) = leave_out_of_set(device, &revision)
+        {
+            notes.push(format!("It is in the set list: {why}"));
+        }
         for (key, db) in lifts {
             if let Err(why) = device.post("boosts", &json!({"key": key, "boost_db": db})) {
                 notes.push(format!("A scene's level_db was not saved: {why}"));
@@ -1053,6 +1084,7 @@ impl Tools {
         device.post("rig-audio", &json!({"session": rig["session"], "expected_revision": rig["revision"], "action": {"kind": "scene", "command": {
             "session": control["session"], "expected_revision": control["revision"], "scene": scene["id"]}}}))?;
         let lost = unsaved(&rig, &Value::Null).is_err();
+        self.scene = Some((text(control, "session").into(), text(&scene, "id").into()));
         Ok(json!({"scene": scene["name"], "note": if lost {
             "There were unsaved knob changes. Those that this scene sets are back at its saved values, and the others stay as they were turned. Tell the player."
         } else { "" }}))
@@ -1068,6 +1100,9 @@ impl Tools {
     fn adjust(&mut self, args: &Value) -> Result<Value, String> {
         let wanted = text(args, "control").to_owned();
         let rig = self.device()?.get("rig-audio")?;
+        if let Some(scene) = rig["control"]["scene"].as_str() {
+            self.scene = Some((text(&rig["control"], "session").into(), scene.into()));
+        }
         let held = list(&rig["control"], "controls")
             .iter()
             .find(|c| target_id(&c["target"]) == wanted)
@@ -1108,8 +1143,141 @@ impl Tools {
             "note": "Playing now, not saved. undo puts it back."}),
         )
     }
+    /// Keeps what plays now, as the app's Save does.
+    fn save_changes(&mut self, args: &Value) -> Result<Value, String> {
+        let seen = self.scene.clone();
+        let device = self.device()?;
+        let rig = device.get("rig-audio")?;
+        let control = &rig["control"];
+        let source = text(control, "source_revision").to_owned();
+        if source.is_empty() {
+            return Err("Nothing is playing. Load a preset first.".into());
+        }
+        if control["morph"]["position"].as_f64().unwrap_or(0.0) != 0.0 {
+            return Err("Morph is between two scenes. Move it to base first, because a save keeps the base scene's settings.".into());
+        }
+        // Saved before in this session: the rig still plays from the version it
+        // started with, and the Library holds the newer one.
+        let last = &rig["save"];
+        let latest = match last["saved_revision"].as_str() {
+            Some(saved)
+                if last["replaces"].is_string() && last["source_session"] == control["session"] =>
+            {
+                saved
+            }
+            _ => source.as_str(),
+        };
+        let manifest = device.get(&format!("presets/rigs/{latest}"))?["manifest"].clone();
+        let copy = !edit::is_mine(&manifest) || args["copy"] == true;
+        let name = args["name"]
+            .as_str()
+            .unwrap_or(text(&manifest, "name"))
+            .to_owned();
+        if copy && name == text(&manifest, "name") {
+            return Err("This makes a new preset in Mine, so send a new name for it.".into());
+        }
+        let action = if copy {
+            json!({"kind": "save", "name": name})
+        } else {
+            let view = device.get(&format!("presets/catalog/rig/{latest}/versions"))?;
+            let family = &view["preset"];
+            let version = list(family, "versions")
+                .iter()
+                .filter(|v| v["content"] == latest)
+                .max_by_key(|v| v["id"] == family["default_version"])
+                .ok_or("This preset was changed somewhere else since it was loaded. Load it again, or send copy and a new name.")?;
+            json!({"kind": "save_version", "name": name, "target": {
+                "first": text(family, "logical_id").trim_start_matches("rig:"), "version": version["id"],
+                "expected_content": version["content"], "expected_revision": view["catalog_revision"], "request_id": crate::device::new_id()?}})
+        };
+        let mut after = device.post("rig-audio", &json!({"session": rig["session"], "expected_revision": rig["revision"], "action": action}))?;
+        // The device saves in the background while the sound goes on.
+        for _ in 0..60 {
+            if after["save"]["running"] != true {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(250));
+            after = device.get("rig-audio")?;
+        }
+        let save = &after["save"];
+        if let Some(why) = save["error"].as_str() {
+            return Err(format!("Not saved: {why}"));
+        }
+        if save["running"] == true || !save["saved_revision"].is_string() {
+            return Err(
+                "The save has not finished. Look for the preset in a moment before saving again."
+                    .into(),
+            );
+        }
+        let revision = text(save, "saved_revision").to_owned();
+        let mut result =
+            json!({"saved": true, "name": name, "revision": revision, "new_preset": copy});
+        if copy && let Err(why) = leave_out_of_set(device, &revision) {
+            result["set_list"] = json!(format!("It is in the set list: {why}"));
+        }
+        // A scene brings its own values back whenever it is pressed, so what
+        // was turned while it played belongs in that scene.
+        let mut manifest = device.get(&format!("presets/rigs/{revision}"))?["manifest"].clone();
+        // Turning a knob makes the device forget the scene, so take the one that
+        // was named, the last one that was seen, or the closest match.
+        let scenes = list(&control["scenes"], "scenes");
+        let scene = match args["scene"].as_str() {
+            Some(wanted) => scenes
+                .iter()
+                .find(|s| text(s, "name").eq_ignore_ascii_case(wanted) || s["id"] == wanted)
+                .map(|s| text(s, "id").to_owned())
+                .unwrap_or_default(),
+            None => control["scene"]
+                .as_str()
+                .map(str::to_owned)
+                .or_else(|| {
+                    seen.filter(|(held, _)| held == text(control, "session"))
+                        .map(|(_, scene)| scene)
+                })
+                .or_else(|| closest(&manifest, list(control, "controls")))
+                .unwrap_or_default(),
+        };
+        if scene.is_empty() && !scenes.is_empty() {
+            result["note"] = json!(
+                "The change was not put into a scene, because it is unclear which one was playing. Pressing a scene brings its own values back. Ask the player and send scene to keep it there."
+            );
+        }
+        let turned = into_scene(&mut manifest, &scene, list(control, "controls"));
+        // Every capture stays the file that was just saved.
+        let files: serde_json::Map<_, _> = list(&manifest, "resources")
+            .iter()
+            .map(|r| {
+                let id = text(r, "id").to_owned();
+                let from = json!({"kind": "bundle", "revision": revision, "resource": id});
+                (id, from)
+            })
+            .collect();
+        let kept = if turned.is_empty() {
+            Value::Null
+        } else {
+            device
+                .post("presets/rigs", &json!({"manifest_json": manifest.to_string(), "resources": files, "source": {"kind": "rig", "id": revision}}))
+                .map_err(|why| format!("The sound is saved, but its scene still has the earlier values: {why}"))?
+        };
+        self.undo.clear();
+        if kept.is_null() {
+            return Ok(result);
+        }
+        result["revision"] = kept["revision"].clone();
+        result["kept_in_scene"] = json!({"scene": scene, "controls": turned});
+        // Only the new version knows the scene's new values.
+        let load = json!({"revision": kept["revision"], "discard_unsaved": true, "quick": true});
+        result["playing"] = match self.load_preset(&load) {
+            Ok(playing) => {
+                let _ = self.dispatch("play_scene", &json!({"scene": scene}));
+                playing
+            }
+            Err(why) => json!({"failed": why}),
+        };
+        Ok(result)
+    }
     fn undo(&mut self) -> Result<Value, String> {
-        let last = self.undo.pop().ok_or("There is nothing to undo.")?;
+        let last = self.undo.last().ok_or("There is nothing to undo.")?.clone();
         let rig = self.device()?.get("rig-audio")?;
         if text(&rig["control"], "session") != last.session {
             self.undo.clear();
@@ -1118,6 +1286,7 @@ impl Tools {
             );
         }
         self.set(&last.target, last.was)?;
+        self.undo.pop();
         Ok(json!({"undone": last.label, "now": last.was, "more_to_undo": self.undo.len()}))
     }
 }
@@ -1147,6 +1316,92 @@ fn revision(args: &Value) -> Result<String, String> {
         .ok_or_else(|| "Send the 64 character revision from find_preset or build_preset.".into())
 }
 /// One readable ID for a control, such as `fx-6/mix`.
+/// Oxidal adds every new preset to the set list. One that is still being tried
+/// does not belong in a gig, so it waits until the player asks for it.
+fn leave_out_of_set(device: &Device, revision: &str) -> Result<(), String> {
+    let catalog = device.get("presets/catalog")?;
+    device
+        .post(
+            "presets/catalog",
+            &json!({"expected_revision": catalog["revision"], "entry_kind": "rig", "id": revision,
+            "action": {"kind": "set_list", "member": false}}),
+        )
+        .map(|_| ())
+}
+/// The scene whose values are nearest to what plays, unless two are as near.
+fn closest(manifest: &Value, live: &[Value]) -> Option<String> {
+    let all = manifest["extensions"].as_object()?;
+    let (_, held) = all
+        .iter()
+        .find(|(key, _)| key.starts_with("urn:oxidal:scenes:"))?;
+    let mut far: Vec<_> = list(held, "scenes")
+        .iter()
+        .map(|s| {
+            let id = text(s, "id").to_owned();
+            (into_scene(&mut manifest.clone(), &id, live).len(), id)
+        })
+        .collect();
+    far.sort();
+    match far.as_slice() {
+        [(first, _), (second, _), ..] if first == second => None,
+        [(_, id), ..] => Some(id.clone()),
+        [] => None,
+    }
+}
+/// Puts the live values of the controls that a scene sets into that scene, and
+/// names the ones that changed.
+fn into_scene(manifest: &mut Value, scene: &str, live: &[Value]) -> Vec<String> {
+    let mut turned = Vec::new();
+    let scenes = manifest["extensions"]
+        .as_object_mut()
+        .into_iter()
+        .flatten()
+        .filter(|(key, _)| key.starts_with("urn:oxidal:scenes:"))
+        .filter_map(|(_, held)| held["scenes"].as_array_mut())
+        .flatten()
+        .filter(|s| s["id"] == scene);
+    for scene in scenes {
+        for (group, kind) in [
+            ("controls", "lv2"),
+            ("native_controls", "native"),
+            ("bypass", "bypass"),
+            ("gains", "merge"),
+        ] {
+            let Some(held) = scene.get_mut(group).and_then(Value::as_array_mut) else {
+                continue;
+            };
+            for held in held {
+                let mut target = held.clone();
+                target["kind"] = json!(kind);
+                if let Some(fields) = target.as_object_mut() {
+                    fields.remove("value");
+                }
+                let id = target_id(&target);
+                let Some(now) = live
+                    .iter()
+                    .find(|c| target_id(&c["target"]) == id)
+                    .and_then(|c| c["value"].as_f64())
+                else {
+                    continue;
+                };
+                if let Some(off) = held["value"].as_bool() {
+                    if off != (now != 0.0) {
+                        held["value"] = json!(now != 0.0);
+                        turned.push(id);
+                    }
+                } else if held["value"]
+                    .as_f64()
+                    .is_some_and(|was| (was - now).abs() > 1e-4)
+                {
+                    // The device keeps single precision: 2.3, not 2.299999952.
+                    held["value"] = json!((now * 1e5).round() / 1e5);
+                    turned.push(id);
+                }
+            }
+        }
+    }
+    turned
+}
 fn target_id(target: &Value) -> String {
     let parts = ["node", "group", "symbol", "parameter", "block", "port"]
         .iter()
@@ -1311,9 +1566,60 @@ pub const LIST: &[Tool] = &[
         input: r##"{"type":"object","properties":{"control":{"type":"string"},"value":{"type":"number"},"change":{"type":"number","description":"Add to the present value instead of setting it"}},"required":["control"]}"##,
     },
     Tool {
+        name: "morph",
+        access: Access::Play,
+        about: "Morph: moves the playing rig smoothly between two of its scenes, from the scene that plays (base) to target. Move to target, back to base, or hold at a percentage. save keeps the target, times and mode for this scene. Morph moves path levels and smooth effect settings only, so build both scenes on the same blocks with different settings. Read the guide topic oxidal/morph.",
+        input: r##"{"type":"object","properties":{"target":{"type":"string","description":"Scene name. May be left out when a morph is saved"},"move":{"description":"\"target\", \"base\" or a percentage from 0 to 100"},"rise_ms":{"type":"integer","minimum":10,"maximum":10000},"fall_ms":{"type":"integer","minimum":10,"maximum":10000},"save":{"type":"boolean"},"mode":{"type":"string","enum":["toggle","step","freeze","momentary","expression","positions"],"description":"What a footswitch does"},"steps":{"type":"integer","minimum":2,"maximum":16}}}"##,
+    },
+    Tool {
+        name: "save_changes",
+        access: Access::Play,
+        about: "Saves what plays now, including knobs turned by hand or with adjust. The player's own preset gets a new version. Knobs that the playing scene sets are kept in that scene, which reloads the preset: about two seconds of silence. A factory preset, or copy, becomes a new preset in Mine and needs a new name. Return Morph to base first.",
+        input: r##"{"type":"object","properties":{"name":{"type":"string"},"copy":{"type":"boolean","description":"Make a new preset instead of a new version"},"scene":{"type":"string","description":"The scene that keeps the turned knobs. Left out: the one that was playing"}}}"##,
+    },
+    Tool {
+        name: "app",
+        access: Access::Look,
+        about: "Everything else the Oxidal app does. Without feature: the list. With feature: what it is set to now and the request format. With request too: changes it, which needs Play. Features: tempo, metronome, player, backing_tracks, backing_order, set_list, library, preset_details, levels, transpose, preset_level, scene_blend, tuner, room_eq, guitars, switches, midi, bank, effect_settings, startup, rig. Read a feature before changing it, and change only what the player asked for.",
+        input: r##"{"type":"object","properties":{"feature":{"type":"string"},"request":{"type":"object","description":"In the format that reading the feature shows"},"preset":{"type":"string","description":"Preset revision, for switches"},"find":{"type":"string","description":"Shows only the rows of long lists that contain this"}}}"##,
+    },
+    Tool {
         name: "undo",
         access: Access::Play,
         input: NOTHING,
         about: "Puts back the last change made with adjust.",
     },
 ];
+
+#[cfg(test)]
+mod scene_tests {
+    use super::*;
+
+    #[test]
+    fn a_turned_knob_goes_into_the_playing_scene_only() {
+        let scene = |id: &str| {
+            json!({"id": id, "controls": [{"node": "r", "symbol": "decay", "value": 1.8}, {"node": "r", "symbol": "mix", "value": 14.0}],
+                "bypass": [{"node": "r", "value": false}], "gains": [{"node": "m", "port": 0, "value": 1.0}]})
+        };
+        let mut manifest =
+            json!({"extensions": {"urn:oxidal:scenes:3": {"scenes": [scene("a"), scene("b")]}}});
+        let live = [
+            json!({"target": {"kind": "lv2", "node": "r", "symbol": "decay"}, "value": 2.299999952316284}),
+            json!({"target": {"kind": "lv2", "node": "r", "symbol": "mix"}, "value": 14.0}),
+            json!({"target": {"kind": "bypass", "node": "r"}, "value": 1.0}),
+            json!({"target": {"kind": "merge", "node": "m", "port": 0}, "value": 1.0}),
+        ];
+        let turned = into_scene(&mut manifest, "a", &live);
+        assert_eq!(turned, ["lv2:r/decay", "bypass:r"]);
+        let scenes = &manifest["extensions"]["urn:oxidal:scenes:3"]["scenes"];
+        assert_eq!(scenes[0]["controls"][0]["value"], 2.3);
+        assert_eq!(scenes[0]["bypass"][0]["value"], true);
+        assert_eq!(scenes[1], scene("b"));
+        assert!(into_scene(&mut manifest, "", &live).is_empty());
+        // Now a is the only scene that matches, and two equal ones are unclear.
+        assert_eq!(closest(&manifest, &live).as_deref(), Some("a"));
+        let same =
+            json!({"extensions": {"urn:oxidal:scenes:3": {"scenes": [scene("a"), scene("b")]}}});
+        assert_eq!(closest(&same, &live), None);
+    }
+}

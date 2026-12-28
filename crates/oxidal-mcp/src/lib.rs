@@ -4,9 +4,11 @@
 //! Lets Claude or Codex find gear and build presets on an Oxidal device. The
 //! device's own server answers MCP messages with [`respond`]; the program in
 //! this crate does the same over standard input and output, for development.
+mod app;
 mod device;
 mod edit;
 mod guide;
+mod morph;
 mod notes;
 mod recipe;
 mod songs;
@@ -17,7 +19,7 @@ use serde_json::{Value, json};
 use tools::LIST;
 pub use tools::{Access, Tools};
 
-const GUIDE: &str = "Oxidal is a guitar multi-effects unit. Work in this order: read the player's taste (the guide topic taste), find presets close to the sound and read the best one, find gear, build, then check. To improve it, use edit_preset. The guide tool holds the reference: read chains before a complex rig and nam before choosing capture sizes. Offer a few different choices when the request is open. Oxidal also splits songs into stems, plays backing tracks and shows chord sheets: use find_song and prepare_song for that, never another program. Use add_note for playing instructions and reminders. You cannot hear: say that settings are a starting point, and let the player judge. Ask before loading a preset unless the player already asked for it to be loaded.";
+const GUIDE: &str = "Oxidal is a guitar multi-effects unit. Work in this order: read the player's taste (the guide topic taste), find presets close to the sound and read the best one, find gear, build, then check. To improve it, use edit_preset. The guide tool holds the reference: read chains before a complex rig and nam before choosing capture sizes. Offer a few different choices when the request is open. Oxidal also splits songs into stems, plays backing tracks and shows chord sheets: use find_song and prepare_song for that, never another program. Use add_note for playing instructions and reminders. morph moves smoothly between two scenes, save_changes keeps what was turned by hand, and app reaches the rest of Oxidal: tempo, metronome, backing player, set list, levels, tuner, switches and MIDI. You cannot hear: say that settings are a starting point, and let the player judge. Ask before loading a preset unless the player already asked for it to be loaded.";
 
 const VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 

@@ -75,7 +75,7 @@ const ACCESS: Record<AssistantAccess, { name: string; meaning: string }> = {
   play: {
     name: 'Play',
     meaning:
-      'Also loads presets, switches scenes and turns knobs on the rig you are playing.',
+      'Also controls what you hear: presets, scenes, knobs and Morph, plus tempo, backing tracks, set list, levels and MIDI.',
   },
 };
 

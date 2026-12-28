@@ -54,17 +54,28 @@ you chat in. A small local model may choose the wrong tools, so start with
 
 ## What it may do
 
-| Access | What it adds                                                  |
-| ------ | ------------------------------------------------------------- |
-| Look   | Reads presets, captures and effects. Changes nothing          |
-| Create | Saves new presets in **Mine**, edits your own, prepares songs |
-| Play   | Loads presets, switches scenes and turns knobs while you play |
+| Access | What it adds                                                                                              |
+| ------ | --------------------------------------------------------------------------------------------------------- |
+| Look   | Reads presets, captures and effects. Changes nothing                                                      |
+| Create | Saves new presets in **Mine**, edits your own, prepares songs                                             |
+| Play   | Loads presets, switches scenes, turns knobs and runs Morph while you play, and changes the settings below |
 
 - **Songs:** ask for a backing track without the guitar and give the chords.
   Oxidal splits the song itself and joins the track and the chord sheet to the
   preset. Add the song in the Player first, because a program cannot send audio.
 - **Notes:** ask for a note on a scene, which Gig Mode shows, or on the rig's
   map. A program adds notes and keeps the ones you wrote.
+- **Morph:** ask for a smooth move between two scenes, hold it halfway, or save
+  it for a footswitch. [Morph](morph.md) explains what moves.
+- **Set list:** presets that a program makes stay out of your set list until you
+  ask for them there.
+- **Save:** a program can save the knobs you turned as a new version of your
+  preset.
+- **Everyday controls:** tempo, metronome, backing player, set list, levels,
+  transpose, tuner, room EQ, guitars, switches, MIDI, bank and the start-up
+  preset.
+- **Stays with you:** Wi-Fi, passwords, the audio interface, storage, updates,
+  installing effects, TONE3000 and deleting.
 - Factory presets are never changed. A program that wants to change one makes a
   copy in **Mine**.
 - Programs cannot hear. They choose from names, descriptions, settings and

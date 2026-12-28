@@ -123,6 +123,23 @@ Write the chord sheet in ChordPro from what the player gave you, with `{start_of
 
 Add notes when the player asks, or offer them after a rig with scenes that need explaining.
 
+## Morph
+
+Morph moves the playing rig smoothly between two scenes, for example from a dry verse to a huge, wet bridge.
+
+1. **Build for it.** It moves path levels and smooth effect settings only. Keep the same blocks on in both scenes and give them different values: echo mix and feedback, reverb mix and decay, filter cut, path levels. Switches, effect modes, amp settings and the choice of capture stay with the base scene.
+2. **Try it.** Load the preset, `play_scene` the base, then `morph` with `target` and `move` 50. Go to `target`, then back to `base`.
+3. **Mind the level.** A scene's own level (`level_db`) stays with the base scene while Morph moves, so make the two scenes about as loud with their effect settings and path levels.
+4. **Keep it.** `morph` with `save` stores the target, times and mode for that scene and that version of the preset, so save it again after an edit. Modes: `toggle` goes there and back, `freeze` stops where you tap, `step` moves in steps, `momentary` moves while held. The player assigns the footswitch in Oxidal.
+
+## The rest of Oxidal
+
+New presets stay out of the set list until the player wants them there: `app`, feature `library`, action `{"kind": "set_list", "member": true}`.
+
+`app` reaches what the other tools do not: tempo, metronome, backing player, set list, levels, tuner, room EQ, guitars, switches, MIDI, bank and the start-up preset. Read a feature first: it shows the current values and the request format. Change only what the player asked for, and check the owner of a preset (`mine`) and its name before renaming it.
+
+After turning knobs with `adjust`, or when the player turned some, `save_changes` keeps what plays now. Use `edit_preset` for changes to the chain.
+
 ## Words players use
 
 | They say          | Try, one at a time                                                                         |
