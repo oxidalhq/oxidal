@@ -86,7 +86,7 @@ fn stored(store: &Store, id: &str, rate: Option<u32>) -> Result<Clip, String> {
 }
 
 /// A DI is stored before the input trim, so it gets the trim of its guitar.
-fn guitar(shared: &Shared, store: &Store, id: &str, rate: u32) -> Result<Clip, String> {
+pub(super) fn guitar(shared: &Shared, store: &Store, id: &str, rate: u32) -> Result<Clip, String> {
     let manifest = store
         .manifest(id)
         .ok()
@@ -113,6 +113,24 @@ fn guitar(shared: &Shared, store: &Store, id: &str, rate: u32) -> Result<Clip, S
     })
 }
 
+pub(super) fn stream(shared: &Shared) -> Result<oxidal_audio::StreamConfig, String> {
+    let mut stream = shared
+        .rig_playback
+        .snapshot()
+        .configured
+        .map(|c| c.stream)
+        .or_else(|| shared.playback.snapshot().configured.map(|c| c.stream))
+        .ok_or("Choose the input, output and buffer in Settings → Audio first")?;
+    stream.levels = shared.levels.current();
+    Ok(stream)
+}
+
+pub(super) fn worker_audio(
+    reply: &[u8],
+) -> Result<oxidal_engine::measurement::listen::Heard, String> {
+    clip::parse(reply)
+}
+
 fn plan(shared: &Shared, request: Request) -> Result<(Listen, Vec<crate::media::Lease>), String> {
     let store = || {
         shared
@@ -133,14 +151,7 @@ fn plan(shared: &Shared, request: Request) -> Result<(Listen, Vec<crate::media::
             seconds,
             ..
         } => {
-            let mut stream = shared
-                .rig_playback
-                .snapshot()
-                .configured
-                .map(|c| c.stream)
-                .or_else(|| shared.playback.snapshot().configured.map(|c| c.stream))
-                .ok_or("Choose the input, output and buffer in Settings → Audio first")?;
-            stream.levels = shared.levels.current();
+            let stream = stream(shared)?;
             let (mut held, mut played) = (Vec::new(), None);
             if let Some(id) = recording {
                 held.push(lease(&id)?);
@@ -270,7 +281,7 @@ pub(super) async fn listen(
     let owner = shared.clone();
     let finished = tokio::task::spawn_blocking(move || {
         let reply = reply?;
-        let (mut heard, samples) = clip::parse(&reply)?;
+        let (mut heard, samples) = worker_audio(&reply)?;
         let rate = heard["rate"].as_u64().unwrap_or(48000) as u32;
         if send.audio {
             heard["wav"] = clip::base64(&clip::wav(&samples, rate)).into();

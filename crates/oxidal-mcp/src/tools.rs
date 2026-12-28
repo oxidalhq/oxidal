@@ -236,6 +236,22 @@ impl Tools {
         if name == "timeline" && args.get("save").is_some() && self.access < Access::Play {
             return Err("Changing the timeline requires Play.".into());
         }
+        if name == "audition"
+            && matches!(
+                text(args, "action"),
+                "reveal"
+                    | "vote"
+                    | "keep"
+                    | "discard"
+                    | "reset"
+                    | "correct"
+                    | "forget"
+                    | "save_preference"
+            )
+            && args["confirm"] != true
+        {
+            return Err("Explain the audition action, ask the player and pass confirm:true only after agreement.".into());
+        }
         let read_only = matches!(
             name,
             "guide"
@@ -245,7 +261,9 @@ impl Tools {
                 | "find_gear"
                 | "look"
                 | "check_preset"
-        ) || (name == "timeline" && args.get("save").is_none())
+        ) || (name == "audition"
+            && matches!(text(args, "action"), "status" | "inspect" | "cancel"))
+            || (name == "timeline" && args.get("save").is_none())
             || (name == "app" && !app::is_change(args));
         if read_only
             || self.access == Access::Look
@@ -261,6 +279,9 @@ impl Tools {
             return self.perform(name, args);
         };
         let consequence = match name {
+            "audition" => Some(
+                "Auditions, kept Mine copies and taste notes are separate from session Undo. Discard only removes the comparison.",
+            ),
             "prepare_song" => {
                 Some("New sheets, split stems and mixes remain in the library after restore.")
             }
@@ -355,6 +376,22 @@ impl Tools {
     }
     fn dispatch(&mut self, name: &str, args: &Value) -> Result<Value, String> {
         match name {
+            "audition"=>{
+                let mut result=self.device()?.post("audition",args)?;
+                // Previews only play in the local comparison. Keep playback local to the browser.
+                if let Some(takes)=result.get_mut("comparison").and_then(|c|c.get_mut("takes")).and_then(Value::as_array_mut){
+                    for take in takes {
+                        if let Some(fields)=take.as_object_mut(){fields.remove("url");}
+                    }
+                }
+                if let Some(obj)=result.as_object_mut(){
+                    obj.remove("gear");
+                    if text(args,"action")!="status"{
+                        obj.remove("sounds");obj.remove("recordings");obj.remove("phrases");
+                    }
+                }
+                Ok(result)
+            }
             "look" => self.look(),
             "timeline" => crate::session::timeline(self.device()?,args),
             "find_preset" => self.find_preset(args),
@@ -1768,6 +1805,7 @@ impl Tool {
             && matches!(
                 self.name,
                 "prepare_song"
+                    | "audition"
                     | "listen"
                     | "remember_taste"
                     | "app"
@@ -1790,7 +1828,7 @@ impl Tool {
             _ => self.access == Access::Look,
         };
         let destructive = self.access == Access::Play
-            || matches!(self.name, "archive_preset" | "session")
+            || matches!(self.name, "archive_preset" | "session" | "audition")
             || (self.name == "timeline" && access == Access::Play)
             || (access == Access::Play
                 && matches!(self.name, "app" | "listen" | "build_preset" | "edit_preset"));
@@ -1801,6 +1839,12 @@ impl Tool {
 const BY_REVISION: &str = r##"{"type":"object","properties":{"revision":{"type":"string","description":"The preset's 64 character revision"}},"required":["revision"]}"##;
 const NOTHING: &str = r##"{"type":"object","properties":{}}"##;
 pub const LIST: &[Tool] = &[
+    Tool {
+        name: "audition",
+        access: Access::Create,
+        about: "Use status to list saved sounds, dry recordings, taste notes and the current comparison. Inspect a labelled passage, then start three matched anonymous takes. Poll status. Play locally in DI and reamps. Use the comparison id to vote before reveal, keep a new Mine copy, retry or discard. Only save_preference turns a vote into a taste note. Use preference IDs to correct or forget. Reset removes all taste notes.",
+        input: r##"{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"preference":{"type":"string"},"choice":{"type":"string"},"context":{"type":"string"},"guitar":{"type":"string"},"reason":{"type":"string"},"text":{"type":"string"},"action":{"type":"string","enum":["status","inspect","start","cancel","retry","vote","reveal","keep","discard","save_preference","correct","forget","reset"]},"label":{"type":"string","enum":["A","B","C","Tie","None"]},"confirm":{"type":"boolean","description":"Required for vote, reveal, keep, discard, and all saved taste changes. Ask first."},"scenes":{"type":"array","items":{"type":"string"},"description":"IDs of scenes to copy. Omit for the entire preset."},"sounds":{"type":"array","minItems":3,"maxItems":3,"description":"Original first, then two alternatives. Use status IDs.","items":{"type":"object","required":["revision"],"properties":{"revision":{"type":"string"},"family":{"type":"string"},"version":{"type":"string"},"scene":{"type":"string"}}}},"passage":{"type":"object","required":["recording","guitar","pickup","tuning","level","passage","start","seconds"],"properties":{"recording":{"type":"string"},"guitar":{"type":"string"},"pickup":{"type":"string"},"tuning":{"type":"string"},"level":{"type":"string"},"passage":{"type":"string"},"start":{"type":"number","minimum":0},"seconds":{"type":"number","minimum":2,"maximum":20}}}},"required":["action"]}"##,
+    },
     Tool {
         name: "session",
         access: Access::Create,

@@ -310,11 +310,23 @@ pub fn new_id() -> Result<String, String> {
     ))
 }
 
+/// Serialise edits to existing taste notes with new notes from an assistant.
+pub fn taste_lock(path: &std::path::Path) -> std::io::Result<std::fs::File> {
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(path.with_extension("taste-lock"))?;
+    file.lock()?;
+    Ok(file)
+}
+
 /// Adds one line to the player's own file.
 pub fn add_line(path: &std::path::Path, line: &str) -> std::io::Result<()> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
     }
+    let _lock = taste_lock(path)?;
     writeln!(
         std::fs::OpenOptions::new()
             .create(true)

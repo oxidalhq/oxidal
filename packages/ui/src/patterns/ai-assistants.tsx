@@ -71,7 +71,7 @@ const ACCESS: Record<AssistantAccess, { name: string; meaning: string }> = {
   create: {
     name: 'Create',
     meaning:
-      'Also edits presets in Mine, copies factory sounds, archives AI presets, prepares songs, saves takes and notes, and measures scenes. Can checkpoint a session and restore saved edits. Leaves playback alone.',
+      'Also edits presets in Mine, copies factory sounds, archives AI presets, prepares songs, saves takes and notes, and measures scenes. Can checkpoint a session and restore saved edits. Can run blind comparisons and manage taste notes. Leaves playback alone.',
   },
   play: {
     name: 'Play',

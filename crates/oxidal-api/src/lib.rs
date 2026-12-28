@@ -8,6 +8,7 @@ mod audio;
 mod audio_boot;
 mod audio_change;
 mod audit;
+mod audition;
 mod background;
 mod backup;
 mod blends;
@@ -375,6 +376,7 @@ pub struct Config {
 
 #[derive(Debug)]
 struct Shared {
+    audition: audition::Audition,
     boot: Arc<audio_boot::Policy>,
     audio_change: Arc<audio_change::Change>,
     account: provider::Account,
@@ -520,6 +522,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         media.as_ref().ok().map(|store| store.as_ref()),
     );
     let shared = Arc::new(Shared {
+        audition: audition::Audition::default(),
         media,
         uploads: media_api::Uploads::default(),
         song_write: Arc::new(tokio::sync::Semaphore::new(1)),
@@ -759,6 +762,8 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         .route("/calibration/preview", post(calibration::preview))
         .route("/calibration/compare", post(calibration::compare))
         .route("/listen", post(listen::listen))
+        .route("/audition", get(audition::get).post(audition::post))
+        .route("/audition/{id}/{label}", get(audition::preview))
         .route(
             "/calibration/performance",
             post(calibration::performance::screen),

@@ -6,6 +6,7 @@ import {
   ArrowsClockwise,
   CaretDown,
   DownloadSimple,
+  Headphones,
   Microphone,
   PencilSimple,
   Trash,
@@ -51,6 +52,7 @@ import {
 } from '../../api';
 import { deviceSentence } from '../../lib/friendlyError';
 import { formatTime } from '../../lib/playerClock';
+import { AuditionPanel } from './AuditionPanel';
 import {
   channelsLabel,
   durationOf,
@@ -111,6 +113,7 @@ export function DiReamps({ connected }: { connected: boolean }) {
   const { job, apply, ready } = useCaptureJob();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [audition, setAudition] = useState(false);
   const [reamp, setReamp] = useState<MediaAsset | null>(null);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
@@ -159,6 +162,8 @@ export function DiReamps({ connected }: { connected: boolean }) {
     await send({ kind: 'play' });
   }
 
+  if (audition)
+    return <AuditionPanel onClose={() => setAudition(false)} locked={locked} />;
   const byId = new Map(assets.map((asset) => [asset.id, asset]));
   const items: LibraryItem[] = assets.map((asset) => {
     const cued = player?.track?.id === asset.id;
@@ -216,6 +221,19 @@ export function DiReamps({ connected }: { connected: boolean }) {
           {error}
         </p>
       )}
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <Button
+          variant="outline"
+          onClick={() => setAudition(true)}
+          disabled={!connected || running}
+        >
+          <Headphones aria-hidden="true" />
+          Blind audition
+        </Button>
+        <Caption>
+          Compare three sounds on the same dry guitar recording.
+        </Caption>
+      </div>
       <LibraryList
         items={items}
         query={query}

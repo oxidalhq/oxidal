@@ -94,11 +94,14 @@ pub fn transform(re: &mut [f64], im: &mut [f64]) {
 }
 
 /// `played` is where the guitar stops; what follows is the ring-out.
-pub(super) fn describe(
+pub fn describe(
     samples: &[[f32; 2]],
     rate: u32,
     played: usize,
 ) -> Result<serde_json::Value, String> {
+    if !(8000..=192_000).contains(&rate) {
+        return Err("Unsupported measurement sample rate".into());
+    }
     if samples.iter().flatten().any(|x| !x.is_finite()) {
         return Err("The sound is not valid audio".into());
     }

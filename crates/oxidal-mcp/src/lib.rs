@@ -18,7 +18,7 @@ mod session_presets;
 mod songs;
 mod tools;
 
-pub use device::Setup;
+pub use device::{Setup, taste_lock};
 use serde_json::{Value, json};
 use tools::LIST;
 pub use tools::{Access, Tools};
@@ -32,7 +32,7 @@ fn instructions(access: Access) -> String {
             " Look access can explain the rig and suggest changes. Leave edits to the player.",
         );
     } else {
-        guide.push_str(" Before a group of changes use session begin, then checkpoint. Preview before a confirmed keep, undo or discard. Describe irreversible effects before asking for consent. Read the guide topics chains and nam before building a complex rig. Build and check the preset, then use edit_preset to improve it. Use prepare_song for backing tracks and chord sheets, and add_note for playing instructions.");
+        guide.push_str(" Before a group of changes use session begin, then checkpoint. Preview before a confirmed keep, undo or discard. Describe irreversible effects before asking for consent. Read the guide topics chains and nam before building a complex rig. Build and check the preset, then use edit_preset to improve it. Use audition to compare saved presets on the same dry phrase. Use prepare_song for backing tracks and chord sheets, and add_note for playing instructions.");
         if access == Access::Play {
             guide.push_str(" Play access can change the playing sound, record guitar and change settings. Ask before loading a preset unless the player already asked to load it. Use morph to move between scenes and save_changes to keep live edits.");
         } else {
@@ -183,6 +183,7 @@ mod tests {
             );
             assert_eq!(tool("undo").is_some(), play);
             assert_eq!(tool("session").is_some(), create);
+            assert_eq!(tool("audition").is_some(), create);
             if create {
                 assert_eq!(
                     tool("timeline").unwrap()["inputSchema"]["properties"]["save"].is_object(),

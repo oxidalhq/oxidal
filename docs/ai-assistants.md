@@ -114,6 +114,53 @@ The newest recording is used unless you name another. Without one, Oxidal plays
 its test phrase. A song's guitar part is a guide, not an exact target: it holds
 other notes, studio processing and traces of other instruments.
 
+## Compare three sounds
+
+Open **Library → DI and reamps → Blind audition**. Use a clean dry recording.
+Select a two to twenty second excerpt. Label the guitar, pickup, tuning, input
+level and what you played. Try soft and hard picking, chords, and a sustained
+note followed by a pause. Also try muted rhythm, bends, fast notes, rolling off
+the guitar volume and swells. A clipped, invalid or silent passage needs a
+different range or another recording. The device remembers the last 64
+passage labels for reuse. It never copies or deletes the dry recording.
+
+Choose an original sound and two alternatives. Each can be a saved preset or
+one of its scenes. Oxidal prepares one take at a time without loading the rig.
+The browser loops all three from the same position. Switch between **A**,
+**B** and **C**. Only the previews are level matched. The integrated loudness
+target is at most −20 LUFS, reduced if needed to leave 1 dB of sample peak
+headroom. A loudness reading cannot tell you which sound feels better.
+
+Choose a letter, a tie or none, then reveal the sounds. A vote belongs to
+this comparison until you explicitly save it with your guitar, context and
+reason. Review and correct a preference or an earlier note, forget one entry
+or confirm a reset of all taste notes. Keeping a sound creates a new preset
+in **Mine** with its original settings. Select individual scenes for a smaller
+copy. **Discard comparison** removes the previews and local vote. It leaves
+saved copies, saved preferences, source recordings and the current rig alone.
+
+### Control the comparison from MCP
+
+With **Create** or **Play**, call `audition` with `action` set to `status` for
+sound and recording IDs. Use `inspect` to check the passage before `start`.
+Pass the original first in the three sounds. Use `status` until the comparison
+is ready and ask the player to listen on the device page. This tool returns
+measurements and settings after reveal. It does not attach recordings.
+
+Use the comparison ID for `cancel`, `retry`, `vote`, `reveal`, `keep`,
+`save_preference` and `discard`. Use the saved note ID as `preference` for
+`correct` or `forget`. Ask the player before passing `confirm: true` for
+a vote, reveal, keep, discard, preference change or `reset`. A session
+checkpoint cannot undo these changes. During an open editing session, explain
+the consequences before passing `confirm_consequences: true`.
+
+There is one shared device comparison. After a restart, reopen it to continue.
+Prepare again if a saved version, recording, effect or render setting changed.
+Matching renders can be reused. A new round shuffles the letters and clears
+the previous vote. The local cache is limited to three stereo renders of up to
+32 MiB each. Cancel a running job before starting another. Keeping or
+discarding clears the preview files.
+
 ## Review and restore a session
 
 With **Create** or **Play**, ask the assistant to start a session before
