@@ -49,6 +49,7 @@ const takes: Take[] = [2, 0, 1].map((index, i) => ({
   scenes,
   url: String(index),
   raw_lufs: -18 - index,
+  measurements: { centre_hz: 400 + index * 300, loud_to_soft_db: 8 + index },
   gain_db: index - 2,
   details: { gains: [{ node: 'stage', values: [(4 + index) / 10] }] },
 }));
@@ -317,5 +318,28 @@ export const Preference: StoryObj = {
     await expect(
       page.getByText('Saved preferences and notes (0)'),
     ).toBeVisible();
+  },
+};
+
+export const Explorer: StoryObj = {
+  render: () => (
+    <Demo
+      start={{
+        ...initial,
+        comparison: { ...comparison, revealed: true, vote: 'A' },
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await userEvent.click(page.getByText('Tone Explorer'));
+    const list = within(page.getByRole('list', { name: 'Filtered sounds' }));
+    await expect(list.getAllByRole('listitem')).toHaveLength(3);
+    await userEvent.type(
+      page.getByRole('spinbutton', { name: 'Minimum' }),
+      '800',
+    );
+    await expect(list.getAllByRole('listitem')).toHaveLength(1);
+    await expect(list.getByRole('listitem')).toHaveTextContent('1000.0');
   },
 };

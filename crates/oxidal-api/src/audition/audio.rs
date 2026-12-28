@@ -26,7 +26,7 @@ use std::{
 };
 mod simulator;
 
-const METHOD: &str = "oxidal-listen-stereo-1";
+const METHOD: &str = "oxidal-listen-stereo-2";
 const OFFLINE: &str = "simulator-serial-fir-2";
 const NATIVE: &str = "oxidal-rig-worker";
 

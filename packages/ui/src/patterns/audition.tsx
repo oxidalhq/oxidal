@@ -9,6 +9,7 @@ import { useConfirm } from '../components/ui/confirm';
 import { ActionRow, FormField, FormGrid } from '../components/ui/form-layout';
 import { Caption, Eyebrow, Title } from '../components/ui/text';
 import { AuditionPlayer, type LoadPreview } from './audition-player';
+import { ToneExplorer } from './tone-explorer';
 
 type Sound = {
   revision: string;
@@ -781,7 +782,10 @@ function Round({
             <>
               {!locked && !kept && <AuditionPlayer takes={takes} load={load} />}
               {revealed ? (
-                <Reveal comparison={comparison} send={send} />
+                <>
+                  <ToneExplorer takes={takes} />
+                  <Reveal comparison={comparison} send={send} />
+                </>
               ) : (
                 <Vote comparison={comparison} send={send} />
               )}

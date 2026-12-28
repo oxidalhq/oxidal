@@ -16,6 +16,7 @@ mod session;
 mod session_media;
 mod session_presets;
 mod songs;
+mod tone;
 mod tools;
 
 pub use device::{Setup, taste_lock};

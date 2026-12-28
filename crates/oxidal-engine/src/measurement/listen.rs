@@ -190,6 +190,25 @@ pub fn describe(
         "width_percent": (side / (middle + side).max(1e-14) * 100.0).round(),
         "mono_loss_db": tenth(db((middle + side) / middle.max(1e-14)).min(60.0)),
     });
+    // Compare the first strong onset on identical performances. Use 5 ms
+    // stereo RMS windows. A clip starting in the middle of a note has no
+    // observable rise. A second note can affect the sustain reading.
+    let window = rate as usize / 200;
+    let envelope: Vec<f64> = samples[..played].chunks_exact(window).map(power).collect();
+    let strongest = envelope.iter().copied().fold(0.0, f64::max);
+    if let Some(high) = envelope.iter().position(|v| *v >= 0.81 * strongest) {
+        let ms = window as f64 * 1000.0 / f64::from(rate);
+        if let Some(low) = envelope[..high]
+            .iter()
+            .rposition(|v| *v <= 0.01 * strongest)
+            && (high - low) as f64 * ms <= 500.0
+        {
+            out["attack_ms"] = tenth((high - low) as f64 * ms).into();
+            if let Some(hold) = envelope.get(high + 20..high + 60) {
+                out["sustain_db"] = tenth(db(hold.iter().sum::<f64>() / 40.0 / strongest)).into();
+            }
+        }
+    }
     // A pause is only there when some part is far below the playing.
     if at(0.02) < level * 1e-3 {
         out["pause_noise_db"] = tenth(db(at(0.02) / level)).into();
@@ -360,6 +379,28 @@ mod tests {
             }
         }
         assert!(describe(&tone(440.0, 2.0, 0.0), RATE, 96000).is_err());
+    }
+    #[test]
+    fn compares_attack_and_sustain_at_equal_pitch_and_different_levels() {
+        for (rise, hold, gain) in [(0.025, 0.25, 0.5), (0.100, 0.8, 0.1)] {
+            let mut sound = tone(1000., 2., gain);
+            for (i, frame) in sound.iter_mut().enumerate() {
+                let t = i as f64 / f64::from(RATE) - 0.1;
+                let scale = if t > rise + 0.01 {
+                    hold
+                } else {
+                    (t / rise).clamp(0., 1.)
+                };
+                for sample in frame {
+                    *sample *= scale as f32;
+                }
+            }
+            let heard = describe(&sound, RATE, sound.len()).unwrap();
+            assert!((heard["attack_ms"].as_f64().unwrap() - rise * 800.).abs() <= 10.);
+            assert!((heard["sustain_db"].as_f64().unwrap() - db(hold * hold)).abs() <= 0.2);
+        }
+        let held = describe(&tone(1000., 2., 0.5), RATE, 96000).unwrap();
+        assert!(held["attack_ms"].is_null() && held["sustain_db"].is_null());
     }
     #[test]
     fn hears_width_pauses_and_the_ring_out() {

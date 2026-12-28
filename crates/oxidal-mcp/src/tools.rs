@@ -136,7 +136,7 @@ impl Tools {
     pub fn taste_file(&self) -> &Path {
         &self.setup.taste
     }
-    fn device(&mut self) -> Result<&Device, String> {
+    pub(crate) fn device(&mut self) -> Result<&Device, String> {
         if self.device.is_none() {
             self.device = Some(Device::connect(&self.setup)?);
         }
@@ -254,7 +254,8 @@ impl Tools {
         }
         let read_only = matches!(
             name,
-            "guide"
+            "tone"
+                | "guide"
                 | "find_preset"
                 | "find_song"
                 | "read_preset"
@@ -376,6 +377,7 @@ impl Tools {
     }
     fn dispatch(&mut self, name: &str, args: &Value) -> Result<Value, String> {
         match name {
+            "tone"=>crate::tone::run(self,args),
             "audition"=>{
                 let mut result=self.device()?.post("audition",args)?;
                 // Previews only play in the local comparison. Keep playback local to the browser.
@@ -872,7 +874,7 @@ impl Tools {
         self.adopt_used(&manifest["extensions"][recipe::RECIPE]["recipe"])?;
         edit::open(manifest, &self.shelf(String::new()))
     }
-    fn shelf(&self, profile: String) -> Shelf<'_> {
+    pub(crate) fn shelf(&self, profile: String) -> Shelf<'_> {
         static EMPTY: BTreeMap<String, Capture> = BTreeMap::new();
         Shelf {
             captures: self.captures.as_ref().unwrap_or(&EMPTY),
@@ -1771,8 +1773,10 @@ pub struct Tool {
 }
 impl Tool {
     pub fn describe(&self, access: Access) -> Value {
-        let mut input: Value =
-            serde_json::from_str(self.input).unwrap_or(json!({"type": "object"}));
+        let mut input: Value = match self.name {
+            "tone" => crate::tone::schema(),
+            _ => serde_json::from_str(self.input).unwrap_or(json!({"type":"object"})),
+        };
         // A listed tool can mix reads and writes. Describe only the arguments
         // available on this connection. Dispatch still checks every call.
         if access < Access::Play
@@ -1822,6 +1826,7 @@ impl Tool {
             input["properties"]["confirm_consequences"] = json!({"type":"boolean","description":"Only after the player agrees to the stated irreversible effects in an open session."});
         }
         let read_only = match self.name {
+            "tone" => true,
             "timeline" => access < Access::Play,
             "listen" => access == Access::Look,
             "app" => access < Access::Play,
@@ -1839,6 +1844,12 @@ impl Tool {
 const BY_REVISION: &str = r##"{"type":"object","properties":{"revision":{"type":"string","description":"The preset's 64 character revision"}},"required":["revision"]}"##;
 const NOTHING: &str = r##"{"type":"object","properties":{}}"##;
 pub const LIST: &[Tool] = &[
+    Tool {
+        name: "tone",
+        access: Access::Create,
+        about: "Explore measured sounds after reveal, compare revisions, plan repairs, match reference sections or combine scenes. Review proposals before building.",
+        input: NOTHING,
+    },
     Tool {
         name: "audition",
         access: Access::Create,

@@ -161,6 +161,27 @@ the previous vote. The local cache is limited to three stereo renders of up to
 32 MiB each. Cancel a running job before starting another. Keeping or
 discarding clears the preview files.
 
+## From a comparison to a set
+
+After revealing an audition, open **Tone Explorer**. Pick a measurement and
+set a minimum or maximum to narrow the list. Both axes use the range of the
+three takes. A missing attack, sustain or other reading stays unknown. The
+effect and capture count gives a rough idea of complexity. Check the actual
+processing load on the device before performing.
+
+Use `tone` with `explore` for distances from the original. Use `match` for up
+to four sections, each labelled with a revealed take or a song passage. Report
+the differences and missing measurements alongside the rank. A mixed song,
+layered guitars or a different performance can change the result. Listen to a
+blind shortlist before deciding. Preview gain belongs only to playback.
+
+Use `compare` for two revisions and `repair` for one proposed change. Supply
+the current comparison ID and letter. Use `combine` for compatible scenes or
+`family` for alternative recipes using installed gear. Treat descriptions from
+a photo as guesses. Confirm the signal order with the player. Review the
+recipe, then use the preset tools to check and build a copy. Recipes contain
+references to gear. They do not include the capture files.
+
 ## Review and restore a session
 
 With **Create** or **Play**, ask the assistant to start a session before
