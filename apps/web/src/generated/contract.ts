@@ -4887,6 +4887,10 @@ export interface ReampRequest {
   processing: 'current' | 'none';
   source: string;
   tailSeconds?: number;
+  /**
+   * The name of the result. None adds "(reamp)" to the recording's name.
+   */
+  title?: string | null;
 }
 export interface RehearsalReport {
   entries: RehearsalEntry[];

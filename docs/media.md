@@ -303,13 +303,16 @@ rig later.
 
 - While you record a DI, you hear your rig as usual. A backing track can keep
   playing; it never reaches the recording.
-- A reamp plays through the preset and scene that are playing now. Load the
-  sound first.
+- Choose **Play through a preset…** on a recording. It starts with the preset
+  and scene playing now. Your guitar is silent until it ends.
+- Choose another loaded preset to render a mono recording silently in the
+  background. You can keep playing. It uses the first 20 seconds.
+- The result has the name of the preset.
 - A reamp is recorded before the backing track, Venue EQ and Master.
-- Choose the input processing for a reamp: the current trim and gate, or none
-  for a DI that is already level-matched.
-- A tail of 0 to 10 seconds lets delays and reverbs ring out.
-- With monitoring off, the outputs are muted. The recording is not.
+- Under **More options**, **Like my live guitar** uses the current trim and
+  gate. **As recorded** uses neither, for a DI that is already level-matched.
+- Echoes ring out for 2 seconds. You can choose 0 to 10.
+- With **Hear it now** off, the outputs are muted. The recording is not.
 - **Stop and keep** saves the part so far, marked incomplete. **Cancel**
   discards it. A full disk stops the job and keeps the valid part.
 - While a reamp runs, preset recall, scene changes, edits and Even out are

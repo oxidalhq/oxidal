@@ -96,6 +96,9 @@ pub struct ReampRequest {
     pub tail_seconds: f64,
     #[serde(default)]
     pub monitoring: bool,
+    /// The name of the result. None adds "(reamp)" to the recording's name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
 }
 fn default_tail() -> f64 {
     2.0
@@ -382,7 +385,11 @@ async fn start(
                     id: id.clone(),
                     kind,
                     phase: JobPhase::Starting,
-                    title: format!("{} (reamp)", manifest.title)
+                    title: request
+                        .title
+                        .clone()
+                        .filter(|title| !title.trim().is_empty())
+                        .unwrap_or_else(|| format!("{} (reamp)", manifest.title))
                         .chars()
                         .take(120)
                         .collect(),

@@ -2,7 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import type { MediaAsset } from '../../api';
@@ -30,35 +36,84 @@ const di = (channels: number): MediaAsset => ({
   ],
 });
 
-it('input processing has no default, and a stereo DI needs a channel', () => {
+const rig = (error: string | null = null) => ({
+  configured: { revision: 'now' },
+  control: {
+    prepared: [
+      { revision: 'now', name: 'Glass Clean', error: null },
+      { revision: 'next', name: 'Dirt', error },
+    ],
+  },
+});
+const api = vi.hoisted(() => ({
+  rigAudioState: vi.fn(),
+  rigDocument: vi.fn(),
+  playThrough: vi.fn(),
+}));
+vi.mock('../../api', async (original) => ({
+  ...(await original<typeof import('../../api')>()),
+  ...api,
+}));
+
+it('names a playing preset that is not one of the loaded ones', async () => {
+  const state = rig();
+  state.control!.prepared = [];
+  api.rigAudioState.mockResolvedValue(state);
+  api.rigDocument.mockResolvedValue({ manifest: { name: 'Night Drive' } });
+  render(<ReampDialog asset={di(1)} onClose={vi.fn()} onStart={vi.fn()} />);
+  await screen.findByText(/saved as “Night Drive”/);
+});
+
+it('starts at once with the preset playing now', async () => {
+  api.rigAudioState.mockResolvedValue(rig());
   const onStart = vi.fn(async () => {});
-  render(<ReampDialog asset={di(2)} onClose={() => {}} onStart={onStart} />);
-  const start = screen.getByRole('button', { name: 'Start reamp' });
-  expect(start).toBeDisabled();
-  fireEvent.click(screen.getByLabelText('None (already level-matched)'));
-  expect(start).toBeDisabled();
-  fireEvent.click(screen.getByLabelText('Right'));
-  expect(start).toBeEnabled();
-  fireEvent.click(start);
+  const onClose = vi.fn();
+  render(<ReampDialog asset={di(1)} onClose={onClose} onStart={onStart} />);
+  await screen.findByText(/saved as “Glass Clean”/);
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
   expect(onStart).toHaveBeenCalledWith({
     source: '01JD2W8T3N8M4K6V0P7Q9R1S2T',
-    channel: 1,
-    processing: 'none',
+    channel: 0,
+    processing: 'current',
     tailSeconds: 2,
-    monitoring: false,
+    monitoring: true,
+    title: 'Glass Clean',
   });
 });
 
-it('a mono DI only asks for input processing', () => {
-  render(
-    <ReampDialog asset={di(1)} onClose={() => {}} onStart={async () => {}} />,
+it('keeps the fine choices under More options', async () => {
+  api.rigAudioState.mockResolvedValue(rig());
+  const onStart = vi.fn(async () => {});
+  render(<ReampDialog asset={di(2)} onClose={() => {}} onStart={onStart} />);
+  await screen.findByText(/saved as “Glass Clean”/);
+  expect(screen.queryByRole('radio', { name: 'Right' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Right' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'As recorded' }));
+  fireEvent.click(screen.getByRole('radio', { name: '5 s' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Hear it now' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  await waitFor(() =>
+    expect(onStart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channel: 1,
+        processing: 'none',
+        tailSeconds: 5,
+        monitoring: false,
+      }),
+    ),
   );
-  expect(screen.queryByText('Channel')).toBeNull();
-  const start = screen.getByRole('button', { name: 'Start reamp' });
-  expect(start).toBeDisabled();
-  fireEvent.click(screen.getByLabelText('Current input trim and gate'));
-  expect(start).toBeEnabled();
-  expect(
-    screen.getByText(/Runs through the preset and scene playing now/),
-  ).toBeTruthy();
+});
+
+it('still starts when the rig cannot be read', async () => {
+  api.rigAudioState.mockRejectedValue(new Error('offline'));
+  const onStart = vi.fn(async () => {
+    throw new Error('Start a preset first');
+  });
+  render(<ReampDialog asset={di(1)} onClose={() => {}} onStart={onStart} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Start a preset first',
+  );
 });

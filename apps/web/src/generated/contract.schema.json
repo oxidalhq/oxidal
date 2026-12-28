@@ -12730,6 +12730,10 @@
           "type": "number",
           "format": "double",
           "default": 2
+        },
+        "title": {
+          "description": "The name of the result. None adds \"(reamp)\" to the recording's name.",
+          "type": ["string", "null"]
         }
       },
       "additionalProperties": false,

@@ -4,6 +4,7 @@
 
 import {
   ArrowsClockwise,
+  CaretDown,
   DownloadSimple,
   Microphone,
   PencilSimple,
@@ -13,8 +14,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import { DialogFooter } from '@oxidal/design-system/components/dialog';
-import { FormField } from '@oxidal/design-system/components/form-layout';
-import { Caption } from '@oxidal/design-system/components/text';
+import {
+  Segment,
+  SegmentedControl,
+} from '@oxidal/design-system/components/segmented';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@oxidal/design-system/components/select';
+import { Switch } from '@oxidal/design-system/components/switch';
+import { Caption, Label } from '@oxidal/design-system/components/text';
 import { useRemembered } from '@oxidal/design-system/lib/use-remembered';
 import { RecordDiToggle } from '@oxidal/design-system/patterns/device-flows';
 import {
@@ -28,8 +40,11 @@ import {
   type CaptureState,
   captureState,
   type MediaAsset,
+  playThrough,
   type ReampRequest,
   recordDi,
+  rigAudioState,
+  rigDocument,
   startReamp,
   stopCapture,
   wavPath,
@@ -257,7 +272,7 @@ export function DiReamps({ connected }: { connected: boolean }) {
             : undefined,
         }}
         mainAction={() => ({
-          label: 'Reamp…',
+          label: 'Play through a preset…',
           icon: <ArrowsClockwise />,
           disabled: locked,
           run: (id) => {
@@ -296,8 +311,8 @@ export function DiReamps({ connected }: { connected: boolean }) {
         )}
       />
       <Caption className="text-xs">
-        Records the raw guitar before trim, gate and effects; reamp plays it
-        back through the rig that is playing now.
+        Records your guitar before any effects, so you can hear the same riff
+        through different presets.
         {minutes !== null &&
           ` Space for about ${Math.floor(minutes / 60)} h ${Math.floor(minutes % 60)} min.`}
       </Caption>
@@ -381,7 +396,10 @@ function JobResult({ job }: { job: CaptureJob }) {
   );
 }
 
-/** Review before a reamp: input processing has no default (applied once). */
+/** The longest take that the device plays through a preset in silence. */
+const SILENT_SECONDS = 20;
+
+/** Every choice has an answer already, so Start works at once. */
 export function ReampDialog({
   asset,
   onClose,
@@ -391,122 +409,211 @@ export function ReampDialog({
   onClose: () => void;
   onStart: (request: ReampRequest) => Promise<void>;
 }) {
+  const { player, send, refreshLibrary } = useSessionMedia();
   const channels = asset.renders[0]?.channels ?? 1;
-  const [channel, setChannel] = useState<number | null>(
-    channels === 1 ? 0 : null,
-  );
-  const [processing, setProcessing] = useState<
-    ReampRequest['processing'] | null
-  >(null);
-  const [tail, setTail] = useState(2);
-  const [monitoring, setMonitoring] = useState(false);
+  const length = durationOf(asset);
+  const [rigs, setRigs] = useState<{ revision: string; name: string }[]>([]);
+  const [chosen, setChosen] = useState('');
+  const [hear, setHear] = useState(true);
+  const [more, setMore] = useState(false);
+  const [channel, setChannel] = useState('0');
+  const [processing, setProcessing] =
+    useState<ReampRequest['processing']>('current');
+  const [tail, setTail] = useState('2');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const lossy =
-    asset.provenance === null && asset.source?.lossy
-      ? 'Lossy DI; results may differ from the original performance.'
-      : '';
-  const ready = processing !== null && channel !== null && !busy;
+  useEffect(() => {
+    let mounted = true;
+    rigAudioState().then(
+      async (state) => {
+        const playing = state.configured?.revision;
+        const ready = state.control?.prepared ?? [];
+        if (!playing) return;
+        const named = ready
+          .filter((rig) => !rig.error)
+          .map(({ revision, name }) => ({ revision, name }));
+        const now = named.find((rig) => rig.revision === playing) ?? {
+          // It can play without being one of the loaded presets.
+          revision: playing,
+          name: await rigDocument(playing).then(
+            (rig) => rig.manifest.name,
+            () => 'The preset playing now',
+          ),
+        };
+        if (!mounted) return;
+        // Silent takes read a mono recording of up to 20 seconds.
+        const others = channels === 1 ? named.filter((rig) => rig !== now) : [];
+        setRigs([now, ...others]);
+        setChosen(playing);
+      },
+      // Start gives the device's own reason.
+      () => {},
+    );
+    return () => {
+      mounted = false;
+    };
+  }, [channels]);
+  const live = !rigs.length || chosen === rigs[0]!.revision;
+  const rig = rigs.find((r) => r.revision === chosen);
+  const cut = !live && length > SILENT_SECONDS;
+  const track = player?.state === 'playing' ? player.track?.title : null;
+  const lossy = asset.provenance === null && asset.source?.lossy;
   async function start() {
-    if (processing === null || channel === null) return;
     setBusy(true);
     setError('');
     try {
-      await onStart({
-        source: asset.id,
-        channel,
-        processing,
-        tailSeconds: tail,
-        monitoring,
-      });
+      if (live) {
+        if (track && !(await send({ kind: 'pause' })))
+          throw new Error(`Stop “${track}” first`);
+        await onStart({
+          source: asset.id,
+          channel: Number(channel),
+          processing,
+          tailSeconds: Number(tail),
+          monitoring: hear,
+          ...(rig && { title: rig.name }),
+        });
+      } else {
+        await playThrough({
+          revision: chosen,
+          recording: asset.id,
+          seconds: Math.max(1, Math.min(SILENT_SECONDS, length)),
+          keep: rig!.name,
+        });
+        refreshLibrary();
+      }
       onClose();
     } catch (cause) {
-      setError(deviceSentence(cause, 'start the reamp'));
+      setError(deviceSentence(cause, 'play it through the preset'));
       setBusy(false);
     }
   }
   return (
-    <AdjustmentDialog title={`Reamp “${asset.title}”`} onCancel={onClose}>
+    <AdjustmentDialog
+      title="Play this riff through a preset"
+      onCancel={onClose}
+    >
       <form
-        className="grid min-w-0 gap-3"
+        className="grid min-w-0 gap-5"
         onSubmit={(event) => {
           event.preventDefault();
-          if (ready) void start();
+          if (!busy) void start();
         }}
       >
-        <Caption>
-          {channelsLabel(channels)} · {formatTime(durationOf(asset))}
-          {lossy && ` · ${lossy}`}
-        </Caption>
-        {channels > 1 && (
-          <fieldset>
-            <legend>Channel</legend>
-            {['Left', 'Right'].map((label, index) => (
-              <label key={label}>
-                <input
-                  type="radio"
-                  name="channel"
-                  checked={channel === index}
-                  onChange={() => setChannel(index)}
-                />{' '}
-                {label}
-              </label>
-            ))}
-          </fieldset>
+        <p className="text-sm text-muted-foreground">
+          {asset.title} · {formatTime(length)}
+          {lossy && ' · a compressed file, so it may sound a little different'}.
+          {rig && ` The result is saved as “${rig.name}”.`}
+        </p>
+        {rigs.length > 0 && (
+          <div className="grid gap-1">
+            <Label>Preset</Label>
+            <Select value={chosen} onValueChange={setChosen}>
+              <SelectTrigger aria-label="Preset">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {rigs.map(({ revision, name }, i) => (
+                  <SelectItem key={revision} value={revision}>
+                    {name + (i ? '' : ' (playing now)')}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         )}
-        <fieldset>
-          <legend>Input processing</legend>
-          <label>
-            <input
-              type="radio"
-              name="processing"
-              checked={processing === 'current'}
-              onChange={() => setProcessing('current')}
-            />{' '}
-            Current input trim and gate
+        {live ? (
+          <label className="flex items-center justify-between gap-4">
+            <span className="grid">
+              <span className="font-medium">Hear it now</span>
+              <Caption as="span">
+                {track && `Pauses “${track}”. `}
+                Your guitar is silent until the riff ends.
+              </Caption>
+            </span>
+            <Switch
+              aria-label="Hear it now"
+              checked={hear}
+              onCheckedChange={setHear}
+            />
           </label>
-          <label>
-            <input
-              type="radio"
-              name="processing"
-              checked={processing === 'none'}
-              onChange={() => setProcessing('none')}
-            />{' '}
-            None (already level-matched)
-          </label>
-        </fieldset>
-        <FormField>
-          Tail
-          <select
-            value={tail}
-            onChange={(event) => setTail(Number(event.target.value))}
-          >
-            {[0, 1, 2, 5, 10].map((seconds) => (
-              <option key={seconds} value={seconds}>
-                {seconds} s
-              </option>
-            ))}
-          </select>
-        </FormField>
-        <label>
-          <input
-            type="checkbox"
-            checked={monitoring}
-            onChange={(event) => setMonitoring(event.target.checked)}
-          />{' '}
-          Hear it while it runs
-        </label>
-        <Caption>
-          Runs through the preset and scene playing now. Live guitar is replaced
-          while this runs; your rig comes back after.
-        </Caption>
+        ) : (
+          <Caption>
+            This runs silently in the background, so you can keep playing.
+            {cut && ` It uses the first ${SILENT_SECONDS} seconds.`}
+          </Caption>
+        )}
+        {live && (
+          <div className="grid gap-4">
+            <button
+              type="button"
+              aria-expanded={more}
+              onClick={() => setMore(!more)}
+              className="flex min-h-touch items-center gap-2 justify-self-start text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              More options
+              <CaretDown
+                aria-hidden
+                className={
+                  more
+                    ? 'rotate-180 transition-transform'
+                    : 'transition-transform'
+                }
+              />
+            </button>
+            {more && (
+              <>
+                {channels > 1 && (
+                  <div className="grid gap-1">
+                    <Label>Channel</Label>
+                    <SegmentedControl
+                      aria-label="Channel"
+                      value={channel}
+                      onValueChange={setChannel}
+                    >
+                      <Segment value="0">Left</Segment>
+                      <Segment value="1">Right</Segment>
+                    </SegmentedControl>
+                  </div>
+                )}
+                <div className="grid gap-1">
+                  <Label>Guitar level</Label>
+                  <SegmentedControl
+                    aria-label="Guitar level"
+                    value={processing}
+                    onValueChange={(value) =>
+                      setProcessing(value as ReampRequest['processing'])
+                    }
+                  >
+                    <Segment value="current">Like my live guitar</Segment>
+                    <Segment value="none">As recorded</Segment>
+                  </SegmentedControl>
+                </div>
+                <div className="grid gap-1">
+                  <Label>Let echoes ring out for</Label>
+                  <SegmentedControl
+                    aria-label="Let echoes ring out for"
+                    value={tail}
+                    onValueChange={setTail}
+                  >
+                    {['0', '1', '2', '5', '10'].map((s) => (
+                      <Segment key={s} value={s}>
+                        {s} s
+                      </Segment>
+                    ))}
+                  </SegmentedControl>
+                </div>
+              </>
+            )}
+          </div>
+        )}
         {error && <p role="alert">{error}</p>}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={!ready}>
-            Start reamp
+          <Button type="submit" disabled={busy}>
+            {busy && !live ? 'Playing it silently…' : 'Start'}
           </Button>
         </DialogFooter>
       </form>

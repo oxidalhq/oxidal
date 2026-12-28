@@ -2533,6 +2533,20 @@ export async function startReamp(request: ReampRequest): Promise<CaptureState> {
     await fetch('/api/v1/capture/reamp', json('POST', request)),
   );
 }
+/** Plays a dry recording through any saved preset without sound, and keeps the
+ * result in Library. What is playing carries on.
+ * @see docs/media.md
+ */
+export async function playThrough(request: {
+  revision: string;
+  recording: string;
+  seconds: number;
+  keep: string;
+}): Promise<void> {
+  await presetResponse(
+    await fetch('/api/v1/listen', json('POST', { kind: 'rig', ...request })),
+  );
+}
 /** Stop and keep (`keep`), or Cancel and discard. */
 export async function stopCapture(keep: boolean): Promise<CaptureState> {
   return captureResponse(
