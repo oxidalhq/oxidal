@@ -60,6 +60,13 @@ export function RigPresetPanel({
     window.addEventListener(SET_LIST_CHANGED, changed);
     return () => window.removeEventListener(SET_LIST_CHANGED, changed);
   }, []);
+  // Only a preset the list does not have yet reads the whole list again.
+  const unlisted =
+    playingKey &&
+    items.length > 0 &&
+    !items.some((item) => keyOf(item) === playingKey)
+      ? playingKey
+      : null;
   // The set list itself, so a preset played twice shows twice, in set order.
   const [order, setOrderShown] = useState<SetOrder | null>(null);
   useEffect(() => {
@@ -77,7 +84,7 @@ export function RigPresetPanel({
     return () => {
       live = false;
     };
-  }, [refresh, edits]);
+  }, [refresh, unlisted, edits]);
 
   // Which set entry is playing, when the playing preset came from the set.
   const [current, setCurrent] = useState<string | null>(null);

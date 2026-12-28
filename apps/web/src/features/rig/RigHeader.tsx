@@ -207,7 +207,6 @@ export function RigHeader({
                 copyOnEdit && copyOnEdit.copy === revision
                   ? choiceKey({ kind: 'scenes', revision: copyOnEdit.source })
                   : undefined,
-              refresh: copyOnEdit ? `working-${revision}` : revision,
             }}
             disabled={waiting && !canChooseWithoutEditor}
             onSelect={(choice, discardEdits) =>
@@ -369,7 +368,6 @@ export function RigHeader({
         createPortal(
           <RigPresetPanel
             playingKey={revision ? choiceKey({ kind: 'scenes', revision }) : ''}
-            refresh={revision}
             disabled={waiting && !canChooseWithoutEditor}
             onSelect={(choice) => void choose(choice)}
           />,

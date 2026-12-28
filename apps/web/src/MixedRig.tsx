@@ -359,7 +359,6 @@ export function MixedRig(props: {
                     : '',
                   name: rig.displayName ?? matching?.manifest.name,
                   modified: !!changed,
-                  refresh: revision,
                 }}
                 disabled={waiting || !!copyOnEdit}
                 pads
@@ -375,7 +374,6 @@ export function MixedRig(props: {
                   key: revision ? choiceKey({ kind: 'scenes', revision }) : '',
                   name: rig.displayName ?? matching?.manifest.name,
                   modified: !!changed,
-                  refresh: revision,
                 }}
                 disabled={waiting || !!copyOnEdit}
                 onSelect={(choice) => void choose(choice)}
@@ -391,7 +389,6 @@ export function MixedRig(props: {
                 playingKey={
                   revision ? choiceKey({ kind: 'scenes', revision }) : ''
                 }
-                refresh={revision}
                 disabled={waiting || !!copyOnEdit}
                 onSelect={(choice) => void choose(choice)}
               />,

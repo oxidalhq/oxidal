@@ -25,14 +25,24 @@ const NONE: Lv2Plugin[] = [];
  */
 export function useLv2Catalog({ rig, vm }: RigViewProps) {
   const { connected } = rig;
-  const session = vm.state.control?.session;
+  // Every preset has its own control session, but the installed plugins stay
+  // the same, so only losing and regaining control reads them again.
+  const running = !!vm.state.control?.session;
   const rate = vm.state.configured?.stream?.input?.sample_rate ?? 48000;
   const [catalog, setCatalog] = useState<{
     rate: number;
     plugins: Lv2Plugin[];
   }>();
+  // An effect installed since the last read: look once for each new one.
+  const unknown =
+    catalog?.rate === rate
+      ? (rig.matching?.manifest.oxidal?.lv2.find(
+          ({ pluginUri }) =>
+            !catalog.plugins.some((plugin) => plugin.uri === pluginUri),
+        )?.pluginUri ?? '')
+      : '';
   useEffect(() => {
-    if (!connected || !session) return;
+    if (!connected || !running) return;
     let active = true;
     void Promise.resolve()
       .then(() => installedLv2(rate))
@@ -47,8 +57,8 @@ export function useLv2Catalog({ rig, vm }: RigViewProps) {
     return () => {
       active = false;
     };
-  }, [connected, rate, session]);
-  if (!connected || !session) return NONE;
+  }, [connected, rate, running, unknown]);
+  if (!connected || !running) return NONE;
   return catalog?.rate === rate ? catalog.plugins : undefined;
 }
 

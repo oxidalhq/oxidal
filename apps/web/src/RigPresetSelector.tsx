@@ -279,6 +279,14 @@ export function RigPresetSelector({
     'preset-chooser-source',
     null,
   );
+  // A preset the list does not have yet, such as a new version. Switching
+  // between listed presets never reads the whole list again.
+  const unlisted =
+    playing.key &&
+    items.length > 0 &&
+    !items.some((item) => key(item) === playing.key)
+      ? playing.key
+      : null;
   useEffect(() => {
     let active = true;
     void loadPresetChoices()
@@ -293,7 +301,7 @@ export function RigPresetSelector({
     return () => {
       active = false;
     };
-  }, [refresh, playing.refresh, open]);
+  }, [refresh, playing.refresh, unlisted, open]);
   const [lastRunning, setLastRunning] = useState<{
     key: string;
     name?: string | null;

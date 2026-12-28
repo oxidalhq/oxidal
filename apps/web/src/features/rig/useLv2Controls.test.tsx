@@ -19,13 +19,18 @@ afterEach(() => {
 });
 
 const list = [{ uri: 'urn:echo' }] as Lv2Plugin[];
-const at = (session: string, connected = true) =>
+const at = (session: string | null, connected = true, uri = 'urn:echo') =>
   ({
-    rig: { connected },
-    vm: { state: { control: { session } } },
+    rig: {
+      connected,
+      matching: {
+        manifest: { oxidal: { lv2: [{ pluginUri: uri }] } },
+      },
+    },
+    vm: { state: { control: session ? { session } : null } },
   }) as unknown as RigViewProps;
 
-it('is undefined until the list arrives, then keeps it through an audio restart', async () => {
+it('is undefined until the list arrives, then reads it again after an audio restart', async () => {
   vi.mocked(installedLv2).mockResolvedValueOnce(list);
   const { result, rerender } = renderHook(useLv2Catalog, {
     initialProps: at('one'),
@@ -37,12 +42,25 @@ it('is undefined until the list arrives, then keeps it through an audio restart'
   vi.mocked(installedLv2).mockReturnValueOnce(
     new Promise((resolve) => (answer = resolve)),
   );
+  rerender(at(null));
   rerender(at('two'));
   await waitFor(() => expect(installedLv2).toHaveBeenCalledTimes(2));
   expect(result.current).toBe(list);
   const next = [...list];
   await act(async () => answer(next));
   expect(result.current).toBe(next);
+});
+
+it('is not read again for another preset, unless that uses an effect installed since', async () => {
+  vi.mocked(installedLv2).mockResolvedValue(list);
+  const { result, rerender } = renderHook(useLv2Catalog, {
+    initialProps: at('one'),
+  });
+  await waitFor(() => expect(result.current).toBe(list));
+  await act(async () => rerender(at('two')));
+  expect(installedLv2).toHaveBeenCalledTimes(1);
+  await act(async () => rerender(at('three', true, 'urn:new')));
+  expect(installedLv2).toHaveBeenCalledTimes(2);
 });
 
 it('stops waiting when the list cannot be read, or the device is away', async () => {
