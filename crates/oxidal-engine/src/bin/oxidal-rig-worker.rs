@@ -101,7 +101,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 model_root.as_deref().ok_or("Model store unavailable")?,
                 request,
             );
-            serde_json::to_writer(std::io::stdout().lock(), &result)?;
+            // One line that describes the sound, then the sound as stereo float32.
+            let (report, samples) = match result {
+                Ok((report, samples)) => (Ok(report), samples),
+                Err(why) => (Err(why), Vec::new()),
+            };
+            let mut reply = serde_json::to_vec::<Result<serde_json::Value, String>>(&report)?;
+            reply.push(b'\n');
+            reply.extend(samples.iter().flatten().flat_map(|x| x.to_le_bytes()));
+            std::io::stdout().lock().write_all(&reply)?;
             std::io::stdout().flush()?;
             return Ok(());
         }

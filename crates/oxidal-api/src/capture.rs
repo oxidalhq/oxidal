@@ -426,7 +426,7 @@ async fn start(
     Ok(inner.state())
 }
 
-fn media_refusal(error: MediaError) -> Refusal {
+pub(crate) fn media_refusal(error: MediaError) -> Refusal {
     match error {
         MediaError::NotFound => (
             StatusCode::NOT_FOUND,

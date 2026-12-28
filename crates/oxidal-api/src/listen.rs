@@ -8,6 +8,7 @@
 //! @see docs/ai-assistants.md#let-it-listen
 use crate::media::{MediaKind, Store};
 use crate::{Shared, calibration, failure};
+mod clip;
 use axum::{
     Json,
     extract::{State, rejection::JsonRejection},
@@ -34,6 +35,10 @@ pub(super) enum Request {
         recording: Option<String>,
         #[serde(default = "usual")]
         seconds: f32,
+        /// Keeps the processed take in the Library under this title.
+        keep: Option<String>,
+        #[serde(default)]
+        send: Extras,
     },
     Song {
         song: String,
@@ -42,7 +47,20 @@ pub(super) enum Request {
         start: Option<f32>,
         #[serde(default = "usual")]
         seconds: f32,
+        #[serde(default)]
+        send: Extras,
     },
+}
+/// What comes back besides the numbers, as base64.
+#[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Extras {
+    /// A small mono WAV, always equally loud.
+    #[serde(default)]
+    audio: bool,
+    /// A PNG of the sound over time.
+    #[serde(default)]
+    picture: bool,
 }
 fn usual() -> f32 {
     10.0
@@ -113,6 +131,7 @@ fn plan(shared: &Shared, request: Request) -> Result<(Listen, Vec<crate::media::
             scene,
             recording,
             seconds,
+            ..
         } => {
             let mut stream = shared
                 .rig_playback
@@ -145,6 +164,7 @@ fn plan(shared: &Shared, request: Request) -> Result<(Listen, Vec<crate::media::
             part,
             start,
             seconds,
+            ..
         } => {
             let held = vec![lease(&song)?];
             let clip = match part {
@@ -208,6 +228,24 @@ pub(super) async fn listen(
     if shared.calibration.progress().running {
         return failure(StatusCode::CONFLICT, "Wait for Even out to finish");
     }
+    let (send, mut kept) = match &request {
+        Request::Rig {
+            keep,
+            send,
+            recording,
+            revision,
+            scene,
+            ..
+        } => (
+            *send,
+            keep.clone().map(|title| {
+                let about = serde_json::json!({"kind": "listen", "source": recording,
+                    "sound": {"owner": "mixed", "rig_revision": revision, "scene": scene}});
+                (title, about)
+            }),
+        ),
+        Request::Song { send, .. } => (*send, None),
+    };
     let owner = shared.clone();
     let planned = tokio::task::spawn_blocking(move || {
         let (listen, held) = plan(&owner, request)?;
@@ -229,12 +267,27 @@ pub(super) async fn listen(
         "--listen",
     )
     .await;
-    match reply.map(|r| serde_json::from_slice::<Result<serde_json::Value, String>>(&r)) {
-        Ok(Ok(Ok(heard))) => Json(heard).into_response(),
-        Ok(Ok(Err(why))) => failure(StatusCode::UNPROCESSABLE_ENTITY, &why),
-        _ => failure(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            "This preset could not be played in the background. Check for missing models.",
-        ),
+    let owner = shared.clone();
+    let finished = tokio::task::spawn_blocking(move || {
+        let reply = reply?;
+        let (mut heard, samples) = clip::parse(&reply)?;
+        let rate = heard["rate"].as_u64().unwrap_or(48000) as u32;
+        if send.audio {
+            heard["wav"] = clip::base64(&clip::wav(&samples, rate)).into();
+        }
+        if send.picture {
+            heard["picture"] = clip::base64(&clip::picture(&samples, rate)?).into();
+        }
+        if let Some((title, about)) = kept.take() {
+            let store = owner.media.as_ref().map_err(ToString::to_string)?;
+            heard["kept"] = clip::keep(store, &title, &samples, rate, about)?.into();
+        }
+        Ok::<_, String>(heard)
+    })
+    .await
+    .unwrap_or_else(|_| Err("Could not finish listening".into()));
+    match finished {
+        Ok(heard) => Json(heard).into_response(),
+        Err(why) => failure(StatusCode::UNPROCESSABLE_ENTITY, &why),
     }
 }

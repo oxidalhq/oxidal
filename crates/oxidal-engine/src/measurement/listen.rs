@@ -61,7 +61,7 @@ fn tenth(x: f64) -> f64 {
 }
 
 /// In-place radix-2 transform of a power-of-two length.
-fn transform(re: &mut [f64], im: &mut [f64]) {
+pub fn transform(re: &mut [f64], im: &mut [f64]) {
     let n = re.len();
     let mut j = 0;
     for i in 1..n {
@@ -268,11 +268,16 @@ fn read(clip: &Clip) -> Result<Vec<[f32; 2]>, String> {
     })
 }
 
-pub fn listen(root: &std::path::Path, request: Listen) -> Result<serde_json::Value, String> {
+/// The description, and the sound it describes.
+pub type Heard = (serde_json::Value, Vec<[f32; 2]>);
+
+pub fn listen(root: &std::path::Path, request: Listen) -> Result<Heard, String> {
     match request {
         Listen::Audio { clip } => {
             let samples = read(&clip)?;
-            describe(&samples, clip.rate, samples.len())
+            let mut out = describe(&samples, clip.rate, samples.len())?;
+            out["rate"] = clip.rate.into();
+            Ok((out, samples))
         }
         #[cfg(feature = "native")]
         Listen::Rig {
@@ -313,13 +318,14 @@ pub fn listen(root: &std::path::Path, request: Listen) -> Result<serde_json::Val
             }
             let mut out = describe(&samples, rate, length.unwrap_or(samples.len()))?;
             out["lufs"] = tenth(f64::from(levels[0])).into();
+            out["rate"] = rate.into();
             if let Some(dry) = dry {
                 // How much the rig evens out the playing: drive and compression.
                 let punch = |v: &serde_json::Value| v["punch_db"].as_f64().unwrap_or(0.0);
                 let before = describe(&dry, rate, dry.len())?;
                 out["squash_db"] = tenth(punch(&before) - punch(&out)).into();
             }
-            Ok(out)
+            Ok((out, samples))
         }
         #[cfg(not(feature = "native"))]
         Listen::Rig { .. } => {
@@ -394,7 +400,8 @@ mod tests {
             gain_db: 0.0,
         };
         let root = std::path::Path::new("/");
-        let heard = listen(root, Listen::Audio { clip: clip(None) }).unwrap();
+        let (heard, samples) = listen(root, Listen::Audio { clip: clip(None) }).unwrap();
+        assert_eq!(samples.len(), 144_000);
         assert!(heard["regions_db"]["presence"].as_f64().unwrap() > -0.1);
         assert!(heard.get("pause_noise_db").is_none());
         assert!(

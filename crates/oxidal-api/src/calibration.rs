@@ -826,7 +826,8 @@ pub(super) async fn run_worker(
     let limit = match mode {
         "--compare-rig" => 8 * 1024 * 1024,
         "--measure-performance" => 1024 * 1024,
-        "--listen" => 16 * 1024,
+        // 23 seconds of stereo float32 at 192 kHz.
+        "--listen" => 36 * 1024 * 1024,
         _ => 2048,
     };
 
