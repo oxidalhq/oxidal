@@ -38,6 +38,7 @@ import {
   useProtect,
   useSessionMedia,
 } from './sessionMedia';
+import { SongTimelineSheet } from './SongTimelineSheet';
 import { StemMixEditor } from './StemMixEditor';
 import { LiveStemsPanel } from './StemMixer';
 import { DeleteDialog, RenameDialog } from './TrackDialogs';
@@ -265,6 +266,29 @@ export function FullPlayerBody({ docked }: { docked?: boolean }) {
           <FullTransport />
           <PlayerLevel />
           <SongStems track={track.id} asset={asset} />
+          {asset?.kind === 'backing' && (
+            <section
+              aria-label="Timeline"
+              className="flex min-w-0 flex-wrap items-center justify-between gap-3"
+            >
+              <Caption className="min-w-0 flex-1 basis-32">
+                Change presets and make room for your part as the song plays.
+              </Caption>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  media.setSheet({
+                    kind: 'timeline',
+                    ...(media.sheet?.kind === 'player' && {
+                      back: 'player' as const,
+                    }),
+                  })
+                }
+              >
+                Timeline
+              </Button>
+            </section>
+          )}
           <PracticeControls key={`practice-${track.id}`} />
           <div
             className="flex min-w-0 flex-wrap items-center gap-1"
@@ -593,6 +617,15 @@ export function MediaSheets() {
         <MetronomeTool />
       </AdjustmentDialog>
     );
+  if (sheet.kind === 'timeline')
+    return (
+      <SongTimelineSheet
+        key={media.player?.track?.id}
+        onClose={() =>
+          sheet.back ? media.setSheet({ kind: sheet.back }) : close()
+        }
+      />
+    );
   if (sheet.kind === 'stems')
     return (
       <StemsSheet
@@ -679,7 +712,17 @@ export function BackingPanelBody({
               key={`rail-position-${track.id}`}
               disabled={shown === 'unavailable'}
             />
-            <CompactTransport />
+            <div className="flex flex-wrap items-center gap-1">
+              <CompactTransport />
+              {asset?.kind === 'backing' && (
+                <Button
+                  variant="outline"
+                  onClick={() => media.setSheet({ kind: 'timeline' })}
+                >
+                  Timeline
+                </Button>
+              )}
+            </div>
             <LiveSections />
             {notice && (
               <Caption role="status" className="text-xs">

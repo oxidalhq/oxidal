@@ -30,6 +30,8 @@ export type MediaSheet =
   | { kind: 'details'; asset: string }
   /** The metronome, returning to the full player when opened from it. */
   | { kind: 'metronome'; back?: 'player' }
+  /** Which preset plays when in the cued song. */
+  | { kind: 'timeline'; back?: 'player' }
   /** Stems and mixes for a song, optionally opened on one mix. */
   | { kind: 'stems'; source: string; mix?: string; back?: 'player' }
   | null;

@@ -2107,6 +2107,17 @@ export type SongStartSplit = Contract['song_start_split'];
 export type SongLinks = Contract['song_links'];
 export type SongLinkUpdate = Contract['song_link_update'];
 export type PracticeTiming = Contract['practice_timing'];
+export type SongTimelineView = Contract['song_timeline'];
+export type SaveSongTimeline = Contract['save_song_timeline'];
+export type SongPeaks = Contract['song_peaks'];
+const timelineValidator = ajv.compile<SongTimelineView>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/TimelineView',
+});
+const peaksValidator = ajv.compile<SongPeaks>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/Peaks',
+});
 const songValidator = ajv.compile<SongView>({
   $defs: schema.$defs,
   $ref: '#/$defs/SongView',
@@ -2321,6 +2332,36 @@ export async function cancelSongSplit(source: string) {
     method: 'DELETE',
   });
   if (!response.ok) await presetResponse(response);
+}
+
+/** The presets and the room each part makes, from moment to moment.
+ * @see docs/media.md
+ */
+export async function songTimeline(
+  source: string,
+  save?: SaveSongTimeline,
+): Promise<SongTimelineView> {
+  const body = await presetResponse(
+    await fetch(`${songPath(source)}/timeline`, save && json('PUT', save)),
+  );
+  if (!timelineValidator(body)) throw new Error('Incompatible song timeline');
+  return body;
+}
+
+/** How loud one stretch of a track is, in `count` steps from 0 to 255. */
+export async function songPeaks(
+  asset: string,
+  from: number,
+  to: number,
+  count: number,
+): Promise<SongPeaks> {
+  const body = await presetResponse(
+    await fetch(
+      `/api/v1/media/assets/${encodeURIComponent(asset)}/peaks?from=${from}&to=${to}&count=${count}`,
+    ),
+  );
+  if (!peaksValidator(body)) throw new Error('Incompatible waveform');
+  return body;
 }
 
 export async function songLinks(update?: SongLinkUpdate): Promise<SongLinks> {

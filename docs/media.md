@@ -115,6 +115,53 @@ For example, mark the start of the chorus and save the solo as a loop. Slow the 
 
 Source: [song preparation crate](../crates/oxidal-splitter).
 
+### Song timeline
+
+A timeline changes your sound while a backing track plays, and makes room in
+the track for the part you play. Open the full player and choose **Timeline**.
+
+Each clip holds a preset, a scene and a level for every stem. For example, use a
+clean preset with the guitar stem muted from 3:00, then a dirty one with the
+guitar stem back from 4:00.
+
+| To                           | On a phone                                        | On a wide screen                    |
+| ---------------------------- | ------------------------------------------------- | ----------------------------------- |
+| Start a new clip             | Slide the song under the line, then tap **Split** | Drag across the waveform or press S |
+| Change its sound             | Tap the clip, then **Sound**                      | Use the settings beside the lanes   |
+| Turn parts of the track down | **Track**: −6, −12 or −18 dB, or **Mute**         | The same                            |
+| Play nothing for a while     | **Rest**                                          | **I rest**                          |
+| Move an edge                 | **Trim**                                          | Drag the edge or use the arrow keys |
+
+- Zoom in with the buttons or a pinch. Times are kept in milliseconds.
+- **Quick** blends for 10 ms, so a change does not click. A fade lasts up to 4
+  seconds.
+- Edits are saved on the device a moment after you make them. The device follows
+  the timeline by itself, so you can close the page.
+- Jumping to any place in the song gives the sound of that place.
+- Turn **Follow** off to play the song without its changes. They stay saved.
+- A rest ends when the song stops, so your guitar always comes back.
+- Protect lets the song follow its timeline and blocks edits.
+
+Limits:
+
+- Only loaded presets can start without a gap. When a preset is not loaded, the
+  sound before it carries on and the timeline says so. A new version of a preset
+  is used in place of the one you chose.
+- Levels for the parts of the track need a split song that plays its stems.
+- Stem levels change at the exact sample. A preset, scene or rest is sent early
+  and starts within a few milliseconds of its time.
+- In a fade between two scenes of one preset, branches fade for the time you
+  choose, while knobs move at the scene's own speed.
+- Both presets run during a fade, which needs the power of the two together.
+
+| Request                                     | Effect                                      |
+| ------------------------------------------- | ------------------------------------------- |
+| `GET /api/v1/media/songs/{source}/timeline` | The changes and the presets that are loaded |
+| `PUT /api/v1/media/songs/{source}/timeline` | Save them; refused if they changed since    |
+| `GET /api/v1/media/assets/{id}/peaks`       | The loudness of one stretch of a track      |
+
+Source: [song timeline](../crates/oxidal-api/src/song_timeline.rs).
+
 ### MIDI
 
 **Settings → MIDI** has a Backing player group: Play/Pause, Stop track, Next
