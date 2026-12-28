@@ -693,6 +693,25 @@ async fn send(shared: &Shared, command: BackingCommand) -> Result<(), Refusal> {
     send_utility(shared, HostUtility::Backing { command }).await
 }
 
+/// How long a player control may wait for a song's timeline to change the sound.
+const PLAYER_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// Whether the audio owner refused a control before it did anything. A timed
+/// change can hold the owner, or move the revision on while the control waits.
+/// Player controls do not depend on the preset, so they can be sent again.
+fn not_applied(error: &str) -> bool {
+    error.contains("audio_state_conflict") || error == "Audio owner is busy"
+}
+
+#[test]
+fn only_a_refused_control_is_sent_again() {
+    assert!(not_applied("rig_audio_state_conflict; refresh status"));
+    assert!(not_applied("graph_audio_state_conflict; refresh status"));
+    assert!(not_applied("Audio owner is busy"));
+    assert!(!not_applied("Mixed worker response timed out"));
+    assert!(!not_applied("Audio owner stopped"));
+}
+
 /// Sends a host utility to whichever audio owner is running (native, graph
 /// or mixed); refused when no audio runs.
 pub(crate) async fn send_utility(shared: &Shared, utility: HostUtility) -> Result<(), Refusal> {
@@ -728,46 +747,60 @@ pub(crate) async fn send_utility(shared: &Shared, utility: HostUtility) -> Resul
             .to_owned(),
         )
     };
-    let native = shared.playback.snapshot();
-    let result = if native.phase == AudioPhase::Running {
-        shared
-            .playback
-            .dispatch(AudioCommand {
-                session: native.session,
-                expected_revision: native.revision,
-                action: AudioAction::HostUtility { command: utility },
-            })
-            .await
-            .map(|_| ())
-    } else {
-        let rig = shared.rig_playback.snapshot();
-        if rig.phase == AudioPhase::Running {
+    let deadline = tokio::time::Instant::now() + PLAYER_WAIT;
+    loop {
+        let native = shared.playback.snapshot();
+        let result = if native.phase == AudioPhase::Running {
             shared
-                .rig_playback
-                .dispatch(RigAudioCommand {
-                    session: rig.session,
-                    expected_revision: rig.revision,
-                    action: RigAudioAction::HostUtility { command: utility },
+                .playback
+                .dispatch(AudioCommand {
+                    session: native.session,
+                    expected_revision: native.revision,
+                    action: AudioAction::HostUtility {
+                        command: utility.clone(),
+                    },
                 })
                 .await
                 .map(|_| ())
         } else {
-            let graph = shared.graph_playback.snapshot();
-            if graph.phase != AudioPhase::Running {
-                return Err(unavailable());
+            let rig = shared.rig_playback.snapshot();
+            if rig.phase == AudioPhase::Running {
+                shared
+                    .rig_playback
+                    .dispatch(RigAudioCommand {
+                        session: rig.session,
+                        expected_revision: rig.revision,
+                        action: RigAudioAction::HostUtility {
+                            command: utility.clone(),
+                        },
+                    })
+                    .await
+                    .map(|_| ())
+            } else {
+                let graph = shared.graph_playback.snapshot();
+                if graph.phase != AudioPhase::Running {
+                    return Err(unavailable());
+                }
+                shared
+                    .graph_playback
+                    .dispatch(GraphAudioCommand {
+                        session: graph.session,
+                        expected_revision: graph.revision,
+                        action: GraphAudioAction::HostUtility {
+                            command: utility.clone(),
+                        },
+                    })
+                    .await
+                    .map(|_| ())
             }
-            shared
-                .graph_playback
-                .dispatch(GraphAudioCommand {
-                    session: graph.session,
-                    expected_revision: graph.revision,
-                    action: GraphAudioAction::HostUtility { command: utility },
-                })
-                .await
-                .map(|_| ())
+        };
+        match result {
+            Err(e) if not_applied(&e) && tokio::time::Instant::now() < deadline => {
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+            result => return result.map_err(|e| (StatusCode::CONFLICT, e)),
         }
-    };
-    result.map_err(|e| (StatusCode::CONFLICT, e))
+    }
 }
 
 /// Applies one command. The single handler for every entry point.
