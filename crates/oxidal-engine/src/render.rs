@@ -240,6 +240,33 @@ fn owner_delay(what: &str, budget: Duration, age: Duration) -> Option<Duration> 
     let reserve = (budget / 5).min(Duration::from_micros(200));
     (!remaining.is_zero() && remaining <= reserve).then_some(remaining)
 }
+/// Where the song is, for the owner to time a change by. Written after every
+/// audio block, so it is never more than one block old.
+#[derive(Debug, Default)]
+pub struct SongClock {
+    frame: std::sync::atomic::AtomicU64,
+    /// The play's sequence plus one, or 0 while nothing plays.
+    play: std::sync::atomic::AtomicU64,
+}
+impl SongClock {
+    pub fn publish(&self, song: oxidal_audio::backing::BackingStatus) {
+        use std::sync::atomic::Ordering::Release;
+        self.frame.store(song.frame, Release);
+        let play = if song.playing {
+            u64::from(song.seq) + 1
+        } else {
+            0
+        };
+        self.play.store(play, Release);
+    }
+    /// Whether the song is within `lead` frames of `at`. None if that play
+    /// has ended or been replaced by another.
+    pub fn reached(&self, at: crate::protocol::SongTime, lead: usize) -> Option<bool> {
+        use std::sync::atomic::Ordering::Acquire;
+        let play = self.play.load(Acquire);
+        (play == u64::from(at.seq) + 1).then(|| self.frame.load(Acquire) + lead as u64 >= at.frame)
+    }
+}
 
 /// Owner holds longer than this are logged with what they were doing.
 const SLOW_HOLD: Duration = Duration::from_millis(5);

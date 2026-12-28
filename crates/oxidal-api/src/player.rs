@@ -702,7 +702,7 @@ pub(crate) async fn send_utility(shared: &Shared, utility: HostUtility) -> Resul
     let unavailable = || {
         (
             StatusCode::CONFLICT,
-            match utility {
+            match &utility {
                 HostUtility::BoostToggle => "Play a preset before using Boost",
                 HostUtility::OutputMuteToggle => "Play a preset before using Mute",
                 HostUtility::Backing { .. } => "Start the audio to play the track",

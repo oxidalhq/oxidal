@@ -690,9 +690,26 @@ pub struct OccurrenceStart {
     pub scene: String,
 }
 
+/// A frame of the backing track, in the play started as `seq`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SongTime {
+    pub seq: u32,
+    pub frame: u64,
+}
+/// The longest fade between two rigs.
+pub const LONGEST_FADE_SECONDS: u32 = 4;
+/// The song did not reach a timed change.
+pub const SONG_MOVED: &str = "The song moved before this change";
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum WorkerRequest {
+    /// Do `request` when the song reaches a frame. Refused, with nothing
+    /// changed, if the song stops or moves elsewhere first.
+    At {
+        song: SongTime,
+        request: Box<WorkerRequest>,
+    },
     MorphProfiles {
         profiles: Vec<MorphProfile>,
     },

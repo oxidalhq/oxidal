@@ -2603,6 +2603,27 @@
           "required": ["kind", "gains"]
         },
         {
+          "description": "The song's planned stem levels, kept until replaced. Send them before\n`Play`; other tracks ignore them.",
+          "type": "object",
+          "properties": {
+            "cues": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/StemCue"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "stem_cues"
+            },
+            "source": {
+              "$ref": "#/$defs/MediaId"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "source", "cues"]
+        },
+        {
           "description": "Fade out and stop. The last frame stays in the status.",
           "type": "object",
           "properties": {
@@ -7008,6 +7029,26 @@
           },
           "additionalProperties": false,
           "required": ["kind", "command"]
+        },
+        {
+          "description": "The player rests here: the guitar fades out until `on` is false. It\ncomes back by itself whenever the song is not playing.",
+          "type": "object",
+          "properties": {
+            "fade_frames": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "kind": {
+              "type": "string",
+              "const": "rest"
+            },
+            "on": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "on", "fade_frames"]
         },
         {
           "description": "The device metronome; see [`crate::metronome`].",
@@ -16181,6 +16222,36 @@
       },
       "additionalProperties": false,
       "required": ["connected", "events"]
+    },
+    "StemCue": {
+      "description": "Stem levels from one point in the song on. They multiply the live mix.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "description": "The frame of the original track where these levels begin.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "fade": {
+          "description": "How long the change takes, in frames.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "gains": {
+          "description": "Linear, per entry of [`STEM_NAMES`]; 1 leaves the mix as it is.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "maxItems": 6,
+          "minItems": 6
+        }
+      },
+      "additionalProperties": false,
+      "required": ["at", "gains", "fade"]
     },
     "StemEdit": {
       "oneOf": [

@@ -725,7 +725,12 @@ impl Owner {
                 if self.state.phase != AudioPhase::Running {
                     return Err("Effects audio is not running".into());
                 }
-                let reply = match self.exchange(&WorkerRequest::HostUtility { command }).await {
+                let reply = match self
+                    .exchange(&WorkerRequest::HostUtility {
+                        command: command.clone(),
+                    })
+                    .await
+                {
                     Ok(reply) => reply,
                     Err(error) => return Err(self.fault(error).await),
                 };
@@ -744,7 +749,7 @@ impl Owner {
                     .ok_or("Missing effects configuration")?
                     .stream
                     .hear_yourself = monitor.hear_yourself;
-                if let Some(levels) = self.levels.confirm(command, monitor.levels)?
+                if let Some(levels) = self.levels.confirm(&command, monitor.levels)?
                     && let Some(configured) = self.state.configured.as_mut()
                 {
                     configured.stream.levels = levels;

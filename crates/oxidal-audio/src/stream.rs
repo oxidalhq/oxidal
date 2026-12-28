@@ -413,6 +413,10 @@ impl Duplex {
             .map_err(|e| format!("Playback start failed: {e}"))?;
         Ok(())
     }
+    /// Where the backing track is after the last block.
+    pub fn song(&self) -> crate::backing::BackingStatus {
+        self.host.song()
+    }
     pub fn telemetry(&mut self) -> crate::meter::Snapshot {
         let mut snapshot = self.meter.snapshot();
         snapshot.audio_cpu = crate::realtime::current_cpu();

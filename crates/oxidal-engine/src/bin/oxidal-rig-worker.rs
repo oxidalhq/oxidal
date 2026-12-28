@@ -411,6 +411,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let shared = oxidal_engine::render::SharedRig::new(session);
     let frames = std::sync::atomic::AtomicU64::new(0);
     let ready = AtomicBool::new(false);
+    let song = oxidal_engine::render::SongClock::default();
     let failure = std::sync::Mutex::new(None::<String>);
     let telemetry = std::sync::Mutex::new(oxidal_audio::meter::Snapshot::default());
     let (host_send, host_recv) = mpsc::sync_channel::<oxidal_audio::tools::HostUtility>(1);
@@ -473,6 +474,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                             omitted.fetch_add(1, Ordering::Relaxed);
                         }
                     }
+                    song.publish(stream.song());
                     if step == Step::Processed {
                         let total =
                             frames.fetch_add(period_frames, Ordering::AcqRel) + period_frames;
@@ -520,6 +522,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let mut switch_reply = false;
         let mut switch_midi = None;
         let mut pump = Instant::now();
+        // A change waiting for its moment in the song. MIDI still works.
+        let mut timed: Option<(SongTime, usize, WorkerRequest, Instant)> = None;
         let mut reported = Instant::now();
         while !stop.load(Ordering::Acquire) {
             if reported.elapsed() >= Duration::from_secs(2) {
@@ -638,10 +642,39 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 std::thread::sleep(Duration::from_millis(2));
                 continue;
             }
-            let Ok(request) = received.recv_timeout(Duration::from_millis(2)) else {
-                continue;
+            let request = if let Some((at, lead, request, limit)) = timed.take() {
+                match song.reached(at, lead) {
+                    Some(true) => request,
+                    Some(false) if Instant::now() < limit => {
+                        timed = Some((at, lead, request, limit));
+                        std::thread::sleep(Duration::from_micros(500));
+                        continue;
+                    }
+                    // Left wrapped, it is refused below.
+                    _ => WorkerRequest::At {
+                        song: at,
+                        request: Box::new(request),
+                    },
+                }
+            } else {
+                let Ok(request) = received.recv_timeout(Duration::from_millis(2)) else {
+                    continue;
+                };
+                if let WorkerRequest::At { song: at, request } = request {
+                    let lead = match request.as_ref() {
+                        WorkerRequest::Switch { command }
+                        | WorkerRequest::RecallSwitch { command, .. } => {
+                            shared.lock("switch check").switch_lead(&command.revision)
+                        }
+                        _ => 0,
+                    };
+                    timed = Some((at, lead, *request, Instant::now() + Duration::from_secs(1)));
+                    continue;
+                }
+                request
             };
             let what = match &request {
+                WorkerRequest::At { .. } => "timed change",
                 WorkerRequest::Protect { .. } => "protect",
                 WorkerRequest::HostUtility { .. } => "host utility",
                 WorkerRequest::Status => "status",
@@ -684,6 +717,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     None
                 }
                 WorkerRequest::Status => None,
+                WorkerRequest::At { .. } => Some(SONG_MOVED.into()),
                 WorkerRequest::Tempo { bpm, tap_note } => {
                     rig.set_host_tempo(bpm, tap_note);
                     None

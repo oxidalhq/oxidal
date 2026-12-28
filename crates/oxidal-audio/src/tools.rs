@@ -124,7 +124,7 @@ impl State {
 }
 
 /// Device/session utilities, deliberately outside native or portable tone state.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum HostUtility {
     HearYourself {
@@ -165,6 +165,12 @@ pub enum HostUtility {
     /// Backing-track transport, mixed after the rig at the session mix point.
     Backing {
         command: crate::backing::BackingCommand,
+    },
+    /// The player rests here: the guitar fades out until `on` is false. It
+    /// comes back by itself whenever the song is not playing.
+    Rest {
+        on: bool,
+        fade_frames: u32,
     },
     /// The device metronome; see [`crate::metronome`].
     Metronome {
@@ -340,6 +346,7 @@ pub struct HostSignal {
     levels: HostLevels,
     input_gain: Glide,
     tone_gain: Glide,
+    rest: Rest,
     master_gain: Glide,
     monitor_gain: Glide,
     gate: Gate,
@@ -435,6 +442,49 @@ impl Gate {
         }
     }
 }
+/// Fades the guitar out while the player rests.
+#[derive(Debug)]
+struct Rest {
+    on: bool,
+    /// How much of the guitar is heard, 0 to 1.
+    level: f32,
+    step: f32,
+    quick: f32,
+}
+impl Rest {
+    fn new(rate: u32) -> Self {
+        let quick = 100.0 / rate.max(1) as f32;
+        Self {
+            on: false,
+            level: 1.0,
+            step: quick,
+            quick,
+        }
+    }
+    fn set(&mut self, on: bool, fade_frames: u32) {
+        self.on = on;
+        self.step = (1.0 / fade_frames.max(1) as f32).min(self.quick);
+    }
+    fn apply(&mut self, playing: bool, left: &mut [f32], right: &mut [f32]) {
+        if self.on && !playing {
+            self.on = false;
+            self.step = self.quick;
+        }
+        let target = if self.on { 0.0 } else { 1.0 };
+        if self.level == 1.0 && target == 1.0 {
+            return;
+        }
+        for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+            self.level = if self.on {
+                (self.level - self.step).max(0.0)
+            } else {
+                (self.level + self.step).min(1.0)
+            };
+            *l *= self.level;
+            *r *= self.level;
+        }
+    }
+}
 /// Per-sample one-pole glide (about 10 ms) so level moves never click.
 #[derive(Debug)]
 struct Glide {
@@ -498,6 +548,7 @@ impl HostSignal {
             levels,
             input_gain: Glide::new(rate, levels.input_gain()),
             tone_gain: Glide::new(rate, levels.tone_gain(false)),
+            rest: Rest::new(rate),
             master_gain: Glide::new(rate, levels.master_gain()),
             monitor_gain: Glide::new(rate, 1.0),
             gate: Gate::new(rate, levels.gate_db),
@@ -644,6 +695,7 @@ impl HostSignal {
                     backing.command(command);
                 }
             }
+            HostUtility::Rest { on, fade_frames } => self.rest.set(on, fade_frames),
             HostUtility::Metronome { command } => self.metronome.command(command),
             HostUtility::CountInPlay { command } => {
                 if let Some(backing) = &mut self.backing
@@ -790,6 +842,13 @@ impl HostSignal {
             right,
         );
     }
+    /// Where the backing track is now.
+    pub fn song(&self) -> crate::backing::BackingStatus {
+        self.backing
+            .as_ref()
+            .map(|b| b.status())
+            .unwrap_or_default()
+    }
     pub fn output(&mut self, left: &mut [f32], right: &mut [f32]) {
         if self.reference.active() {
             // Calibration is silent: measure the rig, send nothing to the speakers.
@@ -814,6 +873,8 @@ impl HostSignal {
         if let Some(capture) = &mut self.capture {
             capture.after_rig(left, right);
         }
+        let playing = self.song().playing;
+        self.rest.apply(playing, left, right);
         self.capture_requests();
         self.test_tone(left, right);
         self.mix_return(left, right);
@@ -1722,5 +1783,29 @@ mod host_tests {
         let (mut l, mut r) = ([0.5; 8], [-0.5; 8]);
         signal.output(&mut l, &mut r);
         assert!(l.iter().chain(&r).all(|v| v.abs() < 1e-6));
+    }
+
+    #[test]
+    fn resting_fades_the_guitar_and_ends_with_the_song() {
+        let mut rest = super::Rest::new(48_000);
+        let mut play = |rest: &mut super::Rest, playing, blocks: usize| {
+            let mut heard = vec![];
+            for _ in 0..blocks {
+                let (mut l, mut r) = ([1.0; 64], [1.0; 64]);
+                rest.apply(playing, &mut l, &mut r);
+                assert_eq!(l, r);
+                heard.extend(l);
+            }
+            assert!(heard.windows(2).all(|w| (w[1] - w[0]).abs() < 0.0022));
+            heard
+        };
+        assert!(play(&mut rest, true, 4).iter().all(|s| *s == 1.0));
+        rest.set(true, 48_000);
+        let heard = play(&mut rest, true, 375);
+        assert!((heard[23_999] - 0.5).abs() < 0.01);
+        assert_eq!(play(&mut rest, true, 380).last(), Some(&0.0));
+        // The song stops: the guitar is back at once, and stays.
+        assert_eq!(play(&mut rest, false, 10).last(), Some(&1.0));
+        assert_eq!(play(&mut rest, true, 10).last(), Some(&1.0));
     }
 }

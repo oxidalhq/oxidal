@@ -142,7 +142,69 @@ fn valid_stem_gains(gains: &[f32; 6]) -> bool {
         .all(|g| g.is_finite() && (0.0..=4.0).contains(g))
 }
 
+/// Stem levels from one point in the song on. They multiply the live mix.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StemCue {
+    /// The frame of the original track where these levels begin.
+    pub at: u64,
+    /// Linear, per entry of [`STEM_NAMES`]; 1 leaves the mix as it is.
+    pub gains: [f32; 6],
+    /// How long the change takes, in frames.
+    pub fade: u32,
+}
+/// More changes than a song needs, and a bound on what a worker keeps.
+pub const MOST_CUES: usize = 256;
+/// Even the quickest change blends for this long.
+const CUE_FADE_SECONDS: f32 = 0.010;
+
+/// The stem levels at any frame, so a jump or a loop always lands on the
+/// right ones.
+#[derive(Debug, Default)]
+struct Cues(Vec<StemCue>);
+impl Cues {
+    fn new(rate: u32, mut cues: Vec<StemCue>) -> Self {
+        let shortest = (CUE_FADE_SECONDS * rate as f32) as u32;
+        for i in 0..cues.len() {
+            // A change ends before the next begins, so that one starts level.
+            let room = cues
+                .get(i + 1)
+                .map_or(u64::MAX, |next| next.at - cues[i].at);
+            let fade = u64::from(cues[i].fade.max(shortest)).min(room);
+            cues[i].fade = fade.max(1) as u32;
+        }
+        Self(cues)
+    }
+    /// Levels before and after the change last begun at `frame`, how far it
+    /// has got, and the frame where something next happens.
+    fn at(&self, frame: u64) -> ([f32; 6], [f32; 6], f32, u64) {
+        let begun = self.0.partition_point(|cue| cue.at <= frame);
+        let next = self.0.get(begun).map_or(u64::MAX, |cue| cue.at);
+        let Some(cue) = begun.checked_sub(1).map(|i| self.0[i]) else {
+            return ([1.0; 6], [1.0; 6], 1.0, next);
+        };
+        let before = begun.checked_sub(2).map_or([1.0; 6], |i| self.0[i].gains);
+        let done = (frame - cue.at) as f32 / cue.fade as f32;
+        if done < 1.0 {
+            (before, cue.gains, done, frame + 1)
+        } else {
+            (cue.gains, cue.gains, 1.0, next)
+        }
+    }
+    /// Fills `out` with one stem's level for each frame from `from` on.
+    fn levels(&self, from: u64, stem: usize, out: &mut [f32]) {
+        let mut i = 0;
+        while i < out.len() {
+            let frame = from + i as u64;
+            let (before, after, done, next) = self.at(frame);
+            let end = (next - frame).min((out.len() - i) as u64) as usize + i;
+            out[i..end].fill(before[stem] + (after[stem] - before[stem]) * done);
+            i = end;
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum BackingCommand {
     /// Play a render from `from` (a frame), fading in once 100 ms is buffered.
@@ -169,6 +231,12 @@ pub enum BackingCommand {
     StemGains {
         gains: [f32; 6],
     },
+    /// The song's planned stem levels, kept until replaced. Send them before
+    /// `Play`; other tracks ignore them.
+    StemCues {
+        source: MediaId,
+        cues: Vec<StemCue>,
+    },
     /// Fade out and stop. The last frame stays in the status.
     Stop {
         seq: u32,
@@ -186,8 +254,8 @@ pub enum BackingCommand {
 }
 impl BackingCommand {
     pub fn valid(&self) -> bool {
-        match *self {
-            Self::Play {
+        match self {
+            &Self::Play {
                 channels,
                 frames,
                 from,
@@ -207,9 +275,14 @@ impl BackingCommand {
                     && click.is_none_or(|click| click.valid(frames))
                     && speed.is_none_or(|speed| (50..=150).contains(&speed))
             }
-            Self::Gain { gain_db } => valid_gain(gain_db),
-            Self::ClickLevel { level_db } => (-60.0..=0.0).contains(&level_db),
-            Self::StemGains { gains } => valid_stem_gains(&gains),
+            Self::Gain { gain_db } => valid_gain(*gain_db),
+            Self::ClickLevel { level_db } => (-60.0..=0.0).contains(level_db),
+            Self::StemGains { gains } => valid_stem_gains(gains),
+            Self::StemCues { cues, .. } => {
+                cues.len() <= MOST_CUES
+                    && cues.iter().all(|cue| valid_stem_gains(&cue.gains))
+                    && cues.windows(2).all(|pair| pair[0].at < pair[1].at)
+            }
             Self::Stop { .. } | Self::Repeat { .. } => true,
         }
     }
@@ -261,6 +334,7 @@ enum ReaderCommand {
     },
     Repeat(bool),
     StemGains([f32; 6]),
+    StemCues(MediaId, Vec<StemCue>),
     Close,
 }
 
@@ -275,6 +349,9 @@ pub struct Backing {
     commands: SyncSender<ReaderCommand>,
     arrivals: Receiver<Arrival>,
     retire: SyncSender<Consumer>,
+    /// Planned levels the reader had no room for. Tried again every block, and
+    /// never freed on this thread.
+    unsent: Option<ReaderCommand>,
     /// A ring waiting to be handed back because the retire channel was full.
     limbo: Option<Consumer>,
     current: Option<Consumer>,
@@ -333,6 +410,7 @@ pub fn start(rate: u32, root: PathBuf) -> Backing {
         commands,
         arrivals,
         retire,
+        unsent: None,
         limbo: None,
         current: None,
         next: None,
@@ -461,6 +539,13 @@ impl Backing {
                 // A full queue drops this change; the daemon resends on the next edit.
                 let _ = self.commands.try_send(ReaderCommand::StemGains(gains));
             }
+            BackingCommand::StemCues { source, cues } => {
+                self.unsent = self
+                    .commands
+                    .try_send(ReaderCommand::StemCues(source, cues))
+                    .err()
+                    .map(returned);
+            }
             BackingCommand::Repeat { repeat } => {
                 if self
                     .commands
@@ -495,6 +580,9 @@ impl Backing {
 
     /// Mixes the backing track into `left`/`right` (the session mix point).
     pub fn mix(&mut self, left: &mut [f32], right: &mut [f32]) {
+        if let Some(command) = self.unsent.take() {
+            self.unsent = self.commands.try_send(command).err().map(returned);
+        }
         if let Some(waiting) = self.limbo.take()
             && let Err(e) = self.retire.try_send(waiting)
         {
@@ -649,6 +737,7 @@ fn reader(
     let mut track: Option<Track> = None;
     let mut bytes = vec![0u8; READ_BYTES];
     let mut stereo = Vec::with_capacity(READ_BYTES / 2);
+    let mut planned: Option<(MediaId, Vec<StemCue>)> = None;
     loop {
         while retired.try_recv().is_ok() {}
         let command = if track.as_ref().is_some_and(|t| !t.done) {
@@ -680,6 +769,11 @@ fn reader(
                 track = None;
                 let opened = Input::open(&root, rate, asset, channels, frames, stems).and_then(
                     |mut input| {
+                        if let Some((source, cues)) = &planned
+                            && stems.is_some_and(|stems| stems.source == *source)
+                        {
+                            input.plan(rate, cues.clone());
+                        }
                         input.seek(from)?;
                         Ok(input)
                     },
@@ -707,6 +801,7 @@ fn reader(
                         }
                         track = Some(Track {
                             input,
+                            source: stems.map(|stems| stems.source),
                             producer,
                             chunk,
                             repeat,
@@ -745,6 +840,14 @@ fn reader(
                 {
                     *current = gains;
                 }
+            }
+            Some(ReaderCommand::StemCues(source, cues)) => {
+                if let Some(track) = &mut track
+                    && track.source == Some(source)
+                {
+                    track.input.plan(rate, cues.clone());
+                }
+                planned = Some((source, cues));
             }
             Some(ReaderCommand::Close) => track = None,
             None => {}
@@ -850,6 +953,10 @@ enum Input {
     Stems {
         files: Vec<(usize, std::fs::File)>,
         gains: [f32; 6],
+        /// The song's planned levels, and the next frame to read.
+        cues: Cues,
+        position: u64,
+        levels: Vec<f32>,
     },
 }
 impl Input {
@@ -897,7 +1004,16 @@ impl Input {
         Ok(Self::Stems {
             files,
             gains: stems.gains,
+            cues: Cues::default(),
+            position: 0,
+            levels: Vec::new(),
         })
+    }
+
+    fn plan(&mut self, rate: u32, planned: Vec<StemCue>) {
+        if let Self::Stems { cues, .. } = self {
+            *cues = Cues::new(rate, planned);
+        }
     }
 
     fn seek(&mut self, frame: u64) -> std::io::Result<()> {
@@ -905,7 +1021,10 @@ impl Input {
             Self::Render { file, channels } => {
                 file.seek(SeekFrom::Start(frame * *channels as u64 * 4))?;
             }
-            Self::Stems { files, .. } => {
+            Self::Stems {
+                files, position, ..
+            } => {
+                *position = frame;
                 for (_, file) in files {
                     file.seek(SeekFrom::Start(frame * 8))?;
                 }
@@ -936,7 +1055,13 @@ impl Input {
                 }
                 Ok(read)
             }
-            Self::Stems { files, gains } => {
+            Self::Stems {
+                files,
+                gains,
+                cues,
+                position,
+                levels,
+            } => {
                 let frames = out.len().min(bytes.len() / 8);
                 out[..frames].fill([0.0; 2]);
                 let mut shortest = frames;
@@ -947,7 +1072,14 @@ impl Input {
                     if level == 0.0 {
                         continue;
                     }
-                    for (frame, sample) in out.iter_mut().zip(bytes[..read * 8].chunks_exact(8)) {
+                    levels.resize(read, 1.0);
+                    cues.levels(*position, *index, levels);
+                    for ((frame, sample), cue) in out
+                        .iter_mut()
+                        .zip(bytes[..read * 8].chunks_exact(8))
+                        .zip(levels.iter())
+                    {
+                        let level = level * cue;
                         frame[0] +=
                             level * f32::from_le_bytes(sample[..4].try_into().expect("left"));
                         frame[1] +=
@@ -957,6 +1089,7 @@ impl Input {
                 for frame in &mut out[..shortest] {
                     *frame = [frame[0].clamp(-1.0, 1.0), frame[1].clamp(-1.0, 1.0)];
                 }
+                *position += shortest as u64;
                 Ok(shortest)
             }
         }
@@ -996,6 +1129,8 @@ fn fill_from(file: &mut std::fs::File, buffer: &mut [u8]) -> std::io::Result<usi
 
 struct Track {
     input: Input,
+    /// The song, when its stems play.
+    source: Option<MediaId>,
     producer: Producer,
     /// Frames read per chunk.
     chunk: usize,
@@ -1596,5 +1731,49 @@ mod tests {
         assert!(MediaId::parse("../etc").is_none());
         assert_eq!(serde_json::to_string(&asset).unwrap(), format!("\"{ID}\""));
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn planned_levels_are_right_at_every_frame() {
+        let level = |g: f32| [1.0, 1.0, 1.0, 1.0, g, 1.0];
+        let cues = Cues::new(
+            48_000,
+            vec![
+                StemCue {
+                    at: 1000,
+                    gains: level(0.0),
+                    fade: 0,
+                },
+                // Asks for longer than it has before the next change.
+                StemCue {
+                    at: 3000,
+                    gains: level(0.5),
+                    fade: 48_000,
+                },
+                StemCue {
+                    at: 5000,
+                    gains: level(1.0),
+                    fade: 1000,
+                },
+            ],
+        );
+        let mut all = vec![0.0; 8000];
+        cues.levels(0, 4, &mut all);
+        assert!(all[..=1000].iter().all(|g| *g == 1.0));
+        assert!((all[1240] - 0.5).abs() < 1e-3);
+        assert!(all[1480..=3000].iter().all(|g| *g == 0.0));
+        assert!((all[4000] - 0.25).abs() < 1e-3);
+        assert!(all[6000..].iter().all(|g| *g == 1.0));
+        // Nothing jumps, even where a long fade was cut short.
+        assert!(all.windows(2).all(|w| (w[1] - w[0]).abs() < 0.003));
+        // Any block agrees with the whole, so jumps and loops are right too.
+        for from in [0, 999, 1200, 3999, 5500] {
+            let mut part = [0.0; 700];
+            cues.levels(from, 4, &mut part);
+            assert_eq!(part[..], all[from as usize..][..700]);
+        }
+        let mut other = [0.0; 700];
+        cues.levels(1000, 0, &mut other);
+        assert!(other.iter().all(|g| *g == 1.0));
     }
 }

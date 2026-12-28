@@ -112,7 +112,7 @@ fn render(
         peak_db: PEAK_DB,
     };
     let mut host = HostSignal::new(rate, false, stream.levels);
-    host.command(reference);
+    host.command(reference.clone());
     let (mut left, mut right) = (vec![0.0; frames], vec![0.0; frames]);
     let (mut out_left, mut out_right) = (left.clone(), left.clone());
     for _ in 0..WARM_BLOCKS {
@@ -120,7 +120,7 @@ fn render(
     }
     while let Ok((mut tally, restart)) = tasks.recv() {
         if restart {
-            host.command(reference);
+            host.command(reference.clone());
         }
         for _ in 0..run_blocks(stream) {
             let began = Instant::now();

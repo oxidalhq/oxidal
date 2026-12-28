@@ -105,6 +105,20 @@ struct Transition {
     retained_target: bool,
     starting_scene: Option<String>,
     scene_wait: usize,
+    /// Hand over to a long fade of this many frames once the target is warm.
+    long: Option<usize>,
+}
+/// The rig before a long fade, going down while the playing one comes up.
+/// The new rig already takes the controls, so nothing waits for the end.
+#[derive(Debug)]
+struct Blend {
+    from: usize,
+    /// How far the playing rig has come up, 0 to 1.
+    weight: f32,
+    step: f32,
+    /// The playing rig still rang from earlier. Bring up what it is sent, so
+    /// that tail stays whole.
+    send: bool,
 }
 #[derive(Debug)]
 pub struct ResidentSet {
@@ -114,6 +128,9 @@ pub struct ResidentSet {
     residents: Vec<Resident>,
     active: usize,
     transition: Option<Transition>,
+    blend: Option<Blend>,
+    /// A switch asked for during a long fade. It starts when that has ended.
+    waiting: Option<Transition>,
     frames: usize,
     rate: u32,
     buffer_bytes: usize,
@@ -291,6 +308,8 @@ impl ResidentSet {
             residents,
             active: settings.active_position,
             transition: None,
+            blend: None,
+            waiting: None,
             frames,
             rate,
             buffer_bytes: used,
@@ -361,6 +380,8 @@ impl ResidentSet {
                 } else {
                     "crossfade"
                 }
+            } else if self.blend.as_ref().is_some_and(|b| b.from == i) {
+                "fading"
             } else if r.retained {
                 "tail"
             } else if r.draining {
@@ -392,7 +413,7 @@ impl ResidentSet {
         &mut self.residents[self.active].session
     }
     pub fn switching(&self) -> bool {
-        self.transition.is_some()
+        self.transition.is_some() || self.waiting.is_some()
     }
     pub fn healthy(&self) -> bool {
         self.residents[self.active].session.healthy()
@@ -496,6 +517,17 @@ impl ResidentSet {
         Ok(())
     }
 
+    /// Frames between asking for `revision` and the start of its fade in.
+    pub fn switch_lead(&self, revision: &str) -> usize {
+        self.residents
+            .iter()
+            .find(|r| r.session.source_revision() == revision)
+            .map_or(0, |next| {
+                let old = &self.residents[self.active];
+                old.aligned_latency.max(next.aligned_latency) as usize + self.frames
+            })
+    }
+
     pub fn switch_with_scene(
         &mut self,
         command: SwitchCommand,
@@ -510,7 +542,9 @@ impl ResidentSet {
         {
             return Err("Resident switch session conflict".into());
         }
-        if command.fade_frames < 2 || command.fade_frames > self.rate / 4 {
+        if command.fade_frames < 2
+            || command.fade_frames > self.rate * crate::protocol::LONGEST_FADE_SECONDS
+        {
             return Err("Invalid resident fade length".into());
         }
         let target = self
@@ -527,9 +561,14 @@ impl ResidentSet {
         // that a short requested fade cannot expose the entire difference.
         let spread =
             (old.aligned_latency.abs_diff(next.aligned_latency) as usize).saturating_mul(2);
-        let mut length = command.fade_frames as usize;
+        let long = (command.fade_frames > self.rate / 4).then_some(command.fade_frames as usize);
+        let mut length = if long.is_some() {
+            2
+        } else {
+            command.fade_frames as usize
+        };
         let mut prime = latency + self.frames;
-        if old.preserve || next.retained {
+        if long.is_none() && (old.preserve || next.retained) {
             length = length.max(spread.min(self.rate as usize / 4));
         } else if next.aligned_latency > old.aligned_latency {
             prime = prime.max(spread + self.frames);
@@ -568,20 +607,52 @@ impl ResidentSet {
         // The player may have changed the echo since this rig was prepared.
         self.residents[self.active].set_quiet_limit(self.rate);
         self.switch_error = None;
+        // A long fade still running ends quickly but without a click.
+        if let Some(blend) = &mut self.blend {
+            blend.step = blend.step.max(100.0 / self.rate as f32);
+        }
+        if let Some(length) = long
+            && self.residents[target].retained
+            && self.blend.is_none()
+        {
+            // It is ringing, so it is warm, and its scene was confirmed above.
+            self.start_blend(target, length);
+            return Ok(());
+        }
         // Align the ramp endpoints at the outputs. No delay line is
         // inserted into or removed from a playing graph on recall.
-        self.transition = Some(Transition {
+        let transition = Some(Transition {
             target,
             prime,
             latency,
             cursor: 0,
             length,
-            preserve: self.residents[self.active].preserve,
-            retained_target: self.residents[target].retained,
+            preserve: long.is_none() && self.residents[self.active].preserve,
+            retained_target: long.is_none() && self.residents[target].retained,
             starting_scene,
             scene_wait: self.rate as usize - prime - length,
+            long,
         });
+        if self.blend.is_some() {
+            self.waiting = transition;
+        } else {
+            self.transition = transition;
+        }
         Ok(())
+    }
+    /// `target` plays from here on, and the rig before it fades out.
+    fn start_blend(&mut self, target: usize, length: usize) {
+        let send = self.residents[target].retained;
+        self.residents[target].retained = false;
+        self.residents[target].draining = false;
+        self.blend = Some(Blend {
+            from: self.active,
+            weight: 0.0,
+            step: 1.0 / length as f32,
+            send,
+        });
+        self.active = target;
+        self.transition = None;
     }
     pub fn process(&mut self, input: &[&[f32]], output: &mut [&mut [f32]]) -> Result<(), String> {
         if input.len() != 2
@@ -593,6 +664,9 @@ impl ResidentSet {
                 port.fill(0.0);
             }
             return Err("Invalid resident process block".into());
+        }
+        if self.blend.is_none() && self.waiting.is_some() {
+            self.transition = self.waiting.take();
         }
         if self.warm_local {
             // Same one silent block as the helper warm-up, before live PCM.
@@ -654,7 +728,7 @@ impl ResidentSet {
         }
         // Between fades the return set is constant for this entire block.
         // Keep the same addition order while skipping dormant rigs once per block.
-        if self.transition.is_none() {
+        if self.transition.is_none() && self.blend.is_none() {
             let active = &self.residents[self.active];
             output[0].copy_from_slice(&active.left);
             output[1].copy_from_slice(&active.right);
@@ -677,6 +751,18 @@ impl ResidentSet {
         {
             let old = &self.residents[self.active];
             let (mut left, mut right) = (old.left[i], old.right[i]);
+            if let Some(blend) = &mut self.blend {
+                let from = &self.residents[blend.from];
+                if !blend.send {
+                    left *= blend.weight;
+                    right *= blend.weight;
+                }
+                if from.error.is_none() {
+                    left += from.left[i] * (1.0 - blend.weight);
+                    right += from.right[i] * (1.0 - blend.weight);
+                }
+                blend.weight = (blend.weight + blend.step).min(1.0);
+            }
             for (index, resident) in self.residents.iter().enumerate() {
                 if resident.retained
                     && resident.error.is_none()
@@ -726,6 +812,9 @@ impl ResidentSet {
                     }
                 } else if t.prime > 0 {
                     t.prime -= 1;
+                } else if let Some(length) = t.long {
+                    let target = t.target;
+                    self.start_blend(target, length);
                 } else {
                     let next = &self.residents[t.target];
                     let weight = (t.cursor as f32 / (t.length - 1) as f32).min(1.0);
@@ -746,6 +835,13 @@ impl ResidentSet {
             *out_left = left;
             *out_right = right;
         }
+        if let Some(blend) = self.blend.take_if(|b| b.weight >= 1.0) {
+            // It has faded out, echoes included. Let it settle unheard.
+            let from = &mut self.residents[blend.from];
+            from.retained = false;
+            from.draining = true;
+            from.quiet_frames = 0;
+        }
         Ok(())
     }
     fn schedule_switch(&mut self, target: usize) {
@@ -765,9 +861,14 @@ impl ResidentSet {
     fn render_returns(&mut self, input: &[&[f32]], early: Option<bool>) -> Result<(), String> {
         let active = self.active;
         let target = self.transition.as_ref().map(|t| t.target);
+        let from = self.blend.as_ref().map(|b| b.from);
         let selected = |index: usize, r: &Resident| {
             early.is_none_or(|first| first == r.early)
-                && (index == active || Some(index) == target || r.retained || r.draining)
+                && (index == active
+                    || Some(index) == target
+                    || Some(index) == from
+                    || r.retained
+                    || r.draining)
         };
         for index in 0..self.residents.len() {
             if selected(index, &self.residents[index]) {
@@ -782,6 +883,20 @@ impl ResidentSet {
         let dest = &mut self.residents[index].input;
         let active = index == self.active;
         let transition = self.transition.as_ref();
+        if let Some(blend) = &self.blend
+            && (index == blend.from || active)
+        {
+            let ramp = (active && blend.send).then_some((blend.weight, blend.step));
+            for (channel, source) in dest.iter_mut().zip(input) {
+                channel.copy_from_slice(source);
+                if let Some((weight, step)) = ramp {
+                    for (i, sample) in channel.iter_mut().enumerate() {
+                        *sample *= (weight + step * i as f32).min(1.0);
+                    }
+                }
+            }
+            return;
+        }
         let mut silent = !active && transition.is_none_or(|t| t.target != index);
         if !silent
             && let Some(t) = transition

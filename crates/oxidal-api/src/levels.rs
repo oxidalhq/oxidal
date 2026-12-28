@@ -79,11 +79,11 @@ impl Levels {
     /// level updates retain their existing full-state save behavior.
     pub(crate) fn confirm(
         &self,
-        command: oxidal_audio::tools::HostUtility,
+        command: &oxidal_audio::tools::HostUtility,
         confirmed: HostLevels,
     ) -> Result<Option<HostLevels>, String> {
         use oxidal_audio::tools::HostUtility;
-        let levels = match command {
+        let levels = match *command {
             HostUtility::Transpose { setting } => {
                 if confirmed.transpose != Some(setting) {
                     return Err("The audio worker did not confirm Transpose".into());
@@ -202,7 +202,9 @@ pub(crate) async fn apply_running(shared: &Shared, levels: HostLevels) -> Result
             .dispatch(oxidal_audio::lifecycle::AudioCommand {
                 session: native.session,
                 expected_revision: native.revision,
-                action: oxidal_audio::lifecycle::AudioAction::HostUtility { command },
+                action: oxidal_audio::lifecycle::AudioAction::HostUtility {
+                    command: command.clone(),
+                },
             })
             .await?;
     }
@@ -213,7 +215,9 @@ pub(crate) async fn apply_running(shared: &Shared, levels: HostLevels) -> Result
             .dispatch(oxidal_engine::protocol::RigAudioCommand {
                 session: mixed.session,
                 expected_revision: mixed.revision,
-                action: oxidal_engine::protocol::RigAudioAction::HostUtility { command },
+                action: oxidal_engine::protocol::RigAudioAction::HostUtility {
+                    command: command.clone(),
+                },
             })
             .await?;
     }
@@ -340,13 +344,13 @@ mod tests {
             revision: 1,
         };
         let command = HostUtility::Transpose { setting };
-        assert!(store.confirm(command, HostLevels::default()).is_err());
+        assert!(store.confirm(&command, HostLevels::default()).is_err());
         assert_eq!(store.setting(), Transpose::default());
         let confirmed = HostLevels {
             transpose: Some(setting),
             ..Default::default()
         };
-        store.confirm(command, confirmed).unwrap();
+        store.confirm(&command, confirmed).unwrap();
         assert_eq!(store.for_start().transpose, Some(setting));
         store.save(confirmed).unwrap();
         let next = Levels::load(path);
@@ -389,11 +393,11 @@ mod tests {
             mono: true,
             ..Default::default()
         };
-        assert!(store.confirm(command, HostLevels::default()).is_err());
+        assert!(store.confirm(&command, HostLevels::default()).is_err());
         assert!(!path.exists());
-        assert_eq!(store.confirm(command, confirmed).unwrap(), Some(confirmed));
+        assert_eq!(store.confirm(&command, confirmed).unwrap(), Some(confirmed));
         let saved = std::fs::metadata(&path).unwrap();
-        store.confirm(command, confirmed).unwrap();
+        store.confirm(&command, confirmed).unwrap();
         assert_eq!(saved.ino(), std::fs::metadata(&path).unwrap().ino());
         assert_eq!(Levels::load(path).current(), confirmed);
         std::fs::remove_dir_all(root).unwrap();

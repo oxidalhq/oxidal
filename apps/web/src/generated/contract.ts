@@ -227,6 +227,11 @@ export type HostUtility =
       kind: 'backing';
     }
   | {
+      fade_frames: number;
+      kind: 'rest';
+      on: boolean;
+    }
+  | {
       command: MetronomeCommand;
       kind: 'metronome';
     }
@@ -268,6 +273,11 @@ export type BackingCommand =
        */
       gains: [number, number, number, number, number, number];
       kind: 'stem_gains';
+    }
+  | {
+      cues: StemCue[];
+      kind: 'stem_cues';
+      source: MediaId;
     }
   | {
       kind: 'stop';
@@ -1956,6 +1966,26 @@ export interface StemMix2 {
   present: number;
   source: MediaId;
   split: MediaId;
+}
+/**
+ * Stem levels from one point in the song on. They multiply the live mix.
+ */
+export interface StemCue {
+  /**
+   * The frame of the original track where these levels begin.
+   */
+  at: number;
+  /**
+   * How long the change takes, in frames.
+   */
+  fade: number;
+  /**
+   * Linear, per entry of [`STEM_NAMES`]; 1 leaves the mix as it is.
+   *
+   * @minItems 6
+   * @maxItems 6
+   */
+  gains: [number, number, number, number, number, number];
 }
 export interface MetronomeSettings {
   /**

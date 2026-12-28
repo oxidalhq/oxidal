@@ -445,3 +445,111 @@ fn pitch_isolation_keeps_direct_audio_immediate_in_both_directions() {
     }
     std::fs::remove_dir_all(root).unwrap();
 }
+
+/// A steady signal through each rig, so any jump in the fade shows.
+struct Steady {
+    rig: ResidentSet,
+    revisions: Vec<String>,
+    root: std::path::PathBuf,
+    heard: Vec<f32>,
+}
+impl Steady {
+    fn new(name: &str) -> Self {
+        let world = World::bundle(oxidal_lv2::qualification_bundle()).unwrap();
+        let root = std::env::temp_dir().join(format!("oxidal-fade-{name}-{}", std::process::id()));
+        let store = BundleStore::new(root.clone());
+        let revisions: Vec<_> = [1.0, 0.5, 0.25]
+            .iter()
+            .map(|gain| {
+                let mut value = echo(&format!("Gain {gain}"), true).manifest().clone();
+                let controls = &mut value.oxidal.as_mut().unwrap().lv2[0].controls;
+                controls.insert("gain".into(), *gain);
+                controls.insert("feedback".into(), 0.0);
+                store
+                    .save(
+                        &Bundle::from_parts(serde_json::to_vec(&value).unwrap(), BTreeMap::new())
+                            .unwrap(),
+                    )
+                    .unwrap()
+            })
+            .collect();
+        let rig = ResidentSet::new(&store, &world, &settings(&revisions), 1 << 20).unwrap();
+        Self {
+            rig,
+            revisions,
+            root,
+            heard: vec![],
+        }
+    }
+    fn play(&mut self, blocks: usize) {
+        for _ in 0..blocks {
+            let (mut l, mut r) = ([0.0; 64], [0.0; 64]);
+            self.rig
+                .process(&[&[0.5; 64], &[0.5; 64]], &mut [&mut l, &mut r])
+                .unwrap();
+            assert_eq!(l, r);
+            self.heard.extend(l);
+        }
+    }
+    fn fade(&mut self, to: usize, fade_frames: u32) -> Result<(), String> {
+        let state = self.rig.snapshot();
+        self.rig.switch(SwitchCommand {
+            session: state.session,
+            expected_revision: state.revision,
+            revision: self.revisions[to].clone(),
+            fade_frames,
+        })
+    }
+    fn largest_step(&self) -> f32 {
+        // Skip the first block, where the test signal itself starts.
+        self.heard[64..]
+            .windows(2)
+            .map(|w| (w[1] - w[0]).abs())
+            .fold(0.0, f32::max)
+    }
+}
+impl Drop for Steady {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+#[test]
+fn a_long_fade_hands_over_at_once_and_moves_evenly() {
+    let mut s = Steady::new("even");
+    s.play(8);
+    let first = *s.heard.last().unwrap();
+    s.fade(1, 48_000).unwrap();
+    s.play(20);
+    // The controls belong to the new rig long before the fade ends.
+    assert!(!s.rig.switching());
+    assert_eq!(s.rig.snapshot().source_revision, s.revisions[1]);
+    s.play(365);
+    let middle = *s.heard.last().unwrap();
+    s.play(600);
+    let last = *s.heard.last().unwrap();
+    assert!((last - first * 0.5).abs() < 1e-4, "{first} -> {last}");
+    assert!((middle - first * 0.75).abs() < 0.02, "{middle}");
+    assert!(s.largest_step() < 1e-3, "{}", s.largest_step());
+}
+
+#[test]
+fn a_switch_during_a_long_fade_ends_it_without_a_click() {
+    let mut s = Steady::new("again");
+    s.play(8);
+    let first = *s.heard.last().unwrap();
+    s.fade(1, 4 * 48_000).unwrap();
+    s.play(200);
+    // To a third rig, then back to one that is still fading out.
+    s.fade(2, 480).unwrap();
+    s.play(40);
+    assert_eq!(s.rig.snapshot().source_revision, s.revisions[2]);
+    s.fade(0, 48_000).unwrap();
+    s.play(100);
+    s.fade(2, 48_000).unwrap();
+    s.play(900);
+    assert_eq!(s.rig.snapshot().source_revision, s.revisions[2]);
+    assert!((s.heard.last().unwrap() - first * 0.25).abs() < 1e-4);
+    assert!(s.largest_step() < 5e-3, "{}", s.largest_step());
+    assert!(s.fade(0, 4 * 48_000 + 1).is_err());
+}

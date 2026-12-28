@@ -840,7 +840,7 @@ impl Owner {
         let result = tokio::time::timeout(Duration::from_secs(2), async {
             let mut bytes = serde_json::to_vec(&oxidal_audio::lifecycle::HostUtilityRequest {
                 serial,
-                host_utility: command,
+                host_utility: command.clone(),
             })
             .map_err(|e| e.to_string())?;
             bytes.push(b'\n');
@@ -884,7 +884,7 @@ impl Owner {
         if let Some(settings) = &mut self.state.configured {
             settings.stream.hear_yourself = monitor.hear_yourself;
         }
-        if let Some(levels) = self.levels.confirm(command, monitor.levels)?
+        if let Some(levels) = self.levels.confirm(&command, monitor.levels)?
             && let Some(configured) = self.state.configured.as_mut()
         {
             configured.stream.levels = levels;
