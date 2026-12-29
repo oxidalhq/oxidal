@@ -21,6 +21,11 @@ two minutes to start, including opening the audio device. A single rig still
 has 60 seconds. Progress alone cannot mark the rig as running. The worker
 must confirm processed audio frames and any requested starting scene.
 
+If the bank fails and no earlier configuration can be restored, Oxidal starts
+the active rig alone, once. The rig shows why the bank did not load. Recovery
+keeps every preset in the bank with its unsaved edits, so Restart tries the
+whole bank again.
+
 The worker log has one line for each rig: total time, processor time, and the
 time spent on each step. A total far above the processor time means that the
 worker was waiting.

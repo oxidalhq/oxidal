@@ -103,6 +103,20 @@ async fn read_frame(
     }
     Ok(bytes)
 }
+/// While `playing` stands in for a bank that did not load, its latest settings
+/// belong in that bank. Any other configuration is already whole.
+fn with_failed_bank(bank: Option<&StartRig>, playing: StartRig) -> StartRig {
+    match bank {
+        Some(bank) if playing.prepared.is_empty() && playing.revision == bank.revision => {
+            StartRig {
+                active_position: bank.active_position,
+                prepared: bank.prepared.clone(),
+                ..playing
+            }
+        }
+        _ => playing,
+    }
+}
 async fn read_reply(output: &mut BufReader<ChildStdout>) -> Result<WorkerReply, String> {
     decode_worker_reply(&read_frame(output).await?)
 }
@@ -111,6 +125,7 @@ async fn read_reply(output: &mut BufReader<ChildStdout>) -> Result<WorkerReply, 
 // resident earns more time. Neither partial lines nor repeated counts do.
 const STARTUP_STALL: Duration = Duration::from_secs(60);
 const BANK_LIMIT: Duration = Duration::from_secs(120);
+const STARTING_ALONE: &str = "Starting only the active preset.";
 async fn start_worker(
     input: &mut (impl tokio::io::AsyncWrite + Unpin),
     output: &mut (impl tokio::io::AsyncBufRead + Unpin),
@@ -176,6 +191,9 @@ struct Owner {
     export: Option<Export>,
     rollback: Option<StartRig>,
     restored_error: Option<String>,
+    /// The whole bank, kept while its active rig plays alone because the bank
+    /// did not load. Recovery, startup and Restart still use all of it.
+    failed_bank: Option<StartRig>,
     recovery_path: PathBuf,
     confirmed: Option<StartRig>,
     follow_preparation: Option<String>,
@@ -260,6 +278,7 @@ impl Owner {
             self.confirmed = None;
             self.rollback = None;
             self.restored_error = None;
+            self.failed_bank = None;
             self.recovery_due = None;
             self.phase(AudioPhase::Stopped, None);
         } else if self
@@ -415,11 +434,12 @@ impl Owner {
                 previous.scene_transitioning || previous.scene != reply.control.scene
             });
         settings.recall = Some(reply.control.recall());
+        let playing = settings.clone();
         if changed {
             self.state.revision += 1;
             // Only a successful worker readback may replace durable recovery.
             // A starting/cancelled/failed candidate is never checkpointed.
-            self.confirmed = Some(settings.clone());
+            self.confirmed = Some(with_failed_bank(self.failed_bank.as_ref(), playing));
             self.schedule_recovery();
         }
         self.state.control = Some(reply.control);
@@ -821,6 +841,8 @@ impl Owner {
             return Err("Review the current Gapless Bank before preparing".into());
         }
         let previous = self.state.configured.clone().ok_or("Missing playing rig")?;
+        // Unsaved edits of a bank that did not load are still in the kept copy.
+        let known = self.whole_configuration().ok_or("Missing playing rig")?;
         if let Some(outside) = library {
             if !bank.revisions.contains(&previous.revision)
                 || bank.revisions.contains(&outside)
@@ -855,7 +877,7 @@ impl Owner {
         next.prepared = revisions
             .into_iter()
             .map(|revision| {
-                let recall = previous
+                let recall = known
                     .prepared
                     .iter()
                     .find(|p| p.revision == revision)
@@ -893,7 +915,13 @@ impl Owner {
     }
     async fn preparation_failed(&mut self, error: String) {
         let Some(previous) = self.rollback.take() else {
+            // Keep the whole bank for the next Start or Restart.
+            self.state.configured = self.whole_configuration();
+            let bank_failed = self.failed_bank.take().is_some();
             let reason = match self.restored_error.take() {
+                Some(bank) if bank_failed => {
+                    format!("{bank} It then failed alone: {error}")
+                }
                 Some(original) => format!("{original}; previous settings also failed: {error}"),
                 None => error,
             };
@@ -926,6 +954,53 @@ impl Owner {
             }
         }
     }
+    fn whole_configuration(&self) -> Option<StartRig> {
+        self.state
+            .configured
+            .clone()
+            .map(|playing| with_failed_bank(self.failed_bank.as_ref(), playing))
+    }
+    /// A bank that fails must not leave the player without sound. With nothing
+    /// confirmed to go back to, start its active rig alone, once.
+    /// @see docs/gapless-audio.md
+    async fn candidate_failed(&mut self, error: String, scene: Option<String>) {
+        let bank = match &self.state.configured {
+            Some(bank) if self.rollback.is_none() && !bank.prepared.is_empty() => bank.clone(),
+            _ => return self.preparation_failed(error).await,
+        };
+        let error = match self.restored_error.take() {
+            Some(earlier) => format!("{earlier}; {error}"),
+            None => error,
+        };
+        let reserved = match self.release_reserved().await {
+            Ok(permit) => permit,
+            Err(reap) => {
+                self.phase(AudioPhase::Failed, Some(format!("{error}; {reap}")));
+                return;
+            }
+        };
+        let alone = StartRig {
+            active_position: 0,
+            prepared: Vec::new(),
+            ..bank.clone()
+        };
+        self.failed_bank = Some(bank);
+        match self.start_with_scene(alone, reserved, scene).await {
+            Ok(()) => {
+                let message = format!("The Gapless Bank did not load ({error}). {STARTING_ALONE}");
+                self.state.error = Some(message.clone());
+                self.restored_error = Some(message);
+                self.publish();
+            }
+            Err(alone) => {
+                self.failed_bank = None;
+                self.fault(format!(
+                    "{error}; the active preset also failed alone: {alone}"
+                ))
+                .await;
+            }
+        }
+    }
     async fn poll_preparing(&mut self) {
         let Some(worker) = self.worker.as_mut() else {
             return;
@@ -954,17 +1029,29 @@ impl Owner {
                             || reply.control.scene_transitioning
                     })
                 {
-                    self.preparation_failed(
+                    self.candidate_failed(
                         reply
                             .error
                             .unwrap_or_else(|| "Mixed worker rejected startup".into()),
+                        starting_scene,
                     )
                     .await;
                 } else if let Err(e) = self.readback(reply) {
-                    self.preparation_failed(e).await;
+                    self.candidate_failed(e, starting_scene).await;
                 } else {
                     self.rollback = None;
-                    let error = self.restored_error.take();
+                    // Keep a failed bank only while its active rig plays alone.
+                    let playing = self.state.configured.as_ref();
+                    self.failed_bank.take_if(|bank| {
+                        playing.is_none_or(|playing| {
+                            !playing.prepared.is_empty() || playing.revision != bank.revision
+                        })
+                    });
+                    let mut error = self.restored_error.take();
+                    if let Some(message) = error.as_mut().filter(|_| self.failed_bank.is_some()) {
+                        *message =
+                            message.replace(STARTING_ALONE, "Only the active preset is ready.");
+                    }
                     self.phase(AudioPhase::Running, error);
                     if self.follow_preparation.take().as_deref()
                         == self.state.configured.as_ref().map(|s| s.revision.as_str())
@@ -974,7 +1061,7 @@ impl Owner {
                 }
             }
             Err(e) => {
-                self.preparation_failed(e).await;
+                self.candidate_failed(e, starting_scene).await;
             }
         }
     }
@@ -1549,6 +1636,8 @@ impl Owner {
                     self.phase(AudioPhase::Failed, Some(e.clone()));
                     return Err(e);
                 }
+                self.state.configured = self.whole_configuration();
+                self.failed_bank = None;
                 self.phase(AudioPhase::Stopped, None);
             }
             RigAudioAction::DiscardChanges => {
@@ -1592,11 +1681,8 @@ impl Owner {
                 }
                 self.rollback = None;
                 self.restored_error = None;
-                let settings = self
-                    .state
-                    .configured
-                    .clone()
-                    .ok_or("No mixed configuration")?;
+                // After a bank failure this tries the whole bank again.
+                let settings = self.whole_configuration().ok_or("No mixed configuration")?;
                 self.phase(AudioPhase::Stopping, None);
                 let reserved = match self.release_reserved().await {
                     Ok(permit) => permit,
@@ -1769,7 +1855,7 @@ impl Owner {
                 {
                     configured.stream.levels = levels;
                 }
-                self.confirmed = self.state.configured.clone();
+                self.confirmed = self.whole_configuration();
                 if matches!(
                     command,
                     oxidal_audio::tools::HostUtility::HearYourself { .. }
@@ -1834,7 +1920,7 @@ impl Owner {
                     return Err(error.to_string());
                 }
                 self.state.configured.as_mut().unwrap().midi = settings;
-                self.confirmed = self.state.configured.clone();
+                self.confirmed = self.whole_configuration();
                 self.schedule_recovery();
                 self.changed();
             }
@@ -2348,6 +2434,7 @@ impl RigPlayback {
             timed: None,
             rollback: None,
             restored_error: None,
+            failed_bank: None,
             recovery_path,
             confirmed: recovered,
             follow_preparation: None,
@@ -3415,6 +3502,151 @@ mod tests {
             })
             .await
             .unwrap();
+            std::fs::remove_dir_all(root).unwrap();
+        }
+    }
+    #[tokio::test]
+    async fn a_failed_bank_starts_its_active_rig_alone_and_keeps_the_whole_bank() {
+        use serde_json::json;
+        let _serial = OWNER_TEST.lock().await;
+        // "alone" plays once the bank is left out, "never" fails both ways.
+        for mode in ["alone", "never"] {
+            let root = std::env::temp_dir()
+                .join(format!("oxidal-failed-bank-{}-{mode}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            std::fs::create_dir_all(&root).unwrap();
+            let input = json!({"endpoint":"hw:CARD=Test,DEV=0","direction":"capture","sample_rate":48000,"channels":2,"format":"s16","period_frames":128,"periods":3});
+            let mut output = input.clone();
+            output["direction"] = json!("playback");
+            let other = "c".repeat(64);
+            let settings: StartRig = serde_json::from_value(json!({
+                "revision":"b".repeat(64),"active_position":1,
+                "prepared":[{"revision":other,"recall":null}],
+                "stream":{"input":input,"output":output,"input_map":[0,1],"output_map":[0,1]}
+            }))
+            .unwrap();
+            let control: oxidal_engine::protocol::Snapshot = serde_json::from_value(json!({
+                "modified":false,"session":"worker","revision":1,"source_revision":settings.revision,
+                "controls":[],"buffer_bytes":0,"latency_frames":0
+            }))
+            .unwrap();
+            let mut reply = WorkerReply {
+                control,
+                telemetry: Default::default(),
+                processed_frames: 128,
+                error: None,
+            };
+            let (good, bad) = (root.join("good"), root.join("bad"));
+            std::fs::write(&good, serde_json::to_vec(&reply).unwrap()).unwrap();
+            reply.error = Some("Capture is missing".into());
+            std::fs::write(&bad, serde_json::to_vec(&reply).unwrap()).unwrap();
+            let alone = if mode == "alone" { &good } else { &bad };
+            let executable = root.join("worker");
+            let starts = root.join("starts");
+            std::fs::write(
+                &executable,
+                format!(
+                    "#!/bin/sh\necho start >> '{}'\nanswer='{}'\nwhile IFS= read -r request; do\ncase \"$request\" in *{other}*) answer='{}' ;; esac\ncat \"$answer\"\necho\ndone\n",
+                    starts.display(), alone.display(), bad.display()
+                ),
+            )
+            .unwrap();
+            std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).unwrap();
+            let (shutdown, signal) = watch::channel(false);
+            let rig = RigPlayback::new(
+                &Config {
+                    debug_socket: None,
+                    device_socket: None,
+                    simulator: false,
+                    native_worker: None,
+                    audio_worker: None,
+                    graph_worker: None,
+                    rig_worker: Some(executable),
+                    mapping_path: root.join("mapping"),
+                    preset_dir: root.join("presets"),
+                    media_dir: None,
+                    ui_dir: root.join("ui"),
+                    shutdown: Some(signal),
+                },
+                Arc::new(Policy::new(root.join("presets/boot-audio.json"))),
+                Arc::new(crate::protect::Protect::new(root.join("protect.json"))),
+                Arc::new(crate::levels::Levels::load(root.join("levels.json"))),
+                OwnerContext {
+                    library_access: Arc::new(tokio::sync::RwLock::new(())),
+                    change: Arc::new(Change::default()),
+                    protect: Arc::new(crate::protect::Protect::new(root.join("protect.json"))),
+                },
+                Arc::new(oxidal_presets::MidiMapStore::new(root.join("presets"))),
+                MidiOutputs {
+                    events: mpsc::channel(1).0,
+                    action: watch::channel(Default::default()).0,
+                },
+            )
+            .unwrap();
+            let whole = |state: &RigAudioState| {
+                let rig = state.configured.as_ref().unwrap();
+                assert_eq!(rig.revision, settings.revision);
+                assert_eq!(rig.active_position, 1);
+                assert_eq!(rig.prepared.len(), 1);
+                assert_eq!(rig.prepared[0].revision, other);
+            };
+            let current = rig.snapshot();
+            rig.dispatch(RigAudioCommand {
+                session: current.session,
+                expected_revision: current.revision,
+                action: RigAudioAction::Start {
+                    settings: Box::new(settings.clone()),
+                },
+            })
+            .await
+            .unwrap();
+            let mut watch = rig.state.clone();
+            let settled = tokio::time::timeout(
+                Duration::from_secs(8),
+                watch.wait_for(|s| matches!(s.phase, AudioPhase::Running | AudioPhase::Failed)),
+            )
+            .await
+            .unwrap()
+            .unwrap()
+            .clone();
+            // One start for the bank and one for the rig alone, never a loop.
+            assert_eq!(std::fs::read_to_string(&starts).unwrap().lines().count(), 2);
+            let error = settled.error.as_deref().unwrap();
+            assert!(error.contains("Capture is missing"), "{error}");
+            if mode == "alone" {
+                assert_eq!(settled.phase, AudioPhase::Running);
+                assert!(error.contains("Only the active preset is ready"), "{error}");
+                let playing = settled.configured.as_ref().unwrap();
+                assert_eq!(playing.revision, settings.revision);
+                assert!(playing.prepared.is_empty());
+                let now = rig.snapshot();
+                let stopped = rig
+                    .dispatch(RigAudioCommand {
+                        session: now.session,
+                        expected_revision: now.revision,
+                        action: RigAudioAction::Stop,
+                    })
+                    .await
+                    .unwrap();
+                assert_eq!(stopped.phase, AudioPhase::Stopped);
+                whole(&stopped);
+                // Durable recovery still names every preset in the bank.
+                let saved = std::fs::read_dir(root.join("presets"))
+                    .unwrap()
+                    .filter_map(|entry| std::fs::read_to_string(entry.unwrap().path()).ok())
+                    .any(|text| text.contains(&settings.revision) && text.contains(&other));
+                assert!(saved, "recovery lost the bank");
+            } else {
+                assert_eq!(settled.phase, AudioPhase::Failed);
+                assert!(error.contains("It then failed alone"), "{error}");
+                whole(&settled);
+            }
+            shutdown.send_replace(true);
+            let mut done = rig.finished.clone();
+            tokio::time::timeout(Duration::from_secs(4), done.wait_for(|v| *v))
+                .await
+                .unwrap()
+                .unwrap();
             std::fs::remove_dir_all(root).unwrap();
         }
     }
