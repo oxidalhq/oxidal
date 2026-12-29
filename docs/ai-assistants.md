@@ -196,6 +196,14 @@ references to gear. They do not include the capture files.
    supply the earlier snapshot to `arrange` as `restore` and review the proposed
    changes before saving. A transition preview describes the states. Listen
    separately to check the fade and tails.
+4. Use `gig` with `check` for set order, unavailable sounds, fallback options
+   and controller coverage. Verify each proposed mapping with MIDI Learn.
+   Follow the five `soundcheck` steps while monitoring the live device.
+   Room acoustics and absent meter readings stay unknown.
+5. Use `review` for sampled history and any separately observed events. Check
+   the time range and source of each observation before selecting adjustments.
+   Selected changes remain proposals. Use `maintenance` to inspect library
+   issues. Nothing is removed automatically.
 
 ## Review and restore a session
 

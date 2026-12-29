@@ -256,6 +256,7 @@ impl Tools {
             name,
             "tone"
                 | "arrange"
+                | "gig"
                 | "guide"
                 | "find_preset"
                 | "find_song"
@@ -380,6 +381,7 @@ impl Tools {
         match name {
             "tone"=>crate::tone::run(self,args),
             "arrange"=>crate::arrange::run(self.device()?,args),
+            "gig"=>crate::gig::run(self.device()?,args),
             "audition"=>{
                 let mut result=self.device()?.post("audition",args)?;
                 // Previews only play in the local comparison. Keep playback local to the browser.
@@ -1778,6 +1780,7 @@ impl Tool {
         let mut input: Value = match self.name {
             "tone" => crate::tone::schema(),
             "arrange" => crate::arrange::schema(),
+            "gig" => crate::gig::schema(),
             _ => serde_json::from_str(self.input).unwrap_or(json!({"type":"object"})),
         };
         // A listed tool can mix reads and writes. Describe only the arguments
@@ -1829,7 +1832,7 @@ impl Tool {
             input["properties"]["confirm_consequences"] = json!({"type":"boolean","description":"Only after the player agrees to the stated irreversible effects in an open session."});
         }
         let read_only = match self.name {
-            "tone" | "arrange" => true,
+            "tone" | "arrange" | "gig" => true,
             "timeline" => access < Access::Play,
             "listen" => access == Access::Look,
             "app" => access < Access::Play,
@@ -1847,6 +1850,12 @@ impl Tool {
 const BY_REVISION: &str = r##"{"type":"object","properties":{"revision":{"type":"string","description":"The preset's 64 character revision"}},"required":["revision"]}"##;
 const NOTHING: &str = r##"{"type":"object","properties":{}}"##;
 pub const LIST: &[Tool] = &[
+    Tool {
+        name: "gig",
+        access: Access::Create,
+        about: "Check a set for rehearsal, guide soundcheck, review events or preview maintenance. No changes or playback.",
+        input: NOTHING,
+    },
     Tool {
         name: "arrange",
         access: Access::Create,

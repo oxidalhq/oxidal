@@ -8,6 +8,7 @@ mod app;
 mod arrange;
 mod device;
 mod edit;
+mod gig;
 mod guide;
 mod listen;
 mod morph;
