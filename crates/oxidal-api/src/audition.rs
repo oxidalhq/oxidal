@@ -319,16 +319,13 @@ fn process(shared: &Arc<Shared>, stop: &Arc<AtomicBool>) -> Result<()> {
                 v
             }
             None => {
-                let render = audio::render(shared, p, sound, stop)?;
+                let mut render = audio::render(shared, p, sound, stop)?;
                 running(shared, stop)?;
                 if audio::fingerprint(shared, p, sound)? != *key {
                     return Err("The recording or rig changed during rendering.".into());
                 }
-                if c["queue"].is_object()
-                    && render.samples.len() as u64
-                        > c["input"]["frames"].as_u64().unwrap_or_default()
-                {
-                    return Err("Rendered audio exceeds the reserved passage size.".into());
+                if c["queue"].is_object() {
+                    experiment::limit_preview(&mut render, &c["input"])?;
                 }
                 experiment::available(shared, &c["queue"])?;
                 cache::measure(&dir, key, render)?
@@ -372,6 +369,10 @@ fn launch(shared: Arc<Shared>, stop: Arc<AtomicBool>, queue: Value) {
         let outcome = (&mut job)
             .await
             .unwrap_or_else(|_| Err("The rendering worker stopped.".into()));
+        // A short render can finish between polls as playback starts or time runs out.
+        if outcome.is_ok() && !stop.load(Ordering::Acquire) {
+            suspended = experiment::available(&shared, &queue).err();
+        }
         let Ok(mut active) = shared.audition.active.lock() else {
             return;
         };

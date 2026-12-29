@@ -38,6 +38,18 @@ fn availability(phases: [oxidal_audio::lifecycle::AudioPhase; 3]) -> Result<()> 
     Ok(())
 }
 
+// Native renders include an analysis tail and block padding. Keep the worker's
+// decay measurements, but loop and level-match only the reserved DI passage.
+pub(super) fn limit_preview(render: &mut audio::Rendered, input: &Value) -> Result<()> {
+    let frames = input["frames"]
+        .as_u64()
+        .and_then(|n| usize::try_from(n).ok())
+        .filter(|&n| n > 0 && n <= render.samples.len())
+        .ok_or("Missing or incomplete experiment passage.")?;
+    render.samples.truncate(frames);
+    Ok(())
+}
+
 fn limit(args: &Value, name: &str, max: u64) -> Result<u64> {
     args[name]
         .as_u64()
@@ -67,7 +79,7 @@ fn queue(args: &Value) -> Result<Value> {
                 .as_str()
                 .filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
                 .ok_or("Choose a saved revision.")?;
-            if !s["scene"].is_null() && !s["scene"].as_str().is_some_and(|s| s.len() <= 256) {
+            if !s["scene"].is_null() && s["scene"].as_str().is_none_or(|s| s.len() > 256) {
                 return Err("Invalid scene.".into());
             }
             batch.push(json!({"revision":rev,"scene":s["scene"]}));
@@ -203,6 +215,22 @@ pub(super) fn begin(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn queued_preview_excludes_native_tail_and_padding_but_keeps_decay_measurements() {
+        let mut render = audio::Rendered {
+            rate: 48000,
+            samples: vec![[0.2, 0.1]; 96000],
+            measurements: json!({"decay_ms":2400}),
+        };
+        render.samples.resize(96000 + 3 * 48000 + 63, [0.05; 2]);
+        limit_preview(&mut render, &json!({"frames":96000})).unwrap();
+        assert_eq!(render.samples.len() * 8, 768000);
+        assert_eq!(render.samples.last(), Some(&[0.2, 0.1]));
+        assert_eq!(render.measurements["decay_ms"], 2400);
+        assert!(limit_preview(&mut render, &json!({"frames":96001})).is_err());
+        assert!(limit_preview(&mut render, &json!({"frames":0})).is_err());
+    }
+
     #[test]
     fn play_takes_priority_on_every_engine() {
         use oxidal_audio::lifecycle::AudioPhase::{

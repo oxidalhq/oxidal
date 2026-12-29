@@ -315,7 +315,7 @@ fn effects(manifest: &Manifest) -> Result<Value, String> {
         };
         for bundle in bundles.flatten() {
             let path = bundle.path();
-            if !path.extension().is_some_and(|ext| ext == "lv2") {
+            if path.extension().is_none_or(|ext| ext != "lv2") {
                 continue;
             }
             let Ok(ttl) = File::open(path.join("manifest.ttl")) else {
