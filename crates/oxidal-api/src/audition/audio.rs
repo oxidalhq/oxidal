@@ -479,3 +479,6 @@ mod tests {
         assert!(quality(&samples, 8000, 1).unwrap_err().contains("clips"));
     }
 }
+
+mod coaching;
+pub(super) use coaching::coach;

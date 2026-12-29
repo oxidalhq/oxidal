@@ -163,6 +163,12 @@ discarding clears the preview files.
 
 ## From a comparison to a set
 
+These four MCP tools need **Create** or **Play**. Use them on saved material. A
+proposal leaves the playing rig alone. Use **Play** for a timeline save or a
+live change. Keep a session checkpoint before applying changes.
+
+### Explore and repair sounds
+
 After revealing an audition, open **Tone Explorer**. Pick a measurement and
 set a minimum or maximum to narrow the list. Both axes use the range of the
 three takes. A missing attack, sustain or other reading stays unknown. The
@@ -204,6 +210,32 @@ references to gear. They do not include the capture files.
    the time range and source of each observation before selecting adjustments.
    Selected changes remain proposals. Use `maintenance` to inspect library
    issues. Nothing is removed automatically.
+
+### Practise and resume a comparison
+
+Use `practice` with `coach`, a dry passage and a tempo in BPM. Play one clearly
+picked note per beat. Set `offset_ms` to the first expected beat. The count-in
+times are relative to beat one. Compare up to eight additional passages of the
+same length. Review the timing offsets and differences in picking strength.
+A low-confidence take gets no score. The speed suggestion and best take are
+optional. Accents and recording latency can change these readings.
+
+Use `start` with a labelled dry passage and one to twelve `rounds`. Each round
+contains the original and two alternatives, identified by revision and
+optional scene. Agree on all three budgets before starting.
+
+- `max_candidates` counts all three positions in each round, including repeats.
+- `max_bytes` reserves eight bytes per stereo frame per take. The allowance
+  accumulates across rounds even when the device can reuse a result.
+- `max_seconds` measures elapsed time from the start, including listening,
+  pauses and restarts. Resuming preserves the original deadline.
+
+Use `status` to follow progress. Use the current comparison ID to cancel
+rendering or resume an interrupted round. Active performance takes priority.
+After voting and revealing through `audition`, review the shortlist and keep
+any wanted copy before `next` replaces those previews. Save the final report
+before discarding the comparison. Discard removes the queue and previews.
+The original recordings and saved copies remain. Rendering stays local.
 
 ## Review and restore a session
 

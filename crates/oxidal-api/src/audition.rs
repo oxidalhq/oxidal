@@ -5,6 +5,7 @@
 //! @see docs/ai-assistants.md
 mod audio;
 mod cache;
+mod experiment;
 mod library;
 mod preferences;
 
@@ -112,8 +113,11 @@ fn view(shared: &Shared, data: &Value, mut index: Value) -> Result<Value> {
     }
     let mut public = c.clone();
     let fields = public.as_object_mut().ok_or("Unreadable comparison")?;
-    for key in ["sounds", "cache", "reuse", "keep_request"] {
+    for key in ["sounds", "cache", "reuse", "keep_request", "queue"] {
         fields.remove(key);
+    }
+    if c["queue"].is_object() {
+        public["experiment"] = experiment::report(c);
     }
     let mut outdated = Vec::new();
     let mut takes = Vec::new();
@@ -276,6 +280,7 @@ fn process(shared: &Arc<Shared>, stop: &Arc<AtomicBool>) -> Result<()> {
     let dir = folder(shared);
     let c = load(&dir)?["comparison"].clone();
     let p = &c["passage"];
+    experiment::available(shared, &c["queue"])?;
     shared.calibration.yield_survey.notify_waiters();
     let _slot = shared
         .calibration
@@ -294,6 +299,9 @@ fn process(shared: &Arc<Shared>, stop: &Arc<AtomicBool>) -> Result<()> {
     for i in 0..3 {
         keys.push(audio::fingerprint(shared, p, &c["sounds"][i])?);
     }
+    if c["queue"].is_object() && c["queue"]["keys"] != json!(keys) {
+        return Err("Experiment sources changed.".into());
+    }
     let needed: Vec<_> = old
         .iter()
         .filter(|item| keys.iter().any(|k| item["key"] == *k))
@@ -303,6 +311,7 @@ fn process(shared: &Arc<Shared>, stop: &Arc<AtomicBool>) -> Result<()> {
     let mut takes = Vec::new();
     for (i, key) in keys.iter().enumerate() {
         running(shared, stop)?;
+        experiment::available(shared, &c["queue"])?;
         let sound = &c["sounds"][i];
         let mut item = match cache::reused(&dir, &needed, key) {
             Some(mut v) => {
@@ -315,6 +324,13 @@ fn process(shared: &Arc<Shared>, stop: &Arc<AtomicBool>) -> Result<()> {
                 if audio::fingerprint(shared, p, sound)? != *key {
                     return Err("The recording or rig changed during rendering.".into());
                 }
+                if c["queue"].is_object()
+                    && render.samples.len() as u64
+                        > c["input"]["frames"].as_u64().unwrap_or_default()
+                {
+                    return Err("Rendered audio exceeds the reserved passage size.".into());
+                }
+                experiment::available(shared, &c["queue"])?;
                 cache::measure(&dir, key, render)?
             }
         };
@@ -338,11 +354,22 @@ fn process(shared: &Arc<Shared>, stop: &Arc<AtomicBool>) -> Result<()> {
     Ok(())
 }
 
-fn launch(shared: Arc<Shared>, stop: Arc<AtomicBool>) {
+fn launch(shared: Arc<Shared>, stop: Arc<AtomicBool>, queue: Value) {
     tokio::spawn(async move {
         let owner = shared.clone();
         let halt = stop.clone();
-        let outcome = tokio::task::spawn_blocking(move || process(&owner, &halt))
+        let mut job = tokio::task::spawn_blocking(move || process(&owner, &halt));
+        let mut suspended = None;
+        while !queue.is_null() && !job.is_finished() && !stop.load(Ordering::Acquire) {
+            if let Err(reason) = experiment::available(&shared, &queue) {
+                if !stop.swap(true, Ordering::AcqRel) {
+                    suspended = Some(reason);
+                }
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        let outcome = (&mut job)
             .await
             .unwrap_or_else(|_| Err("The rendering worker stopped.".into()));
         let Ok(mut active) = shared.audition.active.lock() else {
@@ -352,7 +379,10 @@ fn launch(shared: Arc<Shared>, stop: Arc<AtomicBool>) {
         if let Ok(mut data) = load(&dir) {
             let c = &mut data["comparison"];
             c.as_object_mut().unwrap().remove("reuse");
-            if stop.load(Ordering::Acquire) {
+            if let Some(reason) = suspended {
+                c["status"] = "failed".into();
+                c["error"] = reason.into();
+            } else if stop.load(Ordering::Acquire) {
                 c["status"] = json!("cancelled");
                 c["cache"] = json!([]);
                 c["progress"] = json!(0);
@@ -385,10 +415,16 @@ fn command(shared: Arc<Shared>, args: Value) -> Result<Value> {
     let c = &data["comparison"];
     if !matches!(
         action,
-        "status" | "start" | "correct" | "forget" | "reset" | "inspect"
+        "status" | "start" | "coach" | "experiment" | "correct" | "forget" | "reset" | "inspect"
     ) && (c.is_null() || c["id"] != args["id"])
     {
         return Err("The comparison changed. Refresh before continuing.".into());
+    }
+    if action == "coach" {
+        if active.is_some() {
+            return Err(BUSY.into());
+        }
+        return audio::coach(&shared, &args);
     }
     if action == "cancel" {
         active
@@ -417,11 +453,18 @@ fn command(shared: Arc<Shared>, args: Value) -> Result<Value> {
     };
     match action {
         "status" | "cancel" => {}
-        "start" | "retry" => {
+        "start" | "retry" | "experiment" | "resume" | "next" => {
+            if action == "retry" && !c["queue"].is_null() {
+                return Err("Resume the experiment or discard it first.".into());
+            }
             if action == "retry" && !c["kept"].is_null() {
                 return Err("Discard the kept comparison first.".into());
             }
-            prepare(&shared, &mut data, &args, &index, action == "retry")?;
+            if matches!(action, "start" | "retry") {
+                prepare(&shared, &mut data, &args, &index, action == "retry")?;
+            } else {
+                experiment::begin(&shared, &mut data, &args, &index, action)?;
+            }
             // While rendering, polls must not launch a second plug-in discovery.
             let picker = json!({"sounds":index["sounds"],"gear":[]});
             save(&dir, &data)?;
@@ -430,7 +473,7 @@ fn command(shared: Arc<Shared>, args: Value) -> Result<Value> {
                 cancel: stop.clone(),
                 picker,
             });
-            launch(shared.clone(), stop);
+            launch(shared.clone(), stop, data["comparison"]["queue"].clone());
         }
         "discard" => {
             data["comparison"] = Value::Null;

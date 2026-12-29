@@ -63,6 +63,7 @@ type Comparison = {
   passage: Passage;
   status: 'rendering' | 'ready' | 'failed' | 'cancelled';
   progress: number;
+  experiment?: { remaining_rounds: number; rounds: number };
   error?: string;
   stale: string[];
   takes: Take[];
@@ -81,7 +82,10 @@ export type AuditionState = {
 };
 export type AuditionCommand =
   | { action: 'start'; sounds: Sound[]; passage: Passage }
-  | { action: 'cancel' | 'retry' | 'discard' | 'reveal'; id: string }
+  | {
+      action: 'cancel' | 'next' | 'resume' | 'retry' | 'discard' | 'reveal';
+      id: string;
+    }
   | { action: 'vote'; id: string; label: string }
   | {
       action: 'keep';
@@ -807,8 +811,46 @@ function Round({
               )}
             </>
           )}
+          {comparison.experiment && (
+            <Caption>
+              Experiment · round{' '}
+              {comparison.experiment.rounds -
+                comparison.experiment.remaining_rounds}{' '}
+              of {comparison.experiment.rounds}
+            </Caption>
+          )}
           <ActionRow>
-            {!kept && (
+            {comparison.experiment &&
+              (status === 'failed' || status === 'cancelled') && (
+                <Button
+                  variant="outline"
+                  onClick={() => send({ action: 'resume', id })}
+                >
+                  Resume experiment
+                </Button>
+              )}
+            {comparison.experiment &&
+              comparison.experiment.remaining_rounds > 0 &&
+              revealed &&
+              comparison.vote &&
+              (ready || kept) && (
+                <Button
+                  variant="outline"
+                  onClick={async () => {
+                    if (
+                      await ask({
+                        title: 'Move to the next round?',
+                        body: 'Keep the result in the shortlist and replace these previews.',
+                        confirm: 'Next round',
+                      })
+                    )
+                      send({ action: 'next', id });
+                  }}
+                >
+                  Next round
+                </Button>
+              )}
+            {!comparison.experiment && !kept && (
               <Button
                 variant="outline"
                 onClick={async () => {

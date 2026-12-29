@@ -239,6 +239,14 @@ impl Tools {
         if name == "audition"
             && matches!(
                 text(args, "action"),
+                "experiment" | "next" | "resume" | "coach"
+            )
+        {
+            return Err("Use practice for this action.".into());
+        }
+        if name == "audition"
+            && matches!(
+                text(args, "action"),
                 "reveal"
                     | "vote"
                     | "keep"
@@ -264,8 +272,10 @@ impl Tools {
                 | "find_gear"
                 | "look"
                 | "check_preset"
-        ) || (name == "audition"
-            && matches!(text(args, "action"), "status" | "inspect" | "cancel"))
+        ) || (name == "practice"
+            && matches!(text(args, "action"), "coach" | "status" | "cancel"))
+            || (name == "audition"
+                && matches!(text(args, "action"), "status" | "inspect" | "cancel"))
             || (name == "timeline" && args.get("save").is_none())
             || (name == "app" && !app::is_change(args));
         if read_only
@@ -282,6 +292,9 @@ impl Tools {
             return self.perform(name, args);
         };
         let consequence = match name {
+            "practice" => {
+                Some("Practice experiments and their temporary previews are outside session Undo.")
+            }
             "audition" => Some(
                 "Auditions, kept Mine copies and taste notes are separate from session Undo. Discard only removes the comparison.",
             ),
@@ -382,6 +395,7 @@ impl Tools {
             "tone"=>crate::tone::run(self,args),
             "arrange"=>crate::arrange::run(self.device()?,args),
             "gig"=>crate::gig::run(self.device()?,args),
+            "practice"=>crate::practice::run(self.device()?,args),
             "audition"=>{
                 let mut result=self.device()?.post("audition",args)?;
                 // Previews only play in the local comparison. Keep playback local to the browser.
@@ -1781,7 +1795,8 @@ impl Tool {
             "tone" => crate::tone::schema(),
             "arrange" => crate::arrange::schema(),
             "gig" => crate::gig::schema(),
-            _ => serde_json::from_str(self.input).unwrap_or(json!({"type":"object"})),
+            "practice" => crate::practice::schema(),
+            _ => serde_json::from_str(self.input).unwrap_or(json!({"type": "object"})),
         };
         // A listed tool can mix reads and writes. Describe only the arguments
         // available on this connection. Dispatch still checks every call.
@@ -1815,6 +1830,7 @@ impl Tool {
             && matches!(
                 self.name,
                 "prepare_song"
+                    | "practice"
                     | "audition"
                     | "listen"
                     | "remember_taste"
@@ -1839,7 +1855,10 @@ impl Tool {
             _ => self.access == Access::Look,
         };
         let destructive = self.access == Access::Play
-            || matches!(self.name, "archive_preset" | "session" | "audition")
+            || matches!(
+                self.name,
+                "archive_preset" | "session" | "audition" | "practice"
+            )
             || (self.name == "timeline" && access == Access::Play)
             || (access == Access::Play
                 && matches!(self.name, "app" | "listen" | "build_preset" | "edit_preset"));
@@ -1850,6 +1869,12 @@ impl Tool {
 const BY_REVISION: &str = r##"{"type":"object","properties":{"revision":{"type":"string","description":"The preset's 64 character revision"}},"required":["revision"]}"##;
 const NOTHING: &str = r##"{"type":"object","properties":{}}"##;
 pub const LIST: &[Tool] = &[
+    Tool {
+        name: "practice",
+        access: Access::Create,
+        about: "Coach a labelled DI passage or compare a queue of three-sound rounds locally. Use audition to vote and reveal each round. Review before advancing or discarding.",
+        input: NOTHING,
+    },
     Tool {
         name: "gig",
         access: Access::Create,

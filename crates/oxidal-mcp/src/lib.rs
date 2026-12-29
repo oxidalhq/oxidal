@@ -13,6 +13,7 @@ mod guide;
 mod listen;
 mod morph;
 mod notes;
+mod practice;
 mod recipe;
 mod session;
 mod session_media;
@@ -35,7 +36,7 @@ fn instructions(access: Access) -> String {
             " Look access can explain the rig and suggest changes. Leave edits to the player.",
         );
     } else {
-        guide.push_str(" Before a group of changes use session begin, then checkpoint. Preview before a confirmed keep, undo or discard. Describe irreversible effects before asking for consent. Read the guide topics chains and nam before building a complex rig. Build and check the preset, then use edit_preset to improve it. Use audition to compare saved presets on the same dry phrase. Use prepare_song for backing tracks and chord sheets, and add_note for playing instructions.");
+        guide.push_str(" Before a group of changes use session begin, then checkpoint. Preview before a confirmed keep, undo or discard. Describe irreversible effects before asking for consent. Read the guide topics chains and nam before building a complex rig. Build and check the preset, then use edit_preset to improve it. Use audition to compare saved presets on the same dry phrase. Use tone after reveal, arrange before a timeline save, gig for set checks and practice for dry takes and bounded comparisons. Use prepare_song for backing tracks and chord sheets, and add_note for playing instructions.");
         if access == Access::Play {
             guide.push_str(" Play access can change the playing sound, record guitar and change settings. Ask before loading a preset unless the player already asked to load it. Use morph to move between scenes and save_changes to keep live edits.");
         } else {

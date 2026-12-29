@@ -104,6 +104,8 @@ function demoUpdate(
       return { ...state, comparison: { ...round, vote: action.label } };
     case 'cancel':
       return { ...state, comparison: { ...round, status: 'cancelled' } };
+    case 'resume':
+    case 'next':
     case 'retry':
       return {
         ...state,
