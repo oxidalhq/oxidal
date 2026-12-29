@@ -641,6 +641,7 @@ function SmallLanes({
     <div className="relative -mx-4">
       <div
         ref={scroller}
+        data-slot="scroll-area"
         className="[scrollbar-width:none] overflow-x-auto overscroll-x-contain"
         onScroll={(event) => {
           const x = event.currentTarget.scrollLeft;

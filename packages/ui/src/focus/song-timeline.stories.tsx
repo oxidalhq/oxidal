@@ -242,8 +242,14 @@ export const TapTap: StoryObj = {
 /** With room: drag a part of the song, trim with the keyboard, shortcuts. */
 export const BigScreen: StoryObj = {
   render: () => (
-    <div className="w-[1100px]">
-      <Player start={[change(0, 'glass', 'Rhythm', {})]} at={30} />
+    // Keep the desktop drag handles available even in a narrow preview.
+    <div
+      className="relative max-w-full overflow-x-auto"
+      data-slot="scroll-area"
+    >
+      <div className="w-[1100px]">
+        <Player start={[change(0, 'glass', 'Rhythm', {})]} at={30} />
+      </div>
     </div>
   ),
   play: async ({ canvasElement }) => {
