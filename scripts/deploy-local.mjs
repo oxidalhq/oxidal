@@ -455,6 +455,22 @@ if (wanted.has('bins')) {
     join(tone, 'liboxidal_tone3000.so'),
     join(stage, 'liboxidal_tone3000.so'),
   );
+  // Check the installed layout before the Pi helper stops a playing rig.
+  // Ask the ARM64 loader to resolve dependencies without starting audio.
+  step('Checking daemon and worker libraries in the appliance layout');
+  docker([
+    'sh',
+    '-ec',
+    `stage=/src/.local/deploy-local/bins
+     mkdir -p /tmp/check/bin /tmp/check/lib
+     cp "$stage/liboxidal_tone3000.so" /tmp/check/lib/
+     for name do
+       cp "$stage/$name" /tmp/check/bin/
+       /lib/ld-linux-aarch64.so.1 --list "/tmp/check/bin/$name" >/dev/null
+     done`,
+    'check-libraries',
+    ...binaries,
+  ]);
   pack(stage, join(work, 'oxidal-bins.tgz'));
   install('bins', join(work, 'oxidal-bins.tgz'));
 }
