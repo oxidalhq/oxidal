@@ -38,6 +38,9 @@ jobs:
           sudo apt-get install --yes libasound2-dev pkg-config
       - run: pnpm install --frozen-lockfile
       - run: pnpm --dir apps/web exec playwright install --with-deps chromium webkit
+      # Keep a cold Rust build outside Playwright's server readiness timeout.
+      - name: Build the browser test server
+        run: node scripts/tooling.mjs e2e-build
       - run: pnpm --dir apps/web exec playwright test --shard=${{ matrix.shard }}/8
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
