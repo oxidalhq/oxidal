@@ -98,6 +98,12 @@ impl StompGroupState {
         (enabled, count > 0 && !enabled)
     }
 }
+/// Opt in only for live bank startup. Older readers expect one JSON reply.
+pub const BANK_PROGRESS_ENV: &str = "OXIDAL_BANK_PROGRESS";
+pub fn bank_progress(completed: usize) -> String {
+    format!("prepared {completed}\n")
+}
+
 pub const REQUEST_LIMIT: usize = 4 * 1024 * 1024;
 pub const REPLY_LIMIT: usize = 4 * 1024 * 1024;
 /// Host routing buffers only, separate from native/plugin memory.

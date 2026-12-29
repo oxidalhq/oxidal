@@ -13,6 +13,14 @@ brings the incoming rig into that group. A bank with 32 ready rigs and four
 scenes each therefore offers 128 selections without rendering 128 graphs on
 every block.
 
+## Starting a bank
+
+The worker prepares the active rig and the other rigs in bank order. Each
+completed rig restarts a 60-second stall timer. The whole bank has at most
+two minutes to start, including opening the audio device. A single rig still
+has 60 seconds. Progress alone cannot mark the rig as running. The worker
+must confirm processed audio frames and any requested starting scene.
+
 ## From a footswitch to the speakers
 
 ```mermaid

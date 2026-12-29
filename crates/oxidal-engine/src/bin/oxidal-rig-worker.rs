@@ -375,14 +375,34 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         "Rig A2 engine {} {}",
         info["a2Engine"], info["a2InstructionSet"]
     );
-    let mut session = ResidentSet::new_with_bank_cpus(
+    let report =
+        !settings.prepared.is_empty() && std::env::var(BANK_PROGRESS_ENV).as_deref() == Ok("1");
+    let started = Instant::now();
+    let mut session = ResidentSet::new_with_progress(
         &store,
         &world,
         &settings,
         BUFFER_BUDGET,
         model_root.as_deref(),
         cpus.get(1..).unwrap_or_default(),
+        |count| {
+            if report {
+                let mut output = std::io::stdout().lock();
+                output
+                    .write_all(bank_progress(count).as_bytes())
+                    .and_then(|_| output.flush())
+                    .map_err(|e| e.to_string())?;
+            }
+            Ok(())
+        },
     )?;
+    if report {
+        eprintln!(
+            "Prepared {} residents in {:?}",
+            settings.prepared.len() + 1,
+            started.elapsed()
+        );
+    }
     if let Some(scene) = starting_scene {
         session.active_mut().prepare_initial_scene(scene)?;
     }

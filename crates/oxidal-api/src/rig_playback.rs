@@ -57,7 +57,6 @@ struct Worker {
 type ReadyPipes = (ChildStdin, BufReader<ChildStdout>, WorkerReply);
 struct Preparing {
     task: tokio::task::JoinHandle<Result<ReadyPipes, String>>,
-    started: Instant,
     starting_scene: Option<String>,
 }
 impl Worker {
@@ -90,7 +89,9 @@ impl Worker {
         Ok(())
     }
 }
-async fn read_reply(output: &mut BufReader<ChildStdout>) -> Result<WorkerReply, String> {
+async fn read_frame(
+    output: &mut (impl tokio::io::AsyncBufRead + Unpin),
+) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
     output
         .take((REPLY_LIMIT + 1) as u64)
@@ -100,7 +101,44 @@ async fn read_reply(output: &mut BufReader<ChildStdout>) -> Result<WorkerReply, 
     if bytes.len() > REPLY_LIMIT || bytes.last() != Some(&b'\n') {
         return Err("Invalid mixed worker reply".into());
     }
-    decode_worker_reply(&bytes)
+    Ok(bytes)
+}
+async fn read_reply(output: &mut BufReader<ChildStdout>) -> Result<WorkerReply, String> {
+    decode_worker_reply(&read_frame(output).await?)
+}
+
+// A full bank can take longer than one minute on the Pi. Only a completed
+// resident earns more time. Neither partial lines nor repeated counts do.
+const STARTUP_STALL: Duration = Duration::from_secs(60);
+const BANK_LIMIT: Duration = Duration::from_secs(120);
+async fn start_worker(
+    input: &mut (impl tokio::io::AsyncWrite + Unpin),
+    output: &mut (impl tokio::io::AsyncBufRead + Unpin),
+    bytes: &[u8],
+    residents: usize,
+) -> Result<WorkerReply, String> {
+    use tokio::time::{Instant, timeout_at};
+    let start = Instant::now();
+    let mut deadline = start + STARTUP_STALL;
+    let timeout = |_| "Mixed startup timed out".to_owned();
+    timeout_at(deadline, input.write_all(bytes))
+        .await
+        .map_err(timeout)?
+        .map_err(|e| e.to_string())?;
+    for count in 1..=residents {
+        let frame = timeout_at(deadline, read_frame(output))
+            .await
+            .map_err(timeout)??;
+        if residents == 1 || frame != bank_progress(count).as_bytes() {
+            return decode_worker_reply(&frame);
+        }
+        deadline = (Instant::now() + STARTUP_STALL).min(start + BANK_LIMIT);
+    }
+    decode_worker_reply(
+        &timeout_at(deadline, read_frame(output))
+            .await
+            .map_err(timeout)??,
+    )
 }
 fn encode<T: serde::Serialize>(value: &T) -> Result<Vec<u8>, String> {
     let mut bytes = serde_json::to_vec(value).map_err(|e| e.to_string())?;
@@ -546,8 +584,10 @@ impl Owner {
         let root = std::fs::canonicalize(&self.root).map_err(|e| e.to_string())?;
         let runtime = self.runtime.join("playback");
         std::fs::create_dir_all(&runtime).map_err(|e| e.to_string())?;
+        let residents = settings.prepared.len() + 1;
         let mut child = self.change.spawn_worker(AudioChangeOwner::Mixed, || {
             tokio::process::Command::new(executable)
+                .env(BANK_PROGRESS_ENV, "1")
                 .envs(self.media_dir.iter().map(|dir| ("OXIDAL_MEDIA_DIR", dir)))
                 .env("OXIDAL_PROTECT", if self.protect.on() { "1" } else { "0" })
                 .env("OXIDAL_BUNDLE_STORE", &root)
@@ -566,8 +606,7 @@ impl Owner {
         let mut input = child.stdin.take().ok_or("Mixed stdin unavailable")?;
         let mut output = BufReader::new(child.stdout.take().ok_or("Mixed stdout unavailable")?);
         let task = tokio::spawn(async move {
-            input.write_all(&bytes).await.map_err(|e| e.to_string())?;
-            let reply = read_reply(&mut output).await?;
+            let reply = start_worker(&mut input, &mut output, &bytes, residents).await?;
             Ok((input, output, reply))
         });
         self.worker = Some(Worker {
@@ -577,7 +616,6 @@ impl Owner {
             output: None,
             preparing: Some(Preparing {
                 task,
-                started: Instant::now(),
                 starting_scene,
             }),
             _permit: permit,
@@ -895,11 +933,6 @@ impl Owner {
         let Some(preparing) = worker.preparing.as_ref() else {
             return;
         };
-        if preparing.started.elapsed() > Duration::from_secs(60) {
-            self.preparation_failed("Mixed startup timed out".into())
-                .await;
-            return;
-        }
         if !preparing.task.is_finished() {
             return;
         }
@@ -2544,6 +2577,16 @@ impl RigPlayback {
         session: Option<&str>,
     ) -> Reply {
         let mut watch = self.state.clone();
+        let limit = if watch
+            .borrow()
+            .configured
+            .as_ref()
+            .is_some_and(|rig| !rig.prepared.is_empty())
+        {
+            BANK_LIMIT
+        } else {
+            STARTUP_STALL
+        };
         let confirm = async {
             loop {
                 let state = watch.borrow_and_update().clone();
@@ -2580,7 +2623,7 @@ impl RigPlayback {
                     .map_err(|_| "Mixed audio owner stopped")?;
             }
         };
-        tokio::time::timeout(Duration::from_secs(62), confirm)
+        tokio::time::timeout(limit + Duration::from_secs(2), confirm)
             .await
             .unwrap_or_else(|_| Err("Starting scene confirmation timed out".into()))
     }
@@ -2768,6 +2811,88 @@ fn bank_wait(control: Option<&oxidal_engine::protocol::Snapshot>) -> String {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    #[tokio::test(start_paused = true)]
+    async fn bank_progress_allows_a_slow_start_but_only_audio_confirms_it() {
+        let (mut sender, reader) = tokio::io::duplex(4096);
+        let control = serde_json::from_value(serde_json::json!({
+            "modified":false,"session":"worker","revision":1,"source_revision":"b".repeat(64),
+            "controls":[],"buffer_bytes":0,"latency_frames":0,
+            "midi":{"input_ports":[],"connected":false,"events":0,"learning":false}
+        }))
+        .unwrap();
+        let reply = WorkerReply {
+            control,
+            telemetry: Default::default(),
+            processed_frames: 128,
+            error: None,
+        };
+        let worker = tokio::spawn(async move {
+            for count in 1..=33 {
+                tokio::time::sleep(Duration::from_secs(2)).await;
+                sender
+                    .write_all(bank_progress(count).as_bytes())
+                    .await
+                    .unwrap();
+            }
+            sender.write_all(&encode(&reply).unwrap()).await.unwrap();
+        });
+        let result = start_worker(
+            &mut tokio::io::sink(),
+            &mut BufReader::new(reader),
+            b"start",
+            33,
+        )
+        .await
+        .unwrap();
+        assert_eq!(result.processed_frames, 128);
+        worker.await.unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn stalled_or_endlessly_preparing_banks_are_bounded() {
+        for (residents, interval, limit) in [(1, 0, 60), (33, 0, 60), (33, 45, 120)] {
+            let (mut sender, reader) = tokio::io::duplex(256);
+            let start = tokio::time::Instant::now();
+            let worker = tokio::spawn(async move {
+                sender.write_all(b"prepared ").await.unwrap();
+                if interval > 0 {
+                    tokio::time::sleep(Duration::from_secs(interval)).await;
+                    sender.write_all(b"1\n").await.unwrap();
+                    tokio::time::sleep(Duration::from_secs(interval)).await;
+                    sender.write_all(b"prepared 2\n").await.unwrap();
+                }
+                std::future::pending::<()>().await;
+            });
+            let error = start_worker(
+                &mut tokio::io::sink(),
+                &mut BufReader::new(reader),
+                b"start",
+                residents,
+            )
+            .await
+            .err()
+            .unwrap();
+            assert_eq!(error, "Mixed startup timed out");
+            assert_eq!(start.elapsed(), Duration::from_secs(limit));
+            worker.abort();
+        }
+    }
+
+    #[tokio::test]
+    async fn invalid_progress_cannot_hide_failure_or_confirm_startup() {
+        for (frames, reason) in [
+            ("prepared 1\nprepared 1\n", "Invalid mixed worker protocol"),
+            ("prepared 2\n", "Invalid mixed worker protocol"),
+            ("prepared 1\n{\"failure\":\"load failed\"}\n", "load failed"),
+        ] {
+            let error = start_worker(&mut tokio::io::sink(), &mut frames.as_bytes(), b"start", 2)
+                .await
+                .err()
+                .unwrap();
+            assert_eq!(error, reason);
+        }
+    }
+
     #[test]
     fn a_ringing_rig_is_named_when_the_bank_must_wait() {
         let control = |tail: bool| -> oxidal_engine::protocol::Snapshot {

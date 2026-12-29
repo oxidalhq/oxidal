@@ -137,6 +137,11 @@ pub struct ResidentSet {
     switch_error: Option<String>,
     tempo: Option<(Option<f32>, Option<oxidal_lv2::TapNote>)>,
 }
+pub(crate) struct LiveBank<'a> {
+    helper_cpus: &'a [u16],
+    prepared: &'a mut dyn FnMut(usize) -> Result<(), String>,
+}
+
 impl ResidentSet {
     pub fn new(
         store: &BundleStore,
@@ -153,7 +158,7 @@ impl ResidentSet {
         budget: usize,
         model_root: Option<&std::path::Path>,
     ) -> Result<Self, String> {
-        Self::new_with_processing(store, world, settings, budget, model_root, None, &[])
+        Self::new_with_processing(store, world, settings, budget, model_root, None, None)
     }
     /// Live playback only. The calling audio thread is placed by the worker.
     pub fn new_with_bank_cpus(
@@ -164,6 +169,27 @@ impl ResidentSet {
         model_root: Option<&std::path::Path>,
         helper_cpus: &[u16],
     ) -> Result<Self, String> {
+        Self::new_with_progress(
+            store,
+            world,
+            settings,
+            budget,
+            model_root,
+            helper_cpus,
+            |_| Ok(()),
+        )
+    }
+
+    /// Reports each resident once after it has passed preparation and budget checks.
+    pub fn new_with_progress(
+        store: &BundleStore,
+        world: &World,
+        settings: &StartRig,
+        budget: usize,
+        model_root: Option<&std::path::Path>,
+        helper_cpus: &[u16],
+        mut prepared: impl FnMut(usize) -> Result<(), String>,
+    ) -> Result<Self, String> {
         Self::new_with_processing(
             store,
             world,
@@ -171,7 +197,10 @@ impl ResidentSet {
             budget,
             model_root,
             None,
-            helper_cpus,
+            Some(LiveBank {
+                helper_cpus,
+                prepared: &mut prepared,
+            }),
         )
     }
     /// Offline trials of one rig: `processing` replaces its saved choices in
@@ -183,7 +212,7 @@ impl ResidentSet {
         budget: usize,
         model_root: Option<&std::path::Path>,
         processing: Option<&oxidal_presets::manifest::RigProcessing>,
-        helper_cpus: &[u16],
+        mut live: Option<LiveBank<'_>>,
     ) -> Result<Self, String> {
         if processing.is_some() && !settings.prepared.is_empty() {
             return Err("Temporary processing applies to a single rig".into());
@@ -266,6 +295,9 @@ impl ResidentSet {
                 .last_mut()
                 .expect("just added")
                 .set_quiet_limit(rate);
+            if let Some(bank) = &mut live {
+                (bank.prepared)(residents.len())?;
+            }
         }
         // Keep phase alignment within each family. A delayed Pitch in
         // another rig must never add a delay line to a direct path.
@@ -295,7 +327,7 @@ impl ResidentSet {
                 helpers,
                 per_thread,
                 "oxidal-set",
-                helper_cpus,
+                live.as_ref().map_or(&[], |bank| bank.helper_cpus),
             )?)
         } else {
             None

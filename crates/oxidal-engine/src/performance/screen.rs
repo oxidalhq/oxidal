@@ -67,7 +67,7 @@ fn screen(
         BUFFER_BUDGET,
         root,
         processing.as_ref(),
-        &[],
+        None,
     )?);
     let (task, tasks) = sync_channel(1);
     let (done, results) = sync_channel(1);
