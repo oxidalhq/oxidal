@@ -75,6 +75,10 @@ measurement before playing. It uses processor time and can cause dropouts.
    Set [Rig spillover](mixed-engine.md#spillover-and-scene-blend) on the outgoing rig to preserve its delay and reverb tails.
 2. For a new bank, Oxidal initially suggests up to four other rigs beside the playing one.
    Without a custom selection it groups adjacent rigs in fours.
+   If you pick an unprepared Library preset outside a saved bank, Oxidal
+   starts just that preset so you can try it sooner. The saved bank and its
+   mappings stay intact. Pads return to Waiting. Play a bank member to start
+   preparing the bank again, or use **Prepare whole bank** for the full group.
 3. Open **Plan the next restart** to prioritise upcoming songs within the bank.
    Refresh the order after changing songs. Repeated songs use one prepared
    copy of the same revision. The optional [Pi 5 estimate](capacity.md)

@@ -358,7 +358,7 @@ it('starts the previous scenes preset again when a TONE3000 preset cannot start'
   });
 });
 
-it('keeps all 32 bank revisions on a cold Library start and reads the plan before releasing audio', async () => {
+it('starts an unprepared Library preset alone and still plans the entire group for a bank member', async () => {
   const revisions = Array.from({ length: 32 }, (_, i) =>
     i.toString(16).padStart(64, '0'),
   );
@@ -388,12 +388,37 @@ it('keeps all 32 bank revisions on a cold Library start and reads the plan befor
     kind: 'start',
     settings: {
       revision: a,
-      active_position: 32,
       stream: {},
       recall: null,
-      prepared: revisions.map((revision) => ({ revision, recall: null })),
+      prepared: [],
     },
   });
+  const member = revisions[5]!;
+  await playScenes(member);
+  expect(vi.mocked(rigAudioCommand).mock.calls.at(-1)?.[1]).toEqual({
+    kind: 'start',
+    settings: {
+      revision: member,
+      active_position: 5,
+      stream: {},
+      recall: null,
+      prepared: revisions
+        .filter((revision) => revision !== member)
+        .map((revision) => ({ revision, recall: null })),
+    },
+  });
+});
+
+it('protects edited alternatives before starting a sound outside the bank', async () => {
+  vi.mocked(keepReady).mockResolvedValue({ revisions: [a] });
+  vi.mocked(rigAudioState).mockResolvedValue({
+    phase: 'running',
+    device_owned: true,
+    configured: { revision: 'c'.repeat(64), stream: {} },
+    control: { prepared: [{ revision: a, modified: true }] },
+  } as never);
+  await expect(playScenes(b)).rejects.toThrow('Save edits');
+  expect(rigAudioCommand).not.toHaveBeenCalled();
 });
 
 it('preset load latency uses the confirmed Stop revision for a cold start', async () => {
@@ -423,7 +448,7 @@ it('preset load latency uses the confirmed Stop revision for a cold start', asyn
     });
     vi.mocked(keepReady).mockImplementation(async () => {
       await delay();
-      return { revisions: [] } as never;
+      return { revisions: [a] } as never;
     });
     const other = async () => {
       await delay();
@@ -446,7 +471,10 @@ it('preset load latency uses the confirmed Stop revision for a cold start', asyn
     expect(rigAudioCommand).toHaveBeenNthCalledWith(
       2,
       stopped,
-      expect.objectContaining({ kind: 'start' }),
+      expect.objectContaining({
+        kind: 'start',
+        settings: expect.objectContaining({ revision: b, prepared: [] }),
+      }),
     );
     expect(started).toBe(120);
     expect(playbackState).not.toHaveBeenCalled();

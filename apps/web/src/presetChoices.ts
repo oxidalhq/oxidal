@@ -535,9 +535,16 @@ async function playScenesWithReadback(
   }
   // A failed membership read must not turn a live bank into an adjacent group.
   const keep = await readBank();
-  const bank = keep.length
-    ? preparationOrder(keep, revision, rig.configured)
-    : gaplessBank(revision, adjacent.length ? adjacent : [revision]);
+  // Starting a worker prepares every requested rig before the first sound.
+  // Leave the saved bank intact while trying an unprepared Library sound.
+  const outside = keep.length > 0 && !keep.some((e) => e.revision === revision);
+  if (outside && rig.control?.prepared?.some((p) => p.modified))
+    throw new Error('Save edits to the other prepared presets first.');
+  const bank = outside
+    ? []
+    : keep.length
+      ? preparationOrder(keep, revision, rig.configured)
+      : gaplessBank(revision, adjacent.length ? adjacent : [revision]);
   const previous = configuredOrder(rig.configured);
   const alternatives = bank.filter((id) => id !== revision);
   const position = previous.includes(revision)

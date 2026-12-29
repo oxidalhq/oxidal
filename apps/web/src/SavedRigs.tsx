@@ -678,7 +678,9 @@ export function SavedRigs({
           <Caption>
             Look for <strong>Ready</strong> before switching. Oxidal crossfades
             to a ready rig without stopping audio. Switching to an unloaded
-            preset can interrupt your sound.
+            preset can interrupt your sound. An unloaded preset outside your
+            bank starts alone. The bank stays saved, but its pads wait until you
+            prepare it again.
           </Caption>
           <Caption role="status">{readyLine}</Caption>
           <div className="flex min-w-0 flex-wrap gap-2">
@@ -700,7 +702,7 @@ export function SavedRigs({
           </div>
           {!running && !!prepared.length && (
             <Caption>
-              Your selection is prepared the next time a preset plays.
+              Play a bank member to start preparing your selection.
             </Caption>
           )}
         </div>
