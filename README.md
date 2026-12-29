@@ -445,9 +445,9 @@ back to the design even when the test passes.
 
 ### Commercial work and collaboration
 
-I’m open to paid work and collaborations around Oxidal. If you’re building
-audio hardware, developing effects or exploring a new use for Oxidal,
-I’d love to hear about it. [Find me on GitHub](https://github.com/rixrix).
+I’m open to commercial projects and collaborations around Oxidal. If you’re
+building audio hardware, developing effects or exploring a new use for Oxidal
+in your product, I’d love to hear about it. [Find me on GitHub](https://github.com/rixrix).
 
 ### Reusing Oxidal code
 
