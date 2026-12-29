@@ -1788,7 +1788,7 @@ mod host_tests {
     #[test]
     fn resting_fades_the_guitar_and_ends_with_the_song() {
         let mut rest = super::Rest::new(48_000);
-        let mut play = |rest: &mut super::Rest, playing, blocks: usize| {
+        let play = |rest: &mut super::Rest, playing, blocks: usize| {
             let mut heard = vec![];
             for _ in 0..blocks {
                 let (mut l, mut r) = ([1.0; 64], [1.0; 64]);
