@@ -192,7 +192,7 @@ fn render(
     let frames = request.stream.input.period_frames as usize;
     enum Renderer {
         Native(Engine),
-        Mixed(crate::ResidentSet),
+        Mixed(Box<crate::ResidentSet>),
     }
     let mut renderer = match request.target {
         Target::Tone3000 { id, owned } => {
@@ -239,7 +239,7 @@ fn render(
             {
                 rig.active_mut().prepare_initial_scene(scene)?;
             }
-            Renderer::Mixed(rig)
+            Renderer::Mixed(Box::new(rig))
         }
     };
     // Hold captures the preceding audio, so a fresh offline instance must hear
