@@ -416,7 +416,7 @@ pnpm dev
 The browser opens at `http://127.0.0.1:5173`. You do not need a Raspberry Pi
 for interface and control work.
 
-Before you send a change, run the full check:
+Before you commit a change, run the full check:
 
 ```sh
 pnpm check
@@ -455,10 +455,6 @@ If you use an agent to adapt Oxidal, ask it to preserve the copyright and licenc
 
 ## Project
 
-**Problems and ideas.** Open an
-[issue](https://github.com/oxidalhq/oxidal/issues). Say which hardware and
-audio interface you use.
-
 **Background.** Oxidal began as patches to
 [PiPedal](https://github.com/rixrix/pipedal/pull/1) and the
 [TONE3000 plugin](https://github.com/rixrix/tone3000-plugin/pull/1), made to
@@ -472,5 +468,17 @@ Oxidal's NAM code was developed against
 
 **Related.** [Desktop Nano Cortex](https://github.com/rixrix/deskop-nano-cortex)
 is an unofficial desktop companion for the Nano Cortex by the same author.
+
+## Contributions
+
+Found a problem or have an idea? Open an
+[issue](https://github.com/oxidalhq/oxidal/issues). Say which hardware and
+audio interface you use.
+
+Pull requests are for collaborators only: people with write access to this
+repository. Changes from anyone else are not merged here.
+
+You can still fork Oxidal, change it and share your version under the terms of
+its [licence](LICENSE).
 
 Copyright © 2026 Richard Sentino.
