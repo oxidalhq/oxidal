@@ -8,7 +8,11 @@ import { Button } from '../components/ui/button';
 import { useConfirm } from '../components/ui/confirm';
 import { ActionRow, FormField, FormGrid } from '../components/ui/form-layout';
 import { Caption, Eyebrow, Title } from '../components/ui/text';
-import { AuditionPlayer, type LoadPreview } from './audition-player';
+import {
+  AuditionPlayer,
+  type BackingPreview,
+  type LoadPreview,
+} from './audition-player';
 import { ToneExplorer } from './tone-explorer';
 
 type Sound = {
@@ -736,11 +740,13 @@ function Round({
   comparison,
   send,
   load,
+  backing,
   locked,
 }: {
   comparison: Comparison;
   send: Send;
   load: LoadPreview;
+  backing?: BackingPreview;
   locked: boolean;
 }) {
   const { id, passage, status, progress, error, takes, revealed, kept, stale } =
@@ -784,7 +790,14 @@ function Round({
         <>
           {ready || kept ? (
             <>
-              {!locked && !kept && <AuditionPlayer takes={takes} load={load} />}
+              {!locked && !kept && (
+                <AuditionPlayer
+                  takes={takes}
+                  load={load}
+                  seconds={passage.seconds}
+                  backing={revealed ? backing : undefined}
+                />
+              )}
               {revealed ? (
                 <>
                   <ToneExplorer takes={takes} />
@@ -896,12 +909,14 @@ export function Audition({
   state,
   send,
   load,
+  backing,
   busy = false,
   locked = false,
 }: {
   state: AuditionState;
   send: Send;
   load: LoadPreview;
+  backing?: BackingPreview;
   busy?: boolean;
   locked?: boolean;
 }) {
@@ -919,6 +934,7 @@ export function Audition({
           comparison={comparison}
           send={send}
           load={load}
+          backing={backing}
           locked={locked}
         />
       ) : (

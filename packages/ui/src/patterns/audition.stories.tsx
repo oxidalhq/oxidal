@@ -189,6 +189,10 @@ function Demo({ start = initial }: { start?: AuditionState }) {
         state={state}
         send={(command) => setState(demoUpdate(state, command))}
         load={pulse}
+        backing={{
+          tracks: [{ id: 'pulse', title: 'Demo pulse', seconds: 4 }],
+          load: (context) => pulse(context, { label: 'A', url: '2' }),
+        }}
       />
     </div>
   );
@@ -292,6 +296,27 @@ export const Rendering: StoryObj = {
     await expect(page.getByRole('alert')).toHaveTextContent(
       'Rendering cancelled.',
     );
+  },
+};
+export const InTheMix: StoryObj = {
+  render: () => (
+    <Demo
+      start={{
+        ...initial,
+        comparison: { ...comparison, revealed: true, vote: 'B' },
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await userEvent.selectOptions(
+      page.getByLabelText('Preview backing'),
+      'pulse',
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Mute backing' }));
+    await expect(
+      page.getByRole('button', { name: 'Mute backing' }),
+    ).toHaveAttribute('aria-pressed', 'true');
   },
 };
 export const Preference: StoryObj = {

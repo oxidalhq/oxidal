@@ -1102,3 +1102,105 @@ async fn device_tempo_agrees_for_viewers_and_restores_preset_on_song_stop() {
     drop(restarted);
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[tokio::test]
+async fn simulator_previews_only_the_requested_backing_clip() {
+    let root = std::env::temp_dir().join(format!("oxidal-mix-{}", std::process::id()));
+    let config = Config {
+        debug_socket: None,
+        device_socket: None,
+        graph_worker: None,
+        rig_worker: None,
+        audio_worker: None,
+        native_worker: None,
+        shutdown: None,
+        simulator: true,
+        mapping_path: root.join("mapping.json"),
+        preset_dir: root.join("presets"),
+        media_dir: Some(root.join("media")),
+        ui_dir: PathBuf::from("nonexistent"),
+    };
+    let app = router(config).unwrap();
+    // A silent first second followed by a steady note tests the start offset.
+    let samples = 3 * 48000u32;
+    let mut wav = b"RIFF".to_vec();
+    wav.extend((36 + samples * 2).to_le_bytes());
+    wav.extend(b"WAVEfmt ");
+    wav.extend(16u32.to_le_bytes());
+    wav.extend([1, 0, 1, 0]);
+    wav.extend(48_000u32.to_le_bytes());
+    wav.extend(96_000u32.to_le_bytes());
+    wav.extend([2, 0, 16, 0]);
+    wav.extend(b"data");
+    wav.extend((samples * 2).to_le_bytes());
+    for frame in 0..samples {
+        let v = if frame < 48000 {
+            0i16
+        } else {
+            (8192. * (std::f64::consts::TAU * f64::from(frame) / 48.).sin()) as i16
+        };
+        wav.extend(v.to_le_bytes());
+    }
+    let (status, upload) = json_request(
+        &app,
+        "POST",
+        "/media/uploads",
+        json!({"name":"Backing.wav","size":wav.len()}),
+    )
+    .await;
+    assert_eq!(status, 201, "{upload}");
+    let path = format!("/media/uploads/{}", upload["id"].as_str().unwrap());
+    assert_eq!(
+        request(&app, "PUT", &format!("{path}?offset=0"), Body::from(wav))
+            .await
+            .0,
+        200
+    );
+    let song = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            let (_, state) = json_request(&app, "GET", &path, Value::Null).await;
+            if let Some(id) = state["import"]["asset"].as_str() {
+                break id.to_owned();
+            }
+            assert_ne!(state["import"]["state"], "failed", "{state}");
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("Backing import did not complete");
+    let (_, before) = json_request(&app, "GET", "/player", Value::Null).await;
+    let mut selection = json!({"kind":"song","song":song,"start":1,"seconds":2});
+    let (status, report) = json_request(&app, "POST", "/listen", selection.clone()).await;
+    assert_eq!(status, 200, "{report}");
+    assert!(report.get("wav").is_none());
+    assert!(report["regions_db"]["mids"].as_f64().unwrap() > -1.);
+    selection["send"] = json!({"audio":true});
+    let (status, mix) = json_request(&app, "POST", "/listen", selection.clone()).await;
+    assert_eq!(status, 200);
+    let clip = mix["wav"].as_str().unwrap();
+    assert!(clip.starts_with("UklGR"));
+    assert_eq!(clip.len(), (44usize + 2 * 24000 * 2).div_ceil(3) * 4);
+    selection["seconds"] = 21.into();
+    assert_eq!(
+        json_request(&app, "POST", "/listen", selection).await.0,
+        422
+    );
+    assert_eq!(
+        json_request(
+            &app,
+            "POST",
+            "/listen",
+            json!({"kind":"rig","revision":"unavailable"})
+        )
+        .await
+        .0,
+        503
+    );
+    let (_, after) = json_request(&app, "GET", "/player", Value::Null).await;
+    assert_eq!(before["track"], after["track"]);
+    assert_eq!(before["state"], after["state"]);
+    let (_, media) = json_request(&app, "GET", "/media", Value::Null).await;
+    assert_eq!(media["assets"].as_array().unwrap().len(), 1);
+    drop(app);
+    std::fs::remove_dir_all(root).unwrap();
+}

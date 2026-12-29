@@ -114,6 +114,40 @@ async function preview(context: AudioContext, take: Take, signal: AbortSignal) {
   return context.decodeAudioData(await response.arrayBuffer());
 }
 
+// Only request the selected passage. The analysis service returns a small
+// level-matched mono WAV without cueing the player or saving a new asset.
+async function backingClip(
+  context: AudioContext,
+  song: string,
+  start: number,
+  seconds: number,
+  signal: AbortSignal,
+) {
+  if (!Number.isFinite(start) || start < 0 || !(seconds >= 2 && seconds <= 20))
+    throw new Error('Invalid backing interval');
+  const response = await fetch('/api/v1/listen', {
+    method: 'POST',
+    mode: 'same-origin',
+    cache: 'no-store',
+    redirect: 'error',
+    signal,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      kind: 'song',
+      song,
+      start,
+      seconds,
+      send: { audio: true },
+    }),
+  });
+  if (!response.ok) throw new Error('Backing unavailable');
+  const { wav } = await response.json();
+  if (typeof wav !== 'string' || wav.length > 1_300_000)
+    throw new Error('Invalid backing preview');
+  const data = Uint8Array.from(atob(wav), (c) => c.charCodeAt(0));
+  return context.decodeAudioData(data.buffer);
+}
+
 const success: Partial<Record<AuditionCommand['action'], string>> = {
   save_preference: 'Preference saved on this device.',
   correct: 'Correction saved.',
@@ -127,9 +161,11 @@ const success: Partial<Record<AuditionCommand['action'], string>> = {
 export function AuditionPanel({
   onClose,
   locked,
+  tracks = [],
 }: {
   onClose: () => void;
   locked: boolean;
+  tracks?: { id: string; title: string; seconds: number }[];
 }) {
   const [state, setState] = useState<AuditionState>();
   const [busy, setBusy] = useState(false);
@@ -229,6 +265,7 @@ export function AuditionPanel({
             void update(command);
           }}
           load={preview}
+          backing={{ tracks, load: backingClip }}
         />
       )}
     </section>

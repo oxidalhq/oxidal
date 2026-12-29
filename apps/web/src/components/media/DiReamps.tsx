@@ -163,7 +163,19 @@ export function DiReamps({ connected }: { connected: boolean }) {
   }
 
   if (audition)
-    return <AuditionPanel onClose={() => setAudition(false)} locked={locked} />;
+    return (
+      <AuditionPanel
+        onClose={() => setAudition(false)}
+        locked={locked}
+        tracks={(library?.assets ?? [])
+          .filter((asset) => asset.kind === 'backing')
+          .map((asset) => ({
+            id: asset.id,
+            title: asset.title,
+            seconds: durationOf(asset),
+          }))}
+      />
+    );
   const byId = new Map(assets.map((asset) => [asset.id, asset]));
   const items: LibraryItem[] = assets.map((asset) => {
     const cued = player?.track?.id === asset.id;

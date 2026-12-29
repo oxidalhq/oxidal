@@ -62,7 +62,14 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
-const panel = () => render(<AuditionPanel onClose={vi.fn()} locked={false} />);
+const panel = () =>
+  render(
+    <AuditionPanel
+      onClose={vi.fn()}
+      locked={false}
+      tracks={[{ id: 'backing', title: 'Without guitar', seconds: 10 }]}
+    />,
+  );
 const button = (name: string) => screen.getByRole('button', { name });
 
 it('opens blind, votes without saving a preference and keeps only the checked scene after reveal', async () => {
@@ -88,6 +95,7 @@ it('opens blind, votes without saving a preference and keeps only the checked sc
   panel();
   await screen.findByRole('button', { name: 'Play A' });
   expect(screen.queryByText(/Glass|Echo|Round|Original/)).toBeNull();
+  expect(screen.queryByLabelText('Preview backing')).toBeNull();
   expect(request).toHaveBeenCalledTimes(1);
   fireEvent.click(button('Choose A'));
   await waitFor(() =>
@@ -226,4 +234,120 @@ it('uses one clock, changes gain without restarting, and closes audio on exit', 
   ]);
   view.unmount();
   expect(close).toHaveBeenCalledTimes(1);
+});
+
+it('loops one backing excerpt with three revealed takes and mutes without restarting', async () => {
+  const close = vi.fn();
+  const fade = vi.fn();
+  const sources: { start: ReturnType<typeof vi.fn>; loopEnd: number }[] = [];
+  const request = vi.fn(async (url: string, init: RequestInit) => {
+    if (url === path)
+      return Response.json({
+        ...ready,
+        comparison: { ...comparison, revealed: true, vote: 'B' },
+      });
+    if (url === '/api/v1/listen') {
+      expect(JSON.parse(String(init.body))).toEqual({
+        kind: 'song',
+        song: 'backing',
+        start: 2,
+        seconds: 3,
+        send: { audio: true },
+      });
+      return Response.json({ wav: 'AQ==' });
+    }
+    if (comparison.takes.some((t) => t.url === url))
+      return new Response(new Uint8Array([0]));
+    throw new Error('Unexpected device request');
+  });
+  vi.stubGlobal('fetch', request);
+  vi.stubGlobal(
+    'AudioContext',
+    class {
+      currentTime = 10;
+      resume = vi.fn();
+      close = close;
+      decodeAudioData = async (data: ArrayBuffer) =>
+        new Uint8Array(data)[0] === 1
+          ? { length: 144000, duration: 3 }
+          : { length: 288000, duration: 6 };
+      createBufferSource = () => {
+        const node = {
+          connect: (to: GainNode) => to,
+          start: vi.fn(),
+          loopEnd: 0,
+        };
+        sources.push(node);
+        return node;
+      };
+      createGain = () => ({
+        gain: { value: 0, setTargetAtTime: fade },
+        connect: vi.fn(),
+      });
+    },
+  );
+  panel();
+  fireEvent.change(await screen.findByLabelText('Preview backing'), {
+    target: { value: 'backing' },
+  });
+  const offset = screen.getByLabelText('Backing start (seconds)');
+  fireEvent.change(offset, { target: { value: '9' } });
+  expect(button('Play A')).toBeDisabled();
+  expect(request).toHaveBeenCalledTimes(1);
+  fireEvent.change(offset, { target: { value: '2' } });
+  fireEvent.click(button('Play A'));
+  await screen.findByText(/Looping A/);
+  expect(sources).toHaveLength(4);
+  for (const source of sources) {
+    expect(source.start).toHaveBeenCalledWith(10.04);
+    expect(source.loopEnd).toBe(3);
+  }
+  fireEvent.click(button('Mute backing'));
+  expect(fade).toHaveBeenLastCalledWith(0, 10, 0.008);
+  fireEvent.change(screen.getByLabelText('Backing level'), {
+    target: { value: '40' },
+  });
+  expect(fade).toHaveBeenLastCalledWith(0.2, 10, 0.008);
+  fireEvent.click(button('Play C'));
+  expect(fade).toHaveBeenLastCalledWith(0.5, 10, 0.008);
+  expect(request).toHaveBeenCalledTimes(5);
+  expect(sources).toHaveLength(4);
+  fireEvent.change(offset, { target: { value: '1' } });
+  expect(close).toHaveBeenCalledTimes(1);
+  expect(button('Stop')).toBeDisabled();
+});
+
+it('never substitutes solo playback when a selected backing clip cannot load', async () => {
+  const close = vi.fn();
+  const createBufferSource = vi.fn();
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url === path)
+      return Response.json({
+        ...ready,
+        comparison: { ...comparison, revealed: true, vote: 'A' },
+      });
+    if (url === '/api/v1/listen') return new Response(null, { status: 503 });
+    return new Response(new Uint8Array([0]));
+  });
+  vi.stubGlobal(
+    'AudioContext',
+    class {
+      resume = vi.fn();
+      close = close;
+      createBufferSource = createBufferSource;
+      decodeAudioData = async () => ({ length: 144000, duration: 3 });
+    },
+  );
+  panel();
+  fireEvent.change(await screen.findByLabelText('Preview backing'), {
+    target: { value: 'backing' },
+  });
+  fireEvent.click(button('Play A'));
+  await screen.findByText(/Could not play the mix/);
+  expect(close).toHaveBeenCalledTimes(1);
+  expect(createBufferSource).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Preview backing'), {
+    target: { value: '' },
+  });
+  expect(screen.queryByText(/Could not play the mix/)).toBeNull();
 });

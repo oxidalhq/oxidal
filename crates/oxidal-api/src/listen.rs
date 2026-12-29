@@ -178,6 +178,14 @@ fn plan(shared: &Shared, request: Request) -> Result<(Listen, Vec<crate::media::
             ..
         } => {
             let held = vec![lease(&song)?];
+            if shared.config.simulator
+                && shared.config.rig_worker.is_none()
+                && !store()?
+                    .manifest(&song)
+                    .is_ok_and(|m| m.kind == MediaKind::Backing)
+            {
+                return Err("Choose a backing track from the Library.".into());
+            }
             let clip = match part {
                 None => stored(store()?, &song, None)?,
                 Some(role) => {
@@ -220,12 +228,17 @@ pub(super) async fn listen(
     if let Some(reason) = shared.protect.refuse(false) {
         return crate::protect::locked(reason).into_response();
     }
-    let Some(worker) = shared.config.rig_worker.clone() else {
+    let worker = shared.config.rig_worker.clone();
+    // An imported backing is already PCM. A workerless simulator can analyse
+    // that recording without any native plugin or live audio access.
+    let local_song =
+        worker.is_none() && shared.config.simulator && matches!(&request, Request::Song { .. });
+    if worker.is_none() && !local_song {
         return failure(
             StatusCode::SERVICE_UNAVAILABLE,
             "This Oxidal cannot listen in the background",
         );
-    };
+    }
     // One background job at a time, so that playing is never short of power.
     shared.calibration.yield_survey.notify_waiters();
     let Ok(_command) = tokio::time::timeout(
@@ -260,28 +273,41 @@ pub(super) async fn listen(
     let owner = shared.clone();
     let planned = tokio::task::spawn_blocking(move || {
         let (listen, held) = plan(&owner, request)?;
-        let bytes = serde_json::to_vec(&listen).map_err(|e| e.to_string())?;
-        Ok::<_, String>((bytes, held))
+        let bytes = if local_song {
+            Vec::new()
+        } else {
+            serde_json::to_vec(&listen).map_err(|e| e.to_string())?
+        };
+        Ok::<_, String>((listen, bytes, held))
     })
     .await
     .unwrap_or_else(|_| Err("Could not read the audio".into()));
-    let (bytes, _held) = match planned {
+    let (listen, bytes, held) = match planned {
         Ok(planned) => planned,
         Err(why) => return failure(StatusCode::UNPROCESSABLE_ENTITY, &why),
     };
     let _library = shared.library_access.read().await;
-    let reply = calibration::run_worker(
-        &worker,
-        &shared.config.preset_dir,
-        bytes,
-        &AtomicBool::new(false),
-        "--listen",
-    )
-    .await;
+    let reply = if let Some(worker) = worker {
+        Some(
+            calibration::run_worker(
+                &worker,
+                &shared.config.preset_dir,
+                bytes,
+                &AtomicBool::new(false),
+                "--listen",
+            )
+            .await,
+        )
+    } else {
+        None
+    };
     let owner = shared.clone();
     let finished = tokio::task::spawn_blocking(move || {
-        let reply = reply?;
-        let (mut heard, samples) = worker_audio(&reply)?;
+        let _held = held;
+        let (mut heard, samples) = match reply {
+            Some(result) => worker_audio(&result?)?,
+            None => oxidal_engine::measurement::listen::listen(&owner.config.preset_dir, listen)?,
+        };
         let rate = heard["rate"].as_u64().unwrap_or(48000) as u32;
         if send.audio {
             heard["wav"] = clip::base64(&clip::wav(&samples, rate)).into();
