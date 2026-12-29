@@ -1,7 +1,7 @@
 # Linux LV2 host
 
 Oxidal hosts LV2 effects on Linux through Lilv. To add an effect, install a
-pack from **Settings → Effects**, then choose the effect when you build a
+pack from **Settings → LV2 & stems**, then choose the effect when you build a
 preset in **Library**.
 
 This is a deliberately limited host. It does not claim general LV2
@@ -100,7 +100,7 @@ the session's real sample rate, because some control ranges depend on it.
 
 ### Packs
 
-- **Settings → Effects** offers ten Debian packages. Each has at least one
+- **Settings → LV2 & stems** offers ten Debian packages. Each has at least one
   plugin that passed the audio check on ARM64.
 - `GET /api/v1/packs` lists them with installed version, size and usable
   count. `POST /api/v1/packs/{id}/install` and `/remove` accept only those IDs.

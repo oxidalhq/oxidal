@@ -37,7 +37,7 @@ Oxidal bundles the LittleFly DSP plugin without its optional X11 interface.
 
 ## Optional Linux effect collections
 
-These Debian packages are available through **Settings → Effects**. They are
+These Debian packages are available through **Settings → LV2 & stems**. They are
 not installed in a new appliance image. The usable count is the current
 measured value compiled into the device helper. The
 [LV2 qualification report](lv2.md#debian-13-arm64-results-2026-11-12) records

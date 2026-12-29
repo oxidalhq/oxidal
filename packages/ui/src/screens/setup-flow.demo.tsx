@@ -7,7 +7,6 @@ import { Button } from '../components/ui/button';
 import {
   RecommendedPacks,
   SetupEffects,
-  type StemModel,
   StemSplittingSetup,
 } from '../patterns/add-ons';
 import {
@@ -27,13 +26,8 @@ import {
   type SetupStepId,
 } from '../patterns/setup-steps';
 import { WifiSetup, type WifiSetupStage } from '../patterns/wifi-setup';
-import {
-  INTERFACES,
-  MODELS,
-  NETWORKS,
-  PACKS,
-  STARTERS,
-} from './setup-flow.fixtures';
+import { INTERFACES, NETWORKS, PACKS, STARTERS } from './setup-flow.fixtures';
+import { useStemModelsDemo } from './use-stem-models-demo';
 
 const without = (all: SetupStepId[], step: SetupStepId) =>
   all.filter((item) => item !== step);
@@ -52,12 +46,7 @@ export function SetupFlowDemo({ network }: { network?: string }) {
   );
   const [packs, setPacks] = useState(PACKS);
   const [installing, setInstalling] = useState(false);
-  const [models, setModels] = useState(MODELS);
-  const [download, setDownload] = useState<{
-    mode: StemModel['mode'];
-    done: number;
-    total: number;
-  }>();
+  const { models, download, onInstall, onRemove } = useStemModelsDemo();
   const [device, setDevice] = useState<string>();
   const [audio, setAudio] = useState<SetupAudioState>('choose');
   const [peak, setPeak] = useState<number | null>(null);
@@ -91,35 +80,6 @@ export function SetupFlowDemo({ network }: { network?: string }) {
     }, 1500);
     return () => clearTimeout(timer);
   }, [installing]);
-  const mode = download?.mode;
-  useEffect(() => {
-    if (!mode) return;
-    const tick = setInterval(
-      () =>
-        setDownload(
-          (now) =>
-            now && {
-              ...now,
-              done: Math.min(now.total, now.done + now.total / 10),
-            },
-        ),
-      200,
-    );
-    const finish = setTimeout(() => {
-      setDownload(undefined);
-      setModels((all) =>
-        all.map((model) =>
-          model.mode === mode
-            ? { ...model, installed: true, removable: true }
-            : model,
-        ),
-      );
-    }, 2200);
-    return () => {
-      clearInterval(tick);
-      clearTimeout(finish);
-    };
-  }, [mode]);
   useEffect(() => {
     if (audio !== 'starting') return;
     const timer = setTimeout(() => setAudio('playing'), 600);
@@ -229,6 +189,13 @@ export function SetupFlowDemo({ network }: { network?: string }) {
       )}
       {step === 'effects' && (
         <SetupEffects>
+          <StemSplittingSetup
+            programInstalled
+            models={models}
+            download={download}
+            onInstall={onInstall}
+            onRemove={onRemove}
+          />
           <RecommendedPacks
             names={packs}
             ready={packs.length ? 95 : 264}
@@ -236,28 +203,6 @@ export function SetupFlowDemo({ network }: { network?: string }) {
             total={331}
             installing={installing}
             onInstall={() => setInstalling(true)}
-          />
-          <StemSplittingSetup
-            programInstalled
-            models={models}
-            download={download}
-            onInstall={(next) =>
-              setDownload({
-                mode: next,
-                done: 0,
-                total: models.find((model) => model.mode === next)!.bytes,
-              })
-            }
-            onRemove={(next) => {
-              setDownload(undefined);
-              setModels((all) =>
-                all.map((model) =>
-                  model.mode === next
-                    ? { ...model, installed: false, removable: false }
-                    : model,
-                ),
-              );
-            }}
           />
         </SetupEffects>
       )}

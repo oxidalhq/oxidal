@@ -194,8 +194,16 @@ export function EffectPacks({
     <section aria-label="Effects" className="grid min-w-0">
       <h2 className="sr-only">Effects</h2>
       <Caption className="mb-2 text-xs">
-        Qualified collections available to the effect chooser. Unsupported
-        plugins stay hidden.
+        Optional LV2 packs from{' '}
+        <a
+          href="https://packages.debian.org/"
+          target="_blank"
+          rel="noreferrer"
+          className="underline"
+        >
+          Debian
+        </a>
+        . Each pack links to its developer. Install only the effects you want.
       </Caption>
 
       {state && !state.storage_writable && (

@@ -51,10 +51,10 @@ export const SETTINGS_SECTIONS = [
   },
   {
     id: 'plugins',
-    label: 'LV2',
+    label: 'LV2 & stems',
     icon: <PuzzlePiece />,
     description:
-      'LV2 is the open standard for audio plugins on Linux. These packs are made by other people: Oxidal has tried them on the Pi but does not ship them. You choose what to install, each comes under its own licence, and you can remove it again.',
+      'Optional downloads for splitting songs and adding LV2 effects. Review the source and terms before installing. You can skip either or both.',
   },
   {
     id: 'midi',

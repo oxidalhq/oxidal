@@ -85,7 +85,7 @@ Delete everything, including presets, backing tracks and recordings:
 sudo apt purge -y oxidal
 ```
 
-Effect packs you installed from **Settings → Effects** stay in place.
+Effect packs you installed from **Settings → LV2 & stems** stay in place.
 
 ## If it does not work
 

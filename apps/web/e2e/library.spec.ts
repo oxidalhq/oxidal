@@ -87,7 +87,7 @@ test('library sections keep the Mine search after a reload', async ({
 
 test('Settings sections link directly to LV2 and About', async ({ page }) => {
   await page.goto('/#settings/plugins');
-  await expectSettingsSection(page, 'LV2');
+  await expectSettingsSection(page, 'LV2 & stems');
   const effects = page.getByRole('region', { name: 'Effects' });
   await expect(
     effects.getByText('Available to install', { exact: true }),

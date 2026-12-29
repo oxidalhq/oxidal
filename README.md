@@ -285,7 +285,7 @@ Eleven effects are built in. Each works in mono or stereo.
 | [Pitch](docs/native-pitch.md)     | Shifts up or down by as much as two octaves, blended with the dry note or on its own path. |
 
 For more, install LV2 effect packs such as Guitarix, Dragonfly Reverb and Calf
-from **Settings → Effects**. Oxidal supports the plugins listed in the
+from **Settings → LV2 & stems**. Oxidal supports the plugins listed in the
 [LV2 catalogue](docs/lv2-plugins.md), not every LV2 plugin.
 
 See [Oxidal effects](docs/native-effects.md).
@@ -308,8 +308,8 @@ See [Library](docs/library.md#set-list) and the
 
 The player loops a section, changes speed from 0.5× to 1.5×, detects tempo and
 runs a metronome. Oxidal can split a song into four or six stems on the device,
-so you can mute the guitar and play the part yourself. The splitter needs model
-files that you supply.
+so you can mute the guitar and play the part yourself. The Pi image includes the splitter program. You can
+[install a model in the setup guide](docs/setup.md#add-stem-splitting).
 
 **Library → Songbook** imports and edits ChordPro, Markdown and plain-text
 chord sheets. Jump to a verse or pick a specific chorus from **Sections**.
@@ -395,7 +395,7 @@ granted under that licence.
 | LittleFly drive plugin          | Included, under its own 0BSD licence.                             |
 | TONE3000 captures and presets   | Not included. You download them with your own TONE3000 account.   |
 | LV2 effect packs                | Not included. The device installs them from Debian when you ask.  |
-| Stem-splitter model files       | Not included. You supply them.                                    |
+| Stem-splitter model files       | Optional download in the Pi setup guide.                          |
 | Native TONE3000 preset engine   | Optional. It builds against JUCE, which Oxidal uses under AGPLv3. |
 
 Read [third-party licences and notices](THIRD_PARTY.md) before you build or

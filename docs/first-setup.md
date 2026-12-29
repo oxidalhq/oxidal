@@ -45,7 +45,7 @@ audio must be stopped.
 - **Stem splitting** separates a song into parts such as vocals and drums. One
   model is enough to start.
 
-You can add or remove these later in **Settings → Effects**.
+You can add or remove these later in **Settings → LV2 & stems**.
 
 ## Sound and level
 

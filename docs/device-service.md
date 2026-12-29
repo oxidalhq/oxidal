@@ -7,7 +7,7 @@ it off from the browser.
 | -------------------------------------- | --------------------------------------------- |
 | Connect Oxidal to Wi-Fi                | **Settings → Network**                        |
 | Connect a phone straight to the device | [Hotspot welcome page](#hotspot-welcome-page) |
-| Install or remove effect packs         | **Settings → Effects**                        |
+| Install or remove effect packs         | **Settings → LV2 & stems**                    |
 | Restart or shut down                   | **Settings → Device**                         |
 | Lock storage against writes            | [Storage lock](storage-lock.md)               |
 | Download the device certificate        | [Device certificate](#device-certificate)     |
@@ -211,7 +211,7 @@ makes its own authority and renews its certificate. See
 
 ## Effect packs
 
-**Settings → Effects** installs and removes ten collections of LV2 effects from
+**Settings → LV2 & stems** installs and removes ten collections of LV2 effects from
 Debian: Guitarix, Dragonfly Reverb, Calf, Invada, x42, MDA, SWH, FOMP, ZamAudio
 and DISTRHO Ports. The list shows each pack's installed version, approximate
 size and the number of plugins Oxidal can use. See the

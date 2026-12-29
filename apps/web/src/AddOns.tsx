@@ -92,24 +92,27 @@ function StemSplitting({
   );
 }
 
-/** Setup step: click to install effect packs and stem splitting. */
+/** Both downloads are opt-in, and neither depends on the other. */
 export function AddOns({
   connected,
   audioRunning,
   onInstalled,
+  setup = false,
 }: {
   connected: boolean;
   audioRunning: boolean;
   onInstalled?: () => void;
+  setup?: boolean;
 }) {
-  return (
-    <SetupEffects>
+  const choices = (
+    <>
+      <StemSplitting connected={connected} onInstalled={onInstalled} />
       <EffectPacks
         connected={connected}
         audioRunning={audioRunning}
         onInstalled={onInstalled}
       />
-      <StemSplitting connected={connected} onInstalled={onInstalled} />
-    </SetupEffects>
+    </>
   );
+  return setup ? <SetupEffects>{choices}</SetupEffects> : choices;
 }

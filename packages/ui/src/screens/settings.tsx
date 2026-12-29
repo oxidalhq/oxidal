@@ -21,6 +21,7 @@ import { Readout } from '../components/ui/text';
 import { STACK_CREDITS } from '../lib/credits';
 import { DEFAULT_MAP } from '../lib/midi';
 import { AboutPage } from '../patterns/about-page';
+import { StemSplittingSetup } from '../patterns/add-ons';
 import { AiAssistantsDemo } from '../patterns/ai-assistants.demo';
 import { PageHeading } from '../patterns/app-shell';
 import { AudioChangeDemo } from '../patterns/audio-change.demo';
@@ -54,6 +55,7 @@ import { Tone3000AccountDemo } from '../patterns/tone3000.demo';
 import { MidiBar, MidiProvider } from '../widgets/midi';
 import { PretendController, WebMidiButton } from '../widgets/midi-controller';
 import { MidiMap } from '../widgets/midi-map';
+import { useStemModelsDemo } from './use-stem-models-demo';
 
 function Audio() {
   return (
@@ -349,7 +351,15 @@ const PAGES: Record<string, () => React.JSX.Element> = {
   midi: Midi,
   nam: NamEngineDemo,
   effects: BuiltInEffectsDemo,
-  plugins: () => <PluginPacksDemo />,
+  plugins: function OptionalDownloads() {
+    const stems = useStemModelsDemo();
+    return (
+      <>
+        <StemSplittingSetup programInstalled {...stems} />
+        <PluginPacksDemo />
+      </>
+    );
+  },
   display: Display,
   device: Device,
   maintenance: Maintenance,

@@ -50,15 +50,33 @@ that the name does not match. Do not turn certificate checking off.
 
 ## What the image includes
 
-| Included                                          | Not included                                              |
-| ------------------------------------------------- | --------------------------------------------------------- |
-| Oxidal, its ten effects and the LittleFly plugin  | LV2 effect packs. Install them in **Settings → Effects**. |
-| The list of Oxidal sounds                         | TONE3000 captures and presets                             |
-| HTTPS, a Wi-Fi hotspot, Ethernet and SSH recovery | Stem-splitter model files                                 |
+| Included                                          | Not included                                                  |
+| ------------------------------------------------- | ------------------------------------------------------------- |
+| Oxidal, its ten effects and the LittleFly plugin  | LV2 effect packs. Install them in **Settings → LV2 & stems**. |
+| The list of Oxidal sounds                         | TONE3000 captures and presets                                 |
+| HTTPS, a Wi-Fi hotspot, Ethernet and SSH recovery | Stem-splitter model files                                     |
 
 The library starts empty. **Library → Oxidal sounds** lists every sound with
 any capture or effect pack it needs. You do not need an
 account or an internet connection to play sounds already on the device.
+
+## Add stem splitting
+
+The Pi image includes the splitter program. You can import existing stems
+without a model. To split a song on the device, connect it to the internet
+and open **Effects and stem splitting** during setup. You can return later
+directly through **Settings → LV2 & stems**. The links above the install
+buttons show the Demucs project on GitHub and the exact model files on
+Hugging Face. Opening a source link does not start a download.
+
+1. Under **Stem splitting**, choose **Install** beside **Four stems** or
+   **Six stems**. Choose six if you want a separate guitar part.
+2. Review the publisher’s terms and the Demucs author’s guidance. If your
+   use is covered, select **My use fits these terms** and **Download and install**.
+   Choose **Not now** to skip the download.
+3. Wait for **Installed**, then open **Library → Stems**. One model is enough.
+
+See [Splitter runtime](media.md#splitter-runtime) for file names and model terms.
 
 ## Play at power-on
 

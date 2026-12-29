@@ -247,3 +247,63 @@ test('setup asks for the country, then lists the networks', async ({
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(country).toBeVisible();
 });
+
+test('returning player can review optional stem models without downloading them', async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  await page.route('**/api/v1/setup', (route) =>
+    route.fulfill({
+      json: { step: 'effects', done: [], skipped: [], finished: false },
+    }),
+  );
+  await page.route('**/api/v1/media/splitter**', (route) => {
+    requests.push(route.request().method());
+    return route.fulfill({
+      json: {
+        programInstalled: true,
+        download: null,
+        error: null,
+        models: ['four', 'six'].map((mode) => ({
+          mode,
+          bytes: 85000000,
+          installed: false,
+          removable: false,
+        })),
+      },
+    });
+  });
+  await page.goto('/#settings/essentials');
+  await page.getByRole('button', { name: 'Open setup guide' }).click();
+  const revision = '9128f6ee0f1b8e333b5b8d12613aefb3bebc249a';
+  for (const location of ['setup', 'settings']) {
+    if (location === 'settings') await page.goto('/#settings/plugins');
+    await expect(
+      page.getByRole('link', { name: 'Demucs on GitHub' }),
+    ).toHaveAttribute('href', 'https://github.com/facebookresearch/demucs');
+    for (const mode of ['Four', 'Six']) {
+      const file = mode === 'Four' ? 'htdemucs.onnx' : 'htdemucs_6s.onnx';
+      const source = page.getByRole('link', {
+        name: `${file} on Hugging Face`,
+      });
+      await expect(source).toBeVisible();
+      await expect(source).toHaveAttribute(
+        'href',
+        `https://huggingface.co/HRSadeghi/demucs-onnx/blob/${revision}/${file}`,
+      );
+      await expect(source).toHaveAttribute('target', '_blank');
+      await page.getByRole('button', { name: `Install ${mode} stems` }).click();
+      const dialog = page.getByRole('dialog', {
+        name: `Install ${mode} stems?`,
+      });
+      await expect(dialog.getByRole('checkbox')).not.toBeChecked();
+      await expect(
+        dialog.getByRole('button', { name: 'Download and install' }),
+      ).toBeDisabled();
+      await dialog.getByRole('button', { name: 'Not now' }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+  }
+  expect(requests.length).toBeGreaterThan(0);
+  expect(requests.every((method) => method === 'GET')).toBe(true);
+});

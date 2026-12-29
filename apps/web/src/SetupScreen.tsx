@@ -266,6 +266,7 @@ export function SetupScreen({
         ))}
       {step === 'effects' && (
         <AddOns
+          setup
           connected={connected}
           audioRunning={audioRunning}
           onInstalled={effectsInstalled}

@@ -201,6 +201,13 @@ const effects = (
   render: () => (
     <Still step="effects" complete={complete} locked={packs.installing}>
       <SetupEffects>
+        <StemSplittingSetup
+          programInstalled
+          models={MODELS}
+          onInstall={fn()}
+          onRemove={fn()}
+          {...stems}
+        />
         <RecommendedPacks
           names={PACKS}
           ready={95}
@@ -208,13 +215,6 @@ const effects = (
           total={331}
           onInstall={fn()}
           {...packs}
-        />
-        <StemSplittingSetup
-          programInstalled
-          models={MODELS}
-          onInstall={fn()}
-          onRemove={fn()}
-          {...stems}
         />
       </SetupEffects>
     </Still>

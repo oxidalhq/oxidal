@@ -105,7 +105,7 @@ SettingsAccounts.play = async ({ canvasElement }) => {
 export const SettingsMidi = settings('midi', 'MIDI');
 export const SettingsNam = settings('nam', 'NAM engine');
 export const SettingsEffects = settings('effects', 'Effects');
-export const SettingsPlugins = settings('plugins', 'LV2');
+export const SettingsPlugins = settings('plugins', 'LV2 & stems');
 
 /** LV2: install a pack, then remove the one presets use: it names them and asks first. */
 SettingsPlugins.play = async ({ canvasElement }) => {

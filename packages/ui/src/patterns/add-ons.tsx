@@ -30,9 +30,17 @@ export type StemModel = {
   removable: boolean;
 };
 
+// The revision and model names match crates/oxidal-api/src/split_models.rs.
+const modelSource = 'https://huggingface.co/HRSadeghi/demucs-onnx';
+const revision = '9128f6ee0f1b8e333b5b8d12613aefb3bebc249a';
 const MODELS = {
-  four: { label: 'Four stems', parts: 'Vocals, drums, bass and other' },
+  four: {
+    file: 'htdemucs.onnx',
+    label: 'Four stems',
+    parts: 'Vocals, drums, bass and other',
+  },
   six: {
+    file: 'htdemucs_6s.onnx',
     label: 'Six stems',
     parts: 'Vocals, drums, bass, guitar, piano and other',
   },
@@ -70,8 +78,24 @@ export function StemSplittingSetup({
   return (
     <SettingGroup title="Stem splitting">
       <Caption className="mb-2 max-w-prose text-xs">
-        Split a song into separate parts on this device. Choose a model to
-        download; one is enough to start.
+        Optional. One model is enough to split songs on this device.{' '}
+        <a
+          href="https://github.com/facebookresearch/demucs"
+          target="_blank"
+          rel="noreferrer"
+          className="underline"
+        >
+          Demucs on GitHub
+        </a>
+        {' · '}
+        <a
+          href={modelSource + '#licence'}
+          target="_blank"
+          rel="noreferrer"
+          className="underline"
+        >
+          HRSadeghi’s model card and terms
+        </a>
       </Caption>
       {!programInstalled && (
         <SettingNotice tone="warning">
@@ -81,13 +105,25 @@ export function StemSplittingSetup({
       )}
       {error && <SettingNotice tone="error">{error}</SettingNotice>}
       {models.map((model) => {
-        const { label, parts } = MODELS[model.mode];
+        const { label, parts, file } = MODELS[model.mode];
         const running = download?.mode === model.mode ? download : undefined;
         return (
           <SettingRow
             key={model.mode}
             label={label}
-            caption={`${parts} · ${megabytes(model.bytes)}`}
+            caption={
+              <>
+                {parts} · {megabytes(model.bytes)}
+                <a
+                  href={`${modelSource}/blob/${revision}/${file}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block w-fit break-all underline"
+                >
+                  {file} on Hugging Face · {revision.slice(0, 7)}
+                </a>
+              </>
+            }
           >
             {running ? (
               <span className="flex w-full items-center gap-3 sm:w-72">
@@ -266,7 +302,7 @@ export function SetupEffects({ children }: { children: ReactNode }) {
     <>
       <SetupHeading
         title="Add effects and stem splitting"
-        text="These parts are made by other people, so you choose what to install. The device needs internet."
+        text="Both downloads are optional. You can skip this step and come back in Settings → LV2 &amp; stems. Downloads need internet."
       />
       <h2 className="sr-only">Parts to install</h2>
       {children}

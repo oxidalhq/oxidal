@@ -73,6 +73,7 @@ import {
 import { CaptureArtworkSetting } from '@oxidal/design-system/widgets/capture-cover';
 
 import { About } from './About';
+import { AddOns } from './AddOns';
 import { AiAssistants } from './AiAssistants';
 import {
   type Action,
@@ -98,7 +99,6 @@ import { SessionMediaProvider } from './components/media/SessionMediaProvider';
 import { ControlEditor } from './ControlEditor';
 import { DebugConsole } from './DebugConsole';
 import { DevicePower } from './DevicePower';
-import { EffectPacks } from './EffectPacks';
 import { EngineSettings } from './EngineSettings';
 import { FeatureBoundary } from './FeatureBoundary';
 import { PhoneMiniPlayer, PlayerTime } from './features/dock/AppDock';
@@ -1408,7 +1408,7 @@ function InstrumentApp({
                       <InstalledEffects connected={connected} />
                     )}
                     {settingsSection === 'plugins' && (
-                      <EffectPacks
+                      <AddOns
                         connected={connected}
                         audioRunning={audioRunning}
                       />
