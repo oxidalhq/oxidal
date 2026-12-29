@@ -4,7 +4,9 @@
 //! Read-only tone measurements and copy proposals. The normal preset tools
 //! own validation, saving, undo and playback. See docs/ai-assistants.md.
 mod analysis;
+mod board;
 mod recipes;
+mod reference;
 
 use crate::tools::Tools;
 use serde_json::{Value, json};
@@ -32,20 +34,23 @@ pub(crate) fn schema() -> Value {
         filters[key] = range.clone();
     }
     json!({"type":"object","required":["action"],"properties":{
-        "action":{"type":"string","enum":["explore","match","compare","repair","combine","family"]},
+        "action":{"type":"string","enum":["explore","match","compare","repair","combine","family","photo","export","mix"]},
+        "live":{"type":"boolean","description":"Include current rig timing for explore, match or mix."},
+        "lane":{"type":"string","description":"Active parallel path to mute in one scene for a phase check."},
+        "observations":{"type":"array","minItems":1,"maxItems":12,"description":"Photo labels in signal order. First request candidates, then confirm each choice by gear ID or effect URI.","items":{"type":"object","required":["kind","query"],"properties":{"kind":{"type":"string","enum":["amp","amp-cab","pedal","cab","space","effect"]},"query":{"type":"string"},"choice":{"type":"string"}}}},
         "id":{"type":"string","description":"Expected revealed audition ID. Required to repair a labelled take."},
         "label":{"type":"string","enum":["A","B","C"],"description":"Explore relative to this take or repair it. Defaults to the original."},
-        "filters":{"type":"object","properties":filters,"additionalProperties":false,"description":"Inclusive [min,max], null for open end. Cost counts capture and effect instances, not CPU."},
-        "sections":{"type":"array","minItems":1,"maxItems":4,"description":"Match each section against the three revealed takes. Use a song and optional stem with start and seconds, or a revealed label as the target.","items":{"type":"object","properties":{
+        "filters":{"type":"object","properties":filters,"additionalProperties":false,"description":"Inclusive [min,max], null for open end. cost_blocks counts capture and effect instances. deadline_percent_p95 checks live audio timing and excludes untimed takes."},
+        "sections":{"type":"array","minItems":1,"maxItems":4,"description":"For mix, use a backing song or stem for each section. Otherwise match each section against the three revealed takes. Use a song and optional stem with start and seconds, or a revealed label as the target.","items":{"type":"object","properties":{
             "song":{"type":"string"},"part":{"type":"string"},"start":{"type":"number","minimum":0},"seconds":{"type":"number","minimum":2,"maximum":20},
             "label":{"type":"string","enum":["A","B","C"]},"layered":{"type":"boolean"},"bleed":{"type":"boolean"},"unlike_playing":{"type":"boolean"}}}},
         "revisions":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"string"},"description":"Compare the first saved recipe with the second."},
-        "goal":{"type":"string","enum":["headroom","headphones","practice","recording","mono","stereo","lighter","guitar","gate","noise","mix"]},
+        "goal":{"type":"string","enum":["headroom","headphones","practice","recording","mono","stereo","lighter","guitar","gate","noise","mix","phase","bypass"]},
         "scenes":{"type":"array","minItems":1,"maxItems":16,"items":{"type":"object","required":["revision","scene"],"properties":{
             "revision":{"type":"string"},"scene":{"type":"string","description":"Exact name or ID"},"name":{"type":"string","description":"New scene name"},"level_db":{"type":"number","minimum":-12,"maximum":12}}}},
         "name":{"type":"string","description":"New copy name."},
-        "revision":{"type":"string","description":"Family source, including its scenes. Omit for a gear search."},
-        "slot":{"type":"string","description":"JSON pointer to a capture block such as /after/0. Hold the rest of the chain fixed."},
+        "revision":{"type":"string","description":"Family or export source, including its scenes. Omit for a gear search."},
+        "slot":{"type":"string","description":"Family or bypass repair pointer to a block such as /after/0. Hold the rest of the chain fixed."},
         "kind":{"type":"string","enum":["amp","amp-cab","pedal","cab","space","effect"]},
         "query":{"type":"string","description":"Observed name or possible label from a photo. Confirm uncertain matches before building."},
         "size":{"type":"string","enum":["lite","full"]},
@@ -76,7 +81,9 @@ pub(crate) fn run(t: &mut Tools, args: &Value) -> Reply {
         "compare" => recipes::compare(t, args),
         "combine" => recipes::combine(t, args),
         "family" => recipes::family(t, args),
-        action @ ("explore" | "match" | "repair") => {
+        "photo" => board::photo(t, args),
+        "export" => board::export(t, args),
+        action @ ("explore" | "match" | "repair" | "mix") => {
             let index = t.device()?.post("audition", &json!({"action":"status"}))?;
             revealed(&index, args)?;
             let c = &index["comparison"];
@@ -93,12 +100,26 @@ pub(crate) fn run(t: &mut Tools, args: &Value) -> Reply {
                 result["evidence"] = analysis::diagnosis(&baseline["measurements"]);
                 return Ok(result);
             }
-            let mut result = analysis::explore(t, args, takes, baseline)?;
+            let live =
+                if args["live"] == true || args["filters"].get("deadline_percent_p95").is_some() {
+                    reference::live(&t.device()?.get("rig-audio")?, takes)
+                } else {
+                    Value::Null
+                };
+            let mut result = analysis::explore(t, args, takes, baseline, &live)?;
+            if rows(&result["overall"], "ranking").len() == 3 {
+                result["blind_retest"] = reference::retest(c);
+            }
+            if !live.is_null() {
+                result["live"] = live;
+            }
             result["id"] = c["id"].clone();
             result["passage"] = c["passage"].clone();
             Ok(result)
         }
-        _ => Err("Choose explore, match, compare, repair, combine or family.".into()),
+        _ => Err(
+            "Choose explore, match, compare, repair, combine, family, photo, export or mix.".into(),
+        ),
     }
 }
 
@@ -150,6 +171,20 @@ mod workflows {
             ..Setup::default()
         };
         let mut t = Tools::new(Access::Create, setup);
+        let mut photo = json!({"action":"photo","observations":[{"kind":"amp","query":"unavailable"},{"kind":"cab","query":"unavailable"}]});
+        let suggestions = t.call("tone", &photo).unwrap();
+        assert!(suggestions.get("copy").is_none());
+        for i in 0..2 {
+            photo["observations"][i]["choice"] =
+                suggestions["observations"][i]["candidates"][0]["choice"].clone();
+        }
+        let copy = t.call("tone", &photo).unwrap();
+        assert_eq!(
+            copy["copy"]["recipe"]["before"][1]["gear"],
+            photo["observations"][1]["choice"]
+        );
+        photo["observations"][1]["choice"] = photo["observations"][0]["choice"].clone();
+        assert!(t.call("tone", &photo).is_err());
         let result = t
             .call(
                 "tone",
@@ -168,7 +203,7 @@ mod workflows {
 
     #[test]
     fn multiple_reference_sections_have_independent_winners_and_no_audio_exports() {
-        let measurement = |attack| json!({"regions_db":{"lows":-1,"low_mids":-2,"mids":-3,"high_mids":-4,"presence":-5,"fizz":-6},"attack_ms":attack,"sustain_db":-5});
+        let measurement = |attack| json!({"regions_db":{"rumble":-40,"lows":-1,"low_mids":-20,"mids":-20,"high_mids":-20,"presence":-25,"fizz":-26,"air":-40},"attack_ms":attack,"sustain_db":-5});
         let takes = vec![
             json!({"original":true,"label":"A","measurements":measurement(5)}),
             json!({"label":"B","measurements":measurement(35)}),
@@ -201,5 +236,20 @@ mod workflows {
         assert_eq!(result["sections"][0]["neighbours"][0]["label"], "B");
         assert_eq!(result["sections"][1]["neighbours"][0]["label"], "C");
         assert_eq!(result["sections"][1]["confidence"], "limited");
+        assert_eq!(result["overall"]["tie"], true);
+        assert_eq!(result["overall"]["section_conflict"], true);
+        assert_eq!(result["overall"]["ranking"][0]["label"], "B");
+        let mix = t
+            .call(
+                "tone",
+                &json!({"action":"mix","sections":[{"song":"target"}]}),
+            )
+            .unwrap();
+        assert_eq!(mix["sections"][0]["takes"][1]["strongest"], "lows");
+        assert!(mix.get("blind_retest").is_none());
+        assert!(
+            t.call("tone", &json!({"action":"mix","sections":[{"label":"A"}]}))
+                .is_err()
+        );
     }
 }

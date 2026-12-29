@@ -6,16 +6,17 @@
 use super::{Reply, Tools, Value, json, required, rows};
 use std::time::{Duration, Instant};
 
-pub(super) const FILTERS: [&str; 6] = [
+pub(super) const FILTERS: [&str; 7] = [
     "gain_db",
     "dynamics_db",
     "brightness_hz",
     "width_percent",
     "sustain_db",
     "cost_blocks",
+    "deadline_percent_p95",
 ];
-const BANDS: [&str; 6] = ["lows", "low_mids", "mids", "high_mids", "presence", "fizz"];
-fn round(x: f64) -> f64 {
+pub(super) const BANDS: [&str; 6] = ["lows", "low_mids", "mids", "high_mids", "presence", "fizz"];
+pub(super) fn round(x: f64) -> f64 {
     (x * 100.).round() / 100.
 }
 
@@ -23,7 +24,7 @@ fn difference(a: &Value, b: &Value, key: &str) -> Option<f64> {
     Some(round(b[key].as_f64()? - a[key].as_f64()?))
 }
 
-fn features(take: &Value) -> Value {
+fn features(take: &Value, live: &Value) -> Value {
     let m = &take["measurements"];
     let dry = &m["di"]["signal"];
     let gain = difference(dry, m, "rms_dbfs");
@@ -34,7 +35,7 @@ fn features(take: &Value) -> Value {
         .map(|(a, b)| a.len() + b.len());
     json!({"gain_db":gain,"dynamics_db":m["loud_to_soft_db"],"brightness_hz":m["centre_hz"],
         "width_percent":m["width_percent"],"sustain_db":m["sustain_db"],"attack_ms":m["attack_ms"],
-        "cost_blocks":cost,"cpu_percent":null,"raw_lufs":take["raw_lufs"],"preview_gain_db":take["gain_db"]})
+        "cost_blocks":cost,"cpu_percent":null,"deadline_percent_p95":(live["matching_label"]==take["label"]).then_some(&live["deadline_percent_p95"]),"raw_lufs":take["raw_lufs"],"preview_gain_db":take["gain_db"]})
 }
 
 pub(super) fn diagnosis(m: &Value) -> Value {
@@ -91,7 +92,7 @@ fn accepts(features: &Value, filters: &Value) -> Result<bool, String> {
     Ok(accepted)
 }
 
-fn distance(target: &Value, m: &Value) -> Reply {
+fn distance(target: &Value, m: &Value, takes: &[Value]) -> Reply {
     let mut bands = json!({});
     let mut sum = 0.;
     for name in BANDS {
@@ -109,6 +110,7 @@ fn distance(target: &Value, m: &Value) -> Reply {
     let mut weight = 1;
     let mut total = spectral / 6.;
     let mut missing = Vec::new();
+    let mut excluded = Vec::new();
     let mut delta = json!({"bands_db":bands,"spectral_rms_db":round(spectral)});
     // Each term contributes one unit for the stated difference. Missing
     // measurements remain unknown rather than implying an exact match.
@@ -122,14 +124,25 @@ fn distance(target: &Value, m: &Value) -> Reply {
     ] {
         let gap = difference(target, m, key);
         delta[key] = json!(gap);
+        // A truncated tail is a lower bound. Use the same denominator for
+        // every take, including the unfiltered baseline.
+        let usable = |v: &Value| {
+            v[key].is_number() && (key != "ring_out_seconds" || v["still_ringing"] != true)
+        };
         if let Some(x) = gap {
-            total += x.abs() / scale;
-            weight += 1;
+            if usable(target) && usable(m) && takes.iter().all(|t| usable(&t["measurements"])) {
+                total += x.abs() / scale;
+                weight += 1;
+                continue;
+            }
         } else {
             missing.push(key);
         }
+        excluded.push(key);
     }
-    Ok(json!({"distance":round(total/f64::from(weight)),"delta":delta,"missing":missing}))
+    Ok(
+        json!({"distance":round(total/f64::from(weight)),"delta":delta,"missing":missing,"excluded_from_score":excluded}),
+    )
 }
 
 fn ranking(
@@ -138,6 +151,7 @@ fn ranking(
     filters: &Value,
     baseline: &Value,
     section: &Value,
+    live: &Value,
 ) -> Reply {
     let mut candidates = Vec::new();
     let mut points = Vec::new();
@@ -157,11 +171,22 @@ fn ranking(
             reasons.push(why);
         }
     }
+    if target["still_ringing"] == true
+        || takes
+            .iter()
+            .any(|v| v["measurements"]["still_ringing"] == true)
+    {
+        reasons
+            .push("A tail was still ringing at the end of the recording. Tail length is excluded.");
+    }
+    if super::reference::short(section, target) {
+        reasons.push("The song ended before the requested section finished.");
+    }
     let mut baseline_distance = None;
     for take in takes {
-        let f = features(take);
+        let f = features(take, live);
         let m = &take["measurements"];
-        let mut item = distance(target, m)?;
+        let mut item = distance(target, m, takes)?;
         if take["label"] == baseline["label"] {
             baseline_distance = item["distance"].as_f64();
         }
@@ -190,9 +215,12 @@ fn ranking(
             .unwrap_or_default()
             .total_cmp(&b["distance"].as_f64().unwrap_or_default())
     });
-    if candidates
-        .iter()
-        .any(|r| r["delta"]["attack_ms"].is_null() || r["delta"]["sustain_db"].is_null())
+    if !target["attack_ms"].is_number()
+        || !target["sustain_db"].is_number()
+        || takes.iter().any(|t| {
+            !t["measurements"]["attack_ms"].is_number()
+                || !t["measurements"]["sustain_db"].is_number()
+        })
     {
         reasons.push("A full rise or sustain window was missing. Compare the notes by ear.");
     }
@@ -204,16 +232,23 @@ fn ranking(
         .map(|v| json!({"revision":v["revision"],"scene":v["scene"]}))
         .collect();
     Ok(
-        json!({"target":section,"map":points,"neighbours":candidates,"baseline_distance":baseline_distance,"improvement":improvement,"tie":tie,
+        json!({"target":section,"seconds_measured":target["seconds"],"map":points,"neighbours":candidates,"baseline_distance":baseline_distance,"improvement":improvement,"tie":tie,
         "stop": if best.is_none() {"No qualifying sound."} else if tie {"Tie. Blind listening can decide."} else if improvement.is_some_and(|d| d<=0.) {"No improvement over baseline."} else {"Three-take budget exhausted. Audition the shortlist before another change."},
         "confidence":if reasons.is_empty(){"same passage"}else{"limited"},"reasons":reasons,
         "shortlist":shortlist}),
     )
 }
 
-pub(super) fn explore(t: &mut Tools, args: &Value, takes: &[Value], baseline: &Value) -> Reply {
+pub(super) fn explore(
+    t: &mut Tools,
+    args: &Value,
+    takes: &[Value],
+    baseline: &Value,
+    live: &Value,
+) -> Reply {
     let default = [json!({"label":baseline["label"]})];
-    let sections = if args["action"] == "match" {
+    let mix = args["action"] == "mix";
+    let sections = if args["action"] == "match" || mix {
         rows(args, "sections")
     } else {
         &default
@@ -224,6 +259,9 @@ pub(super) fn explore(t: &mut Tools, args: &Value, takes: &[Value], baseline: &V
     let start = Instant::now();
     let mut results = Vec::new();
     for section in sections {
+        if mix && !section["song"].is_string() {
+            return Err("Choose a backing song or stem to check overlap.".into());
+        }
         let report;
         let target = if section["song"].is_string() {
             if section.get("label").is_some() {
@@ -251,11 +289,27 @@ pub(super) fn explore(t: &mut Tools, args: &Value, takes: &[Value], baseline: &V
                 .ok_or("Supply a reference song or a revealed take label.")?;
             &take["measurements"]
         };
-        results.push(ranking(takes, target, &args["filters"], baseline, section)?);
+        results.push(if mix {
+            super::reference::overlap(takes, target, section)?
+        } else {
+            ranking(takes, target, &args["filters"], baseline, section, live)?
+        });
     }
+    if mix {
+        return Ok(
+            json!({"sections":results,"remaining_sections":&sections[results.len()..],
+            "method":"Per band, the smaller of each signal’s energy shares, in percent. Large overlaps suggest masking. This does not measure the actual mix level, timing or audibility.",
+            "next":"After reveal, choose Preview backing in DI and reamps. Set the backing start to the same offset, then toggle Mute backing to compare at a fixed guitar level. The browser plays a mono backing excerpt."}),
+        );
+    }
+    let overall = if results.len() == sections.len() {
+        super::reference::overall(&results, baseline)
+    } else {
+        Value::Null
+    };
     Ok(
-        json!({"baseline":baseline["label"],"remaining_sections":&sections[results.len()..],"sections":results,
-        "method":"Lower is closer. Mean absolute differences in units of 6 dB spectral RMS, 30 ms attack, 6 dB punch, 6 dB dynamics, 25 width points, 6 dB sustain and 0.5 s ring-out. Missing terms omitted. Sustain compares the next 100–300 ms to peak. Gain compares raw output RMS to recorded DI. Cost is a block count only. Measure CPU during playback.",
+        json!({"overall":overall,"baseline":baseline["label"],"remaining_sections":&sections[results.len()..],"sections":results,
+        "method":"Lower is closer. Mean absolute differences in units of 6 dB spectral RMS, 30 ms attack, 6 dB punch, 6 dB dynamics, 25 width points, 6 dB sustain and 0.5 s ring-out. Only terms measured in the target and every take count for each section. Equal weight per section. Sustain compares the next 100–300 ms to peak. Gain compares raw output RMS to recorded DI. Block count estimates cost. The optional p95 measurement is the current rig’s share of its audio deadline.",
         "next":"Send remaining sections separately. For a new blind test use audition with the original first and two alternatives, after the player discards the old comparison. A tie or rejection is valid."}),
     )
 }
@@ -271,15 +325,47 @@ mod tests {
         }
         let mut b = a.clone();
         b["lufs"] = (-30.).into();
-        assert_eq!(distance(&a, &b).unwrap()["distance"], 0.);
+        assert_eq!(distance(&a, &b, &[]).unwrap()["distance"], 0.);
         b["attack_ms"] = 40.into();
         b["sustain_db"] = (-9.).into();
-        let result = distance(&a, &b).unwrap();
+        let result = distance(&a, &b, &[]).unwrap();
         assert_eq!(result["delta"]["spectral_rms_db"], 0.);
         assert_eq!(result["distance"], 0.67);
         b["attack_ms"] = Value::Null;
-        assert!(distance(&a, &b).unwrap()["delta"]["attack_ms"].is_null());
+        assert!(distance(&a, &b, &[]).unwrap()["delta"]["attack_ms"].is_null());
     }
+    #[test]
+    fn missing_attack_and_truncated_decay_cannot_reward_one_candidate() {
+        let mut target = json!({"attack_ms":10,"ring_out_seconds":0.2});
+        for band in BANDS {
+            target["regions_db"][band] = (-10.).into();
+        }
+        let mut a = target.clone();
+        a["attack_ms"] = 100.into();
+        let mut b = target.clone();
+        b["attack_ms"] = Value::Null;
+        b["ring_out_seconds"] = 2.into();
+        b["still_ringing"] = true.into();
+        let takes = [json!({"measurements":a}), json!({"measurements":b})];
+        let d = distance(&target, &a, &takes).unwrap();
+        assert_eq!(d["distance"], 0.);
+        assert_eq!(d["delta"]["attack_ms"], 90.);
+        assert_eq!(distance(&target, &b, &takes).unwrap()["distance"], 0.);
+        assert!(
+            rows(&d, "excluded_from_score")
+                .iter()
+                .any(|v| v == "ring_out_seconds")
+        );
+    }
+
+    #[test]
+    fn measured_cost_filter_excludes_untimed_takes() {
+        let live = json!({"matching_label":"A","deadline_percent_p95":20});
+        let filter = json!({"deadline_percent_p95":[0,20]});
+        assert!(accepts(&features(&json!({"label":"A"}), &live), &filter).unwrap());
+        assert!(!accepts(&features(&json!({"label":"B"}), &live), &filter).unwrap());
+    }
+
     #[test]
     fn unknown_is_not_zero_and_ranges_are_inclusive() {
         let f = json!({"gain_db":0.});

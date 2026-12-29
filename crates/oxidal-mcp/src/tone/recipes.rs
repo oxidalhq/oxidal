@@ -7,7 +7,7 @@ use super::{Reply, Tools, Value, json, required, rows, text};
 use crate::recipe;
 use std::collections::BTreeMap;
 
-fn read(t: &mut Tools, id: &str) -> Reply {
+pub(super) fn read(t: &mut Tools, id: &str) -> Reply {
     if id.len() != 64 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err("Use the 64-digit revision from read_preset.".into());
     }
@@ -20,7 +20,7 @@ fn read(t: &mut Tools, id: &str) -> Reply {
     Ok(result.take())
 }
 
-fn detached(mut r: Value) -> Value {
+pub(super) fn detached(mut r: Value) -> Value {
     fn clean(v: &mut Value) {
         match v {
             Value::Object(m)
@@ -55,7 +55,7 @@ fn detached(mut r: Value) -> Value {
     r
 }
 
-fn proposal(t: &Tools, r: Value, why: &str) -> Reply {
+pub(super) fn proposal(t: &Tools, r: Value, why: &str) -> Reply {
     let r = detached(r);
     let shelf = t.shelf(String::new());
     let (_, levels, warnings) = recipe::build(&r, &shelf, "copy")?;
@@ -308,7 +308,7 @@ pub(super) fn family(t: &mut Tools, args: &Value) -> Reply {
             return proposal(t, r, "One block moved within its serial section.");
         }
         if let Some(size) = args.get("size") {
-            if !block["gear"].is_string() {
+            if !block["gear"].is_string() || matches!(role.as_str(), "cab" | "space") {
                 return Err("Only NAM models use Lite or Full.".into());
             }
             r.pointer_mut(slot).ok_or("Missing block.")?["size"] = size.clone();
@@ -472,36 +472,126 @@ fn pan(r: &mut Value, wide: bool) -> Result<(), String> {
     Err("No lane pan to change. Check stereo effects in isolation.".into())
 }
 
+fn mute_lane(scene: &mut Value, lane: &str) -> Result<(), String> {
+    let mix = scene["mix"]
+        .as_object_mut()
+        .ok_or("Choose a scene that mixes at least two parallel paths.")?;
+    let active = |v: &Value| v.as_f64().is_some_and(|n| n > 0.);
+    if !mix.get(lane).is_some_and(active) || !mix.iter().any(|(name, v)| name != lane && active(v))
+    {
+        return Err("Choose an active lane and leave another playing.".into());
+    }
+    mix.insert(lane.to_owned(), json!(0));
+    Ok(())
+}
+
+fn toggle(r: &mut Value, chosen: usize, key: &str) -> Result<(), String> {
+    let defaults: Vec<_> = recipe::blocks(r)
+        .into_iter()
+        .filter(|b| b["off"] == true)
+        .map(|b| b["key"].clone())
+        .collect();
+    let scenes = r["scenes"]
+        .as_array_mut()
+        .ok_or("This rig has no scenes.")?;
+    // Writing a scene list replaces every default bypass. Spell out all
+    // inherited states so an unrelated block stays off after the change.
+    for scene in scenes.iter_mut() {
+        if scene["off"].is_null() {
+            scene["off"] = json!(defaults);
+        }
+    }
+    let off = scenes[chosen]["off"]
+        .as_array_mut()
+        .ok_or("Expected a list of bypassed blocks.")?;
+    if off.iter().any(|k| k == key) {
+        off.retain(|k| k != key);
+    } else {
+        off.push(key.into());
+    }
+    // With no remaining bypass entry for this block the builder uses its
+    // initial state, so clear that state when enabling it in all scenes.
+    if defaults.iter().any(|v| v == key)
+        && !scenes
+            .iter()
+            .any(|s| rows(s, "off").iter().any(|k| k == key))
+    {
+        fn enable(v: &mut Value, key: &str) {
+            match v {
+                Value::Object(o)
+                    if o.get("key").is_some_and(|k| k == key)
+                        && (o.contains_key("effect") || o.contains_key("gear")) =>
+                {
+                    o.remove("off");
+                }
+                Value::Object(o) => o.values_mut().for_each(|v| enable(v, key)),
+                Value::Array(a) => a.iter_mut().for_each(|v| enable(v, key)),
+                _ => {}
+            }
+        }
+        enable(r, key);
+    }
+    Ok(())
+}
+
+fn repair_scene(r: &Value, take: &Value) -> Result<usize, String> {
+    let scenes = rows(r, "scenes");
+    if let Some(id) = take["scene"].as_str() {
+        return scenes
+            .iter()
+            .position(|s| s["id"] == id)
+            .ok_or_else(|| "The audition scene ID no longer matches this rig.".into());
+    }
+    if scenes.len() == 1 {
+        return Ok(0);
+    }
+    let scene = select(r, required(take, "scene_name")?)?;
+    scenes
+        .iter()
+        .position(|s| std::ptr::eq(s, scene))
+        .ok_or_else(|| "Choose a named scene.".into())
+}
+
 pub(super) fn repair(t: &mut Tools, args: &Value, take: &Value) -> Reply {
     let source = read(t, required(take, "revision")?)?;
     let mut r = source["recipe"].clone();
-    let chosen = rows(&r, "scenes")
-        .iter()
-        .position(|s| {
-            s["id"].is_string() && s["id"] == take["scene"] || s["name"] == take["scene_name"]
-        })
-        .or_else(|| (rows(&r, "scenes").len() == 1).then_some(0))
-        .ok_or("Choose a named scene for this repair.")?;
+    let chosen = repair_scene(&r, take)?;
     let goal = args["goal"].as_str().unwrap_or("headroom");
     let why = match goal {
         "lighter" => {
             reduce_model(t, &mut r)?;
             "Try one Full model at Lite. Check transient changes and measure CPU."
         }
+        "phase" => {
+            mute_lane(&mut r["scenes"][chosen], required(args, "lane")?)?;
+            "Mute one lane in this scene only. Recheck mono loss on the same DI and compare level matched. A change alone does not prove cancellation."
+        }
+        "bypass" => {
+            let block = slot_block(&r, required(args, "slot")?)?;
+            let key = required(block, "key")?.to_owned();
+            toggle(&mut r, chosen, &key)?;
+            "Toggle one block in this scene. Check raw peaks and pause noise as well as matched playback."
+        }
         "gate" | "noise" => {
-            let gate = recipe::blocks(&r)
-                .into_iter()
-                .find(|b| text(b, "effect").to_lowercase().contains("gate") && b["key"].is_string())
-                .ok_or("No keyed gate. Compare the same input with one gain stage bypassed.")?;
-            let key = gate["key"].clone();
-            let scene = &mut r["scenes"][chosen];
-            let mut off = rows(scene, "off").to_vec();
-            if off.contains(&key) {
-                off.retain(|k| k != &key);
-            } else {
-                off.push(key);
+            let shelf = t.shelf(String::new());
+            let mut gates = recipe::blocks(&r).into_iter().filter(|b| {
+                let Some(uri) = b["effect"].as_str() else {
+                    return false;
+                };
+                uri.to_lowercase().contains("gate")
+                    || shelf
+                        .plugins
+                        .iter()
+                        .any(|p| p["uri"] == uri && text(p, "name").to_lowercase().contains("gate"))
+            });
+            let gate = gates
+                .next()
+                .ok_or("No gate. Compare the same input with one gain stage bypassed.")?;
+            if gates.next().is_some() {
+                return Err("Several gates. Use bypass and choose one slot.".into());
             }
-            scene["off"] = json!(off);
+            let key = required(gate, "key")?.to_owned();
+            toggle(&mut r, chosen, &key)?;
             "Toggle the gate in this scene only. Compare quiet note endings and pauses on the same DI."
         }
         "mono" | "stereo" => {
@@ -509,6 +599,16 @@ pub(super) fn repair(t: &mut Tools, args: &Value, take: &Value) -> Reply {
             "Change one lane pan. Recheck mono loss and stereo balance in every scene."
         }
         "mix" => {
+            let peak = take["measurements"]["peak_dbfs"]
+                .as_f64()
+                .or_else(|| take["peak_dbfs"].as_f64())
+                .ok_or("Measure raw peak before lifting this scene.")?;
+            if peak + 1.5 > -1. {
+                return Err(
+                    "Insufficient peak margin. Lower the backing or test a different arrangement."
+                        .into(),
+                );
+            }
             adjust_level(&mut r["scenes"][chosen], 1.5)?;
             "Test a small lift against the backing track with the same mix. Check peak margin before playback."
         }
@@ -592,6 +692,34 @@ mod tests {
         assert_eq!(r["after"][0], cab);
     }
 
+    #[test]
+    fn phase_test_keeps_another_active_lane_and_its_gain() {
+        let mut scene = json!({"mix":{"a":0.3,"b":1,"c":0}});
+        assert!(mute_lane(&mut scene, "c").is_err());
+        mute_lane(&mut scene, "b").unwrap();
+        assert_eq!(scene["mix"], json!({"a":0.3,"b":0,"c":0}));
+        assert!(mute_lane(&mut scene, "a").is_err());
+    }
+    #[test]
+    fn bypass_test_preserves_unrelated_defaults_and_other_scenes() {
+        let mut r = json!({"before":[{"effect":"gate","key":"a","off":true},{"effect":"delay","key":"b","off":true}],
+            "scenes":[{"name":"One"},{"name":"Two"}]});
+        toggle(&mut r, 0, "a").unwrap();
+        assert_eq!(r["scenes"][0]["off"], json!(["b"]));
+        assert_eq!(r["scenes"][1]["off"], json!(["a", "b"]));
+        toggle(&mut r, 1, "a").unwrap();
+        assert!(r["before"][0].get("off").is_none());
+        assert_eq!(r["before"][1]["off"], true);
+    }
+    #[test]
+    fn scene_id_overrides_a_name_and_must_still_exist() {
+        let r = source("Echo");
+        assert_eq!(
+            repair_scene(&r, &json!({"scene":"old","scene_name":"Lead"})).unwrap(),
+            0
+        );
+        assert!(repair_scene(&r, &json!({"scene":"missing","scene_name":"Clean"})).is_err());
+    }
     #[test]
     fn repair_respects_scene_limits_and_pan_moves_one_lane() {
         let mut r = json!({"paths":{"x":[],"y":[]},"scenes":[{"level_db":11.5}]});
