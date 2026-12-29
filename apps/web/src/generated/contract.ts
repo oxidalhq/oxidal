@@ -924,6 +924,10 @@ export type TempoSource = 'tap' | 'song' | 'preset';
  * Delay repeat selected for the device's Tap tempo action.
  */
 export type TapNote = 'quarter' | 'dotted_eighth' | 'eighth' | 'eighth_triplet';
+export type PlayerState =
+  | ('empty' | 'ready' | 'playing' | 'paused' | 'ended')
+  | 'interrupted'
+  | 'unavailable';
 export type MorphMode =
   'toggle' | 'step' | 'freeze' | 'momentary' | 'expression' | 'positions';
 export type EditorAction =
@@ -1231,10 +1235,6 @@ export type StemRole =
  */
 export type PlayerPart = 'bass' | 'guitar';
 export type Origin = 'ui' | 'midi' | 'api';
-export type PlayerState =
-  | ('empty' | 'ready' | 'playing' | 'paused' | 'ended')
-  | 'interrupted'
-  | 'unavailable';
 export type VersionAction =
   | {
       action: 'create';
@@ -4335,7 +4335,27 @@ export interface Record {
   readings: Monitoring;
   recorded_at_ms: number;
   recorder_session: string;
+  rehearsal?: Rehearsal | null;
   schema: number;
+}
+export interface Rehearsal {
+  frame: number;
+  last_midi_ok?: boolean | null;
+  level_db: number;
+  midi_sequence: number;
+  notice: boolean;
+  planned?: PlannedCue | null;
+  rate?: number | null;
+  state: PlayerState;
+  track?: string | null;
+  underruns: number;
+}
+export interface PlannedCue {
+  at_ms: number;
+  preset_revision: string;
+  rest: boolean;
+  scene?: string | null;
+  timeline_revision: number;
 }
 /**
  * Device-local settings for a single base scene. @see docs/morph.md

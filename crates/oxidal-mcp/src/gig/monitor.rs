@@ -22,18 +22,22 @@ pub(super) fn load(m: &Value) -> Value {
         "late_blocks":a["deadline_misses"],"xruns":m["xruns"],"limited_frames":a["limited_frames"]})
 }
 
+fn loudest(m: &Value, direction: &str, field: &str) -> Option<f64> {
+    list(&m["audio"], direction)
+        .iter()
+        .filter_map(|v| v[field].as_f64())
+        .reduce(f64::max)
+        .filter(|_| fresh(m))
+}
+
 pub(super) fn sample(m: &Value, step: &str) -> Value {
-    let max_input = |field: &str| {
-        list(&m["audio"], "input")
-            .iter()
-            .filter_map(|v| v[field].as_f64())
-            .reduce(f64::max)
-    };
-    let peak = max_input("peak_dbfs").filter(|_| fresh(m));
-    let noise = max_input("rms_dbfs").filter(|_| fresh(m) && step == "silence");
+    let peak = loudest(m, "input", "peak_dbfs");
+    let noise = loudest(m, "input", "rms_dbfs").filter(|_| step == "silence");
+    let output = loudest(m, "output", "peak_dbfs");
     json!({"step":step,"sample":m["sequence"],"preset":m["preset"],"scene":m["scene_id"],
     "age_ms":m["audio_age_ms"],"input_peak_dbfs":peak,"input_headroom_db":peak.map(|p|-p),
-    "input_noise_rms_dbfs":noise,"live_load":load(m),
+    "output_peak_dbfs":output,"output_headroom_db":output.map(|p|-p),
+    "output_rms_dbfs":loudest(m,"output","rms_dbfs"),"input_noise_rms_dbfs":noise,"live_load":load(m),
     "advice": match peak{
         None=>"No fresh audio. Start the rig and repeat this step.",
         Some(p) if p>=0.=>"Input reached full scale. Lower the input gain and try again.",
@@ -49,12 +53,21 @@ pub(super) fn soundcheck(d: &Device, args: &Value) -> Result<Value, String> {
         "Switch to lead. Compare the level with rhythm.",
         "Let a sustained chord ring across the busiest switch. Check late blocks and tails.",
         "Damp the strings without muting the input. Measure the noise floor."
-    ],"scope":"Call with step during each phrase. Each reading is a snapshot of the loudest input channel. Load counters cover the worker lifetime. No audio is recorded."});
+    ],"scope":"Call with step during each phrase. For a recorded phrase, supply from_ms and to_ms. Channel maxima are sampled. Output includes backing playback. Load counters cover the worker lifetime. No audio is recorded."});
+    let window = args.get("from_ms").is_some() || args.get("to_ms").is_some();
+    if window && args.get("step").is_none() {
+        return Err("Choose the soundcheck step performed throughout the time range.".into());
+    }
     if let Some(step) = args.get("step") {
         let label = step
             .as_str()
             .filter(|s| STEPS.contains(s))
             .ok_or("Choose one of the five soundcheck steps.")?;
+        if window {
+            let interval = bounds(args)?;
+            report["interval"] = phrase(&d.get("monitor/history")?, label, interval)?;
+            return Ok(report);
+        }
         let m = d.get("monitor")?;
         report["reading"] = sample(&m, label);
         let index = STEPS.iter().position(|s| *s == label).unwrap();
@@ -106,12 +119,73 @@ fn history_counts(m: &Value) -> [Option<u64>; 5] {
     ]
 }
 
-pub(super) fn review(history: &Value, args: &Value) -> Result<Value, String> {
+fn bounds(args: &Value) -> Result<(u64, u64), String> {
     let start = bound(args, "from_ms", 0)?;
     let end = bound(args, "to_ms", u64::MAX)?;
     if start > end {
         return Err("The end must not precede the start.".into());
     }
+    Ok((start, end))
+}
+
+#[derive(Default)]
+struct Phrase {
+    samples: usize,
+    input: Option<f64>,
+    noise: Option<f64>,
+    output: Option<f64>,
+    rms: Option<f64>,
+    load: Option<f64>,
+}
+
+fn phrase(history: &Value, label: &str, (start, end): (u64, u64)) -> Result<Value, String> {
+    let mut groups = std::collections::BTreeMap::new();
+    let mut stale = 0;
+    let max = |a: Option<f64>, b: Option<f64>| a.into_iter().chain(b).reduce(f64::max);
+    for record in history["records"]
+        .as_array()
+        .ok_or("Monitor records unavailable.")?
+    {
+        let at = record["recorded_at_ms"]
+            .as_u64()
+            .ok_or("Missing monitor time.")?;
+        if !(start..=end).contains(&at) {
+            continue;
+        }
+        let m = &record["readings"];
+        if !fresh(m) {
+            stale += 1;
+            continue;
+        }
+        let key = (
+            record["audio_session"].as_str(),
+            m["preset"]["kind"].as_str(),
+            m["preset"]["id"].as_str(),
+            m["scene_id"].as_str(),
+        );
+        let group = groups.entry(key).or_insert_with(Phrase::default);
+        group.samples += 1;
+        group.input = max(group.input, loudest(m, "input", "peak_dbfs"));
+        if label == "silence" {
+            group.noise = max(group.noise, loudest(m, "input", "rms_dbfs"));
+        }
+        group.output = max(group.output, loudest(m, "output", "peak_dbfs"));
+        group.rms = max(group.rms, loudest(m, "output", "rms_dbfs"));
+        group.load = max(group.load, load(m)["p95_percent"].as_f64());
+    }
+    let scenes = groups.into_iter().map(|((session,kind,id,scene),group)| json!({
+        "session":session,"kind":kind,"preset":id,"scene":scene,"samples":group.samples,
+        "input_headroom_db":group.input.map(|p|-p),"input_noise_max_rms_dbfs":group.noise,
+        "output_headroom_db":group.output.map(|p|-p),"output_max_rms_dbfs":group.rms,"max_p95_percent":group.load
+    })).collect::<Vec<_>>();
+    Ok(
+        json!({"step":label,"scenes":scenes,"stale_samples":stale,"dropped_samples":history["dropped_samples"],
+        "storage_error":history["storage_error"],"scope":"Recent monitor samples only. Short peaks can be missed. Compare the same phrase across scenes. Empty scenes mean no fresh measurements."}),
+    )
+}
+
+pub(super) fn review(history: &Value, args: &Value) -> Result<Value, String> {
+    let (start, end) = bounds(args)?;
     let mut timeline = vec![];
     let mut rows = vec![];
     let mut previous: Option<&Value> = None;
@@ -166,6 +240,7 @@ pub(super) fn review(history: &Value, args: &Value) -> Result<Value, String> {
                 "preset":m["preset"],"scene":m["scene_id"],"sound_or_entry_changed":changed && previous.is_some(),
                 "since_previous_sample":changes,"load":load(m)}));
         }
+        super::rehearsal::events(record, previous, &mut timeline);
         previous = Some(record);
     }
     let array = |k: &str| match args.get(k) {
@@ -185,6 +260,20 @@ pub(super) fn review(history: &Value, args: &Value) -> Result<Value, String> {
         }
     }
     let mut keep = vec![];
+    let mut chosen = BTreeSet::new();
+    for id in array("keep_recorded")? {
+        let key = id
+            .as_str()
+            .filter(|s| s.len() <= 128 && chosen.insert(*s))
+            .ok_or("Select distinct recorded adjustment IDs.")?;
+        let mut matches = timeline
+            .iter()
+            .filter(|e| e["kind"] == "adjustment" && e["detail"]["id"] == key);
+        let Some(event) = matches.next().filter(|_| matches.next().is_none()) else {
+            return Err("Select an unambiguous recorded adjustment in this review.".into());
+        };
+        keep.push(event.clone());
+    }
     for (index, e) in events.iter().enumerate() {
         let at = e["at_ms"]
             .as_u64()
@@ -218,6 +307,6 @@ pub(super) fn review(history: &Value, args: &Value) -> Result<Value, String> {
     Ok(
         json!({"samples":rows.len(),"timeline":timeline,"selected_for_review":keep,"saved":false,
         "dropped_samples":history["dropped_samples"],"skipped_records":history["skipped_records"],"storage_error":history["storage_error"],
-        "scope":"Recent device records only. Counter changes cover the interval between samples. Rapid changes can merge. Cue causes, MIDI, overrides and player interruptions require supplied observations. A preceding sample within five seconds is context only. Verify selected adjustments before saving separately."}),
+        "scope":"Recent device records only. Counter changes cover the interval between samples. Rapid changes can merge. Device events use the latest player report. A planned cue does not confirm a switch. A possible override is a departure from a previously matching sound with unknown cause. Only the latest MIDI outcome is known. Older histories lack player and MIDI observations. A preceding sample within five seconds is context only. Verify selected adjustments before saving separately."}),
     )
 }

@@ -3,8 +3,10 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 //! Bounded appliance history. Filesystem work never runs in a worker or meter sampler.
+mod rehearsal;
 use crate::{Shared, monitor::Monitoring};
 use axum::{Json, extract::State, http::header, response::IntoResponse};
+use rehearsal::{PlannedCue, Rehearsal};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -32,6 +34,8 @@ pub struct Record {
     pub elapsed_ms: u64,
     pub audio_session: Option<String>,
     pub readings: Monitoring,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rehearsal: Option<Rehearsal>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -46,6 +50,7 @@ pub struct History {
 #[derive(Debug)]
 pub(super) struct Journal {
     root: PathBuf,
+    cue: tokio::sync::watch::Sender<Option<(String, PlannedCue)>>,
     lock: Mutex<()>,
     dropped: AtomicU64,
     failed: std::sync::atomic::AtomicBool,
@@ -54,6 +59,7 @@ impl Journal {
     pub fn new(root: PathBuf) -> Self {
         Self {
             root,
+            cue: tokio::sync::watch::channel(None).0,
             lock: Mutex::new(()),
             dropped: AtomicU64::new(0),
             failed: false.into(),
@@ -202,6 +208,8 @@ pub(super) fn start(shared: std::sync::Weak<Shared>) {
     };
     let journal = owner.history.clone();
     let mut monitor = owner.monitor.clone();
+    let player = owner.player.subscribe();
+    let midi = owner.midi_action.subscribe();
     drop(owner);
     let (sender, mut receiver) = tokio::sync::mpsc::channel::<Record>(32);
     let writer = journal.clone();
@@ -226,7 +234,8 @@ pub(super) fn start(shared: std::sync::Weak<Shared>) {
             if readings.sequence == 0 {
                 continue;
             }
-            let key = change_key(&readings);
+            let rehearsal = journal.rehearsal(&player.borrow(), &midi.borrow());
+            let key = (change_key(&readings), rehearsal.change_key());
             if previous.as_ref() == Some(&key) && last_write.elapsed() < Duration::from_millis(4900)
             {
                 continue;
@@ -241,6 +250,7 @@ pub(super) fn start(shared: std::sync::Weak<Shared>) {
                 elapsed_ms: began.elapsed().as_millis() as u64,
                 audio_session,
                 readings,
+                rehearsal: Some(rehearsal),
             };
             if sender.try_send(record).is_err() {
                 journal.dropped.fetch_add(1, Ordering::Relaxed);
@@ -353,6 +363,7 @@ mod tests {
             elapsed_ms: 1,
             audio_session: Some("worker".into()),
             readings: Monitoring::default(),
+            rehearsal: None,
         };
         journal.append(&record).unwrap();
         OpenOptions::new()

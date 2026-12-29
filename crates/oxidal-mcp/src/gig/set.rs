@@ -214,6 +214,12 @@ pub(super) fn check(d: &Device, args: &Value) -> Result<Value, String> {
         .filter(|r| r["kind"] == "rig" && r["status"] != "blocked")
         .filter_map(|r| r["revision"].as_str())
         .collect();
+    let prepared: BTreeSet<_> = rows
+        .iter()
+        .filter(|r| r["kind"] == "rig" && r["status"] == "prepared")
+        .filter_map(|r| r["revision"].as_str())
+        .collect();
+    let prepare: Vec<_> = required.difference(&prepared).copied().collect();
     let missing: Vec<_> = required
         .iter()
         .filter(|rev| !list(&bank, "revisions").iter().any(|b| b == **rev))
@@ -225,12 +231,18 @@ pub(super) fn check(d: &Device, args: &Value) -> Result<Value, String> {
     let blocked = rows.iter().filter(|e| e["status"] == "blocked").count();
     let unmeasured = rows.iter().filter(|e| e["level"].is_null()).count();
     let monitor = d.get("monitor")?;
+    let host = &monitor["host"];
+    let available = host["memory_total_bytes"]
+        .as_u64()
+        .zip(host["memory_used_bytes"].as_u64())
+        .and_then(|(total, used)| total.checked_sub(used));
     Ok(
         json!({"preview_only":true,"revision":order["revision"],"entries":rows,
         "blocked":blocked,"loads_on_recall":waiting,"unmeasured":unmeasured,"waiting_for_gear":list(&order,"waiting").len(),
         "bank":{"unique_playable_rigs":required.len(),"saved_slots":list(&bank,"revisions").len(),"missing_from_bank":missing,
+            "prepared_playable_rigs":prepared.len(),"still_to_prepare":prepare,"memory_available_bytes":available,
             "all_prepared_now":!rows.is_empty()&&blocked==0&&waiting==0,"live_load":monitor::load(&monitor),
-            "capacity":"Only prepared entries have proved residency. Rehearse the busiest transitions before relying on this bank. Block counts do not predict CPU."},
+            "capacity":"Repeated songs share a prepared revision. Available RAM alone cannot guarantee that more rigs will fit. Rehearse the busiest transitions before relying on this bank. Block counts do not predict CPU."},
         "midi":midi,"emergency_rig":emergency,
         "guidance":"Try prepared alternatives first, then fewer blocks. Rehearse the listed occurrence and check its scene and level. No automatic substitution. Estimated jumps over 3 LU merit review."}),
     )

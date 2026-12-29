@@ -11322,6 +11322,32 @@
       "type": "string",
       "enum": ["idle", "listening", "done", "timeout"]
     },
+    "PlannedCue": {
+      "type": "object",
+      "properties": {
+        "at_ms": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "preset_revision": {
+          "type": "string"
+        },
+        "rest": {
+          "type": "boolean"
+        },
+        "scene": {
+          "type": ["string", "null"]
+        },
+        "timeline_revision": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["timeline_revision", "at_ms", "preset_revision", "rest"]
+    },
     "PlayerCommand": {
       "oneOf": [
         {
@@ -12868,6 +12894,16 @@
         "recorder_session": {
           "type": "string"
         },
+        "rehearsal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rehearsal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "schema": {
           "type": "integer",
           "format": "uint8",
@@ -12901,6 +12937,66 @@
       },
       "additionalProperties": false,
       "required": ["seconds"]
+    },
+    "Rehearsal": {
+      "type": "object",
+      "properties": {
+        "frame": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "last_midi_ok": {
+          "type": ["boolean", "null"]
+        },
+        "level_db": {
+          "type": "number",
+          "format": "float"
+        },
+        "midi_sequence": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "notice": {
+          "type": "boolean"
+        },
+        "planned": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlannedCue"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rate": {
+          "type": ["integer", "null"],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "state": {
+          "$ref": "#/$defs/PlayerState"
+        },
+        "track": {
+          "type": ["string", "null"]
+        },
+        "underruns": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "frame",
+        "level_db",
+        "notice",
+        "underruns",
+        "midi_sequence"
+      ]
     },
     "RehearsalEntry": {
       "type": "object",

@@ -547,6 +547,7 @@ impl Follower {
             .as_ref()
             .filter(|_| snapshot.state == PlayerState::Playing)
         else {
+            shared.history.observe_cue("", 0, None);
             self.stopped();
             return;
         };
@@ -558,6 +559,16 @@ impl Follower {
             return;
         };
         let timeline = shared.song_timelines.load(store, &source);
+        let begun = timeline.begun(track.rate, snapshot.frame);
+        shared.history.observe_cue(
+            &track.id,
+            timeline.revision,
+            timeline
+                .changes
+                .get(..begun)
+                .and_then(|past| past.last())
+                .filter(|_| timeline.following),
+        );
         let status = (timeline.following && !timeline.changes.is_empty())
             .then(|| crate::player::worker_host(shared))
             .flatten()
