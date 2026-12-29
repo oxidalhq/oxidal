@@ -9,7 +9,7 @@
  #include "ChainDomain.h"
  #include "ChainHistory.h"
  #include "AutoOffset.h"
-@@ -35,12 +37,27 @@
+@@ -35,12 +37,39 @@
  
  class TONE3000Processor;
  
@@ -35,10 +35,22 @@
 +    juce::ScopedLock lock(chainMutex);
 +    return pendingPresetId.isNotEmpty();
 +  }
++  // Preparation owner only, with no audio thread bound. Silent readiness blocks
++  // count as recent audio, so upstream would wait 250 ms for a fade that only
++  // this waiting thread could render. Forget them, make the edit at once and
++  // put the fade gain back: the prepared stream starts as it did before.
++  bool setOxidalPreparedSlimSize(const std::string& blockId, double size) {
++    const float gain = chainEditFadeGain.getCurrentValue();
++    lastAudioCallbackMs.store(0);
++    const bool applied = setBlockSlimSize(blockId, size);
++    if (!chainEditFadePending.load())
++      chainEditFadeGain.setCurrentAndTargetValue(gain);
++    return applied;
++  }
  
    void prepareToPlay(double sampleRate, int samplesPerBlock) override;
    void releaseResources() override;
-@@ -618,6 +635,14 @@ public:
+@@ -618,6 +647,14 @@ public:
    static juce::PropertiesFile::Options uiPreferencesOptions();
  
  private:
@@ -53,7 +65,7 @@
    // One lane of blocks. `lanes` (declared below) holds one per ChainSide.
    using Lane = std::vector<std::unique_ptr<ChainBlock>>;
  
-@@ -1271,6 +1296,8 @@ private:
+@@ -1271,6 +1308,8 @@ private:
    std::atomic<bool> tunerMuted{false};
    bool tunerMuteActive() const { return tunerMuted.load() && tuner.isEnabled(); }
  

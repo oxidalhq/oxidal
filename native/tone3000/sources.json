@@ -15,8 +15,11 @@
       "path": "plugin/include/Processor.h",
       "patch": "tone3000-Processor.h.patch",
       "before": "95114d0520cff48fc855cf7c96952c90822ea742cb12ec03a3483ef38b3be7f4",
-      "after": "48def5ef444bc343d22218a7620c19fec98beb61cca85d9fd98a756d2c60fce9",
-      "patch_sha256": "c2eb5a07c3a4471289edd5e78dba108c9840efe79b8e697745439edb25665062"
+      "after": "4811e05020e5b0d1365f2a5bc7bfd904ae08895a17c3ed25bb1dc95c5082dfcb",
+      "patch_sha256": "654be5f1fe15e385ebf5e07762cc322f4c7f907ad2c980d351a7ae0562221222",
+      "previous_after": [
+        "48def5ef444bc343d22218a7620c19fec98beb61cca85d9fd98a756d2c60fce9"
+      ]
     },
     {
       "namespace": "tone3000",

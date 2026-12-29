@@ -330,7 +330,12 @@ EXPORT int oxidal_t3k_set_block(void* ptr, const char* id, const char* parameter
       throw std::runtime_error("invalid block control");
     const juce::String name(parameter);
     if (name == "slimSize") {
-      if (!supportsSlim(e.processor.getStageRuntime(), juce::String(id)) || !e.processor.setBlockSlimSize(id, value))
+      if (!supportsSlim(e.processor.getStageRuntime(), juce::String(id)))
+        throw std::runtime_error("loaded block does not support model size");
+      // With no audio thread bound, this owner is the only thread that renders.
+      const bool playing = e.audioThread.load(std::memory_order_acquire) != std::thread::id{};
+      if (!(playing ? e.processor.setBlockSlimSize(id, value)
+                    : e.processor.setOxidalPreparedSlimSize(id, value)))
         throw std::runtime_error("loaded block does not support model size");
       return;
     }
