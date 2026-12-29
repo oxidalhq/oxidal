@@ -5,7 +5,7 @@
 //! Bank commands never use the set list's cold-load fallback.
 //! @see docs/library.md#gapless-preset-switching
 use super::*;
-use oxidal_engine::protocol::{RigAudioState, SceneCommand};
+use oxidal_engine::protocol::{MorphCommand, MorphGesture, RigAudioState, SceneCommand};
 use oxidal_presets::{BankProfile, CatalogStore, MidiMap};
 
 // The worker owns the playing rig. Never carry a switch role across a stop,
@@ -398,6 +398,7 @@ async fn select_scene(shared: &Shared, state: &RigAudioState, id: &str) -> Resul
 pub(crate) struct SongSound<'a> {
     pub revision: &'a str,
     pub scene: Option<&'a str>,
+    pub morph_target: Option<&'a str>,
     pub fade_ms: u32,
     pub song: Option<oxidal_engine::protocol::SongTime>,
 }
@@ -411,10 +412,40 @@ pub(crate) async fn song_sound(shared: &Shared, sound: SongSound<'_>) -> Result<
     let control = state.control.as_ref().ok_or("No playing rig")?;
     let (session, expected_revision) = (control.session.clone(), control.revision);
     let same = config.revision == sound.revision;
+    if let Some(target) = sound.morph_target {
+        let Some(base) = sound
+            .scene
+            .filter(|base| same && *base != target && control.scene.as_deref() == Some(base))
+        else {
+            return Err("Morph needs the saved preset version playing on its base scene".into());
+        };
+        let command = MorphCommand {
+            session,
+            expected_revision,
+            base: base.into(),
+            target: target.into(),
+            rise_ms: sound.fade_ms.max(10),
+            fall_ms: sound.fade_ms.max(10),
+            gesture: MorphGesture::Gate { down: true },
+        };
+        return shared
+            .rig_playback
+            .dispatch_at(
+                RigAudioCommand {
+                    session: state.session.clone(),
+                    expected_revision: state.revision,
+                    action: RigAudioAction::Morph { command },
+                },
+                None,
+                sound.song,
+            )
+            .await
+            .map(|_| ());
+    }
     let action = if same {
         let Some(scene) = sound
             .scene
-            .filter(|id| control.scene.as_deref() != Some(id))
+            .filter(|id| control.morph.is_some() || control.scene.as_deref() != Some(id))
         else {
             return Ok(());
         };

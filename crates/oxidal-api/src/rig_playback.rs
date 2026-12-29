@@ -469,6 +469,7 @@ impl Owner {
             WorkerRequest::Switch { .. }
                 | WorkerRequest::RecallSwitch { .. }
                 | WorkerRequest::Scene { .. }
+                | WorkerRequest::Morph { .. }
                 | WorkerRequest::HostUtility { .. }
         )
         .then(|| self.timed.take())

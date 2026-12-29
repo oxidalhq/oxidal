@@ -429,6 +429,8 @@ function TimelineSummary({
                 change.rest && 'Rest',
                 choice?.preset.name ?? change.preset,
                 scene?.name ?? change.scene,
+                change.morphTarget &&
+                  `Morph to ${choice?.scenes.find((s) => s.id === change.morphTarget)?.name ?? change.morphTarget}`,
                 ...parts,
                 change.fade ? `Fade ${change.fade} s` : 'Quick',
               ]

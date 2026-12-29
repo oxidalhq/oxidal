@@ -308,6 +308,11 @@ fn timeline_value(timeline: &Value) -> Value {
             if cue["scene"].is_null() {
                 cue["scene"] = Value::Null;
             }
+            if cue.get("morphTarget").is_some_and(Value::is_null)
+                && let Some(object) = cue.as_object_mut()
+            {
+                object.remove("morphTarget");
+            }
             if let Some(parts) = cue["room"].as_array_mut() {
                 for part in parts.iter_mut().filter(|v| v.is_object()) {
                     part["db"] = json!(part["db"].as_f64().map(|db| db as f32));
@@ -545,6 +550,20 @@ mod tests {
                 );
                 assert_eq!(restore(d, &entry, true).unwrap()["status"], "restored");
             },
+        );
+    }
+
+    #[test]
+    fn timeline_receipt_accepts_an_omitted_null_but_requires_the_morph_target() {
+        let mut request =
+            json!({"following":true,"changes":[{"id":"lead","scene":"base","morphTarget":null}]});
+        let receipt = json!({"following":true,"changes":[{"id":"lead","scene":"base"}]});
+        assert_eq!(timeline_value(&request), timeline_value(&receipt));
+        request["changes"][0]["morphTarget"] = json!("lead");
+        assert_ne!(timeline_value(&request), timeline_value(&receipt));
+        assert_eq!(
+            timeline_value(&request)["changes"][0]["morphTarget"],
+            "lead"
         );
     }
 

@@ -77,6 +77,9 @@ pub struct TimelineChange {
     pub preset: TimelinePreset,
     /// A scene ID of the preset. None keeps the scene it starts on.
     pub scene: Option<String>,
+    /// Move only continuous controls from the playing scene to this scene.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub morph_target: Option<String>,
     pub room: Vec<TimelineRoom>,
     /// Nothing to play: the guitar is silent and the track plays every part.
     pub rest: bool,
@@ -160,6 +163,13 @@ impl SongTimeline {
                 || self.changes[..i].iter().any(|c| c.id == change.id)
             {
                 return Err("Choose a preset for every change");
+            }
+            if let Some(target) = &change.morph_target
+                && (change.rest
+                    || !text(target, 128)
+                    || change.scene.as_ref().is_none_or(|base| base == target))
+            {
+                return Err("Morph needs two different scenes and cannot play during Rest");
             }
             if change.fade_ms > LONGEST_FADE_MS {
                 return Err("Choose a fade of up to 4 seconds");
@@ -515,6 +525,18 @@ pub(crate) fn follow(shared: Weak<Shared>) {
     });
 }
 
+// Morph runs in wall time. Match the track speed and shorten a late entry
+// to reach the target at the original end of the fade.
+fn morph_duration(change: &TimelineChange, rate: u32, now: f64, per_second: f64) -> Option<u32> {
+    change.morph_target.as_ref()?;
+    let end = frame(change.at_ms.saturating_add(change.fade_ms), rate);
+    Some(
+        ((end as f64 - now) * 1000.0 / per_second)
+            .round()
+            .clamp(10.0, 10000.0) as u32,
+    )
+}
+
 impl Follower {
     fn retry(&mut self, seq: u32, change: &TimelineChange) -> bool {
         if let Some((play, cue, attempts)) = &mut self.retry
@@ -639,7 +661,8 @@ impl Follower {
                 .as_ref()
                 .is_some_and(|(seq, made)| *seq == status.seq && made == change)
             {
-                if let Some(result) = self.apply(rig, change, status.seq, None).await {
+                let morph_ms = morph_duration(change, track.rate, now, per_second);
+                if let Some(result) = self.apply(rig, change, status.seq, None, morph_ms).await {
                     player
                         .timeline_notice(status.seq, source, result.err())
                         .await;
@@ -665,7 +688,11 @@ impl Follower {
             seq: status.seq,
             frame: at,
         };
-        if let Some(result) = self.apply(rig, next, status.seq, Some(song)).await {
+        let morph_ms = morph_duration(next, track.rate, at as f64, per_second);
+        if let Some(result) = self
+            .apply(rig, next, status.seq, Some(song), morph_ms)
+            .await
+        {
             self.clock.floor = at as f64;
             player
                 .timeline_notice(status.seq, source, result.err())
@@ -680,6 +707,7 @@ impl Follower {
         change: &TimelineChange,
         seq: u32,
         song: Option<SongTime>,
+        morph_ms: Option<u32>,
     ) -> Option<Result<(), String>> {
         let mut result = if change.rest {
             if rig.set_rest(true, change.fade_ms, song).await {
@@ -688,6 +716,12 @@ impl Follower {
             } else {
                 Err("Rest could not start".into())
             }
+        } else if let Some(fade_ms) = morph_ms {
+            let timed = TimelineChange {
+                fade_ms,
+                ..change.clone()
+            };
+            rig.select(&timed, self.resting, song).await
         } else {
             // While muted we can switch early, then fade the guitar in on the beat.
             rig.select(change, self.resting, song).await
@@ -695,7 +729,10 @@ impl Follower {
         if let Err(reason) = &result {
             if reason == NOT_LOADED {
                 result = Err(format!("{} is not loaded", change.preset.name));
-            } else if (!self.resting || change.rest) && self.retry(seq, change) {
+            } else if change.morph_target.is_none()
+                && (!self.resting || change.rest)
+                && self.retry(seq, change)
+            {
                 return None;
             }
         }
@@ -739,11 +776,15 @@ impl TimelineRig for Shared {
             .song_timelines
             .loaded(self, &change.preset)
             .ok_or(NOT_LOADED)?;
+        if change.morph_target.is_some() && (silent || revision != change.preset.revision) {
+            return Err("Morph needs the saved preset version playing on its base scene".into());
+        }
         song_sound(
             self,
             SongSound {
                 revision: &revision,
                 scene: change.scene.as_deref(),
+                morph_target: change.morph_target.as_deref(),
                 fade_ms: if silent { 0 } else { change.fade_ms },
                 song: song.filter(|_| !silent),
             },
@@ -795,6 +836,7 @@ mod tests {
                 revision: "abc".into(),
             },
             scene: None,
+            morph_target: None,
             room: vec![],
             rest: false,
             fade_ms: 0,
@@ -1054,6 +1096,53 @@ mod tests {
     }
 
     #[test]
+    fn morph_roundtrips_and_requires_an_explicit_base_and_distinct_target() {
+        let mut timeline = SongTimeline {
+            changes: vec![change("clean", 0)],
+            ..Default::default()
+        };
+        let legacy = serde_json::to_value(&timeline).unwrap();
+        assert!(legacy["changes"][0].get("morphTarget").is_none());
+        assert_eq!(
+            serde_json::from_value::<SongTimeline>(legacy).unwrap(),
+            timeline
+        );
+        timeline.changes[0].morph_target = Some("lead".into());
+        assert!(timeline.validate().is_err());
+        timeline.changes[0].scene = Some("lead".into());
+        assert!(timeline.validate().is_err());
+        timeline.changes[0].scene = Some("clean".into());
+        timeline.validate().unwrap();
+        let stored = serde_json::to_value(&timeline).unwrap();
+        assert_eq!(stored["changes"][0]["morphTarget"], "lead");
+        assert_eq!(
+            serde_json::from_value::<SongTimeline>(stored).unwrap(),
+            timeline
+        );
+        timeline.changes[0].rest = true;
+        assert!(timeline.validate().is_err());
+    }
+
+    #[tokio::test]
+    async fn morph_follows_speed_and_seek_without_replaying_a_refused_target() {
+        let mut cue = change("scene", 1000);
+        cue.fade_ms = 800;
+        cue.scene = Some("clean".into());
+        cue.morph_target = Some("lead".into());
+        let half_speed = 24_000.0;
+        assert_eq!(morph_duration(&cue, RATE, 48_000.0, half_speed), Some(1600));
+        assert_eq!(morph_duration(&cue, RATE, 72_000.0, half_speed), Some(600));
+        assert_eq!(morph_duration(&cue, RATE, 98_000.0, half_speed), Some(10));
+        let rig = TestRig::default();
+        let mut follower = Follower::default();
+        let result = follower.apply(&rig, &cue, 3, None, Some(600)).await;
+        assert_eq!(result, Some(Err("Scene unavailable".into())));
+        assert!(follower.retry.is_none());
+        // Compare future reports with the saved cue, never the adjusted duration.
+        assert_eq!(follower.made, Some((3, cue)));
+    }
+
+    #[test]
     fn fractional_millisecond_cues_use_the_same_frame_as_the_backing_track() {
         let timeline = SongTimeline {
             revision: 1,
@@ -1083,16 +1172,25 @@ mod tests {
         // Scheduled playback, then a jump straight into the same passage.
         for when in [Some(deadline), None] {
             rig.release.set(None);
-            assert_eq!(follower.apply(&rig, &clean, 7, None).await, Some(Ok(())));
-            assert_eq!(follower.apply(&rig, &rest, 7, None).await, Some(Ok(())));
+            assert_eq!(
+                follower.apply(&rig, &clean, 7, None, None).await,
+                Some(Ok(()))
+            );
+            assert_eq!(
+                follower.apply(&rig, &rest, 7, None, None).await,
+                Some(Ok(()))
+            );
             assert!(rig.muted.get());
             let warning = Some(Err("Lead is not loaded".to_owned()));
-            assert_eq!(follower.apply(&rig, &lead, 7, when).await, warning);
+            assert_eq!(follower.apply(&rig, &lead, 7, when, None).await, warning);
             assert_eq!(rig.release.get(), Some((150, when)));
             assert!(!rig.muted.get());
-            assert_eq!(follower.apply(&rig, &clean, 7, None).await, Some(Ok(())));
+            assert_eq!(
+                follower.apply(&rig, &clean, 7, None, None).await,
+                Some(Ok(()))
+            );
             rig.release.set(None);
-            assert_eq!(follower.apply(&rig, &lead, 8, None).await, warning);
+            assert_eq!(follower.apply(&rig, &lead, 8, None, None).await, warning);
             assert_eq!(rig.release.get(), None);
             assert!(!rig.muted.get());
         }
@@ -1111,28 +1209,36 @@ mod tests {
             frame: 96_000,
         });
         for _ in 0..2 {
-            assert_eq!(follower.apply(&rig, &rest, 1, None).await, Some(Ok(())));
+            assert_eq!(
+                follower.apply(&rig, &rest, 1, None, None).await,
+                Some(Ok(()))
+            );
             rig.release.set(None);
             assert_eq!(
-                follower.apply(&rig, &scene, 1, when).await,
+                follower.apply(&rig, &scene, 1, when, None).await,
                 Some(Err("Scene unavailable".into()))
             );
             assert_eq!(rig.release.get(), Some((0, when)));
             assert!(!rig.muted.get());
         }
-        assert_eq!(follower.apply(&rig, &rest, 1, None).await, Some(Ok(())));
+        assert_eq!(
+            follower.apply(&rig, &rest, 1, None, None).await,
+            Some(Ok(()))
+        );
         rig.reject_release.set(true);
         for _ in 0..TRIES {
-            assert_eq!(follower.apply(&rig, &scene, 1, None).await, None);
+            assert_eq!(follower.apply(&rig, &scene, 1, None, None).await, None);
         }
         assert_eq!(
-            follower.apply(&rig, &scene, 1, None).await,
+            follower.apply(&rig, &scene, 1, None, None).await,
             Some(Err(RELEASE_FAILED.into()))
         );
         assert!(follower.resting);
         rig.reject_release.set(false);
         assert_eq!(
-            follower.apply(&rig, &change("clean", 3000), 1, None).await,
+            follower
+                .apply(&rig, &change("clean", 3000), 1, None, None)
+                .await,
             Some(Ok(()))
         );
         assert!(!rig.muted.get());
@@ -1145,14 +1251,17 @@ mod tests {
         let mut rest = change("rest", 2000);
         rest.rest = true;
         let lead = change("lead", 3000);
-        assert_eq!(follower.apply(&rig, &rest, 1, None).await, Some(Ok(())));
+        assert_eq!(
+            follower.apply(&rig, &rest, 1, None, None).await,
+            Some(Ok(()))
+        );
         rig.reject_release.set(true);
-        assert_eq!(follower.apply(&rig, &lead, 1, None).await, None);
+        assert_eq!(follower.apply(&rig, &lead, 1, None, None).await, None);
         assert_eq!(follower.made, Some((1, rest)));
         assert!(rig.muted.get());
         rig.reject_release.set(false);
         assert!(matches!(
-            follower.apply(&rig, &lead, 1, None).await,
+            follower.apply(&rig, &lead, 1, None, None).await,
             Some(Err(_))
         ));
         assert!(!rig.muted.get());
@@ -1165,14 +1274,17 @@ mod tests {
         let rig = TestRig::default();
         let mut rest = change("rest", 2000);
         rest.rest = true;
-        assert_eq!(follower.apply(&rig, &rest, 1, None).await, Some(Ok(())));
+        assert_eq!(
+            follower.apply(&rig, &rest, 1, None, None).await,
+            Some(Ok(()))
+        );
         let lead = change("lead", 3000);
         rig.reject_release.set(true);
         for _ in 0..TRIES {
-            assert_eq!(follower.apply(&rig, &lead, 1, None).await, None);
+            assert_eq!(follower.apply(&rig, &lead, 1, None, None).await, None);
         }
         // A seek starts another play. Its first refusal must not use the old budget.
-        assert_eq!(follower.apply(&rig, &lead, 2, None).await, None);
+        assert_eq!(follower.apply(&rig, &lead, 2, None, None).await, None);
         follower.leave_cue(&rig).await;
         assert!(follower.resting);
         assert!(follower.made.is_none());
@@ -1247,6 +1359,82 @@ mod tests {
                 db: Some(3.0),
             }];
         }));
+    }
+
+    // Drive the same follower as live playback without an editor or MCP connection.
+    #[tokio::test]
+    async fn forty_five_minutes_of_repeated_set_entries_follow_transport_sequences() {
+        #[derive(Default)]
+        struct SetRig {
+            selections: std::cell::Cell<u32>,
+            muted: std::cell::Cell<bool>,
+        }
+        impl TimelineRig for SetRig {
+            async fn select(
+                &self,
+                cue: &TimelineChange,
+                silent: bool,
+                _: Option<SongTime>,
+            ) -> Result<(), String> {
+                assert_eq!(silent, self.muted.get());
+                self.selections.set(self.selections.get() + 1);
+                if cue.id == "missing" {
+                    Err(NOT_LOADED.into())
+                } else {
+                    Ok(())
+                }
+            }
+
+            async fn set_rest(&self, on: bool, _: u32, _: Option<SongTime>) -> bool {
+                assert_ne!(self.muted.replace(on), on);
+                true
+            }
+        }
+        let player = Player::load(std::path::PathBuf::new(), None);
+        let rig = SetRig::default();
+        let mut follower = Follower::default();
+        let mut rest = change("rest", 120_000);
+        rest.rest = true;
+        let timeline = SongTimeline {
+            revision: 1,
+            following: true,
+            changes: vec![
+                change("intro", 0),
+                rest,
+                change("missing", 135_000),
+                change("return", 240_000),
+            ],
+        };
+        for entry in 0..9 {
+            let track = crate::player::CuedTrack {
+                id: SONG.into(),
+                title: "Reprise".into(),
+                frames: 300 * u64::from(RATE),
+                rate: RATE,
+                channels: 1,
+                trim_db: 0.0,
+            };
+            player.test_transport(track, Some(0), None).await;
+            let seq = player.playing_sequence(SONG).await.unwrap();
+            let snapshot = player.subscribe().borrow().clone();
+            for second in 0..300 {
+                let status = BackingStatus {
+                    seq,
+                    frame: second * u64::from(RATE),
+                    playing: true,
+                    ended: false,
+                    underruns: 0,
+                    missing: false,
+                };
+                follower
+                    .advance(&rig, &player, SONG, &timeline, &snapshot, Some(status))
+                    .await;
+                assert_eq!(rig.muted.get(), (120..135).contains(&second));
+                // No repeated selection can overwrite a manual override between cues.
+                let expected = 1 + u32::from(second >= 135) + u32::from(second >= 240);
+                assert_eq!(rig.selections.get(), entry * 3 + expected);
+            }
+        }
     }
 
     #[test]

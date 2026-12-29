@@ -5545,6 +5545,10 @@ export interface TimelineChange {
    */
   fadeMs: number;
   id: string;
+  /**
+   * Move only continuous controls from the playing scene to this scene.
+   */
+  morphTarget?: string | null;
   preset: TimelinePreset;
   /**
    * Nothing to play: the guitar is silent and the track plays every part.

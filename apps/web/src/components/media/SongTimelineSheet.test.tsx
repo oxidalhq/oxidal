@@ -551,3 +551,44 @@ it('retains unloaded preset details for an undo during a save', async () => {
   });
   drafts.close('song');
 });
+
+it('preserves the saved Morph version across a split and clears the target on a scene change', async () => {
+  const device = song();
+  const original = { ...preset, revision: 'r1' };
+  device.write({
+    expected: 4,
+    following: true,
+    changes: [
+      {
+        id: 'lead',
+        atMs: 0,
+        scene: 's1',
+        preset: original,
+        morphTarget: 's2',
+        room: [],
+        rest: false,
+        fadeMs: 900,
+      },
+    ],
+  });
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Split' }));
+  click('Sound');
+  expect(screen.getByRole('button', { name: 'Morph to Lead' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  click('Lead');
+  await waitFor(() => expect(device.read().revision).toBe(6));
+  expect(device.read().changes[0]).toMatchObject({
+    preset: original,
+    scene: 's1',
+    morphTarget: 's2',
+    fadeMs: 900,
+  });
+  expect(device.read().changes[1]).toMatchObject({
+    preset: original,
+    scene: 's2',
+  });
+  expect(device.read().changes[1]).not.toHaveProperty('morphTarget');
+});

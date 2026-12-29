@@ -160,10 +160,13 @@ export function SongTimeline(props: {
   const after = clips[index + 1];
   const nameOf = (id: string) =>
     presets.find((preset) => preset.id === id)?.name ?? 'Missing preset';
-  const sceneOf = (c: SongChange) =>
-    presets
-      .find((preset) => preset.id === c.preset)
-      ?.scenes.find((scene) => scene.id === c.scene)?.name;
+  const sceneOf = (c: SongChange) => {
+    const scenes = presets.find((preset) => preset.id === c.preset)?.scenes;
+    const base = scenes?.find((scene) => scene.id === c.scene)?.name;
+    if (!c.morphTarget) return base;
+    const target = scenes?.find((scene) => scene.id === c.morphTarget)?.name;
+    return `${base ?? c.scene} → ${target ?? c.morphTarget}`;
+  };
   const sound = (c: SongChange) =>
     c.rest
       ? 'Rest'
@@ -176,7 +179,19 @@ export function SongTimeline(props: {
   }
   const edit = (id: string, patch: Partial<SongChange>, step?: string) =>
     save(
-      clips.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+      clips.map((c) => {
+        if (c.id !== id) return c;
+        const next = { ...c, ...patch };
+        if (next.preset !== c.preset) delete next.savedPreset;
+        if (
+          next.rest ||
+          next.scene !== c.scene ||
+          next.preset !== c.preset ||
+          !next.morphTarget
+        )
+          delete next.morphTarget;
+        return next;
+      }),
       step,
     );
   const snap = (time: number) => Math.max(0, Math.min(duration, toMs(time)));
@@ -1105,6 +1120,27 @@ function SoundTool({ clip, presets, edit }: ToolProps) {
           onChange={(scene) => edit(clip.id, { scene })}
         />
       )}
+      {!clip.rest &&
+        clip.scene &&
+        (clip.morphTarget || (preset?.scenes.length ?? 0) > 1) && (
+          <div className="grid gap-1">
+            <Choices
+              label="Morph"
+              value={clip.morphTarget ?? ''}
+              options={[
+                ['', 'No Morph'],
+                ...(preset?.scenes ?? [])
+                  .filter((s) => s.id !== clip.scene)
+                  .map((s): [string, string] => [s.id, `Morph to ${s.name}`]),
+              ]}
+              onChange={(morphTarget) => edit(clip.id, { morphTarget })}
+            />
+            <p className="text-xs text-muted-foreground">
+              Start on this scene before the cue. Only smooth controls move,
+              over the fade time.
+            </p>
+          </div>
+        )}
     </div>
   );
 }

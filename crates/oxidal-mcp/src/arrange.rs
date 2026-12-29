@@ -38,6 +38,7 @@ pub(crate) fn schema() -> Value {
             "sheet_line":{"type":"integer","minimum":1,"description":"Use an unambiguous saved sheet marker instead of at_ms."},
             "preset":{"type":"string","description":"Preset ID or revision from the choices."},
             "scene":{"type":["string","null"],"description":"Scene ID or unique name. Null uses the default scene."},
+            "morph_to":{"type":["string","null"],"description":"Move continuous controls from the playing scene to this scene ID or unique name over fade_ms. Set null to clear. Requires the exact version and base scene already playing."},
             "rest":flag,"guitar_db":{"type":["number","null"],"minimum":-60,"maximum":0,"description":"Null mutes the guitar stem. Rest plays all available backing parts."},
             "fade_ms":{"type":"integer","minimum":0,"maximum":4000},
             "repeat_of":{"type":"string","description":"Reuse an earlier cue ID in this draft. Resend this plan to propagate changes. Saved cues are independent."}
@@ -130,6 +131,10 @@ pub(crate) fn run(device: &Device, args: &Value) -> Result<Value> {
     let mut result = plan(args, &view, &timing, &marks, duration)?;
     result["sheet"] = json!({"revision":page["revision"],"sections":marks});
     result["backing"] = sheet::backing(&tracks, song);
+    if !marks.is_empty() {
+        result["one_guitar"] =
+            sheet::suggestions(&marks, &result["backing"], list(&view, "presets"));
+    }
     result["detected_bpm"] = timing["bpm"].clone();
     Ok(result)
 }
@@ -195,8 +200,15 @@ fn cue(section: &Value, base: &Value, choices: &[Value], id: &str, pos: u64) -> 
     } else {
         &Value::Null
     };
-    let scene = scene(selected, section.get("scene").unwrap_or(previous))?;
+    let base_scene = scene(selected, section.get("scene").unwrap_or(previous))?;
     let rest = flag(section, "rest", base["rest"] == true)?;
+    let target = match section.get("morph_to") {
+        Some(target) => scene(selected, target)?,
+        None if !rest && current == preset && base_scene == *previous => {
+            base["morphTarget"].clone()
+        }
+        None => Value::Null,
+    };
     let mut room = list(base, "room").to_vec();
     if let Some(db) = section.get("guitar_db") {
         if rest {
@@ -214,9 +226,11 @@ fn cue(section: &Value, base: &Value, choices: &[Value], id: &str, pos: u64) -> 
         base["fadeMs"].as_u64().unwrap_or(0),
         4000,
     )?;
-    Ok(
-        json!({"id":id,"atMs":pos,"preset":preset,"scene":scene,"room":room,"rest":rest,"fadeMs":fade}),
-    )
+    let mut row = json!({"id":id,"atMs":pos,"preset":preset,"scene":base_scene,"room":room,"rest":rest,"fadeMs":fade});
+    if !target.is_null() {
+        row["morphTarget"] = target;
+    }
+    Ok(row)
 }
 
 fn copy_range(changes: &mut Vec<Value>, copy: &Value, duration: u64) -> Result<()> {
@@ -326,8 +340,14 @@ fn transition(changes: &[Value], pos: u64, width: u64, duration: u64) -> Value {
     let previous = pos.checked_sub(1).and_then(point);
     let next = point(pos);
     let mut out = json!({"from_ms":start,"to_ms":end,"at_ms":pos,"before":previous,"after":next,
+        "window_start":point(start),"window_end":point(end),
         "changes_in_window":changes.iter().filter(|c|(start..=end).contains(&at(c))).map(|c|&c["id"]).collect::<Vec<_>>()});
-    if let (Some(a), Some(b)) = (previous, next)
+    if let Some(cue) = next.filter(|cue| cue["morphTarget"].is_string()) {
+        let ms = cue["fadeMs"].as_u64().unwrap_or_default().max(10);
+        out["morph"] = json!({"base":cue["scene"],"target":cue["morphTarget"],"revision":cue["preset"]["revision"],
+            "start_ms":at(cue),"end_ms":at(cue)+ms,
+            "instruction":"Keep the exact version on the base scene. The worker moves continuous gains and smooth LV2 controls only. It refuses a pair without smooth changes."});
+    } else if let (Some(a), Some(b)) = (previous, next)
         && a["preset"] == b["preset"]
         && a["rest"] == false
         && b["rest"] == false
@@ -371,6 +391,27 @@ fn validate(changes: &[Value], choices: &[Value], duration: u64) -> Result<Vec<S
         {
             return Err("Invalid cue in snapshot.".into());
         }
+        if let Some(target) = c.get("morphTarget").filter(|v| !v.is_null()) {
+            if target
+                .as_str()
+                .is_none_or(|s| s.is_empty() || s.len() > 128)
+                || c["scene"].as_str().is_none_or(str::is_empty)
+                || *target == c["scene"]
+                || c["rest"] == true
+            {
+                return Err("Morph needs two different scenes and cannot play during Rest.".into());
+            }
+            if i == 0
+                || changes[i - 1]["rest"] == true
+                || changes[i - 1]["preset"] != *preset
+                || changes[i - 1]["scene"] != c["scene"]
+                || !changes[i - 1]["morphTarget"].is_null()
+            {
+                issues.push(format!(
+                    "Select the exact base scene before Morph cue {id}."
+                ));
+            }
+        }
         let mut roles = std::collections::BTreeSet::new();
         for part in list(c, "room") {
             let role = part["role"].as_str().ok_or("Missing stem role.")?;
@@ -390,7 +431,9 @@ fn validate(changes: &[Value], choices: &[Value], duration: u64) -> Result<Vec<S
             p["loaded"] == true
                 && p["preset"]["revision"] == preset["revision"]
                 && p["preset"]["id"] == preset["id"]
-                && (c["scene"].is_null() || list(p, "scenes").iter().any(|s| s["id"] == c["scene"]))
+                && ["scene", "morphTarget"].iter().all(|key| {
+                    c[*key].is_null() || list(p, "scenes").iter().any(|s| s["id"] == c[*key])
+                })
         }) {
             issues.push(format!(
                 "Load the exact preset and check its scene for {id}."
@@ -495,6 +538,8 @@ mod tests {
     fn clean_to_dirt_switch_keeps_the_original_for_restore() {
         let mut view = view();
         let output = preview(&arrangement(), &view).unwrap();
+        assert_eq!(output["preview"]["window_start"]["scene"], "a");
+        assert_eq!(output["preview"]["window_end"]["scene"], "b");
         assert_eq!(output["preview"]["before"]["scene"], "a");
         assert_eq!(output["preview"]["after"]["scene"], "b");
         assert_eq!(output["preview"]["morph_check"]["args"]["target"], "b");
@@ -514,6 +559,46 @@ mod tests {
         );
         view["source"] = json!("other");
         assert!(preview(&args, &view).is_err());
+    }
+
+    #[test]
+    fn morph_preview_edits_and_restore_keep_the_saved_target() {
+        let mut view = view();
+        let mut args = arrangement();
+        args["sections"][1]["scene"] = json!("Clean");
+        args["sections"][1]["morph_to"] = json!("Dirt");
+        args["performance"] = json!(true);
+        let output = preview(&args, &view).unwrap();
+        let save = &output["timeline_args"]["save"];
+        assert_eq!(output["preview"]["morph"]["end_ms"], 240200);
+        assert_eq!(save["changes"][1]["morphTarget"], "b");
+        view["timeline"] = json!({"revision":5,"changes":save["changes"],"following":true});
+        let edit = preview(&json!({"sections":[{"id":"next","at_ms":230000}]}), &view).unwrap();
+        assert_eq!(
+            edit["timeline_args"]["save"]["changes"][1]["morphTarget"],
+            "b"
+        );
+        let cleared = preview(&json!({"sections":[{"id":"next","morph_to":null}]}), &view).unwrap();
+        let cleared_changes = &cleared["timeline_args"]["save"]["changes"];
+        assert!(cleared_changes[1].get("morphTarget").is_none());
+        view["timeline"] = json!({"revision":6,"changes":cleared_changes,"following":true});
+        let undo = preview(&json!({"restore":cleared["snapshot"]}), &view).unwrap();
+        assert_eq!(undo["timeline_args"]["save"]["changes"], save["changes"]);
+        assert_eq!(undo["timeline_args"]["save"]["expected"], 6);
+    }
+
+    #[test]
+    fn morph_refuses_missing_duplicate_and_unprepared_scenes() {
+        let mut args = arrangement();
+        args["performance"] = json!(true);
+        for bad in ["Dirt", "Unknown"] {
+            args["sections"][1]["morph_to"] = json!(bad);
+            assert!(preview(&args, &view()).is_err());
+        }
+        args["sections"][1]["morph_to"] = json!("Clean");
+        let output = preview(&args, &view()).unwrap();
+        assert!(output["timeline_args"].is_null());
+        assert_eq!(output["preload_checks_passed"], false);
     }
 
     #[test]
@@ -563,7 +648,7 @@ mod tests {
                 let v=match path.trim_start_matches('/').trim_start_matches("api/v1/"){
                     "media/songs/mix/timeline"=>view(),
                     "media/assets/song/timing"=>Value::Null,
-                    "media/songs/song"=>json!({"splits":[{"mode":"six"}],"mixes":[{"asset":"mix","recipe":{"guitar":{"muted":false}}}]}),
+                    "media/songs/song"=>json!({"splits":[{"id":"s","mode":"six"}],"mixes":[{"asset":"mix","split":"s","recipe":{"guitar":{"muted":false}}}]}),
                     "media"=>json!({"assets":[{"id":"song","renders":[{"frames":14400000,"rate":48000}]}]}),
                     "media/sheets/words"=>json!({"source":"## Verse","format":"markdown","section_cues":[{"asset":"song","name":"Verse","rate":48000,"a":48000}]}),
                     "presets/rigs/r2"=>json!({"manifest":{"id":"second","name":"Other","extensions":{"urn:oxidal:scenes:1":{"scenes":[{"id":"solo","name":"Solo"}]}}}}),
@@ -578,6 +663,7 @@ mod tests {
         assert_eq!(result["timeline_args"]["source"], "song");
         assert_eq!(result["markers"][0]["at_ms"], 1000);
         assert_eq!(result["backing"]["selected_has_unmuted_guitar"], true);
+        assert_eq!(result["one_guitar"]["sections"][0]["guitar_db"], -12);
         assert_eq!(result["timeline_args"]["save"]["changes"][0]["rest"], true);
         assert_eq!(
             result["timeline_args"]["save"]["changes"][0]["scene"],

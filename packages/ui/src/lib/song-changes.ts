@@ -12,6 +12,9 @@ export type SongChange = {
   at: number;
   preset: string;
   scene: string;
+  /** Keep the original version when splitting or moving a saved cue. */
+  savedPreset?: { id: string; name: string; revision: string };
+  morphTarget?: string;
   /** Parts of the track that make room: muted, or turned down by so many dB. */
   room: Record<string, 'mute' | number>;
   /** Nothing to play: the guitar is silent and the track plays every part. */

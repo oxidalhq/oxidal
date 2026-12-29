@@ -144,7 +144,18 @@ guitar stem back from 4:00.
 - If another screen changed the song, **Compare with device** shows both copies.
   Keep editing, discard your draft and reload, or replace the revision you
   reviewed with your draft. If the saved revision changes again, compare again.
-- Jumping to any place in the song gives the sound of that place.
+- Jumping into a clip selects its sound when available. A Morph clip needs
+  its base scene playing first.
+- To move selected controls, choose **Sound**, select the same scene as the
+  previous clip and choose **Morph to** with a different scene. Set the fade
+  time. [Morph](morph.md) changes only path levels and smooth LV2 controls.
+  It leaves bypass, stepped controls and the saved scenes alone. Select the
+  base scene again with **No Morph** on a later clip to return.
+- In MCP, use `arrange` with `scene`, `morph_to` and `fade_ms` on a section.
+  Review `preview_ms` at its start. Set `morph_to` to null to clear it.
+  The timeline stores scene IDs in `scene` and `morphTarget`.
+- The fade uses the playback speed at the cue. Jumping into the fade
+  shortens the remaining move. A manual change lasts until the next cue.
 - Turn **Follow** off to play the song without its changes. They stay saved.
 - A rest ends when the song stops, so your guitar always comes back.
 - Protect lets you turn **Follow** on or off. It blocks changes to the clips.
@@ -157,7 +168,9 @@ Limits:
   applies if the requested scene cannot start after a rest. If the guitar cannot
   come back, the timeline warns you. Stop playback to end the rest.
 - If the loaded preset is a newer version of the one you chose, the song uses
-  the loaded version.
+  the loaded version. A Morph needs the exact saved version and the named
+  base scene already playing. If either is missing, or no smooth controls
+  differ, the timeline reports the problem and leaves the sound alone.
 - Levels for the parts of the track need a split song that plays its stems.
 - Stem levels change at the exact sample. A preset, scene or rest is sent early
   and starts within a few milliseconds of its time.

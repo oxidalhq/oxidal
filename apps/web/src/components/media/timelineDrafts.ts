@@ -21,6 +21,8 @@ export const fromDevice = (change: DeviceChange): SongChange => ({
   id: change.id,
   at: change.atMs / 1000,
   preset: change.preset.id,
+  savedPreset: change.preset,
+  ...(change.morphTarget ? { morphTarget: change.morphTarget } : {}),
   scene: change.scene ?? '',
   room: Object.fromEntries(
     change.room.map(({ role, db }) => [partName(role), db ?? 'mute']),
@@ -31,11 +33,16 @@ export const fromDevice = (change: DeviceChange): SongChange => ({
 
 function toDevice(change: SongChange, view: SongTimelineView): DeviceChange {
   const choice = view.presets.find((p) => p.preset.id === change.preset);
-  if (!choice) throw new Error('That preset is no longer loaded');
+  const preset =
+    change.savedPreset?.id === change.preset
+      ? change.savedPreset
+      : choice?.preset;
+  if (!preset) throw new Error('That preset is no longer loaded');
   return {
     id: change.id,
     atMs: Math.round(change.at * 1000),
-    preset: choice.preset,
+    preset,
+    ...(change.morphTarget ? { morphTarget: change.morphTarget } : {}),
     scene: change.scene || null,
     room: Object.entries(change.room).map(([part, level]) => ({
       role: part.toLowerCase() as Role,
