@@ -240,7 +240,7 @@ mod tests {
         for active in [Starting, Running, Stopping] {
             for engine in 0..3 {
                 let mut states = [Stopped, Stopped, Stopped];
-                states[engine] = active.clone();
+                states[engine] = active;
                 assert!(availability(states).is_err());
             }
         }
