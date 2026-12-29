@@ -1872,25 +1872,25 @@ pub const LIST: &[Tool] = &[
     Tool {
         name: "practice",
         access: Access::Create,
-        about: "Coach a labelled DI passage or compare a queue of three-sound rounds locally. Use audition to vote and reveal each round. Review before advancing or discarding.",
+        about: "Review timing, pick a take and tempo for the next exercise, or compare a queue of three-sound rounds locally. Use audition to vote and reveal each round. Review before advancing or discarding.",
         input: NOTHING,
     },
     Tool {
         name: "gig",
         access: Access::Create,
-        about: "Check a set for rehearsal, guide soundcheck, review events or preview maintenance. No changes or playback.",
+        about: "Check a set for rehearsal, inspect a soundcheck interval, review recorded changes or preview library maintenance. No changes or playback.",
         input: NOTHING,
     },
     Tool {
         name: "arrange",
         access: Access::Create,
-        about: "Inspect a song and plan changes by time or beat. Preview transitions and review timeline_args before saving separately with timeline and Play access.",
+        about: "Inspect a song and plan changes by time or beat, including scene morphs. Preview transitions and review timeline_args before saving separately with timeline and Play access.",
         input: NOTHING,
     },
     Tool {
         name: "tone",
         access: Access::Create,
-        about: "Explore measured sounds after reveal, compare revisions, plan repairs, match reference sections or combine scenes. Review proposals before building.",
+        about: "Explore measured sounds after reveal, compare revisions, plan repairs, check a backing mix, match reference sections, translate photo observations or export recipes. Review proposals before building.",
         input: NOTHING,
     },
     Tool {

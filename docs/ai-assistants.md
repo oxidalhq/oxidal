@@ -188,6 +188,16 @@ a photo as guesses. Confirm the signal order with the player. Review the
 recipe, then use the preset tools to check and build a copy. Recipes contain
 references to gear. They do not include the capture files.
 
+Use `photo` with a list of `observations` from the picture. For each item give
+its `kind` and a short `query`. Review suggested installed gear and confirm each
+`choice` before building. Use `export` with a saved `revision` to share the
+settings. The recipient must supply the referenced gear.
+
+Use `mix` with song sections to identify frequencies where the backing may
+cover the guitar. Band overlap alone cannot establish audibility. A measured
+device cost requires a live observation of the same unchanged sound and scene.
+Leave unknown costs out of performance decisions.
+
 ### Arrange and review a rehearsal
 
 1. Call `arrange` with a song ID. Keep the returned snapshot. Check the first
@@ -197,6 +207,8 @@ references to gear. They do not include the capture files.
    on either side of a transition. Count-in times, marker names and repeat
    links describe the draft. Saving writes the resulting timeline cues and
    Follow setting. Check preloading with `performance` before relying on Follow.
+   Use `morph_to` for a smooth change from an explicit base scene to a
+   compatible target. Start with the exact saved preset and base scene loaded.
 3. Use the reviewed `timeline_args` with `timeline` on a Play connection.
    Refresh and review again if another editor changed the revision. To go back,
    supply the earlier snapshot to `arrange` as `restore` and review the proposed
@@ -211,6 +223,13 @@ references to gear. They do not include the capture files.
    Selected changes remain proposals. Use `maintenance` to inspect library
    issues. Nothing is removed automatically.
 
+Limit a soundcheck step with `from_ms` and `to_ms`. Use `keep_recorded` with
+the event IDs from a review to list adjustments for the player to consider.
+The device samples changes. Fast events can merge and only the latest MIDI
+outcome is available. A different sound may indicate a manual override.
+For a model scan, set `scan_models` and continue with the returned cursor
+in `after`.
+
 ### Practise and resume a comparison
 
 Use `practice` with `coach`, a dry passage and a tempo in BPM. Play one clearly
@@ -220,6 +239,12 @@ same length. Review the timing offsets and differences in picking strength.
 A low-confidence take gets no score. The speed suggestion and best take are
 optional. Accents and recording latency can change these readings.
 
+Pass `take_index` to plan the next exercise around a particular take. Zero is
+the first passage and one is the first alternative. Set `next_bpm` to override
+the suggested tempo. The `next` result gives the selected recording, position,
+tempo and count-in. The original scores and `best_index` stay intact. Coaching
+does not change playback or overwrite a recording.
+
 Use `start` with a labelled dry passage and one to twelve `rounds`. Each round
 contains the original and two alternatives, identified by revision and
 optional scene. Agree on all three budgets before starting.
@@ -227,6 +252,8 @@ optional scene. Agree on all three budgets before starting.
 - `max_candidates` counts all three positions in each round, including repeats.
 - `max_bytes` reserves eight bytes per stereo frame per take. The allowance
   accumulates across rounds even when the device can reuse a result.
+  Queued previews loop the selected passage. The device still measures the
+  effects tail after the passage without storing it in the queue.
 - `max_seconds` measures elapsed time from the start, including listening,
   pauses and restarts. Resuming preserves the original deadline.
 
