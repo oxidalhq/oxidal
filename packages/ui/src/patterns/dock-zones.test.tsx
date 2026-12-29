@@ -3,6 +3,7 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -14,6 +15,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type DockLayout, layoutOf } from '../lib/dock-layout';
+import { setSideLabels } from '../lib/rig-preferences';
 import { DockSheet, type DockTool, DockZones } from './dock-zones';
 
 const TOOLS: DockTool[] = [
@@ -79,6 +81,36 @@ afterEach(() => {
 });
 
 describe('DockZones', () => {
+  it('updates both folded side tabs when the player changes Side labels', () => {
+    const { container } = render(
+      <Dock
+        focus
+        initial={layoutOf(
+          { left: ['sheet'], right: ['stems'] },
+          { left: { collapsed: true }, right: { collapsed: true } },
+        )}
+      />,
+    );
+    const root = container.querySelector<HTMLElement>(
+      '[data-slot="dock-zones"]',
+    )!;
+    try {
+      expect(
+        root.querySelectorAll('.focus-side-strip .rail-label'),
+      ).toHaveLength(2);
+      for (const [size, scale] of [
+        ['Large', '1.5'],
+        ['200', '2'],
+        ['Default', '1'],
+      ] as const) {
+        act(() => setSideLabels(size));
+        expect(root.style.getPropertyValue('--focus-tab-scale')).toBe(scale);
+      }
+    } finally {
+      localStorage.removeItem('oxidal.rig.side-labels');
+    }
+  });
+
   it('shows each zone with its tools as tabs, the bottom one laid across', () => {
     render(
       <Dock

@@ -88,8 +88,8 @@ export function RigPreferences({ resource, children }: PreferencesProps) {
         </label>
       )}
       <p className="text-xs text-muted-foreground">
-        Input, output, DSP, CPU and other readings scale to fit the available
-        height. Saved in this browser.
+        Sizes the side readings and vertical tool tabs. Readings fit the
+        available height. Saved in this browser.
       </p>
       {resource?.state === 'live' && (
         <section

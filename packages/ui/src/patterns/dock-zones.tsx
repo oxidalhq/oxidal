@@ -20,6 +20,7 @@ import {
   X,
 } from '@phosphor-icons/react';
 import {
+  type CSSProperties,
   type DragEvent,
   type FocusEvent,
   type PointerEvent as ReactPointerEvent,
@@ -61,6 +62,7 @@ import {
   ZONE_SIZE,
   type ZoneId,
 } from '../lib/dock-layout';
+import { useSideLabels } from '../lib/rig-preferences';
 import { useMedia } from '../lib/use-media';
 import { useRest } from '../lib/use-rest';
 
@@ -979,6 +981,7 @@ export function DockZones({
   children: (parts: DockParts) => ReactNode;
   className?: string;
 }) {
+  const { percent } = useSideLabels();
   const bothSides = useMedia('(min-width: 75rem)') || focus;
   const tall = useMedia('(min-height: 45rem)');
   // An auto-hiding zone opens for now without changing the saved layout.
@@ -1177,6 +1180,11 @@ export function DockZones({
     <div
       ref={root}
       data-slot="dock-zones"
+      style={
+        focus
+          ? ({ '--focus-tab-scale': percent / 100 } as CSSProperties)
+          : undefined
+      }
       data-dragging={dragging || undefined}
       onPointerDownCapture={(e) => {
         if (

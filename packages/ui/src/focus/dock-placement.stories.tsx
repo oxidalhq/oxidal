@@ -456,6 +456,43 @@ export const FoldedEdges: StoryObj = {
         strip('Left').right - meter('In').right,
       );
     }
+    const dock = canvasElement.querySelector<HTMLElement>(
+      '[data-slot="dock-zones"]',
+    )!;
+    const previous = dock.style.getPropertyValue('--focus-tab-scale');
+    try {
+      for (const scale of [1, 1.5, 2]) {
+        dock.style.setProperty('--focus-tab-scale', String(scale));
+        for (const side of ['Left', 'Right']) {
+          const rail = canvas.getByRole('toolbar', {
+            name: side + ' dock, folded',
+          });
+          const label = rail.querySelector('.rail-label')!;
+          const rem = parseFloat(
+            getComputedStyle(document.documentElement).fontSize,
+          );
+          await expect(
+            parseFloat(getComputedStyle(label).fontSize),
+          ).toBeCloseTo(0.75 * rem * scale);
+          await expect(
+            rail
+              .querySelector('button[draggable="true"] svg')!
+              .getBoundingClientRect().width,
+          ).toBeCloseTo(rem * scale);
+          await expect(rail.scrollWidth).toBeLessThanOrEqual(
+            rail.clientWidth + 1,
+          );
+        }
+        await expect(strip('Left').left).toBeGreaterThanOrEqual(
+          meter('In').right - 1,
+        );
+        await expect(strip('Right').right).toBeLessThanOrEqual(
+          meter('Out').left + 1,
+        );
+      }
+    } finally {
+      dock.style.setProperty('--focus-tab-scale', previous);
+    }
     const library = canvas.getByRole('button', { name: 'Open Library' });
     library.focus();
     await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');

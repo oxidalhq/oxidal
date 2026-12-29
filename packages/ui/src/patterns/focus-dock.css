@@ -171,7 +171,10 @@
 [data-slot='dock-zones'] {
   /* Both meter lanes reserve one tab, even with no tools on either side.
      The tab and its slot share the same width, including both borders. */
-  --focus-rail-width: calc(var(--spacing-control-xs) + 2px);
+  --focus-tab-icon: calc(1rem * var(--focus-tab-scale, 1));
+  --focus-rail-width: calc(
+    max(var(--spacing-control-xs), var(--focus-tab-icon) + 0.5rem) + 2px
+  );
   @media (pointer: coarse) {
     --focus-rail-width: calc(var(--spacing-touch) + 2px);
   }
@@ -191,6 +194,14 @@
     &[data-zone='right'] {
       right: var(--dock-edge, 0.5rem);
     }
+    & button {
+      width: 100%;
+      flex-shrink: 0;
+      & > svg {
+        width: var(--focus-tab-icon);
+        height: var(--focus-tab-icon);
+      }
+    }
     & button[draggable='true'] {
       height: auto;
       min-height: var(--spacing-control-xs);
@@ -207,7 +218,7 @@
     }
     & .rail-label {
       writing-mode: vertical-rl;
-      font-size: 0.75rem;
+      font-size: calc(0.75rem * var(--focus-tab-scale, 1));
       line-height: 1;
       font-weight: 600;
     }
