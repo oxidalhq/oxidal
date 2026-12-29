@@ -345,27 +345,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         reader_stop.store(true, Ordering::Release);
     });
-    let (responses, output) = mpsc::sync_channel::<WorkerReply>(1);
-    let writer_stop = stop.clone();
-    std::thread::spawn(move || {
-        oxidal_audio::realtime::leave();
-        let result = (|| -> Result<(), Box<dyn std::error::Error>> {
-            let mut stdout = std::io::stdout().lock();
-            while let Ok(response) = output.recv() {
-                let mut bytes = serde_json::to_vec(&response)?;
-                if bytes.len() >= REPLY_LIMIT {
-                    return Err("Rig reply too large".into());
-                }
-                bytes.push(b'\n');
-                stdout.write_all(&bytes)?;
-                stdout.flush()?;
-            }
-            Ok(())
-        })();
-        if result.is_err() {
-            writer_stop.store(true, Ordering::Release);
-        }
-    });
     let world = World::discover()?;
     // Before the rig is built, so its graphs create their lane helpers now on
     // this thread rather than later on the render thread.
@@ -416,6 +395,29 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(settings) = &settings.midi {
         session.snapshot().validate_restored_midi(settings)?;
     }
+    // This writer locks stdout for its lifetime. Start it only after the
+    // last preparation message has been flushed by the owner.
+    let (responses, output) = mpsc::sync_channel::<WorkerReply>(1);
+    let writer_stop = stop.clone();
+    std::thread::spawn(move || {
+        oxidal_audio::realtime::leave();
+        let result = (|| -> Result<(), Box<dyn std::error::Error>> {
+            let mut stdout = std::io::stdout().lock();
+            while let Ok(response) = output.recv() {
+                let mut bytes = serde_json::to_vec(&response)?;
+                if bytes.len() >= REPLY_LIMIT {
+                    return Err("Rig reply too large".into());
+                }
+                bytes.push(b'\n');
+                stdout.write_all(&bytes)?;
+                stdout.flush()?;
+            }
+            Ok(())
+        })();
+        if result.is_err() {
+            writer_stop.store(true, Ordering::Release);
+        }
+    });
     let mut morph_profiles: Vec<MorphProfile> = Vec::new();
     let mut midi = oxidal_audio::midi::Connection::new(settings.midi.clone());
     // Realtime handoff: a SCHED_RR render thread owns the duplex stream and only
