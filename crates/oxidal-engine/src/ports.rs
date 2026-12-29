@@ -4,7 +4,10 @@
 
 //! Explicit scalar-port execution for portable host graphs. Processor preparation
 //! and matching native payload/profile qualification remain the caller's job.
-use crate::Processor;
+use crate::{
+    Processor,
+    timings::{Step, time},
+};
 use oxidal_presets::{
     Bundle,
     manifest::{Host, NodeKind, ProcessingRole, SceneBypass, Scenes},
@@ -1100,7 +1103,7 @@ impl PreparedPorts {
                 bypass.mix.set(bypass.mix.target, 0);
             }
             if let Some(Processor::Native(engine)) = &mut node.processor {
-                engine.prepare_stream().map_err(|e| e.to_string())?;
+                time(Step::Stream, || engine.prepare_stream()).map_err(|e| e.to_string())?;
                 if engine.latency_samples().map_err(|e| e.to_string())? != node.latency {
                     return Err("Replayed native delay differs from prepared routing".into());
                 }

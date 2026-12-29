@@ -345,7 +345,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         reader_stop.store(true, Ordering::Release);
     });
+    let opening = Instant::now();
     let world = World::discover()?;
+    eprintln!("Rig plugins opened in {} ms", opening.elapsed().as_millis());
     // Before the rig is built, so its graphs create their lane helpers now on
     // this thread rather than later on the render thread.
     oxidal_engine::render::enable_render_thread();

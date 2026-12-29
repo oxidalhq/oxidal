@@ -21,6 +21,10 @@ two minutes to start, including opening the audio device. A single rig still
 has 60 seconds. Progress alone cannot mark the rig as running. The worker
 must confirm processed audio frames and any requested starting scene.
 
+The worker log has one line for each rig: total time, processor time, and the
+time spent on each step. A total far above the processor time means that the
+worker was waiting.
+
 ## From a footswitch to the speakers
 
 ```mermaid

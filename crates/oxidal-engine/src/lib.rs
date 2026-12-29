@@ -20,6 +20,8 @@ mod loading;
 mod lv2_state;
 #[cfg(feature = "native")]
 mod partition;
+#[cfg(feature = "native")]
+mod timings;
 
 pub mod measurement;
 #[cfg(any(feature = "native", test))]

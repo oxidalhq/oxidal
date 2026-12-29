@@ -3,7 +3,11 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 //! Explicit bundle-to-backend preparation on the native owner, before streaming.
-use crate::{PreparedPorts, Processor, ports::PreparationBudget};
+use crate::{
+    PreparedPorts, Processor,
+    ports::PreparationBudget,
+    timings::{Step, time},
+};
 use oxidal_lv2::{Plugin, PluginInfo, World};
 use oxidal_presets::{
     Bundle,
@@ -149,7 +153,7 @@ impl PreparedPorts {
         {
             return Err("Invalid native working catalog".into());
         }
-        let catalog = world.catalog(rate)?;
+        let catalog = time(Step::Scan, || world.catalog(rate))?;
         // Check every declaration before instantiating any processor. A missing
         // plugin/control/profile never partially replaces an existing graph.
         for node in &host.graph.nodes {
@@ -182,7 +186,9 @@ impl PreparedPorts {
                 _ => {}
             }
         }
-        let mut processors = crate::partition::prepare(bundle, rate, frames)?;
+        let mut processors = time(Step::Captures, || {
+            crate::partition::prepare(bundle, rate, frames)
+        })?;
         let mut saved = collect_defaults.then(Vec::new);
         let mut bypass = collect_defaults.then(Vec::new);
         for node in &host.graph.nodes {
@@ -197,7 +203,8 @@ impl PreparedPorts {
             if native.partition.is_some() {
                 continue;
             }
-            let mut engine = Engine::new(rate, frames).map_err(|e| e.to_string())?;
+            let mut engine =
+                time(Step::Engine, || Engine::new(rate, frames)).map_err(|e| e.to_string())?;
             let settings = native_settings
                 .as_ref()
                 .and_then(|settings| settings.instances.get(&native.id));
@@ -218,13 +225,10 @@ impl PreparedPorts {
                 }
                 engine.pump().map_err(|e| e.to_string())?;
             }
-            engine
-                .load_preset(
-                    bundle
-                        .resource(&native.preset)
-                        .ok_or("Missing verified native payload")?,
-                )
-                .map_err(|e| e.to_string())?;
+            let preset = bundle
+                .resource(&native.preset)
+                .ok_or("Missing verified native payload")?;
+            time(Step::Captures, || engine.load_preset(preset)).map_err(|e| e.to_string())?;
             // Hardware selection belongs to StreamConfig.input_map. Embedded
             // whole-native blocks receive both routed ports; native mono chains
             // perform their own documented fold, stereo chains retain two lanes.
@@ -242,12 +246,10 @@ impl PreparedPorts {
                         .set_normalized(id, *value)
                         .map_err(|e| e.to_string())?;
                 }
-                engine
-                    .wait_ready()
+                time(Step::Captures, || engine.wait_ready())
                     .map_err(|e| format!("Native instance {}: {e}", native.id))?;
                 if size.is_some() || blocks.is_some() {
-                    engine
-                        .prepare_block_sizes(size, blocks)
+                    time(Step::Size, || engine.prepare_block_sizes(size, blocks))
                         .map_err(|e| format!("Native instance {}: {e}", native.id))?;
                 }
                 let catalog: Vec<oxidal_tone3000::protocol::Parameter> =
@@ -268,8 +270,7 @@ impl PreparedPorts {
                     .iter()
                     .find(|n| n.instance.as_ref() == Some(&native.id))
                     .ok_or("Missing native node")?;
-                engine
-                    .wait_ready()
+                time(Step::Captures, || engine.wait_ready())
                     .map_err(|e| format!("Native instance {}: {e}", native.id))?;
                 bypass = saved_bypass(&mut engine, &node.id, defaults);
             }
@@ -290,7 +291,7 @@ impl PreparedPorts {
                         &crate::session::authoring::origin(bundle.revision(), &node.id),
                     )?;
                     engine.restore(&state).map_err(|e| e.to_string())?;
-                    engine.wait_ready().map_err(|e| e.to_string())?;
+                    time(Step::Captures, || engine.wait_ready()).map_err(|e| e.to_string())?;
                 }
             }
             processors.insert(native.id.clone(), Processor::Native(engine));
@@ -359,10 +360,14 @@ impl PreparedPorts {
         for plugin in &host.lv2 {
             processors.insert(
                 plugin.id.clone(),
-                Processor::Lv2(Plugin::new_ports(world, &plugin.plugin_uri, rate, frames)?),
+                Processor::Lv2(time(Step::Plugins, || {
+                    Plugin::new_ports(world, &plugin.plugin_uri, rate, frames)
+                })?),
             );
         }
-        let graph = Self::new_with_budget(bundle, processors, rate, frames, budget)?;
+        let graph = time(Step::Graph, || {
+            Self::new_with_budget(bundle, processors, rate, frames, budget)
+        })?;
         Ok((graph, saved, bypass))
     }
 }

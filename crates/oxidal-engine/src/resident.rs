@@ -13,6 +13,7 @@ use crate::{
     Session,
     ports::{Delay, PreparationBudget, is_still, settle_frames},
     protocol::*,
+    timings::{Rig, Step, time},
 };
 use oxidal_lv2::World;
 use oxidal_presets::{BundleStore, manifest::Tails};
@@ -229,6 +230,7 @@ impl ResidentSet {
         let (before, after) = settings.prepared.split_at(settings.active_position);
         let choices = || before.iter().chain(std::iter::once(&active)).chain(after);
         let mut warm_remaining = usize::MAX;
+        let checked = std::time::Instant::now();
         for choice in choices() {
             let manifest = store
                 .manifest(&choice.revision)
@@ -241,8 +243,13 @@ impl ResidentSet {
                 break;
             }
         }
+        if live.is_some() {
+            eprintln!("Checked saved rigs in {} ms", checked.elapsed().as_millis());
+        }
         for choice in choices() {
-            let bundle = store.read(&choice.revision).map_err(|e| e.to_string())?;
+            let timing = live.is_some().then(Rig::start);
+            let bundle =
+                time(Step::Read, || store.read(&choice.revision)).map_err(|e| e.to_string())?;
             let name = bundle.manifest().name.clone();
             let preserve = bundle
                 .manifest()
@@ -295,6 +302,15 @@ impl ResidentSet {
                 .last_mut()
                 .expect("just added")
                 .set_quiet_limit(rate);
+            if let Some(timing) = timing {
+                eprintln!(
+                    "Rig {}/{} {} prepared in {}",
+                    residents.len(),
+                    settings.prepared.len() + 1,
+                    &choice.revision[..8],
+                    timing.line()
+                );
+            }
             if let Some(bank) = &mut live {
                 (bank.prepared)(residents.len())?;
             }
