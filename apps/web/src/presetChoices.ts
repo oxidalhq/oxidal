@@ -372,44 +372,71 @@ export function gaplessBank(revision: string, ordered: string[]): string[] {
 }
 
 const RELEASE_MS = 10000;
-async function released(read: () => Promise<{ device_owned: boolean }>) {
+async function released<T extends { device_owned: boolean }>(
+  state: T,
+  read: () => Promise<T>,
+) {
+  // Stop normally answers with the released device and the revision for the
+  // next command. Poll only when shutdown is still in progress.
   const until = performance.now() + RELEASE_MS;
-  while ((await read()).device_owned) {
+  while (state.device_owned) {
     if (performance.now() > until)
       throw new Error('The other preset did not stop in time. Try again.');
     await new Promise((r) => setTimeout(r, 150));
+    state = await read();
   }
+  return state;
+}
+
+async function stopRig(rig: RigAudioState) {
+  const next = await rigAudioCommand(rig, { kind: 'stop' });
+  return released(next, rigAudioState);
+}
+
+async function freeForScenes(rig: RigAudioState) {
+  // All three engines share one device permit. When the mixed worker owns
+  // it, checking the other two cannot add a usable stream or free a device.
+  if (rig.device_owned && rig.configured) {
+    return { rig: await stopRig(rig), stream: rig.configured.stream };
+  }
+  return freeInterface(null, rig);
 }
 
 /**
- * Stops every engine holding the interface except `keep`, which can change
- * preset in place, and waits until the interface is free.
+ * Stop each engine holding the interface except the native engine when it
+ * can switch in place. Keep the revisions we checked for guarded commands.
  */
-async function freeInterface(keep: 'tone3000' | null) {
+async function freeInterface(keep: 'tone3000' | null, opening?: RigAudioState) {
   const [native, rig, graph] = await Promise.all([
     playbackState(),
-    rigAudioState(),
+    opening ?? rigAudioState(),
     graphAudioState(),
   ]);
-  if (keep !== 'tone3000' && native.device_owned) {
-    await playbackCommand(native, { kind: 'stop' });
-    await released(playbackState);
-  }
-  if (rig.device_owned) {
-    await rigAudioCommand(rig, { kind: 'stop' });
-    await released(rigAudioState);
-  }
-  if (graph.device_owned) {
-    await graphAudioCommand(graph, { kind: 'stop' });
-    await released(graphAudioState);
-  }
-  // Every engine shares the unit's audio setup; take whichever has one.
-  return (
-    rig.configured?.stream ??
-    native.configured?.stream ??
-    graph.configured?.stream ??
-    null
-  );
+  const nextNative =
+    keep !== 'tone3000' && native.device_owned
+      ? await released(
+          await playbackCommand(native, { kind: 'stop' }),
+          playbackState,
+        )
+      : native;
+  const stoppedRig = rig.device_owned ? await stopRig(rig) : undefined;
+  const stoppedGraph = graph.device_owned
+    ? await released(
+        await graphAudioCommand(graph, { kind: 'stop' }),
+        graphAudioState,
+      )
+    : undefined;
+  return {
+    native: nextNative,
+    rig: stoppedRig ?? rig,
+    stoppedRig,
+    stoppedGraph,
+    stream:
+      rig.configured?.stream ??
+      native.configured?.stream ??
+      graph.configured?.stream ??
+      null,
+  };
 }
 
 /**
@@ -418,22 +445,18 @@ async function freeInterface(keep: 'tone3000' | null) {
  * its unsaved edits, so a bad file never leaves the unit silent.
  */
 export async function playTone3000(id: string, owned: boolean) {
-  const [rigBefore, graphBefore] = await Promise.all([
-    rigAudioState(),
-    graphAudioState(),
-  ]);
-  await freeInterface('tone3000');
+  const { native, stoppedRig, stoppedGraph } = await freeInterface('tone3000');
   try {
-    return await playbackCommand(await playbackState(), {
+    return await playbackCommand(native, {
       kind: 'load_preset',
       preset_id: id,
       owned,
     });
   } catch (error) {
-    const resumed = rigBefore.device_owned
-      ? rigAudioCommand(await rigAudioState(), { kind: 'restart' })
-      : graphBefore.device_owned
-        ? graphAudioCommand(await graphAudioState(), { kind: 'restart' })
+    const resumed = stoppedRig
+      ? rigAudioCommand(stoppedRig, { kind: 'restart' })
+      : stoppedGraph
+        ? graphAudioCommand(stoppedGraph, { kind: 'restart' })
         : null;
     if (!resumed) throw error;
     const reason = error instanceof Error ? error.message : String(error);
@@ -453,9 +476,9 @@ export async function playTone3000(id: string, owned: boolean) {
 
 /** Starts from the source file when explicitly discarding an Oxidal working preset. */
 export async function playSavedTone3000(id: string, owned: boolean) {
-  const stream = await freeInterface(null);
+  const { stream, native } = await freeInterface(null);
   if (!stream) throw new Error('Choose an audio interface in Settings first.');
-  return playbackCommand(await playbackState(), {
+  return playbackCommand(native, {
     kind: 'start',
     settings: { preset_id: id, stream, owned, draft: false, working: null },
   });
@@ -470,14 +493,22 @@ export async function playScenes(
   adjacent: string[] = [],
   onColdStart?: () => void,
 ) {
+  await playScenesWithReadback(revision, adjacent, onColdStart);
+}
+
+async function playScenesWithReadback(
+  revision: string,
+  adjacent: string[],
+  onColdStart?: () => void,
+) {
   const rig = await rigAudioState();
   if (rig.phase === 'running' && rig.control && rig.configured) {
-    if (rig.configured.revision === revision) return;
+    if (rig.configured.revision === revision) return rig;
     const ready = rig.control.prepared?.find(
       (p) => p.revision === revision && !p.error,
     );
     if (ready) {
-      await rigAudioCommand(rig, {
+      return rigAudioCommand(rig, {
         kind: 'switch',
         command: {
           session: rig.control.session,
@@ -489,14 +520,12 @@ export async function playScenes(
           ),
         },
       });
-      return;
     }
   }
   if (rig.configured?.revision === revision && rig.phase !== 'running') {
     // Resuming keeps the unsaved edits the daemon holds for this preset.
-    await freeInterface(null);
-    await rigAudioCommand(await rigAudioState(), { kind: 'restart' });
-    return;
+    const { rig: next } = await freeForScenes(rig);
+    return rigAudioCommand(next, { kind: 'restart' });
   }
   // The prepared bank can change after the picker renders. Review the cold
   // start before releasing the interface that still owns the live edits.
@@ -516,12 +545,12 @@ export async function playScenes(
         .slice(0, previous.indexOf(revision))
         .filter((id) => alternatives.includes(id)).length
     : alternatives.length;
-  const stream = await freeInterface(null);
+  const { stream, rig: next } = await freeForScenes(rig);
   if (!stream)
     throw new Error(
       'Choose the input, output and buffer in Settings → Audio first.',
     );
-  await rigAudioCommand(await rigAudioState(), {
+  return rigAudioCommand(next, {
     kind: 'start',
     settings: {
       revision,
@@ -648,6 +677,6 @@ export function discardsSceneEdits(
 
 export function playChoice(choice: PresetChoice, onColdStart?: () => void) {
   return choice.kind === 'scenes'
-    ? playScenes(choice.revision, [], onColdStart)
-    : playTone3000(choice.id, choice.owned);
+    ? playScenesWithReadback(choice.revision, [], onColdStart)
+    : playTone3000(choice.id, choice.owned).then(() => undefined);
 }

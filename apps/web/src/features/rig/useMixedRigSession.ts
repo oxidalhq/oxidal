@@ -336,6 +336,7 @@ export function useMixedRigSession({
   const queue = useRef<EditQueue<RigAudioState> | null>(null);
   const latest = useRef(0);
   const [timing] = useState(() => new RigSwitchTiming());
+  const checkStartup = useRef<(() => void) | null>(null);
   const [native, setNative] = useState<NativeHistory | null>(null);
   const accept = useCallback(
     (next: RigAudioState, action?: RigAudioAction, direction?: -1 | 1) => {
@@ -355,6 +356,12 @@ export function useMixedRigSession({
       generation.current++;
       timing.accept(previous, next);
       current.current = next;
+      if (
+        next.phase === 'starting' &&
+        (previous?.phase !== 'starting' ||
+          previous.configured?.revision !== next.configured?.revision)
+      )
+        checkStartup.current?.();
       setNative((previous) =>
         observeNative(
           previous,
@@ -372,7 +379,29 @@ export function useMixedRigSession({
     alive.current = true;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
+    // A new worker starts asynchronously. Check for its first confirmed sound
+    // promptly, then return to the ordinary cadence even if startup stalls.
+    let reading = false;
+    let quickChecks = 0;
+    const schedule = () => {
+      clearTimeout(timer);
+      const starting = current.current?.phase === 'starting' && quickChecks > 0;
+      if (starting) quickChecks--;
+      const measuring = current.current?.control?.authoring?.some(
+        (row) =>
+          row.status.tools &&
+          (row.status.tools.tuner_enabled ||
+            row.status.tools.balance.state === 'listening' ||
+            row.status.tools.alignment.state === 'listening'),
+      );
+      timer = setTimeout(() => void tick(), starting || measuring ? 150 : 750);
+    };
+    checkStartup.current = () => {
+      quickChecks = 10;
+      if (!reading) schedule();
+    };
     const tick = async () => {
+      reading = true;
       const requested = generation.current;
       const canApply = () =>
         active &&
@@ -397,25 +426,15 @@ export function useMixedRigSession({
           );
         }
       } finally {
-        if (active)
-          timer = setTimeout(
-            () => void tick(),
-            current.current?.control?.authoring?.some(
-              (row) =>
-                row.status.tools &&
-                (row.status.tools.tuner_enabled ||
-                  row.status.tools.balance.state === 'listening' ||
-                  row.status.tools.alignment.state === 'listening'),
-            )
-              ? 150
-              : 750,
-          );
+        reading = false;
+        if (active) schedule();
       }
     };
     void tick();
     return () => {
       active = false;
       alive.current = false;
+      checkStartup.current = null;
       clearTimeout(timer);
       void queue.current?.finish(latest.current).catch(() => {});
     };
@@ -1257,6 +1276,7 @@ export function useMixedRigSession({
     // the moment the new revision is reported.
     if (choice.kind === 'scenes' && opening && !working)
       timing.start(opening, choice.revision, 'picker');
+    let confirmedRig: RigAudioState | undefined;
     try {
       if (working) {
         if (!(await resolveMixedCopy(false))) return;
@@ -1278,16 +1298,16 @@ export function useMixedRigSession({
       );
       if (choice.kind === 'scenes')
         void loadDocument(choice.revision).catch(() => {});
-      await playback;
+      confirmedRig = await playback;
     } catch (cause) {
       if (choice.kind === 'scenes') timing.failed('request-failed');
       if (alive.current) setError(friendlyError(cause, 'change the preset'));
     } finally {
-      // A lost reply can follow a successful switch. Read back once, without
-      // repeating the command or enabling the previous preset's controls.
+      // The validated response is the device's readback. A lost reply or
+      // engine handoff still needs a fresh read, never a repeated command.
       try {
         if (alive.current) {
-          const next = await rigAudioState();
+          const next = confirmedRig ?? (await rigAudioState());
           accept(next);
           if (alive.current) setReadFailure(undefined);
         }

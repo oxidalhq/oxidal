@@ -23,6 +23,7 @@ import {
   discardsSceneEdits,
   gaplessBank,
   loadPresetChoices,
+  playSavedTone3000,
   playScenes,
   playTone3000,
   type PresetChoice,
@@ -341,11 +342,10 @@ it('starts the previous scenes preset again when a TONE3000 preset cannot start'
   // Running before the switch, then stopped once the interface is freed.
   vi.mocked(rigAudioState)
     .mockResolvedValueOnce(playing as never)
-    .mockResolvedValueOnce(playing as never)
     .mockResolvedValue(stopped as never);
   vi.mocked(graphAudioState).mockResolvedValue(stopped as never);
   vi.mocked(playbackState).mockResolvedValue({ device_owned: false } as never);
-  vi.mocked(rigAudioCommand).mockResolvedValue(undefined as never);
+  vi.mocked(rigAudioCommand).mockResolvedValue(stopped as never);
   vi.mocked(playbackCommand).mockRejectedValue(
     new Error('A block could not load.'),
   );
@@ -394,4 +394,136 @@ it('keeps all 32 bank revisions on a cold Library start and reads the plan befor
       prepared: revisions.map((revision) => ({ revision, recall: null })),
     },
   });
+});
+
+it('preset load latency uses the confirmed Stop revision for a cold start', async () => {
+  vi.useFakeTimers();
+  try {
+    const began = Date.now();
+    const delay = () => new Promise((resolve) => setTimeout(resolve, 40));
+    const opening = {
+      session: 'device',
+      revision: 7,
+      phase: 'running',
+      device_owned: true,
+      configured: { revision: a, stream: {} },
+      control: { session: 'worker', revision: 3, prepared: [] },
+    };
+    const stopped = {
+      ...opening,
+      phase: 'stopped',
+      revision: 9,
+      device_owned: false,
+    };
+    let state = opening;
+    let started: number | undefined;
+    vi.mocked(rigAudioState).mockImplementation(async () => {
+      await delay();
+      return state as never;
+    });
+    vi.mocked(keepReady).mockImplementation(async () => {
+      await delay();
+      return { revisions: [] } as never;
+    });
+    const other = async () => {
+      await delay();
+      return { device_owned: false } as never;
+    };
+    vi.mocked(playbackState).mockImplementation(other);
+    vi.mocked(graphAudioState).mockImplementation(other);
+    vi.mocked(rigAudioCommand).mockImplementation(async (_, action) => {
+      if (action.kind === 'start') started = Date.now() - began;
+      await delay();
+      if (action.kind === 'stop') state = stopped;
+      return state as never;
+    });
+    const pending = playScenes(b);
+    await vi.advanceTimersByTimeAsync(500);
+    await pending;
+    expect(rigAudioCommand).toHaveBeenNthCalledWith(1, opening, {
+      kind: 'stop',
+    });
+    expect(rigAudioCommand).toHaveBeenNthCalledWith(
+      2,
+      stopped,
+      expect.objectContaining({ kind: 'start' }),
+    );
+    expect(started).toBe(120);
+    expect(playbackState).not.toHaveBeenCalled();
+    expect(graphAudioState).not.toHaveBeenCalled();
+    expect(rigAudioState).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('preset load latency starts the saved native sound with the post-stop revision', async () => {
+  const running = {
+    session: 'device',
+    revision: 4,
+    device_owned: true,
+    configured: { stream: {} },
+  };
+  const stopped = { ...running, revision: 6, device_owned: false };
+  vi.mocked(playbackState).mockResolvedValue(running as never);
+  vi.mocked(rigAudioState).mockResolvedValue({ device_owned: false } as never);
+  vi.mocked(graphAudioState).mockResolvedValue({
+    device_owned: false,
+  } as never);
+  vi.mocked(playbackCommand).mockResolvedValue(stopped as never);
+  await playSavedTone3000('saved', true);
+  expect(playbackCommand).toHaveBeenNthCalledWith(1, running, { kind: 'stop' });
+  expect(playbackCommand).toHaveBeenNthCalledWith(
+    2,
+    stopped,
+    expect.objectContaining({ kind: 'start' }),
+  );
+  expect(playbackState).toHaveBeenCalledOnce();
+});
+
+it('preset load latency waits for a pending release and respects a conflicting start', async () => {
+  vi.useFakeTimers();
+  try {
+    const opening = {
+      session: 'device',
+      revision: 7,
+      phase: 'running',
+      device_owned: true,
+      configured: { revision: a, stream: {} },
+      control: { prepared: [] },
+    };
+    const pending = { ...opening, phase: 'stopping', revision: 8 };
+    const stopped = {
+      ...pending,
+      phase: 'stopped',
+      revision: 9,
+      device_owned: false,
+    };
+    vi.mocked(rigAudioState)
+      .mockResolvedValueOnce(opening as never)
+      .mockResolvedValue(stopped as never);
+    vi.mocked(playbackState).mockResolvedValue({
+      device_owned: false,
+    } as never);
+    vi.mocked(graphAudioState).mockResolvedValue({
+      device_owned: false,
+    } as never);
+    vi.mocked(rigAudioCommand)
+      .mockResolvedValueOnce(pending as never)
+      .mockRejectedValueOnce(new Error('conflicting revision'));
+    const failed = expect(playScenes(b)).rejects.toThrow(
+      'conflicting revision',
+    );
+    await vi.advanceTimersByTimeAsync(149);
+    expect(rigAudioCommand).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(1);
+    await failed;
+    expect(rigAudioCommand).toHaveBeenCalledTimes(2);
+    expect(rigAudioCommand).toHaveBeenLastCalledWith(
+      stopped,
+      expect.objectContaining({ kind: 'start' }),
+    );
+  } finally {
+    vi.useRealTimers();
+  }
 });

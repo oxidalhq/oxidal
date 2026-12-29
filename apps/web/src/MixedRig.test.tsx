@@ -2869,3 +2869,95 @@ it('saves a Rig scene note without changing the sound', async () => {
   expect(rigAudioCommand).not.toHaveBeenCalled();
   expect(publishRig).not.toHaveBeenCalled();
 });
+
+it('preset load latency confirms startup before the ordinary poll, then backs off', async () => {
+  const state = setup();
+  cleanup();
+  vi.useFakeTimers();
+  try {
+    const { result, unmount } = renderHook(() =>
+      useMixedRigSession({
+        connected: true,
+        onPlaying: () => {},
+        onPresent: () => {},
+        otherPlaying: false,
+      }),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const initial = vi.mocked(rigAudioState).mock.calls.length;
+    const starting = {
+      ...state,
+      phase: 'starting' as const,
+      revision: 3,
+      control: null,
+    };
+    act(() => result.current.accept(starting));
+    const ready = { ...state, revision: 4 };
+    vi.mocked(rigAudioState).mockResolvedValue(ready);
+    await act(() => vi.advanceTimersByTimeAsync(150));
+    expect(result.current.current.current?.phase).toBe('running');
+    await act(() => vi.advanceTimersByTimeAsync(600));
+    expect(rigAudioState).toHaveBeenCalledTimes(initial + 1);
+    await act(() => vi.advanceTimersByTimeAsync(150));
+    expect(rigAudioState).toHaveBeenCalledTimes(initial + 2);
+    unmount();
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(rigAudioState).toHaveBeenCalledTimes(initial + 2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each([false, true])(
+  'preset load latency uses a prepared switch reply or reads once if lost (lost: %s)',
+  async (lost) => {
+    const state = setup('mine', [
+      { revision: 'next', name: 'Other', modified: false, error: null },
+    ]);
+    state.configured!.stream = { input: { sample_rate: 48000 } } as never;
+    cleanup();
+    const { result } = renderHook(() =>
+      useMixedRigSession({
+        connected: true,
+        onPlaying: () => {},
+        onPresent: () => {},
+        otherPlaying: false,
+      }),
+    );
+    await waitFor(() => expect(result.current.view).toBeTruthy());
+    const switched = {
+      ...state,
+      revision: state.revision + 1,
+      configured: { ...state.configured!, revision: 'next' },
+      control: {
+        ...state.control!,
+        session: 'next-worker',
+        source_revision: 'next',
+      },
+    };
+    vi.mocked(rigAudioState)
+      .mockClear()
+      .mockResolvedValueOnce(state)
+      .mockResolvedValue(switched);
+    if (lost)
+      vi.mocked(rigAudioCommand).mockRejectedValueOnce(
+        new TypeError('Failed to fetch'),
+      );
+    else vi.mocked(rigAudioCommand).mockResolvedValueOnce(switched);
+    await act(async () =>
+      result.current.choose({
+        kind: 'scenes',
+        name: 'Other',
+        origin: 'mine',
+        revision: 'next',
+        topology: 'serial',
+        scenes: [],
+        nativeInstances: 1,
+        lv2Instances: 0,
+      }),
+    );
+    expect(rigAudioCommand).toHaveBeenCalledOnce();
+    expect(rigAudioState).toHaveBeenCalledTimes(lost ? 2 : 1);
+    expect(result.current.revision).toBe('next');
+  },
+);
