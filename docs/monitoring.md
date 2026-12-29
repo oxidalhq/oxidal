@@ -14,6 +14,14 @@ and to review recorded history.
 Processing time covers DSP work. Use a physical loopback to measure total
 round-trip latency. See [audio setup](audio.md#buffer-times).
 
+In the Rig telemetry, select **Output mode** to switch between **Stereo** and
+**Mono** for all presets. Stereo sends left and right separately. **Summed mono**
+means the device mixes left and right to both outputs. **Mono** means both sides
+are routed to a single channel. To use stereo in that case, assign separate
+output channels in Audio settings. Changing channel assignments restarts audio.
+Protect prevents changes. **Unknown** means a live routing or level report is
+missing or stale.
+
 The shared monitor also reports the actual saved preset identity of the
 running audio owner. Unsaved drafts and stopped owners have no saved identity.
 Stage and chord-sheet tools use this typed reference instead of guessing from

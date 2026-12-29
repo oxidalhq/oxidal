@@ -10,7 +10,7 @@ import type {
   ResourceState,
 } from '@oxidal/design-system/widgets/resource-strip';
 
-import { dspTime, rigReadings } from './features/rig/rigReadings';
+import { dspTime, outputMode, rigReadings } from './features/rig/rigReadings';
 import { useMonitorFeed } from './monitorFeed';
 import { processingHeadroom } from './processingHeadroom';
 
@@ -143,6 +143,7 @@ export function useResourceStatus(
     connected: connected && state !== null && !disconnected,
     label: status,
     timing: dspTime(audio),
+    outputMode: outputMode(state, !!audio && connected),
     presetXruns:
       audio && state?.xruns != null && readings?.baseline != null
         ? Math.max(0, state.xruns - readings.baseline)

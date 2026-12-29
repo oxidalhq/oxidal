@@ -14,10 +14,13 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { unitLevels } from './api';
 import { formatLevel, levelToPosition, positionToLevel } from './levelTaper';
 const monitor = vi.hoisted(() => ({ reading: vi.fn() }));
-vi.mock('./monitorFeed', () => ({ useMonitorReadings: monitor.reading }));
+vi.mock('./monitorFeed', () => ({
+  useMonitorReadings: monitor.reading,
+  refreshMonitorFeed: vi.fn(),
+}));
 vi.unmock('./MasterLevel');
 vi.mock('./api', () => ({ unitLevels: vi.fn() }));
-const { MasterLevel } = await import('./MasterLevel');
+const { MasterLevel, OutputModeControl } = await import('./MasterLevel');
 
 afterEach(() => {
   cleanup();
@@ -111,4 +114,59 @@ it('follows a confirmed master move from the worker', async () => {
     'aria-valuetext',
     '−30.0 dB',
   );
+});
+
+it('switches telemetry output both ways with fresh levels and waits for each worker report', async () => {
+  let current = { input_trim_db: 4, output_level_db: -6, mono: false };
+  vi.mocked(unitLevels).mockImplementation(async (change) => {
+    if (change) current = { ...current, ...change };
+    return current;
+  });
+  const picker = (mode: 'Stereo' | 'Summed mono') => (
+    <OutputModeControl mode={mode} locked={false} />
+  );
+  const view = render(picker('Stereo'));
+  const mono = screen.getByRole('button', { name: 'Mono' });
+  const stereo = screen.getByRole('button', { name: 'Stereo' });
+  await act(async () => fireEvent.click(mono));
+  expect(current).toEqual({
+    input_trim_db: 4,
+    output_level_db: -6,
+    mono: true,
+  });
+  expect(stereo).toHaveAttribute('aria-pressed', 'true');
+  view.rerender(picker('Summed mono'));
+  expect(mono).toHaveAttribute('aria-pressed', 'true');
+  current.output_level_db = -14;
+  await act(async () => fireEvent.click(stereo));
+  expect(current).toEqual({
+    input_trim_db: 4,
+    output_level_db: -14,
+    mono: false,
+  });
+  view.rerender(picker('Stereo'));
+  expect(stereo).toHaveAttribute('aria-pressed', 'true');
+});
+it('leaves telemetry unchanged when locked, unavailable or refused', async () => {
+  const view = render(<OutputModeControl mode="Mono" locked={false} />);
+  const mono = screen.getByRole('button', { name: 'Mono' });
+  const stereo = screen.getByRole('button', { name: 'Stereo' });
+  expect(stereo).toBeDisabled();
+  view.rerender(<OutputModeControl mode="Unknown" locked={false} />);
+  expect(mono).toBeDisabled();
+  view.rerender(<OutputModeControl mode="Stereo" locked={true} />);
+  expect(mono).toBeDisabled();
+  fireEvent.click(mono);
+  expect(unitLevels).not.toHaveBeenCalled();
+  view.rerender(<OutputModeControl mode="Stereo" locked={false} />);
+  vi.mocked(unitLevels)
+    .mockResolvedValueOnce({
+      input_trim_db: 1,
+      output_level_db: -4,
+      mono: false,
+    })
+    .mockRejectedValueOnce(new Error('Protect is on.'));
+  await act(async () => fireEvent.click(mono));
+  expect(screen.getByRole('alert')).toBeVisible();
+  expect(stereo).toHaveAttribute('aria-pressed', 'true');
 });

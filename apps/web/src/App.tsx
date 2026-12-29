@@ -736,7 +736,9 @@ function InstrumentApp({
   };
 
   return (
-    <ResourceContext.Provider value={resource}>
+    <ResourceContext.Provider
+      value={{ ...resource, protected: lock.busy ? null : lock.protect }}
+    >
       <AppShell
         onRigHealth={
           focus && view === 'rig' ? () => setReport(true) : undefined

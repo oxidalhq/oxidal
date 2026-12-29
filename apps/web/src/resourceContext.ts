@@ -11,8 +11,8 @@ import type { useResourceStatus } from './useResourceStatus';
  * shared with screens that show them, such as the Rig's edge lanes, so they
  * do not start a second feed or post the same notices twice.
  */
-export const ResourceContext = createContext<ReturnType<
-  typeof useResourceStatus
-> | null>(null);
+export const ResourceContext = createContext<
+  (ReturnType<typeof useResourceStatus> & { protected: boolean | null }) | null
+>(null);
 
 export const useResource = () => useContext(ResourceContext);

@@ -7,6 +7,44 @@ import { type ReactNode, useState } from 'react';
 import { Button } from '../components/ui/button';
 
 /** @see docs/audio.md */
+export function OutputModePicker({
+  mode,
+  disabled,
+  onChange,
+}: {
+  mode: 'Mono' | 'Summed mono' | 'Stereo' | 'Unknown';
+  disabled?: boolean;
+  onChange: (mono: boolean) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Output channels"
+      className="grid grid-cols-2 gap-2"
+    >
+      {(['Mono', 'Stereo'] as const).map((label) => {
+        const mono = label === 'Mono';
+        const selected = mode !== 'Unknown' && mono === (mode !== 'Stereo');
+        return (
+          <Button
+            key={label}
+            type="button"
+            aria-pressed={selected}
+            variant={selected ? 'default' : 'outline'}
+            disabled={disabled || mode === 'Mono' || mode === 'Unknown'}
+            onClick={() => {
+              if (!selected) onChange(mono);
+            }}
+          >
+            {label}
+          </Button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** @see docs/audio.md */
 export function EvenOutPresetPanel({
   preset,
   pending,

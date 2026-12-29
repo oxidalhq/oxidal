@@ -26,7 +26,7 @@ import {
 import { BoostControl } from '../../BoostControl';
 import { useBeatFigure } from '../../components/media/useMetronome';
 import { GuitarLane } from '../../GuitarSettings';
-import { OutLevelButton } from '../../MasterLevel';
+import { OutLevelButton, OutputModeControl } from '../../MasterLevel';
 import { boostKey } from '../../presetChoices';
 import { useResource } from '../../resourceContext';
 import { requestScreen } from '../../screenNavigation';
@@ -219,6 +219,17 @@ export function DeviceEdgeLanes({
   const output = loudest(levels?.output);
   const { left, right } = rigFigures(input, output, {
     ...resource,
+    mode: running
+      ? {
+          value: resource.outputMode,
+          details: (
+            <OutputModeControl
+              mode={resource.outputMode}
+              locked={resource.protected}
+            />
+          ),
+        }
+      : undefined,
     activeScene: mixed ? mixed.activeScene : running ? 0 : undefined,
     autoScene: running ? autoScene : undefined,
   });

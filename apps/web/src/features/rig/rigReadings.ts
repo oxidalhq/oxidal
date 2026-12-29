@@ -51,6 +51,20 @@ export function rigReadings(
   };
 }
 
+export type OutputMode = 'Mono' | 'Summed mono' | 'Stereo' | 'Unknown';
+
+/** The output map is applied after the master sum, even when the meters are silent. */
+export function outputMode(
+  sample: Monitoring | null,
+  fresh: boolean,
+): OutputMode {
+  const map = sample?.stream?.output_map;
+  if (!fresh || !map) return 'Unknown';
+  if (map[0] === map[1]) return 'Mono';
+  const mono = sample?.audio?.monitoring?.levels?.mono;
+  return mono == null ? 'Unknown' : mono ? 'Summed mono' : 'Stereo';
+}
+
 export function dspTime(audio: Monitoring['audio']) {
   if (!audio || audio.deadline_us <= 0) return null;
   return {

@@ -7707,3 +7707,111 @@ test('rig telemetry explains processing and offers level matching without changi
     .poll(() => writes)
     .toEqual([{ action: { run_preset: { kind: 'rig', id: 'canvas-0' } } }]);
 });
+
+test('rig telemetry switches output modes and reads back the saved master after reload', async ({
+  page,
+  request,
+}, info) => {
+  test.skip(
+    info.project.name !== 'chromium',
+    'Side labels require a desktop canvas.',
+  );
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await mockCanvasUnit(
+    page,
+    request,
+    JSON.parse(
+      buildRoute('canvas', 'Output channels', [canvasEffect('Echo')], 'prof')
+        .manifest_json,
+    ),
+  );
+  const baseline = await (await request.get('/api/v1/monitor')).json();
+  const levels = async () => (await request.get('/api/v1/levels')).json();
+  const before = await levels();
+  const probe = {
+    endpoint: 'default',
+    sample_rate: 48000,
+    channels: 2,
+    format: 's16',
+    period_frames: 128,
+    periods: 3,
+  };
+  const channel = { peak_dbfs: -95, rms_dbfs: -95, clips: 0 };
+  let outputMap = [0, 1];
+  let sequence = 0;
+  // Supply only the simulated worker. Persist and re-read mode through the daemon.
+  await page.route('**/api/v1/monitor', async (route) => {
+    const current = await levels();
+    await route.fulfill({
+      json: {
+        ...baseline,
+        sequence: ++sequence,
+        source: 'Mixed rig',
+        rig_phase: 'running',
+        preset: { kind: 'rig', id: 'canvas-0' },
+        audio_age_ms: 40,
+        xruns: 0,
+        stream: {
+          input: { ...probe, direction: 'capture' },
+          output: { ...probe, direction: 'playback' },
+          input_map: [0, 1],
+          output_map: outputMap,
+        },
+        audio: {
+          frames: sequence * 48000,
+          input: [channel, channel],
+          output: [channel, channel],
+          process_us_p50: 300,
+          process_us_p95: 450,
+          process_us_max: 620,
+          deadline_us: 2666.67,
+          invalid_samples: 0,
+          monitoring: {
+            hear_yourself: true,
+            test_tone_active: false,
+            tuner_enabled: false,
+            levels: current,
+          },
+        },
+      },
+    });
+  });
+  const mode = (name: string) =>
+    page
+      .locator('[data-side=right]')
+      .getByRole('button', { name: 'Output mode ' + name, exact: true });
+  const picker = page.getByRole('dialog', { name: 'Output mode' });
+  const mono = picker.getByRole('button', { name: 'Mono', exact: true });
+  const stereo = picker.getByRole('button', { name: 'Stereo', exact: true });
+  try {
+    expect(
+      (
+        await request.post('/api/v1/levels', {
+          data: { ...before, mono: false },
+        })
+      ).ok(),
+    ).toBe(true);
+    await page.goto('/#rig');
+    await mode('Stereo').click();
+    await mono.click();
+    await expect(mode('Summed mono')).toBeVisible();
+    expect(await levels()).toEqual({ ...before, mono: true });
+    await page.reload();
+    await mode('Summed mono').click();
+    await expect(mono).toHaveAttribute('aria-pressed', 'true');
+    await stereo.click();
+    await expect(mode('Stereo')).toBeVisible();
+    expect(await levels()).toEqual({ ...before, mono: false });
+    await page.keyboard.press('Escape');
+    outputMap = [0, 0];
+    await mode('Mono').click();
+    await expect(stereo).toBeDisabled();
+    await expect(picker).toContainText('one output channel');
+  } finally {
+    await page.unroute('**/api/v1/monitor');
+    expect((await request.post('/api/v1/levels', { data: before })).ok()).toBe(
+      true,
+    );
+    expect(await levels()).toEqual(before);
+  }
+});

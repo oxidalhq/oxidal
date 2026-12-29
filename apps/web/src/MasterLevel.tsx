@@ -15,8 +15,10 @@ import { Slider } from '@oxidal/design-system/components/slider';
 import { Switch } from '@oxidal/design-system/components/switch';
 import { Caption } from '@oxidal/design-system/components/text';
 import { cn } from '@oxidal/design-system/lib/cn';
+import { OutputModePicker } from '@oxidal/design-system/patterns/rig-levels';
 
 import { type UnitLevels, unitLevels } from './api';
+import type { OutputMode } from './features/rig/rigReadings';
 import {
   formatLevel,
   LEVEL_MAX,
@@ -25,9 +27,53 @@ import {
   positionToLevel,
 } from './levelTaper';
 import { friendlyError } from './lib/friendlyError';
-import { useMonitorReadings } from './monitorFeed';
+import { refreshMonitorFeed, useMonitorReadings } from './monitorFeed';
 
 const STEPS = 1000;
+
+/** Keep the figure tied to live worker reports. Re-read the master before a full levels write. */
+export function OutputModeControl({
+  mode,
+  locked,
+}: {
+  mode: OutputMode;
+  locked: boolean | null;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  async function switchMode(mono: boolean) {
+    setSaving(true);
+    setError('');
+    try {
+      const current = await unitLevels();
+      if (current?.mono == null) throw new Error('Output mode is unavailable.');
+      const saved =
+        current.mono === mono
+          ? current
+          : await unitLevels({ ...current, mono });
+      if (saved?.mono !== mono)
+        throw new Error('The device did not confirm this output mode.');
+    } catch (cause) {
+      setError(friendlyError(cause, 'change the output mode'));
+    } finally {
+      refreshMonitorFeed();
+      setSaving(false);
+    }
+  }
+  return (
+    <>
+      <OutputModePicker
+        mode={mode}
+        disabled={saving || locked !== false}
+        onChange={switchMode}
+      />
+      {locked !== false && (
+        <Caption>{locked ? 'Protect is on.' : 'Checking Protect…'}</Caption>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}
 
 /**
  * Master output level for the whole unit: after every rig, kept across presets

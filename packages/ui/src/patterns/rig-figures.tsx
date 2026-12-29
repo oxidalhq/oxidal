@@ -34,6 +34,7 @@ export function rigFigures(
     offset?: number | null;
     timing?: { text: string; over: boolean } | null;
     presetXruns?: number | null;
+    mode?: Pick<EdgeFigure, 'value' | 'details'>;
     silentOutput?: boolean;
     muted?: boolean;
   },
@@ -67,6 +68,17 @@ export function rigFigures(
       active: outputLive,
       light: outputLive ? 'on' : 'off',
       attention: resource.muted || output > -3 || resource.silentOutput,
+    });
+  if (resource.mode)
+    right.push({
+      label: 'Output mode',
+      ...resource.mode,
+      title:
+        resource.mode.value === 'Mono'
+          ? 'Left and right share one output channel. Choose two different outputs in Audio settings for stereo.'
+          : resource.mode.value === 'Unknown'
+            ? 'Waiting for live output routing.'
+            : 'Mono sums left and right to both outputs. Stereo keeps them separate. This setting applies to all presets.',
     });
   const scene = resource.activeScene;
   if (scene === 0) {
@@ -166,7 +178,7 @@ const ORDER = {
     health: ['CPU', 'Temp', 'RAM'],
   },
   right: {
-    music: ['Scenes', 'Auto Scene', 'Scene trim', 'Rig level'],
+    music: ['Output mode', 'Scenes', 'Auto Scene', 'Scene trim', 'Rig level'],
     health: ['DSP', 'Buffer', 'Processing', 'Clips', 'Xruns'],
   },
 };

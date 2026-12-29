@@ -13,7 +13,11 @@ import {
   rigContextFigures,
   rigFigures,
 } from './rig-figures';
-import { EvenOutPresetPanel, RigLevelDetails } from './rig-levels';
+import {
+  EvenOutPresetPanel,
+  OutputModePicker,
+  RigLevelDetails,
+} from './rig-levels';
 import { usePerformancePreview } from './rig-performance.demo';
 
 function Preview({
@@ -25,7 +29,13 @@ function Preview({
   scale?: number;
   status?: 'factory' | 'imported' | 'modified' | 'pending' | 'unmeasured';
 }) {
+  const [mono, setMono] = useState(false);
+  const mode = mono ? 'Summed mono' : 'Stereo';
   const { left, right } = rigFigures(-18.4, hot ? -1 : -12.4, {
+    mode: {
+      value: mode,
+      details: <OutputModePicker mode={mode} onChange={setMono} />,
+    },
     sceneName: status === 'imported' ? undefined : 'Brutal',
     autoScene: {
       value: 'A again → Rigs',
@@ -147,6 +157,32 @@ export const Normal: Story = {
       await body.findByRole('dialog', { name: 'Rig level' }),
     ).toHaveTextContent('−25 LUFS');
     await userEvent.keyboard('{Escape}');
+  },
+};
+export const OutputMode: Story = {
+  play: async ({ canvasElement }) => {
+    if (window.innerHeight <= 560) return;
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Output mode Stereo' }),
+    );
+    const dialog = within(
+      await body.findByRole('dialog', { name: 'Output mode' }),
+    );
+    await userEvent.click(dialog.getByRole('button', { name: 'Mono' }));
+    await expect(dialog.getByRole('button', { name: 'Mono' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(
+      canvas.getByRole('button', { name: 'Output mode Summed mono' }),
+    ).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: 'Stereo' }));
+    await userEvent.keyboard('{Escape}');
+    await expect(
+      canvas.getByRole('button', { name: 'Output mode Stereo' }),
+    ).toBeVisible();
   },
 };
 export const UnderLoad: Story = { args: { hot: true } };

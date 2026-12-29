@@ -26,6 +26,7 @@ globalThis.ResizeObserver ??= class {
 vi.mock('./MasterLevel', () => ({
   MasterLevel: () => null,
   OutLevelButton: () => null,
+  OutputModeControl: () => null,
 }));
 vi.mock('./GuitarSettings', () => ({
   GuitarSettings: () => null,

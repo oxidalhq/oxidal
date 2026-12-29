@@ -5,7 +5,7 @@
 import { expect, it } from 'vitest';
 
 import type { Monitoring } from '../../api';
-import { dspTime, rigReadings } from './rigReadings';
+import { dspTime, outputMode, rigReadings } from './rigReadings';
 
 const sample = (sequence: number, xruns: number, id = 'one') =>
   ({
@@ -38,4 +38,20 @@ it('counts fresh silent readings only once and clears stale input', () => {
   const c = rigReadings(b, sample(2, 0), true);
   expect(rigReadings(c, sample(3, 0), true).silent).toBe(3);
   expect(rigReadings(c, sample(3, 0), false).silent).toBe(0);
+});
+
+it('reports the live output route independently of silent meters and discards stale readings', () => {
+  const device = (map: [number, number], mono?: boolean) =>
+    ({
+      ...sample(1, 0),
+      stream: { output_map: map },
+      audio: { ...sample(1, 0).audio, monitoring: { levels: { mono } } },
+    }) as unknown as Monitoring;
+  expect(outputMode(device([0, 1], false), true)).toBe('Stereo');
+  expect(outputMode(device([1, 0], true), true)).toBe('Summed mono');
+  expect(outputMode(device([2, 2], false), true)).toBe('Mono');
+  expect(outputMode(device([0, 0], true), true)).toBe('Mono');
+  expect(outputMode(device([0, 1]), true)).toBe('Unknown');
+  expect(outputMode(device([0, 1], true), false)).toBe('Unknown');
+  expect(outputMode(null, true)).toBe('Unknown');
 });
