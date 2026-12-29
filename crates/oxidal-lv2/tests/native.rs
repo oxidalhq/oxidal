@@ -11,6 +11,19 @@ fn contract_features_lifetime_bounds_readback_and_poison() {
     let world = World::bundle(Path::new(env!("OXIDAL_LV2_FIXTURE"))).unwrap();
     let catalog = world.plugins(48000.0).unwrap();
     assert_eq!(catalog.len(), 14);
+    // One description per rate, equal to a fresh one and shared by clones.
+    let shared = world.catalog(48000.0).unwrap();
+    assert_eq!(
+        serde_json::to_value(&shared[..]).unwrap(),
+        serde_json::to_value(&catalog).unwrap()
+    );
+    let again = world.clone().catalog(48000.0).unwrap();
+    assert!(std::rc::Rc::ptr_eq(&shared, &again));
+    assert!(!std::rc::Rc::ptr_eq(
+        &shared,
+        &world.catalog(44100.0).unwrap()
+    ));
+    assert!(world.catalog(1.0).is_err());
     assert!(
         catalog
             .iter()

@@ -149,7 +149,7 @@ impl PreparedPorts {
         {
             return Err("Invalid native working catalog".into());
         }
-        let catalog = world.plugins(rate)?;
+        let catalog = world.catalog(rate)?;
         // Check every declaration before instantiating any processor. A missing
         // plugin/control/profile never partially replaces an existing graph.
         for node in &host.graph.nodes {

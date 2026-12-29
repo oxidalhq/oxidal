@@ -7,6 +7,7 @@ mod state;
 use crate::{PluginInfo, Port, ScalePoint, metadata_homepage, metadata_text};
 pub use state::{PluginState, StatePath, StateProperty};
 use std::{
+    cell::RefCell,
     ffi::{CStr, CString, c_char, c_void},
     path::Path,
     ptr::NonNull,
@@ -144,11 +145,16 @@ impl std::fmt::Display for ControlError {
 }
 impl std::error::Error for ControlError {}
 #[derive(Debug)]
-struct Inner(NonNull<c_void>);
+struct Inner {
+    world: NonNull<c_void>,
+    /// Plugin descriptions by sample rate. lilv reads the installed plugins
+    /// once when the world opens, so these stay true for its whole life.
+    catalogs: RefCell<Vec<(f64, Rc<[PluginInfo]>)>>,
+}
 impl Drop for Inner {
     fn drop(&mut self) {
         // SAFETY: Rc keeps the world alive until every instance has been freed.
-        unsafe { ox_lv2_world_free(self.0.as_ptr()) };
+        unsafe { ox_lv2_world_free(self.world.as_ptr()) };
     }
 }
 /// Non-Send/Sync: discovery, preparation, processing and destruction share one owner.
@@ -173,18 +179,21 @@ impl World {
     fn open(path: Option<&CString>) -> Result<Self, String> {
         // SAFETY: optional string outlives this call; C constructs a fresh owned world.
         let ptr = unsafe { ox_lv2_world(path.map_or(std::ptr::null(), |p| p.as_ptr())) };
-        Ok(Self(Rc::new(Inner(NonNull::new(ptr).ok_or_else(error)?))))
+        Ok(Self(Rc::new(Inner {
+            world: NonNull::new(ptr).ok_or_else(error)?,
+            catalogs: RefCell::default(),
+        })))
     }
     fn handles(&self) -> Result<Vec<*const c_void>, String> {
         // SAFETY: world is live on its owner thread; returned plugin pointers borrow it.
-        let count = unsafe { ox_lv2_count(self.0.0.as_ptr()) };
+        let count = unsafe { ox_lv2_count(self.0.world.as_ptr()) };
         if count > 4096 {
             return Err("Plugin discovery limit exceeded".into());
         }
         (0..count)
             .map(|i| {
                 // SAFETY: i is in the native collection bounds, world outlives pointer.
-                let p = unsafe { ox_lv2_plugin(self.0.0.as_ptr(), i) };
+                let p = unsafe { ox_lv2_plugin(self.0.world.as_ptr(), i) };
                 if p.is_null() {
                     Err("Plugin disappeared".into())
                 } else {
@@ -195,6 +204,22 @@ impl World {
     }
     pub fn plugins(&self, rate: f64) -> Result<Vec<PluginInfo>, String> {
         self.describe_plugins(rate, |_| None)
+    }
+    /// The same descriptions as `plugins`, read once for each sample rate and
+    /// then shared. A bank checks every rig against one list.
+    pub fn catalog(&self, rate: f64) -> Result<Rc<[PluginInfo]>, String> {
+        if let Some((_, known)) = self
+            .0
+            .catalogs
+            .borrow()
+            .iter()
+            .find(|(known, _)| *known == rate)
+        {
+            return Ok(known.clone());
+        }
+        let catalog: Rc<[PluginInfo]> = self.plugins(rate)?.into();
+        self.0.catalogs.borrow_mut().push((rate, catalog.clone()));
+        Ok(catalog)
     }
     #[cfg(feature = "worker")]
     pub fn installed_catalog(
@@ -223,12 +248,12 @@ impl World {
     }
     fn thumbnail(&self, p: *const c_void) -> Option<Vec<u8>> {
         // SAFETY: the plugin borrows this world and each result is copied before the next call.
-        let path = unsafe { text(ox_lv2_artwork_path(self.0.0.as_ptr(), p, 0)) }.ok()?;
+        let path = unsafe { text(ox_lv2_artwork_path(self.0.world.as_ptr(), p, 0)) }.ok()?;
         crate::artwork::read(&self.bundle_path(p)?, Path::new(&path))
     }
     fn bundle_path(&self, p: *const c_void) -> Option<std::path::PathBuf> {
         // SAFETY: p borrows this world and Rust immediately copies the decoded path.
-        unsafe { text(ox_lv2_artwork_path(self.0.0.as_ptr(), p, 1)) }
+        unsafe { text(ox_lv2_artwork_path(self.0.world.as_ptr(), p, 1)) }
             .ok()
             .map(Into::into)
     }
@@ -250,26 +275,26 @@ impl World {
             (
                 text(ox_lv2_uri(p))?,
                 ox_lv2_ports(p),
-                ox_lv2_supported(self.0.0.as_ptr(), p),
+                ox_lv2_supported(self.0.world.as_ptr(), p),
             )
         };
         let mut unsupported = (supported != 0).then(error);
         // SAFETY: p borrows this live world; immediately copy the native name.
         let name = unsafe { text(ox_lv2_name(p)) }.unwrap_or_else(|_| uri.clone());
         // SAFETY: as above; both strings are copied before the next metadata call.
-        let category = unsafe { text(ox_lv2_class(self.0.0.as_ptr(), p)) }
+        let category = unsafe { text(ox_lv2_class(self.0.world.as_ptr(), p)) }
             .ok()
             .and_then(|uri| class_label(&uri));
         let author = unsafe { text(ox_lv2_author(p)) }.ok();
         // SAFETY: plugin borrows this live world; copy each bounded thread-local result immediately.
         let comment = metadata_text(
-            unsafe { text(ox_lv2_plugin_metadata(self.0.0.as_ptr(), p, 0)) }.ok(),
+            unsafe { text(ox_lv2_plugin_metadata(self.0.world.as_ptr(), p, 0)) }.ok(),
             4096,
             true,
         );
         // SAFETY: same live plugin and immediate owned copy; only admitted HTTP(S) links survive.
         let homepage = metadata_homepage(
-            unsafe { text(ox_lv2_plugin_metadata(self.0.0.as_ptr(), p, 1)) }.ok(),
+            unsafe { text(ox_lv2_plugin_metadata(self.0.world.as_ptr(), p, 1)) }.ok(),
         );
         if !(1..=128).contains(&count) {
             return Ok(PluginInfo {
@@ -291,7 +316,7 @@ impl World {
             // SAFETY: validated index and writable out scalars; strings copied while world is live.
             let (f, symbol) = unsafe {
                 (
-                    ox_lv2_port(self.0.0.as_ptr(), p, i, &mut d, &mut lo, &mut hi),
+                    ox_lv2_port(self.0.world.as_ptr(), p, i, &mut d, &mut lo, &mut hi),
                     text(ox_lv2_symbol(p, i))?,
                 )
             };
@@ -306,7 +331,7 @@ impl World {
             let metadata = |field, limit| {
                 // SAFETY: valid plugin/index while its world is alive; copy before the next FFI call.
                 metadata_text(
-                    unsafe { text(ox_lv2_port_metadata(self.0.0.as_ptr(), p, i, field)) }.ok(),
+                    unsafe { text(ox_lv2_port_metadata(self.0.world.as_ptr(), p, i, field)) }.ok(),
                     limit,
                     false,
                 )
@@ -324,7 +349,8 @@ impl World {
             let mut priority = 0;
             // SAFETY: valid metadata index and writable scalar; this query does not instantiate code.
             let display_priority =
-                (unsafe { ox_lv2_display_priority(self.0.0.as_ptr(), p, i, &mut priority) } != 0)
+                (unsafe { ox_lv2_display_priority(self.0.world.as_ptr(), p, i, &mut priority) }
+                    != 0)
                     .then_some(priority);
             let mut port = Port {
                 index: i,
@@ -421,7 +447,7 @@ struct Instance {
 impl Instance {
     fn new(world: &World, p: *const c_void, rate: f64, frames: u32) -> Result<Self, String> {
         // SAFETY: plugin belongs to world; C validates frame/rate and owns all connected buffers/features.
-        let ptr = unsafe { ox_lv2_new(world.0.0.as_ptr(), p, rate, frames) };
+        let ptr = unsafe { ox_lv2_new(world.0.world.as_ptr(), p, rate, frames) };
         Ok(Self {
             ptr: NonNull::new(ptr).ok_or_else(error)?,
             _world: world.clone(),
