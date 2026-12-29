@@ -35,6 +35,22 @@ class ProvisionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 provision.firmware_fstab(text, uuid, root_uuid)
 
+    def test_pi_images_leave_room_for_the_system_and_library(self):
+        appliance = provision.manifest()['appliance']
+        gib = 1024**3
+        self.assertEqual(appliance['root_partition_bytes'], 8 * gib)
+        self.assertEqual(appliance['image_bytes'], 12 * gib)
+        self.assertGreaterEqual(appliance['image_bytes'] - 512 * 1024**2
+                                - appliance['root_partition_bytes'], 3 * gib)
+        layout = provision.HERE / 'images/pi5/partitions'
+        system = (layout / '20-system.conf').read_text().splitlines()
+        self.assertIn('SizeMinBytes=8G', system)
+        self.assertIn('SizeMaxBytes=8G', system)
+        self.assertIn('ExcludeFiles=/var/lib/', system)
+        data = (layout / '30-data.conf').read_text()
+        self.assertIn('CopyFiles=/var/lib:/', data)
+        self.assertNotIn('SizeMaxBytes=', data)
+
     def test_storage_fstab_is_fixed_idempotent_and_rejects_collisions(self):
         original = 'UUID=boot /boot/firmware vfat defaults 0 2\nUUID=root / ext4 defaults 0 1\n'
         data_uuid = '11111111-2222-3333-4444-555555555555'
@@ -44,7 +60,7 @@ class ProvisionTests(unittest.TestCase):
             '/var/lib/oxidal-system-connections /etc/NetworkManager/system-connections none bind 0 0',
             updated,
         )
-        self.assertIn('tmpfs /tmp tmpfs nosuid,nodev,size=256M,mode=1777 0 0', updated)
+        self.assertIn('tmpfs /tmp tmpfs nosuid,nodev,size=2G,mode=1777 0 0', updated)
         self.assertIn('tmpfs /var/tmp tmpfs nosuid,nodev,size=128M,mode=1777 0 0', updated)
         self.assertEqual(provision.storage_fstab(updated, data_uuid), updated)
         with self.assertRaisesRegex(ValueError, 'UUID'):

@@ -79,17 +79,17 @@ flowchart LR
 
 ## What the image contains
 
-| Area       | Details                                                                                                  |
-| ---------- | -------------------------------------------------------------------------------------------------------- |
-| Size       | 8 GiB. Use a card of 16 GB or more.                                                                      |
-| Partitions | The vendor boot partition, a 5 GiB system partition, and a data partition that grows to fill the card.   |
-| Data       | Presets and settings are on the data partition, mounted at `/var/lib`. Logs and `/tmp` are temporary.    |
-| Start-up   | No desktop. Audio, network and the web server start without a login.                                     |
-| Audio      | The performance CPU governor and bounded real-time scheduling. The daemon runs without privileges.       |
-| Network    | HTTPS with sign-in, mDNS, SSH, Ethernet and a password-protected 2.4 GHz hotspot on `wlan0`.             |
-| Effects    | Oxidal's own effects and LittleFly. Debian effect packs are installed later from **Settings → Effects**. |
-| Sounds     | The library starts empty; add sounds from **Library → Oxidal sounds**. No captures or impulse responses. |
-| Terminal   | The [browser terminal and diagnostics](../docs/debug-console.md) services.                               |
+| Area       | Details                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Size       | 12 GiB. Use a card of 16 GB or more.                                                                                           |
+| Partitions | The vendor boot partition, an 8 GiB system partition, and a data partition that grows to fill the card.                        |
+| Data       | The library and `~/Bulk` share the growing data partition at `/var/lib`. Temporary files in `/tmp` can use up to 2 GiB of RAM. |
+| Start-up   | No desktop. Audio, network and the web server start without a login.                                                           |
+| Audio      | The performance CPU governor and bounded real-time scheduling. The daemon runs without privileges.                             |
+| Network    | HTTPS with sign-in, mDNS, SSH, Ethernet and a password-protected 2.4 GHz hotspot on `wlan0`.                                   |
+| Effects    | Oxidal's own effects and LittleFly. Debian effect packs are installed later from **Settings → Effects**.                       |
+| Sounds     | The library starts empty; add sounds from **Library → Oxidal sounds**. No captures or impulse responses.                       |
+| Terminal   | The [browser terminal and diagnostics](../docs/debug-console.md) services.                                                     |
 
 The hotspot starts with the New Zealand radio rules. Setup asks for the country
 first, and **Settings → Network** can change it later.

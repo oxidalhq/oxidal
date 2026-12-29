@@ -56,8 +56,8 @@
     ],
     "default_target": "multi-user.target",
     "wifi_country": "NZ",
-    "image_bytes": 8589934592,
-    "root_partition_bytes": 5368709120,
+    "image_bytes": 12884901888,
+    "root_partition_bytes": 8589934592,
     "data_partition_label": "OXIDAL_DATA",
     "profiles": {
       "appliance": {

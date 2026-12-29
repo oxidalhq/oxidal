@@ -37,7 +37,12 @@ fn value<'a>(results: &'a Results, name: &str) -> &'a str {
     results.get(name).map_or("", String::as_str)
 }
 
-fn check_one(results: &Results, listed: &[lists::Entry], with_oxidal: bool) -> Vec<String> {
+fn check_one(
+    results: &Results,
+    listed: &[lists::Entry],
+    with_oxidal: bool,
+    pi: bool,
+) -> Vec<String> {
     let mut problems = Vec::new();
     let mut expect = |name: &str, good: bool| {
         if !good {
@@ -62,7 +67,16 @@ fn check_one(results: &Results, listed: &[lists::Entry], with_oxidal: bool) -> V
         expect("password_list", !value(results, "password_list").is_empty());
     }
     // Everything but the start-up and system partitions belongs to the player.
-    let expected = number(results, "disk_mb").saturating_sub(4096 + 512);
+    let (system, boot) = if pi { (8192, 512) } else { (4096, 256) };
+    expect("system_mb", number(results, "system_mb") == system);
+    if pi {
+        expect("system_free_mb", number(results, "system_free_mb") >= 2048);
+        expect("tmp_mb", number(results, "tmp_mb") == 2048);
+        if with_oxidal {
+            expect("bulk", value(results, "bulk") == "oxidal-admin:700");
+        }
+    }
+    let expected = number(results, "disk_mb").saturating_sub(system + boot);
     expect(
         "data_mb",
         expected > 0 && number(results, "data_mb") > expected * 9 / 10,
@@ -146,7 +160,7 @@ fn judge(system: &System, output: &Path, listed: &[lists::Entry], with_oxidal: b
         for (name, value) in results {
             println!("  {name}: {value}");
         }
-        let mut found = check_one(results, listed, with_oxidal);
+        let mut found = check_one(results, listed, with_oxidal, system.name == "pi5");
         if value(results, "system_partition") != *mode {
             found.push(format!("the system partition is not {mode}"));
         }
@@ -179,7 +193,7 @@ mod tests {
     use super::*;
     const GOOD: &str = "finished=yes\nstate=running\nfailed=\nhealth={\"version\":\"1.0.0\"}\n\
         without_sign_in=401\nwith_sign_in=200\npassword_list=/boot/oxidal-passwords.txt\n\
-        disk_mb=16384\ndata_mb=11500\nrunning=a.service oxidal-test.service\nmachine=1\n\
+        system_mb=4096\ndisk_mb=16384\ndata_mb=11500\nrunning=a.service oxidal-test.service\nmachine=1\n\
         ssh_key=2\ncertificate=3\nsaved={\"step\":\"audio\"}\n";
 
     fn listed() -> Vec<lists::Entry> {
@@ -192,8 +206,34 @@ mod tests {
     #[test]
     fn accepts_two_good_starts() {
         let good = parse(GOOD);
-        assert!(check_one(&good, &listed(), true).is_empty());
+        assert!(check_one(&good, &listed(), true, false).is_empty());
         assert!(check_both(&good, &good).is_empty());
+    }
+
+    #[test]
+    fn checks_pi_storage_on_every_start() {
+        let mut pi = parse(GOOD);
+        for (key, value) in [
+            ("system_mb", "8192"),
+            ("system_free_mb", "2048"),
+            ("tmp_mb", "2048"),
+            ("data_mb", "7450"),
+            ("bulk", "oxidal-admin:700"),
+        ] {
+            pi.insert(key.into(), value.into());
+        }
+        assert!(check_one(&pi, &listed(), true, true).is_empty());
+        for (key, value) in [
+            ("system_mb", "4096"),
+            ("system_free_mb", "2047"),
+            ("tmp_mb", "256"),
+            ("data_mb", "512"),
+            ("bulk", "root:755"),
+        ] {
+            let mut wrong = pi.clone();
+            wrong.insert(key.into(), value.into());
+            assert_eq!(check_one(&wrong, &listed(), true, true).len(), 1, "{key}");
+        }
     }
 
     #[test]
@@ -207,11 +247,11 @@ mod tests {
             ("running=a.service", "running=b.service"),
         ] {
             let wrong = parse(&GOOD.replace(from, to));
-            assert_eq!(check_one(&wrong, &listed(), true).len(), 1, "{to}");
+            assert_eq!(check_one(&wrong, &listed(), true, false).len(), 1, "{to}");
         }
         let no_ssh = parse(&GOOD.replace("failed=", "failed=ssh.service"));
-        assert_eq!(check_one(&no_ssh, &listed(), true).len(), 1);
-        assert!(check_one(&no_ssh, &listed(), false).is_empty());
+        assert_eq!(check_one(&no_ssh, &listed(), true, false).len(), 1);
+        assert!(check_one(&no_ssh, &listed(), false, false).is_empty());
         let other = parse(&GOOD.replace("machine=1", "machine=9"));
         assert_eq!(check_both(&parse(GOOD), &other).len(), 1);
     }

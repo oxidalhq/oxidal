@@ -30,6 +30,8 @@ mkdir -p "$files"
 cp -r --no-preserve=mode,ownership /recipe/common/files/. "$files"
 cp -r --no-preserve=mode,ownership "/recipe/$LAYOUT/files/." "$files"
 find "$files" -name '*.license' -delete
+tmp_size=256M
+if [ "$LAYOUT" = pi5 ]; then tmp_size=2G; fi
 echo oxidal > "$files/etc/hostname"
 mkdir -p "$files/usr/lib/oxidal-os" "$files/usr/lib/repart.d" "$files/usr/lib/systemd/system-preset"
 cat > "$files/usr/lib/oxidal-os/release" << END
@@ -42,8 +44,8 @@ cp /out/services.preset "$files/usr/lib/systemd/system-preset/00-oxidal-os.prese
 for file in "/recipe/$LAYOUT"/partitions/*.conf; do
   grep -vE '^(Format|CopyFiles|ExcludeFiles|SizeMinBytes|Flags)=' "$file" > "$files/usr/lib/repart.d/${file##*/}"
 done
-grep -rlE '@(BOOT|BOOT_FOLDER|SYSTEM|DATA)@' "$files" | xargs sed -i \
-  -e "s|@BOOT@|$boot|g" -e "s|@BOOT_FOLDER@|$BOOT_FOLDER|g" -e "s|@SYSTEM@|$system|g" -e "s|@DATA@|$data|g"
+grep -rlE '@(BOOT|BOOT_FOLDER|SYSTEM|DATA|TMP_SIZE)@' "$files" | xargs sed -i \
+  -e "s|@TMP_SIZE@|$tmp_size|g" -e "s|@BOOT@|$boot|g" -e "s|@BOOT_FOLDER@|$BOOT_FOLDER|g" -e "s|@SYSTEM@|$system|g" -e "s|@DATA@|$data|g"
 
 mkdir -p "$work/debs"
 for file in /debs/*.deb; do
@@ -89,6 +91,11 @@ rm -f "$root"/etc/ssh/ssh_host_*_key* "$root"/var/lib/dbus/machine-id \
   "$root"/var/lib/systemd/{random-seed,credential.secret} "$root"/etc/{passwd,shadow,group,gshadow}- \
   "$root"/var/lib/NetworkManager/secret_key
 install -d -m 0700 "$root/var/lib/oxidal-system-connections"
+if [ "$LAYOUT" = pi5 ] && chroot "$root" id oxidal-admin >/dev/null 2>&1; then
+  chroot "$root" install -d -m 0700 -o oxidal-admin -g oxidal-admin /var/lib/oxidal-bulk/oxidal-admin
+  admin_home=$(chroot "$root" getent passwd oxidal-admin | cut -d: -f6)
+  chroot "$root" ln -sT /var/lib/oxidal-bulk/oxidal-admin "${admin_home:?}/Bulk"
+fi
 rm -rf "$root"/var/log/{apt,*.log} "$root"/var/cache/{ldconfig,debconf/*-old} "$root"/{tmp,var/tmp}/* "$root"/run/*
 
 if [ -e "/recipe/$LAYOUT/boot-files.sh" ]; then . "/recipe/$LAYOUT/boot-files.sh"; fi

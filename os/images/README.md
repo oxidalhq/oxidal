@@ -73,6 +73,9 @@ The build stops, and keeps no image, when it finds:
 
 ## On the device
 
+- Pi 5 cards need at least 16 GB. The system gets 8 GiB. The administrator's
+  `~/Bulk` directory shares the growing data partition with the library.
+  The RAM-backed `/tmp` has a 2 GiB limit and clears at restart.
 - The first start makes the device's own identity, passwords, keys and
   certificate, and grows the data partition to fill the card or drive.
 - The passwords are in `oxidal-passwords.txt` on the start-up partition, and on

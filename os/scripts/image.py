@@ -181,6 +181,9 @@ def build(base, bundle, access, destination, boot_splash=False, development_pres
               if profile_name == 'development' else []),
             *(['run-command plymouth-set-default-theme -R oxidal',
                "run-command sed -i '1s/$/ splash plymouth.ignore-serial-consoles/' /boot/firmware/cmdline.txt"] if boot_splash else []),
+            'run-command apt-get clean',
+            'run-command install -d -m 0700 -o oxidal-admin -g oxidal-admin /var/lib/oxidal-bulk/oxidal-admin',
+            'run-command admin_home=$(getent passwd oxidal-admin | cut -d: -f6) && ln -sT /var/lib/oxidal-bulk/oxidal-admin "${admin_home:?}/Bulk"',
             'run-command dpkg-query -W > /usr/share/oxidal/installed-packages.txt',
         ]) + '\n')
         run('virt-customize', '-a', str(destination), '--upload', f'{overlay}:/tmp/oxidal-overlay.tar', '--upload', f'{access}/recovery.shadow:/tmp/oxidal-recovery.shadow', '--commands-from-file', str(commands))

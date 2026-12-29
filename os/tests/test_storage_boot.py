@@ -49,7 +49,12 @@ try:
         subprocess.run(['systemctl', 'is-active', '--quiet', service], check=True)
     assert subprocess.check_output(['systemctl', 'show', '--value', '-p', 'Result', 'oxidal-grow-data'], text=True).strip() == 'success'
     import shutil
-    assert shutil.disk_usage('/var/lib').total > 3 * 1024**3, 'Data partition did not grow on the larger disk'
+    assert shutil.disk_usage('/var/lib').total > 6 * 1024**3, 'Data partition did not grow on the larger disk'
+    assert shutil.disk_usage('/').free >= 2 * 1024**3
+    assert shutil.disk_usage('/tmp').total == 2 * 1024**3
+    bulk = Path('~oxidal-admin').expanduser() / 'Bulk'
+    assert bulk.stat().st_dev == Path('/var/lib').stat().st_dev
+    assert bulk.resolve(strict=True) == Path('/var/lib/oxidal-bulk/oxidal-admin')
     assert api('device/network')['available']
     assert api('rig-audio')['phase'] == 'stopped'
     # Persistent state survives every locked/unlocked boot, including re-lock.
@@ -105,7 +110,9 @@ class StorageBootTests(unittest.TestCase):
             root = Path(directory)
             overlay = root / 'storage.qcow2'
             subprocess.run(['qemu-img', 'create', '-f', 'qcow2', '-F', 'raw', '-b', str(image), str(overlay)], check=True)
-            subprocess.run(['qemu-img', 'resize', str(overlay), '10G'], check=True)
+            # Leave room to grow even when the image includes a development library.
+            disk_bytes = max(16 * 1024**3, image.stat().st_size + 4 * 1024**3)
+            subprocess.run(['qemu-img', 'resize', str(overlay), str(disk_bytes)], check=True)
             probe = root / 'probe.py'
             probe.write_text(PROBE)
             unit = root / 'oxidal-storage-test.service'

@@ -39,6 +39,14 @@ say failed "$(systemctl --failed --plain --no-legend | cut -d' ' -f1 | tr '\n' '
 say running "$(systemctl list-units --type=service --state=running --plain --no-legend | cut -d' ' -f1 | tr '\n' ' ')"
 say timers "$(systemctl list-timers --all --plain --no-legend | grep -o '[^ ]*\.timer' | tr '\n' ' ')"
 say disk_mb "$(($(cat "/sys/class/block/$(lsblk -no PKNAME "$(findmnt -no SOURCE /)")/size") / 2048))"
+say system_mb "$(lsblk -bndo SIZE "$(findmnt -no SOURCE /)" | awk '{print int($1 / 1048576)}')"
+say system_free_mb "$(df --output=avail -BM / | tail -n 1 | tr -dc 0-9)"
+say tmp_mb "$(df --output=size -BM /tmp | tail -n 1 | tr -dc 0-9)"
+admin_home=$(getent passwd oxidal-admin | cut -d: -f6)
+bulk="$admin_home/Bulk"
+if [ -n "$admin_home" ] && [ -d "$bulk" ] && [ "$(stat -c %d "$bulk/")" = "$(stat -c %d /var/lib)" ]; then
+  say bulk "$(stat -c '%U:%a' "$bulk/")"
+fi
 say data_mb "$(df --output=size -BM /var/lib | tail -n 1 | tr -dc 0-9)"
 say system_used_mb "$(df --output=used -BM / | tail -n 1 | tr -dc 0-9)"
 say memory_used_mb "$(free -m | awk '/^Mem:/ { print $3 }')"

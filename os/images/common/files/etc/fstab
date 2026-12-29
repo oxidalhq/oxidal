@@ -8,5 +8,5 @@ PARTUUID=@BOOT@ @BOOT_FOLDER@ vfat defaults,noatime,umask=0077,x-systemd.device-
 # The library, settings and package lists. Grows to fill the card or drive.
 PARTUUID=@DATA@ /var/lib ext4 defaults,noatime,x-systemd.growfs,x-systemd.device-timeout=5min 0 2
 /var/lib/oxidal-system-connections /etc/NetworkManager/system-connections none bind 0 0
-tmpfs /tmp tmpfs nosuid,nodev,size=256M,mode=1777 0 0
+tmpfs /tmp tmpfs nosuid,nodev,size=@TMP_SIZE@,mode=1777 0 0
 tmpfs /var/tmp tmpfs nosuid,nodev,size=128M,mode=1777 0 0

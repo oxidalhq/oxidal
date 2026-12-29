@@ -34,8 +34,8 @@ def manifest():
     if data['services']['enable'] or not data['requires_fresh_sd_card']:
         raise ValueError('PoC only stages services onto a fresh disposable root')
     appliance = data['appliance']
-    if (appliance['image_bytes'] != 8 * 1024**3
-            or appliance['root_partition_bytes'] != 5 * 1024**3
+    if (appliance['image_bytes'] != 12 * 1024**3
+            or appliance['root_partition_bytes'] != 8 * 1024**3
             or appliance['data_partition_label'] != 'OXIDAL_DATA'):
         raise ValueError('Unsupported appliance storage layout')
     profiles = appliance['profiles']
@@ -155,7 +155,7 @@ def storage_fstab(text, data_uuid):
             '/var/lib/oxidal-system-connections '
             '/etc/NetworkManager/system-connections none bind 0 0'
         ),
-        '/tmp': 'tmpfs /tmp tmpfs nosuid,nodev,size=256M,mode=1777 0 0',
+        '/tmp': 'tmpfs /tmp tmpfs nosuid,nodev,size=2G,mode=1777 0 0',
         '/var/tmp': 'tmpfs /var/tmp tmpfs nosuid,nodev,size=128M,mode=1777 0 0',
     }
     lines = text.rstrip('\n').splitlines()

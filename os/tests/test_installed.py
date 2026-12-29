@@ -16,6 +16,19 @@ import urllib.request
 
 @unittest.skipUnless(os.environ.get('OXIDAL_TEST_INSTALLED') == '1', 'Run by the disposable image builder')
 class InstalledTests(unittest.TestCase):
+    def test_pi_storage(self):
+        import pwd
+        import shutil
+        self.assertGreaterEqual(shutil.disk_usage('/').free, 2 * 1024**3)
+        self.assertEqual(shutil.disk_usage('/tmp').total, 2 * 1024**3)
+        account = pwd.getpwnam('oxidal-admin')
+        bulk = Path(account.pw_dir) / 'Bulk'
+        self.assertEqual(bulk.resolve(strict=True), Path('/var/lib/oxidal-bulk/oxidal-admin'))
+        self.assertNotEqual(Path('/').stat().st_dev, Path('/var/lib').stat().st_dev)
+        self.assertEqual(bulk.stat().st_dev, Path('/var/lib').stat().st_dev)
+        self.assertEqual(bulk.stat().st_uid, account.pw_uid)
+        self.assertEqual(bulk.stat().st_mode & 0o777, 0o700)
+
     def test_image_profile(self):
         profile = json.loads(Path('/usr/share/oxidal/image-profile.json').read_text())
         self.assertIn(profile['name'], ('appliance', 'development'))

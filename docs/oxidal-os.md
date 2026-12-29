@@ -5,7 +5,12 @@ or USB drive.
 
 > In development. Started in an emulator, not yet on a real Pi or PC.
 
-**Use a spare card or drive of 8 GB or more. Writing erases everything on it.**
+**Use a spare SD card of at least 16 GB for Pi 5 or a USB drive of at least 8 GB for PC. Writing erases everything on it.**
+
+On the Pi, the system uses an 8 GiB partition. The library and the administrator’s
+`~/Bulk` folder share the remaining data space, which grows on first boot.
+Allow extra room for recordings and stems. The 2 GiB limit on `/tmp` applies to
+temporary files in memory. They disappear at restart.
 
 ## 1. Download
 
