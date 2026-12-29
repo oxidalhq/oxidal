@@ -107,27 +107,65 @@ pub(in crate::audition) fn coach(shared: &Shared, args: &Value) -> Result<Value,
         r["sha256"] = plan.digest.into();
         results.push(r);
     }
+    review(args, results, bpm, step, count)
+}
+
+fn review(
+    args: &Value,
+    results: Vec<Value>,
+    bpm: f64,
+    step: f64,
+    count: u64,
+) -> Result<Value, String> {
+    let beat = 60000. / bpm;
     let best = results
         .iter()
         .enumerate()
         .filter_map(|(i, r)| r["steady_beat_cost"].as_f64().map(|v| (i, v)))
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(i, _)| i);
-    let next = match results[0]["mean_absolute_ms"].as_f64() {
+    // The player's choice can differ from the most even performance. Keep
+    // both so a manual choice never changes a measured score.
+    let selected = match args.get("take_index") {
+        Some(index) => index
+            .as_u64()
+            .and_then(|i| usize::try_from(i).ok())
+            .filter(|i| *i < results.len())
+            .ok_or("Choose a take from the supplied passages.")?,
+        None => 0,
+    };
+    let take = &results[selected];
+    let next = match take["mean_absolute_ms"].as_f64() {
         Some(e)
             if e <= beat * 0.06
-                && results[0]["matched"] == results[0]["expected"]
-                && results[0]["extra"] == 0
-                && results[0]["dynamics_std_db"].as_f64().unwrap_or(100.) <= 3. =>
+                && take["matched"] == take["expected"]
+                && take["extra"] == 0
+                && take["dynamics_std_db"].as_f64().unwrap_or(100.) <= 3. =>
         {
             bpm + step
         }
         Some(e) if e > beat * 0.12 => bpm - step,
         _ => bpm,
     };
-    Ok(
-        json!({"exercise":"One evenly picked note per beat. Review by ear and choose any tempo or take. Sustains, accents and latency can distort this estimate.","bpm":bpm,"count_in_ms":(1..=count).rev().map(|i|-(i as f64)*beat).collect::<Vec<_>>(),"suggested_bpm":next.clamp(30.,300.),"best_index":best,"takes":results}),
-    )
+    let suggested = next.clamp(30., 300.);
+    let chosen = args
+        .get("next_bpm")
+        .map_or(Some(suggested), Value::as_f64)
+        .filter(|v| (30.0..=300.).contains(v))
+        .ok_or("Choose a next tempo from 30 to 300 BPM.")?;
+    let clicks = |tempo: f64| {
+        (1..=count)
+            .rev()
+            .map(|i| -(i as f64) * (60000. / tempo))
+            .collect::<Vec<_>>()
+    };
+    Ok(json!({
+        "exercise":"One evenly picked note per beat. Sustains, accents and latency can distort this estimate.",
+        "bpm":bpm,"count_in_ms":clicks(bpm),"suggested_bpm":suggested,"best_index":best,
+        "next":{"take_index":selected,"bpm":chosen,"manual_tempo":args.get("next_bpm").is_some(),
+                "count_in_ms":clicks(chosen),"recording":take["recording"],"start":take["start"]},
+        "takes":results
+    }))
 }
 #[cfg(test)]
 mod tests {
@@ -146,5 +184,36 @@ mod tests {
         assert_eq!(score(&frames, 8000, 1, 120., 20.)["mean_absolute_ms"], 0.);
         frames.fill(0.1);
         assert!(score(&frames, 8000, 1, 120., 0.)["steady_beat_cost"].is_null());
+    }
+
+    #[test]
+    fn player_choice_does_not_relabel_the_best_take() {
+        let takes = vec![
+            json!({"expected":4,"matched":4,"extra":0,"mean_absolute_ms":4,"steady_beat_cost":0.01,"dynamics_std_db":1}),
+            json!({"recording":"second","start":3,"confidence":"low"}),
+        ];
+        let auto = review(&json!({}), takes.clone(), 120., 4., 2).unwrap();
+        assert_eq!(auto["next"]["bpm"], 124.);
+        let choice = review(
+            &json!({"take_index":1,"next_bpm":100}),
+            takes.clone(),
+            120.,
+            4.,
+            2,
+        )
+        .unwrap();
+        assert_eq!(choice["best_index"], 0);
+        assert_eq!(choice["takes"], json!(takes));
+        assert_eq!(choice["next"]["recording"], "second");
+        assert_eq!(choice["next"]["count_in_ms"], json!([-1200., -600.]));
+        assert_eq!(choice["suggested_bpm"], 120.);
+        for bad in [
+            json!({"take_index":2}),
+            json!({"take_index":-1}),
+            json!({"next_bpm":301}),
+            json!({"next_bpm":"fast"}),
+        ] {
+            assert!(review(&bad, takes.clone(), 120., 4., 2).is_err());
+        }
     }
 }

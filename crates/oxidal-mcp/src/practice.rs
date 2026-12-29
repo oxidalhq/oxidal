@@ -11,6 +11,8 @@ pub(crate) fn schema() -> Value {
     "passage":{"type":"object","description":"Labelled DI passage as in audition, including recording, start, seconds, guitar, pickup, tuning, level and passage."},
     "bpm":{"type":"number","minimum":30,"maximum":300},
     "step":{"type":"number","minimum":0,"maximum":20},
+    "take_index":{"type":"integer","minimum":0,"maximum":8,"description":"Take for the next exercise. Zero is the main passage, then alternatives in order."},
+    "next_bpm":{"type":"number","minimum":30,"maximum":300,"description":"Override the suggested next tempo without changing the measured take."},
     "count_in":{"type":"integer","minimum":0,"maximum":16},
     "offset_ms":{"type":"number","description":"First expected beat relative to passage start."},
     "takes":{"type":"array","maxItems":8,"description":"Alternative labelled passages of the same exercise for review."},
