@@ -267,13 +267,38 @@ impl Tools {
         if let Some(known) = self.levels.get(gear) {
             return Some(*known);
         }
-        let file = self.files.get(gear)?.clone();
-        let read = self
-            .device()
-            .ok()?
-            .get(&format!("models/local/{file}/levels"))
-            .ok()?;
-        let level = read["input_dbu"].as_f64();
+        let path = match self.files.get(gear) {
+            Some(file) => format!("models/local/{file}/levels"),
+            None => {
+                // Most captures are kept inside a preset of their own.
+                let source = &self.captures.as_ref()?.get(gear)?.source;
+                match text(source, "kind") {
+                    "owned" => format!("presets/{}/layout?owned=true", text(source, "preset")),
+                    "original" => format!("presets/{}/layout", text(source, "preset")),
+                    "bundle" => format!("presets/rigs/{}/blocks", text(source, "revision")),
+                    _ => return None,
+                }
+            }
+        };
+        let sha256 = self
+            .captures
+            .as_ref()
+            .and_then(|c| c.get(gear))
+            .map(|c| c.sha256.clone())
+            .unwrap_or_default();
+        let read = self.device().ok()?.get(&path).ok()?;
+        let level = match read.as_array().or_else(|| read[&sha256].as_array()) {
+            None => read["input_dbu"].as_f64(),
+            Some(blocks) => {
+                let mut models = blocks.iter().filter(|b| b["kind"] == "nam");
+                let one = models.next();
+                // A preset of several captures has no level of its own.
+                match models.next() {
+                    None => one.and_then(|b| b["input_dbu"].as_f64()),
+                    Some(_) => None,
+                }
+            }
+        };
         self.levels.insert(gear.to_owned(), level);
         Some(level)
     }

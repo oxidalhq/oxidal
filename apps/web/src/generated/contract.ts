@@ -4851,6 +4851,11 @@ export interface PresetBlock {
    */
   id: string;
   /**
+   * The input level the capture was recorded at, in dBu. Absent when its
+   * file does not say; never estimated.
+   */
+  input_dbu?: number | null;
+  /**
    * What the file calls the block: `nam` or `ir`.
    */
   kind: string;

@@ -146,7 +146,7 @@ enum Value<'a> {
     Float,
     Bool,
     Text(&'a str),
-    Binary(usize),
+    Binary(&'a [u8]),
     Array,
     Opaque,
 }
@@ -278,7 +278,7 @@ impl<'a> Reader<'a> {
                 }
                 value.embedded += length - 1;
                 value.offset = length;
-                Value::Binary(length - 1)
+                Value::Binary(&payload[1..])
             }
             _ => {
                 value.offset = length;
@@ -477,7 +477,7 @@ pub fn inspect(bytes: &[u8]) -> Result<Inspection> {
                 for cache in block.children.iter().filter(|c| c.kind == "ModelCache") {
                     for model in &cache.children {
                         if model.kind == "CachedModel"
-                            && !matches!(model.property("data"), Some(Value::Binary(n)) if *n > 0)
+                            && !matches!(model.property("data"), Some(Value::Binary(data)) if !data.is_empty())
                         {
                             return Err(Error::Invalid("Invalid embedded model payload"));
                         }
@@ -552,7 +552,7 @@ pub fn tone_credit(tone: &serde_json::Value) -> ToneCredit {
 }
 /// One model block of a preset, read from the file alone: no audio is started
 /// and no model is loaded.
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct PresetBlock {
     /// The block's id, the same one the playing chain reports.
@@ -565,6 +565,33 @@ pub struct PresetBlock {
     pub title: String,
     /// The tone's gear kind such as `amp` or `pedal`, when the file carries it.
     pub gear: String,
+    /// The input level the capture was recorded at, in dBu. Absent when its
+    /// file does not say; never estimated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_dbu: Option<f64>,
+}
+
+/// The level stored in the model that a block plays. Damaged or missing
+/// details never stop a preset from showing.
+fn recorded_level(block: &Tree<'_>) -> Option<f64> {
+    let active = block.text("activeModelId").ok().flatten();
+    let models: Vec<_> = block
+        .children
+        .iter()
+        .filter(|c| c.kind == "ModelCache")
+        .flat_map(|cache| &cache.children)
+        .filter(|c| c.kind == "CachedModel")
+        .collect();
+    let model = match models[..] {
+        [one] => one,
+        _ => models
+            .into_iter()
+            .find(|m| active.is_some() && m.text("modelId").ok().flatten() == active)?,
+    };
+    match model.property("data") {
+        Some(Value::Binary(data)) => crate::CaptureLevels::read(data).ok()?.input_dbu,
+        _ => None,
+    }
 }
 
 /// The model blocks of a preset in signal order, without its empty insertion
@@ -611,6 +638,7 @@ pub fn layout(bytes: &[u8]) -> Result<Vec<PresetBlock>> {
                     kind: kind.chars().take(32).collect(),
                     title: text("title"),
                     gear: text("gear"),
+                    input_dbu: (kind == "nam").then(|| recorded_level(block)).flatten(),
                 });
             }
         }
@@ -675,5 +703,46 @@ mod layout_tests {
     #[test]
     fn lanes_match_the_snapshot_lane_names() {
         assert_eq!(SNAPSHOT_LANES.len(), 4);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn model<'a>(id: &'a str, data: &'a [u8]) -> Tree<'a> {
+        Tree {
+            kind: "CachedModel",
+            properties: vec![("modelId", Value::Text(id)), ("data", Value::Binary(data))],
+            children: vec![],
+        }
+    }
+    fn block<'a>(active: &'a str, models: Vec<Tree<'a>>) -> Tree<'a> {
+        Tree {
+            kind: "ChainBlock",
+            properties: vec![("activeModelId", Value::Text(active))],
+            children: vec![Tree {
+                kind: "ModelCache",
+                properties: vec![],
+                children: models,
+            }],
+        }
+    }
+
+    #[test]
+    fn a_block_reports_the_level_of_the_model_it_plays_and_never_guesses() {
+        let loud = br#"{"metadata":{"input_level_dbu":12.5},"weights":[]}"#;
+        let quiet = br#"{"metadata":{"input_level_dbu":8}}"#;
+        let silent = br#"{"metadata":{"name":"No level"}}"#;
+        let two = |active| block(active, vec![model("1", loud), model("2", quiet)]);
+        assert_eq!(
+            recorded_level(&block("x", vec![model("1", loud)])),
+            Some(12.5)
+        );
+        assert_eq!(recorded_level(&two("2")), Some(8.0));
+        assert_eq!(recorded_level(&two("3")), None);
+        assert_eq!(recorded_level(&block("1", vec![model("1", silent)])), None);
+        assert_eq!(recorded_level(&block("1", vec![model("1", b"torn")])), None);
+        assert_eq!(recorded_level(&block("1", vec![])), None);
     }
 }

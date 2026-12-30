@@ -12668,6 +12668,11 @@
           "description": "The block's id, the same one the playing chain reports.",
           "type": "string"
         },
+        "input_dbu": {
+          "description": "The input level the capture was recorded at, in dBu. Absent when its\nfile does not say; never estimated.",
+          "type": ["number", "null"],
+          "format": "double"
+        },
         "kind": {
           "description": "What the file calls the block: `nam` or `ir`.",
           "type": "string"
