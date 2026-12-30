@@ -8,10 +8,10 @@ import {
   CaretLineRight,
   CaretLineUp,
   Check,
-  CornersIn,
   CornersOut,
   DotsThree,
   Eye,
+  FlowerLotus,
   PictureInPicture,
   PushPin,
   Rows,
@@ -1386,7 +1386,7 @@ export function ZenButton({ onScenes }: { onScenes?: () => void }) {
         title={active ? 'Exit Zen mode (Esc)' : 'Zen mode (Shift + Z)'}
         onClick={() => setActive(!active)}
       >
-        {active ? <CornersIn /> : <CornersOut />}
+        <FlowerLotus weight={active ? 'fill' : 'regular'} aria-hidden />
       </Button>
     </>
   );
