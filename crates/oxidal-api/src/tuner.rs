@@ -203,7 +203,7 @@ fn current(shared: &Shared) -> TunerState {
         available: running(shared),
         standalone: standalone(shared),
         enabled: host.is_some_and(|h| h.tuner_enabled),
-        output_muted: host.is_some_and(|h| h.output_muted),
+        output_muted: shared.levels.reported_mute(host.as_ref()),
         reading: host.filter(|h| h.tuner_enabled).and_then(|h| h.tuner),
     }
 }

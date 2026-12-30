@@ -72,9 +72,17 @@ impl Levels {
             *current = venue;
         }
     }
+    /// Whether the outputs are muted. While a preset loads there is no worker
+    /// to ask, and the player's own setting still holds.
+    pub(crate) fn reported_mute(&self, host: Option<&oxidal_audio::tools::HostState>) -> bool {
+        host.map_or_else(
+            || *self.muted.lock().unwrap_or_else(PoisonError::into_inner),
+            |host| host.output_muted,
+        )
+    }
     /// What a new worker needs to know before it opens the outputs.
     pub(crate) fn mute_for_start(&self) -> (&'static str, &'static str) {
-        let muted = *self.muted.lock().unwrap_or_else(PoisonError::into_inner);
+        let muted = self.reported_mute(None);
         (
             oxidal_audio::tools::START_MUTED_ENV,
             if muted { "1" } else { "0" },
@@ -478,6 +486,8 @@ mod tests {
         assert_eq!(store.mute_for_start().1, "0", "the tuner's mute is its own");
         store.follow_mute(&host(false, true));
         assert_eq!(store.mute_for_start().1, "1");
+        assert!(store.reported_mute(None), "nothing plays while a rig loads");
+        assert!(!store.reported_mute(Some(&host(false, false))));
         store.follow_mute(&host(true, false));
         assert_eq!(store.mute_for_start().1, "1");
         store.follow_mute(&host(false, false));
