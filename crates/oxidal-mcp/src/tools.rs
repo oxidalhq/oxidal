@@ -495,6 +495,7 @@ impl Tools {
         Ok(json!({
             "state": rig["phase"], "error": rig["error"], "preset": name, "revision": playing, "unsaved_changes": unsaved(&rig, &Value::Null).is_err(),
             "scene": control["scene"], "scenes": scene_names(control), "morph": control["morph"], "loaded_rigs": list(control, "prepared").len(),
+            "bank": loading(device),
             "protect": device.get("protect")?["on"], "telemetry": brief(&rig["telemetry"]),
             "access": format!("{:?}", self.access).to_lowercase(),
             "access_note": if self.access == Access::Play { "" } else { "The player chooses Look, Create or Play in Oxidal under Settings, AI assistants, when adding a program. To change it, they add the program again there." },
@@ -1748,6 +1749,17 @@ fn target_id(target: &Value) -> String {
         .collect::<Vec<_>>();
     format!("{}:{}", text(target, "kind"), parts.join("/"))
 }
+/// How far the presets have loaded. The list of presets only matters while
+/// they load or after one failed. Empty on an Oxidal that does not report it.
+fn loading(device: &Device) -> Value {
+    let mut bank = device.get("rig-audio/bank").unwrap_or_default();
+    if matches!(text(&bank, "state"), "ready" | "idle")
+        && let Some(fields) = bank.as_object_mut()
+    {
+        fields.remove("presets");
+    }
+    bank
+}
 /// The small numbers from telemetry, without its long lists.
 fn brief(telemetry: &Value) -> Value {
     telemetry
@@ -1921,7 +1933,7 @@ pub const LIST: &[Tool] = &[
         name: "look",
         access: Access::Look,
         input: NOTHING,
-        about: "What is playing on the Oxidal device now: preset, scenes, every live control with its ID and range, and load.",
+        about: "What is playing on the Oxidal device now: preset, scenes, every live control with its ID and range, load, and how far the Gapless Bank has loaded.",
     },
     Tool {
         name: "find_preset",
@@ -2187,6 +2199,43 @@ mod checkpoint_tests {
             .call("adjust", &json!({"control":"lv2:echo/mix","change":5}))
             .unwrap()["checkpoint"]
             .clone()
+    }
+
+    #[test]
+    fn look_reports_how_far_the_bank_has_loaded() {
+        for (status, state, listed) in [
+            (200, "preparing", true),
+            (200, "failed", true),
+            (200, "ready", false),
+            (404, "", false),
+        ] {
+            let setup = Setup {
+                direct: Some(Arc::new(move |_, path, _| {
+                    Ok(match path {
+                        "/api/v1/rig-audio" => (200, json!({"phase":"starting"}).to_string()),
+                        "/api/v1/protect" => (200, json!({"on":false}).to_string()),
+                        "/api/v1/rig-audio/bank" => (
+                            status,
+                            json!({"state":state,"ready":8,"total":33,"elapsed_ms":1200,
+                                "presets":[{"revision":"a","state":"ready"}]})
+                            .to_string(),
+                        ),
+                        _ => (404, "{}".into()),
+                    })
+                })),
+                ..Default::default()
+            };
+            let seen = Tools::new(Access::Look, setup)
+                .call("look", &json!({}))
+                .unwrap();
+            if status == 200 {
+                assert_eq!(seen["bank"]["state"], state);
+                assert_eq!(seen["bank"]["ready"], 8);
+            } else {
+                assert!(seen["bank"].is_null());
+            }
+            assert_eq!(seen["bank"]["presets"].is_array(), listed);
+        }
     }
 
     #[test]
