@@ -467,6 +467,13 @@ impl ResidentSet {
     pub fn active_mut(&mut self) -> &mut Session {
         &mut self.residents[self.active].session
     }
+    /// For a rig that plays while its owner changes it. The owner then calls
+    /// `start_read_back` after each change to a capture's controls.
+    pub fn read_controls_later(&mut self) {
+        for resident in &mut self.residents {
+            resident.session.read_controls_later();
+        }
+    }
     /// The rig with this live session, playing or not.
     pub fn session_mut(&mut self, session: &str) -> Option<&mut Session> {
         self.residents

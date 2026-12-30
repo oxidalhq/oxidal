@@ -16,6 +16,7 @@ mod live_edit_tests;
 pub(crate) mod models;
 mod morph;
 mod native_scenes;
+pub mod read_back;
 mod sleep;
 
 pub(crate) const MAX_CAPTURE_DEFAULTS: usize = 512;
@@ -52,6 +53,10 @@ pub struct Session {
     // Only the small, advancing morph status changes on the audio thread.
     morph_status: Option<MorphStatus>,
     failed: bool,
+    /// A playing rig reads a capture's controls back after the rig lock is
+    /// released, for the nodes in `unread`.
+    read_later: bool,
+    unread: std::collections::BTreeSet<String>,
     replay_token: u64,
     model_task: oxidal_tone3000::model_preparation::Models,
     model_root: Option<std::path::PathBuf>,
@@ -322,6 +327,8 @@ impl Session {
             motion: Default::default(),
             initial_sleep_enabled,
             sleep_pending: None,
+            read_later: false,
+            unread: Default::default(),
             sleep_message: None,
             capture_fade_remaining: 0,
         };
@@ -1476,33 +1483,23 @@ impl Session {
                 c.display = display;
                 return Ok(());
             }
+            if self.read_later {
+                return Ok(read_back::set_now(
+                    p,
+                    &mut Arc::make_mut(&mut self.state).controls,
+                    &mut self.unread,
+                    (node, parameter),
+                    value as f32,
+                )?);
+            }
             p.set_live_control(parameter, value as f32)
                 .map_err(|e| e.to_string())?;
             let read = p.live_controls().map_err(|e| e.to_string())?;
-            let mut count = 0;
-            for c in &mut Arc::make_mut(&mut self.state).controls {
-                if let Target::Native {
-                    node: n,
-                    parameter: par,
-                } = &c.target
-                    && n == node
-                {
-                    let actual = read
-                        .iter()
-                        .find(|r| &r.target == par)
-                        .ok_or("Native control disappeared")?;
-                    c.value = f64::from(actual.value);
-                    c.display = actual.display.clone();
-                    if !c.accepts(c.value) {
-                        return Err("Invalid backend readback".into());
-                    }
-                    count += 1;
-                }
-            }
-            if count != read.len() {
-                return Err("Native catalog changed during scalar edit".into());
-            }
-            return Ok(());
+            return Ok(read_back::publish(
+                &mut Arc::make_mut(&mut self.state).controls,
+                node,
+                &read,
+            )?);
         }
         let bypass_frames = self
             .state

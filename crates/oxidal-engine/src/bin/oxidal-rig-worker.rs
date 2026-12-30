@@ -57,6 +57,35 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     result
 }
 #[cfg(target_os = "linux")]
+fn keep_audio_out(
+    owned: &std::rc::Rc<oxidal_engine::render::SharedRig>,
+) -> oxidal_tone3000::KeepAudioOut {
+    let held = std::rc::Rc::clone(owned);
+    std::rc::Rc::new(move |work| {
+        let _rig = held.lock("silent load");
+        work();
+    })
+}
+/// Read the captures whose controls just changed, while the rig plays.
+#[cfg(target_os = "linux")]
+fn read_back(owned: &std::rc::Rc<oxidal_engine::render::SharedRig>) -> Result<(), String> {
+    loop {
+        let started = owned
+            .lock("read back")
+            .active_mut()
+            .start_read_back(keep_audio_out(owned));
+        let Some(mut read) = started else {
+            return Ok(());
+        };
+        read.run();
+        let mut rig = owned.lock("read back");
+        let session = read.session().to_owned();
+        rig.session_mut(&session)
+            .ok_or("The changed rig is gone")?
+            .finish_read_back(read)?;
+    }
+}
+#[cfg(target_os = "linux")]
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     use oxidal_audio::stream::{Duplex, Step};
     use oxidal_engine::{ResidentSet, protocol::*};
@@ -446,6 +475,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let misses = std::sync::Mutex::new(Vec::with_capacity(64));
     let omitted = std::sync::atomic::AtomicU64::new(0);
     let mut reporting = Vec::with_capacity(64);
+    session.read_controls_later();
     let owned = std::rc::Rc::new(oxidal_engine::render::SharedRig::new(session));
     let shared = &*owned;
     let frames = std::sync::atomic::AtomicU64::new(0);
@@ -630,7 +660,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 // Device enumeration/open on a disconnected MIDI input can
                 // take several audio periods. Only dispatching a received
                 // message needs the rig; retries must never hold its lock.
+                let mut turned = false;
                 midi.poll_routed(|port, settings, message, consumed| {
+                    turned = true;
                     let mut rig = shared.lock("midi message");
                     let owner = rig.active_mut();
                     if !morph_profiles.is_empty()
@@ -642,6 +674,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     }
                     owner.midi_message(settings, message)
                 });
+                if turned {
+                    read_back(&owned)?;
+                }
             }
             if pump.elapsed() >= Duration::from_millis(10) {
                 // JUCE dispatch waits up to 1 ms: run it outside the rig lock so
@@ -779,13 +814,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 WorkerRequest::Authoring { command } => match model_root.as_deref() {
                     Some(root) => {
                         let session = command.session.clone();
-                        let held = std::rc::Rc::clone(&owned);
-                        let keep_out: oxidal_tone3000::KeepAudioOut =
-                            std::rc::Rc::new(move |work| {
-                                let _rig = held.lock("silent load");
-                                work();
-                            });
-                        match rig.active_mut().start_live_edit(command, root, keep_out) {
+                        let started =
+                            rig.active_mut()
+                                .start_live_edit(command, root, keep_audio_out(&owned));
+                        match started {
                             Ok(None) => None,
                             Ok(Some(mut edit)) => {
                                 // The rig keeps playing while the edit runs.
@@ -820,7 +852,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         })
                     })
                     .err(),
-                WorkerRequest::Control { command } => rig.active_mut().apply(command).err(),
+                WorkerRequest::Control { command } => {
+                    let error = rig.active_mut().apply(command).err();
+                    drop(rig);
+                    let read = read_back(&owned);
+                    rig = shared.lock("control");
+                    error.or(read.err())
+                }
                 WorkerRequest::RestorePluginDefaults { command } => {
                     if rig.switching() {
                         Some("Wait for the prepared preset switch to finish".into())

@@ -110,6 +110,49 @@ fn send(
         .finish_live_edit(edit)?;
     Ok(Some(played))
 }
+/// Turn one of the amp's own controls as the worker does. Returns what is
+/// shown before and after the engine is read back.
+fn turn(owned: &Rc<SharedRig>, parameter: &str, value: f64) -> Result<[(f64, String); 2], String> {
+    let shown = |name: &str| {
+        let snapshot = owned.lock("status").active_mut().snapshot();
+        let control = snapshot
+            .controls
+            .iter()
+            .find(|c| matches!(&c.target, Target::Native { parameter, .. } if parameter == name));
+        control.map(|c| (c.value, c.display.clone())).unwrap()
+    };
+    let mut rig = owned.lock("control");
+    let snapshot = rig.active_mut().snapshot();
+    rig.active_mut().apply(ControlCommand {
+        session: snapshot.session.clone(),
+        expected_revision: snapshot.revision,
+        target: Target::Native {
+            node: "amp".into(),
+            parameter: parameter.into(),
+        },
+        value,
+    })?;
+    drop(rig);
+    let before = shown(parameter);
+    let mut reads = 0;
+    loop {
+        let keep_out = Rc::new(|_: &mut dyn FnMut()| panic!("reading renders nothing"));
+        let started = owned
+            .lock("read back")
+            .active_mut()
+            .start_read_back(keep_out);
+        let Some(mut read) = started else { break };
+        read.run();
+        let session = read.session().to_owned();
+        let mut rig = owned.lock("read back");
+        rig.session_mut(&session)
+            .ok_or("gone")?
+            .finish_read_back(read)?;
+        reads += 1;
+    }
+    assert_eq!(reads, 1, "one read for each change");
+    Ok([before, shown(parameter)])
+}
 fn gain(owned: &SharedRig) -> (String, f64, String) {
     let snapshot = owned.lock("status").active_mut().snapshot();
     snapshot
@@ -192,6 +235,21 @@ fn edit_while(playing: bool) -> Fallible {
             assert!(!playing || played.is_some_and(|blocks| blocks > 0));
             send(&owned, &root, &blocks, AuthoringAction::Redo)?;
             assert_eq!(gain(shared).1, 0.75);
+            // The amp's own controls show their value at once, and the
+            // engine's words for it after the read.
+            owned.lock("control").read_controls_later();
+            let [now, read] = turn(&owned, "outputLevel", 0.75)?;
+            assert_eq!((now.0, read), (0.75, (0.75, "12.0 dB".into())));
+            turn(&owned, "chainPanLinked", 1.0)?;
+            let [_, left] = turn(&owned, "chainPanLeft", 0.25)?;
+            assert_eq!(left, (0.25, "50% L".into()));
+            let [now, right] = turn(&owned, "chainPanRight", 0.75)?;
+            assert_eq!((now.0, right), (0.75, (0.75, "50% R".into())));
+            let snapshot = owned.lock("status").active_mut().snapshot();
+            let left = snapshot.controls.iter().find(|c| {
+                matches!(&c.target, Target::Native { parameter, .. } if parameter == "chainPanLeft")
+            });
+            assert_eq!(left.unwrap().value, 0.25, "linked pans mirror each other");
             // A refused edit leaves the rig as it was.
             let missing = AuthoringAction::Remove {
                 block_id: "missing".into(),
