@@ -45,6 +45,11 @@ const LilvPlugin* ox_lv2_plugin(void* world, uint32_t index) {
     LILV_FOREACH(plugins, i, plugins) { if (n++ == index) return lilv_plugins_get(plugins, i); }
     return NULL;
 }
+const LilvPlugin* ox_lv2_find(void* world, const char* uri) {
+    LilvNode* node = lilv_new_uri(world, uri);
+    const LilvPlugin* plugin = node ? lilv_plugins_get_by_uri(lilv_world_get_all_plugins(world), node) : NULL;
+    lilv_node_free(node); return plugin;
+}
 const char* ox_lv2_uri(const LilvPlugin* p) { return lilv_node_as_uri(lilv_plugin_get_uri(p)); }
 // Lilv returns an owned name node. Copy before releasing it; Rust copies this
 // thread-local result before any subsequent metadata call.

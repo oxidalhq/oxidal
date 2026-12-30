@@ -153,7 +153,6 @@ impl PreparedPorts {
         {
             return Err("Invalid native working catalog".into());
         }
-        let catalog = time(Step::Scan, || world.catalog(rate))?;
         // Check every declaration before instantiating any processor. A missing
         // plugin/control/profile never partially replaces an existing graph.
         for node in &host.graph.nodes {
@@ -167,9 +166,7 @@ impl PreparedPorts {
                         .iter()
                         .find(|p| Some(&p.id) == node.instance.as_ref())
                         .ok_or("Missing LV2 declaration")?;
-                    let info = catalog
-                        .iter()
-                        .find(|p| p.uri == instance.plugin_uri)
+                    let info = time(Step::Scan, || world.plugin(&instance.plugin_uri, rate))?
                         .ok_or("Required LV2 plugin is not installed")?;
                     if let Some(reason) = &info.unsupported {
                         return Err(reason.clone());
@@ -181,7 +178,7 @@ impl PreparedPorts {
                     {
                         return Err("Declared LV2 ports differ from installed plugin".into());
                     }
-                    control_values(instance, info)?;
+                    control_values(instance, &info)?;
                 }
                 _ => {}
             }

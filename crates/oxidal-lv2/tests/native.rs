@@ -11,19 +11,25 @@ fn contract_features_lifetime_bounds_readback_and_poison() {
     let world = World::bundle(Path::new(env!("OXIDAL_LV2_FIXTURE"))).unwrap();
     let catalog = world.plugins(48000.0).unwrap();
     assert_eq!(catalog.len(), 14);
-    // One description per rate, equal to a fresh one and shared by clones.
-    let shared = world.catalog(48000.0).unwrap();
-    assert_eq!(
-        serde_json::to_value(&shared[..]).unwrap(),
-        serde_json::to_value(&catalog).unwrap()
+    // Looking one plugin up gives the same description as listing them all.
+    for listed in &catalog {
+        let mut listed = listed.clone();
+        listed.artwork = false;
+        let found = world.plugin(&listed.uri, 48000.0).unwrap().unwrap();
+        assert_eq!(
+            serde_json::to_value(&found).unwrap(),
+            serde_json::to_value(&listed).unwrap()
+        );
+    }
+    assert!(
+        world
+            .plugin("urn:oxidal:test:absent", 48000.0)
+            .unwrap()
+            .is_none()
     );
-    let again = world.clone().catalog(48000.0).unwrap();
-    assert!(std::rc::Rc::ptr_eq(&shared, &again));
-    assert!(!std::rc::Rc::ptr_eq(
-        &shared,
-        &world.catalog(44100.0).unwrap()
-    ));
-    assert!(world.catalog(1.0).is_err());
+    assert!(world.plugin(URI, 1.0).is_err());
+    assert!(world.plugin("bad\0uri", 48000.0).is_err());
+    assert!(Plugin::new(&world, "urn:oxidal:test:absent", 48000.0, 64).is_err());
     assert!(
         catalog
             .iter()
