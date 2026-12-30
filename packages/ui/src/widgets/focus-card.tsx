@@ -10,6 +10,7 @@ import type { BlockReading } from '../lib/block-readings';
 import type { OxidalEffectId } from '../lib/oxidal-art';
 import { BlockReadings } from './block-readings';
 import { CaptureCover, DrawingCover, ToneLogo } from './capture-cover';
+import { OriginalDrive } from './match-drive';
 import { OxidalMark } from './oxidal-mark';
 import { UnsavedBlock } from './unsaved-block';
 
@@ -47,6 +48,7 @@ export function FocusCard({
   readings,
   pin,
   unsaved,
+  matched,
   linked,
   preview,
 }: {
@@ -68,6 +70,8 @@ export function FocusCard({
   readings?: BlockReading[];
   pin: number;
   unsaved?: boolean;
+  /** A capture that plays at the level it was recorded at. */
+  matched?: boolean;
   linked?: boolean;
   preview?: boolean;
 }) {
@@ -79,6 +83,7 @@ export function FocusCard({
   return (
     <>
       {unsaved && <UnsavedBlock />}
+      {matched && enabled && <OriginalDrive />}
       {/* A plain plate until the photo loads; the drawing only without one. */}
       {photo && <CaptureCover src={photo} />}
       {(drawing || art) && (

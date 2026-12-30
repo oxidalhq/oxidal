@@ -144,7 +144,7 @@ export function NativeDefaults({ connected }: { connected: boolean }) {
             <SettingRow
               id="nam-calibrate"
               label="Input calibration"
-              caption="Matches your interface's input level to the capture's."
+              caption="Only for a NAM block that starts a new preset. Factory sounds and rigs built from captures keep it off. In a preset with one capture, turn on Match original drive in its block."
             >
               <Switch
                 id="nam-calibrate"
@@ -158,7 +158,7 @@ export function NativeDefaults({ connected }: { connected: boolean }) {
             <SettingRow
               id="nam-calibration-level"
               label="Input calibration level"
-              caption="In dBu, as your interface's manual gives it."
+              caption="Your interface's maximum input in dBu, from its manual or measured. Match original drive uses it, and assumes +12 until you save one."
             >
               <input
                 id="nam-calibration-level"

@@ -157,6 +157,46 @@ export const AllKinds: Story = {
   },
 };
 
+/** Match original drive is on, alone and with unsaved changes. */
+export const OriginalDrive: Story = {
+  render: () => (
+    <div className="focus-rig p-6">
+      <div
+        className="focus-stage flex flex-wrap gap-8"
+        style={
+          {
+            '--rf-card-width': '224px',
+            '--rf-card-height': '136px',
+          } as React.CSSProperties
+        }
+      >
+        {[false, true].map((unsaved) => (
+          <div key={String(unsaved)} data-block="amp" className="relative">
+            <button
+              type="button"
+              aria-pressed={unsaved}
+              className="relative border"
+            >
+              <FocusCard
+                {...blocks[1]!}
+                enabled
+                matched
+                unsaved={unsaved}
+                pin={-1}
+              />
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getAllByText('Original drive'),
+    ).toHaveLength(2);
+  },
+};
+
 /** Captures use their photo, or a symbol without one. Effects use a drawn picture. */
 export const WithPictures: Story = {
   beforeEach: () => {

@@ -23,6 +23,7 @@ import {
 import { CaptureArt } from '@oxidal/design-system/widgets/capture-art';
 import { EffectKnobs } from '@oxidal/design-system/widgets/effect-knobs';
 import { GetPhoto } from '@oxidal/design-system/widgets/get-photo';
+import { MatchDrive } from '@oxidal/design-system/widgets/match-drive';
 import { NamSize } from '@oxidal/design-system/widgets/nam-size';
 import {
   type PackModel,
@@ -31,8 +32,11 @@ import {
 
 import { toneImage } from '../../api';
 import { toneLink } from '../../toneLink';
+import { trimFor, useGuitars } from '../../useGuitars';
 import { blockNamSize } from './blockNamSize';
+import { captureDrive, driveChanges } from './captureDrive';
 import { key } from './mixedRigViewModel';
+import { useInterfaceLevel } from './useInterfaceLevel';
 import type { RigViewProps } from './useMixedRigSession';
 import { usePackModels } from './usePackModels';
 
@@ -177,6 +181,58 @@ function ModelSize({
         }}
       />
     </div>
+  );
+}
+
+/** Off unless the player turns it on; it says why where it cannot work. */
+function CaptureDrive({
+  rig,
+  vm,
+  busy,
+  label,
+}: Pick<Props, 'rig' | 'vm' | 'busy' | 'label'>) {
+  const device = useInterfaceLevel();
+  const { profiles } = useGuitars();
+  const control = vm.state.control;
+  const node = vm.selected?.id;
+  const drive =
+    node == null
+      ? undefined
+      : captureDrive(
+          control,
+          node,
+          vm.eqBlock?.block_id,
+          device,
+          profiles && profiles !== 'unsupported'
+            ? trimFor(profiles)
+            : undefined,
+        );
+  if (!drive || node == null) return null;
+  async function change(on: boolean) {
+    if (!drive || node == null || busy) return;
+    for (const { parameter, value } of driveChanges(drive, on, device)) {
+      const now = rig.current.current?.control;
+      // Another preset is playing by now: leave it alone.
+      if (!now || now.session !== control?.session) return;
+      const done = await rig.command({
+        kind: 'authoring',
+        command: {
+          session: now.session,
+          expected_revision: now.revision,
+          node,
+          action: { kind: 'parameter', parameter, value },
+        },
+      });
+      if (!done) return;
+    }
+  }
+  return (
+    <MatchDrive
+      name={label}
+      drive={drive}
+      locked={busy}
+      onChange={(on) => void change(on)}
+    />
   );
 }
 
@@ -489,6 +545,12 @@ export function FocusCapture({
           </label>
         )}
         <ModelSize
+          rig={rig}
+          vm={vm}
+          busy={busy || disabled}
+          label={tone?.title ?? label}
+        />
+        <CaptureDrive
           rig={rig}
           vm={vm}
           busy={busy || disabled}

@@ -156,17 +156,52 @@ const target = (name: string) => ({
 
 function AmpPanel({
   tone = false,
+  matched,
   scope,
 }: {
   tone?: boolean;
+  /** One capture with a stored level: Match original drive, on or off. */
+  matched?: boolean;
   scope?: ReactNode;
 }) {
   const [values, setValues] = useState<Record<string, number>>(opening);
+  const [on, setOn] = useState(!!matched);
   const ids = Object.keys(names) as (keyof typeof names)[];
   const session = {
-    rig: { command: none, current: { current: null } },
+    rig: {
+      current: { current: { control: { session: 's', revision: 1 } } },
+      command: () => {
+        setOn((v) => !v);
+        return Promise.resolve(true);
+      },
+    },
     vm: {
-      state: { control: tone ? { controls: [] } : null },
+      state: {
+        control:
+          matched != null
+            ? {
+                session: 's',
+                controls: [],
+                authoring: [
+                  {
+                    node: 'amp',
+                    status: {
+                      layout: {
+                        left: [{ id: 'amp', insert: false, input_dbu: 13.4 }],
+                        right: [],
+                      },
+                      settings: [
+                        { target: 'calibrateInput', value: on ? 1 : 0 },
+                        { target: 'inputCalibrationLevel', value: 0.6 },
+                      ],
+                    },
+                  },
+                ],
+              }
+            : tone
+              ? { controls: [] }
+              : null,
+      },
       selected: { id: 'amp', kind: 'tone3000' },
       eqBlock: { block_id: 'amp' },
       visibleControls: ids.map((id) => ({
@@ -258,6 +293,21 @@ export const Amp: StoryObj<typeof meta> = {
     input.focus();
     await userEvent.keyboard('{ArrowRight}');
     await expect(input).toHaveAttribute('aria-valuetext', '0.1 dB');
+  },
+};
+
+/** One capture that stores its level can be driven as it was recorded. */
+export const MatchOriginalDrive: StoryObj<typeof meta> = {
+  render: () => <AmpPanel matched={false} />,
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    const control = canvas.getByRole('switch', {
+      name: /^Match original drive/,
+    });
+    await expect(control).not.toBeChecked();
+    await userEvent.click(control);
+    await expect(control).toBeChecked();
+    await expect(canvas.getByText(/−1\.4 dB into this capture/)).toBeVisible();
   },
 };
 

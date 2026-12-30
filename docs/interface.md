@@ -124,6 +124,7 @@ Every block on the Rig uses the same layout, whoever made it.
 | Top right | What it is, such as Full rig, Amp, Cab, Pedal, Delay or Reverb. A block that is off says Bypass. |
 | Middle    | Its name, with the NAM size or the maker below when there is room.                               |
 | Bottom    | Its main settings. A capture shows its input gain, output gain and mix.                          |
+| Label     | **Original drive** below a capture while **Match original drive** is on and has a level to use.  |
 
 - Turn on **Block pictures** in **Tools → Rig preferences** or
   **Settings → Display** to fill each block with its picture instead. A capture
@@ -148,6 +149,11 @@ Every block on the Rig uses the same layout, whoever made it.
   missing try again at the same time.
 - **Lite** and **Full** appear only when the block has a size setting. Changing
   size briefly restarts audio.
+- **Match original drive** drives a capture as hard as when it was captured, so
+  it breaks up as the real gear did. It is off until you turn it on, and only
+  works in a preset with one capture. The line below it says how many dB it
+  adds or takes away, and why when it cannot work. See
+  [Match original drive](audio.md#match-original-drive).
 - To blend several presets, drop two or more `.t3kpreset` files onto an empty
   canvas, or onto a connection's **+**. Choose **Import presets**, then
   **Add parallel paths**. Two paths start at 50% each; more paths share the

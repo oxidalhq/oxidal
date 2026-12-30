@@ -9,6 +9,7 @@ import { ActionRow } from '@oxidal/design-system/components/form-layout';
 import { Caption } from '@oxidal/design-system/components/text';
 import { readingSummary } from '@oxidal/design-system/lib/block-readings';
 import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
+import { matched } from '@oxidal/design-system/lib/drive';
 import { namSizeLabel } from '@oxidal/design-system/lib/nam-size';
 import { oxidalEffectId } from '@oxidal/design-system/lib/oxidal-art';
 import { sceneColour } from '@oxidal/design-system/lib/scene-colours';
@@ -29,6 +30,7 @@ import { isOxidalEffect } from '../../lv2Source';
 import { routeSpot } from '../../rigChain';
 import { canRemoveSceneMixBlock, pathMix, type RouteAt } from '../../rigRoute';
 import { blockNamSize } from './blockNamSize';
+import { captureDrive } from './captureDrive';
 import { useChainView } from './chainView';
 import { focusCardWidth, focusFrame } from './focusFrame';
 import { focusSlotAtEnd } from './focusSlotAtEnd';
@@ -418,6 +420,10 @@ export function RigChainSurface({
               const namSize = size && namSizeLabel(size.value, size.display);
               const tone = card ? focus?.toneFor(b.id) : undefined;
               const block = laneTarget(b.id)?.block;
+              const drive =
+                focus && n.kind === 'tone3000'
+                  ? captureDrive(vm.state.control, n.id, block)
+                  : undefined;
               const shown =
                 readings ??
                 (focus && block
@@ -437,6 +443,7 @@ export function RigChainSurface({
                 unsaved:
                   changedBlocks?.has(b.id) ||
                   changedBlocks?.has(laneBlockId(id, '')),
+                matched: !!drive && matched(drive),
                 photo: tone != null ? toneCardImage(tone) : undefined,
                 brand:
                   n.kind === 'tone3000'

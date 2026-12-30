@@ -117,6 +117,31 @@ active at a time.
 - Factory sounds and Even out are measured at the same level, so changing
   guitar changes only the trim. No preset needs measuring again.
 
+## Match original drive
+
+A capture distorts as much as the real gear did only when the signal into it is
+as strong as it was in the recording. Some NAM files store that level, in dBu.
+**Match original drive**, in a capture's block, changes the signal by your
+interface's level less the stored level. For a capture recorded at +16 dBu, an
+interface at +12 dBu gives −4 dB, so the amp plays cleaner.
+
+- It is off by default and saved with the preset. Turning it on or off restarts
+  audio briefly.
+- It is for a preset with one NAM capture. Several captures were balanced
+  against each other, and each would change by a different amount.
+- Many captures do not store the level. The switch then stays off and says so.
+  Oxidal never estimates it.
+- Enter your interface's level in **Settings → Audio → TONE3000 engine**, in
+  **Input calibration level**. Until then Oxidal assumes +12 dBu, so the match is
+  a guess. The level belongs to one position of the interface's gain knob.
+- A preset keeps the level it was saved with. After you change it in Settings,
+  the block offers the new one.
+- Your guitar's trim is added on top. A trim of 0 dB is closest to the recording.
+- An effect before the capture also changes how hard it is driven.
+
+Factory sounds and rigs built from captures leave this off. They are set for
+guitars trimmed with **Measure strum**.
+
 ## Test sound
 
 First setup plays two quiet notes, about one second in all, to prove that an

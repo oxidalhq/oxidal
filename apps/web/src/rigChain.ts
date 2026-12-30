@@ -41,6 +41,8 @@ export interface RigBlockVM {
   drawing?: GlyphKey;
   art?: OxidalEffectId;
   unsaved?: boolean;
+  /** A capture that plays at the level it was recorded at. */
+  matched?: boolean;
   /** Its model is still loading, or could not be loaded (the engine's word). */
   load?: 'loading' | 'failed';
   /** Why it failed, in plain words, for the tile's tooltip. */

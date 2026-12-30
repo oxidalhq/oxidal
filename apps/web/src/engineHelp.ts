@@ -12,7 +12,7 @@ export const settingHelp: Record<string, string> = {
   targetLoudness:
     'Target loudness for normalized captures. The engine can adjust their gain by up to 24 dB in either direction.',
   calibrateInput:
-    'Matches the input level to the reference the captures expect from your interface.',
+    'Drives each capture at the level it was recorded at. Captures that don’t say are not changed. Match original drive in a capture’s block sets this.',
   inputCalibrationLevel:
     'Reference input level used when input calibration is on.',
   osEnabled:

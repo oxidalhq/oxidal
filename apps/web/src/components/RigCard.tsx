@@ -16,6 +16,7 @@ export function RigCard({ block: t, pin }: { block: RigBlockVM; pin: number }) {
       icon={t.face}
       pin={pin}
       unsaved={t.unsaved}
+      matched={t.matched}
       brand={t.brand}
       detail={t.detail}
       photo={t.photo}
