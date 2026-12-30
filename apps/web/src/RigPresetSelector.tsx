@@ -90,6 +90,7 @@ import {
   choiceKey as key,
   choiceSource,
   choiceSummary,
+  knownPresetChoices,
   loadPresetChoices,
   type PresetChoice as Choice,
 } from './presetChoices';
@@ -161,10 +162,16 @@ export function RigPresetSelector({
   const phone = useVerticalRig();
   const inCapsule = heading && !!slots?.capsule;
   const [bank, setBank] = useState<number | null>(null);
-  const [items, setItems] = useState<Choice[]>([]);
+  // Back from Gig Mode or the Library, the list is still known: the name and
+  // the arrows stay while it is read again. A copy saved since then is not in
+  // it, so its name waits for the new list.
+  const [items, setItems] = useState<Choice[]>(() => {
+    const known = knownPresetChoices();
+    return known.some((item) => key(item) === playing.key) ? known : [];
+  });
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!items.length);
   const [open, setOpen] = useState(false);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
   const [creatingEmpty, setCreatingEmpty] = useState(false);

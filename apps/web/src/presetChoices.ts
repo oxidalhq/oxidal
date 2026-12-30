@@ -153,6 +153,10 @@ export async function allRigs() {
   return { ...first, presets, next: null };
 }
 
+/** The last complete list, so a screen that opens again shows it at once. */
+let lastChoices: PresetChoice[] = [];
+export const knownPresetChoices = () => lastChoices;
+
 /** One device set list; source failures remain visible and do not hide other formats. */
 export async function loadPresetChoices(): Promise<{
   items: PresetChoice[];
@@ -254,6 +258,7 @@ export async function loadPresetChoices(): Promise<{
     rigs.status === 'rejected' && 'presets with scenes',
     catalog.status === 'rejected' && 'set-list order',
   ].filter(Boolean);
+  if (!failed.length) lastChoices = items;
   const metadataWarning =
     details.status === 'rejected' ? 'Preset details unavailable.' : '';
   const captureWarning =

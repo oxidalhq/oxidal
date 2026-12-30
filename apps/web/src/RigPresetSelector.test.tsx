@@ -26,7 +26,7 @@ import {
   saveReadySound,
   unsavedReadySounds,
 } from './features/library/oxidal/readySounds';
-import { choiceSummary } from './presetChoices';
+import { choiceSummary, loadPresetChoices } from './presetChoices';
 import {
   assertAuditionOwner,
   confirmedControlDisplay,
@@ -69,8 +69,14 @@ beforeEach(() => {
   vi.mocked(libraryCatalog).mockResolvedValue({ revision: 'empty', items: [] });
   vi.mocked(unsavedReadySounds).mockResolvedValue([]);
 });
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  // The list is remembered between screens; the next test starts without one.
+  vi.mocked(presetLibrary).mockResolvedValue([]);
+  vi.mocked(nativeState).mockResolvedValue({ owned: [] } as never);
+  vi.mocked(rigLibrary).mockResolvedValue({ presets: [] } as never);
+  vi.mocked(libraryCatalog).mockResolvedValue({ revision: 'empty', items: [] });
+  await loadPresetChoices();
   vi.resetAllMocks();
 });
 const state = { key: 'original:a', name: 'Amp A', modified: false };
@@ -989,6 +995,29 @@ it('does not flash the source title while Focus resolves a saved copy', async ()
       name: /Playing preset: .*Bridge Parallel/,
     }),
   ).toBeEnabled();
+});
+
+it('keeps the name and arrows when the Rig opens again and the list is still being read', async () => {
+  library();
+  const show = () =>
+    render(
+      <RigPresetSelector
+        heading
+        focus
+        current={state}
+        disabled={false}
+        onSelect={vi.fn()}
+      />,
+    );
+  const first = show();
+  const name = { name: /Playing preset: .*Amp A/ };
+  await screen.findByRole('button', name);
+  first.unmount();
+  vi.mocked(presetLibrary).mockReturnValue(new Promise(() => {}));
+  show();
+  expect(screen.getByRole('button', name)).toBeEnabled();
+  expect(screen.queryByText('Loading presets…')).toBeNull();
+  expect(screen.getByRole('button', { name: /next preset/i })).toBeEnabled();
 });
 
 it('lists presets named with the search words before those that only describe them', async () => {
