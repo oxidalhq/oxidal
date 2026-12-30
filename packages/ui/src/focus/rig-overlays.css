@@ -345,12 +345,6 @@
   }
 }
 
-.rf[data-overview='true'] [data-endpoint] {
-  scale: 1.45;
-}
-.rf[data-small='true'] [data-endpoint] {
-  scale: 1.75;
-}
 .rf .rf-actions {
   position: sticky;
   bottom: 0;

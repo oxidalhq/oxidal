@@ -6472,8 +6472,8 @@ test('tree keeps sparse parallel wires and path labels clear', async ({
   const split = rig.getByRole('group', { name: 'Split · 4 paths' });
   await expect(split).toBeVisible();
 
-  // Geometry alone missed disappearing wires: while audio runs, the border
-  // becomes transparent and its background must still have room to paint.
+  // Geometry alone missed disappearing wires: their dashes are a background,
+  // which needs height and a visible colour with and without motion.
   const canvas = split.locator('xpath=ancestor::*[@data-orientation][1]');
   await expect(canvas).toHaveAttribute('data-flowing');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -6506,10 +6506,11 @@ test('tree keeps sparse parallel wires and path labels clear', async ({
           elements.every((element) => {
             const style = getComputedStyle(element, '::before');
             return (
-              parseFloat(style.borderTopWidth) > 0 &&
-              !['transparent', 'rgba(0, 0, 0, 0)'].includes(
-                style.borderTopColor,
+              parseFloat(style.height) > 0 &&
+              /repeating-linear-gradient\(90deg, (oklab|color|rgb)\(/.test(
+                style.backgroundImage,
               ) &&
+              !style.backgroundImage.includes('90deg, rgba(0, 0, 0, 0)') &&
               style.animationName === 'none'
             );
           }),
@@ -6522,14 +6523,15 @@ test('tree keeps sparse parallel wires and path labels clear', async ({
     elements.map((element) => {
       const style = getComputedStyle(element, '::before');
       return {
-        color: style.borderTopColor,
-        width: parseFloat(style.borderTopWidth),
+        dashes: style.backgroundImage,
+        height: parseFloat(style.height),
       };
     }),
   )) {
-    expect(wire.width).toBeGreaterThan(0);
-    expect(wire.color).not.toBe('rgba(0, 0, 0, 0)');
-    expect(wire.color).not.toBe('transparent');
+    expect(wire.height).toBeGreaterThan(0);
+    expect(wire.dashes).toMatch(
+      /repeating-linear-gradient\(90deg, (oklab|color|rgb)\(/,
+    );
   }
   await canvas.evaluate((element) =>
     element.setAttribute('data-flowing', 'true'),

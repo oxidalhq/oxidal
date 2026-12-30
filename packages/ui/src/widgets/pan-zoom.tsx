@@ -3,6 +3,7 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 import {
+  type CSSProperties,
   type ReactNode,
   useCallback,
   useEffect,
@@ -422,9 +423,12 @@ export function PanZoom({
           'absolute top-0 left-0 w-max origin-top-left',
           smooth && 'transition-transform duration-300 ease-out',
         )}
-        style={{
-          transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`,
-        }}
+        style={
+          {
+            transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`,
+            '--canvas-scale': view.s,
+          } as CSSProperties
+        }
       >
         {children}
       </div>

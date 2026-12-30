@@ -122,14 +122,14 @@
   opacity: 0.8 !important;
 }
 .rf-path [data-slot='chain-plus'] button {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   opacity: 1;
   border-color: var(--wire);
 }
 .rf-path [data-slot='chain-plus'] button svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 .rf-path [data-slot='chain-plus'] button:hover {
   background: var(--foreground);
@@ -839,12 +839,6 @@
 .rf .rf-path [data-slot='chain-plus'] button {
   border-style: solid;
   border-color: var(--wire);
-}
-.rf-path svg path[stroke-dasharray] {
-  stroke-width: 2;
-}
-.rf .rf-graph .rf-path [data-flow] {
-  opacity: 0.9 !important;
 }
 @container (min-width:540px) {
   .rf-panel .rf-tracks {

@@ -146,14 +146,15 @@ export function ChainBlock({
       data-in-scene={tint ? true : undefined}
       {...buttonProps}
       style={{
-        ...(tint && selected
-          ? { boxShadow: `inset 0 -3px ${tint}` }
-          : tint
-            ? {
-                backgroundColor: `color-mix(in oklab, ${tint} 12%, var(--card))`,
-                borderColor: `color-mix(in oklab, ${tint} 45%, var(--input))`,
-              }
-            : {}),
+        // As the chain map marks them, so a block looks the same in both views.
+        ...(tint
+          ? {
+              borderColor: tint,
+              backgroundColor: selected
+                ? undefined
+                : `color-mix(in oklab, ${tint} 12%, var(--card))`,
+            }
+          : {}),
         ...buttonProps.style,
       }}
       className={cn(

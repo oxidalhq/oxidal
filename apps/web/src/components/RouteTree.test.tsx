@@ -120,7 +120,7 @@ it('puts a + in every allowed gap, naming its place', () => {
         name: 'Add or split on path 1 at position 2',
       })
       .closest('.route-link'),
-  ).toHaveClass('w-20', 'before:h-px');
+  ).toHaveClass('w-20', 'before:absolute');
   fireEvent.click(
     screen.getByRole('button', {
       name: 'Add or split on path 1 at position 2',

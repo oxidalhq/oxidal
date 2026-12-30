@@ -165,16 +165,16 @@
   :is(.rf-graph, .focus-stage)
     [data-orientation='horizontal']
     [data-drop^='gap:'] {
-    width: 36px;
-    height: 36px;
+    width: 32px;
+    height: 32px;
     margin-inline: 4px;
   }
   :is(.rf-graph, .focus-stage)
     [data-orientation='horizontal']
     [data-drop^='gap:']
     svg {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
   }
   :is(.rf, .focus-rig)
     :is(.rf-graph, .focus-stage)

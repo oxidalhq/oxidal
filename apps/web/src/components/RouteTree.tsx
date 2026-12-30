@@ -30,16 +30,16 @@ import { RigCard } from './RigCard';
 
 /**
  * A connection between two parts of the chain: a dashed line ending in an
- * arrow at the part it feeds, as the chain map draws it. Running down a
- * phone the line and its arrow point down.
+ * open arrow at the part it feeds. The theme's `route-link` draws both as the
+ * chain map does; here they only take their places. Running down a phone the
+ * line and its arrow point down.
  */
 const LINK = [
-  // `route-link`: the theme moves its dashes while the sound flows.
   'route-link group/gap relative grid min-h-touch w-20 shrink-0 place-items-center',
-  'before:absolute before:inset-x-0 before:top-1/2 before:h-px before:-translate-y-1/2 before:border-t before:border-dashed before:border-wire',
-  'after:absolute after:top-1/2 after:right-0 after:-translate-y-1/2 after:border-y-4 after:border-l-[6px] after:border-y-transparent after:border-l-wire',
+  'before:absolute before:inset-x-0 before:top-1/2 before:-translate-y-1/2',
+  'after:absolute after:top-1/2 after:right-0 after:-translate-y-1/2',
   'group-data-[orientation=vertical]/route:min-h-5 group-data-[orientation=vertical]/route:w-13 group-data-[orientation=vertical]/route:has-[button]:min-h-touch',
-  'group-data-[orientation=vertical]/route:before:inset-x-auto group-data-[orientation=vertical]/route:before:inset-y-0 group-data-[orientation=vertical]/route:before:h-auto group-data-[orientation=vertical]/route:before:left-1/2 group-data-[orientation=vertical]/route:before:translate-y-0 group-data-[orientation=vertical]/route:before:border-t-0 group-data-[orientation=vertical]/route:before:border-l',
+  'group-data-[orientation=vertical]/route:before:inset-x-auto group-data-[orientation=vertical]/route:before:inset-y-0 group-data-[orientation=vertical]/route:before:left-1/2 group-data-[orientation=vertical]/route:before:-translate-x-1/2 group-data-[orientation=vertical]/route:before:translate-y-0',
   'group-data-[orientation=vertical]/route:after:top-auto group-data-[orientation=vertical]/route:after:right-auto group-data-[orientation=vertical]/route:after:bottom-0 group-data-[orientation=vertical]/route:after:left-1/2 group-data-[orientation=vertical]/route:after:-translate-x-1/2 group-data-[orientation=vertical]/route:after:translate-y-0 group-data-[orientation=vertical]/route:after:rotate-90',
 ].join(' ');
 
@@ -222,7 +222,11 @@ export function RouteTree(props: Props) {
         tabIndex={vertical ? undefined : 0}
       >
         <div className="flex w-max shrink-0 items-center group-data-[orientation=vertical]/route:w-full group-data-[orientation=vertical]/route:min-w-0 group-data-[orientation=vertical]/route:flex-col group-data-[orientation=vertical]/route:items-stretch">
-          <TreeEndpoint side="input" onSelect={props.onEndpoint} />
+          <TreeEndpoint
+            side="input"
+            quiet={!!props.pins}
+            onSelect={props.onEndpoint}
+          />
           <RowSteps
             {...props}
             onKey={
@@ -236,7 +240,11 @@ export function RouteTree(props: Props) {
             silentExpanded={expanded ?? !vertical}
             onToggleSilent={() => setExpanded(!(expanded ?? !vertical))}
           />
-          <TreeEndpoint side="output" onSelect={props.onEndpoint} />
+          <TreeEndpoint
+            side="output"
+            quiet={!!props.pins}
+            onSelect={props.onEndpoint}
+          />
         </div>
       </div>
     </div>
@@ -245,9 +253,12 @@ export function RouteTree(props: Props) {
 
 function TreeEndpoint({
   side,
+  quiet,
   onSelect,
 }: {
   side: 'input' | 'output';
+  /** Focus draws the ends as quiet rings, in the map and here. */
+  quiet: boolean;
   onSelect: Props['onEndpoint'];
 }) {
   const align =
@@ -257,15 +268,24 @@ function TreeEndpoint({
   return (
     <button
       type="button"
+      data-route-end={side}
       aria-label={
         side === 'input' ? 'IN · Input levels' : 'OUT · Output levels'
       }
       className={
-        align + ' rounded-full p-0.5 hover:text-brand focus-visible:ring-2'
+        align +
+        ' group/end rounded-full p-0.5 hover:text-brand focus-visible:ring-2'
       }
       onClick={() => onSelect(side)}
     >
-      <ChainPort label={label} className="border-current text-[13px]" />
+      <ChainPort
+        label={label}
+        className={
+          quiet
+            ? 'border border-wire text-[13px] text-muted-foreground group-hover/end:border-brand group-hover/end:text-brand'
+            : 'border-current text-[13px]'
+        }
+      />
     </button>
   );
 }
@@ -499,7 +519,7 @@ function SplitFrame({
           <span
             key={side}
             aria-hidden="true"
-            className={`pointer-events-none absolute ${side} border-l border-dashed border-wire group-data-[orientation=vertical]/route:hidden`}
+            className={`route-bar pointer-events-none absolute ${side} group-data-[orientation=vertical]/route:hidden`}
             style={{ top: bus.top, height: bus.height }}
           />
         ))}

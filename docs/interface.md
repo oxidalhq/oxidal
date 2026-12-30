@@ -64,7 +64,8 @@ needs it. On a phone they are one plain line under the controls.
 
 - The input panel includes the guitar picker when you have more than one
   guitar. The output panel includes the master level.
-- Map and Tree draw the same block cards and differ only in their lines.
+- Map and Tree draw the same cards, lines, add buttons and ends. They differ only
+  in how they lay out the chain.
 - On a phone, Tree runs down the screen and shows the paths of a split side by side.
 - On an upright phone, one card at the top holds the preset, its scene, Undo,
   Save and the preset menu. An open panel leaves only the preset. There the

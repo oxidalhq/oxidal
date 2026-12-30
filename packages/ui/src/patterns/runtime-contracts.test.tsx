@@ -284,6 +284,13 @@ it('selects one full capture per scene and reflects the Dirt block switches in t
   expect(block('ts9')).toHaveAttribute('data-in-scene', 'true');
   expect(block('ts9')?.getAttribute('style')).toContain('--scene-4');
   expect(block('cab')).not.toHaveAttribute('data-in-scene');
+  // The scene colours the cards only, never the canvas around them.
+  const route = container.querySelector('[data-slot="route"]');
+  expect(route).not.toBeNull();
+  const painted = [...route!.querySelectorAll('[style*="--scene-"]')];
+  expect(painted.length).toBeGreaterThan(0);
+  for (const element of painted)
+    expect(element.closest('[data-slot="chain-block"]')).not.toBeNull();
   await user.click(screen.getByRole('button', { name: 'Edit scenes' }));
   const cab = screen.getByRole('switch', { name: 'Optional cabinet in Dirt' });
   await user.click(cab);

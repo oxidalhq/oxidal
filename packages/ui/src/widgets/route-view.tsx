@@ -56,12 +56,7 @@ function Arrow({ down = false }: { down?: boolean }) {
     <span
       data-arrow
       aria-hidden="true"
-      className={cn(
-        'size-1.5 shrink-0 border-foreground/75',
-        down
-          ? '-mt-1 rotate-45 border-r-2 border-b-2'
-          : '-ml-1 rotate-45 border-t-2 border-r-2',
-      )}
+      className={cn('route-arrow shrink-0', down ? '-mt-3 rotate-90' : '-ml-3')}
     />
   );
 }
@@ -92,10 +87,7 @@ function Wire({ level, vertical }: { level?: number; vertical: boolean }) {
         className="flex h-6 items-center gap-2 pl-[1.6rem]"
       >
         <span className="relative flex h-full flex-col items-center">
-          <span
-            data-line
-            className="w-0.5 flex-1 wire-flow-down rounded-full"
-          />
+          <span data-line data-down className="route-wire flex-1" />
           <Arrow down />
         </span>
         {level !== undefined && (
@@ -121,6 +113,13 @@ function Wire({ level, vertical }: { level?: number; vertical: boolean }) {
         )}
       </div>
     );
+  if (level === undefined)
+    return (
+      <span aria-hidden="true" className="flex w-10 shrink-0 items-center">
+        <span data-line className="route-wire flex-1" />
+        <Arrow />
+      </span>
+    );
   return (
     <span aria-hidden="true" className="flex w-10 shrink-0 items-center">
       <span
@@ -131,10 +130,7 @@ function Wire({ level, vertical }: { level?: number; vertical: boolean }) {
           data-meter
           className="absolute inset-y-0 left-0 wire-flow rounded-full transition-[width] duration-150"
           style={{
-            width:
-              level === undefined
-                ? '100%'
-                : `${Math.max(12, fraction(level) * 100)}%`,
+            width: `${Math.max(12, fraction(level) * 100)}%`,
             ...(hot ? { backgroundColor: 'var(--color-brand)' } : {}),
           }}
         />
@@ -157,7 +153,7 @@ function Gap({
   active: boolean;
   onAdd?: () => void;
 }) {
-  return (
+  const add = (
     <button
       type="button"
       data-drop-before={active || undefined}
@@ -165,15 +161,24 @@ function Gap({
       aria-label={`Add a block here (${index + 1})`}
       onClick={onAdd}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-full border border-dashed border-wire text-muted-foreground hover:border-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'inline-flex shrink-0 items-center justify-center rounded-full border border-wire text-muted-foreground hover:border-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         vertical ? 'mx-auto my-1 h-7 w-24 gap-1 text-xs' : 'size-7',
-        active &&
-          'border-solid border-foreground bg-foreground text-background',
+        active && 'border-foreground bg-foreground text-background',
       )}
     >
       <Plus weight="bold" className="size-3.5" />
       {vertical && <span className="small-caps">Add</span>}
     </button>
+  );
+  if (vertical) return add;
+  // The add button sits on the line, as it does in the map.
+  return (
+    <span className="flex shrink-0 items-center">
+      <span data-line aria-hidden="true" className="route-wire w-3.5" />
+      {add}
+      <span data-line aria-hidden="true" className="route-wire w-5" />
+      <Arrow />
+    </span>
   );
 }
 
@@ -317,8 +322,8 @@ export function RouteView<B extends RouteBlock = RouteBlock>({
   /** Blocks the playing scene changes. */
   sceneChanged?: string[];
   /**
-   * The playing scene's colour: a faint wash behind the branches and
-   * blocks it plays. Never changes a size.
+   * The playing scene's colour, on the cards of the blocks it plays. The
+   * canvas around them stays clear.
    */
   sceneColour?: string;
   onAdd?: (path: ListPath, index: number) => void;
@@ -617,40 +622,18 @@ export function RouteView<B extends RouteBlock = RouteBlock>({
                 .map(({ branch, b }, row, rows) => (
                   <div
                     key={b}
-                    data-in-scene={
-                      (sceneColour &&
-                        audible &&
-                        (step.levels?.[b] ?? 0) > SILENT_DB) ||
-                      undefined
-                    }
                     className={cn(
                       'relative',
                       vertical
                         ? 'ml-3 grid border-l-2 border-wire pl-3'
                         : 'col-span-2 grid grid-cols-subgrid items-center',
                       (step.levels?.[b] ?? 0) <= SILENT_DB &&
-                        '[&_[data-arrow]]:border-wire [&_[data-line]]:h-px [&_[data-line]]:animate-none [&_[data-line]]:bg-wire [&_[data-line]]:bg-none [&_[data-meter]]:hidden [&_[data-slot=chain-block]]:border-dashed [&_[data-slot=chain-block]]:bg-transparent [&_[data-slot=chain-block]]:text-muted-foreground',
+                        '[&_[data-meter]]:hidden [&_[data-slot=chain-block]]:border-dashed [&_[data-slot=chain-block]]:bg-transparent [&_[data-slot=chain-block]]:text-muted-foreground',
                     )}
                     data-silent={
                       (step.levels?.[b] ?? 0) <= SILENT_DB || undefined
                     }
                   >
-                    {sceneColour &&
-                      audible &&
-                      (step.levels?.[b] ?? 0) > SILENT_DB && (
-                        // The playing scene's band: inside the split's
-                        // bars, behind the blocks, never changing a size.
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            'pointer-events-none absolute inset-y-0 rounded-md',
-                            vertical ? 'right-0 left-1' : 'right-1.5 left-1.5',
-                          )}
-                          style={{
-                            backgroundColor: `color-mix(in oklab, ${sceneColour} 7%, transparent)`,
-                          }}
-                        />
-                      )}
                     {!vertical &&
                       (['left-0', 'right-0'] as const).map((side) => (
                         // The split's side bars, from the first branch's wire
@@ -675,7 +658,7 @@ export function RouteView<B extends RouteBlock = RouteBlock>({
                         <span
                           data-line
                           aria-hidden="true"
-                          className="h-0.5 w-2 wire-flow rounded-full"
+                          className="route-wire w-2"
                         />
                         <span
                           className="max-w-24 truncate px-1.5 small-caps text-xs font-medium text-muted-foreground"
@@ -686,7 +669,7 @@ export function RouteView<B extends RouteBlock = RouteBlock>({
                         <span
                           data-line
                           aria-hidden="true"
-                          className="h-0.5 min-w-2 flex-1 wire-flow rounded-full"
+                          className="route-wire min-w-2 flex-1"
                         />
                         <Arrow />
                       </span>
@@ -736,7 +719,7 @@ export function RouteView<B extends RouteBlock = RouteBlock>({
                         <span
                           data-line
                           aria-hidden="true"
-                          className="h-0.5 min-w-3 flex-1 wire-flow rounded-full"
+                          className="route-wire min-w-3 flex-1"
                         />
                       )}
                     </span>
@@ -770,13 +753,15 @@ export function RouteView<B extends RouteBlock = RouteBlock>({
           </div>,
         );
       } else out.push(block(step, audible));
-      if (index < steps.length - 1 || !editing) {
-        const after = isSplit(step) ? undefined : levels?.[step.id];
-        if (index < steps.length - 1)
-          out.push(
-            <Wire key={`wire-${index}`} level={after} vertical={vertical} />,
-          );
-      }
+      const after = isSplit(step) ? undefined : levels?.[step.id];
+      // Across, an add button brings its own line. Levels still need theirs.
+      if (
+        index < steps.length - 1 &&
+        (vertical || !editing || after !== undefined)
+      )
+        out.push(
+          <Wire key={`wire-${index}`} level={after} vertical={vertical} />,
+        );
     });
     out.push(gap(steps.length));
     return out.filter(Boolean);
@@ -784,6 +769,22 @@ export function RouteView<B extends RouteBlock = RouteBlock>({
 
   const last = [...route].reverse().find((s) => !isSplit(s)) as
     RouteBlock | undefined;
+  const outputLevel = last ? levels?.[last.id] : undefined;
+  const end = (side: 'input' | 'output') => {
+    const port = (
+      <span data-route-end={side} className="shrink-0">
+        <ChainPort
+          label={side === 'input' ? 'IN' : 'OUT'}
+          // Focus draws its own cards, and its ends as quiet rings.
+          className={
+            blockContent &&
+            'border border-wire text-[13px] text-muted-foreground'
+          }
+        />
+      </span>
+    );
+    return vertical ? <OnWire>{port}</OnWire> : port;
+  };
   return (
     <div
       ref={root}
@@ -857,7 +858,11 @@ export function RouteView<B extends RouteBlock = RouteBlock>({
       className={cn(
         vertical
           ? 'relative grid min-w-0 gap-0 px-page py-2'
-          : 'relative flex min-w-0 [scrollbar-width:thin] items-center gap-0 overflow-x-auto [mask-image:linear-gradient(to_right,transparent,black_1rem,black_calc(100%-1rem),transparent)] px-page py-3 outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
+          : 'relative flex min-w-0 [scrollbar-width:thin] items-center gap-0 px-page py-3 outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
+        // A canvas pans it instead, so nothing scrolls and no end fades.
+        !vertical &&
+          !dragHandle &&
+          'overflow-x-auto [mask-image:linear-gradient(to_right,transparent,black_1rem,black_calc(100%-1rem),transparent)]',
         lifted && 'cursor-grabbing select-none',
         className,
       )}
@@ -870,26 +875,15 @@ export function RouteView<B extends RouteBlock = RouteBlock>({
         )}
         style={!vertical && scale < 1 ? { zoom: scale } : undefined}
       >
-        {vertical ? (
-          <OnWire>
-            <ChainPort label="In" />
-          </OnWire>
-        ) : (
-          <ChainPort label="In" />
+        {end('input')}
+        {(vertical || !editing || inputLevel !== undefined) && (
+          <Wire level={inputLevel} vertical={vertical} />
         )}
-        <Wire level={inputLevel} vertical={vertical} />
         {list(route, [])}
-        <Wire
-          level={last ? levels?.[last.id] : undefined}
-          vertical={vertical}
-        />
-        {vertical ? (
-          <OnWire>
-            <ChainPort label="Out" />
-          </OnWire>
-        ) : (
-          <ChainPort label="Out" />
+        {(vertical || !editing || outputLevel !== undefined) && (
+          <Wire level={outputLevel} vertical={vertical} />
         )}
+        {end('output')}
       </div>
       {heard && (
         <span role="status" className="sr-only">

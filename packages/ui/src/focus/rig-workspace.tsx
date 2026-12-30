@@ -48,6 +48,7 @@ import {
   removeStep,
 } from '../lib/route';
 import type { RouteAt } from '../lib/route-graph';
+import { sceneColour } from '../lib/scene-colours';
 import { ScreenAwakeContext } from '../lib/screen-awake';
 import { useMedia } from '../lib/use-media';
 import { BlockChooser } from '../patterns/block-chooser';
@@ -598,6 +599,9 @@ function Workspace({
             >
               <RouteView
                 route={s.tree}
+                sceneColour={
+                  sceneIndex >= 0 ? sceneColour(sceneIndex) : undefined
+                }
                 dragHandle
                 blockContent={(id) => {
                   const block = rig.find((b) => b.id === id);

@@ -89,18 +89,29 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
   pointer-events: auto;
   touch-action: none;
 }
-.focus-rig [data-slot='chain-plus'] button {
+/* The canvas pans Tree, so its enlarged IN and OUT are never cut off. */
+.focus-rig [data-slot='pan-zoom'] .route-canvas > [role='region'] {
+  overflow: visible;
+}
+/* Running down, the add button sits above the arrow, not on it. */
+.focus-rig .route-canvas[data-orientation='vertical'] .route-link:has(button) {
+  padding-block: 4px 16px;
+}
+/* Map and Tree share one add button. */
+.focus-rig :is([data-slot='chain-plus'], .route-link) button {
   width: 32px;
   height: 32px;
-  border: 1px solid var(--wire);
   opacity: 1;
+}
+.focus-rig :is([data-slot='chain-plus'], .route-link:not([data-drop])) button {
+  border: 1px solid var(--wire);
 }
 .focus-rig [data-slot='chain-plus'] button::before {
   content: '';
   position: absolute;
   inset: -6px;
 }
-.focus-rig [data-slot='chain-plus'] svg {
+.focus-rig :is([data-slot='chain-plus'], .route-link) button svg {
   width: 16px;
   height: 16px;
 }
@@ -566,7 +577,8 @@ body:has([data-slot='focus-navigation'] .focus-nav-group):has(
       position: absolute;
       left: calc(var(--fork-gap) / -2);
       right: calc(var(--fork-gap) / -2);
-      border-top: 1px dashed var(--wire);
+      height: 1.25px;
+      background-image: repeating-linear-gradient(90deg, var(--link-dashes));
     }
     &::before {
       top: 0.7rem;
