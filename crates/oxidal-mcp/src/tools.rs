@@ -111,6 +111,13 @@ fn limit(args: &Value, usual: usize) -> usize {
         .as_u64()
         .map_or(usual, |n| (n as usize).clamp(1, 200))
 }
+/// The device's own words for a change that came too late.
+fn plain(why: String) -> String {
+    if why.starts_with("rig_audio_state_conflict") || why.starts_with("rig_control_conflict") {
+        return "Someone changed the rig at the same moment, on the screen, by footswitch or from another program. This change was not made. Use look to see what plays now, then try again.".into();
+    }
+    why
+}
 impl Tools {
     pub fn new(access: Access, setup: Setup) -> Self {
         Self {
@@ -398,10 +405,10 @@ impl Tools {
                 {
                     std::thread::sleep(Duration::from_millis(300));
                 }
-                done => return done,
+                done => return done.map_err(plain),
             }
         }
-        self.dispatch(name, args)
+        self.dispatch(name, args).map_err(plain)
     }
     fn dispatch(&mut self, name: &str, args: &Value) -> Result<Value, String> {
         match name {
@@ -410,6 +417,12 @@ impl Tools {
             "gig"=>crate::gig::run(self.device()?,args),
             "practice"=>crate::practice::run(self.device()?,args),
             "audition"=>{
+                if text(args,"action")=="reveal" {
+                    let status=self.device()?.post("audition",&json!({"action":"status"}))?;
+                    if status["comparison"]["vote"].is_null() {
+                        return Err("Ask the player to choose first: A, B, C, Tie or None. Send the choice with vote, then reveal. A blind test tells nothing once the names are known.".into());
+                    }
+                }
                 let mut result=self.device()?.post("audition",args)?;
                 // Previews only play in the local comparison. Keep playback local to the browser.
                 if let Some(takes)=result.get_mut("comparison").and_then(|c|c.get_mut("takes")).and_then(Value::as_array_mut){
@@ -2223,6 +2236,53 @@ mod checkpoint_tests {
             .call("adjust", &json!({"control":"lv2:echo/mix","change":5}))
             .unwrap()["checkpoint"]
             .clone()
+    }
+
+    #[test]
+    fn a_blind_test_stays_blind_until_the_player_has_chosen() {
+        let voted = Arc::new(Mutex::new(false));
+        let device = voted.clone();
+        let setup = Setup {
+            direct: Some(Arc::new(move |_, path, body| {
+                if path != "/api/v1/audition" {
+                    return Ok((200, r#"{"on":false}"#.into()));
+                }
+                let asked: Value = serde_json::from_str(&body.unwrap()).unwrap();
+                let vote = device.lock().unwrap().then_some("A");
+                assert!(asked["action"] == "status" || vote.is_some());
+                Ok((200, json!({"comparison":{"vote":vote}}).to_string()))
+            })),
+            ..Default::default()
+        };
+        let mut tools = Tools::new(Access::Play, setup);
+        let reveal = json!({"action":"reveal","confirm":true});
+        let why = tools.call("audition", &reveal).unwrap_err();
+        assert!(why.contains("Ask the player to choose first"), "{why}");
+        *voted.lock().unwrap() = true;
+        tools.call("audition", &reveal).unwrap();
+    }
+
+    #[test]
+    fn a_change_that_came_too_late_is_explained() {
+        let setup = Setup {
+            direct: Some(Arc::new(|_, path, _| {
+                Ok(if path == "/api/v1/protect" {
+                    (200, r#"{"on":false}"#.into())
+                } else {
+                    let error = "rig_audio_state_conflict; refresh status";
+                    (409, json!({"error": error}).to_string())
+                })
+            })),
+            ..Default::default()
+        };
+        let mut tools = Tools::new(Access::Play, setup);
+        let why = tools
+            .call("timeline", &json!({"source":"song"}))
+            .unwrap_err();
+        assert!(
+            !why.contains("conflict") && why.contains("was not made"),
+            "{why}"
+        );
     }
 
     #[test]
