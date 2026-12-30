@@ -23,6 +23,7 @@ mod tone;
 mod tools;
 
 pub use device::{Setup, taste_lock};
+pub use guide::skill_archive;
 use serde_json::{Value, json};
 use tools::LIST;
 pub use tools::{Access, Tools};

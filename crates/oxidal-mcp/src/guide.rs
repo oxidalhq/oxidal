@@ -137,6 +137,43 @@ pub fn read(topic: &str, find: &str) -> Result<Value, String> {
     Ok(json!({"topic": topic, "matches": total, "shown": shown.len(), "text": shown.join("\n\n")}))
 }
 
+/// The whole skill as a tar file with one folder, `oxidal-presets`, to unpack
+/// where a program keeps its skills.
+pub fn skill_archive() -> Vec<u8> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let mut tar = Vec::new();
+    for (name, _, text) in PAGES {
+        let path = if *name == "start" {
+            "oxidal-presets/SKILL.md".to_owned()
+        } else {
+            format!("oxidal-presets/references/{name}.md")
+        };
+        let mut head = [0u8; 512];
+        let mut put = |at: usize, field: &str| {
+            head[at..at + field.len()].copy_from_slice(field.as_bytes());
+        };
+        put(0, &path);
+        put(100, "0000644\0");
+        put(108, "0000000\0");
+        put(116, "0000000\0");
+        put(124, &format!("{:011o}\0", text.len()));
+        put(136, &format!("{now:011o}\0"));
+        // The sum counts its own field as spaces.
+        put(148, "        ");
+        put(156, "0");
+        put(257, "ustar\x0000");
+        let sum: u32 = head.iter().map(|b| u32::from(*b)).sum();
+        head[148..156].copy_from_slice(format!("{sum:06o}\0 ").as_bytes());
+        tar.extend_from_slice(&head);
+        tar.extend_from_slice(text.as_bytes());
+        tar.resize(tar.len().next_multiple_of(512), 0);
+    }
+    tar.resize(tar.len() + 1024, 0);
+    tar
+}
+
 /// What Oxidal's own presets say about a capture or effect, by its ID.
 pub static CAPTURES: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../data/captures.json")).unwrap_or_default()
@@ -152,6 +189,8 @@ mod tests {
     fn every_topic_opens_and_long_ones_can_be_searched() {
         for (name, _, _) in PAGES {
             assert!(read(name, "").is_ok(), "{name}");
+            // A name in the archive has room for 100 bytes.
+            assert!(name.len() < 70, "{name}");
         }
         let start = read("start", "").unwrap()["text"].to_string();
         assert!(start.contains("Which job is it?") && !start.contains("description:"));

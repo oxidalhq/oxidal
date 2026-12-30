@@ -150,6 +150,18 @@ function guides(program: AssistantProgram, url: string, key: string): Guide[] {
   ];
 }
 
+/** Where each program looks for skills. */
+const SKILLS = {
+  claude: '${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills',
+  codex: '${CODEX_HOME:-$HOME/.codex}/skills',
+};
+type SkillProgram = keyof typeof SKILLS;
+
+/** Fetches the skill from this Oxidal and unpacks it. Pasting it again updates it. */
+function skillCommand(program: SkillProgram, url: string) {
+  return `(dir="${SKILLS[program]}" && mkdir -p "$dir" && cd "$dir" && curl -fsS "${url}?skill" -o oxidal-skill.tar && tar -xf oxidal-skill.tar && rm oxidal-skill.tar && echo "Oxidal skill installed")`;
+}
+
 type CopyState = 'Copy' | 'Copied' | 'Selected';
 const COPY_STATES: CopyState[] = ['Copy', 'Copied', 'Selected'];
 
@@ -476,6 +488,43 @@ function AddAssistant({
   );
 }
 
+/** The skill comes from the device, so it always matches its version. */
+function InstallSkill({ url, codexOnly }: { url: string; codexOnly: boolean }) {
+  const [picked, setPicked] = React.useState<SkillProgram>();
+  const program = picked ?? (codexOnly ? 'codex' : 'claude');
+  return (
+    <SettingGroup title="Oxidal skill">
+      <div className="grid gap-3 py-2">
+        <Description>
+          The skill teaches your program to choose gear, build scenes, prepare
+          songs and check a set. Install it on the computer where you use it.
+        </Description>
+        <SegmentedControl
+          aria-label="Install the skill for"
+          className="w-full"
+          value={program}
+          onValueChange={(v) => setPicked(v as SkillProgram)}
+        >
+          {(Object.keys(SKILLS) as SkillProgram[]).map((p) => (
+            <Segment key={p} value={p}>
+              {PROGRAMS[p]}
+            </Segment>
+          ))}
+        </SegmentedControl>
+        <Command
+          key={program}
+          label="Paste this in a terminal"
+          text={skillCommand(program, url)}
+        />
+        <Caption>
+          Then start a new chat. After an Oxidal update, paste it again to get
+          the new version. Other programs read the same guide when they connect.
+        </Caption>
+      </div>
+    </SettingGroup>
+  );
+}
+
 /**
  * Settings › AI assistants: let Claude Code or Codex on the same network use
  * this device. Off until the owner turns it on; each program has its own key.
@@ -501,6 +550,7 @@ export function AiAssistants({
 }) {
   const id = React.useId();
   const [adding, setAdding] = React.useState(false);
+  const best = addresses.find(({ covered }) => covered) ?? addresses[0];
   return (
     <>
       <SettingGroup>
@@ -555,6 +605,15 @@ export function AiAssistants({
             </Button>
           </div>
         </SettingGroup>
+      )}
+      {enabled && best && (
+        <InstallSkill
+          url={best.url}
+          codexOnly={
+            assistants.length > 0 &&
+            assistants.every(({ program }) => program === 'codex')
+          }
+        />
       )}
       {adding && (
         <AddAssistant

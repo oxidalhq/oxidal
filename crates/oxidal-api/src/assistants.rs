@@ -10,12 +10,12 @@ use crate::{Shared, failure};
 use axum::{
     Json, Router,
     body::{Body, Bytes},
-    extract::{DefaultBodyLimit, State, rejection::JsonRejection},
+    extract::{DefaultBodyLimit, RawQuery, State, rejection::JsonRejection},
     http::{HeaderMap, Request, StatusCode, header},
     response::{IntoResponse, Response},
     routing::post,
 };
-use oxidal_mcp::{Access, Setup, Tools, respond};
+use oxidal_mcp::{Access, Setup, Tools, respond, skill_archive};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -294,13 +294,38 @@ pub(super) fn connection(store: Arc<Store>, preset_dir: &std::path::Path, api: R
         models: Some(preset_dir.join("audition-models")),
     };
     Router::new()
-        .route("/mcp", post(message))
+        .route("/mcp", post(message).get(skill))
         .layer(DefaultBodyLimit::max(1024 * 1024))
         .with_state(Connection {
             store,
             tools: Arc::new(Mutex::new(BTreeMap::new())),
             setup,
         })
+}
+/// `/mcp?skill`: the skill for Claude Code and Codex, to unpack on the player's
+/// computer. It holds no private data and asks for no key, so the command on
+/// the settings page can be used again after an update. It is here because the
+/// web server asks for the browser password everywhere else.
+async fn skill(State(connection): State<Connection>, RawQuery(query): RawQuery) -> Response {
+    if query.as_deref() != Some("skill") {
+        // Programs ask here for a stream of messages, which Oxidal has none of.
+        return StatusCode::METHOD_NOT_ALLOWED.into_response();
+    }
+    if !connection.store.state().enabled {
+        return (
+            StatusCode::FORBIDDEN,
+            "Turn on Allow AI assistants in Oxidal: Settings, AI assistants.",
+        )
+            .into_response();
+    }
+    (
+        [
+            (header::CONTENT_TYPE, "application/x-tar"),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        skill_archive(),
+    )
+        .into_response()
 }
 async fn message(
     State(connection): State<Connection>,

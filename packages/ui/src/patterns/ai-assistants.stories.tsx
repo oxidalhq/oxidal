@@ -114,6 +114,23 @@ export const CodexSetup: StoryObj = {
   },
 };
 
+export const Skill: StoryObj = {
+  name: 'Install the skill from this Oxidal',
+  render: () => <Demo on start={CONNECTED} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const command = canvas.getByText(/curl -fsS/);
+    await expect(command).toHaveTextContent('"https://oxidal.local/mcp?skill"');
+    await expect(command).toHaveTextContent('$HOME/.claude}/skills');
+    await userEvent.click(canvas.getByRole('radio', { name: 'Codex' }));
+    await expect(canvas.getByText(/curl -fsS/)).toHaveTextContent(
+      '$HOME/.codex}/skills',
+    );
+    // The command can be shown again, so it never holds a key.
+    await expect(canvas.queryByText(/Bearer/)).toBeNull();
+  },
+};
+
 export const OtherProgram: StoryObj = {
   name: 'Connect Qwen Code or any other program',
   render: () => <Demo on />,

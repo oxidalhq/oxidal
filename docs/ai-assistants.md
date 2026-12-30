@@ -31,6 +31,31 @@ sound, prepare a song, check a set and compare sounds. Its `guide` tool opens
 the pages, and `start` is the first. If a program works without it, ask it to
 read the Oxidal guide first.
 
+### Install the skill
+
+The skill holds the same guide on your computer, so Claude Code and Codex know
+when to use Oxidal and how to work with it. Oxidal hands it out itself, in the
+version that matches the device.
+
+1. Install the [device certificate](device-service.md#device-certificate) if
+   this is the first time on that computer.
+2. In **Settings → AI assistants → Oxidal skill**, choose **Claude Code** or
+   **Codex** and copy the command.
+3. Paste it in a terminal on that computer. It says “Oxidal skill installed”.
+4. Start a new chat.
+
+Paste the command again after an Oxidal update. It replaces the pages with the
+new ones. To remove the skill, delete the folder `oxidal-presets`:
+
+| Program     | Folder                                                  |
+| ----------- | ------------------------------------------------------- |
+| Claude Code | `~/.claude/skills`, or `skills` in `$CLAUDE_CONFIG_DIR` |
+| Codex       | `~/.codex/skills`, or `skills` in `$CODEX_HOME`         |
+
+The command works in a macOS or Linux shell or Git Bash. It holds no key. The
+skill comes from `/mcp?skill`, which answers only while **Allow AI assistants**
+is on.
+
 ### Terminal or desktop app
 
 Claude Code and Codex share their settings between the terminal and the desktop
