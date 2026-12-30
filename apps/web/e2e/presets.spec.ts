@@ -5202,6 +5202,9 @@ test('mixed rig authoring presents parallel routing and guarded Save on small sc
   await page.route('**/api/v1/presets/rigs/fixture', (route) =>
     route.fulfill({ json: document }),
   );
+  await page.route('**/api/v1/presets/rigs/other', (route) =>
+    route.fulfill({ json: { ...document, revision: 'other' } }),
+  );
   await page.goto('/#rig');
   if (info.project.name === 'boox-air3c') await setDisplayMode(page, 'epaper');
   const rig = page.getByRole('region', { name: 'Sounding mixed rig' });
@@ -5266,11 +5269,21 @@ test('mixed rig authoring presents parallel routing and guarded Save on small sc
   await expect(dialog.getByLabel('Preset name')).toHaveValue(
     'Parallel sound copy',
   );
+  const save = dialog.getByRole('button', { name: 'Save', exact: true });
+  // The device counts every small change; the preset is still the same one.
   state = { ...state, control: { ...state.control, revision: 2 } };
-  await expect(
-    dialog.getByRole('button', { name: 'Save', exact: true }),
-  ).toBeDisabled();
+  await page.waitForResponse('**/api/v1/rig-audio');
+  await expect(save).toBeEnabled();
+  // Another preset must not be saved under this name.
+  const playing = state;
+  state = {
+    ...state,
+    configured: { ...state.configured, revision: 'other' },
+    control: { ...state.control, revision: 3, source_revision: 'other' },
+  };
+  await expect(save).toBeDisabled();
   await expect(dialog.getByRole('status')).toContainText('The rig changed');
+  state = { ...playing, control: { ...playing.control, revision: 4 } };
   await dialog.getByRole('button', { name: 'Close dialog' }).click();
   await (await saveCopyButton(page)).click();
   await dialog.getByLabel('Preset name').fill('My parallel sound');
