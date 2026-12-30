@@ -541,9 +541,11 @@ function AddAssistant({
 function InstallSkill({
   url,
   suggested,
+  onCertificate,
 }: {
   url: string;
   suggested: AssistantProgram;
+  onCertificate: () => void;
 }) {
   const [picked, setPicked] = React.useState<AssistantProgram>();
   const program = picked ?? suggested;
@@ -566,6 +568,16 @@ function InstallSkill({
             </Segment>
           ))}
         </SegmentedControl>
+        {url.startsWith('https:') && (
+          <SettingRow
+            label="First time on this computer?"
+            caption="Install Oxidal's certificate once, before you paste. Without it, the command stops."
+          >
+            <Button size="sm" variant="outline" onClick={onCertificate}>
+              Show me how
+            </Button>
+          </SettingRow>
+        )}
         <Command
           key={program}
           label="Paste this in a terminal"
@@ -673,6 +685,7 @@ export function AiAssistants({
         <InstallSkill
           url={best.url}
           suggested={assistants[0]?.program ?? 'claude'}
+          onCertificate={onCertificate}
         />
       )}
       {adding && (

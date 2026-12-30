@@ -119,6 +119,13 @@ export const Skill: StoryObj = {
   render: () => <Demo on start={CONNECTED} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    // Without the device's certificate the command stops, so that step is first.
+    await expect(
+      canvas.getByText('First time on this computer?'),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole('button', { name: 'Show me how' }),
+    ).toBeVisible();
     const command = canvas.getByText(/curl -fsS/);
     await expect(command).toHaveTextContent('"https://oxidal.local/mcp?skill"');
     await expect(command).toHaveTextContent('$HOME/.claude}/skills');
