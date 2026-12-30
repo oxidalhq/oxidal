@@ -40,6 +40,7 @@ import {
   type CaptureJob,
   type CaptureState,
   captureState,
+  libraryCatalog,
   type MediaAsset,
   playThrough,
   type ReampRequest,
@@ -459,16 +460,27 @@ export function ReampDialog({
         const playing = state.configured?.revision;
         const ready = state.control?.prepared ?? [];
         if (!playing) return;
+        // A copy keeps its own name in the library, not in its file.
+        const library = await libraryCatalog().then(
+          (catalog) =>
+            new Map(catalog.items.map((item) => [item.id, item.name])),
+          () => new Map<string, string>(),
+        );
         const named = ready
           .filter((rig) => !rig.error)
-          .map(({ revision, name }) => ({ revision, name }));
+          .map(({ revision, name }) => ({
+            revision,
+            name: library.get(revision) ?? name,
+          }));
         const now = named.find((rig) => rig.revision === playing) ?? {
           // It can play without being one of the loaded presets.
           revision: playing,
-          name: await rigDocument(playing).then(
-            (rig) => rig.manifest.name,
-            () => 'The preset playing now',
-          ),
+          name:
+            library.get(playing) ??
+            (await rigDocument(playing).then(
+              (rig) => rig.manifest.name,
+              () => 'The preset playing now',
+            )),
         };
         if (!mounted) return;
         // Silent takes read a mono recording of up to 20 seconds.

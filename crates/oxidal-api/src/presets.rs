@@ -607,6 +607,27 @@ pub(super) async fn edit_details(
     .await
 }
 
+/// What the player calls each preset. A copy or a rename keeps its new name in
+/// the library, while the saved file still holds the first one.
+pub(crate) struct RigNames(Option<oxidal_presets::CatalogStore>);
+impl RigNames {
+    /// Reads a file, so keep it off the async threads.
+    pub(crate) fn read(preset_dir: &std::path::Path) -> Self {
+        Self(oxidal_presets::CatalogStore::open(preset_dir.to_path_buf()).ok())
+    }
+    pub(crate) fn of(&self, revision: &str, saved: &str) -> String {
+        self.0
+            .as_ref()
+            .and_then(|catalog| {
+                catalog
+                    .label(oxidal_presets::LibraryKind::Rig, revision, saved)
+                    .ok()
+            })
+            .unwrap_or(saved)
+            .to_owned()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::renamed_native;
@@ -647,5 +668,33 @@ mod tests {
         for length in 0..CURRENT.len() {
             let _ = renamed_native(&CURRENT[..length], "Copy", "oxidal-copy");
         }
+    }
+
+    #[test]
+    fn a_rig_is_called_what_the_library_calls_it() {
+        let root = std::env::temp_dir().join(format!("oxidal-rig-names-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let (copy, first) = ("a".repeat(64), "b".repeat(64));
+        assert_eq!(
+            super::RigNames::read(&root).of(&copy, "Two amps"),
+            "Two amps"
+        );
+        std::fs::write(
+            root.join("library.json"),
+            serde_json::to_vec(
+                &serde_json::json!({"labels": {format!("rig:{copy}"): "Three scenes"}, "archived": [], "order": []}),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let names = super::RigNames::read(&root);
+        assert_eq!(names.of(&copy, "Two amps"), "Three scenes");
+        assert_eq!(names.of(&first, "Two amps"), "Two amps");
+        std::fs::write(root.join("library.json"), "not a list").unwrap();
+        assert_eq!(
+            super::RigNames::read(&root).of(&copy, "Two amps"),
+            "Two amps"
+        );
+        std::fs::remove_dir_all(root).unwrap();
     }
 }

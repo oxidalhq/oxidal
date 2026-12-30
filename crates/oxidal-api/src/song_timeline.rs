@@ -16,6 +16,7 @@ use crate::{
     media_api::{blocking, no_store, store},
     midi_recall::bank::{SongSound, song_sound},
     player::{Player, PlayerSnapshot, PlayerState},
+    presets::RigNames,
 };
 use axum::{
     Json,
@@ -288,13 +289,13 @@ fn ready(shared: &Shared) -> Vec<String> {
     ready
 }
 
-fn choice(shared: &Shared, revision: &str) -> Option<TimelineChoice> {
+fn choice(shared: &Shared, names: &RigNames, revision: &str) -> Option<TimelineChoice> {
     let root = shared.config.preset_dir.join("bundles");
     let manifest = BundleStore::new(root).manifest(revision).ok()?;
     Some(TimelineChoice {
         preset: TimelinePreset {
             id: manifest.id.to_string(),
-            name: manifest.name.clone(),
+            name: names.of(revision, &manifest.name),
             revision: revision.to_owned(),
         },
         scenes: manifest
@@ -340,9 +341,10 @@ pub(crate) async fn cues(shared: &Shared, source: MediaId) -> Option<BackingComm
 }
 
 fn show(shared: &Shared, source: String, timeline: &SongTimeline) -> TimelineView {
+    let names = RigNames::read(&shared.config.preset_dir);
     let mut presets: Vec<TimelineChoice> = vec![];
     for revision in ready(shared) {
-        if let Some(found) = choice(shared, &revision)
+        if let Some(found) = choice(shared, &names, &revision)
             && !presets.iter().any(|p| p.preset.id == found.preset.id)
         {
             presets.push(found);
@@ -350,9 +352,13 @@ fn show(shared: &Shared, source: String, timeline: &SongTimeline) -> TimelineVie
     }
     for change in &timeline.changes {
         if !presets.iter().any(|p| p.preset.id == change.preset.id) {
-            let scenes = choice(shared, &change.preset.revision).map_or(vec![], |c| c.scenes);
+            let known = choice(shared, &names, &change.preset.revision);
+            let (preset, scenes) = known.map_or_else(
+                || (change.preset.clone(), vec![]),
+                |known| (known.preset, known.scenes),
+            );
             presets.push(TimelineChoice {
-                preset: change.preset.clone(),
+                preset,
                 scenes,
                 loaded: false,
             });

@@ -743,15 +743,20 @@ impl Owner {
     }
     /// Names come from the saved presets, away from the owner and the worker.
     fn read_names(&self) {
-        let wanted = self.loading.unnamed();
+        let wanted = self.loading.to_name();
         if wanted.is_empty() {
             return;
         }
-        let store = oxidal_presets::BundleStore::new(self.root.clone());
+        let root = self.root.clone();
+        let store = oxidal_presets::BundleStore::new(root.clone());
         let loading = self.loading.clone();
         tokio::task::spawn_blocking(move || {
+            let names = root.parent().map(crate::presets::RigNames::read);
             loading.named(wanted.into_iter().filter_map(|revision| {
-                let name = store.manifest(&revision).ok()?.name;
+                let saved = store.manifest(&revision).ok()?.name;
+                let name = names
+                    .as_ref()
+                    .map_or(saved.clone(), |n| n.of(&revision, &saved));
                 Some((revision, name))
             }));
         });

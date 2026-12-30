@@ -84,7 +84,7 @@ pub struct BankLoading {
 #[derive(Debug, Default)]
 struct Memory {
     started: Option<Instant>,
-    /// A saved revision never changes, so its name is read once.
+    /// Shown at once by the next load, until it has read them again.
     names: HashMap<String, String>,
 }
 #[derive(Debug, Clone)]
@@ -185,13 +185,12 @@ impl Progress {
     pub(super) fn idle(&self) {
         self.value.send_replace(BankLoading::default());
     }
-    /// The presets whose names have not been read yet.
-    pub(super) fn unnamed(&self) -> Vec<String> {
+    /// The presets to name. Each load reads them all: a rename changes them.
+    pub(super) fn to_name(&self) -> Vec<String> {
         self.value
             .borrow()
             .presets
             .iter()
-            .filter(|preset| preset.name.is_none())
             .map(|preset| preset.revision.clone())
             .collect()
     }
@@ -269,7 +268,7 @@ mod tests {
         assert_eq!(now(), BankLoading::default());
 
         progress.begin(&order(&["a", "b", "c"]), false);
-        assert_eq!(progress.unnamed(), ["a", "b", "c"]);
+        assert_eq!(progress.to_name(), ["a", "b", "c"]);
         progress.named([("b".into(), "Blue Hammer".into())]);
         assert_eq!(now().current.as_deref(), Some("a"));
         assert_eq!(states(&now()), [Preparing, Waiting, Waiting]);
