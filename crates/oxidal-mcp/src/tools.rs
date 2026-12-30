@@ -1170,7 +1170,7 @@ impl Tools {
         Ok(json!({
             "name": manifest["name"],
             "finished": finished,
-            "next": if !finished { "Still measuring. Call check_preset again." } else { "" },
+            "next": if !finished { "Still measuring. Call check_preset again now. It waits by itself, so do not sleep first." } else { "" },
             "scenes": scenes,
             "failed": state["progress"]["failed"],
             "error": state["progress"]["error"],

@@ -10,10 +10,20 @@ use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
 /// Sounds that were already played, by their request, oldest first. Clips take
-/// about a megabyte each, so only the newest few are kept.
+/// about a megabyte each, so only the newest few are kept. The second list names
+/// the clips that went out with the answers so far of an unfinished request.
 #[derive(Debug, Default)]
-pub struct Heard(Vec<(String, Value)>);
+pub struct Heard(Vec<(String, Value)>, Vec<String>);
 impl Heard {
+    /// Whether to attach a clip now. A long list takes several calls, and each
+    /// clip goes with one of them. Asking again after the last sends them all.
+    fn attach(&mut self, key: &str) -> bool {
+        let new = !self.1.iter().any(|k| k == key);
+        if new {
+            self.1.push(key.into());
+        }
+        new
+    }
     fn get(&self, key: &str) -> Option<&Value> {
         self.0.iter().find(|(k, _)| k == key).map(|(_, v)| v)
     }
@@ -31,7 +41,7 @@ impl Heard {
 }
 
 /// Some programs give up after a minute, so a long list takes several calls.
-const PATIENCE: Duration = Duration::from_secs(22);
+const PATIENCE: Duration = Duration::from_secs(30);
 const KEEP: usize = 200;
 const CLIPS: usize = 8;
 const PICTURE: &str = "Time runs from left to right. The bottom is 60 Hz and the top 12 kHz, on a musical scale, with dashed lines at 100, 200, 500, 1000, 2000, 5000 and 10000 Hz. Brighter means more energy; black is 70 dB below the loudest point of the same picture.";
@@ -208,13 +218,19 @@ pub fn listen(device: &Device, heard: &mut Heard, args: &Value) -> Result<Value,
                 waiting.push(name.clone());
                 continue;
             }
-            match device.post("listen", ask) {
+            let busy =
+                |why: &str| why.contains("Even out") || why.contains("measurement is active");
+            let mut played = device.post("listen", ask);
+            // Even out measures a new preset by itself first.
+            while played.as_ref().is_err_and(|why| busy(why)) && start.elapsed() < PATIENCE {
+                std::thread::sleep(Duration::from_secs(1));
+                played = device.post("listen", ask);
+            }
+            match played {
                 Ok(report) => {
                     heard.add(key.clone(), report);
                 }
-                // Even out measures a new preset by itself first.
-                Err(why) if why.contains("Even out") || why.contains("measurement is active") => {
-                    std::thread::sleep(Duration::from_secs(2));
+                Err(why) if busy(&why) => {
                     waiting.push(name.clone());
                     continue;
                 }
@@ -243,7 +259,8 @@ pub fn listen(device: &Device, heard: &mut Heard, args: &Value) -> Result<Value,
     // The sound and the picture travel beside the text, not inside it.
     let mut media = Vec::new();
     let mut plain = Vec::new();
-    for (_, mut sound) in out {
+    for (place, mut sound) in out {
+        let attach = heard.attach(&asked[place].1.to_string());
         for (key, kind, form) in [
             ("wav", "audio", "audio/wav"),
             ("picture", "image", "image/png"),
@@ -251,10 +268,17 @@ pub fn listen(device: &Device, heard: &mut Heard, args: &Value) -> Result<Value,
             let Some(data) = sound.as_object_mut().and_then(|s| s.remove(key)) else {
                 continue;
             };
+            if !attach {
+                sound["clip"] = json!("Came with an earlier answer.");
+                continue;
+            }
             media.push(json!({"type": "text", "text": format!("{} of {}:", if key == "wav" { "Sound" } else { "Picture" }, text(&sound, "name"))}));
             media.push(json!({"type": kind, "data": data, "mimeType": form}));
         }
         plain.push(sound);
+    }
+    if finished {
+        heard.1.clear();
     }
     let pictures = include.contains(&"picture");
     let source = recording.map_or_else(
@@ -263,7 +287,7 @@ pub fn listen(device: &Device, heard: &mut Heard, args: &Value) -> Result<Value,
     );
     Ok(
         json!({"finished": finished, "played_with": source, "sounds": plain, "how_to_read_the_pictures": pictures.then_some(PICTURE), "_media": media, "not_heard_yet": waiting,
-        "next": if finished { "" } else { "Call listen again with the same values. What was heard already is kept." }}),
+        "next": if finished { "" } else { "Call listen again now with the same values. It waits by itself, so do not sleep first. What was heard already is kept." }}),
     )
 }
 
@@ -280,6 +304,15 @@ mod tests {
         }
         assert!(heard.get("c0").is_none() && heard.get("c2").is_none());
         assert!(heard.get("c3").is_some() && heard.get("n0").is_some());
+    }
+    #[test]
+    fn sends_each_clip_once_while_a_list_is_unfinished() {
+        let mut heard = Heard::default();
+        assert!(heard.attach("verse"));
+        assert!(!heard.attach("verse") && heard.attach("lead"));
+        // The last answer ends the list: asking again sends everything.
+        heard.1.clear();
+        assert!(heard.attach("verse") && heard.attach("lead"));
     }
     #[test]
     fn compares_the_shape_of_the_tone_and_not_its_loudness() {
