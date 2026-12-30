@@ -373,9 +373,12 @@ unsaved knob setting after the playing rig changes. Use live Undo first.
 - Call `session` with `action` set to `begin`, then `checkpoint` with an
   optional name. Save the returned checkpoint ID. Only one session can be
   open per connection. Use `status` to find it after a restart.
-- In an open session, explain any permanent effects to the player before
-  passing `confirm_consequences: true` for that request. A refused request
-  does not count as the player's agreement.
+- In an open session, a request that changes what is playing, records the
+  player or saves a taste note is refused until the player agrees. Explain the
+  effect that the refusal names, then pass `confirm_consequences: true`. A
+  refused request does not count as the player's agreement.
+- Saving a preset without `play`, listening to presets and adding a song need no
+  such agreement. The answer says in `after_undo` what stays after a restore.
 - Call `preview` with a checkpoint ID for a checkpoint undo. Omit the ID
   for a full review. Show the player the affected items, revisions and
   conflicts. A conditional preset depends on restoring its links first.

@@ -297,6 +297,22 @@ async fn a_program_sends_songs_and_stems_from_the_players_computer() {
             .contains("The song already shows this chord sheet."),
         "{again}"
     );
+    // In a session, adding something new needs no second yes. Other lasting effects do.
+    let begin = json!({"action": "begin", "name": "Song"});
+    ask(create, "session", begin).await.unwrap();
+    let sheet = json!({"title": "Second sheet", "text": "[Dm]la"});
+    let added = ask(create, "prepare_song", json!({"chord_sheet": sheet}));
+    let added = added.await.unwrap();
+    assert!(
+        added["after_undo"].as_str().unwrap().contains("remain"),
+        "{added}"
+    );
+    let taste = json!({"note": "Likes dark echoes"});
+    let refused = ask(create, "remember_taste", taste.clone()).await;
+    assert!(refused.unwrap_err().contains("confirm_consequences"));
+    let mut agreed = taste;
+    agreed["confirm_consequences"] = json!(true);
+    ask(create, "remember_taste", agreed).await.unwrap();
     // The same file as a dry take is another thing, at its own level.
     let mut dry = file.clone();
     dry["files"][0]["dry"] = json!(true);

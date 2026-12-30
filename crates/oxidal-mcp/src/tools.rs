@@ -321,9 +321,12 @@ impl Tools {
             "prepare_song" => {
                 Some("New sheets, split stems and mixes remain in the library after restore.")
             }
-            "listen" if args["record"].is_string() || !list(args, "sounds").is_empty() => Some(
-                "Recording, analysis, kept takes and clips sent to a program cannot be undone.",
-            ),
+            "listen" if args["record"].is_string() => {
+                Some("A recording of the player's guitar stays in the library after restore.")
+            }
+            "listen" if !list(args, "sounds").is_empty() => {
+                Some("Clips sent to this program and takes kept in the library stay after restore.")
+            }
             "remember_taste" => Some("Saved taste notes remain in the file after restore."),
             "app" | "morph" | "load_preset" | "play_scene" => {
                 Some("Live playback and settings cannot be restored by the session.")
@@ -343,8 +346,16 @@ impl Tools {
             }
             _ => None,
         };
+        // These only add something new and leave the player's sound alone, so asking
+        // for the change itself is enough. The answer says what a restore leaves.
+        let adds_only = match name {
+            "build_preset" | "edit_preset" => args["play"] != true,
+            "listen" => !args["record"].is_string(),
+            "send_song" | "prepare_song" => true,
+            _ => false,
+        };
         let pending = if let Some(reason) = consequence {
-            if args["confirm_consequences"] != true {
+            if !adds_only && args["confirm_consequences"] != true {
                 return Err(format!(
                     "{reason} Explain this to the player and ask before sending confirm_consequences."
                 ));
@@ -384,7 +395,14 @@ impl Tools {
             }
             crate::session::receipt(&path, index, outcome)?;
         }
-        result
+        result.map(|mut value| {
+            if let (true, Some(reason), Some(told)) =
+                (adds_only, consequence, value.as_object_mut())
+            {
+                told.insert("after_undo".into(), json!(reason));
+            }
+            value
+        })
     }
 
     fn perform(&mut self, name: &str, args: &Value) -> Result<Value, String> {
@@ -1888,7 +1906,7 @@ impl Tool {
                     | "edit_preset"
             )
         {
-            input["properties"]["confirm_consequences"] = json!({"type":"boolean","description":"Only after the player agrees to the stated irreversible effects in an open session."});
+            input["properties"]["confirm_consequences"] = json!({"type":"boolean","description":"Only after the player agrees to the effect that a refusal named, in an open session. Saving a preset without play, listening to presets and adding a song need no confirmation."});
         }
         let read_only = match self.name {
             "tone" | "arrange" | "gig" => true,
