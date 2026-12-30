@@ -114,7 +114,8 @@ export function useRigChangeTools({ rig, vm }: RigViewProps): RigChangeTools {
     showChanges: unsaved || history,
     compare: viewing,
     onCompare: compare,
-    compareDisabled: waiting,
+    // An added block or another amp has no saved value to switch to.
+    compareDisabled: waiting || (!held && !live.length),
     hearingSaved: !!held,
     list: (
       <div className="grid gap-2">
@@ -123,7 +124,8 @@ export function useRigChangeTools({ rig, vm }: RigViewProps): RigChangeTools {
         </p>
         {unsaved && !shown.length && (
           <p className="m-0 text-sm text-muted-foreground">
-            Unsaved preset edits
+            Another amp, cabinet or block. Edited / Saved only switches knobs,
+            so use Undo to hear the saved sound.
           </p>
         )}
         {control &&

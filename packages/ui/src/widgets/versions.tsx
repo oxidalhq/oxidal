@@ -263,6 +263,7 @@ export function CompareToggle({
       value={value}
       onValueChange={(v) => onChange(v as 'edited' | 'saved')}
       aria-label="Compare"
+      disabled={disabled}
       className={cn(
         size === 'xs' && 'border-border bg-transparent',
         disabled && 'pointer-events-none opacity-40',
