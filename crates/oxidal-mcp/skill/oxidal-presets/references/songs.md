@@ -31,7 +31,7 @@ Send only audio that the player has or that you made for them. Do not download s
 1. Look up the exact size of the file in bytes. Convert anything other than WAV or MP3 on the computer first.
 2. Call `send_song` with `{"files": [{"name": "Harbour.wav", "bytes": 31752044}]}`.
 3. Run the returned command on the computer that has the file. Put the file's path for `FILE`, inside the double quotes, and Oxidal's address for `ADDRESS`. The address is in this program's own settings and ends in `/mcp`. Send the command to no other address, because its code opens the upload.
-4. Call `send_song` with `{"uploads": ["ID"]}` until it gives the song ID. If the command stopped early, this call gives one that continues.
+4. Call `send_song` with `{"uploads": ["ID"]}` until it is ready and gives the song's ID. If the command stopped early, this call gives one that continues.
 
 If you cannot run commands on the player's computer, ask the player to add the song in Oxidal.
 

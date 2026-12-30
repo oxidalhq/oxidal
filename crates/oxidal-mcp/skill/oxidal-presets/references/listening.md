@@ -4,6 +4,7 @@
 
 - **You can take in audio:** listen first and describe what you hear in the player's words. Then use the numbers to be exact and to check yourself.
 - **You cannot:** say so once, and send `include: ["picture"]`. It shows energy over time and frequency: a bright band above 5 kHz is fizz, a filled bottom is boom, long horizontal trails are reverb or echo, and dark gaps show how clean the pauses are. Do not claim to have heard anything.
+- **There is no recording yet:** use a dry guitar file that the player has. Send it with `send_song` and `dry: true`, and use its ID as `recording`. The file must have no amp, cabinet or effect in it. Leave its level as it is.
 - **The player wants to hear it:** send `keep: true` on that preset. The take is saved in Library, DI and reamps, in full stereo quality, to play or download.
 
 ## What the numbers mean

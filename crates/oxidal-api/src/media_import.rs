@@ -105,7 +105,12 @@ pub(crate) fn import(
             progress,
             || true,
         )?;
-        let trim_db = trim_for(rendered.loudness_lufs, rendered.peak_dbfs);
+        // A dry take drives an amp, so its level is part of its sound.
+        let trim_db = if request.kind == MediaKind::Di {
+            0.0
+        } else {
+            trim_for(rendered.loudness_lufs, rendered.peak_dbfs)
+        };
         let manifest = MediaManifest {
             schema: SCHEMA,
             id: staging.id.clone(),

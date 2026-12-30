@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Richard Sentino
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
-//! Songs, backing tracks and stems from the player's computer. No audio goes
+//! Songs, backing tracks, stems and dry takes from the player's computer. No audio goes
 //! through the conversation: the tool opens an upload and gives a command with
 //! a code that fits only that upload, and the program runs it where the file is.
 //! @see docs/ai-assistants.md#send-a-song-from-your-computer
@@ -59,11 +59,11 @@ fn describe(state: &Value, code: Option<&UploadCode>) -> Value {
         }
         "ready" => {
             told["state"] = "ready".into();
-            told["song"] = import["asset"].clone();
+            told["id"] = import["asset"].clone();
         }
         "duplicate" => {
             told["state"] = "already in Oxidal".into();
-            told["song"] = import["existing"].clone();
+            told["id"] = import["existing"].clone();
             told["existing_title"] = import["title"].clone();
         }
         "failed" => {
@@ -105,8 +105,8 @@ fn open(device: &Device, code: Option<&UploadCode>, args: &Value) -> Result<Valu
     }
     let mut uploads = Vec::new();
     for file in files {
-        let request =
-            json!({"name": file["name"], "size": file["bytes"], "stem": file["stem"] == true});
+        let request = json!({"name": file["name"], "size": file["bytes"],
+            "stem": file["stem"] == true, "dry": file["dry"] == true});
         match device.post("media/uploads", &request) {
             Ok(state) => uploads.push(describe(&state, Some(code))),
             Err(why) => {
@@ -138,13 +138,13 @@ fn follow(device: &Device, code: Option<&UploadCode>, args: &Value) -> Result<Va
     let next = if any("waiting for the file") {
         "Run the command that continues each unfinished file."
     } else if any("preparing") {
-        "Oxidal is preparing the song. Call again in a few seconds."
+        "Oxidal is preparing it. Call again in a few seconds."
     } else if any("already in Oxidal") {
-        "The same file is already there. Use that song. Send copy:true only if the player wants it twice."
+        "The same file is already there. Use that one. Send copy:true only if the player wants it twice."
     } else if any("received") {
         "Join the parts with stems and a title."
     } else {
-        "Use the song ID with prepare_song, arrange or timeline."
+        "A song's ID is for prepare_song, arrange and timeline. A dry take's ID is the recording for listen, tone and audition."
     };
     Ok(json!({"uploads": uploads, "next": next}))
 }

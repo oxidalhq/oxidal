@@ -263,15 +263,37 @@ async fn a_program_sends_songs_and_stems_from_the_players_computer() {
     run(again["uploads"][0]["command"].as_str().unwrap(), &plain).await;
     let found = settled(create, twice).await;
     assert_eq!(
-        (&found["state"], &found["song"]),
-        (&json!("already in Oxidal"), &ready["song"])
+        (&found["state"], &found["id"]),
+        (&json!("already in Oxidal"), &ready["id"])
     );
     call(create, json!({"uploads": [twice], "copy": true}))
         .await
         .unwrap();
     let copy = settled(create, twice).await;
     assert_eq!(copy["state"], "ready");
-    assert_ne!(copy["song"], ready["song"]);
+    assert_ne!(copy["id"], ready["id"]);
+    // The same file as a dry take is another thing, at its own level.
+    let mut dry = file.clone();
+    dry["files"][0]["dry"] = json!(true);
+    let opened = call(create, dry.clone()).await.unwrap();
+    run(opened["uploads"][0]["command"].as_str().unwrap(), &plain).await;
+    let id = opened["uploads"][0]["upload"].as_str().unwrap();
+    let take = settled(create, id).await;
+    assert_eq!(take["state"], "ready", "{take}");
+    let list = Request::get("/api/v1/media").header("host", "127.0.0.1:3210");
+    let list = app.clone().oneshot(list.body(Body::empty()).unwrap());
+    let body = axum::body::to_bytes(list.await.unwrap().into_body(), 1 << 24).await;
+    let library: Value = serde_json::from_slice(&body.unwrap()).unwrap();
+    let mut assets = library["assets"].as_array().unwrap().iter();
+    let kept = assets.find(|a| a["id"] == take["id"]).unwrap();
+    assert_eq!(
+        (&kept["kind"], &kept["title"]),
+        (&json!("di"), &json!("My song"))
+    );
+    assert_eq!(kept["playback"]["trim_db"], 0.0, "{kept}");
+    dry["files"][0]["stem"] = json!(true);
+    let both = call(create, dry).await.unwrap();
+    assert_eq!(both["uploads"][0]["state"], "refused");
     // Parts become one song, already split.
     let mut stems = Vec::new();
     for (part, hz) in [("drums", 110.0), ("guitar", 330.0)] {

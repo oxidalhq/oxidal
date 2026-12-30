@@ -8,7 +8,7 @@
 //! proxy's body limit and resumes after a phone sleeps or Wi-Fi drops. Space
 //! is admitted when the upload starts and again for every chunk.
 //! @see docs/media.md
-use crate::media::{MediaError, MediaManifest, Quarantined, Space};
+use crate::media::{MediaError, MediaKind, MediaManifest, Quarantined, Space};
 use crate::{Shared, failure};
 use axum::{
     Json,
@@ -52,6 +52,10 @@ pub struct UploadRequest {
     /// Keep the upload staged for a song import instead of making a Library track.
     #[serde(default)]
     pub stem: bool,
+    /// Keep it as a dry guitar take, for reamping and comparing sounds, instead
+    /// of a backing track. Its level is left as it is.
+    #[serde(default)]
+    pub dry: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -119,6 +123,7 @@ pub(crate) struct ImportChoice {
 struct Upload {
     state: UploadState,
     stem: bool,
+    kind: MediaKind,
     touched: Instant,
     writing: bool,
 }
@@ -134,14 +139,14 @@ struct Job {
 impl UploadState {
     // Claim the upload under the same lock as the eligibility check. Once sent,
     // even a duplicate check may finish before the sender returns.
-    fn queue_import(&mut self, rate: u32, copy: bool) -> Job {
+    fn queue_import(&mut self, kind: MediaKind, rate: u32, copy: bool) -> Job {
         self.import = ImportPhase::Queued;
         Job {
             id: self.id.clone(),
             request: crate::media_import::ImportRequest {
                 title: self.title.clone(),
                 wav: self.format == UploadFormat::Wav,
-                kind: crate::media::MediaKind::Backing,
+                kind,
                 rate,
             },
             copy,
@@ -172,10 +177,11 @@ fn importer(store: Arc<crate::media::Store>, open: Open, jobs: std::sync::mpsc::
         if !job.copy {
             let existing = crate::media_import::hash_file(&part).ok().and_then(|hash| {
                 store.list().ok()?.into_iter().find(|asset| {
-                    asset
-                        .source
-                        .as_ref()
-                        .is_some_and(|source| source.sha256 == hash)
+                    asset.kind == job.request.kind
+                        && asset
+                            .source
+                            .as_ref()
+                            .is_some_and(|source| source.sha256 == hash)
                 })
             });
             if let Some(asset) = existing {
@@ -505,6 +511,12 @@ pub(crate) async fn create_upload(
     let Ok(Json(request)) = body else {
         return failure(StatusCode::BAD_REQUEST, "Send the file name and size");
     };
+    if request.stem && request.dry {
+        return failure(
+            StatusCode::BAD_REQUEST,
+            "A file is either a part of a song or a dry take",
+        );
+    }
     let (title, format) = match split_name(&request.name) {
         Ok(parts) => parts,
         Err(reason) => return failure(StatusCode::UNSUPPORTED_MEDIA_TYPE, reason),
@@ -573,6 +585,11 @@ pub(crate) async fn create_upload(
             Upload {
                 state: state.clone(),
                 stem: request.stem,
+                kind: if request.dry {
+                    MediaKind::Di
+                } else {
+                    MediaKind::Backing
+                },
                 touched: Instant::now(),
                 writing: false,
             },
@@ -680,8 +697,11 @@ pub(crate) async fn append_chunk(
     }
     upload.state.offset += length;
     upload.state.complete = upload.state.offset == upload.state.size;
-    let job = (upload.state.complete && !upload.stem)
-        .then(|| upload.state.queue_import(stream_rate(&shared), false));
+    let job = (upload.state.complete && !upload.stem).then(|| {
+        upload
+            .state
+            .queue_import(upload.kind, stream_rate(&shared), false)
+    });
     drop(open);
     if let (Some(job), Ok(store)) = (job, store_of(&shared)) {
         shared.uploads.enqueue(&store, job);
@@ -733,7 +753,9 @@ pub(crate) async fn import_copy(
                 "Only a duplicate waits for this choice",
             );
         }
-        upload.state.queue_import(stream_rate(&shared), true)
+        upload
+            .state
+            .queue_import(upload.kind, stream_rate(&shared), true)
     };
     shared.uploads.enqueue(&store, job);
     match shared.uploads.get(&id) {
@@ -1010,7 +1032,7 @@ mod tests {
             complete: true,
             import: ImportPhase::Receiving,
         };
-        let first = upload.queue_import(48_000, false);
+        let first = upload.queue_import(MediaKind::Backing, 48_000, false);
         assert_eq!(upload.import, ImportPhase::Queued);
         assert!(!first.copy);
 
@@ -1018,7 +1040,7 @@ mod tests {
             existing: "existing".into(),
             title: upload.title.clone(),
         };
-        let copy = upload.queue_import(48_000, true);
+        let copy = upload.queue_import(MediaKind::Backing, 48_000, true);
         assert_eq!(upload.import, ImportPhase::Queued);
         assert!(copy.copy);
         assert_eq!(copy.id, first.id);

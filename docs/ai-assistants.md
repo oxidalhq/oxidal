@@ -166,6 +166,9 @@ has the file, as Claude Code, Codex and Gemini CLI can.
   song, so that Oxidal does not have to split it.
 - The song appears in the Player under **Backing tracks**. A program cannot
   remove it. Protect refuses new songs.
+- A guitar recorded without an amp can be sent as a dry take. It appears in
+  **Library → DI and reamps**, at the level it was recorded, and works for
+  listening and comparing like one recorded on Oxidal.
 
 ## Let it listen
 

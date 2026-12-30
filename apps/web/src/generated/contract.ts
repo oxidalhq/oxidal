@@ -3849,6 +3849,11 @@ export interface Space {
 }
 export interface UploadRequest {
   /**
+   * Keep it as a dry guitar take, for reamping and comparing sounds, instead
+   * of a backing track. Its level is left as it is.
+   */
+  dry?: boolean;
+  /**
    * The file's name on the sending device; becomes the default title.
    */
   name: string;

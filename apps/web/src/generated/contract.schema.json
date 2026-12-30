@@ -18123,6 +18123,11 @@
     "UploadRequest": {
       "type": "object",
       "properties": {
+        "dry": {
+          "description": "Keep it as a dry guitar take, for reamping and comparing sounds, instead\nof a backing track. Its level is left as it is.",
+          "type": "boolean",
+          "default": false
+        },
         "name": {
           "description": "The file's name on the sending device; becomes the default title.",
           "type": "string"
