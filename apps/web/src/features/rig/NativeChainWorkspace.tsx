@@ -18,6 +18,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Button } from '@oxidal/design-system/components/button';
 import { useChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
 import { focusMeterInset } from '@oxidal/design-system/lib/focus-layout';
+import { useSideLabels } from '@oxidal/design-system/lib/rig-preferences';
 import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
 import { useRemembered } from '@oxidal/design-system/lib/use-remembered';
 import {
@@ -167,11 +168,12 @@ export function NativeChainWorkspace({
   const [measure, width] = useWidth();
   // Clear the side readings (“○ Not connected”, “TEMP 61 °C”) so Fit never
   // puts IN or OUT under them.
+  const { percent: sideLabels } = useSideLabels();
   const insetSide = phone
     ? 0
     : width >= FIGURES_FROM
       ? focus
-        ? focusMeterInset
+        ? focusMeterInset(sideLabels, width)
         : 196
       : 56;
   // Selecting a block brings the hidden panel back with its settings.

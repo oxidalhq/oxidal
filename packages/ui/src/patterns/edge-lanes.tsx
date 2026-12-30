@@ -281,7 +281,11 @@ export function EdgeLane({
       >
         <div
           className={cn(
-            stopped ? 'w-max' : 'w-8',
+            // The stopped note runs past the meter's column, so the readings
+            // stay where they are while audio plays.
+            'w-8',
+            stopped && 'flex [&>svg]:shrink-0',
+            stopped && side === 'right' && 'justify-end',
             !stopped && figureBackdrop && 'max-[960px]:w-5',
           )}
         >

@@ -39,7 +39,7 @@ import {
   focusMeterInset,
 } from '../lib/focus-layout';
 import { FullscreenContext } from '../lib/fullscreen';
-import { autoDiscard } from '../lib/rig-preferences';
+import { autoDiscard, useSideLabels } from '../lib/rig-preferences';
 import {
   blocksOf,
   insertStep,
@@ -399,11 +399,14 @@ function Workspace({
     wasRouting.current = routing;
     requestAnimationFrame(() => canvas.centre());
   }, [routing, canvas]);
+  const { percent: sideLabels } = useSideLabels();
   const frame = {
     zoom,
     cardSize: compact ? undefined : focusDesktopCard,
     right: short && open ? Math.min(440, window.innerWidth * 0.56) : 0,
-    side: compact ? 0 : focusMeterInset + dockInset,
+    side: compact
+      ? 0
+      : focusMeterInset(sideLabels, window.innerWidth) + dockInset,
     bottom: short
       ? 74
       : routing

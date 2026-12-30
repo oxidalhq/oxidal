@@ -4,7 +4,13 @@
 
 /** Keep canvas geometry, labels and drawn card dimensions in step. @see docs/interface.md */
 export const focusDesktopCard = { width: 224, height: 136 };
-export const focusMeterInset = 126;
+/**
+ * The room Fit leaves on each side for the readings, which grow with the side
+ * labels. The longest is about twelve characters. An eighth of the width at
+ * most, so a small window keeps readable blocks.
+ */
+export const focusMeterInset = (labels = 100, width = Infinity) =>
+  Math.round(Math.max(126, Math.min(width / 8, 39 + 1.15 * labels)));
 export function focusDensity(zoom: number) {
   return { 'data-overview': zoom < 0.68, 'data-small': zoom < 0.39 };
 }

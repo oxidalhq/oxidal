@@ -8,6 +8,7 @@ import { Caption } from '@oxidal/design-system/components/text';
 import { useChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
 import { focusMeterInset } from '@oxidal/design-system/lib/focus-layout';
 import { notePoint } from '@oxidal/design-system/lib/note-space';
+import { useSideLabels } from '@oxidal/design-system/lib/rig-preferences';
 import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
 import { useRemembered } from '@oxidal/design-system/lib/use-remembered';
 import { useNotice } from '@oxidal/design-system/notices';
@@ -117,11 +118,12 @@ export function RigWorkspace({
   const [measure, width] = useWidth();
   // Clear the side readings (“○ Not connected”, “TEMP 61 °C”) so Fit never
   // puts IN or OUT under them.
+  const { percent: sideLabels } = useSideLabels();
   const insetSide = phone
     ? 0
     : width >= FIGURES_FROM
       ? focus
-        ? focusMeterInset
+        ? focusMeterInset(sideLabels, width)
         : 196
       : 56;
   const { matching, copyOnEdit, edit, picker, openSave } = rig;
