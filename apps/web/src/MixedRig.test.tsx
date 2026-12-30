@@ -867,12 +867,38 @@ it('keeps hybrid save beside the chain and saves only a confirmed opening', asyn
   );
   expect(screen.queryByText('Saved for offline use')).not.toBeInTheDocument();
 });
+it('saves what plays when the last knob move settles after Save opened', async () => {
+  const state = setup();
+  await openSaveCopy();
+  const settled = {
+    ...state,
+    revision: 9,
+    control: { ...state.control!, revision: 4 },
+  };
+  vi.mocked(rigAudioState).mockResolvedValue(settled);
+  vi.mocked(rigAudioCommand).mockResolvedValue(settled);
+  const calls = vi.mocked(rigAudioState).mock.calls.length;
+  await waitFor(() =>
+    expect(vi.mocked(rigAudioState).mock.calls.length).toBeGreaterThan(calls),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(rigAudioCommand).toHaveBeenCalledWith(
+      settled,
+      expect.objectContaining({ kind: 'save' }),
+    ),
+  );
+  expect(screen.queryByText(/^The rig changed/)).not.toBeInTheDocument();
+});
 it('rejects saving a different hybrid revision while its name dialog is open', async () => {
   const state = setup();
   await openSaveCopy();
+  const other = 'd'.repeat(64);
   vi.mocked(rigAudioState).mockResolvedValue({
     ...state,
-    control: { ...state.control!, revision: 4 },
+    revision: 9,
+    configured: { ...state.configured!, revision: other },
+    control: { ...state.control!, session: 'other', source_revision: other },
   });
   await screen.findByText('The rig changed. Close and reopen Save copy.');
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();

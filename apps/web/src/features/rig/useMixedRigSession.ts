@@ -70,6 +70,7 @@ import {
   key,
   laneBlockId,
   mixedRigViewModel,
+  samePreset,
   type SceneDraft,
   type SceneGain,
 } from './mixedRigViewModel';
@@ -1940,6 +1941,7 @@ export function useMixedRigSession({
           readError,
           edit,
           saveOpening,
+          copyOnEdit,
           sceneDraft,
           sceneUpdates,
           gears,
@@ -2015,10 +2017,7 @@ export function useMixedRigSession({
     if (
       !cursor ||
       !saveOpening ||
-      cursor.session !== saveOpening.session ||
-      cursor.revision !== saveOpening.revision ||
-      cursor.control?.session !== saveOpening.control?.session ||
-      cursor.control?.revision !== saveOpening.control?.revision
+      !samePreset(saveOpening, cursor, copyOnEdit)
     ) {
       setError('The rig changed. Close and reopen Save copy.');
       return;

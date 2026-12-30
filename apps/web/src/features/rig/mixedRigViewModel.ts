@@ -143,6 +143,25 @@ export type SceneDraft = {
   native_bypass?: Record<string, SceneNativeBypass[]>;
 };
 
+/**
+ * Whether the rig still plays the preset that a Save box was opened for. A
+ * first edit moves the sound to a working copy a moment later, and the device
+ * counts every change of status; neither makes it another preset.
+ */
+export function samePreset(
+  opened: RigAudioState,
+  now: RigAudioState,
+  copyOnEdit?: { copy: string; source: string } | null,
+) {
+  const before = opened.configured?.revision;
+  const playing = now.configured?.revision;
+  return (
+    !!playing &&
+    (playing === before ||
+      (copyOnEdit?.copy === playing && copyOnEdit.source === before))
+  );
+}
+
 export type MixedRigViewInput = {
   state: RigAudioState;
   connected: boolean;
@@ -155,6 +174,8 @@ export type MixedRigViewInput = {
   readError: string;
   edit: { control: RigControl; value: number } | null;
   saveOpening: RigAudioState | null;
+  /** The unlisted copy that holds the edits of a preset not in Mine. */
+  copyOnEdit?: { copy: string; source: string } | null;
   sceneDraft: { session: string; scene: string } | null;
   sceneUpdates: SceneDraft | null;
   gears: Record<string, Record<string, string>>;
@@ -181,6 +202,7 @@ export function mixedRigViewModel({
   readError,
   edit,
   saveOpening,
+  copyOnEdit,
   sceneDraft,
   sceneUpdates,
   gears,
@@ -373,11 +395,7 @@ export function mixedRigViewModel({
       return { ...c, label: labels[suffix] ?? c.label };
     });
   const saveStale =
-    !!saveOpening &&
-    (state.session !== saveOpening.session ||
-      state.revision !== saveOpening.revision ||
-      state.control?.session !== saveOpening.control?.session ||
-      state.control?.revision !== saveOpening.control?.revision);
+    !!saveOpening && !busy && !samePreset(saveOpening, state, copyOnEdit);
   const scale = edit
     ? lv2Control({
         minimum: edit.control.minimum,
