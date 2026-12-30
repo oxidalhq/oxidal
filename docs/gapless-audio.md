@@ -21,6 +21,11 @@ two minutes to start, including opening the audio device. A single rig still
 has 60 seconds. Progress alone cannot mark the rig as running. The worker
 must confirm processed audio frames and any requested starting scene.
 
+A load belongs to the app, not to the page that started it. Leaving the
+Library or losing the connection for a moment does not cancel it, and the bank
+shows any error when you return. A bank rig that is saved but not in memory
+says **Not loaded**.
+
 If the bank fails and no earlier configuration can be restored, Oxidal starts
 the active rig alone, once. The rig shows why the bank did not load. Recovery
 keeps every preset in the bank with its unsaved edits, so Restart tries the

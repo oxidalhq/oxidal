@@ -226,7 +226,7 @@ export function GigStage({
       const row = bank.find((r) => r.id === target);
       setNotice(
         row?.detail ||
-          (row?.slot ?? 'Preset') + ' is waiting · Prepare it in Library',
+          (row?.slot ?? 'Preset') + ' is not loaded · Prepare it in Library',
       );
       return;
     }
@@ -331,7 +331,7 @@ export function GigStage({
               ? r.entry.id === currentSong?.entry.id
                 ? 'Playing'
                 : 'Ready'
-              : 'Waiting',
+              : 'Not loaded',
         })) ?? []
       }
       onPreset={(id, source) => void choose(id, source)}

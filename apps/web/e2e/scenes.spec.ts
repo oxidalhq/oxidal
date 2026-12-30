@@ -652,7 +652,7 @@ test('Gapless Bank prepares the reviewed alternatives without sending a second S
     });
     const dialog = page.getByRole('dialog');
     await expect(
-      bank.getByText(/1 playing · 0 ready · 1 waiting/),
+      bank.getByText(/1 playing · 0 ready · 1 not loaded/),
     ).toBeVisible();
     await prepare.click();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
@@ -670,7 +670,7 @@ test('Gapless Bank prepares the reviewed alternatives without sending a second S
     await expect(bank.getByText(/Evening out bank levels/)).toBeVisible();
     expect(actions).toEqual([]);
     await expect(
-      bank.getByText(/1 playing · 1 ready · 0 waiting/),
+      bank.getByText(/1 playing · 1 ready · 0 not loaded/),
     ).toBeVisible();
     expect(actions).toEqual([{ kind: 'prepare_bank', revisions: [other] }]);
     expect(runs).toEqual([revisions]);

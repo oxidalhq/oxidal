@@ -601,7 +601,7 @@ function BankDemo() {
         onGuide={setGuide}
         upcoming={upcoming}
         onUpcoming={setUpcoming}
-        report={`${entries.filter((e) => e.state === 'waiting').length} waiting · 5.33 ms per block · DSP p95 2.18 ms · 0 xruns`}
+        report={`${entries.filter((e) => e.state === 'waiting').length} not loaded · 5.33 ms per block · DSP p95 2.18 ms · 0 xruns`}
       />
     </>
   );

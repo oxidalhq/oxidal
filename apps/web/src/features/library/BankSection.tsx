@@ -40,6 +40,7 @@ import { confirmLeavingEdits } from '../rig/unsavedGuard';
 import { saveBankTone } from './addToBank';
 import { BankActions } from './BankActions';
 import { nextRigs, planBank, preparationOrder } from './bankPlan';
+import { useBankRun } from './bankRun';
 import { bankChains } from './bankSources';
 import { stageBank } from './stageBank';
 
@@ -122,7 +123,8 @@ export function BankSection({
   const [scenes, setScenes] = useState<Record<string, Scene[] | null>>({});
   const [audio, setAudio] = useState<RigAudioState | null>(null);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const busy = useBankRun().busy || changing;
   const [reload, setReload] = useState(0);
   const { ask, dialog } = useConfirm();
 
@@ -247,7 +249,7 @@ export function BankSection({
 
   async function add(ids: string[]) {
     if (!entries || !connected || busy) return false;
-    setBusy(true);
+    setChanging(true);
     setError('');
     let created = 0;
     try {
@@ -288,7 +290,7 @@ export function BankSection({
       setError(friendlyError(cause, 'add presets to Gapless Bank') + notice);
       return false;
     } finally {
-      setBusy(false);
+      setChanging(false);
     }
   }
   const choices = useMemo(() => {
@@ -329,7 +331,7 @@ export function BankSection({
       }))
     )
       return;
-    setBusy(true);
+    setChanging(true);
     setError('');
     try {
       if (action.kind === 'recall') {
@@ -363,7 +365,7 @@ export function BankSection({
         ),
       );
     } finally {
-      setBusy(false);
+      setChanging(false);
     }
   }
 
@@ -445,7 +447,6 @@ export function BankSection({
                 (waiting.length > 0 || whole || library !== previousExtra)
               }
               disabled={busy}
-              onBusy={setBusy}
               onRefresh={retry}
             />
           </GaplessManager>

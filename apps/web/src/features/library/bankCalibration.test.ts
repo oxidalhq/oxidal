@@ -52,6 +52,25 @@ it('polls only while running and waits for a verified result', async () => {
     expect.any(AbortSignal),
   );
 });
+it.each([4, 5])(
+  'allows short connection drops while measuring: %i',
+  async (n) => {
+    vi.useFakeTimers();
+    vi.mocked(calibration).mockResolvedValueOnce({
+      progress: { ...progress, running: true, done: 0 },
+      entries: [],
+    });
+    for (let i = 0; i < n; i++)
+      vi.mocked(calibration).mockRejectedValueOnce(new Error('No connection'));
+    vi.mocked(calibration).mockResolvedValueOnce({ progress, entries });
+    const run = match().then(
+      () => 'checked',
+      (cause: Error) => cause.message,
+    );
+    await vi.advanceTimersByTimeAsync(2000 * (n + 1));
+    expect(await run).toBe(n < 5 ? 'checked' : 'No connection');
+  },
+);
 it('rejects a reading for another scene when the opening sound is missing', async () => {
   vi.mocked(calibration).mockResolvedValueOnce({
     progress,

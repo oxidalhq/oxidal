@@ -94,7 +94,7 @@ export function GaplessManager({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="font-medium tabular-nums" role="status">
           {entries.length} total · {count('playing')} playing · {count('ready')}{' '}
-          ready · {count('waiting')} waiting
+          ready · {count('waiting')} not loaded
           {count('preparing') > 0 && ` · ${count('preparing')} preparing`}
           {count('failed') > 0 && ` · ${count('failed')} unavailable`}
         </div>

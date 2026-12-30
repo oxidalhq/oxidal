@@ -287,7 +287,7 @@ it('recalls only worker-confirmed ready entries', async () => {
   const user = userEvent.setup();
   render(<BankSection connected onOpenRig={open} />);
   await screen.findByText(
-    '6 total · 1 playing · 1 ready · 3 waiting · 1 unavailable',
+    '6 total · 1 playing · 1 ready · 3 not loaded · 1 unavailable',
   );
   expect(screen.getAllByText(/In the next restart plan/)).toHaveLength(2);
   expect(screen.getByText(/Outside the default startup group/)).toBeVisible();
@@ -412,6 +412,47 @@ it('checks for bank changes again after measuring', async () => {
   render(<BankSection connected onOpenRig={() => {}} />);
   await confirmPreparation(user);
   expect(await screen.findByText(/bank or rig changed/i)).toBeVisible();
+  expect(rigAudioCommand).not.toHaveBeenCalled();
+});
+
+it.each(['leaving the page', 'a short connection drop'])(
+  'still loads the bank after %s during the level check',
+  async (interruption) => {
+    const user = userEvent.setup();
+    let finish: (value: ReturnType<typeof levels>) => void = () => {};
+    vi.mocked(calibration).mockImplementationOnce(
+      () => new Promise((resolve) => (finish = resolve)) as never,
+    );
+    const page = (connected: boolean) => (
+      <BankSection connected={connected} onOpenRig={() => {}} />
+    );
+    const view = render(page(true));
+    await confirmPreparation(user);
+    await waitFor(() => expect(calibration).toHaveBeenCalledOnce());
+    if (interruption === 'leaving the page') view.unmount();
+    else view.rerender(page(false));
+    finish(levels());
+    await waitFor(() => expect(rigAudioCommand).toHaveBeenCalledOnce());
+    expect(rigAudioCommand).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ kind: 'prepare_bank' }),
+    );
+  },
+);
+
+it('explains on return why a load failed while the page was closed', async () => {
+  const user = userEvent.setup();
+  let fail: (cause: Error) => void = () => {};
+  vi.mocked(calibration).mockImplementationOnce(
+    () => new Promise((_, reject) => (fail = reject)),
+  );
+  const view = render(<BankSection connected onOpenRig={() => {}} />);
+  await confirmPreparation(user);
+  await waitFor(() => expect(calibration).toHaveBeenCalledOnce());
+  view.unmount();
+  fail(new Error('Rig b missing capture'));
+  render(<BankSection connected onOpenRig={() => {}} />);
+  expect(await screen.findByText(/Rig b missing capture/)).toBeVisible();
   expect(rigAudioCommand).not.toHaveBeenCalled();
 });
 

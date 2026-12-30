@@ -33,6 +33,7 @@ export async function matchBankLevels(
   signal.throwIfAborted();
   status('Checking saved bank levels…');
   let state = await calibration({ run_bank: revisions }, signal);
+  let missed = 0;
   while (state?.progress.running) {
     const { done, total, current } = state.progress;
     status(
@@ -42,7 +43,13 @@ export async function matchBankLevels(
     );
     await new Promise((resolve) => setTimeout(resolve, 2000));
     signal.throwIfAborted();
-    state = await calibration(undefined, signal);
+    try {
+      state = await calibration(undefined, signal);
+      missed = 0;
+    } catch (cause) {
+      // The device carries on measuring through a short connection drop.
+      if (signal.aborted || ++missed >= 5) throw cause;
+    }
   }
   signal.throwIfAborted();
   if (!state)

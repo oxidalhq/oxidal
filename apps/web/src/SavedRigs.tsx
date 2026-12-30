@@ -27,6 +27,7 @@ import {
 import type { RowAction } from './components/RowMenu';
 import { FailureNotice } from './FailureNotice';
 import { BankActions } from './features/library/BankActions';
+import { useBankRun } from './features/library/bankRun';
 import { favouritesKey, readFavourites } from './features/library/favourites';
 import { presetChain, useLv2Names } from './features/library/presetChain';
 import { PresetRow, PresetTile } from './features/library/PresetRow';
@@ -211,7 +212,8 @@ export function SavedRigs({
     items.some((p) => p.blocks?.some((b) => b.kind === 'lv2')),
   );
   const [next, setNext] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const busy = useBankRun().busy || changing;
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
   const { failure, fail, clear } = useFailure();
@@ -251,7 +253,7 @@ export function SavedRigs({
   }
   /** Duplicate: "Name copy" in Mine, not in the set list, opened stopped. */
   async function duplicate(revision: string) {
-    setBusy(true);
+    setChanging(true);
     clear();
     setNotice('');
     try {
@@ -264,7 +266,7 @@ export function SavedRigs({
       if (alive.current)
         fail(cause, 'duplicate this preset', () => void duplicate(revision));
     } finally {
-      if (alive.current) setBusy(false);
+      if (alive.current) setChanging(false);
     }
   }
   async function member(
@@ -273,7 +275,7 @@ export function SavedRigs({
     add: boolean,
     kind: 'rig' | 'owned' = 'rig',
   ) {
-    setBusy(true);
+    setChanging(true);
     clear();
     setNotice('');
     try {
@@ -292,7 +294,7 @@ export function SavedRigs({
     } catch (cause) {
       if (alive.current) fail(cause, 'change the set list');
     } finally {
-      if (alive.current) setBusy(false);
+      if (alive.current) setChanging(false);
     }
   }
   const readId = useRef(0);
@@ -322,7 +324,7 @@ export function SavedRigs({
       }))
     )
       return;
-    setBusy(true);
+    setChanging(true);
     clear();
     try {
       const saved = await readKeepReady();
@@ -334,7 +336,7 @@ export function SavedRigs({
     } catch (cause) {
       if (alive.current) fail(cause, 'update Gapless Bank');
     } finally {
-      if (alive.current) setBusy(false);
+      if (alive.current) setChanging(false);
     }
   }
   const alive = useRef(false);
@@ -392,7 +394,7 @@ export function SavedRigs({
     const name =
       bankOrder.find((p) => p.revision === revision)?.name ?? 'this preset';
     if (!(await confirmLeavingEdits(name))) return;
-    setBusy(true);
+    setChanging(true);
     setLoadingId(revision);
     clear();
     try {
@@ -415,14 +417,14 @@ export function SavedRigs({
         fail(cause, 'play this preset', () => void play(revision, openMidi));
     } finally {
       if (alive.current) {
-        setBusy(false);
+        setChanging(false);
         setLoadingId(null);
       }
     }
   }
   async function more(all = false) {
     if (!next || busy) return;
-    setBusy(true);
+    setChanging(true);
     clear();
     try {
       let cursor: string | null = next;
@@ -447,7 +449,7 @@ export function SavedRigs({
     } catch (cause) {
       if (alive.current) fail(cause, 'load more presets', () => void more(all));
     } finally {
-      if (alive.current) setBusy(false);
+      if (alive.current) setChanging(false);
     }
   }
   const originItems = items.filter((item) => item.origin === origin);
@@ -693,7 +695,6 @@ export function SavedRigs({
               }
               canPrepare={running && pending}
               disabled={busy || !connected}
-              onBusy={setBusy}
               onRefresh={() => {
                 void readRig();
                 void readKeepReady().then(setPreparedState, () => {});

@@ -175,7 +175,7 @@ export function GigMode({
                 <b>{row.slot}</b>
                 <span>
                   {row.name}
-                  {row.waiting && <small>{row.detail ?? 'Waiting'}</small>}
+                  {row.waiting && <small>{row.detail ?? 'Not loaded'}</small>}
                 </span>
                 {row.id === active && <Check aria-hidden="true" />}
               </button>

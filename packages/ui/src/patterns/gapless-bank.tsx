@@ -18,7 +18,7 @@ import { ControllerSceneMode } from './controller-scene-mode';
 const labels = {
   playing: 'Playing',
   ready: 'Ready',
-  waiting: 'Waiting',
+  waiting: 'Not loaded',
   preparing: 'Preparing',
   failed: 'Unavailable',
 };

@@ -28,7 +28,7 @@ it('only requests confirmed ready entries and waits for the actual playing state
     <GaplessBank entries={entries} onRecall={onRecall} />,
   );
   expect(button(/Blues Playing/)).toBeDisabled();
-  expect(button(/Ambient Waiting · No room/)).toBeDisabled();
+  expect(button(/Ambient Not loaded · No room/)).toBeDisabled();
   expect(button(/Acoustic Unavailable · Missing model/)).toBeDisabled();
   button(/Heavy Ready/).focus();
   await userEvent.keyboard('{Enter}');

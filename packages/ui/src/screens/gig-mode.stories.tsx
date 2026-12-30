@@ -114,7 +114,7 @@ function GigPreview({
     detail:
       p.index < 0
         ? '8 scenes'
-        : p.id + (waitingFor(p.index) ? ' · Waiting' : ' · Ready'),
+        : p.id + (waitingFor(p.index) ? ' · Not loaded' : ' · Ready'),
   }));
   return (
     <ScreenAwakeContext.Provider value={awake}>
@@ -439,7 +439,7 @@ const bankAt = (value: string, isRotated = false): Story => ({
     ).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: 'Page 4' }));
     await expect(
-      page.getByRole('button', { name: /4B.*Waiting/ }),
+      page.getByRole('button', { name: /4B.*Not loaded/ }),
     ).toBeVisible();
     const gig = page.getByRole('navigation').parentElement!;
     await expect(gig.scrollWidth).toBeLessThanOrEqual(gig.clientWidth);
