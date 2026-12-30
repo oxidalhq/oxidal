@@ -92,16 +92,16 @@ const parallel = () =>
       'prof',
     ).manifest_json,
   );
+const preset = { sha256: 'a'.repeat(64), name: 'Tone', size_bytes: 1 };
+const tone = (id: string): NativeDraft => ({
+  id,
+  kind: 'native',
+  name: id,
+  preset: preset as Preset,
+  source: { kind: 'original', preset: preset.sha256 },
+});
 /** Scene lanes with Comp ahead of them and an echo after the lead's tone. */
 function scenes() {
-  const preset = { sha256: 'a'.repeat(64), name: 'Tone', size_bytes: 1 };
-  const tone = (id: string): NativeDraft => ({
-    id,
-    kind: 'native',
-    name: id,
-    preset: preset as Preset,
-    source: { kind: 'original', preset: preset.sha256 },
-  });
   const base = doc(
     sceneRig(
       '68448a6d-0168-4fc8-b337-c12959165271',
@@ -573,6 +573,43 @@ describe('the hover bar on the Focus map', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /^Delete comp$/i }));
     expect(rig.deleteBlock).toHaveBeenCalledWith('comp', expect.any(String));
+  });
+
+  it('shows an amp switched off in its own panel as off, and turns it on again', () => {
+    const own = {
+      kind: 'native',
+      node: 'amp',
+      parameter: 'block:one:enabled',
+    };
+    const off = {
+      ...control,
+      controls: [
+        {
+          ...control.controls[0]!,
+          target: { kind: 'bypass', node: 'amp' },
+        },
+        { ...control.controls[0]!, target: own, label: 'Plexi · enabled' },
+      ],
+    };
+    const { rig } = show(
+      doc(buildRoute('p', 'Amp', [tone('amp')], 'prof').manifest_json),
+      'running',
+      false,
+      off,
+      undefined,
+      focus,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Map' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Turn on /i }));
+    expect(rig.command).toHaveBeenCalledWith({
+      kind: 'control',
+      command: {
+        session: 'live',
+        expected_revision: 4,
+        target: own,
+        value: 1,
+      },
+    });
   });
 
   it('has nothing to press while the preset is protected', () => {

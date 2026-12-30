@@ -150,9 +150,9 @@ export function RigChainSurface({
     const n = at && nodes.find((node) => node.id === at.node);
     if (!n) return undefined;
     // A path that a scene opens and closes is switched from its panel.
-    const { branch, bypass } = describeNode(n);
+    const { branch, power } = describeNode(n);
     if (branch) return undefined;
-    return (at.block && nativeSwitch(at.node, at.block)) || bypass;
+    return (at.block && nativeSwitch(at.node, at.block)) || power;
   };
   const hover: RouteTreeProps['hover'] = focus && {
     can: (drawnId, tile) => {

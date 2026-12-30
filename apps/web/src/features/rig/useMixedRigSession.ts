@@ -2196,24 +2196,17 @@ export function useMixedRigSession({
     if (at.block) setNativeSelection({ node: at.node, target: at.block });
   }
   function switchTile(tile: string) {
-    const { laneTarget, holdOf, nativeSwitch } = view!;
+    const { laneTarget, holdOf, nativeSwitch, describeNode, nodes } = view!;
     const at = laneTarget(tile);
     const control = current.current?.control;
     if (!at || !control) return;
     const hold = holdOf(at.node);
     const toggle = hold ?? (at.block ? nativeSwitch(at.node, at.block) : null);
-    const bypass = control.controls.find(
-      (c) => c.target.kind === 'bypass' && c.target.node === at.node,
-    );
-    const [target, value] = toggle
-      ? [
-          toggle.target,
-          toggle.value === toggle.minimum ? toggle.maximum : toggle.minimum,
-        ]
-      : bypass
-        ? [bypass.target, bypass.value === 1 ? 0 : 1]
-        : [null, 0];
-    if (!target) return;
+    const node = nodes.find((n) => n.id === at.node);
+    const power = toggle ?? (node && describeNode(node).power);
+    if (!power) return;
+    const { target } = power;
+    const value = power.value === power.minimum ? power.maximum : power.minimum;
     void command({
       kind: 'control',
       command: {

@@ -415,13 +415,18 @@ export function mixedRigViewModel({
     const role = matching?.manifest.tone3000.instances.find(
       (i) => i.id === n.instance,
     )?.processingRole;
-    const activeModel = state.control?.controls.find(
-      (c) =>
-        c.target.kind === 'native' &&
-        c.target.node === n.id &&
-        c.target.parameter.startsWith('block:') &&
-        c.target.parameter.endsWith(':enabled'),
-    );
+    const captures =
+      state.control?.controls.filter(
+        (c) =>
+          c.target.kind === 'native' &&
+          c.target.node === n.id &&
+          c.target.parameter.startsWith('block:') &&
+          c.target.parameter.endsWith(':enabled'),
+      ) ?? [];
+    const activeModel = captures[0];
+    // An amp or cabinet can also be switched off by itself, in its own panel.
+    const captureOff =
+      captures.length > 0 && captures.every((c) => c.value === 0);
     const modelName = activeModel?.label.replace(BLOCK_ENABLED_SUFFIX, '');
     const label =
       (modelName && (role === 'amp' || role === 'cab')
@@ -447,6 +452,11 @@ export function mixedRigViewModel({
     return {
       branch,
       bypass,
+      /** What switches this block in and out: whichever switch has it off. */
+      power:
+        captureOff && captures.length === 1 && bypass?.value !== 1
+          ? activeModel
+          : bypass,
       label,
       block: {
         id: n.id,
@@ -459,7 +469,7 @@ export function mixedRigViewModel({
         type: n.kind === 'tone3000' ? gearType(gear) : undefined,
         drawing: n.kind === 'merge' ? undefined : glyphFor(gear, hint),
         // A bypass control value of 1 means bypassed; branches report enabled.
-        on: branch ? branch.enabled : bypass?.value !== 1,
+        on: !captureOff && (branch ? branch.enabled : bypass?.value !== 1),
         face: createElement(GearIcon, { gear, name: hint }),
       },
     };
