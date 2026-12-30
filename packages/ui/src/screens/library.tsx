@@ -566,6 +566,12 @@ function BankDemo() {
             planned={entries
               .filter((e) => e.state === 'ready' || e.state === 'waiting')
               .map((e) => e.name)}
+            loads={{
+              count: entries.filter((e) => e.state !== 'failed').length,
+              total: entries.length,
+            }}
+            whole={whole}
+            onWhole={setWhole}
             status={status}
             onConfirm={(action) => {
               setStatus(
@@ -587,7 +593,6 @@ function BankDemo() {
       </GaplessManager>
       <BankPlanning
         whole={whole}
-        onWhole={setWhole}
         outside={whole ? [{ id: 'atlas', name: 'All-Night Atlas' }] : []}
         library={library}
         onLibrary={setLibrary}

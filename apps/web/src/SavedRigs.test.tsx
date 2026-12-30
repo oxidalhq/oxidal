@@ -3,6 +3,7 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -289,12 +290,15 @@ it('reports only worker-confirmed Ready and restarts to prepare after confirmati
   expect(screen.getByText('Unsaved')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: /^Select for bank/ }));
   expect(screen.getByText('2 of 5 presets ready')).toBeVisible();
+  // The plan is read before the dialog can say how much of it loads.
+  await act(async () => {});
   fireEvent.click(
     screen.getByRole('button', { name: 'Prepare & restart audio…' }),
   );
   expect(
     screen.getByText(/playing rig keeps its current settings/),
   ).toBeVisible();
+  expect(screen.getByText('Loads all 3 presets in this bank.')).toBeVisible();
   expect(rigAudioCommand).not.toHaveBeenCalled();
   expect(calibration).not.toHaveBeenCalled();
   expect(

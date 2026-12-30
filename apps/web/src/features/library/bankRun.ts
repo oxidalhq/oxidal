@@ -14,6 +14,8 @@ type BankRun = {
   busy: boolean;
   status: string;
   error: string;
+  /** Set while levels are measured before a load: load without waiting. */
+  loadNow?: () => void;
   /** Goes up by one each time a run ends. */
   finished: number;
 };
@@ -33,21 +35,37 @@ const read = () => run;
 
 export const useBankRun = () => useSyncExternalStore(subscribe, read, read);
 
-/** Start a run unless one is already going. `job` returns its closing words. */
+/**
+ * Start a run unless one is already going. `job` returns its closing words.
+ * It can offer to stop measuring and load, and withdraws the offer with
+ * `undefined`.
+ */
 export async function startBankRun(
-  job: (status: (message: string) => void) => Promise<string>,
+  job: (
+    status: (message: string) => void,
+    offer: (loadNow: (() => void) | undefined) => void,
+  ) => Promise<string>,
   explain: (cause: unknown) => string,
 ) {
   if (run.busy) return;
-  set({ busy: true, status: '', error: '' });
+  set({ busy: true, status: '', error: '', loadNow: undefined });
   try {
-    const status = await job((message) => set({ status: message }));
-    set({ busy: false, status, finished: run.finished + 1 });
+    const status = await job(
+      (message) => set({ status: message }),
+      (loadNow) => set({ loadNow }),
+    );
+    set({
+      busy: false,
+      status,
+      loadNow: undefined,
+      finished: run.finished + 1,
+    });
   } catch (cause) {
     set({
       busy: false,
       status: '',
       error: explain(cause),
+      loadNow: undefined,
       finished: run.finished + 1,
     });
   }

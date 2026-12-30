@@ -221,6 +221,7 @@ In **Library → Gapless Bank**, allow time for missing readings during a break.
 | **Even out bank**                           | Checks saved rigs without restarting audio.                                                                                             |
 | **Prepare & restart audio**                 | Checks planned rigs by default, including the playing rig if it belongs to the bank. A failed measurement stops preparation for review. |
 | Clear **Even out levels before restarting** | Skips the automatic check. Existing corrections still apply.                                                                            |
+| **Load now without evening out**            | Stops measuring, keeps the levels measured so far and loads the bank.                                                                   |
 
 ### How corrections work
 

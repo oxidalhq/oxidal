@@ -23,35 +23,63 @@ export function verifiedLevels(state?: CalibrationState | null) {
   return rows;
 }
 
+/** The next look at the device, or sooner when the player skips the rest. */
+function pause(ms: number, skip?: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      skip?.removeEventListener('abort', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    if (!skip?.aborted) skip?.addEventListener('abort', done);
+  });
+}
+
+/**
+ * Measures what is missing and waits for it. `skip` stops the device's
+ * measuring and returns early: levels measured so far are kept, and nothing is
+ * reported about the rest.
+ */
 export async function matchBankLevels(
   entries: BankEntry[],
   nameOf: (id: string) => string,
   status: (message: string) => void,
   signal: AbortSignal,
+  skip?: AbortSignal,
 ) {
   const revisions = [...new Set(entries.map((entry) => entry.revision))];
   signal.throwIfAborted();
   status('Checking saved bank levels…');
   let state = await calibration({ run_bank: revisions }, signal);
   let missed = 0;
+  let stopping = false;
   while (state?.progress.running) {
     const { done, total, current } = state.progress;
     status(
-      total
-        ? `Evening out bank levels · ${done} of ${total}${current ? ' · ' + current : ''}`
-        : 'Checking saved bank levels…',
+      skip?.aborted
+        ? 'Stopping the level check. The bank loads next.'
+        : total
+          ? `Evening out bank levels · ${done} of ${total} scenes${current ? ' · ' + current : ''}`
+          : 'Checking saved bank levels…',
     );
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    // Stopping takes a moment; the count itself changes slowly.
+    if (!skip?.aborted || stopping) await pause(stopping ? 500 : 2000, skip);
     signal.throwIfAborted();
     try {
-      state = await calibration(undefined, signal);
+      if (skip?.aborted && !stopping) {
+        state = await calibration('cancel', signal);
+        stopping = true;
+      } else state = await calibration(undefined, signal);
       missed = 0;
     } catch (cause) {
       // The device carries on measuring through a short connection drop.
       if (signal.aborted || ++missed >= 5) throw cause;
+      if (skip?.aborted) await pause(500);
     }
   }
   signal.throwIfAborted();
+  if (skip?.aborted) return;
   if (!state)
     throw new Error('Bank level matching is unavailable on this device.');
   const { error, failed, done, total } = state.progress;

@@ -443,6 +443,76 @@ it.each(['leaving the page', 'a short connection drop'])(
   },
 );
 
+it('loads after measuring although the playing rig changed its settings', async () => {
+  const user = userEvent.setup();
+  const before = await rigAudioState();
+  vi.mocked(rigAudioState).mockResolvedValue({ ...before, revision: 7 });
+  vi.mocked(calibration).mockImplementationOnce(async () => {
+    vi.mocked(rigAudioState).mockResolvedValue({ ...before, revision: 9 });
+    return levels();
+  });
+  try {
+    render(<BankSection connected onOpenRig={() => {}} />);
+    await confirmPreparation(user);
+    await waitFor(() => expect(rigAudioCommand).toHaveBeenCalledOnce());
+    expect(rigAudioCommand).toHaveBeenCalledWith(
+      expect.objectContaining({ revision: 9 }),
+      expect.objectContaining({ kind: 'prepare_bank' }),
+    );
+  } finally {
+    vi.mocked(rigAudioState).mockResolvedValue(before);
+  }
+});
+
+it('shows the count while measuring and can load without waiting', async () => {
+  const user = userEvent.setup();
+  const progress = { ...levels().progress, total: 119, done: 3 };
+  vi.mocked(calibration)
+    .mockResolvedValueOnce({
+      entries: [],
+      progress: { ...progress, running: true, current: 'Rig b' },
+    })
+    .mockResolvedValueOnce({ entries: [], progress });
+  render(<BankSection connected onOpenRig={() => {}} />);
+  await confirmPreparation(user);
+  expect(
+    await screen.findByText(
+      'Evening out bank levels · 3 of 119 scenes · Rig b',
+    ),
+  ).toBeVisible();
+  expect(rigAudioCommand).not.toHaveBeenCalled();
+  await user.click(
+    screen.getByRole('button', { name: 'Load now without evening out' }),
+  );
+  await waitFor(() => expect(rigAudioCommand).toHaveBeenCalledOnce());
+  expect(calibration).toHaveBeenLastCalledWith(
+    'cancel',
+    expect.any(AbortSignal),
+  );
+  expect(
+    screen.queryByRole('button', { name: 'Load now without evening out' }),
+  ).toBeNull();
+});
+
+it('says how much of the bank a restart loads', async () => {
+  const user = userEvent.setup();
+  render(<BankSection connected onOpenRig={() => {}} />);
+  const open = async () => {
+    await user.click(
+      await screen.findByRole('button', { name: 'Prepare & restart audio…' }),
+    );
+    return screen.getByRole('dialog');
+  };
+  expect(await open()).toHaveTextContent(
+    'Loads 5 of the 6 presets in this bank. To load them all, cancel and turn on Prepare whole bank.',
+  );
+  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+  // In sight without opening a section.
+  await user.click(screen.getByRole('button', { name: 'Prepare whole bank' }));
+  expect(await open()).toHaveTextContent('Loads all 6 presets in this bank.');
+  expect(rigAudioCommand).not.toHaveBeenCalled();
+});
+
 it('keeps Waiting for presets queued in a load that is running', async () => {
   const state = (
     revision: string,
@@ -562,9 +632,11 @@ it('adds a Library preset without replacing any of the 32 bank rigs', async () =
   } as never);
   render(<BankSection connected onOpenRig={() => {}} />);
   await user.click(
-    await screen.findByRole('button', { name: 'Plan the next restart' }),
+    await screen.findByRole('button', { name: 'Prepare whole bank' }),
   );
-  await user.click(screen.getByRole('button', { name: 'Prepare whole bank' }));
+  await user.click(
+    screen.getByRole('button', { name: 'Plan the next restart' }),
+  );
   await user.selectOptions(
     screen.getByLabelText('Extra Library preset'),
     'atlas',

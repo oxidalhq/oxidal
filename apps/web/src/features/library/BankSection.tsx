@@ -456,6 +456,17 @@ export function BankSection({
                   ? { audio, entries, planned: alternatives, position, library }
                   : undefined
               }
+              whole={whole}
+              onWhole={
+                running && input
+                  ? (value) => {
+                      setWhole(value);
+                      setGuide(false);
+                      setUpcoming(undefined);
+                      setExtra(undefined);
+                    }
+                  : undefined
+              }
               nameOf={(id) =>
                 names.get(id)?.name ?? `Missing rig · ${id.slice(0, 8)}`
               }
@@ -487,12 +498,6 @@ export function BankSection({
               }}
               disabled={busy}
               whole={whole}
-              onWhole={(value) => {
-                setWhole(value);
-                setGuide(false);
-                setUpcoming(undefined);
-                setExtra(undefined);
-              }}
               outside={
                 complete
                   ? rigs

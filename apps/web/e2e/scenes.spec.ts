@@ -660,6 +660,9 @@ test('Gapless Bank prepares the reviewed alternatives without sending a second S
     expect(runs).toEqual([]);
     await prepare.click();
     await expect(dialog.getByText('Bank alternative')).toBeVisible();
+    await expect(
+      dialog.getByText('Loads all 2 presets in this bank.'),
+    ).toBeVisible();
     await expect(dialog.locator('p ul, p p')).toHaveCount(0);
     await expect(
       dialog.getByRole('checkbox', {
@@ -667,7 +670,12 @@ test('Gapless Bank prepares the reviewed alternatives without sending a second S
       }),
     ).toBeChecked();
     await dialog.getByRole('button', { name: 'Prepare & restart' }).click();
-    await expect(bank.getByText(/Evening out bank levels/)).toBeVisible();
+    await expect(
+      bank.getByText(/Evening out bank levels · 0 of 2 scenes/),
+    ).toBeVisible();
+    await expect(
+      bank.getByRole('button', { name: 'Load now without evening out' }),
+    ).toBeVisible();
     expect(actions).toEqual([]);
     await expect(
       bank.getByText(/1 playing · 1 ready · 0 not loaded/),

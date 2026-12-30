@@ -11,7 +11,6 @@ import { Caption } from '../components/ui/text';
  * @see docs/capacity.md#switching-between-prepared-rigs */
 export function BankPlanning({
   whole,
-  onWhole,
   outside,
   library,
   onLibrary,
@@ -24,8 +23,8 @@ export function BankPlanning({
   onUpcoming,
   report,
 }: {
+  /** Set beside "Prepare & restart audio". */
   whole: boolean;
-  onWhole: (enabled: boolean) => void;
   outside: { id: string; name: string }[];
   library?: string;
   onLibrary: (id: string) => void;
@@ -66,14 +65,6 @@ export function BankPlanning({
             already in this bank. Refresh after song changes. Nothing loads
             until you confirm a restart.
           </Caption>
-          <Button
-            variant="outline"
-            aria-pressed={whole}
-            disabled={disabled || loading}
-            onClick={() => onWhole(!whole)}
-          >
-            Prepare whole bank
-          </Button>
           {outside.length > 0 && (
             <label className="grid gap-1 text-sm">
               Extra Library preset

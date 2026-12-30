@@ -68,6 +68,9 @@ leaves the assignment unavailable until you choose another one.
 without restarting audio. During preparation, **Even out levels before
 restarting** checks just the selected group by default. Allow time for the
 measurement before playing. It uses processor time and can cause dropouts.
+The bank loads after the last scene is measured. The page shows how many
+scenes are done. Choose **Load now without evening out** to stop measuring,
+keep the levels measured so far and load the bank.
 
 1. Tap a rig name or the pencil to choose a starting scene and a fade
    from 1 to 250 ms. The
@@ -85,7 +88,8 @@ measurement before playing. It uses processor time and can cause dropouts.
    uses model counts, effect counts and buffer size at 48 kHz. Check the
    proposed list before restarting. These options apply to this preparation
    only. Oxidal does not load the next song in the background during playback.
-4. For a complete group, select **Prepare whole bank**. With a bank member
+4. For a complete group, select **Prepare whole bank** beside **Prepare &
+   restart audio**. The dialog says how many of the bank's presets will load. With a bank member
    playing, choose **Extra Library preset** to include one more saved sound.
    This leaves the controller assignments and bank order alone. To replace
    the extra sound, play a bank member and review the next restart again.

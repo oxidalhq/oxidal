@@ -12,15 +12,26 @@ export function BankPreparation({
   disabled,
   canPrepare,
   planned,
+  loads,
+  whole,
+  onWhole,
   onConfirm,
   status,
+  onLoadNow,
   error,
 }: {
   disabled: boolean;
   canPrepare: boolean;
   planned?: string[];
+  /** How many of the bank's presets a restart loads, the playing one included. */
+  loads?: { count: number; total: number };
+  /** Load every preset in the bank instead of the first few. */
+  whole?: boolean;
+  onWhole?: (enabled: boolean) => void;
   onConfirm: (action: 'prepare' | 'matchAndPrepare' | 'levels') => void;
   status?: string;
+  /** While levels are measured before a load: load without waiting for them. */
+  onLoadNow?: () => void;
   error?: string;
 }) {
   const { ask, dialog } = useConfirm();
@@ -32,6 +43,19 @@ export function BankPreparation({
         <div className="grid gap-2">
           {restart && (
             <>
+              {loads && (
+                <p className="font-medium">
+                  {loads.count < loads.total
+                    ? `Loads ${loads.count} of the ${loads.total} presets in this bank.`
+                    : `Loads all ${loads.total} presets in this bank.`}
+                  {loads.count < loads.total && onWhole && !whole && (
+                    <span className="font-normal">
+                      {' '}
+                      To load them all, cancel and turn on Prepare whole bank.
+                    </span>
+                  )}
+                </p>
+              )}
               <p>
                 Audio stops briefly. The playing rig keeps its current settings.
                 Save edits on any rig leaving the prepared group first.
@@ -65,10 +89,16 @@ export function BankPreparation({
               : 'Even out checks all saved rigs and scenes in this bank without restarting audio.'}
           </p>
           <p>
-            Missing or outdated levels require a silent render. This can take
-            several minutes and cause dropouts while you play. Run it during
-            rehearsal.
+            Missing or outdated levels require a silent render of up to 30
+            seconds for each scene. A large bank can take most of an hour and
+            cause dropouts while you play. Run it during rehearsal.
           </p>
+          {restart && (
+            <p>
+              The bank loads after that. You can stop measuring and load at any
+              time, or clear the box to load straight away.
+            </p>
+          )}
         </div>
       ),
       confirm: restart ? 'Prepare & restart' : 'Even out bank',
@@ -86,6 +116,16 @@ export function BankPreparation({
       >
         Even out bank…
       </Button>
+      {onWhole && (
+        <Button
+          variant="outline"
+          aria-pressed={!!whole}
+          disabled={disabled}
+          onClick={() => onWhole(!whole)}
+        >
+          Prepare whole bank
+        </Button>
+      )}
       {canPrepare && (
         <Button
           variant="outline"
@@ -99,6 +139,17 @@ export function BankPreparation({
         <Caption role="status" className="basis-full [overflow-wrap:anywhere]">
           {status}
         </Caption>
+      )}
+      {onLoadNow && (
+        <div className="flex basis-full flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={onLoadNow}>
+            Load now without evening out
+          </Button>
+          <Caption className="min-w-0 flex-1 basis-48">
+            The bank loads when all levels are measured. Levels measured so far
+            are kept.
+          </Caption>
+        </div>
       )}
       {error && (
         <Caption

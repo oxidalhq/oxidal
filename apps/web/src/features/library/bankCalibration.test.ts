@@ -71,6 +71,47 @@ it.each([4, 5])(
     expect(await run).toBe(n < 5 ? 'checked' : 'No connection');
   },
 );
+it('stops measuring and returns when the player loads without it', async () => {
+  vi.useFakeTimers();
+  const running = (done: number) =>
+    ({
+      progress: { ...progress, running: true, done, total: 119 },
+      entries: [],
+    }) as never;
+  const status = vi.fn();
+  const skip = new AbortController();
+  vi.mocked(calibration)
+    .mockResolvedValueOnce(running(3))
+    // The device answers the stop before its last render has ended.
+    .mockResolvedValueOnce(running(3))
+    .mockResolvedValueOnce({
+      progress: { ...progress, total: 119, done: 3, error: 'Cancelled' },
+      entries: [],
+    });
+  const run = matchBankLevels(
+    [{ id: 'rig', revision: 'r', pinned: false }],
+    () => 'Glass',
+    status,
+    new AbortController().signal,
+    skip.signal,
+  );
+  await vi.advanceTimersByTimeAsync(100);
+  expect(status).toHaveBeenLastCalledWith(
+    'Evening out bank levels · 3 of 119 scenes',
+  );
+  skip.abort();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(calibration).toHaveBeenLastCalledWith(
+    'cancel',
+    expect.any(AbortSignal),
+  );
+  expect(status).toHaveBeenLastCalledWith(
+    expect.stringContaining('Stopping the level check'),
+  );
+  await vi.advanceTimersByTimeAsync(500);
+  await run;
+  expect(calibration).toHaveBeenCalledTimes(3);
+});
 it('rejects a reading for another scene when the opening sound is missing', async () => {
   vi.mocked(calibration).mockResolvedValueOnce({
     progress,
