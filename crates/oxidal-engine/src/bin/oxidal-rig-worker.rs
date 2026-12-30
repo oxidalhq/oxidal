@@ -287,6 +287,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                 receipt,
                             }],
                             sleep_enabled: None,
+                            scene_knobs: vec![],
                         })
                     })
                     .transpose()?;

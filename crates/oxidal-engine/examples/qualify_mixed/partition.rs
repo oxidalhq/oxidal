@@ -78,6 +78,7 @@ fn change(s: &mut Session, node: &str, parameter: &str, value: f64) -> Result<()
             parameter: parameter.into(),
         },
         value,
+        scope: Default::default(),
     })?;
     Ok(())
 }

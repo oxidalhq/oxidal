@@ -422,6 +422,7 @@ pub(super) fn saved_mixed(mut settings: StartRig) -> StartRig {
         models: vec![],
         working: vec![],
         sleep_enabled: None,
+        scene_knobs: vec![],
     });
     for prepared in &mut settings.prepared {
         prepared.recall = None;

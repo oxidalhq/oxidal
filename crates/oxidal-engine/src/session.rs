@@ -17,6 +17,7 @@ pub(crate) mod models;
 mod morph;
 mod native_scenes;
 pub mod read_back;
+mod scene_knobs;
 mod sleep;
 
 pub(crate) const MAX_CAPTURE_DEFAULTS: usize = 512;
@@ -70,6 +71,8 @@ pub struct Session {
     sleep_pending: Option<sleep::Pending>,
     sleep_message: Option<String>,
     capture_fade_remaining: usize,
+    /// The scene chosen last. It stays when one of its values changes.
+    scene_chosen: Option<String>,
     authoring_histories: std::collections::BTreeMap<String, oxidal_tone3000::working::Authoring>,
 }
 impl Session {
@@ -168,9 +171,11 @@ impl Session {
                     }
                 }
                 Some(Processor::Lv2(p)) => {
+                    let scene_ports = crate::ports::scene_symbols(p.info());
                     for port in p.info().ports.iter().filter(|p| p.input && p.control) {
                         let value = p.value(port.index)?;
                         port.normalize(value)?;
+                        let per_scene = scene_ports.contains(&port.symbol);
                         controls.push(Control {
                             target: Target::Lv2 {
                                 node: node.id.clone(),
@@ -186,6 +191,7 @@ impl Session {
                             display: port.display(value),
                             scale_points: port.scale_points.clone(),
                             saved: None,
+                            per_scene,
                         });
                     }
                 }
@@ -215,6 +221,7 @@ impl Session {
                     .into(),
                     scale_points: Vec::new(),
                     saved: None,
+                    per_scene: true,
                 });
             }
             if let Some(gains) = &node.input_gains {
@@ -233,6 +240,7 @@ impl Session {
                     display: format!("{g:.3}"),
                     scale_points: Vec::new(),
                     saved: None,
+                    per_scene: false,
                 }));
             }
         }
@@ -300,6 +308,7 @@ impl Session {
             }),
             scenes,
             scene: None,
+            scene_knobs: Vec::new(),
             scene_transitioning: false,
             morph: None,
             branches: Vec::new(),
@@ -332,6 +341,7 @@ impl Session {
             unread: Default::default(),
             sleep_message: None,
             capture_fade_remaining: 0,
+            scene_chosen: None,
         };
         result.apply_initial_scene()?;
         // Nothing has played yet, so the branches the first scene does not use
@@ -472,13 +482,16 @@ impl Session {
     }
 
     pub(crate) fn select_starting_scene(&mut self, scene: String) -> Result<(), String> {
-        self.select_scene(SceneCommand {
-            session: self.state.session.clone(),
-            expected_revision: self.state.revision,
-            scene,
-            release_ms: None,
-            native_bypass_preview: None,
-        })
+        self.choose_scene(
+            SceneCommand {
+                session: self.state.session.clone(),
+                expected_revision: self.state.revision,
+                scene,
+                release_ms: None,
+                native_bypass_preview: None,
+            },
+            true,
+        )
     }
 
     pub(crate) fn starting_scene_ready(&self, scene: &str) -> Result<bool, String> {
@@ -559,6 +572,7 @@ impl Session {
     // building the status reply or copying every control under the rig lock.
     fn selected_scene(state: &Snapshot) -> Option<&oxidal_presets::manifest::Scene> {
         let scenes = state.scenes.as_ref()?;
+        let knobs = state.scene_knobs.as_slice();
         let matches = |scene: &&oxidal_presets::manifest::Scene| {
             scene.gains.iter().all(|gain| {
                 state.controls.iter().any(|c| {
@@ -570,17 +584,27 @@ impl Session {
                 state.controls.iter().any(|c| {
                     matches!(&c.target, Target::Lv2 { node, symbol }
                             if *node == control.node && *symbol == control.symbol)
-                        && c.value == f64::from(control.value as f32)
+                        && c.value
+                            == f64::from(
+                                scene_knobs::held(knobs, scene, &c.target).unwrap_or(control.value)
+                                    as f32,
+                            )
                 })
             }) && scene.bypass.iter().all(|bypass| {
                 state.controls.iter().any(|c| {
                     matches!(&c.target, Target::Bypass { node } if *node == bypass.node)
-                        && c.value == f64::from(u8::from(bypass.value))
+                        && c.value
+                            == scene_knobs::held(knobs, scene, &c.target)
+                                .unwrap_or(f64::from(u8::from(bypass.value)))
                 })
             }) && scene.native_controls.iter().all(|value| {
                 state.controls.iter().any(|c| {
                     capture_scenes::matches_control(c, value)
-                        && c.value == f64::from(value.value as f32)
+                        && c.value
+                            == f64::from(
+                                scene_knobs::held(knobs, scene, &c.target).unwrap_or(value.value)
+                                    as f32,
+                            )
                 })
             }) && scene.native_bypass.iter().all(|target| {
                 let key = native_scenes::enabled_target(&target.node, &target.block);
@@ -595,6 +619,19 @@ impl Session {
             .iter()
             .find(|s| Some(&s.id) == state.scene.as_ref())
             .filter(matches)
+            // Two scenes can differ only by a change that is not saved yet.
+            .or_else(|| {
+                scenes.scenes.iter().filter(matches).find(|scene| {
+                    knobs.iter().all(|knob| {
+                        let held = scene_knobs::held(knobs, scene, &knob.target);
+                        state
+                            .controls
+                            .iter()
+                            .find(|c| c.target == knob.target)
+                            .is_none_or(|c| held.is_none_or(|v| c.value as f32 == v as f32))
+                    })
+                })
+            })
             .or_else(|| scenes.scenes.iter().find(matches))
     }
 
@@ -663,6 +700,7 @@ impl Session {
         for (current, saved) in state.controls.iter_mut().zip(saved) {
             current.saved = saved;
         }
+        scene_knobs::mark(&mut state);
 
         if let Some(scenes) = &state.scenes {
             let selected = Self::selected_scene(&state);
@@ -745,6 +783,7 @@ impl Session {
     fn holds_saved_scene(state: &Snapshot, initial: &[Control], eq_unchanged: bool) -> bool {
         Self::selected_scene(state).is_some_and(|scene| {
             eq_unchanged
+                && state.scene_knobs.is_empty()
                 && state.models.is_empty()
                 && state.working.is_empty()
                 && state.controls.len() == initial.len()
@@ -771,6 +810,7 @@ impl Session {
             || !eq_unchanged
             || !state.models.is_empty()
             || !state.working.is_empty()
+            || !state.scene_knobs.is_empty()
             || state
                 .controls
                 .iter()
@@ -877,7 +917,14 @@ impl Session {
         self.advance_model()
     }
     pub fn apply(&mut self, command: ControlCommand) -> Result<(), String> {
-        self.apply_control(command, true)
+        let scope = command.scope;
+        let turn = match scope {
+            KnobScope::Shared => None,
+            _ => self.begin_turn(|target| target == &command.target),
+        };
+        self.apply_control(command, true)?;
+        self.end_turn(turn, scope);
+        Ok(())
     }
 
     fn apply_control(&mut self, command: ControlCommand, with_sleep: bool) -> Result<(), String> {
@@ -1009,6 +1056,12 @@ impl Session {
                 Ok((control, f64::from(value), port.display(value)))
             })
             .collect::<Result<Vec<_>, String>>()?;
+        let turn = self.begin_turn(
+            |target| matches!(target, Target::Lv2 { node, .. } if *node == command.node),
+        );
+        let Some(Processor::Lv2(plugin)) = self.graph.processor_mut(&command.node) else {
+            return Err("Block settings require a running LV2 node".into());
+        };
         if let Err(error) = plugin.write_values(&values) {
             self.failed = !plugin.healthy();
             return Err(error.to_string());
@@ -1018,12 +1071,27 @@ impl Session {
             control.value = value;
             control.display = display;
         }
+        self.end_turn(
+            turn,
+            if command.all_scenes {
+                KnobScope::AllScenes
+            } else {
+                KnobScope::Scene
+            },
+        );
         Arc::make_mut(&mut self.state).revision = revision;
         Ok(())
     }
     /// Select a validated scene on the already running graph. All targets are
     /// admitted before the first gain, control or bypass ramp starts.
+    ///
+    /// Unsaved changes stay with their scenes. Choosing the scene that already
+    /// plays goes back to what it saved.
     pub fn select_scene(&mut self, command: SceneCommand) -> Result<(), String> {
+        let preview = command.native_bypass_preview.is_some();
+        self.choose_scene(command, preview)
+    }
+    fn choose_scene(&mut self, command: SceneCommand, keep_changes: bool) -> Result<(), String> {
         if self.failed || self.model_pending() {
             return Err("Rig is not ready for scene selection".into());
         }
@@ -1043,8 +1111,13 @@ impl Session {
             .find(|s| s.id == command.scene)
             .ok_or("Unknown rig scene")?;
         let gains = scene.gains.clone();
-        let controls = scene.controls.clone();
-        let capture_controls = scene.native_controls.clone();
+        let knobs = self.knobs_after(&scene.id, keep_changes);
+        let scene_knobs::SceneValues {
+            controls,
+            native: capture_controls,
+            bypass,
+            extra,
+        } = self.scene_values(scene, &knobs);
         let mut native_bypass = scene.native_bypass.clone();
         if let Some(edits) = &command.native_bypass_preview {
             let armed = self
@@ -1076,7 +1149,6 @@ impl Session {
                 "Finish the active native adjustment before selecting a capture scene".into(),
             );
         }
-        let bypass = scene.bypass.clone();
         let fade_ms = scenes.fade_ms;
         // A blend keeps the outgoing scene sounding while it fades out.
         let release_ms = command.release_ms.unwrap_or(fade_ms).max(fade_ms);
@@ -1127,8 +1199,17 @@ impl Session {
             control.value = f64::from(u8::from(bypass.value));
             control.display = if bypass.value { "On" } else { "Off" }.into();
         }
+        for (index, value) in extra {
+            if let Err(error) = self.set(index, value) {
+                self.failed = true;
+                return Err(error.to_string());
+            }
+        }
         self.morph_status = None;
-        Arc::make_mut(&mut self.state).scene = Some(command.scene);
+        self.scene_chosen = Some(command.scene.clone());
+        let state = Arc::make_mut(&mut self.state);
+        state.scene_knobs = knobs;
+        state.scene = Some(command.scene);
         Ok(())
     }
     /// Branch controls change only their declared selector inputs. Other ready
@@ -1236,6 +1317,7 @@ impl Session {
     ) -> Result<bool, String> {
         if let Some(scene) = settings.scene(message) {
             if self.live_scene() != Some(scene)
+                || self.scene_changed(scene)
                 || (!self.state.stomp_groups.is_empty()
                     && self.state.scene.as_deref() != Some(scene))
             {
@@ -1294,6 +1376,8 @@ impl Session {
                     expected_revision: self.state.revision,
                     target: binding.target.clone(),
                     value,
+                    // A pedal sweep must not jump when the scene changes.
+                    scope: KnobScope::Shared,
                 };
                 self.apply(command)?;
             }
@@ -1390,19 +1474,28 @@ impl Session {
         let Some(scenes) = &state.scenes else {
             return Ok(());
         };
-        for target in &scenes.scenes[0].controls {
-            let Some(Processor::Lv2(p)) = self.graph.processor_mut(&target.node) else {
+        let knobs = state.scene_knobs.iter().filter_map(|k| match &k.target {
+            Target::Lv2 { node, symbol } => Some((node, symbol)),
+            _ => None,
+        });
+        for (node, symbol) in scenes.scenes[0]
+            .controls
+            .iter()
+            .map(|c| (&c.node, &c.symbol))
+            .chain(knobs)
+        {
+            let Some(Processor::Lv2(p)) = self.graph.processor_mut(node) else {
                 return Err("Missing LV2 processor".into());
             };
             let port = p
                 .info()
                 .ports
                 .iter()
-                .find(|p| p.symbol == target.symbol)
+                .find(|p| p.symbol == *symbol)
                 .ok_or("Missing LV2 port")?;
             let actual = p.value(port.index)?;
             if let Some(c) = state.controls.iter_mut().find(|c| {
-                matches!(&c.target, Target::Lv2 { node, symbol } if *node == target.node && *symbol == target.symbol)
+                matches!(&c.target, Target::Lv2 { node: n, symbol: s } if n == node && s == symbol)
             }) && c.value.to_bits() != f64::from(actual).to_bits() {
                 c.value = f64::from(actual);
                 c.display = port.display(actual);
@@ -1664,9 +1757,11 @@ impl Session {
                 expected_revision: self.state.revision,
                 target: value.target.clone(),
                 value: value.value,
+                scope: KnobScope::Shared,
             };
             self.apply_control(command, false)?;
         }
+        self.restore_scene_knobs(&recall.scene_knobs)?;
         if let Some(enabled) = recall.sleep_enabled {
             self.graph.set_sleep_enabled(enabled, 0)?;
         }
@@ -1732,11 +1827,18 @@ fn native_controls(
         .live_controls()
         .map_err(|e| e.to_string())?
         .into_iter()
-        .map(|c| Control {
-            target: Target::Native {
-                node: node.into(),
-                parameter: c.target,
-            },
+        .map(|c| {
+            (
+                Target::Native {
+                    node: node.into(),
+                    parameter: c.target.clone(),
+                },
+                c,
+            )
+        })
+        .map(|(target, c)| Control {
+            per_scene: scene_knobs::native_per_scene(&target, c.toggle),
+            target,
             label: c.label,
             value: f64::from(c.value),
             minimum: 0.0,

@@ -8,7 +8,7 @@
 #![cfg(feature = "qualification")]
 use oxidal_engine::{
     Session,
-    protocol::{ControlCommand, SceneCommand, Snapshot, StompGroupCommand, Target},
+    protocol::{ControlCommand, KnobScope, SceneCommand, Snapshot, StompGroupCommand, Target},
 };
 use oxidal_lv2::World;
 use oxidal_presets::Bundle;
@@ -193,6 +193,8 @@ fn stomp_group_touch_and_midi_share_confirmed_bypass_without_touching_ts9() {
                 expected_revision: view.revision,
                 target: Target::Bypass { node: "ts9".into() },
                 value: bypass,
+                // A pedal press, so the switch belongs to no scene.
+                scope: KnobScope::Shared,
             })
             .unwrap();
     };
@@ -345,6 +347,7 @@ fn bypass_ramps_both_channels_per_frame_retargets_and_keeps_the_processor_warm()
             expected_revision: cursor.revision,
             target: Target::Bypass { node: "fx".into() },
             value: 1.0,
+            scope: Default::default(),
         })
         .unwrap();
     assert!(session.snapshot().scene_transitioning);
@@ -438,6 +441,7 @@ fn a_continuous_scene_control_ramps_per_block_within_bound_and_lands_exactly() {
                 symbol: "gain".into(),
             },
             value: 2.0,
+            scope: Default::default(),
         })
         .unwrap();
     let mut samples = Vec::new();
@@ -448,8 +452,9 @@ fn a_continuous_scene_control_ramps_per_block_within_bound_and_lands_exactly() {
     let edited = session.snapshot();
     assert_eq!(control(&edited, "fx", "gain"), 2.0);
     assert_eq!(
-        edited.scene, None,
-        "an edited control no longer matches a scene"
+        edited.scene.as_deref(),
+        Some("a"),
+        "the turned control belongs to the scene that plays"
     );
     assert!(!edited.scene_transitioning);
 }
@@ -638,6 +643,7 @@ fn switching_scenes_with_a_delay_time_difference_produces_no_discontinuity() {
                 symbol: "delay_time".into(),
             },
             value: 0.1,
+            scope: Default::default(),
         })
         .unwrap();
     let mut stepped = Vec::new();
@@ -756,6 +762,7 @@ fn named_settings_change_the_running_moment_atomically() {
         session: original.session.clone(),
         expected_revision: original.revision,
         node: "fx".into(),
+        all_scenes: false,
     };
     let previous: BTreeMap<_, _> = original
         .controls
@@ -895,6 +902,7 @@ fn pitch_saved_presets_reopen_with_their_mix_and_recall_parallel_scenes() {
                             symbol: "semitones".into(),
                         },
                         value: steps,
+                        scope: Default::default(),
                     })
                     .unwrap();
                 select(&mut session, id).unwrap();
@@ -918,5 +926,332 @@ fn pitch_saved_presets_reopen_with_their_mix_and_recall_parallel_scenes() {
             assert_eq!(control(&open().snapshot(), "fx", "mix"), mix.unwrap_or(1.));
         }
     }
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+/// `count` stereo gains in a row after a selector. The scenes set only their
+/// paths, so every gain starts out shared by both.
+fn shared_gains(count: usize) -> Bundle {
+    let ids: Vec<_> = (0..count).map(|i| format!("fx{i}")).collect();
+    let mut nodes = vec![
+        json!({"id":"in","kind":"input","audioInputs":0,"audioOutputs":2}),
+        json!({"id":"split","kind":"split","audioInputs":1,"audioOutputs":2}),
+        json!({"id":"merge","kind":"merge","audioInputs":2,"audioOutputs":1,"inputGains":[1.0,0.0]}),
+    ];
+    let mut edges = vec![
+        edge("in", 0, "split", 0),
+        edge("split", 0, "merge", 0),
+        edge("split", 1, "merge", 1),
+        edge("merge", 0, &ids[0], 0),
+        edge("in", 1, &ids[0], 1),
+    ];
+    let mut lv2 = Vec::new();
+    for (i, id) in ids.iter().enumerate() {
+        nodes.push(json!({"id":id,"kind":"lv2","audioInputs":2,"audioOutputs":2,"instance":id,"bypassed":false}));
+        lv2.push(json!({"id":id,"pluginUri":"urn:oxidal:test:contract",
+            "controls":{"gain":1.0,"feedback":0},"assets":[],"requiredFeatures":[]}));
+        let next = ids.get(i + 1).map_or("out", String::as_str);
+        edges.push(edge(id, 0, next, 0));
+        edges.push(edge(id, 1, next, 1));
+    }
+    nodes.push(json!({"id":"out","kind":"output","audioInputs":2,"audioOutputs":0}));
+    let gains =
+        json!([{"node":"merge","port":0,"value":1.0},{"node":"merge","port":1,"value":0.0}]);
+    preset(
+        json!(nodes),
+        json!(edges),
+        json!(lv2),
+        40,
+        json!([
+            scene("a", gains.clone(), json!([])),
+            scene("b", gains, json!([]))
+        ]),
+    )
+}
+fn knob(node: &str) -> Target {
+    Target::Lv2 {
+        node: node.into(),
+        symbol: "gain".into(),
+    }
+}
+fn turn(session: &mut Session, target: Target, value: f64, scope: KnobScope) {
+    let cursor = session.snapshot();
+    session
+        .apply(ControlCommand {
+            session: cursor.session,
+            expected_revision: cursor.revision,
+            target,
+            value,
+            scope,
+        })
+        .unwrap();
+}
+fn settle(session: &mut Session, clock: &mut usize) -> Vec<f32> {
+    let mut samples = Vec::new();
+    for _ in 0..40 {
+        samples.extend(render(session, |_| 1.0, clock));
+        session.pump().unwrap();
+    }
+    assert!(!session.snapshot().scene_transitioning);
+    samples
+}
+
+#[test]
+fn a_turned_control_stays_with_its_scene_and_fades_between_scenes() {
+    let world = World::bundle(oxidal_lv2::qualification_bundle()).unwrap();
+    let mut session = Session::new(shared_gains(1), &world, RATE, FRAMES, 1 << 20).unwrap();
+    let mut clock = 0;
+    select(&mut session, "a").unwrap();
+    settle(&mut session, &mut clock);
+    let start = session.snapshot();
+    assert!(!start.modified);
+    assert!(
+        start
+            .controls
+            .iter()
+            .find(|c| c.target == knob("fx0"))
+            .unwrap()
+            .per_scene
+    );
+    assert!(
+        !start
+            .controls
+            .iter()
+            .any(|c| matches!(c.target, Target::Merge { .. }) && c.per_scene)
+    );
+
+    turn(&mut session, knob("fx0"), 1.5, KnobScope::Scene);
+    let turned = session.snapshot();
+    assert_eq!(turned.scene.as_deref(), Some("a"));
+    assert!(turned.modified && !turned.matches_saved_scene);
+
+    // The other scene keeps its own value, reached as smoothly as a saved one.
+    select(&mut session, "b").unwrap();
+    let samples = settle(&mut session, &mut clock);
+    assert!(
+        largest_step(&samples) <= 0.5 / 30.0 + 1e-5,
+        "{}",
+        largest_step(&samples)
+    );
+    assert_eq!(*samples.last().unwrap(), 1.0);
+    let other = session.snapshot();
+    assert_eq!(other.scene.as_deref(), Some("b"));
+    assert_eq!(control(&other, "fx0", "gain"), 1.0);
+    assert!(other.modified, "scene a still has a change to save");
+
+    select(&mut session, "a").unwrap();
+    assert_eq!(*settle(&mut session, &mut clock).last().unwrap(), 1.5);
+    assert_eq!(session.snapshot().scene.as_deref(), Some("a"));
+
+    // Turning it back leaves nothing to save.
+    turn(&mut session, knob("fx0"), 1.0, KnobScope::Scene);
+    let back = session.snapshot();
+    assert!(!back.modified && back.scene_knobs.is_empty());
+
+    // Choosing the playing scene again goes back to what it saved.
+    turn(&mut session, knob("fx0"), 0.5, KnobScope::Scene);
+    select(&mut session, "a").unwrap();
+    assert_eq!(*settle(&mut session, &mut clock).last().unwrap(), 1.0);
+    assert!(!session.snapshot().modified);
+}
+
+#[test]
+fn a_change_to_every_scene_and_a_pedal_move_do_not_split_the_scenes() {
+    let world = World::bundle(oxidal_lv2::qualification_bundle()).unwrap();
+    let mut clock = 0;
+    let mut session = Session::new(shared_gains(1), &world, RATE, FRAMES, 1 << 20).unwrap();
+    select(&mut session, "a").unwrap();
+    for (scope, value) in [(KnobScope::AllScenes, 0.5), (KnobScope::Shared, 0.75)] {
+        turn(&mut session, knob("fx0"), value, scope);
+        assert!(session.snapshot().scene_knobs.is_empty());
+        for scene in ["b", "a"] {
+            select(&mut session, scene).unwrap();
+            assert_eq!(
+                f64::from(*settle(&mut session, &mut clock).last().unwrap()),
+                value
+            );
+        }
+    }
+    // Every scene takes the value even after one of them had its own.
+    turn(&mut session, knob("fx0"), 1.5, KnobScope::Scene);
+    turn(&mut session, knob("fx0"), 1.25, KnobScope::AllScenes);
+    assert!(session.snapshot().scene_knobs.is_empty());
+    select(&mut session, "b").unwrap();
+    assert_eq!(*settle(&mut session, &mut clock).last().unwrap(), 1.25);
+
+    // A control that the scenes already save changes in all of them too.
+    let mut listed = Session::new(
+        shared_chain("urn:oxidal:test:contract", [0.5, 1.5], 40),
+        &world,
+        RATE,
+        FRAMES,
+        1 << 20,
+    )
+    .unwrap();
+    select(&mut listed, "a").unwrap();
+    turn(&mut listed, knob("fx"), 0.75, KnobScope::AllScenes);
+    select(&mut listed, "b").unwrap();
+    assert_eq!(*settle(&mut listed, &mut clock).last().unwrap(), 0.75);
+    let state = listed.snapshot();
+    assert_eq!(state.scene.as_deref(), Some("b"));
+    assert!(state.modified);
+}
+
+#[test]
+fn a_block_switched_off_stays_with_its_scene() {
+    let world = World::bundle(oxidal_lv2::qualification_bundle()).unwrap();
+    let mut clock = 0;
+    let mut session = Session::new(shared_gains(2), &world, RATE, FRAMES, 1 << 20).unwrap();
+    select(&mut session, "a").unwrap();
+    turn(&mut session, knob("fx0"), 0.5, KnobScope::AllScenes);
+    let off = Target::Bypass { node: "fx0".into() };
+    turn(&mut session, off, 1.0, KnobScope::Scene);
+    for (scene, level) in [("b", 0.5), ("a", 1.0), ("b", 0.5)] {
+        select(&mut session, scene).unwrap();
+        assert_eq!(*settle(&mut session, &mut clock).last().unwrap(), level);
+        assert_eq!(session.snapshot().scene.as_deref(), Some(scene));
+    }
+}
+
+#[test]
+fn only_as_many_controls_as_a_preset_can_save_join_the_scenes() {
+    use oxidal_presets::manifest::MAX_SCENE_CONTROLS;
+    let world = World::bundle(oxidal_lv2::qualification_bundle()).unwrap();
+    let count = MAX_SCENE_CONTROLS + 1;
+    let mut session = Session::new(shared_gains(count), &world, RATE, FRAMES, 1 << 24).unwrap();
+    select(&mut session, "a").unwrap();
+    for i in 0..count {
+        turn(&mut session, knob(&format!("fx{i}")), 0.5, KnobScope::Scene);
+    }
+    let state = session.snapshot();
+    assert_eq!(state.scene_knobs.len(), MAX_SCENE_CONTROLS);
+    let own = |i: usize| {
+        let target = knob(&format!("fx{i}"));
+        state
+            .controls
+            .iter()
+            .find(|c| c.target == target)
+            .unwrap()
+            .per_scene
+    };
+    assert!(own(0));
+    assert!(!own(count - 1), "the last one is shared, and says so");
+    select(&mut session, "b").unwrap();
+    let other = session.snapshot();
+    assert_eq!(control(&other, "fx0", "gain"), 1.0);
+    assert_eq!(control(&other, &format!("fx{}", count - 1), "gain"), 0.5);
+}
+
+#[test]
+fn unsaved_scene_changes_survive_recovery_a_footswitch_and_a_save() {
+    use oxidal_audio::midi::{Binding, Message, Settings};
+    use oxidal_engine::protocol::{SaveRequest, StartRig};
+    use oxidal_presets::{BundleStore, manifest::SCENES_BYPASS_EXTENSION};
+    let world = World::bundle(oxidal_lv2::qualification_bundle()).unwrap();
+    let mut clock = 0;
+    let bundle = shared_gains(2);
+    let mut session = Session::new(bundle.clone(), &world, RATE, FRAMES, 1 << 20).unwrap();
+    select(&mut session, "a").unwrap();
+    turn(&mut session, knob("fx0"), 1.5, KnobScope::Scene);
+    turn(
+        &mut session,
+        Target::Bypass { node: "fx1".into() },
+        1.0,
+        KnobScope::Scene,
+    );
+    turn(&mut session, knob("fx1"), 0.5, KnobScope::AllScenes);
+
+    // A footswitch keeps the scenes apart as the screen does.
+    let settings = Settings {
+        input: "hw:Controller,0,0".into(),
+        channel: 0,
+        bindings: ["a", "b"]
+            .into_iter()
+            .zip(1..)
+            .map(|(scene, program)| Binding {
+                program: Some(program),
+                controller: None,
+                scene: scene.into(),
+            })
+            .collect(),
+        branch_bindings: vec![],
+        parameter_bindings: vec![],
+        extra_inputs: vec![],
+    };
+    let mut press = |session: &mut Session, program| {
+        session
+            .midi_message(
+                &settings,
+                Message::Program {
+                    channel: 1,
+                    program,
+                },
+            )
+            .unwrap();
+        *settle(session, &mut clock).last().unwrap()
+    };
+    assert_eq!(press(&mut session, 2), 0.5);
+    assert_eq!(press(&mut session, 1), 1.5);
+
+    let recall = session.snapshot().recall();
+    let text = serde_json::to_string(&recall).unwrap();
+    let mut recovered = Session::new(bundle.clone(), &world, RATE, FRAMES, 1 << 20).unwrap();
+    recovered
+        .restore(&serde_json::from_str(&text).unwrap())
+        .unwrap();
+    assert_eq!(recovered.snapshot().scene.as_deref(), Some("a"));
+    assert_eq!(press(&mut recovered, 2), 0.5);
+    assert_eq!(press(&mut recovered, 1), 1.5);
+
+    let root = std::env::temp_dir().join(format!("oxidal-scene-knobs-{}", std::process::id()));
+    let store = BundleStore::new(root.clone());
+    let revision = store.save(&bundle).unwrap();
+    let input = oxidal_audio::AudioProbe {
+        endpoint: "hw:CARD=Qualification,DEV=0".into(),
+        direction: oxidal_audio::Direction::Capture,
+        sample_rate: 48000,
+        channels: 2,
+        format: oxidal_audio::SampleFormat::S16,
+        period_frames: 64,
+        periods: 3,
+    };
+    let mut output = input.clone();
+    output.direction = oxidal_audio::Direction::Playback;
+    let saved = oxidal_engine::save_revision(
+        &store,
+        &world,
+        SaveRequest {
+            settings: StartRig {
+                active_position: 0,
+                midi: None,
+                prepared: Vec::new(),
+                revision,
+                stream: oxidal_audio::StreamConfig {
+                    levels: Default::default(),
+                    hear_yourself: true,
+                    input,
+                    output,
+                    input_map: [0, 1],
+                    output_map: [0, 1],
+                    venue: None,
+                },
+                recall: None,
+            },
+            recall,
+            name: "Saved scene changes".into(),
+        },
+    )
+    .unwrap();
+    let saved = store.read(&saved).unwrap();
+    assert_eq!(
+        saved.manifest().required_extensions,
+        [SCENES_BYPASS_EXTENSION]
+    );
+    let mut reopened = Session::new(saved, &world, RATE, FRAMES, 1 << 20).unwrap();
+    assert!(!reopened.snapshot().modified);
+    assert_eq!(press(&mut reopened, 2), 0.5);
+    assert_eq!(press(&mut reopened, 1), 1.5);
+    let state = reopened.snapshot();
+    assert!(state.matches_saved_scene && state.scene_knobs.is_empty());
     std::fs::remove_dir_all(root).unwrap();
 }

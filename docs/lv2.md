@@ -304,6 +304,9 @@ flowchart LR
 
 - Every scene in a preset sets the same controls, up to 32, so a value never
   depends on the previous scene.
+- A control changed while a scene plays joins that list, unsaved, with each
+  scene's own value. It uses the same ramps, and **Save** writes it to every
+  scene. A pedal move does not add a control to the list.
 - A scene control must be a scalar input on an LV2 block, with a value in
   range, on a plugin that reports no latency. Otherwise the rig is refused
   when it loads.

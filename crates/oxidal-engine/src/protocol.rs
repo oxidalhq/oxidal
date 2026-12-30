@@ -147,6 +147,41 @@ pub struct Control {
     /// differs from it, so any client can list and undo live edits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saved: Option<f64>,
+    /// A change can belong to the playing scene alone. False means that every
+    /// scene shares this control.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub per_scene: bool,
+}
+/// Which scenes a change belongs to.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum KnobScope {
+    /// The playing scene alone. Other scenes keep their own value.
+    #[default]
+    Scene,
+    /// Every scene of the preset.
+    AllScenes,
+    /// Move the control as a pedal does, without making it part of a scene.
+    Shared,
+}
+impl KnobScope {
+    pub fn is_scene(&self) -> bool {
+        *self == Self::Scene
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SceneKnobValue {
+    pub scene: String,
+    pub value: f64,
+}
+/// An unsaved change that some scenes have and others do not, with the value
+/// of every scene in the preset's order.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SceneKnob {
+    pub target: Target,
+    pub values: Vec<SceneKnobValue>,
 }
 impl Control {
     pub fn midi_value(
@@ -232,6 +267,9 @@ pub struct AuthoringCommand {
     pub expected_revision: u64,
     pub node: String,
     pub action: oxidal_audio::structure::AuthoringAction,
+    /// The scenes that a turned capture control belongs to.
+    #[serde(default, skip_serializing_if = "KnobScope::is_scene")]
+    pub scope: KnobScope,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -276,6 +314,9 @@ pub struct Snapshot {
     pub native_bypass_armed: Option<Vec<oxidal_presets::manifest::SceneNativeBypassKey>>,
     #[serde(default)]
     pub scene: Option<String>,
+    /// Unsaved changes that belong to some of the scenes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scene_knobs: Vec<SceneKnob>,
     #[serde(default)]
     pub scene_transitioning: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -420,6 +461,7 @@ impl Snapshot {
             models: self.models.clone(),
             working: self.working.clone(),
             sleep_enabled: self.branch_sleep.as_ref().map(|state| state.enabled),
+            scene_knobs: self.scene_knobs.clone(),
             values: self
                 .controls
                 .iter()
@@ -444,6 +486,8 @@ pub struct Recall {
     pub working: Vec<NodeWorking>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sleep_enabled: Option<bool>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scene_knobs: Vec<SceneKnob>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -452,6 +496,8 @@ pub struct ControlCommand {
     pub expected_revision: u64,
     pub target: Target,
     pub value: f64,
+    #[serde(default, skip_serializing_if = "KnobScope::is_scene")]
+    pub scope: KnobScope,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -1010,6 +1056,7 @@ mod tests {
             display: String::new(),
             scale_points: Vec::new(),
             saved: None,
+            per_scene: false,
         };
         assert_eq!(c.midi_value(M::Absolute, 0).unwrap(), Some(0.0));
         assert_eq!(c.midi_value(M::Absolute, 127).unwrap(), Some(1.0));

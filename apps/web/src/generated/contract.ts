@@ -1380,6 +1380,10 @@ export type RigAudioAction =
       target: VersionTarget;
     };
 /**
+ * Which scenes a change belongs to.
+ */
+export type KnobScope = 'scene' | 'all_scenes' | 'shared';
+/**
  * Live performance gesture. @see docs/morph.md
  */
 export type MorphGesture =
@@ -3091,6 +3095,10 @@ export interface GraphAudioCommand {
  * The selected instance in the current worker snapshot.
  */
 export interface PluginDefaultsCommand {
+  /**
+   * In a rig with scenes, change every scene instead of the playing one.
+   */
+  all_scenes?: boolean;
   expected_revision: number;
   node: string;
   session: string;
@@ -5010,6 +5018,10 @@ export interface AuthoringCommand {
   action: AuthoringAction;
   expected_revision: number;
   node: string;
+  /**
+   * The scenes that a turned capture control belongs to.
+   */
+  scope?: 'scene' | 'all_scenes' | 'shared';
   session: string;
 }
 export interface StartRig {
@@ -5033,6 +5045,7 @@ export interface PreparedRecall {
 export interface Recall {
   eq?: NodeEq[] | null;
   models?: NodeModels[];
+  scene_knobs?: SceneKnob[];
   sleep_enabled?: boolean | null;
   source_revision: string;
   values: Value[];
@@ -5049,6 +5062,18 @@ export interface NodeModels {
   assignments: ModelAssignment[];
   node: string;
 }
+/**
+ * An unsaved change that some scenes have and others do not, with the value
+ * of every scene in the preset's order.
+ */
+export interface SceneKnob {
+  target: Target2;
+  values: SceneKnobValue[];
+}
+export interface SceneKnobValue {
+  scene: string;
+  value: number;
+}
 export interface Value {
   target: Target2;
   value: number;
@@ -5059,6 +5084,7 @@ export interface NodeWorking {
 }
 export interface ControlCommand {
   expected_revision: number;
+  scope?: KnobScope;
   session: string;
   target: Target2;
   value: number;
@@ -5193,6 +5219,10 @@ export interface Snapshot3 {
   prepared?: PreparedStatus[];
   revision: number;
   scene?: string | null;
+  /**
+   * Unsaved changes that belong to some of the scenes.
+   */
+  scene_knobs?: SceneKnob[];
   scene_transitioning?: boolean;
   scenes?: Scenes | null;
   session: string;
@@ -5241,6 +5271,11 @@ export interface Control {
   logarithmic: boolean;
   maximum: number;
   minimum: number;
+  /**
+   * A change can belong to the playing scene alone. False means that every
+   * scene shares this control.
+   */
+  per_scene?: boolean;
   /**
    * The value the saved preset holds, present only while the playing value
    * differs from it, so any client can list and undo live edits.

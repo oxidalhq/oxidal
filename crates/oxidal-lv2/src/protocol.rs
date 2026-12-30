@@ -159,6 +159,9 @@ pub struct PluginDefaultsCommand {
     pub session: String,
     pub expected_revision: u64,
     pub node: String,
+    /// In a rig with scenes, change every scene instead of the playing one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub all_scenes: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

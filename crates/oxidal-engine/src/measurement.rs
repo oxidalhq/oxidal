@@ -277,6 +277,7 @@ fn render(
                 expected_revision: state.revision,
                 target: target.clone(),
                 value: 0.0,
+                scope: crate::protocol::KnobScope::Shared,
             })?;
         }
     }
@@ -355,6 +356,7 @@ fn render(
                             expected_revision: state.revision,
                             target,
                             value,
+                            scope: crate::protocol::KnobScope::Shared,
                         })?;
                     }
                 }
@@ -540,6 +542,7 @@ mod tests {
                     working: vec![],
                     models: vec![],
                     sleep_enabled: None,
+                    scene_knobs: vec![],
                 },
             ),
         )

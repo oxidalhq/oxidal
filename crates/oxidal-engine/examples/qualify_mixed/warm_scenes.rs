@@ -321,6 +321,7 @@ fn check_working_default(bundle: &Bundle, world: &World, root: &Path, block: &st
         expected_revision: before.revision,
         target: target.clone(),
         value: 1.0,
+        scope: Default::default(),
     })?;
     let cursor = session.snapshot();
     session.authoring_command(
@@ -332,6 +333,7 @@ fn check_working_default(bundle: &Bundle, world: &World, root: &Path, block: &st
                 block_id: block.into(),
                 edit: EqEdit::Enabled { value: true },
             },
+            scope: Default::default(),
         },
         &root,
     )?;

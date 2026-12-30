@@ -273,6 +273,7 @@ async fn apply(
                                     expected_revision: c.revision,
                                     target: target.clone(),
                                     value: new,
+                                    scope: oxidal_engine::protocol::KnobScope::Shared,
                                 },
                             },
                         })

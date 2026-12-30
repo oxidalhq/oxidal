@@ -134,6 +134,7 @@ fn qualify(world: &World, uri: &str) -> Result<Vec<serde_json::Value>, Box<dyn E
                             symbol: "hold".into(),
                         },
                         value: 1.0,
+                        scope: Default::default(),
                     })?;
                 }
             }

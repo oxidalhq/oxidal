@@ -461,6 +461,7 @@ fn named_settings_apply_to_one_effect_as_one_revision() {
             node: "b".into(),
             session: snapshot.session,
             expected_revision: snapshot.revision.into(),
+            all_scenes: false,
         }
     };
     let original = graph.snapshot();

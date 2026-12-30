@@ -2384,6 +2384,10 @@
         "node": {
           "type": "string"
         },
+        "scope": {
+          "description": "The scenes that a turned capture control belongs to.",
+          "$ref": "#/$defs/KnobScope"
+        },
         "session": {
           "type": "string"
         }
@@ -4919,6 +4923,10 @@
           "type": "number",
           "format": "double"
         },
+        "per_scene": {
+          "description": "A change can belong to the playing scene alone. False means that every\nscene shares this control.",
+          "type": "boolean"
+        },
         "saved": {
           "description": "The value the saved preset holds, present only while the playing value\ndiffers from it, so any client can list and undo live edits.",
           "type": ["number", "null"],
@@ -4962,6 +4970,9 @@
           "type": "integer",
           "format": "uint64",
           "minimum": 0
+        },
+        "scope": {
+          "$ref": "#/$defs/KnobScope"
         },
         "session": {
           "type": "string"
@@ -7621,6 +7632,26 @@
       },
       "additionalProperties": false,
       "required": ["revisions"]
+    },
+    "KnobScope": {
+      "description": "Which scenes a change belongs to.",
+      "oneOf": [
+        {
+          "description": "The playing scene alone. Other scenes keep their own value.",
+          "type": "string",
+          "const": "scene"
+        },
+        {
+          "description": "Every scene of the preset.",
+          "type": "string",
+          "const": "all_scenes"
+        },
+        {
+          "description": "Move the control as a pedal does, without making it part of a scene.",
+          "type": "string",
+          "const": "shared"
+        }
+      ]
     },
     "Library": {
       "type": "object",
@@ -12029,6 +12060,10 @@
       "description": "The selected instance in the current worker snapshot.",
       "type": "object",
       "properties": {
+        "all_scenes": {
+          "description": "In a rig with scenes, change every scene instead of the playing one.",
+          "type": "boolean"
+        },
         "expected_revision": {
           "type": "integer",
           "format": "uint64",
@@ -12900,6 +12935,12 @@
           "default": [],
           "items": {
             "$ref": "#/$defs/NodeModels"
+          }
+        },
+        "scene_knobs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SceneKnob"
           }
         },
         "sleep_enabled": {
@@ -14691,6 +14732,37 @@
       "additionalProperties": false,
       "required": ["node", "port", "value"]
     },
+    "SceneKnob": {
+      "description": "An unsaved change that some scenes have and others do not, with the value\nof every scene in the preset's order.",
+      "type": "object",
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/Target2"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SceneKnobValue"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": ["target", "values"]
+    },
+    "SceneKnobValue": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["scene", "value"]
+    },
     "SceneNativeBypass": {
       "type": "object",
       "properties": {
@@ -15736,6 +15808,13 @@
         "scene": {
           "type": ["string", "null"],
           "default": null
+        },
+        "scene_knobs": {
+          "description": "Unsaved changes that belong to some of the scenes.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SceneKnob"
+          }
         },
         "scene_transitioning": {
           "type": "boolean",

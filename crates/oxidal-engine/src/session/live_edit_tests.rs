@@ -89,6 +89,7 @@ fn send(
         expected_revision: snapshot.revision,
         node: "amp".into(),
         action,
+        scope: Default::default(),
     };
     let edit = rig.active_mut().start_live_edit(
         command,
@@ -132,6 +133,7 @@ fn turn(owned: &Rc<SharedRig>, parameter: &str, value: f64) -> Result<[(f64, Str
             parameter: parameter.into(),
         },
         value,
+        scope: Default::default(),
     })?;
     drop(rig);
     let before = shown(parameter);

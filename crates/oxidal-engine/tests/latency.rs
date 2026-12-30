@@ -180,7 +180,8 @@ fn portable_lv2_latency_aligns_parallel_paths_bypass_and_offline_recall() {
                         node: "fx".into(),
                         symbol: "delay".into()
                     },
-                    value: 12.0
+                    value: 12.0,
+                    scope: Default::default(),
                 })
                 .is_err()
         );
@@ -197,6 +198,7 @@ fn portable_lv2_latency_aligns_parallel_paths_bypass_and_offline_recall() {
                 expected_revision: before.revision,
                 target: Target::Bypass { node: "fx".into() },
                 value: 1.0,
+                scope: Default::default(),
             })
             .unwrap();
         assert_eq!(session.snapshot().latency_frames, 137);
@@ -311,6 +313,7 @@ fn failed_latency_rollback_invalidates_the_session() {
                 symbol: "mode".into(),
             },
             value: 6.0,
+            scope: Default::default(),
         })
         .unwrap_err();
     assert!(error.contains("rollback could not be verified"), "{error}");
@@ -532,6 +535,7 @@ fn resident_switch_qualification(preserve: bool) {
             expected_revision: state.revision,
             target: Target::Bypass { node: "fx".into() },
             value: 1.0,
+            scope: Default::default(),
         })
         .unwrap();
     let original = residents.snapshot();
@@ -1230,6 +1234,7 @@ fn decoded_parameter_cc_uses_confirmed_controls_and_rejects_latency_edits() {
                 port: 0,
             },
             value: 0.25,
+            scope: Default::default(),
         })
         .unwrap();
     let before = session.snapshot();

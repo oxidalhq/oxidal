@@ -273,6 +273,7 @@ mod tests {
                             expected_revision: 2,
                             node: "amp".into(),
                             action,
+                            scope: Default::default(),
                         }
                     },
                     AudioPhase::Running
@@ -311,6 +312,7 @@ mod tests {
                 expected_revision: 1,
                 target: Target::Bypass { node: "n".into() },
                 value: 1.0,
+                scope: Default::default(),
             },
         };
         assert!(rig(&bypass, AudioPhase::Running));

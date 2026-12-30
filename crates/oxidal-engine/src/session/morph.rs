@@ -140,7 +140,8 @@ impl Session {
             gain.value = value + (gain.value - value) * mix;
         }
         let mut controls = Vec::new();
-        for target in &scene.controls {
+        let held = self.scene_values(scene, &self.state.scene_knobs);
+        for target in &held.controls {
             let c = self.state.controls.iter().find(|c| {
                 matches!(&c.target,Target::Lv2{node,symbol} if *node==target.node && *symbol==target.symbol)
             }).ok_or("Unknown Morph control")?;

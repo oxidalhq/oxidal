@@ -504,6 +504,7 @@ impl Session {
             .find(|s| s.node == node)
             .ok_or("Missing native slots")?
             .slots = slots;
+        self.drop_lost_knobs();
         Ok(())
     }
     pub(super) fn advance_model(&mut self) -> Result<(), String> {

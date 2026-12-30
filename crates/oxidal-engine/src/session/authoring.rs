@@ -142,6 +142,22 @@ impl Session {
         if orphaned {
             return Err("Edit would remove a capture scene control".into());
         }
+        let scope = command.scope;
+        // Undo and Redo move the same controls back, so their scene follows.
+        let turn = if scope != KnobScope::Shared
+            && matches!(
+                &command.action,
+                AuthoringAction::Gesture { .. }
+                    | AuthoringAction::Parameter { .. }
+                    | AuthoringAction::Undo
+                    | AuthoringAction::Redo
+            ) {
+            self.begin_turn(
+                |target| matches!(target, Target::Native { node, .. } if *node == command.node),
+            )
+        } else {
+            None
+        };
         let source = origin(self.source_revision(), &command.node);
         let receipt = self
             .state
@@ -205,6 +221,7 @@ impl Session {
             control.value = f64::from(value);
             control.display = display;
             state.revision = revision;
+            self.end_turn(turn, scope);
             return Ok(None);
         }
         let required_controls = self.state.scenes.as_ref().map_or_else(Vec::new, |scenes| {
@@ -235,6 +252,8 @@ impl Session {
             before_working,
             expected_latency,
             outcome: None,
+            turn,
+            scope,
         }))
     }
     fn finish_edit(&mut self, edit: Edit) -> Result<(), String> {
@@ -245,6 +264,8 @@ impl Session {
             owner,
             before_working,
             outcome,
+            turn,
+            scope,
             ..
         } = edit;
         if owner.failed() {
@@ -279,6 +300,7 @@ impl Session {
             self.failed = true;
             return Err(error);
         }
+        self.end_turn(turn, scope);
         if let Some(row) = Arc::make_mut(&mut self.state)
             .authoring
             .iter_mut()
@@ -313,6 +335,8 @@ struct Edit {
     before_working: Option<String>,
     expected_latency: u32,
     outcome: Option<Result<Outcome, String>>,
+    turn: Option<scene_knobs::Turn>,
+    scope: KnobScope,
 }
 type Outcome = (
     oxidal_audio::structure::AuthoringStatus,

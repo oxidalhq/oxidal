@@ -259,6 +259,7 @@ fn qualify_working(
             expected_revision: cursor.revision,
             node: target.node.clone(),
             action,
+            scope: Default::default(),
         }
     };
     let before = s.snapshot();
@@ -282,6 +283,7 @@ fn qualify_working(
             parameter: target.parameter.clone(),
         },
         value: 0.77,
+        scope: Default::default(),
     })?;
     let duplicate = command(
         &s,

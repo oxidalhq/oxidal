@@ -11,7 +11,7 @@ use oxidal_presets::{
     Bundle, BundleStore, LibraryOrigin,
     manifest::{
         Manifest, Origin, Resource, ResourceKind, SCENES_INNER_BYPASS_EXTENSION,
-        SCENES_NATIVE_EXTENSION,
+        SCENES_NATIVE_EXTENSION, SceneBypass, SceneControl, SceneNativeControl,
     },
 };
 use sha2::{Digest, Sha256};
@@ -153,6 +153,7 @@ fn save_with_assets(
             extension.remove("initial_scene");
         }
     }
+    save_scene_changes(&mut manifest, &confirmed)?;
     let mut identity_seed = request.settings.revision.as_bytes().to_vec();
     identity_seed.extend(serde_json::to_vec(&request.recall).map_err(|e| e.to_string())?);
     if let Some(id) = copy_id {
@@ -560,6 +561,78 @@ fn save_with_assets(
             .map_err(|e| e.to_string())?;
     }
     store.save(&bundle).map_err(|e| e.to_string())
+}
+/// Writes the changes that belong to some of the scenes into every scene, so
+/// each one opens as it sounded.
+fn save_scene_changes(manifest: &mut Manifest, confirmed: &Snapshot) -> Result<(), String> {
+    if confirmed.scene_knobs.is_empty() {
+        return Ok(());
+    }
+    let missing = "Missing scene for an unsaved change";
+    let mut scenes = manifest
+        .scenes()
+        .map_err(|e| e.to_string())?
+        .ok_or(missing)?;
+    for knob in &confirmed.scene_knobs {
+        for scene in &mut scenes.scenes {
+            let value = knob
+                .values
+                .iter()
+                .find(|v| v.scene == scene.id)
+                .ok_or(missing)?
+                .value;
+            match &knob.target {
+                Target::Lv2 { node, symbol } => {
+                    let row = scene
+                        .controls
+                        .iter_mut()
+                        .find(|c| &c.node == node && &c.symbol == symbol);
+                    if let Some(row) = row {
+                        row.value = value;
+                    } else {
+                        scene.controls.push(SceneControl {
+                            node: node.clone(),
+                            symbol: symbol.clone(),
+                            value,
+                        });
+                    }
+                }
+                Target::Native { node, parameter } => {
+                    let row = scene
+                        .native_controls
+                        .iter_mut()
+                        .find(|c| &c.node == node && &c.parameter == parameter);
+                    if let Some(row) = row {
+                        row.value = value;
+                    } else {
+                        scene.native_controls.push(SceneNativeControl {
+                            node: node.clone(),
+                            parameter: parameter.clone(),
+                            value,
+                        });
+                    }
+                }
+                Target::Bypass { node } => {
+                    let value = value == 1.0;
+                    if let Some(row) = scene.bypass.iter_mut().find(|b| &b.node == node) {
+                        row.value = value;
+                    } else {
+                        scene.bypass.push(SceneBypass {
+                            node: node.clone(),
+                            value,
+                        });
+                    }
+                }
+                Target::Merge { .. } | Target::StompGroup { .. } => {
+                    return Err("This change cannot belong to one scene".into());
+                }
+            }
+        }
+    }
+    if scenes.scenes.iter().any(|s| !s.native_controls.is_empty()) {
+        scenes.initial_scene.clone_from(&confirmed.scene);
+    }
+    manifest.set_scenes(&scenes).map_err(|e| e.to_string())
 }
 fn append(
     declarations: &mut Vec<Resource>,

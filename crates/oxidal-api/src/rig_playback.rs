@@ -2503,6 +2503,7 @@ impl Owner {
                     action: oxidal_audio::structure::AuthoringAction::Utility {
                         command: oxidal_audio::tools::Command::Poll,
                     },
+                    scope: Default::default(),
                 };
                 match self.exchange(&WorkerRequest::Authoring { command }).await {
                     Ok(reply) => {

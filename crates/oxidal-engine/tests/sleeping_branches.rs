@@ -272,6 +272,7 @@ fn failed_wake_preserves_active_audio_and_names_the_refusal() {
             symbol: "mode".into(),
         },
         value: 5.0,
+        scope: Default::default(),
     })
     .unwrap();
     // The failing mode only changes latency when process() runs. Several

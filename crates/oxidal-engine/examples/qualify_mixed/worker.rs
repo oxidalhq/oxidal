@@ -105,6 +105,7 @@ fn change(session: &mut Session, target: Target, value: f64) -> Result<()> {
         expected_revision: s.revision,
         target,
         value,
+        scope: Default::default(),
     })?;
     Ok(())
 }
@@ -231,6 +232,7 @@ pub fn qualify_partition(bundle: &Bundle, root: &Path) -> Result<()> {
                     parameter: "inputLevel".into(),
                 },
                 value: 0.56,
+                scope: Default::default(),
             },
         },
     )?;
@@ -441,6 +443,7 @@ pub fn qualify(world: &World, bundle: &Bundle, root: &Path) -> Result<()> {
         expected_revision: state.control.revision,
         target: gain.clone(),
         value: 1.0,
+        scope: Default::default(),
     };
     for (target, value) in [
         (gain.clone(), -3.0),
@@ -453,6 +456,7 @@ pub fn qualify(world: &World, bundle: &Bundle, root: &Path) -> Result<()> {
             expected_revision: state.control.revision,
             target,
             value,
+            scope: Default::default(),
         };
         send(&mut child, &WorkerRequest::Control { command })?;
         state = received.recv_timeout(Duration::from_secs(3))??;
@@ -805,6 +809,7 @@ pub fn qualify_models(world: &World, bundle: &Bundle, root: &Path) -> Result<()>
                 expected_revision: cursor.revision,
                 node: node.clone(),
                 action,
+                scope: Default::default(),
             },
             &data,
         )?;
@@ -1213,6 +1218,7 @@ pub fn qualify_scenes(bundle: &Bundle, root: &Path, world: &World) -> Result<()>
                     .find(|c| c.target == missing.parameter_bindings[0].target)
                     .unwrap()
                     .value,
+                scope: Default::default(),
             },
         },
     )?;

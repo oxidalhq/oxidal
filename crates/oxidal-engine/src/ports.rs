@@ -364,56 +364,7 @@ fn scene_ramps(
     let mut ramps: Vec<ControlRamp> = Vec::new();
     // The manifest requires every scene to set the same controls.
     for control in &scenes.scenes[0].controls {
-        let index = nodes
-            .iter()
-            .position(|n| n.id == control.node)
-            .ok_or_else(bad)?;
-        let Some(Processor::Lv2(plugin)) = &nodes[index].processor else {
-            return Err(bad());
-        };
-        let info = plugin.info();
-        // A control that could move the plugin's reported delay would break
-        // the prepared alignment mid-ramp, so such plugins are refused.
-        if info.ports.iter().any(|p| p.latency) {
-            return Err("Scene controls need a plugin without reported latency".into());
-        }
-        let port = info
-            .ports
-            .iter()
-            .find(|p| p.symbol == control.symbol && p.input && p.control && !p.atom)
-            .ok_or_else(bad)?;
-        let (Some(minimum), Some(maximum)) = (port.minimum, port.maximum) else {
-            return Err(bad());
-        };
-        if !minimum.is_finite()
-            || !maximum.is_finite()
-            || minimum >= maximum
-            || (port.logarithmic && minimum <= 0.0)
-        {
-            return Err(bad());
-        }
-        let current = plugin.value(port.index)?;
-        let mut gates = Vec::new();
-        let gated = gates_of(index, nodes, host, &mut gates);
-        let ramp = ControlRamp {
-            node: index,
-            port: port.index,
-            symbol: control.symbol.clone(),
-            stepped: port.integer || port.toggled || !port.scale_points.is_empty(),
-            integer: port.integer,
-            toggled: port.toggled,
-            logarithmic: port.logarithmic,
-            minimum,
-            maximum,
-            position: 0.0,
-            target: current,
-            step: 0.0,
-            remaining: 0,
-            pending: false,
-            waited: 0,
-            midpoint: 0,
-            gates: if gated { gates } else { Vec::new() },
-        };
+        let ramp = control_ramp(host, nodes, &control.node, &control.symbol)?;
         if !scenes.scenes.iter().all(|scene| {
             scene
                 .controls
@@ -432,6 +383,77 @@ fn scene_ramps(
         ramps.push(ramp);
     }
     Ok(ramps)
+}
+/// The port a scene may set, or why it may not.
+fn scene_port<'a>(
+    info: &'a oxidal_lv2::PluginInfo,
+    symbol: &str,
+) -> Result<&'a oxidal_lv2::Port, String> {
+    // A control that could move the plugin's reported delay would break
+    // the prepared alignment mid-ramp, so such plugins are refused.
+    if info.ports.iter().any(|p| p.latency) {
+        return Err("Scene controls need a plugin without reported latency".into());
+    }
+    info.ports
+        .iter()
+        .find(|p| p.symbol == symbol && p.input && p.control && !p.atom)
+        .filter(|port| {
+            port.minimum
+                .zip(port.maximum)
+                .is_some_and(|(minimum, maximum)| {
+                    minimum.is_finite()
+                        && maximum.is_finite()
+                        && minimum < maximum
+                        && !(port.logarithmic && minimum <= 0.0)
+                })
+        })
+        .ok_or_else(|| "Invalid scene control target".into())
+}
+/// The controls of a plugin that a scene may set.
+pub(crate) fn scene_symbols(info: &oxidal_lv2::PluginInfo) -> Vec<String> {
+    info.ports
+        .iter()
+        .filter(|p| scene_port(info, &p.symbol).is_ok())
+        .map(|p| p.symbol.clone())
+        .collect()
+}
+fn control_ramp(
+    host: &Host,
+    nodes: &[PortNode],
+    node: &str,
+    symbol: &str,
+) -> Result<ControlRamp, String> {
+    let bad = || String::from("Invalid scene control target");
+    let index = nodes.iter().position(|n| n.id == node).ok_or_else(bad)?;
+    let Some(Processor::Lv2(plugin)) = &nodes[index].processor else {
+        return Err(bad());
+    };
+    let port = scene_port(plugin.info(), symbol)?;
+    let (Some(minimum), Some(maximum)) = (port.minimum, port.maximum) else {
+        return Err(bad());
+    };
+    let current = plugin.value(port.index)?;
+    let mut gates = Vec::new();
+    let gated = gates_of(index, nodes, host, &mut gates);
+    Ok(ControlRamp {
+        node: index,
+        port: port.index,
+        symbol: symbol.to_owned(),
+        stepped: port.integer || port.toggled || !port.scale_points.is_empty(),
+        integer: port.integer,
+        toggled: port.toggled,
+        logarithmic: port.logarithmic,
+        minimum,
+        maximum,
+        position: 0.0,
+        target: current,
+        step: 0.0,
+        remaining: 0,
+        pending: false,
+        waited: 0,
+        midpoint: 0,
+        gates: if gated { gates } else { Vec::new() },
+    })
 }
 /// Collects the merge inputs that each path from `start` to the output enters
 /// first. False when some path reaches the output without one.
@@ -1361,6 +1383,30 @@ impl PreparedPorts {
             }
         }
         Ok(slots)
+    }
+    /// Lets an unsaved scene change fade exactly as a saved one does. Called
+    /// by the owner between blocks.
+    pub(crate) fn add_scene_ramp(
+        &mut self,
+        bundle: &Bundle,
+        node: &str,
+        symbol: &str,
+    ) -> Result<(), String> {
+        if self
+            .ramps
+            .iter()
+            .any(|r| self.nodes[r.node].id == node && r.symbol == symbol)
+        {
+            return Ok(());
+        }
+        let host = bundle
+            .manifest()
+            .oxidal
+            .as_ref()
+            .ok_or("Missing host graph")?;
+        let ramp = control_ramp(host, &self.nodes, node, symbol)?;
+        self.ramps.push(ramp);
+        Ok(())
     }
     /// A live or MIDI edit owns the control from now on: stop its scene ramp.
     pub(crate) fn cancel_control_ramp(&mut self, node: &str, symbol: &str) {

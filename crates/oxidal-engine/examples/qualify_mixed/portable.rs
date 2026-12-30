@@ -416,6 +416,7 @@ fn qualify_latency_at(world: &World, original: &[u8], rate: f64) -> Result<(), B
                     node: "tone".into(),
                 },
                 value: if block == 460 { 1.0 } else { 0.0 },
+                scope: Default::default(),
             })?;
             assert_eq!(session.snapshot().latency_frames as usize, latency);
         }
@@ -599,6 +600,7 @@ pub fn qualify_scenes(world: &World, current: &[u8], root: &Path) -> Result<(), 
             parameter: "inputLevel".into(),
         },
         value: 0.56,
+        scope: Default::default(),
     })?;
     let mut peak = 0.0f32;
     for block in 0..350 {
@@ -725,6 +727,7 @@ pub fn qualify_authoring(world: &World, bytes: &[u8], root: &Path) -> Result<(),
                 expected_revision: s.revision,
                 node: "tone".into(),
                 action,
+                scope: Default::default(),
             },
             &directory,
         )
@@ -786,6 +789,7 @@ pub fn qualify_authoring(world: &World, bytes: &[u8], root: &Path) -> Result<(),
             parameter: "outputLevel".into(),
         },
         value: 0.3,
+        scope: Default::default(),
     })?;
     send(
         &mut target,
@@ -998,7 +1002,8 @@ pub fn qualify_authoring(world: &World, bytes: &[u8], root: &Path) -> Result<(),
                     node: "tone".into(),
                     action: A::Remove {
                         block_id: block.clone()
-                    }
+                    },
+                    scope: Default::default(),
                 },
                 &directory
             )
@@ -1024,6 +1029,7 @@ pub fn qualify_authoring(world: &World, bytes: &[u8], root: &Path) -> Result<(),
             symbol: "gain".into(),
         },
         value: -2.0,
+        scope: Default::default(),
     })?;
     let confirmed = session.snapshot();
     let recall = confirmed.recall();

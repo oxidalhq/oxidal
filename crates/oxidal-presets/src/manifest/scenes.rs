@@ -201,6 +201,35 @@ impl Manifest {
         Ok(Some(scenes))
     }
 
+    /// Stores `scenes` under the oldest version that can hold them, so a preset
+    /// needs a newer reader only when it uses what that reader adds.
+    pub fn set_scenes(&mut self, scenes: &Scenes) -> Result<()> {
+        let bad = || Error::Invalid("Invalid prepared scene definitions");
+        let any = |uses: fn(&Scene) -> bool| scenes.scenes.iter().any(uses);
+        let key = if any(|s| !s.native_bypass.is_empty()) {
+            SCENES_INNER_BYPASS_EXTENSION
+        } else if scenes.initial_scene.is_some() || any(|s| !s.native_controls.is_empty()) {
+            SCENES_NATIVE_EXTENSION
+        } else if any(|s| !s.bypass.is_empty()) {
+            SCENES_BYPASS_EXTENSION
+        } else if any(|s| !s.controls.is_empty()) {
+            SCENES_CONTROLS_EXTENSION
+        } else {
+            SCENES_EXTENSION
+        };
+        let Value::Object(extension) = serde_json::to_value(scenes).map_err(|_| bad())? else {
+            return Err(bad());
+        };
+        let known = |k: &str| SCENES_VERSIONS.contains(&k);
+        self.extensions.retain(|k, _| !known(k));
+        self.extensions.insert(key.into(), extension);
+        let at = self.required_extensions.iter().position(|k| known(k));
+        self.required_extensions.retain(|k| !known(k));
+        let at = at.unwrap_or(self.required_extensions.len());
+        self.required_extensions.insert(at, key.into());
+        self.scenes().map(|_| ())
+    }
+
     /// Scenes are sonic data: require explicit support rather than allowing an
     /// older reader to silently discard their meaning. Initial mix remains the
     /// graph's gains, so Save/recovery use the existing confirmed scalar path.
