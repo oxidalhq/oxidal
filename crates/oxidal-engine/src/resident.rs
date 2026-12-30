@@ -140,7 +140,7 @@ pub struct ResidentSet {
 }
 pub(crate) struct LiveBank<'a> {
     helper_cpus: &'a [u16],
-    prepared: &'a mut dyn FnMut(usize) -> Result<(), String>,
+    step: &'a mut dyn FnMut(BankStep<'_>) -> Result<(), String>,
 }
 
 impl ResidentSet {
@@ -181,7 +181,8 @@ impl ResidentSet {
         )
     }
 
-    /// Reports each resident once after it has passed preparation and budget checks.
+    /// Reports each preset before it is read, and each resident once after it has
+    /// passed preparation and budget checks.
     pub fn new_with_progress(
         store: &BundleStore,
         world: &World,
@@ -189,7 +190,7 @@ impl ResidentSet {
         budget: usize,
         model_root: Option<&std::path::Path>,
         helper_cpus: &[u16],
-        mut prepared: impl FnMut(usize) -> Result<(), String>,
+        mut step: impl FnMut(BankStep<'_>) -> Result<(), String>,
     ) -> Result<Self, String> {
         Self::new_with_processing(
             store,
@@ -200,7 +201,7 @@ impl ResidentSet {
             None,
             Some(LiveBank {
                 helper_cpus,
-                prepared: &mut prepared,
+                step: &mut step,
             }),
         )
     }
@@ -232,6 +233,9 @@ impl ResidentSet {
         let mut warm_remaining = usize::MAX;
         let checked = std::time::Instant::now();
         for choice in choices() {
+            if let Some(bank) = &mut live {
+                (bank.step)(BankStep::Reading(&choice.revision))?;
+            }
             let manifest = store
                 .manifest(&choice.revision)
                 .map_err(|e| e.to_string())?;
@@ -247,6 +251,9 @@ impl ResidentSet {
             eprintln!("Checked saved rigs in {} ms", checked.elapsed().as_millis());
         }
         for choice in choices() {
+            if let Some(bank) = &mut live {
+                (bank.step)(BankStep::Reading(&choice.revision))?;
+            }
             let timing = live.is_some().then(Rig::start);
             let bundle =
                 time(Step::Read, || store.read(&choice.revision)).map_err(|e| e.to_string())?;
@@ -312,7 +319,7 @@ impl ResidentSet {
                 );
             }
             if let Some(bank) = &mut live {
-                (bank.prepared)(residents.len())?;
+                (bank.step)(BankStep::Prepared(residents.len()))?;
             }
         }
         // Keep phase alignment within each family. A delayed Pitch in

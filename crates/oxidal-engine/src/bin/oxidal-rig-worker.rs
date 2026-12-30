@@ -45,6 +45,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             } else {
                 message
             },
+            preset: error
+                .downcast_ref::<oxidal_engine::protocol::WorkerFailure>()
+                .and_then(|failure| failure.preset.clone()),
         };
         let mut stdout = std::io::stdout().lock();
         serde_json::to_writer(&mut stdout, &failure)?;
@@ -359,24 +362,35 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let report =
         !settings.prepared.is_empty() && std::env::var(BANK_PROGRESS_ENV).as_deref() == Ok("1");
     let started = Instant::now();
-    let mut session = ResidentSet::new_with_progress(
+    let mut reading = None;
+    let prepared = ResidentSet::new_with_progress(
         &store,
         &world,
         &settings,
         BUFFER_BUDGET,
         model_root.as_deref(),
         cpus.get(1..).unwrap_or_default(),
-        |count| {
-            if report {
-                let mut output = std::io::stdout().lock();
-                output
-                    .write_all(bank_progress(count).as_bytes())
-                    .and_then(|_| output.flush())
-                    .map_err(|e| e.to_string())?;
+        |step| {
+            match step {
+                BankStep::Reading(revision) => reading = Some(revision.to_owned()),
+                BankStep::Prepared(count) => {
+                    reading = None;
+                    if report {
+                        let mut output = std::io::stdout().lock();
+                        output
+                            .write_all(bank_progress(count).as_bytes())
+                            .and_then(|_| output.flush())
+                            .map_err(|e| e.to_string())?;
+                    }
+                }
             }
             Ok(())
         },
-    )?;
+    );
+    let mut session = prepared.map_err(|failure| WorkerFailure {
+        failure,
+        preset: reading,
+    })?;
     if report {
         eprintln!(
             "Prepared {} residents in {:?}",

@@ -103,6 +103,15 @@ pub const BANK_PROGRESS_ENV: &str = "OXIDAL_BANK_PROGRESS";
 pub fn bank_progress(completed: usize) -> String {
     format!("prepared {completed}\n")
 }
+/// Where a live bank start has got to, for progress and for naming the preset
+/// that stopped it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BankStep<'a> {
+    /// This saved revision is being checked or prepared.
+    Reading(&'a str),
+    /// So many rigs are ready.
+    Prepared(usize),
+}
 
 pub const REQUEST_LIMIT: usize = 4 * 1024 * 1024;
 pub const REPLY_LIMIT: usize = 4 * 1024 * 1024;
@@ -794,13 +803,26 @@ pub struct WorkerReply {
     pub error: Option<String>,
 }
 /// Terminal worker failure, including preparation before a valid snapshot exists.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorkerFailure {
     pub failure: String,
+    /// The saved revision that could not be prepared, when one is to blame.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preset: Option<String>,
 }
+impl std::fmt::Display for WorkerFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.failure)
+    }
+}
+impl std::error::Error for WorkerFailure {}
 /// Failure is never promoted to a synthetic control/telemetry snapshot.
 pub fn decode_worker_reply(bytes: &[u8]) -> Result<WorkerReply, String> {
+    decode_worker_start(bytes).map_err(|failure| failure.failure)
+}
+/// As `decode_worker_reply`, keeping the preset that a failed start names.
+pub fn decode_worker_start(bytes: &[u8]) -> Result<WorkerReply, WorkerFailure> {
     if let Ok(reply) = serde_json::from_slice::<WorkerReply>(bytes) {
         return Ok(reply);
     }
@@ -809,9 +831,12 @@ pub fn decode_worker_reply(bytes: &[u8]) -> Result<WorkerReply, String> {
         && failure.failure.len() <= 4096
         && !failure.failure.chars().any(char::is_control)
     {
-        return Err(failure.failure);
+        return Err(failure);
     }
-    Err("Invalid mixed worker protocol".into())
+    Err(WorkerFailure {
+        failure: "Invalid mixed worker protocol".into(),
+        preset: None,
+    })
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1026,6 +1051,14 @@ mod tests {
         assert_eq!(
             decode_worker_reply(br#"{"failure":"Unsupported cab encoding"}"#).unwrap_err(),
             "Unsupported cab encoding"
+        );
+        let named = decode_worker_start(br#"{"failure":"Capture is missing","preset":"abc"}"#);
+        assert_eq!(
+            named.unwrap_err(),
+            WorkerFailure {
+                failure: "Capture is missing".into(),
+                preset: Some("abc".into()),
+            }
         );
         for value in [
             serde_json::json!({"failure":""}),
