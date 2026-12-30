@@ -20,7 +20,7 @@ test('the change is the interface level less the recorded level', () => {
 });
 test('the guitar trim and an assumed level are said, never hidden', () => {
   expect(driveNote({ ...amp, known: false, trim: -3.5 })).toBe(
-    '−1.4 dB into this capture. Your guitar trim adds −3.5 dB. Assumes +12 dBu, because your interface’s level isn’t set.',
+    '−1.4 dB into this capture. Your guitar’s trim is on top: −3.5 dB. Assumes +12 dBu, because your interface’s level isn’t set.',
   );
 });
 test('a capture without a stored level is never called matched', () => {

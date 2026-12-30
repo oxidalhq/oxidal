@@ -42,7 +42,7 @@ export function driveNote(drive: Drive): string {
       : 'Drives the amp as hard as when it was captured.';
   return [
     `${signed(drive.level - drive.recorded)} dB into this capture.`,
-    drive.trim && `Your guitar trim adds ${signed(drive.trim)} dB.`,
+    drive.trim && `Your guitar’s trim is on top: ${signed(drive.trim)} dB.`,
     !drive.known &&
       `Assumes ${signed(drive.level, 0)} dBu, because your interface’s level isn’t set.`,
   ]
