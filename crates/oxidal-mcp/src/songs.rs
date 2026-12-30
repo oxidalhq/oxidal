@@ -68,7 +68,7 @@ pub fn find(device: &Device, query: &str) -> Result<Value, String> {
         .collect();
     Ok(
         json!({"songs": found, "chord_sheets": list(&sheets, "sheets").iter().map(|s| json!({"sheet": s["id"], "title": s["title"]})).collect::<Vec<_>>(),
-        "add_a_song": "Only the player can add audio: in Oxidal, open the Player, then Backing tracks, and add the MP3 or WAV. Oxidal then splits it itself, so no other program is needed."}),
+        "add_a_song": "Use send_song for an MP3 or WAV on the player's computer, or the player adds it in Oxidal: the Player, then Backing tracks. Oxidal splits it itself, so no other program is needed."}),
     )
 }
 

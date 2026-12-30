@@ -65,6 +65,7 @@ impl Undo {
 pub struct Tools {
     setup: Setup,
     connection: String,
+    upload_code: Option<crate::send_song::UploadCode>,
     device: Option<Device>,
     pub access: Access,
     captures: Option<BTreeMap<String, Capture>>,
@@ -115,6 +116,7 @@ impl Tools {
         Self {
             setup,
             connection: format!("local-{access:?}"),
+            upload_code: None,
             device: None,
             access,
             captures: None,
@@ -132,6 +134,12 @@ impl Tools {
         let mut tools = Self::new(access, setup);
         tools.connection = format!("assistant-{id:016x}");
         tools
+    }
+    /// Lets this connection hand out codes that fill one upload each.
+    #[must_use]
+    pub fn with_upload_codes(mut self, code: crate::send_song::UploadCode) -> Self {
+        self.upload_code = Some(code);
+        self
     }
     pub fn taste_file(&self) -> &Path {
         &self.setup.taste
@@ -300,6 +308,9 @@ impl Tools {
             "audition" => Some(
                 "Auditions, kept Mine copies and taste notes are separate from session Undo. Discard only removes the comparison.",
             ),
+            "send_song" if list(args, "uploads").is_empty() || args["copy"] == true => {
+                Some("Songs sent to Oxidal stay in its Player after restore.")
+            }
             "prepare_song" => {
                 Some("New sheets, split stems and mixes remain in the library after restore.")
             }
@@ -465,6 +476,10 @@ impl Tools {
                         .map_or(Value::Null, |(recipe, _)| recipe)
                 };
                 notes::add(self.device()?, args, &recipe)
+            }
+            "send_song" => {
+                let code = self.upload_code.clone();
+                crate::send_song::run(self.device()?, code.as_ref(), args)
             }
             "prepare_song" => songs::prepare(self.device()?, args),
             "archive_preset" => self.archive(args),
@@ -1843,7 +1858,8 @@ impl Tool {
         if access >= Access::Create
             && matches!(
                 self.name,
-                "prepare_song"
+                "send_song"
+                    | "prepare_song"
                     | "practice"
                     | "audition"
                     | "listen"
@@ -1989,6 +2005,12 @@ pub const LIST: &[Tool] = &[
         access: Access::Look,
         about: "Lists the songs in Oxidal's player: their stems, backing tracks, chord sheets and any split that is running.",
         input: r##"{"type":"object","properties":{"query":{"type":"string","description":"Part of the title"}}}"##,
+    },
+    Tool {
+        name: "send_song",
+        access: Access::Create,
+        about: "Puts a song, backing track or stems from the player's computer into Oxidal's Player, as WAV or MP3. Use it for audio the player has or that this program made. No audio goes through the conversation: give each file's name and exact size, and this returns a command that sends it, to run on that computer. Then call it with the uploads to see when the song is ready, or to continue one that stopped. For stems, send each part as a file with stem:true, then join them with stems and a title. It never replaces or removes a song.",
+        input: r##"{"type":"object","properties":{"files":{"type":"array","maxItems":6,"description":"Files to start sending","items":{"type":"object","required":["name","bytes"],"properties":{"name":{"type":"string","description":"File name without folders, ending in .wav or .mp3. It becomes the title."},"bytes":{"type":"integer","description":"Exact size"},"stem":{"type":"boolean","description":"One separate part of a song"}}}},"uploads":{"type":"array","maxItems":6,"items":{"type":"string"},"description":"Upload IDs to look at"},"copy":{"type":"boolean","description":"With uploads: keep a second copy of a file that Oxidal already has. Only if the player wants it."},"stems":{"type":"array","maxItems":6,"description":"Received parts to join into one song","items":{"type":"object","required":["part","upload"],"properties":{"part":{"type":"string","enum":["vocals","drums","bass","other","guitar","piano"]},"upload":{"type":"string"}}}},"title":{"type":"string","description":"With stems: the song's title"}}}"##,
     },
     Tool {
         name: "prepare_song",

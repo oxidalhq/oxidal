@@ -15,7 +15,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::post,
 };
-use oxidal_mcp::{Access, Setup, Tools, respond, skill_archive};
+use oxidal_mcp::{Access, Setup, Tools, UploadCode, respond, skill_archive};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -263,10 +263,41 @@ struct Connection {
     store: Arc<Store>,
     tools: Arc<Mutex<BTreeMap<u64, Tools>>>,
     setup: Setup,
+    api: Router,
+    /// Signs the codes for uploads. New at every start, as are the uploads.
+    secret: Arc<str>,
+}
+impl Connection {
+    /// The code with which a program's own computer fills one upload, so that
+    /// the program never has to put its key in a command.
+    fn code(&self, assistant: u64, upload: &str) -> String {
+        let proof = digest(&format!("{}|{assistant:016x}|{upload}", self.secret));
+        format!("upload_{upload}_{assistant:016x}_{proof}")
+    }
+    /// The upload that this code fills, while its program may still create.
+    fn upload(&self, headers: &HeaderMap) -> Option<String> {
+        let given = headers
+            .get(header::AUTHORIZATION)?
+            .to_str()
+            .ok()?
+            .strip_prefix("Bearer ")?;
+        let mut parts = given.strip_prefix("upload_")?.split('_');
+        let (upload, assistant) = (parts.next()?, parts.next()?);
+        let id = u64::from_str_radix(assistant, 16).ok()?;
+        let state = self.store.state();
+        let may = state.enabled
+            && state
+                .assistants
+                .iter()
+                .any(|a| a.id == assistant && a.access != AssistantAccess::Look);
+        (may && crate::media::valid_id(upload) && digest(given) == digest(&self.code(id, upload)))
+            .then(|| upload.to_owned())
+    }
 }
 /// `/mcp`, where the programs connect. `api` is the server's own API, which
 /// the tools call directly.
 pub(super) fn connection(store: Arc<Store>, preset_dir: &std::path::Path, api: Router) -> Router {
+    let uploads = api.clone();
     let direct = move |method: &str, path: &str, body: Option<String>| {
         let request = Request::builder()
             .method(method)
@@ -294,12 +325,15 @@ pub(super) fn connection(store: Arc<Store>, preset_dir: &std::path::Path, api: R
         models: Some(preset_dir.join("audition-models")),
     };
     Router::new()
-        .route("/mcp", post(message).get(skill))
+        .route("/mcp", post(message).get(skill).put(piece))
         .layer(DefaultBodyLimit::max(1024 * 1024))
         .with_state(Connection {
             store,
             tools: Arc::new(Mutex::new(BTreeMap::new())),
             setup,
+            api: uploads,
+            // Without random numbers no code is ever right.
+            secret: random().unwrap_or_default().into(),
         })
 }
 /// `/mcp?skill`: the skill for programs that read skills, to unpack on the player's
@@ -327,6 +361,41 @@ async fn skill(State(connection): State<Connection>, RawQuery(query): RawQuery) 
     )
         .into_response()
 }
+/// `PUT /mcp?offset=…`: the next piece of a song that `send_song` opened.
+async fn piece(
+    State(connection): State<Connection>,
+    RawQuery(query): RawQuery,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let Some(upload) = connection
+        .upload(&headers)
+        .filter(|_| !connection.secret.is_empty())
+    else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            "This code does not fit an open upload. Ask Oxidal for a new one with send_song.",
+        )
+            .into_response();
+    };
+    let offset = query
+        .as_deref()
+        .and_then(|q| q.strip_prefix("offset="))
+        .and_then(|n| n.parse::<u64>().ok());
+    let Some(offset) = offset else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let request = Request::put(format!("/api/v1/media/uploads/{upload}?offset={offset}"))
+        .header(header::CONTENT_TYPE, "application/octet-stream")
+        .body(Body::from(body));
+    match request {
+        Ok(request) => {
+            let Ok(reply) = connection.api.oneshot(request).await;
+            reply.into_response()
+        }
+        Err(_) => StatusCode::BAD_REQUEST.into_response(),
+    }
+}
 async fn message(
     State(connection): State<Connection>,
     headers: HeaderMap,
@@ -348,6 +417,10 @@ async fn message(
     // A loudness check only waits and reads for up to a minute: it gets its own
     // tools, or nobody could turn a knob meanwhile.
     let waits = message["params"]["name"] == "check_preset";
+    let codes = {
+        let connection = connection.clone();
+        UploadCode(Arc::new(move |upload| connection.code(id, upload)))
+    };
     let reply = tokio::task::spawn_blocking(move || {
         if waits {
             return respond(&mut Tools::new(access.into(), connection.setup), &message);
@@ -371,9 +444,9 @@ async fn message(
         {
             return None;
         }
-        let current = tools
-            .entry(id)
-            .or_insert_with(|| Tools::for_assistant(access.into(), connection.setup, id));
+        let current = tools.entry(id).or_insert_with(|| {
+            Tools::for_assistant(access.into(), connection.setup, id).with_upload_codes(codes)
+        });
         respond(current, &message)
     })
     .await;

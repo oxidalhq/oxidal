@@ -151,3 +151,177 @@ async fn the_device_hands_out_its_skill_while_assistants_are_allowed() {
     }
     std::fs::remove_dir_all(root).unwrap();
 }
+
+/// Two seconds of a quiet tone as a 16-bit stereo WAV.
+fn wav(hz: f32) -> Vec<u8> {
+    let sound: Vec<u8> = (0..96_000)
+        .flat_map(|n| {
+            let y = ((n as f32 * hz * std::f32::consts::TAU / 48_000.0).sin() * 8000.0) as i16;
+            [y.to_le_bytes(), y.to_le_bytes()].concat()
+        })
+        .collect();
+    let mut file = b"RIFF".to_vec();
+    file.extend((36 + sound.len() as u32).to_le_bytes());
+    file.extend(b"WAVEfmt \x10\0\0\0\x01\0\x02\0");
+    file.extend(48_000u32.to_le_bytes());
+    file.extend(192_000u32.to_le_bytes());
+    file.extend(b"\x04\0\x10\0data");
+    file.extend((sound.len() as u32).to_le_bytes());
+    file.extend(sound);
+    file
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_program_sends_songs_and_stems_from_the_players_computer() {
+    const SETTINGS: &str = "/api/v1/assistants";
+    let root = std::env::temp_dir().join(format!("oxidal-send-song-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let app = router(Config {
+        media_dir: Some(root.join("media")),
+        ..config(&root)
+    })
+    .unwrap();
+    let on = json!({"action": "enable", "on": true});
+    send(&app, SETTINGS, None, on.clone()).await;
+    let mut keys = Vec::new();
+    let mut made = Value::Null;
+    for access in ["look", "create"] {
+        let add = json!({"action": "add", "name": access, "program": "other", "access": access});
+        made = send(&app, SETTINGS, None, add).await.1;
+        keys.push(made["key"].as_str().unwrap().to_owned());
+    }
+    let call = async |key: &str, args: Value| {
+        let call = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": "send_song", "arguments": args}});
+        let result = send(&app, "/mcp", Some(key), call).await.1["result"].take();
+        let said = result["content"][0]["text"]
+            .as_str()
+            .unwrap_or("")
+            .to_owned();
+        if result["isError"] == true {
+            return Err(said);
+        }
+        Ok(serde_json::from_str::<Value>(&said).unwrap())
+    };
+    // The real command, against the real server.
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}/mcp", listener.local_addr().unwrap());
+    let served = app.clone();
+    tokio::spawn(async move { axum::serve(listener, served).await });
+    let run = async |command: &str, file: &std::path::Path| {
+        let command = command
+            .replace("FILE", file.to_str().unwrap())
+            .replace("ADDRESS", &address);
+        let done = tokio::process::Command::new("sh")
+            .args(["-c", &command])
+            .output()
+            .await
+            .unwrap();
+        String::from_utf8(done.stdout).unwrap() + &String::from_utf8_lossy(&done.stderr)
+    };
+    let settled = async |key: &str, id: &str| {
+        for _ in 0..200 {
+            let state = call(key, json!({"uploads": [id]})).await.unwrap();
+            if state["uploads"][0]["state"] != "preparing" {
+                return state["uploads"][0].clone();
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        panic!("the song was never ready");
+    };
+    let (look, create) = (&keys[0], &keys[1]);
+    let song = root.join("My \"quiet\" song.wav");
+    std::fs::write(&song, wav(220.0)).unwrap();
+    let bytes = std::fs::metadata(&song).unwrap().len();
+    // The path is typed inside double quotes, as the tool asks.
+    let plain = root.join("song.wav");
+    std::fs::copy(&song, &plain).unwrap();
+    let file = json!({"files": [{"name": "My song.wav", "bytes": bytes}]});
+    assert!(call(look, file.clone()).await.is_err());
+    for wrong in [
+        json!({"files": [{"name": "song.flac", "bytes": 9}]}),
+        json!({"files": [{"name": "../song.wav", "bytes": 9}]}),
+        json!({"files": [{"name": "song.wav"}]}),
+        json!({}),
+    ] {
+        assert!(call(create, wrong.clone()).await.is_err(), "{wrong}");
+    }
+    let opened = call(create, file.clone()).await.unwrap();
+    let id = opened["uploads"][0]["upload"].as_str().unwrap();
+    let command = opened["uploads"][0]["command"].as_str().unwrap();
+    assert!(!command.contains(create.as_str()) && !command.contains("My song"));
+    // A code fits only its own upload.
+    let changed = command.replace(id, "01ARZ3NDEKTSV4RRFFQ69G5FAV");
+    assert!(run(&changed, &plain).await.contains("0 of 1 pieces sent"));
+    assert!(run(command, &plain).await.contains("1 of 1 pieces sent"));
+    let ready = settled(create, id).await;
+    assert_eq!(ready["state"], "ready", "{ready}");
+    assert_eq!(ready["title"], "My song");
+    // The same file again is offered, not doubled.
+    let again = call(create, file.clone()).await.unwrap();
+    let twice = again["uploads"][0]["upload"].as_str().unwrap();
+    run(again["uploads"][0]["command"].as_str().unwrap(), &plain).await;
+    let found = settled(create, twice).await;
+    assert_eq!(
+        (&found["state"], &found["song"]),
+        (&json!("already in Oxidal"), &ready["song"])
+    );
+    call(create, json!({"uploads": [twice], "copy": true}))
+        .await
+        .unwrap();
+    let copy = settled(create, twice).await;
+    assert_eq!(copy["state"], "ready");
+    assert_ne!(copy["song"], ready["song"]);
+    // Parts become one song, already split.
+    let mut stems = Vec::new();
+    for (part, hz) in [("drums", 110.0), ("guitar", 330.0)] {
+        let path = root.join(format!("{part}.wav"));
+        std::fs::write(&path, wav(hz)).unwrap();
+        let file =
+            json!({"files": [{"name": format!("{part}.wav"), "bytes": bytes, "stem": true}]});
+        let opened = call(create, file).await.unwrap();
+        run(opened["uploads"][0]["command"].as_str().unwrap(), &path).await;
+        let id = &opened["uploads"][0]["upload"];
+        let state = settled(create, id.as_str().unwrap()).await;
+        assert_eq!(state["state"], "received");
+        stems.push(json!({"part": part, "upload": id}));
+    }
+    let joined = call(create, json!({"title": "Two parts", "stems": stems}))
+        .await
+        .unwrap();
+    assert_eq!(joined["title"], "Two parts", "{joined}");
+    // A file longer than one piece goes on where it stopped.
+    let long = root.join("long.mp3");
+    std::fs::write(&long, vec![7u8; 2_500_000]).unwrap();
+    let file = json!({"files": [{"name": "long.mp3", "bytes": 2_500_000}]});
+    let opened = call(create, file).await.unwrap();
+    let id = opened["uploads"][0]["upload"].as_str().unwrap();
+    let command = opened["uploads"][0]["command"].as_str().unwrap();
+    let first = command.replace("-lt 3 ", "-lt 1 ");
+    run(&first, &long).await;
+    let half = call(create, json!({"uploads": [id]})).await.unwrap();
+    assert_eq!(half["uploads"][0]["received_percent"], 40);
+    let rest = half["uploads"][0]["command"].as_str().unwrap();
+    assert!(rest.starts_with("n=1;"), "{rest}");
+    // Taking the program off the list stops its uploads too.
+    let remove = json!({"action": "remove", "id": made["assistants"][1]["id"]});
+    let off = json!({"action": "enable", "on": false});
+    send(&app, SETTINGS, None, off).await;
+    assert!(run(rest, &long).await.contains("1 of 3 pieces sent"));
+    send(&app, SETTINGS, None, on).await;
+    assert!(run(rest, &long).await.contains("3 of 3 pieces sent"));
+    // Bytes that are no music fail with a reason and leave no song.
+    let broken = settled(create, id).await;
+    assert_eq!(broken["state"], "failed", "{broken}");
+    assert!(broken["reason"].is_string());
+    let opened = call(
+        create,
+        json!({"files": [{"name": "b.wav", "bytes": bytes}]}),
+    )
+    .await
+    .unwrap();
+    send(&app, SETTINGS, None, remove).await;
+    let late = run(opened["uploads"][0]["command"].as_str().unwrap(), &plain).await;
+    assert!(late.contains("0 of 1 pieces sent"), "{late}");
+    std::fs::remove_dir_all(root).unwrap();
+}

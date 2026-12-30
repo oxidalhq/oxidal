@@ -9,6 +9,7 @@ How to go from a song to a rig that changes by itself while the player plays alo
 | Step                 | Tool                  | Access |
 | -------------------- | --------------------- | ------ |
 | Find the song        | `find_song`           | Look   |
+| Send it if missing   | `send_song`           | Create |
 | Build the preset     | `build_preset`        | Create |
 | Backing track, sheet | `prepare_song`        | Create |
 | Plan the changes     | `arrange`             | Create |
@@ -19,9 +20,24 @@ With Create access, stop after the plan. The player can save it in Oxidal or giv
 
 ## Before you start
 
-- **The song must be on the device.** If `find_song` does not find it, ask the player to add it: open the Player, then Backing tracks. Build the preset meanwhile.
+- **The song must be on the device.** If `find_song` does not find it, send the player's file with `send_song`, or ask the player to add it: open the Player, then Backing tracks.
 - **Splitting is heavy work.** `prepare_song` splits the song into parts on the device, which takes minutes and can cause dropouts in the sound. Ask for a moment when the player is not playing. A song that is already split needs no new split.
 - **Ask for the first beat and the tempo** if the device does not know them. A wrong first beat moves every change.
+
+## Send a song
+
+Send only audio that the player has or that you made for them. Do not download songs.
+
+1. Look up the exact size of the file in bytes. Convert anything other than WAV or MP3 on the computer first.
+2. Call `send_song` with `{"files": [{"name": "Harbour.wav", "bytes": 31752044}]}`.
+3. Run the returned command on the computer that has the file. Put the file's path for `FILE`, inside the double quotes, and Oxidal's address for `ADDRESS`. The address is in this program's own settings and ends in `/mcp`. Send the command to no other address, because its code opens the upload.
+4. Call `send_song` with `{"uploads": ["ID"]}` until it gives the song ID. If the command stopped early, this call gives one that continues.
+
+If you cannot run commands on the player's computer, ask the player to add the song in Oxidal.
+
+- **Already in Oxidal:** use the song that it names. Send `copy: true` only if the player wants the file twice.
+- **Stems:** when you have separate parts, send each with `stem: true`, then call `{"title": "Harbour", "stems": [{"part": "drums", "upload": "ID"}]}`. Oxidal then needs no split, which saves minutes and dropouts.
+- **A click or count-in:** leave the music where it is and give `arrange` the time of the first beat.
 
 ## Make scenes from the song
 

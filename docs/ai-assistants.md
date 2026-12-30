@@ -120,7 +120,8 @@ instructions and have not been tried.
 
 - **Songs:** ask for a backing track without the guitar and give the chords.
   Oxidal splits the song itself and joins the track and the chord sheet to the
-  preset. Add the song in the Player first, because a program cannot send audio.
+  preset. A program can also
+  [send a song from your computer](#send-a-song-from-your-computer).
 - **Notes:** ask for a note on a scene, which Gig Mode shows, or on the rig's
   map. A program adds notes and keeps the ones you wrote.
 - **Morph:** ask for a smooth move between two scenes, hold it halfway, or save
@@ -144,6 +145,27 @@ instructions and have not been tried.
 - At every level your program can receive names, settings and clips. A
   program using a remote model may send these and your messages to its AI
   provider. Check the program's data settings before connecting it.
+
+### Send a song from your computer
+
+Ask, for example: "Put this backing track in Oxidal and make scenes for it". The
+program needs **Create** and must be able to run commands on the computer that
+has the file, as Claude Code, Codex and Gemini CLI can.
+
+- WAV and MP3, up to 2 GiB each. Six files at a time.
+- The file goes straight from your computer to Oxidal. It does not pass through
+  the conversation or the AI company.
+- The command holds a code for that one file, never your key. The code stops
+  working when you turn off **Allow AI assistants**, remove the program or
+  restart Oxidal.
+- If the connection drops, ask the program to continue. It goes on where it
+  stopped.
+- Oxidal says when it already has the same file, and keeps one copy unless you
+  want two.
+- Stems you made elsewhere can be sent as separate parts and joined into one
+  song, so that Oxidal does not have to split it.
+- The song appears in the Player under **Backing tracks**. A program cannot
+  remove it. Protect refuses new songs.
 
 ## Let it listen
 

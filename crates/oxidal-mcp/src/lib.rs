@@ -17,6 +17,7 @@ mod notes;
 mod options;
 mod practice;
 mod recipe;
+mod send_song;
 mod session;
 mod session_media;
 mod session_presets;
@@ -26,6 +27,7 @@ mod tools;
 
 pub use device::{Setup, taste_lock};
 pub use guide::skill_archive;
+pub use send_song::UploadCode;
 use serde_json::{Value, json};
 use tools::LIST;
 pub use tools::{Access, Tools};

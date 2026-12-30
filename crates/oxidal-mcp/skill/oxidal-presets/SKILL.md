@@ -21,7 +21,7 @@ Read the page for the job before you start. The `guide` tool has the same pages.
 | -------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------ |
 | A new sound, or a better one                             | `find_preset`, `find_gear`, `build_preset`, `edit_preset`, `listen` | This one, then `chains` and `nam`    |
 | A quick change to what plays now                         | `look`, `adjust`, `undo`, `save_changes`                            | This one                             |
-| A song to play along with, scenes that follow it         | `find_song`, `prepare_song`, `arrange`, `timeline`, `morph`         | [songs](references/songs.md)         |
+| A song to play along with, scenes that follow it         | `find_song`, `send_song`, `prepare_song`, `arrange`, `timeline`     | [songs](references/songs.md)         |
 | A set list or a show                                     | `gig`, `app`                                                        | [live](references/live.md)           |
 | To choose between sounds, take changes back, or practise | `audition`, `tone`, `session`, `practice`                           | [compare](references/compare.md)     |
 | Anything else in Oxidal                                  | `app`                                                               | The feature describes its own format |
@@ -30,7 +30,7 @@ Your access decides which tools you have. With **Look** you can explain and sugg
 
 ## Do the thinking here
 
-Oxidal runs no AI. Plan, compare and write on this computer, and send finished work.
+Oxidal runs no AI. Plan, compare and write on this computer, and send finished work. That includes audio: make or cut a backing track here, then use `send_song`.
 
 - **Send a whole recipe at once**, with every scene. Do not build a preset one knob at a time.
 - **Read in few calls.** Search with the words that matter and open only the best match.
