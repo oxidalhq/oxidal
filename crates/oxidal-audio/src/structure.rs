@@ -33,7 +33,7 @@ pub enum BlockLoad {
     Failed,
 }
 /// Exact native lane order, including insertion tiles. No provider credentials or model paths.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ChainBlock {
     pub id: String,
@@ -54,12 +54,16 @@ pub struct ChainBlock {
     /// the tone's models. Absent for files added on this unit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_id: Option<u64>,
+    /// The input level the capture was recorded at, in dBu for a full-scale
+    /// signal. Absent when its file does not say; never estimated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_dbu: Option<f64>,
 }
 /// A native rig in signal order: blocks before the split (`head`), the Left
 /// and Right chains, and blocks after the merge (`tail`). `head` and `tail`
 /// are empty unless TONE3000 routing makes them live; older layouts without
 /// them read back unchanged.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ChainLayout {
     pub stereo: bool,

@@ -2417,6 +2417,11 @@ export interface ChainLayout {
 export interface ChainBlock {
   active_model?: number | null;
   id: string;
+  /**
+   * The input level the capture was recorded at, in dBu for a full-scale
+   * signal. Absent when its file does not say; never estimated.
+   */
+  input_dbu?: number | null;
   insert: boolean;
   /**
    * Upstream IR playback mode, including the reason stereo is unavailable.

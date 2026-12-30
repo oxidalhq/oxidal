@@ -722,6 +722,7 @@ impl Engine {
                                     && b["tone"]["local"] != true
                                     && b["tone"]["id"].as_u64().is_some_and(|t| t > 0)
                             }),
+                            input_dbu: b["inputLevelDbu"].as_f64().filter(|v| v.is_finite()),
                         })
                     })
                     .collect()

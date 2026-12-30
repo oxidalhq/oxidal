@@ -4245,6 +4245,11 @@
         "id": {
           "type": "string"
         },
+        "input_dbu": {
+          "description": "The input level the capture was recorded at, in dBu for a full-scale\nsignal. Absent when its file does not say; never estimated.",
+          "type": ["number", "null"],
+          "format": "double"
+        },
         "insert": {
           "type": "boolean"
         },
