@@ -36,7 +36,7 @@ import { usePresetSlot } from './PresetSlot';
 import { RigHeaderDuplicate } from './RigHeaderDuplicate';
 import { historyShortcut } from './rigHistory';
 import { RigPresetPanel } from './RigPresetPanel';
-import { setUnsavedGuard } from './unsavedGuard';
+import { type Leaving, setUnsavedGuard } from './unsavedGuard';
 import type { RigViewProps } from './useMixedRigSession';
 import { useRigChanges } from './useRigChanges';
 
@@ -138,7 +138,7 @@ export function RigHeader({
   // The Library plays presets too: it asks here before replacing unsaved edits.
   const [leaving, setLeaving] = useState<{
     name: string;
-    answer: (go: boolean) => void;
+    answer: (leaving: Leaving) => void;
   } | null>(null);
   // Another saved scene of the same preset is not an edit: nothing is lost.
   const sceneOnly =
@@ -151,13 +151,13 @@ export function RigHeader({
   useEffect(() => {
     setUnsavedGuard((name) =>
       hasEdits.current
-        ? new Promise<boolean>((answer) => setLeaving({ name, answer }))
-        : Promise.resolve(true),
+        ? new Promise<Leaving>((answer) => setLeaving({ name, answer }))
+        : Promise.resolve('nothing to lose'),
     );
     return () => setUnsavedGuard(null);
   }, []);
   const leave = (go: boolean) => {
-    leaving?.answer(go);
+    leaving?.answer(go ? 'discard' : 'stay');
     setLeaving(null);
   };
   // A slow document must not trap the player on this preset. The session

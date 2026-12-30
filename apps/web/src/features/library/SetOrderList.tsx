@@ -5,6 +5,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
+import { ActionRow } from '@oxidal/design-system/components/form-layout';
 import {
   Segment,
   SegmentedControl,
@@ -17,12 +18,14 @@ import {
   SelectValue,
 } from '@oxidal/design-system/components/select';
 import { Label } from '@oxidal/design-system/components/text';
+import { autoDiscard } from '@oxidal/design-system/lib/rig-preferences';
 import {
   type Choice,
   SetListEditor,
   type WaitingRow,
 } from '@oxidal/design-system/widgets/set-list-editor';
 
+import { AdjustmentDialog } from '../../AdjustmentDialog';
 import {
   chordSheets,
   type LibraryCatalog,
@@ -37,7 +40,7 @@ import {
   songView,
 } from '../../api';
 import { CueEntryBacking } from '../../components/media/SongLinkControls';
-import { friendlyError } from '../../lib/friendlyError';
+import { errorDetails, friendlyError } from '../../lib/friendlyError';
 import { setReturnTarget, useSessionState } from '../../lib/sessionState';
 import { readScenes } from '../../sceneFormat';
 import { GetTonesDialog } from './oxidal/GetTonesDialog';
@@ -452,9 +455,20 @@ export function SetOrderList({
       onChanged();
     });
   }
-  function play(id: string) {
+  /** The entry that waits for a yes: the playing preset has unsaved edits. */
+  const [leaving, setLeaving] = useState<string | null>(null);
+  function play(id: string, discard = autoDiscard()) {
+    setLeaving(null);
     void run('play this set entry', async () => {
-      await recallOccurrence(id, order!.revision);
+      try {
+        await recallOccurrence(id, order!.revision, discard);
+      } catch (cause) {
+        // The rig is not on this page, so the device says what would be lost.
+        if (discard || !/unsaved changes/.test(errorDetails(cause)))
+          throw cause;
+        setLeaving(id);
+        return;
+      }
       onPlay();
     });
   }
@@ -556,7 +570,7 @@ export function SetOrderList({
         disabled={!connected || busy || reloading}
         error={failure}
         onPlay={() => play(order.entries[0]!.entry.id)}
-        onPlayFrom={play}
+        onPlayFrom={(id) => play(id)}
         waiting={waitingRows}
         onFix={fix}
         onDropWaiting={(sound) =>
@@ -648,6 +662,27 @@ export function SetOrderList({
           start
           onClose={() => setChecking(false)}
         />
+      )}
+      {leaving && (
+        <AdjustmentDialog
+          title="Discard unsaved changes?"
+          onCancel={() => setLeaving(null)}
+        >
+          <p>
+            The preset that is playing has unsaved changes. Opening{' '}
+            {order.entries.find((row) => row.entry.id === leaving)?.name ??
+              'this entry'}{' '}
+            will discard them. To keep them, save the preset in the Rig first.
+          </p>
+          <ActionRow>
+            <Button variant="outline" onClick={() => setLeaving(null)}>
+              Keep playing
+            </Button>
+            <Button onClick={() => play(leaving, true)}>
+              Discard and open
+            </Button>
+          </ActionRow>
+        </AdjustmentDialog>
       )}
       {tonesItem && (
         <GetTonesDialog

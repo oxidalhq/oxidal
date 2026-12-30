@@ -492,7 +492,7 @@ async fn navigate(shared: &Arc<Shared>, direction: i8) -> Result<String, String>
     let current = playing_index(shared, &order.entries);
     let index = target_index(current, order.entries.len(), direction)?;
     let name = order.entries[index].name.clone();
-    recall_slot(shared, &order.revision, &order.entries[index]).await?;
+    recall_slot(shared, &order.revision, &order.entries[index], false).await?;
     Ok(format!("Recalled {name}"))
 }
 
@@ -581,7 +581,7 @@ async fn recall(shared: &Arc<Shared>, slot: usize) -> Result<(), String> {
         .entries
         .get(slot)
         .ok_or("MIDI Program is outside the Mine set list")?;
-    recall_slot(shared, &order.revision, entry).await
+    recall_slot(shared, &order.revision, entry, false).await
 }
 
 pub(crate) async fn recall_entry(
@@ -600,10 +600,15 @@ pub(crate) async fn recall_entry(
     if matches.next().is_some() {
         return Err("Choose the occurrence to recall from the set list".into());
     }
-    recall_slot(shared, &order.revision, target).await
+    recall_slot(shared, &order.revision, target, false).await
 }
 
-pub(super) async fn jump(shared: &Arc<Shared>, expected: &str, id: &str) -> Result<(), String> {
+pub(super) async fn jump(
+    shared: &Arc<Shared>,
+    expected: &str,
+    id: &str,
+    discard: bool,
+) -> Result<(), String> {
     let _guard = shared.set_recall.lock().await;
     let order = set_list(shared).await?;
     if order.revision != expected {
@@ -614,13 +619,14 @@ pub(super) async fn jump(shared: &Arc<Shared>, expected: &str, id: &str) -> Resu
         .iter()
         .find(|r| r.entry.id == id)
         .ok_or("Set entry is unavailable")?;
-    recall_slot(shared, expected, row).await
+    recall_slot(shared, expected, row, discard).await
 }
 
 async fn recall_slot(
     shared: &Arc<Shared>,
     expected: &str,
     target: &ResolvedOccurrence,
+    discard: bool,
 ) -> Result<(), String> {
     let worker = shared.clone();
     let row = target.clone();
@@ -653,6 +659,7 @@ async fn recall_slot(
         },
         target.entry.settings.scene.as_deref(),
         expected,
+        discard,
     )
     .await?;
     *shared
@@ -679,6 +686,7 @@ pub(super) fn recall_policy(
     shared: &Shared,
     kind: LibraryKind,
     target: &str,
+    discard: bool,
 ) -> Result<RecallPolicy, String> {
     use RecallPolicy::*;
     if shared.captures.reamping() {
@@ -726,8 +734,11 @@ pub(super) fn recall_policy(
             .as_ref()
             // Another scene of the same preset is not an edit to lose.
             .is_some_and(|control| control.modified && !control.matches_saved_scene)
+            && !discard
         {
-            return Err("Save or discard mixed-rig edits before MIDI preset recall".into());
+            return Err(
+                "The playing preset has unsaved changes. Save or discard them first.".into(),
+            );
         }
     }
     if shared.protect.on() {
@@ -744,11 +755,12 @@ async fn recall_target(
     target: oxidal_presets::LibraryReference,
     scene: Option<&str>,
     expected_order: &str,
+    discard: bool,
 ) -> Result<(), String> {
     let audio_stream = || stream(shared).ok_or("Choose an audio interface before MIDI recall");
     match target.kind {
         LibraryKind::Owned => {
-            recall_policy(shared, target.kind, &target.id)?;
+            recall_policy(shared, target.kind, &target.id, discard)?;
             let stream = audio_stream()?;
             stop_mixed(shared).await?;
             stop_graph(shared).await?;
@@ -781,7 +793,7 @@ async fn recall_target(
         }
         LibraryKind::Rig => {
             let state = shared.rig_playback.snapshot();
-            match recall_policy(shared, target.kind, &target.id)? {
+            match recall_policy(shared, target.kind, &target.id, discard)? {
                 RecallPolicy::Current => {
                     if let Some(scene) = scene {
                         let control = state.control.ok_or("Starting scene is unavailable")?;
@@ -891,7 +903,7 @@ async fn recall_target(
                             return Err("Set list changed during starting scene preparation".into());
                         }
                         if !matches!(
-                            recall_policy(shared, target.kind, &target.id)?,
+                            recall_policy(shared, target.kind, &target.id, discard)?,
                             RecallPolicy::Loads
                         ) {
                             return Err(

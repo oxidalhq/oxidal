@@ -21,6 +21,7 @@ import {
 } from '../../api';
 import { loadPresetChoices, type PresetChoice } from '../../presetChoices';
 import { RigPresetPanel } from './RigPresetPanel';
+import { setUnsavedGuard } from './unsavedGuard';
 
 vi.mock('../../presetChoices', async (actual) => ({
   ...(await actual<typeof import('../../presetChoices')>()),
@@ -111,6 +112,17 @@ it('shows a repeated entry twice, in set order, and opens that entry', async () 
   expect(rows[2]!.getAttribute('aria-current')).toBe('true');
 
   await act(async () => fireEvent.click(rows[0]!));
-  expect(recallOccurrence).toHaveBeenCalledWith('e1', 'r1');
+  expect(recallOccurrence).toHaveBeenCalledWith('e1', 'r1', false);
   expect(onSelect).not.toHaveBeenCalled();
+
+  // With unsaved edits the player answers first, and the device hears the yes.
+  const answers = ['stay', 'discard'] as const;
+  let asked = 0;
+  setUnsavedGuard(async () => answers[asked++]!);
+  vi.mocked(recallOccurrence).mockClear();
+  await act(async () => fireEvent.click(rows[0]!));
+  expect(recallOccurrence).not.toHaveBeenCalled();
+  await act(async () => fireEvent.click(rows[0]!));
+  expect(recallOccurrence).toHaveBeenCalledWith('e1', 'r1', true);
+  setUnsavedGuard(null);
 });

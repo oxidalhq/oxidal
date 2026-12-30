@@ -2198,6 +2198,35 @@ async fn repeated_set_entry_confirms_its_scene_before_replacing_the_playing_rig(
         get(&c, &url, "midi/position").await["occurrence"]["entry"]["id"],
         cold_ok_id
     );
+    // Unsaved edits stay until the player agrees to lose them.
+    apply(
+        &c,
+        &url,
+        json!({"kind":"control","command":{
+            "session":current["control"]["session"],
+            "expected_revision":current["control"]["revision"],
+            "target":{"kind":"merge","node":"level","port":0},"value":0.3
+        }}),
+    )
+    .await;
+    let response = jump("repeat").await.unwrap();
+    assert_eq!(response.status(), 409);
+    assert!(response.text().await.unwrap().contains("unsaved changes"));
+    assert_eq!(
+        get(&c, &url, "rig-audio").await["configured"]["revision"],
+        cold_ok
+    );
+    let response = write(
+        "presets/set-list/repeat/recall".into(),
+        json!({"expected_revision":order["revision"],"discard_edits":true}),
+    )
+    .await
+    .unwrap();
+    assert_eq!(response.status(), 204, "{}", response.text().await.unwrap());
+    assert_eq!(
+        get(&c, &url, "rig-audio").await["configured"]["revision"],
+        prepared
+    );
 
     apply(&c, &url, json!({"kind":"stop"})).await;
     let stopped_position = get(&c, &url, "midi/position").await;

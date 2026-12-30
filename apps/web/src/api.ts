@@ -1796,10 +1796,15 @@ export async function setOrder(edit?: OccurrenceEdit): Promise<SetOrder> {
 export async function recallOccurrence(
   id: string,
   revision: string,
+  /** The player agreed to lose the playing preset's unsaved edits. */
+  discardEdits = false,
 ): Promise<void> {
   const response = await fetch(
     `/api/v1/presets/set-list/${encodeURIComponent(id)}/recall`,
-    json('POST', { expected_revision: revision }),
+    json('POST', {
+      expected_revision: revision,
+      ...(discardEdits ? { discard_edits: true } : {}),
+    }),
   );
   if (!response.ok) await presetResponse(response);
 }

@@ -190,6 +190,9 @@ pub(super) async fn edit(
 #[serde(deny_unknown_fields)]
 pub(super) struct Jump {
     expected_revision: String,
+    /// The player agreed to lose the unsaved edits of the playing preset.
+    #[serde(default)]
+    discard_edits: bool,
 }
 pub(super) async fn jump(
     State(shared): State<Arc<Shared>>,
@@ -202,7 +205,8 @@ pub(super) async fn jump(
     if shared.captures.reamping() {
         return failure(StatusCode::CONFLICT, crate::capture::REAMP_LOCKED);
     }
-    match crate::midi_recall::jump(&shared, &body.expected_revision, &id).await {
+    match crate::midi_recall::jump(&shared, &body.expected_revision, &id, body.discard_edits).await
+    {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(reason) => failure(StatusCode::CONFLICT, &reason),
     }

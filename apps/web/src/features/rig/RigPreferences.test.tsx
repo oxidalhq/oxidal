@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 it('remembers switching and custom label size, without discarding on toggle', async () => {
-  const ask = vi.fn(async () => false);
+  const ask = vi.fn(async () => 'stay' as const);
   setUnsavedGuard(ask);
   const { unmount } = render(<RigPreferences />);
   expect(await confirmLeavingEdits('First')).toBe(false);

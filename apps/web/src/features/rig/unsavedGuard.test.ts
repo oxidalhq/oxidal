@@ -16,7 +16,7 @@ it('passes the answer of the rig that owns the unsaved edits', async () => {
   const asked: string[] = [];
   setUnsavedGuard(async (name) => {
     asked.push(name);
-    return false;
+    return 'stay';
   });
   expect(await confirmLeavingEdits('Bridge')).toBe(false);
   expect(asked).toEqual(['Bridge']);

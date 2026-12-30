@@ -142,12 +142,13 @@ pub(super) async fn read(State(shared): State<Arc<Shared>>) -> Response {
                 sheet: settings.sheet.clone(),
                 ..Default::default()
             });
-            let policy = midi_recall::recall_policy(&worker, kind, &row.content).map(|p| match p {
-                midi_recall::RecallPolicy::Current | midi_recall::RecallPolicy::Prepared => {
-                    Status::Prepared
-                }
-                midi_recall::RecallPolicy::Loads => Status::LoadsOnRecall,
-            });
+            let policy =
+                midi_recall::recall_policy(&worker, kind, &row.content, false).map(|p| match p {
+                    midi_recall::RecallPolicy::Current | midi_recall::RecallPolicy::Prepared => {
+                        Status::Prepared
+                    }
+                    midi_recall::RecallPolicy::Loads => Status::LoadsOnRecall,
+                });
             let status = policy.unwrap_or_else(|reason| {
                 sound.push(reason);
                 Status::Blocked

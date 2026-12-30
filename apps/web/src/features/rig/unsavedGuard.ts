@@ -10,7 +10,8 @@ import { autoDiscard } from '@oxidal/design-system/lib/rig-preferences';
  * without a rig on screen nothing is asked.
  * @see docs/interface.md
  */
-type Ask = (name: string) => Promise<boolean>;
+export type Leaving = 'nothing to lose' | 'discard' | 'stay';
+type Ask = (name: string) => Promise<Leaving>;
 
 let ask: Ask | null = null;
 
@@ -20,6 +21,12 @@ export function setUnsavedGuard(next: Ask | null) {
 }
 
 /** Resolves true when it is fine to open `name` in place of the playing preset. */
-export function confirmLeavingEdits(name: string): Promise<boolean> {
-  return ask && !autoDiscard() ? ask(name) : Promise.resolve(true);
+export async function confirmLeavingEdits(name: string): Promise<boolean> {
+  return (await reviewLeavingEdits(name)) !== 'stay';
+}
+
+/** The same question, for a device request that must say the edits may go. */
+export function reviewLeavingEdits(name: string): Promise<Leaving> {
+  if (autoDiscard()) return Promise.resolve('discard');
+  return ask ? ask(name) : Promise.resolve('nothing to lose');
 }

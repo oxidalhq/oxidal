@@ -23,7 +23,7 @@ import {
   type PresetChoice,
 } from '../../presetChoices';
 import { LibrarySearch } from '../library/LibrarySearch';
-import { confirmLeavingEdits } from './unsavedGuard';
+import { reviewLeavingEdits } from './unsavedGuard';
 
 const keyOf = (c: PresetChoice) =>
   c.kind === 'scenes'
@@ -101,11 +101,12 @@ export function RigPresetPanel({
   const [recalling, setRecalling] = useState(false);
   const recall = async (id: string, name: string) => {
     if (!order || recalling) return;
-    if (!(await confirmLeavingEdits(name))) return;
+    const leaving = await reviewLeavingEdits(name);
+    if (leaving === 'stay') return;
     setRecalling(true);
     setError('');
     try {
-      await recallOccurrence(id, order.revision);
+      await recallOccurrence(id, order.revision, leaving === 'discard');
       setCurrent(id);
     } catch (cause) {
       setError(friendlyError(cause, 'open this set list entry'));
