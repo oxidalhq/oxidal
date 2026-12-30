@@ -204,6 +204,7 @@ pub fn listen(device: &Device, heard: &mut Heard, args: &Value) -> Result<Value,
         "" => known.first(),
         id => Some(one(id)?),
     };
+    let id = recording.map(|r| text(r, "recording"));
     // A sound can have a riff of its own, such as chugs for one scene.
     let asked = sounds
         .iter()
@@ -297,8 +298,18 @@ pub fn listen(device: &Device, heard: &mut Heard, args: &Value) -> Result<Value,
         heard.1.clear();
     }
     let pictures = include.contains(&"picture");
-    let source = recording.map_or_else(
-        || json!("A built-in test phrase, because there is no dry recording yet."),
+    // Each sound names its own recording when it was not this one.
+    let shared = asked
+        .iter()
+        .any(|(_, ask)| ask["kind"] == "rig" && ask["recording"].as_str() == id);
+    let source = recording.filter(|_| shared).map_or_else(
+        || {
+            json!(if recording.is_some() {
+                "Each sound names its own recording."
+            } else {
+                "A built-in test phrase, because there is no dry recording yet."
+            })
+        },
         Clone::clone,
     );
     Ok(
