@@ -27,6 +27,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     use std::io::Write;
     let result = run();
+    // A refused save tells the server why, in place of the saved revision.
+    if let Err(error) = &result
+        && matches!(
+            std::env::args().nth(1).as_deref(),
+            Some("--save-revision" | "--copy-playing")
+        )
+    {
+        let reason: String = error.to_string().chars().take(300).collect();
+        let _ = serde_json::to_writer(
+            std::io::stdout().lock(),
+            &serde_json::json!({"error": reason}),
+        );
+        let _ = std::io::stdout().flush();
+    }
     if let Err(error) = &result
         && std::env::args().len() == 1
     {

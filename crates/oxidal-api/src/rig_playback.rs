@@ -176,6 +176,23 @@ async fn start_worker(
     )
 }
 /// Bank order, with the active rig in its own place.
+/// Why a save was refused, in the save worker's own words where it gave them.
+async fn refused_save(output: Option<impl tokio::io::AsyncRead + Unpin>) -> String {
+    let mut said = Vec::new();
+    if let Some(output) = output {
+        let mut output = output.take(4096);
+        let read = output.read_to_end(&mut said);
+        let _ = tokio::time::timeout(Duration::from_secs(2), read).await;
+    }
+    let reason = serde_json::from_slice::<serde_json::Value>(&said)
+        .ok()
+        .and_then(|said| Some(said["error"].as_str()?.trim_end_matches('.').to_owned()))
+        .filter(|reason| !reason.trim().is_empty());
+    reason.map_or_else(
+        || "The preset was not saved. What you hear has not changed.".into(),
+        |reason| format!("The preset was not saved: {reason}. What you hear has not changed."),
+    )
+}
 fn load_order(settings: &StartRig) -> Vec<String> {
     let mut order: Vec<_> = settings
         .prepared
@@ -1349,8 +1366,8 @@ impl Owner {
             }
         };
         if !status.success() {
-            self.export_error("Mixed export failed; playback was not changed".into())
-                .await;
+            let stdout = export.child.stdout.take();
+            self.export_error(refused_save(stdout).await).await;
             return;
         }
         // Child is already reaped; bound protocol read separately from PCM ownership.
@@ -3089,6 +3106,22 @@ fn bank_wait(control: Option<&oxidal_engine::protocol::Snapshot>) -> String {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_refused_save_gives_the_reason() {
+        let said: &[u8] = br#"{"error":"Saved model identities differ"}"#;
+        assert_eq!(
+            refused_save(Some(said)).await,
+            "The preset was not saved: Saved model identities differ. What you hear has not changed."
+        );
+        for silent in [&b""[..], b"thread panicked", br#"{"error":" "}"#] {
+            assert_eq!(
+                refused_save(Some(silent)).await,
+                "The preset was not saved. What you hear has not changed."
+            );
+        }
+    }
+
     #[tokio::test(start_paused = true)]
     async fn bank_progress_allows_a_slow_start_but_only_audio_confirms_it() {
         let (mut sender, reader) = tokio::io::duplex(4096);
