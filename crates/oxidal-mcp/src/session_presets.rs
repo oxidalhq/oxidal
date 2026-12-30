@@ -210,7 +210,8 @@ fn metadata(kind: &str, data: &Value, id: &str) -> Result<Value, String> {
                 json!({"description":i["details"]["description"],"categories":i["details"]["categories"]})),
         "visibility"=>item(data,id)?["archived"].clone(),
         "set_list"=>item(data,id)?["in_set_list"].clone(),
-        _=>return Err("Unsupported preset action".into())
+        "rename"=>item(data,id)?["name"].clone(),
+        _=>return Err("A session cannot undo this Library change. Finish the session first, with keep.".into())
     };
     Ok(json!({"revision":required(data,"revision")?, "value":value}))
 }
@@ -360,6 +361,8 @@ fn restore_metadata(d: &Device, entry: &Value, apply: bool) -> Result<Value, Str
     if kind == "details" {
         body["description"] = desired["description"].clone();
         body["categories"] = desired["categories"].clone();
+    } else if kind == "rename" {
+        body["action"]["name"] = desired.clone();
     } else {
         body["action"]["archived"] = desired.clone();
     }
@@ -488,7 +491,11 @@ pub(crate) fn restore(d: &Device, entry: &Value, apply: bool) -> Result<Value, S
             "The selected version or another named version changed.",
         ));
     }
-    let current = sound(d, &document)?;
+    let mut current = sound(d, &document)?;
+    // In a preview, a later rename of this preset is not taken back yet.
+    if !apply && entry["pending_title"].is_string() {
+        current["name"] = entry["pending_title"].clone();
+    }
     if current["family"] != after["family"]
         || current["midi"] != after["midi"]
         || current["switches"] != after["switches"]
@@ -715,6 +722,37 @@ mod tests {
             "already_restored"
         );
         assert_eq!(state.lock().unwrap().1, 1);
+    }
+
+    #[test]
+    fn a_new_title_is_put_back_unless_it_changed_again() {
+        let id = "a".repeat(64);
+        let title = Arc::new(Mutex::new(String::from("Glass")));
+        let (held, rig) = (Arc::clone(&title), id.clone());
+        let d = Device::connect(&Setup {
+            direct: Some(Arc::new(move |method, path, body| {
+                assert_eq!(path, "/api/v1/presets/catalog");
+                let mut held = held.lock().unwrap();
+                if method == "POST" {
+                    let request: Value = serde_json::from_str(&body.unwrap()).unwrap();
+                    assert_eq!(request["action"]["kind"], "rename");
+                    *held = request["action"]["name"].as_str().unwrap().into();
+                }
+                Ok((200, json!({"revision":"1","items":[{"kind":"rig","id":rig,"name":*held,"superseded":false}]}).to_string()))
+            })),
+            ..Setup::default()
+        })
+        .unwrap();
+        let body = json!({"id":id,"entry_kind":"rig","expected_revision":"1","action":{"kind":"rename","name":"CDX - Glass"}});
+        let mut entry = capture(&d, CATALOG, &body).unwrap();
+        let reply = d.post(CATALOG, &body).unwrap();
+        entry["after"] = confirm(&d, &entry, &reply).unwrap();
+        assert_eq!(restore(&d, &entry, false).unwrap()["status"], "ready");
+        assert_eq!(restore(&d, &entry, true).unwrap()["status"], "restored");
+        assert_eq!(*title.lock().unwrap(), "Glass");
+        *title.lock().unwrap() = "My own title".into();
+        assert_eq!(restore(&d, &entry, true).unwrap()["status"], "conflict");
+        assert_eq!(*title.lock().unwrap(), "My own title");
     }
 
     #[test]

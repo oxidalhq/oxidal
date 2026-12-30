@@ -158,6 +158,8 @@ Add notes when the player asks, or offer them after a rig with scenes that need 
 
 New presets stay out of the set list until the player wants them there: `app`, feature `library`, action `{"kind": "set_list", "member": true}`.
 
+Rename one of the player's own presets by sending `name` with `edit_preset`; `changes` can be empty. With Play access, `app`, feature `library`, does it without a new version. An open session records both and can put the title back.
+
 `app` reaches what the other tools do not: tempo, metronome, backing player, set list, levels, tuner, room EQ, guitars, switches, MIDI, bank and the start-up preset. Read a feature first: it shows the current values and the request format. Change only what the player asked for, and check the owner of a preset (`mine`) and its name before renaming it.
 
 After turning knobs with `adjust`, or when the player turned some, `save_changes` keeps what plays now. Use `edit_preset` for changes to the chain.

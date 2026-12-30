@@ -328,6 +328,17 @@ impl Tools {
                 Some("Clips sent to this program and takes kept in the library stay after restore.")
             }
             "remember_taste" => Some("Saved taste notes remain in the file after restore."),
+            // The session records these itself and can put them back.
+            "app"
+                if args["feature"] == "preset_details"
+                    || args["feature"] == "library"
+                        && matches!(
+                            text(&args["request"]["action"], "kind"),
+                            "rename" | "visibility" | "set_list"
+                        ) =>
+            {
+                None
+            }
             "app" | "morph" | "load_preset" | "play_scene" => {
                 Some("Live playback and settings cannot be restored by the session.")
             }
@@ -798,14 +809,11 @@ impl Tools {
             (!in_place).then_some(revision.as_str()),
         )?;
         let wanted = text(&recipe, "name").trim().to_owned();
-        let unnamed = in_place && result["saved"] == true && {
+        if in_place && result["saved"] == true {
             let new = text(&result, "revision").to_owned();
-            !self.retitle(&new, &wanted)?
-        };
+            self.retitle(&new, &wanted)?;
+        }
         if let Some(notes) = result["notes"].as_array_mut() {
-            if unnamed {
-                notes.push(json!("Saved, but the Library still shows the title from before. Rename it with app, library, after the session."));
-            }
             if mine && !lost.is_empty() {
                 notes.push(json!("This became a copy, because saving over the original would lose what is named below."));
             }
@@ -836,25 +844,22 @@ impl Tools {
             .to_owned())
     }
     /// A title that was given in the Library stays with the next version, so a new
-    /// one must be set there too. A session cannot put a title back, so it waits.
-    fn retitle(&mut self, revision: &str, wanted: &str) -> Result<bool, String> {
+    /// one must be set there too.
+    fn retitle(&mut self, revision: &str, wanted: &str) -> Result<(), String> {
         let device = self.device()?;
         let catalog = device.get("presets/catalog")?;
         let shows = list(&catalog, "items")
             .iter()
             .any(|item| item["kind"] == "rig" && item["id"] == revision && item["name"] != wanted);
         if !shows {
-            return Ok(true);
-        }
-        if device.recording.is_some() {
-            return Ok(false);
+            return Ok(());
         }
         device.post(
             "presets/catalog",
             &json!({"expected_revision": catalog["revision"], "entry_kind": "rig", "id": revision,
                 "action": {"kind": "rename", "name": wanted}}),
         )?;
-        Ok(true)
+        Ok(())
     }
     /// A copy is a preset of its own, with IDs of its own.
     fn without_ids(&self, recipe: &mut Value) {

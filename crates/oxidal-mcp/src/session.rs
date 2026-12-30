@@ -287,6 +287,7 @@ impl Session {
         }
         let mut results = Vec::new();
         let mut pending_links = std::collections::HashSet::new();
+        let mut pending_titles = std::collections::HashMap::new();
         let mut d = None;
         for (mut entry, indices) in groups.into_iter().rev() {
             let last = *indices.last().ok_or("Missing entry.")?;
@@ -351,6 +352,12 @@ impl Session {
                     {
                         entry["pending_links"] = json!(true);
                     }
+                    if let Some(title) = entry["after"]["revision"]
+                        .as_str()
+                        .and_then(|saved| pending_titles.get(saved))
+                    {
+                        entry["pending_title"] = Value::clone(title);
+                    }
                     presets::restore(device, &entry, apply)
                 } else {
                     Err("Unknown session object.".into())
@@ -376,6 +383,13 @@ impl Session {
                 && let Some(first) = entry["link_preset"]["first"].as_str()
             {
                 pending_links.insert(first.to_owned());
+            }
+            if !apply
+                && outcome["status"] == "ready"
+                && entry["kind"] == "rename"
+                && let Some(id) = entry["request"]["id"].as_str()
+            {
+                pending_titles.insert(id.to_owned(), entry["before"]["value"].clone());
             }
             outcome["kind"] = entry["kind"].clone();
             outcome["target"] = entry["target"].clone();
