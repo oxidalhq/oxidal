@@ -358,6 +358,7 @@ impl Owner {
         let mut child = self.change.spawn_worker(AudioChangeOwner::Effects, || {
             tokio::process::Command::new(executable)
                 .envs(self.media_dir.iter().map(|dir| ("OXIDAL_MEDIA_DIR", dir)))
+                .envs([self.levels.mute_for_start()])
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::inherit())
@@ -768,6 +769,7 @@ impl Owner {
                     .ok_or("Missing effects configuration")?
                     .stream
                     .hear_yourself = monitor.hear_yourself;
+                self.levels.follow_mute(&monitor);
                 if let Some(levels) = self.levels.confirm(&command, monitor.levels)?
                     && let Some(configured) = self.state.configured.as_mut()
                 {

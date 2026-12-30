@@ -247,21 +247,21 @@ pub(super) async fn update(
     } else {
         update.output_muted
     };
-    if let Some(enabled) = muted
-        && let Err(error) =
-            crate::player::send_utility(&shared, HostUtility::OutputMute { enabled }).await
-    {
-        return refused(error);
-    }
-    if let Err(error) = crate::player::send_utility(
-        &shared,
-        HostUtility::Tuner {
-            enabled: update.enabled,
-        },
-    )
-    .await
-    {
-        return refused(error);
+    let listen = HostUtility::Tuner {
+        enabled: update.enabled,
+    };
+    let mute = muted.map(|enabled| HostUtility::OutputMute { enabled });
+    // The tuner is on while its own mute changes, so that mute is never taken
+    // for the player's: it opens first and closes last.
+    let commands = if update.enabled {
+        [Some(listen), mute]
+    } else {
+        [mute, Some(listen)]
+    };
+    for command in commands.into_iter().flatten() {
+        if let Err(error) = crate::player::send_utility(&shared, command).await {
+            return refused(error);
+        }
     }
     let mut state = current(&shared);
     // Telemetry is a moment behind the command just sent.

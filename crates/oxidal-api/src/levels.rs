@@ -15,7 +15,7 @@ use oxidal_audio::tools::{HostLevels, Transpose};
 use std::{
     io::Write,
     path::PathBuf,
-    sync::{Arc, RwLock},
+    sync::{Arc, Mutex, PoisonError, RwLock},
 };
 
 #[derive(Debug)]
@@ -26,6 +26,9 @@ pub(crate) struct Levels {
     value: RwLock<HostLevels>,
     transpose: RwLock<Transpose>,
     change: tokio::sync::Mutex<()>,
+    /// Whether the player muted the outputs. Every new worker starts this way.
+    muted: Mutex<bool>,
+    mute_saver: crate::background_save::Saver<bool>,
     /// The venue EQ the outputs use now (saved profile or live preview),
     /// attached to every stream start. Persisted by the venue store.
     venue: RwLock<Option<oxidal_audio::venue::VenueApplied>>,
@@ -49,7 +52,10 @@ impl Levels {
             setting.revision = setting.revision.wrapping_add(1);
         }
         let file = path.clone();
+        let mute = path.with_extension("mute");
         Self {
+            muted: Mutex::new(mute_kept(&mute, boot().as_deref())),
+            mute_saver: crate::background_save::Saver::new(move |muted| keep_mute(&mute, muted)),
             saver: crate::background_save::Saver::new(move |levels| write(&file, &levels)),
             transpose: RwLock::new(setting),
             change: Default::default(),
@@ -64,6 +70,26 @@ impl Levels {
     pub(crate) fn set_venue(&self, venue: Option<oxidal_audio::venue::VenueApplied>) {
         if let Ok(mut current) = self.venue.write() {
             *current = venue;
+        }
+    }
+    /// What a new worker needs to know before it opens the outputs.
+    pub(crate) fn mute_for_start(&self) -> (&'static str, &'static str) {
+        let muted = *self.muted.lock().unwrap_or_else(PoisonError::into_inner);
+        (
+            oxidal_audio::tools::START_MUTED_ENV,
+            if muted { "1" } else { "0" },
+        )
+    }
+    /// Remember Mute as the worker confirmed it. The tuner mutes the outputs
+    /// too, but only while it is open, so its mute is not the player's.
+    pub(crate) fn follow_mute(&self, host: &oxidal_audio::tools::HostState) {
+        if host.tuner_enabled {
+            return;
+        }
+        let mut muted = self.muted.lock().unwrap_or_else(PoisonError::into_inner);
+        if *muted != host.output_muted {
+            *muted = host.output_muted;
+            self.mute_saver.put(host.output_muted);
         }
     }
     pub(crate) fn current(&self) -> HostLevels {
@@ -176,7 +202,34 @@ impl Levels {
         Ok(())
     }
     pub(crate) fn settle(&self) -> Result<(), String> {
-        self.saver.settle()
+        self.saver.settle().and(self.mute_saver.settle())
+    }
+}
+
+/// Names this start of the computer. Absent where Linux does not provide it.
+fn boot() -> Option<String> {
+    std::fs::read_to_string("/proc/sys/kernel/random/boot_id")
+        .ok()
+        .map(|id| id.trim().to_owned())
+        .filter(|id| !id.is_empty())
+}
+/// Mute lasts until the computer itself restarts. After that the outputs open,
+/// so a device without a screen is never silent for a reason nobody can see.
+fn mute_kept(path: &std::path::Path, boot: Option<&str>) -> bool {
+    boot.is_some_and(|boot| std::fs::read_to_string(path).is_ok_and(|kept| kept == boot))
+}
+fn keep_mute(path: &std::path::Path, muted: bool) -> Result<(), String> {
+    match boot().filter(|_| muted) {
+        Some(boot) => {
+            let temporary = path.with_extension("mute.tmp");
+            std::fs::write(&temporary, boot)
+                .and_then(|()| std::fs::rename(&temporary, path))
+                .map_err(|e| e.to_string())
+        }
+        None => match std::fs::remove_file(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+            _ => Ok(()),
+        },
     }
 }
 
@@ -402,6 +455,53 @@ mod tests {
             }
         );
         assert!(!next.current().mono);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn a_new_worker_starts_muted_only_when_the_player_muted_the_outputs() {
+        let root = std::env::temp_dir().join(format!("oxidal-mute-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let store = Levels::load(root.join("levels.json"));
+        let host = |tuner_enabled, output_muted| {
+            let mut host =
+                oxidal_audio::tools::HostSignal::new(48_000, true, HostLevels::default());
+            host.command(HostUtility::Tuner {
+                enabled: tuner_enabled,
+            });
+            host.command(HostUtility::OutputMute {
+                enabled: output_muted,
+            });
+            host.state()
+        };
+        assert_eq!(store.mute_for_start().1, "0");
+        store.follow_mute(&host(true, true));
+        assert_eq!(store.mute_for_start().1, "0", "the tuner's mute is its own");
+        store.follow_mute(&host(false, true));
+        assert_eq!(store.mute_for_start().1, "1");
+        store.follow_mute(&host(true, false));
+        assert_eq!(store.mute_for_start().1, "1");
+        store.follow_mute(&host(false, false));
+        assert_eq!(store.mute_for_start().1, "0");
+        store.settle().unwrap();
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn mute_outlives_oxidal_but_not_a_restart_of_the_computer() {
+        let root = std::env::temp_dir().join(format!("oxidal-kept-mute-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("levels.mute");
+        assert!(!mute_kept(&path, Some("first")));
+        std::fs::write(&path, "first").unwrap();
+        assert!(mute_kept(&path, Some("first")));
+        assert!(!mute_kept(&path, Some("second")));
+        assert!(!mute_kept(&path, None));
+        keep_mute(&path, false).unwrap();
+        assert!(!path.exists());
+        keep_mute(&path, false).unwrap();
+        if let Some(boot) = boot() {
+            keep_mute(&path, true).unwrap();
+            assert!(mute_kept(&path, Some(&boot)));
+        }
         std::fs::remove_dir_all(root).unwrap();
     }
     #[test]

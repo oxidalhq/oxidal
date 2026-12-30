@@ -333,6 +333,9 @@ pub struct HostState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tuner: Option<TunerReading>,
 }
+/// Set to 1 for a worker that must open its outputs muted.
+pub const START_MUTED_ENV: &str = "OXIDAL_OUTPUT_MUTED";
+
 #[derive(Debug)]
 pub struct HostSignal {
     pitch: oxidal_pitch_core::Pitch,
@@ -643,7 +646,10 @@ impl HostSignal {
     /// level. ALSA may begin after only a few queued periods, so the envelope
     /// belongs before sample encoding rather than around device open/close.
     #[cfg(any(feature = "alsa", feature = "qualification"))]
-    pub(crate) fn begin_output(&mut self) {
+    /// The daemon says when the player muted the outputs before this worker
+    /// started. They are then silent from the first sample.
+    pub(crate) fn begin_output(&mut self, muted: bool) {
+        self.output_muted = muted;
         self.monitor_gain.current = 0.0;
         self.monitor_gain.target = if self.output_muted { 0.0 } else { 1.0 };
     }
@@ -1078,9 +1084,25 @@ mod host_tests {
     }
     #[test]
     #[cfg(any(feature = "alsa", feature = "qualification"))]
+    fn a_stream_that_starts_muted_is_silent_from_the_first_sample() {
+        let mut signal = HostSignal::new(48000, true, HostLevels::default());
+        signal.begin_output(true);
+        assert!(signal.state().output_muted);
+        for _ in 0..40 {
+            let (mut left, mut right) = ([0.25; 128], [0.25; 128]);
+            signal.output(&mut left, &mut right);
+            assert_eq!((left, right), ([0.0; 128], [0.0; 128]));
+        }
+        signal.command(HostUtility::OutputMute { enabled: false });
+        let (mut left, mut right) = ([0.25; 128], [0.25; 128]);
+        signal.output(&mut left, &mut right);
+        assert!(left[127] > 0.0);
+    }
+    #[test]
+    #[cfg(any(feature = "alsa", feature = "qualification"))]
     fn a_new_output_stream_fades_in_without_a_sample_step() {
         let mut signal = HostSignal::new(48000, true, HostLevels::default());
-        signal.begin_output();
+        signal.begin_output(false);
         let (mut left, mut right) = ([0.25; 64], [0.25; 64]);
         signal.output(&mut left, &mut right);
         assert!(left[0] > 0.0 && left[0] < 0.001);

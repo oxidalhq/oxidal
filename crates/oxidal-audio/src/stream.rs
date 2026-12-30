@@ -138,7 +138,9 @@ impl Duplex {
             config.hear_yourself,
             config.levels,
         );
-        host.begin_output();
+        host.begin_output(
+            std::env::var(crate::tools::START_MUTED_ENV).is_ok_and(|muted| muted == "1"),
+        );
         host.start_venue(config.venue);
         host.attach_backing(crate::backing::start(
             config.input.sample_rate,

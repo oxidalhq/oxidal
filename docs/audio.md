@@ -150,6 +150,14 @@ under any preset.
 - In tests the detector resolves synthetic string tones to within 0.2 cents.
   It has not been compared with a reference tuner on real instruments.
 
+## Mute
+
+Mute silences the outputs and leaves everything else running. It stays on when
+you load another preset or bank, and when Oxidal itself restarts: the outputs
+are silent from the first sample. It ends when you turn it off or when the
+device itself restarts, so a device without a screen is never silent for a
+reason nobody can see. The tuner's own mute ends with the tuner.
+
 ## Output protection
 
 The live ALSA path limits sample peaks after master volume to −1 dBFS. Both channels use the same gain. The guard uses the current buffer and releases over roughly 120 ms per time constant. It adds no extra buffer. This is a sample limit, not a true-peak measurement.

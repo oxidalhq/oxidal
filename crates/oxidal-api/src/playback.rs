@@ -338,6 +338,7 @@ impl Owner {
                 .envs(self.media_dir.iter().map(|dir| ("OXIDAL_MEDIA_DIR", dir)))
                 .env("OXIDAL_PRESET_DIR", &root)
                 .env("OXIDAL_PROTECT", if self.protect.on() { "1" } else { "0" })
+                .envs([self.levels.mute_for_start()])
                 .env("OXIDAL_QUALIFICATION_DATA", &data)
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
@@ -886,6 +887,7 @@ impl Owner {
         if let Some(settings) = &mut self.state.configured {
             settings.stream.hear_yourself = monitor.hear_yourself;
         }
+        self.levels.follow_mute(&monitor);
         if let Some(levels) = self.levels.confirm(&command, monitor.levels)?
             && let Some(configured) = self.state.configured.as_mut()
         {
