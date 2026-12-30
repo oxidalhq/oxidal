@@ -41,6 +41,8 @@ type Props = {
   loading?: boolean;
   source?: BlockSource;
   power: ReactNode;
+  /** Which scenes the knobs change. */
+  scope?: ReactNode;
   onChange: (id: string, value: number) => void;
   onAll: () => void;
   onRouting: () => void;
@@ -112,6 +114,7 @@ export function FocusEffect({
   loading,
   source,
   power,
+  scope,
   onChange,
   onAll,
   onRouting,
@@ -152,6 +155,7 @@ export function FocusEffect({
           </BlockIdentity>
         }
         power={power}
+        scope={scope}
         actions={
           <>
             {hasGraph && (

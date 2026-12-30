@@ -340,10 +340,27 @@ rig at the same scene, with your pins in place.
 Scene pads change the routing inside the playing preset. **Update scene** keeps
 the current routing in that scene. **Save** saves the whole preset.
 
-Each scene has its own knob values. When you turn one of those knobs and choose
-another scene, your change stays with the scene you made it in, unsaved, and
-comes back with that scene in this browser. Press the playing scene again to go
-back to its saved values.
+A knob you turn belongs to the scene that is playing. The other scenes keep
+their own value, and your change comes back with its scene until you save it.
+The same goes for switching a block on or off. Press the playing scene again to
+go back to its saved values.
+
+**Changes** above the knobs says what a turn will do:
+
+- **This scene** is the choice each time you open the Rig.
+- **All scenes** gives every scene the same value.
+
+Some changes always reach every scene:
+
+- a move from a MIDI or expression pedal, so a wah or volume pedal does not
+  jump when the scene changes. A knob that the scenes already hold separately
+  stays separate;
+- an amp's own controls, such as its gain and tone. A scene can hold a
+  capture's **Input gain**, **Output gain** and **Mix**;
+- knobs beyond the 32 that a preset's scenes can hold together;
+- moving or deleting a block.
+
+The panel names the knobs that cannot differ between scenes.
 
 In Focus, **Scenes** lists every scene, then what you can do with them:
 

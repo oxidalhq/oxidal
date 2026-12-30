@@ -14,6 +14,7 @@ import '../../web/src/features/rig/focus.css';
 import { FocusCapture } from '../../web/src/features/rig/FocusCapture';
 import { FocusEffect } from '../../web/src/features/rig/FocusEffect';
 import { FocusRouting } from '../../web/src/features/rig/FocusRouting';
+import { KnobScope } from '../../web/src/features/rig/KnobScope';
 import type { RigViewProps } from '../../web/src/features/rig/useMixedRigSession';
 import { forgetPacks } from '../../web/src/features/rig/usePackModels';
 
@@ -41,11 +42,46 @@ function Power({ name }: { name: string }) {
   );
 }
 
+type Knobs = { label: string; own: boolean }[];
+
+/** Which scenes a turned knob changes, as the app shows it. */
+function Scope({ knobs, held = 1 }: { knobs: Knobs; held?: number }) {
+  const [scope, setScope] = useState<'scene' | 'preset'>('scene');
+  const scene = (id: string, name: string) => ({
+    id,
+    name,
+    controls: Array.from({ length: held }, (_, i) => ({
+      node: 'block' + i,
+      symbol: 'gain',
+      value: 0,
+    })),
+  });
+  const scenes = [scene('verse', 'Verse'), scene('chorus', 'Chorus')];
+  const session = {
+    rig: { knobScope: scope, setKnobScope: setScope },
+    vm: {
+      state: { control: { scenes: { scenes } } },
+      soundingScene: scenes[1],
+    },
+  } as unknown as RigViewProps;
+  return <KnobScope {...session} knobs={knobs} onEditScenes={none} />;
+}
+const own = (...labels: string[]): Knobs =>
+  labels.map((label) => ({ label, own: true }));
+const shared = (...labels: string[]): Knobs =>
+  labels.map((label) => ({ label, own: false }));
+
 const echoSummary = effectSummary({ uri: 'urn:oxidal:plugin:echo#stereo' });
 
 const start = { time: 375, feedback: 42, mix: 28, tone: 60 };
 
-function EchoPanel({ loading = false }: { loading?: boolean }) {
+function EchoPanel({
+  loading = false,
+  scope,
+}: {
+  loading?: boolean;
+  scope?: ReactNode;
+}) {
   const [values, setValues] = useState<Record<string, number>>(start);
   const setting = (id: string, label: string, max: number, unit: string) => ({
     id,
@@ -82,6 +118,7 @@ function EchoPanel({ loading = false }: { loading?: boolean }) {
           repo: 'https://github.com/oxidalhq/oxidal',
         }}
         power={<Power name="Echo" />}
+        scope={scope}
         onChange={(id, value) => setValues((v) => ({ ...v, [id]: value }))}
         onAll={none}
         onRouting={none}
@@ -102,7 +139,13 @@ const target = (name: string) => ({
   parameter: 'block:amp:' + name,
 });
 
-function AmpPanel({ tone = false }: { tone?: boolean }) {
+function AmpPanel({
+  tone = false,
+  scope,
+}: {
+  tone?: boolean;
+  scope?: ReactNode;
+}) {
   const [values, setValues] = useState<Record<string, number>>(opening);
   const ids = Object.keys(names) as (keyof typeof names)[];
   const session = {
@@ -152,6 +195,7 @@ function AmpPanel({ tone = false }: { tone?: boolean }) {
         disabled={false}
         busy={false}
         power={<Power name="Studio amp" />}
+        scope={scope}
         visual={null}
         irStereo={null}
         onChange={(id, value) => {
@@ -200,6 +244,54 @@ export const Amp: StoryObj<typeof meta> = {
     await userEvent.keyboard('{ArrowRight}');
     await expect(input).toHaveAttribute('aria-valuetext', '0.1 dB');
   },
+};
+
+/** In a preset with scenes, a turned knob belongs to the playing scene. */
+export const KnobsInAScene: StoryObj<typeof meta> = {
+  render: () => (
+    <EchoPanel
+      scope={<Scope knobs={own('Time', 'Feedback', 'Mix', 'Tone')} />}
+    />
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', { name: /^Changes: Chorus only/ }),
+    );
+    await userEvent.click(
+      await screen.findByRole('radio', { name: 'All scenes' }),
+    );
+    await expect(
+      await canvas.findByRole('button', { name: /^Changes: all scenes/ }),
+    ).toBeVisible();
+  },
+};
+
+/** An amp's own controls are shared; a scene can hold its levels. */
+export const AmpInAScene: StoryObj<typeof meta> = {
+  render: () => (
+    <AmpPanel
+      scope={
+        <Scope
+          knobs={[
+            ...own('Input gain', 'Output gain', 'Mix'),
+            ...shared('Gain', 'Bass', 'Mid', 'Treble'),
+          ]}
+        />
+      }
+    />
+  ),
+};
+
+/** The scenes hold all the knobs they can, so these stay shared. */
+export const ScenesFull: StoryObj<typeof meta> = {
+  render: () => (
+    <EchoPanel
+      scope={
+        <Scope held={32} knobs={shared('Time', 'Feedback', 'Mix', 'Tone')} />
+      }
+    />
+  ),
 };
 
 const mergeAt = (side: string, port: number) => ({

@@ -250,7 +250,8 @@ Open a scene's menu in Rig to manage scenes without leaving the preset:
 
 Scene edits wait until you save or discard pending **Update scene** changes.
 
-A scene can also keep values for plugin controls (up to 32). Its settings
+A scene can also keep values for block controls (up to 32). Turning a knob in
+the Rig [adds it](interface.md#scenes-and-ready-presets). Its settings
 list shows each as **glides** for smooth controls or **switches when silent**
 for stepped ones. See [scene changes and stepped controls](lv2.md#scene-changes).
 

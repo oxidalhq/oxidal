@@ -43,6 +43,7 @@ import { BlockPresetSettings } from './BlockPresetSettings';
 import { FocusCapture } from './FocusCapture';
 import { FocusEffect } from './FocusEffect';
 import { FocusRouting } from './FocusRouting';
+import { KnobScope } from './KnobScope';
 import { LiveLv2Panel } from './LiveLv2Panel';
 import { key, rigBusy } from './mixedRigViewModel';
 import { NativeLoad } from './NativeLoad';
@@ -88,7 +89,12 @@ export function BlockBox({
   vm,
   focus,
   fixed = false,
-}: RigViewProps & { focus?: boolean; fixed?: boolean }) {
+  onEditScenes,
+}: RigViewProps & {
+  focus?: boolean;
+  fixed?: boolean;
+  onEditScenes?: () => void;
+}) {
   const { command, selectLaneTile, setPicker } = rig;
   const {
     eqBlock,
@@ -363,6 +369,17 @@ export function BlockBox({
       />
     </BlockPower>
   );
+  const scope = (
+    <KnobScope
+      rig={rig}
+      vm={vm}
+      knobs={(effect
+        ? knobs.flatMap(({ id }) => lv2.live.get(id) ?? [])
+        : visibleControls.filter((c) => !c.toggle)
+      ).map((c) => ({ label: controlLabel(c.label), own: !!c.per_scene }))}
+      onEditScenes={onEditScenes}
+    />
+  );
   const everything = (
     <>
       {/* LV2 has one authoritative editor. The old generic editor repeated
@@ -437,6 +454,7 @@ export function BlockBox({
           onRouting={() => setRouting(true)}
           onReplace={change}
           power={power}
+          scope={scope}
           visual={<BlockEq rig={rig} vm={vm} />}
           irStereo={irStereo}
         />
@@ -463,119 +481,123 @@ export function BlockBox({
           glyph={glyphFor(selectedView.block.kind, label)}
           source={source}
           power={power}
+          scope={scope}
         />
       ) : (
-        <BlockPanel
-          className="rounded-xl border border-border bg-card [.rig-sheet_&]:rounded-none [.rig-sheet_&]:border-0 [.rig-sheet_&]:bg-transparent"
-          title={label}
-          caption={caption}
-          position={where}
-          source={source}
-          glyph={glyphFor(selectedView.block.kind, label)}
-          on={on}
-          onPrevious={at > 0 ? () => go(at - 1) : undefined}
-          onNext={
-            at >= 0 && at < blocks.length - 1 ? () => go(at + 1) : undefined
-          }
-          onMinimise={() => setMinimised(true)}
-          minimised={minimised}
-          onExpand={() => setMinimised(false)}
-          preview={tiles
-            .map(
-              (c) =>
-                // Device values arrive as 32-bit floats (0.3440000116825104):
-                // show at most two decimals, as the tiles do.
-                `${c.label} ${typeof c.value === 'number' ? Number(c.value.toFixed(2)) : c.value}${c.unit ? ` ${c.unit}` : ''}`,
-            )
-            .join(' · ')}
-          renderSwitch={(id) => (
-            // A disabled switch shows no tooltip, so its wrapper says why.
-            <span
-              title={
-                vm.protected
-                  ? 'Protect is on: turn it off to switch blocks'
-                  : !(bypass || selectedView.branch)
-                    ? 'The device reports no on and off control for this block.'
-                    : undefined
-              }
-            >
-              <Switch
-                id={id}
-                aria-label={`${label} on`}
-                checked={on}
-                disabled={
-                  busy || vm.protected || !(bypass || selectedView.branch)
+        <>
+          {scope}
+          <BlockPanel
+            className="rounded-xl border border-border bg-card [.rig-sheet_&]:rounded-none [.rig-sheet_&]:border-0 [.rig-sheet_&]:bg-transparent"
+            title={label}
+            caption={caption}
+            position={where}
+            source={source}
+            glyph={glyphFor(selectedView.block.kind, label)}
+            on={on}
+            onPrevious={at > 0 ? () => go(at - 1) : undefined}
+            onNext={
+              at >= 0 && at < blocks.length - 1 ? () => go(at + 1) : undefined
+            }
+            onMinimise={() => setMinimised(true)}
+            minimised={minimised}
+            onExpand={() => setMinimised(false)}
+            preview={tiles
+              .map(
+                (c) =>
+                  // Device values arrive as 32-bit floats (0.3440000116825104):
+                  // show at most two decimals, as the tiles do.
+                  `${c.label} ${typeof c.value === 'number' ? Number(c.value.toFixed(2)) : c.value}${c.unit ? ` ${c.unit}` : ''}`,
+              )
+              .join(' · ')}
+            renderSwitch={(id) => (
+              // A disabled switch shows no tooltip, so its wrapper says why.
+              <span
+                title={
+                  vm.protected
+                    ? 'Protect is on: turn it off to switch blocks'
+                    : !(bypass || selectedView.branch)
+                      ? 'The device reports no on and off control for this block.'
+                      : undefined
                 }
-                onCheckedChange={toggle}
+              >
+                <Switch
+                  id={id}
+                  aria-label={`${label} on`}
+                  checked={on}
+                  disabled={
+                    busy || vm.protected || !(bypass || selectedView.branch)
+                  }
+                  onCheckedChange={toggle}
+                />
+              </span>
+            )}
+            onChange={change}
+            changeDisabled={busy}
+            onAllControls={() =>
+              allControls.inPlace ? allControls.toggle() : setAll(true)
+            }
+            allControls={allControls.open ? everything : undefined}
+            controlCount={visibleControls.length}
+            actions={
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label="Routing…"
+                title="Routing: split, add a path, move or remove"
+                onClick={() => setRouting(true)}
+              >
+                ⋯
+              </Button>
+            }
+            visualEditor={
+              hasEq ? (
+                <div className="grid min-w-0 gap-2">
+                  <BlockEq rig={rig} vm={vm} />
+                  {irStereo}
+                </div>
+              ) : undefined
+            }
+            visual={
+              !hasEq && (tiles.length || irStereo) ? (
+                <div className="flex h-full min-h-0 flex-col gap-2">
+                  {tiles.length > 0 && (
+                    <VisualControl
+                      kind={kind}
+                      role={lv2.layout?.role}
+                      controls={drawn}
+                      onControl={setValue}
+                      disabled={controlsBusy}
+                      className={cn(
+                        blockPanelVisualClass,
+                        'min-h-0 flex-1',
+                        !on && 'text-muted-foreground',
+                      )}
+                    />
+                  )}
+                  {irStereo}
+                </div>
+              ) : undefined
+            }
+            controls={tiles.map((c) => (
+              <BlockPanelControl
+                key={c.id}
+                caption={c.label}
+                field={{
+                  label: `${label} ${c.label}`,
+                  value: c.value,
+                  min: c.min,
+                  max: c.max,
+                  step: c.step ?? 0.5,
+                  fine: (c.step ?? 0.5) / 5,
+                  unit: c.unit,
+                  digits: c.step && c.step >= 1 ? 0 : 1,
+                  disabled: controlsBusy,
+                  onChange: (value) => setValue(c.id, value),
+                }}
               />
-            </span>
-          )}
-          onChange={change}
-          changeDisabled={busy}
-          onAllControls={() =>
-            allControls.inPlace ? allControls.toggle() : setAll(true)
-          }
-          allControls={allControls.open ? everything : undefined}
-          controlCount={visibleControls.length}
-          actions={
-            <Button
-              size="sm"
-              variant="outline"
-              aria-label="Routing…"
-              title="Routing: split, add a path, move or remove"
-              onClick={() => setRouting(true)}
-            >
-              ⋯
-            </Button>
-          }
-          visualEditor={
-            hasEq ? (
-              <div className="grid min-w-0 gap-2">
-                <BlockEq rig={rig} vm={vm} />
-                {irStereo}
-              </div>
-            ) : undefined
-          }
-          visual={
-            !hasEq && (tiles.length || irStereo) ? (
-              <div className="flex h-full min-h-0 flex-col gap-2">
-                {tiles.length > 0 && (
-                  <VisualControl
-                    kind={kind}
-                    role={lv2.layout?.role}
-                    controls={drawn}
-                    onControl={setValue}
-                    disabled={controlsBusy}
-                    className={cn(
-                      blockPanelVisualClass,
-                      'min-h-0 flex-1',
-                      !on && 'text-muted-foreground',
-                    )}
-                  />
-                )}
-                {irStereo}
-              </div>
-            ) : undefined
-          }
-          controls={tiles.map((c) => (
-            <BlockPanelControl
-              key={c.id}
-              caption={c.label}
-              field={{
-                label: `${label} ${c.label}`,
-                value: c.value,
-                min: c.min,
-                max: c.max,
-                step: c.step ?? 0.5,
-                fine: (c.step ?? 0.5) / 5,
-                unit: c.unit,
-                digits: c.step && c.step >= 1 ? 0 : 1,
-                disabled: controlsBusy,
-                onChange: (value) => setValue(c.id, value),
-              }}
-            />
-          ))}
-        />
+            ))}
+          />
+        </>
       )}
       <DockableSheet
         id="all-controls"

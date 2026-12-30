@@ -17,6 +17,7 @@ export function BlockPanelGroups({
   identity,
   power,
   actions,
+  scope,
   children,
   className,
 }: {
@@ -25,6 +26,8 @@ export function BlockPanelGroups({
   /** The on and off switch, in a `BlockPower` row. */
   power?: ReactNode;
   actions: ReactNode;
+  /** Which scenes the knobs change, in a preset with scenes. */
+  scope?: ReactNode;
   /** The graph, knobs and settings. */
   children: ReactNode;
   className?: string;
@@ -46,6 +49,7 @@ export function BlockPanelGroups({
         data-slot="block-panel-settings"
         className="order-first grid min-w-0 content-center gap-1 rounded-lg border border-border bg-background px-3 py-2 @min-[570px]:order-none"
       >
+        {scope}
         {children}
       </div>
     </div>

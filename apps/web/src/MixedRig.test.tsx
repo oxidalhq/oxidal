@@ -2060,115 +2060,95 @@ it('recalls a scene with every drafted level and effect setting, not only the fi
   );
 });
 
-it.each(['on this screen', 'by footswitch'])(
-  'keeps a turned knob with its scene when another is chosen %s',
-  async (where) => {
-    const target = { kind: 'lv2', node: 'dirt', symbol: 'wet_mix' } as const;
-    const range = {
-      minimum: 0,
-      maximum: 4,
-      integer: false,
-      logarithmic: false,
-    };
-    const { state } = twoPaths(
-      [
-        {
-          ...range,
-          index: 0,
-          symbol: 'wet_mix',
-          name: 'Wet level',
-          control: true,
-          input: true,
-          audio: false,
-          output: false,
-          toggled: false,
-          latency: false,
-          default: 0,
-        },
-      ],
-      [
-        {
-          ...range,
-          target,
-          label: 'wet_mix',
-          value: 0,
-          display: '0',
-          toggle: false,
-        },
-      ],
-    );
-    const gains = [{ node: 'merge-left', port: 1, value: 1 }];
-    const scene = (id: string, name: string, value: number) => ({
-      id,
-      name,
-      gains,
-      controls: [{ node: 'dirt', symbol: 'wet_mix', value }],
-    });
-    state.control!.scenes = {
-      fade_ms: 15,
-      scenes: [scene('scene-1', 'Clean', 0), scene('scene-2', 'Lead', 2)],
-      branches: [{ id: 'amp', name: 'Amp', gains }],
-    };
-    state.control!.scene = 'scene-1';
-    // Like the engine: a scene writes its saved values over what was turned.
-    let live = state;
-    const choose = (id: string) => {
+it('turns a knob in the playing scene, or in every scene when asked', async () => {
+  const target = { kind: 'lv2', node: 'dirt', symbol: 'wet_mix' } as const;
+  const range = {
+    minimum: 0,
+    maximum: 4,
+    integer: false,
+    logarithmic: false,
+  };
+  const { state } = twoPaths(
+    [
+      {
+        ...range,
+        index: 0,
+        symbol: 'wet_mix',
+        name: 'Wet level',
+        control: true,
+        input: true,
+        audio: false,
+        output: false,
+        toggled: false,
+        latency: false,
+        default: 0,
+      },
+    ],
+    [
+      {
+        ...range,
+        target,
+        label: 'wet_mix',
+        value: 0,
+        display: '0',
+        toggle: false,
+      },
+    ],
+  );
+  const gains = [{ node: 'merge-left', port: 1, value: 1 }];
+  const scene = (id: string, name: string, value: number) => ({
+    id,
+    name,
+    gains,
+    controls: [{ node: 'dirt', symbol: 'wet_mix', value }],
+  });
+  state.control!.scenes = {
+    fade_ms: 15,
+    scenes: [scene('scene-1', 'Clean', 0), scene('scene-2', 'Lead', 2)],
+    branches: [{ id: 'amp', name: 'Amp', gains }],
+  };
+  state.control!.scene = 'scene-1';
+  let live = state;
+  vi.mocked(rigAudioCommand).mockImplementation(async (_, action) => {
+    if (action.kind === 'control') {
       live = structuredClone(live);
-      live.control!.scene = id;
       live.control!.revision++;
       live.control!.controls.find(
-        (c) => JSON.stringify(c.target) === JSON.stringify(target),
-      )!.value = id === 'scene-1' ? 0 : 2;
+        (c) =>
+          JSON.stringify(c.target) === JSON.stringify(action.command.target),
+      )!.value = action.command.value;
       vi.mocked(rigAudioState).mockResolvedValue(live);
-    };
-    vi.mocked(rigAudioCommand).mockImplementation(async (_, action) => {
-      if (action.kind === 'scene') choose(action.command.scene);
-      if (action.kind === 'control') {
-        live = structuredClone(live);
-        live.control!.revision++;
-        live.control!.controls.find(
-          (c) =>
-            JSON.stringify(c.target) === JSON.stringify(action.command.target),
-        )!.value = action.command.value;
-        vi.mocked(rigAudioState).mockResolvedValue(live);
-      }
-      return live;
-    });
-    const pad = (name: string) => screen.findByRole('button', { name });
-    await waitFor(async () => expect(await pad('Scene 2: Lead')).toBeEnabled());
-    fireEvent.click(
-      await within(
-        await screen.findByRole('group', { name: 'Signal chain' }),
-      ).findByRole('button', { name: /^dirt(?: |$)/i }),
-    );
-    await openAllControls();
-    const knob = await screen.findByRole('slider', { name: 'Wet level' });
-    fireEvent.keyDown(knob, { key: 'End' });
-    await waitFor(() => expect(knob).toHaveAttribute('aria-valuenow', '4'));
-    closeTop();
-    if (where === 'by footswitch') act(() => choose('scene-2'));
-    else fireEvent.click(await pad('Scene 2: Lead'));
-    await waitFor(() =>
-      expect(
-        JSON.parse(sessionStorage.getItem('oxidal.mixed.scene-draft')!)
-          .controls,
-      ).toEqual({
-        'scene-1': [{ node: 'dirt', symbol: 'wet_mix', value: 4 }],
-      }),
-    );
-    // Back in the first scene, the turned knob comes back with it.
-    fireEvent.click(await pad('Scene 1: Clean'));
-    await waitFor(() =>
-      expect(vi.mocked(rigAudioCommand)).toHaveBeenLastCalledWith(
-        expect.anything(),
-        expect.objectContaining({
-          kind: 'control',
-          command: expect.objectContaining({ target, value: 4 }),
-        }),
-      ),
-    );
-  },
-);
+    }
+    return live;
+  });
+  fireEvent.click(
+    await within(
+      await screen.findByRole('group', { name: 'Signal chain' }),
+    ).findByRole('button', { name: /^dirt(?: |$)/i }),
+  );
+  await openAllControls();
+  const knob = await screen.findByRole('slider', { name: 'Wet level' });
+  const sent = () =>
+    vi
+      .mocked(rigAudioCommand)
+      .mock.calls.map(([, action]) => action)
+      .filter((action) => action.kind === 'control')
+      .map((action) => [action.command.value, action.command.scope]);
+  fireEvent.keyDown(knob, { key: 'End' });
+  await waitFor(() => expect(sent()).toEqual([[4, undefined]]));
+  await waitFor(() => expect(knob).toHaveAttribute('aria-valuenow', '4'));
+  closeTop();
+  fireEvent.click(
+    await screen.findByRole('button', { name: /^Changes: Clean only/ }),
+  );
+  fireEvent.click(await screen.findByRole('radio', { name: 'All scenes' }));
+  await screen.findByRole('button', { name: /^Changes: all scenes/ });
+  await openAllControls();
+  fireEvent.keyDown(await screen.findByRole('slider', { name: 'Wet level' }), {
+    key: 'Home',
+  });
+  await waitFor(() => expect(sent().at(-1)).toEqual([0, 'all_scenes']));
+});
 
 it('opens the shared LV2 panel and keeps a live adjustment on the selected node and port', async () => {
   const port = (

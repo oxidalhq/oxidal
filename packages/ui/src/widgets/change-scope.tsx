@@ -29,6 +29,8 @@ export function ChangeScope({
   onScope,
   onEditScenes,
   size = 'sm',
+  presetName = 'Whole preset',
+  sceneAbout,
   className,
 }: {
   scope: ChangeScopeValue;
@@ -36,9 +38,14 @@ export function ChangeScope({
   sceneName: string;
   sceneColour?: string;
   onScope: (scope: ChangeScopeValue) => void;
-  onEditScenes: () => void;
+  /** Leave out where the scenes cannot be edited from here. */
+  onEditScenes?: () => void;
   /** `xs` for a slim bar; touch screens keep the full target either way. */
   size?: 'sm' | 'xs';
+  /** What to call the choice that reaches every scene. */
+  presetName?: string;
+  /** What This scene covers, where it is not the whole chain. */
+  sceneAbout?: string;
   className?: string;
 }) {
   const [open, setOpen] = React.useState(false);
@@ -46,13 +53,15 @@ export function ChangeScope({
   const options: { value: ChangeScopeValue; name: string; about: string }[] = [
     {
       value: 'preset',
-      name: 'Whole preset',
+      name: presetName,
       about: 'Every scene hears the change.',
     },
     {
       value: 'scene',
       name: 'This scene',
-      about: `Only ${sceneName} changes: on or off, branch levels, values and blocks you add. Moving or removing a block still changes the whole preset.`,
+      about:
+        sceneAbout ??
+        `Only ${sceneName} changes: on or off, branch levels, values and blocks you add. Moving or removing a block still changes the whole preset.`,
     },
   ];
   return (
@@ -76,7 +85,8 @@ export function ChangeScope({
             />
           )}
           <span className="truncate">
-            Changes: {scope === 'scene' ? `${sceneName} only` : 'whole preset'}
+            Changes:{' '}
+            {scope === 'scene' ? `${sceneName} only` : presetName.toLowerCase()}
           </span>
           <CaretDown className="size-3.5 shrink-0" aria-hidden="true" />
         </button>
@@ -120,18 +130,22 @@ export function ChangeScope({
             </button>
           ))}
         </div>
-        <Separator />
-        <Button
-          size="sm"
-          variant="ghost"
-          className="justify-start"
-          onClick={() => {
-            setOpen(false);
-            onEditScenes();
-          }}
-        >
-          <SquaresFour /> Edit scenes…
-        </Button>
+        {onEditScenes && (
+          <>
+            <Separator />
+            <Button
+              size="sm"
+              variant="ghost"
+              className="justify-start"
+              onClick={() => {
+                setOpen(false);
+                onEditScenes();
+              }}
+            >
+              <SquaresFour /> Edit scenes…
+            </Button>
+          </>
+        )}
       </PopoverContent>
     </Popover>
   );

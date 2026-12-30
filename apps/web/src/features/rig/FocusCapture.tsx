@@ -47,6 +47,8 @@ type Props = RigViewProps & {
   visual: ReactNode;
   irStereo: ReactNode;
   power: ReactNode;
+  /** Which scenes the knobs change. */
+  scope?: ReactNode;
   onChange: (id: string, value: number) => void;
   onReplace?: () => void;
   onAll: () => void;
@@ -191,6 +193,7 @@ export function FocusCapture({
   visual,
   irStereo,
   power,
+  scope,
   onChange,
   onReplace,
   onAll,
@@ -428,6 +431,7 @@ export function FocusCapture({
           </>
         }
         power={power}
+        scope={scope}
         actions={
           <>
             <Button

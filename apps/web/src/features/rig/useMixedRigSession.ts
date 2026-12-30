@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { autoDiscard } from '@oxidal/design-system/lib/rig-preferences';
+import type { ChangeScopeValue } from '@oxidal/design-system/widgets/change-scope';
 
 import {
   installedLv2,
@@ -90,12 +91,7 @@ import {
 } from './rigHistory';
 import { usePresetBlocks } from './rigLoad';
 import { RigSwitchTiming } from './rigSwitchTiming';
-import {
-  keepTurned,
-  readTurned,
-  type TurnedInScene,
-  turnedKey,
-} from './turnedInScene';
+import { forEveryScene, withSceneKnobs } from './sceneKnobs';
 
 /**
  * State and commands of the sounding mixed rig: confirmed-state polling, the
@@ -305,45 +301,17 @@ export function useMixedRigSession({
   useEffect(() => {
     latestUpdates.current = sceneUpdates;
   }, [sceneUpdates]);
-  const turned = useRef<TurnedInScene | null>(null);
-  /** Remembers a knob that was turned here, with the scene it belongs to. */
-  function noteTurned(target: RigControl['target'], value: number) {
-    const control = current.current?.control;
-    const key = turnedKey(target);
-    const scene =
-      control?.scene ??
-      (sceneDraft?.session === control?.session ? sceneDraft?.scene : null);
-    if (!control || !key || !scene) return;
-    const now = turned.current;
-    if (now?.session !== control.session || now.scene !== scene)
-      turned.current = {
-        session: control.session,
-        scene,
-        values: new Map(),
-      };
-    turned.current!.values.set(key, value);
-  }
-  /** Before another scene takes over, keeps what was turned in this one. */
-  function keepTurnedKnobs() {
-    const control = current.current?.control;
-    const now = turned.current;
-    turned.current = null;
-    if (!control || !now || now.session !== control.session) return;
-    const kept = keepTurned(now, control, latestUpdates.current);
-    if (!kept) return;
-    latestUpdates.current = kept;
-    setSceneUpdates(kept);
-  }
-  // A footswitch or another screen can choose the next scene too.
-  const playing = state?.control;
+  /** Whether a knob turned here changes the playing scene or every scene. */
+  const [knobScope, setKnobScope] = useState<ChangeScopeValue>('scene');
+  const knobScopeNow = useRef(knobScope);
   useEffect(() => {
-    const now = turned.current;
-    if (!playing || !now) return;
-    if (playing.session !== now.session) turned.current = null;
-    else if (!playing.scene || playing.scene === now.scene)
-      readTurned(now, playing.controls);
-    else keepTurnedKnobs();
-  }, [playing]);
+    knobScopeNow.current = knobScope;
+  }, [knobScope]);
+  /** The device keeps a change with the playing scene unless told otherwise. */
+  const inScope = (action: RigAudioAction) =>
+    recallingScene.current || knobScopeNow.current === 'scene'
+      ? action
+      : forEveryScene(action);
   const [namingScene, setNamingScene] = useState<string | null>(null);
   /** Save while the heard mix differs from its scene asks what to keep (V37). */
   const [saveReview, setSaveReview] = useState(false);
@@ -956,45 +924,51 @@ export function useMixedRigSession({
       ) {
         const token = crypto.randomUUID();
         let cursor = before;
-        cursor = await rigAudioCommand(cursor, {
-          kind: 'authoring',
-          command: {
-            session: cursor.control!.session,
-            expected_revision: cursor.control!.revision,
-            node: target.node,
-            action: {
-              kind: 'gesture',
-              edit: {
-                phase: 'begin',
-                owner: 'mixed-toggle',
-                token,
-                target: target.parameter,
+        cursor = await rigAudioCommand(
+          cursor,
+          inScope({
+            kind: 'authoring',
+            command: {
+              session: cursor.control!.session,
+              expected_revision: cursor.control!.revision,
+              node: target.node,
+              action: {
+                kind: 'gesture',
+                edit: {
+                  phase: 'begin',
+                  owner: 'mixed-toggle',
+                  token,
+                  target: target.parameter,
+                },
               },
             },
-          },
-        });
-        next = await rigAudioCommand(cursor, {
-          kind: 'authoring',
-          command: {
-            session: cursor.control!.session,
-            expected_revision: cursor.control!.revision,
-            node: target.node,
-            action: {
-              kind: 'gesture',
-              edit: {
-                phase: 'commit',
-                owner: 'mixed-toggle',
-                token,
-                sequence: 1,
-                value: action.command.value,
+          }),
+        );
+        next = await rigAudioCommand(
+          cursor,
+          inScope({
+            kind: 'authoring',
+            command: {
+              session: cursor.control!.session,
+              expected_revision: cursor.control!.revision,
+              node: target.node,
+              action: {
+                kind: 'gesture',
+                edit: {
+                  phase: 'commit',
+                  owner: 'mixed-toggle',
+                  token,
+                  sequence: 1,
+                  value: action.command.value,
+                },
               },
             },
-          },
-        });
+          }),
+        );
         accept(next);
       } else {
         try {
-          next = await rigAudioCommand(opening ?? before, action);
+          next = await rigAudioCommand(opening ?? before, inScope(action));
         } catch (first) {
           // Refresh a moved revision only within the original session and scene.
           if (opening || !/state_conflict/.test(errorDetails(first)))
@@ -1008,13 +982,10 @@ export function useMixedRigSession({
               before.control?.scene !== fresh.control?.scene)
           )
             throw first;
-          next = await rigAudioCommand(fresh, rebase(action, fresh));
+          next = await rigAudioCommand(fresh, inScope(rebase(action, fresh)));
         }
         accept(next, action, direction);
       }
-      // Putting a scene's kept values back is not a new change.
-      if (action.kind === 'control' && !recallingScene.current)
-        noteTurned(action.command.target, action.command.value);
       if (
         promote &&
         // Keep Focus slider changes on the sounding worker. Exporting a
@@ -1231,12 +1202,6 @@ export function useMixedRigSession({
   async function recallOneScene(scene: string) {
     const control = current.current?.control;
     if (!control) return;
-    // Choosing the scene that plays puts its own values back.
-    if (turned.current?.scene === scene) turned.current = null;
-    else if (turned.current) {
-      readTurned(turned.current, control.controls);
-      keepTurnedKnobs();
-    }
     const sceneUpdates = latestUpdates.current;
     const preview =
       sceneUpdates?.session === control.session
@@ -1555,7 +1520,7 @@ export function useMixedRigSession({
             ? await loadDocument(
                 await exportWorkingRig(opening, opened.manifest.name),
               )
-            : opened;
+            : withSceneKnobs(opened, opening.control?.scene_knobs);
         const request = make({
           opened: before,
           plugins,
@@ -1939,7 +1904,6 @@ export function useMixedRigSession({
     let cursor = current.current;
     const opening = control.value;
     latest.current = opening;
-    noteTurned(control.target, opening);
     setEdit({ control, value: opening });
     setError('');
     const target = control.target;
@@ -1950,23 +1914,26 @@ export function useMixedRigSession({
         : null;
     const token = crypto.randomUUID();
     const ready = native
-      ? rigAudioCommand(cursor, {
-          kind: 'authoring',
-          command: {
-            session: cursor.control!.session,
-            expected_revision: cursor.control!.revision,
-            node: native.node,
-            action: {
-              kind: 'gesture',
-              edit: {
-                phase: 'begin',
-                owner: 'mixed',
-                token,
-                target: native.parameter,
+      ? rigAudioCommand(
+          cursor,
+          inScope({
+            kind: 'authoring',
+            command: {
+              session: cursor.control!.session,
+              expected_revision: cursor.control!.revision,
+              node: native.node,
+              action: {
+                kind: 'gesture',
+                edit: {
+                  phase: 'begin',
+                  owner: 'mixed',
+                  token,
+                  target: native.parameter,
+                },
               },
             },
-          },
-        }).then((next) => {
+          }),
+        ).then((next) => {
           if (
             !samePlayingRig(cursor, current.current) ||
             !samePlayingRig(cursor, next)
@@ -2002,24 +1969,30 @@ export function useMixedRigSession({
         sending.current = true;
         try {
           cursor = native
-            ? await rigAudioCommand(cursor, {
-                kind: 'authoring',
-                command: {
-                  session: cursor.control.session,
-                  expected_revision: cursor.control.revision,
-                  node: native.node,
-                  action: { kind: 'gesture', edit: e },
-                },
-              })
-            : await rigAudioCommand(cursor, {
-                kind: 'control',
-                command: {
-                  session: cursor.control.session,
-                  expected_revision: cursor.control.revision,
-                  target: control.target,
-                  value,
-                },
-              });
+            ? await rigAudioCommand(
+                cursor,
+                inScope({
+                  kind: 'authoring',
+                  command: {
+                    session: cursor.control.session,
+                    expected_revision: cursor.control.revision,
+                    node: native.node,
+                    action: { kind: 'gesture', edit: e },
+                  },
+                }),
+              )
+            : await rigAudioCommand(
+                cursor,
+                inScope({
+                  kind: 'control',
+                  command: {
+                    session: cursor.control.session,
+                    expected_revision: cursor.control.revision,
+                    target: control.target,
+                    value,
+                  },
+                }),
+              );
           return cursor;
         } finally {
           sending.current = false;
@@ -2418,6 +2391,8 @@ export function useMixedRigSession({
     },
     namingScene,
     setNamingScene,
+    knobScope,
+    setKnobScope,
     saveReview,
     setSaveReview,
     copyOnEdit,
