@@ -11,7 +11,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '../components/ui/popover';
+import { BANK_MARKS, bankAlert, type BankProgress } from '../lib/bank-progress';
 import { cn } from '../lib/cn';
+import { BankDetails, BankNote } from '../patterns/bank-progress';
 
 /** A preset the device keeps loaded so switching to it is instant. */
 export type ReadyPreset = {
@@ -42,12 +44,19 @@ const STATE_WORDS: Record<ReadyPreset['state'], string> = {
  *
  * With `bank`, rows keep their Gapless Bank slot number and order whichever
  * one plays, and presets outside the bank come last without a number.
+ *
+ * While the bank loads, and after it did not, the button says so and opens the
+ * loading details in place of the list.
  * @see docs/interface.md
  */
 export function ReadyPresets({
   presets,
   bank,
   disabled = false,
+  words,
+  loading,
+  onRetry,
+  retryWaits,
   onSwitch,
   onOpenBank,
 }: {
@@ -56,10 +65,59 @@ export function ReadyPresets({
   bank?: readonly string[];
   /** Holds switching only; the bank can still be opened. */
   disabled?: boolean;
+  /** The slot, such as "5 of 32", where no side reading shows it. */
+  words?: string;
+  loading?: BankProgress;
+  onRetry?: () => void;
+  /** Why Try again is off. */
+  retryWaits?: string;
   onSwitch: (id: string) => void;
   onOpenBank: () => void;
 }) {
-  if (presets.length < 2) return null;
+  const alert = bankAlert(loading);
+  if (loading && alert) {
+    const Mark = BANK_MARKS[alert.mark];
+    return (
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size="xs"
+            data-bank-button=""
+            className="gap-1 px-2"
+            title="How far the Gapless Bank has loaded"
+          >
+            <Mark
+              aria-hidden="true"
+              weight={alert.mark === 'loading' ? 'fill' : 'regular'}
+              className={cn(alert.mark === 'warning' && 'text-brand')}
+            />
+            <span className="sr-only">Gapless Bank </span>
+            <span className="tabular-nums">{alert.value}</span>
+            <CaretDown aria-hidden="true" className="size-3" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="center"
+          aria-label="Gapless Bank"
+          className="grid max-h-[var(--radix-popover-content-available-height)] w-80 gap-2 overflow-y-auto"
+        >
+          <strong className="text-sm">Gapless Bank</strong>
+          <BankDetails
+            progress={loading}
+            onRetry={onRetry}
+            retryWaits={retryWaits}
+          />
+          <PopoverClose asChild>
+            <Button variant="outline" onClick={onOpenBank}>
+              Open Gapless Bank
+            </Button>
+          </PopoverClose>
+        </PopoverContent>
+      </Popover>
+    );
+  }
+  if (presets.length < 2 && !words) return null;
   const rows = presets.map((preset) => ({
     ...preset,
     slot: (bank?.indexOf(preset.id) ?? -1) + 1,
@@ -73,11 +131,15 @@ export function ReadyPresets({
         <Button
           variant="ghost"
           size="xs"
+          data-bank-button=""
           className="gap-1 px-2"
           title="Presets kept loaded: switch without restarting audio"
         >
           <Lightning aria-hidden="true" />
-          <span>{presets.length} loaded</span>
+          {words && <span className="sr-only">Gapless Bank </span>}
+          <span className="tabular-nums">
+            {words ?? `${presets.length} loaded`}
+          </span>
           <CaretDown aria-hidden="true" className="size-3" />
           <span className="sr-only">. Switch to a loaded preset</span>
         </Button>
@@ -93,9 +155,11 @@ export function ReadyPresets({
             Select a ready rig to switch without restarting audio.
             {numbered && ' Numbers are Gapless Bank slots.'}
           </p>
+          {loading?.state === 'ready' && <BankNote progress={loading} />}
         </header>
         <ul
-          className="m-0 min-h-0 flex-1 list-none overflow-y-auto overscroll-contain p-0"
+          // Room for the focus ring, which the scrolling edge would cut off.
+          className="-mx-1 my-0 min-h-0 flex-1 list-none overflow-y-auto overscroll-contain p-1"
           role="list"
           // With every row disabled, the keyboard still needs to scroll.
           tabIndex={disabled ? 0 : undefined}

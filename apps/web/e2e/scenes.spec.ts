@@ -2265,6 +2265,150 @@ test('Focus keeps the Classic empty heading out of an audio restart', async ({
   }
 });
 
+/** Sends `bank` events on the page's own device event stream. */
+async function bankFeed(page: Page) {
+  await page.addInitScript(() => {
+    const Real = window.EventSource;
+    window.EventSource = class extends Real {
+      constructor(url: string | URL, init?: EventSourceInit) {
+        super(url, init);
+        Object.assign(window, { oxidalEvents: this });
+      }
+    };
+  });
+  return (record: object) =>
+    page.evaluate((data) => {
+      const { oxidalEvents } = window as unknown as {
+        oxidalEvents: EventTarget;
+      };
+      oxidalEvents.dispatchEvent(new MessageEvent('bank', { data }));
+    }, JSON.stringify(record));
+}
+
+for (const { width, height } of [
+  { width: 1440, height: 900 },
+  { width: 344, height: 882 },
+])
+  test(`the Rig says how far the Gapless Bank has loaded at ${width} px`, async ({
+    page,
+    request,
+  }) => {
+    const revision = await publish(request, echoRig('Bank opener'));
+    const other = await publish(request, echoRig('Bank second'));
+    const playing = await mockRig(
+      page,
+      request,
+      revision,
+      [],
+      [{ revision, name: 'Bank opener' }],
+    );
+    await page.route('**/api/v1/presets/keep-ready', (route) =>
+      route.fulfill({ json: { revisions: [revision, other] } }),
+    );
+    const actions: string[] = [];
+    await page.route('**/api/v1/rig-audio', async (route) => {
+      if (route.request().method() === 'POST')
+        actions.push(route.request().postDataJSON().action.kind);
+      await route.fallback();
+    });
+    const monitor = await (await request.get('/api/v1/monitor')).json();
+    let sequence = monitor.sequence;
+    await page.route('**/api/v1/monitor', (route) =>
+      route.fulfill({
+        json: {
+          ...monitor,
+          sequence: ++sequence,
+          source: 'Mixed rig',
+          rig_phase: 'running',
+          preset: { kind: 'rig', id: revision },
+        },
+      }),
+    );
+    const send = await bankFeed(page);
+    const record = (state: string, ready: number, second: string) => ({
+      state,
+      ready,
+      total: 2,
+      elapsed_ms: 900,
+      current: state === 'preparing' ? other : null,
+      presets: [
+        { revision, name: 'Bank opener', state: 'ready' },
+        { revision: other, name: 'Bank second', state: second },
+      ],
+    });
+    const wide = width > 1200;
+    const button = (name: string | RegExp) =>
+      page.getByRole('button', { name });
+    const details = page.getByRole('dialog', { name: 'Gapless Bank' });
+    const fits = async () =>
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - innerWidth,
+        ),
+      ).toBeLessThanOrEqual(0);
+    try {
+      await page.setViewportSize({ width, height });
+      await page.goto('/#rig');
+      await expect(page.getByTestId('active-preset')).toHaveText('Bank opener');
+
+      playing.restart();
+      await expect(page.getByText('Preparing preset…')).toBeVisible();
+      await send(record('preparing', 1, 'preparing'));
+      await expect(
+        page.getByText('Preparing 1/2').filter({ visible: true }),
+      ).toHaveCount(1);
+      await button('Gapless Bank details').click();
+      await expect(details).toContainText(
+        '1 of 2 ready. Preparing Bank second.',
+      );
+      await fits();
+      await page.keyboard.press('Escape');
+
+      // The active preset starts on its own, and the screen says why.
+      await send({
+        ...record('failed', 1, 'failed'),
+        failure: {
+          reason: 'capture is missing',
+          preset: other,
+          name: 'Bank second',
+        },
+      });
+      await expect(
+        page.getByText('Starting only the active preset'),
+      ).toBeVisible();
+      await playing.recall(revision);
+      const news = button(
+        wide
+          ? 'Gapless Bank Not loaded, needs attention'
+          : 'Gapless Bank Not loaded',
+      );
+      await expect(news).toBeVisible();
+      await news.click();
+      await expect(details).toContainText(
+        'Could not load Bank second. Capture is missing.',
+      );
+      await fits();
+      await details.getByRole('button', { name: 'Try again' }).click();
+      await expect.poll(() => actions).toContain('restart');
+      await page.keyboard.press('Escape');
+
+      await send(record('ready', 2, 'ready'));
+      if (wide) {
+        await button('Gapless Bank 1 of 2').click();
+        await expect(details).toContainText('2 presets loaded in 0.9 s.');
+      } else {
+        await button('Rig options').click();
+        await button(/^Gapless Bank 1 of 2/).click();
+        await expect(
+          page.getByRole('dialog', { name: 'Loaded presets' }),
+        ).toContainText('2 presets loaded in 0.9 s.');
+      }
+      await fits();
+    } finally {
+      await remove(request, [revision, other]);
+    }
+  });
+
 test('mixed rig authoring: Focus uses the playing rig and keeps layout gestures silent', async ({
   page,
   request,

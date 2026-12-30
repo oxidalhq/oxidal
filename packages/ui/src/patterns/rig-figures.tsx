@@ -2,6 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
+import {
+  bankAlert,
+  type BankProgress,
+  bankSummary,
+} from '../lib/bank-progress';
 import type { EdgeFigure } from './edge-lanes';
 const minus = (text: string) => text.replace('-', '−');
 /** @see docs/interface.md */
@@ -218,6 +223,7 @@ export function rigContextFigures({
   bank,
   revision,
   prepared,
+  loading,
 }: {
   source?: 'Mine' | 'Oxidal' | 'TONE3000';
   native?: boolean;
@@ -225,9 +231,23 @@ export function rigContextFigures({
   bank?: readonly string[];
   revision?: string;
   prepared?: readonly { revision: string; error?: string | null }[];
+  /** Leave out on a device that does not report it. */
+  loading?: BankProgress;
 }): EdgeFigure[] {
   const figures: EdgeFigure[] = [];
-  if (bank) {
+  const alert = bankAlert(loading);
+  if (alert && loading) {
+    figures.push({
+      label: 'Gapless Bank',
+      value: alert.value,
+      mark: alert.mark,
+      attention: alert.mark === 'warning',
+      active: true,
+      // Both are worth seeing while there is no sound yet.
+      stays: true,
+      title: bankSummary(loading),
+    });
+  } else if (bank) {
     const index = revision ? bank.indexOf(revision) : -1;
     const ready = new Set(
       prepared?.filter((p) => !p.error).map((p) => p.revision),

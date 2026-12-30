@@ -244,6 +244,23 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
 .focus-rig:has([data-card='full']) .focus-branches {
   top: calc(4rem + 110px);
 }
+/* Under the level readings, with the same outline and no box. */
+.focus-bank-news {
+  position: absolute;
+  z-index: 5;
+  top: 98px;
+  left: 50%;
+  translate: -50% 0;
+  text-shadow:
+    0 0 3px var(--background),
+    0 0 6px var(--background);
+}
+.focus-rig:has([data-card='full']) .focus-bank-news {
+  top: 146px;
+}
+.focus-rig:has(.focus-bank-news) :is(.focus-branches, .focus-notes) {
+  margin-top: 40px;
+}
 /* The Notes button in Tree sits below the card and the level readings. With a
    panel open, that room belongs to the block. */
 .focus-rig:has([data-card='preset']) .focus-notes {
@@ -363,7 +380,7 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
 .focus-tools[data-auto-discard] {
   color: var(--brand);
 }
-@container (max-width: 1120px) {
+@container (max-width: 1200px) {
   .focus-preferences {
     display: none;
   }
@@ -406,6 +423,13 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
 }
 @container (max-width: 980px) {
   .focus-rehearsal {
+    display: none;
+  }
+}
+/* The bank button needs the room of the Player, tempo and Transpose, which
+   stay in Tools. */
+@container (max-width: 1200px) {
+  .focus-strip:has([data-bank-button]) .focus-rehearsal {
     display: none;
   }
 }

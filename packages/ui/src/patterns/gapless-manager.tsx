@@ -95,6 +95,7 @@ export function GaplessManager({
         <div className="font-medium tabular-nums" role="status">
           {entries.length} total · {count('playing')} playing · {count('ready')}{' '}
           ready · {count('waiting')} not loaded
+          {count('queued') > 0 && ` · ${count('queued')} waiting`}
           {count('preparing') > 0 && ` · ${count('preparing')} preparing`}
           {count('failed') > 0 && ` · ${count('failed')} unavailable`}
         </div>

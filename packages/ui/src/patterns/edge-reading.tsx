@@ -86,6 +86,8 @@ export function EdgeReading({
   const hint = explanation(item);
   const inward = side === 'left' ? 'right' : 'left';
   const touch = useMedia('(pointer: coarse)');
+  // Beside a reading there is no room for a panel on a narrow screen.
+  const narrow = useMedia('(max-width: 40rem)');
   const details = !item.onOpen || !!item.details || (touch && !!hint);
   const button = (
     <button
@@ -108,9 +110,9 @@ export function EdgeReading({
         {details && (
           <PopoverContent
             aria-label={item.label}
-            side={inward}
+            side={narrow ? 'bottom' : inward}
             align="center"
-            className="grid gap-2 text-sm"
+            className="grid max-h-[var(--radix-popover-content-available-height)] gap-2 overflow-y-auto text-sm"
           >
             <strong>
               {item.label} · {item.value}

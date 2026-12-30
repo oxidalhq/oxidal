@@ -110,6 +110,7 @@ import { useOutputMute, useProtect } from './features/stage/stageState';
 import { GlobalTuner } from './GlobalTuner';
 import { GuitarSettings } from './GuitarSettings';
 import { InstalledEffects } from './InstalledEffects';
+import { publishBankLoading } from './lib/bankLoadingFeed';
 import { friendlyError } from './lib/friendlyError';
 import { leaveScreen } from './lib/leaveGuard';
 import { publishPlayer } from './lib/playerFeed';
@@ -427,6 +428,15 @@ function InstrumentApp({
             publishPlayer(JSON.parse(event.data));
         } catch {
           /* An incompatible player snapshot leaves the last good one shown. */
+        }
+      });
+      source.addEventListener('bank', (event: MessageEvent<string>) => {
+        try {
+          if (active && events === source)
+            publishBankLoading(JSON.parse(event.data));
+        } catch {
+          // A wrong count is worse than none.
+          publishBankLoading(null);
         }
       });
       source.addEventListener('venue', (event: MessageEvent<string>) => {

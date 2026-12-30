@@ -45,6 +45,9 @@ export type EdgeFigure = {
   active?: boolean;
   /** A small light before the value, such as a controller being connected. */
   light?: 'on' | 'off';
+  /** A symbol before the value, so its state never rests on colour: half a
+   * disc while presets load, a triangle when they did not. It never moves. */
+  mark?: 'loading' | 'warning';
   /** The light flashes once per `count` and fades: the metronome's beat,
    * oxide when `strong` (beat 1). Steady and dim with reduced motion. */
   blink?: { count: number; strong: boolean };
@@ -78,6 +81,7 @@ function Figure({
   attention,
   active,
   light,
+  mark,
   blink,
   faint,
   order,
@@ -96,7 +100,8 @@ function Figure({
   const dim = !attention && !active && faint !== 'full';
   const lit = light !== undefined || blink !== undefined;
   const lightX = align === 'left' ? 4 : 92;
-  const valueX = lit ? (align === 'left' ? 13 : 83) : x;
+  const inset = mark ? 18 : lit ? 13 : 0;
+  const valueX = align === 'left' ? inset : 96 - inset;
   return (
     <svg
       ref={glow}
@@ -139,7 +144,26 @@ function Figure({
       >
         {label}
       </text>
-      {blink ? (
+      {mark ? (
+        <g
+          data-mark={mark}
+          transform={`translate(${align === 'left' ? 6 : 90} 28.5)`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        >
+          {mark === 'loading' ? (
+            <>
+              <circle r="4.75" />
+              <path d="M0-4.75a4.75 4.75 0 0 1 0 9.5Z" fill="currentColor" />
+            </>
+          ) : (
+            <path d="M0-5.5 5.75 4.75H-5.75ZM0-1.75V1M0 2.9v.01" />
+          )}
+        </g>
+      ) : blink ? (
         <circle
           key={blink.count}
           cx={lightX}
@@ -316,6 +340,7 @@ export function EdgeLane({
                   attention={f.attention}
                   active={f.active}
                   light={f.light}
+                  mark={f.mark}
                   blink={f.blink}
                   faint={faint}
                   order={i}

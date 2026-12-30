@@ -4,6 +4,14 @@
 
 import { expect, it } from 'vitest';
 
+import type { BankProgress } from '../lib/bank-progress';
+import {
+  FAILED_BANK,
+  PREPARING_BANK,
+  READY_BANK,
+  sampleBank,
+  STARTING_BANK,
+} from './bank-progress.fixtures';
 import {
   arrangeFigures,
   matchFigure,
@@ -128,6 +136,36 @@ it('keeps bank position separate from worker readiness and preset source', () =>
   expect(rigContextFigures({ source: 'Oxidal', lv2: true })[0]?.value).toBe(
     'Oxidal · LV2',
   );
+});
+
+it.each([
+  [PREPARING_BANK, 'Preparing 8/33', 'loading', /Preparing Beefy Blues/],
+  [STARTING_BANK, 'Preparing 33/33', 'loading', /Starting audio/],
+  [sampleBank('preparing', 0, 1), 'Preparing', 'loading', /0 of 1/],
+  [FAILED_BANK, 'Not loaded', 'warning', /Only the active preset is playing/],
+])('says how the bank loads: %#', (loading, value, mark, title) => {
+  const [slot, ...rest] = rigContextFigures({
+    revision: 'rig-1',
+    bank: ['rig-1', 'rig-2'],
+    loading,
+  });
+  expect(rest).toEqual([]);
+  expect(slot).toMatchObject({
+    label: 'Gapless Bank',
+    value,
+    mark,
+    stays: true,
+  });
+  expect(slot!.title).toMatch(title);
+  expect(!!slot!.attention).toBe(mark === 'warning');
+});
+
+it('returns to the slot once the bank is loaded or a lone preset failed', () => {
+  const value = (loading: BankProgress) =>
+    rigContextFigures({ revision: 'b', bank: ['a', 'b'], loading })[0]?.value;
+  expect(value(READY_BANK)).toBe('2 of 2');
+  expect(value(sampleBank('idle', 0, 0))).toBe('2 of 2');
+  expect(value(sampleBank('failed', 0, 1))).toBe('2 of 2');
 });
 
 it('shows the sounding scene independently of trim and keeps the full name in its hint', () => {

@@ -6,6 +6,14 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
+import type { BankProgress } from '../lib/bank-progress';
+import { BankDetails } from './bank-progress';
+import {
+  FAILED_BANK,
+  PREPARING_BANK,
+  READY_BANK,
+  sampleBank,
+} from './bank-progress.fixtures';
 import { EdgeLanes } from './edge-lanes';
 import {
   arrangeFigures,
@@ -24,10 +32,17 @@ function Preview({
   hot = false,
   scale = 1,
   status = 'factory',
+  loading,
+  outside = false,
+  stopped = false,
 }: {
   hot?: boolean;
   scale?: number;
   status?: 'factory' | 'imported' | 'modified' | 'pending' | 'unmeasured';
+  loading?: BankProgress;
+  /** The preset you hear is not in the bank. */
+  outside?: boolean;
+  stopped?: boolean;
 }) {
   const [mono, setMono] = useState(false);
   const mode = mono ? 'Summed mono' : 'Stereo';
@@ -67,6 +82,9 @@ function Preview({
       title: 'Chocolate connected.',
     },
   );
+  const bank = loading
+    ? READY_BANK.presets.map(({ id }) => id)
+    : ['a', 'b', 'c', 'd'];
   left.push(
     ...rigContextFigures({
       source:
@@ -77,11 +95,23 @@ function Preview({
             : 'Mine',
       native: true,
       lv2: status !== 'imported',
-      revision: 'b',
-      bank: ['a', 'b', 'c', 'd'],
-      prepared: [{ revision: 'a' }, { revision: 'c' }, { revision: 'd' }],
+      revision: outside ? 'outside' : loading ? bank[4] : 'b',
+      bank,
+      prepared: outside ? [] : bank.map((revision) => ({ revision })),
+      loading,
     }),
   );
+  const slot = left.find((figure) => figure.label === 'Gapless Bank');
+  if (slot && loading) {
+    slot.details = (
+      <BankDetails
+        progress={loading}
+        summary={loading.state === 'ready'}
+        onRetry={() => undefined}
+      />
+    );
+    slot.onOpen = () => undefined;
+  }
   const [matched, setMatched] = useState(false);
   const [copied, setCopied] = useState(false);
   const factory = status === 'factory' && !copied;
@@ -120,7 +150,8 @@ function Preview({
       <EdgeLanes
         input={{ level: -18.4, figures: sides.left }}
         output={{ level: hot ? -1 : -12.4, figures: sides.right }}
-        playing
+        playing={!stopped}
+        stopped={stopped}
         figureBackdrop
         figuresFrom={0}
         figureScale={scale}
@@ -219,6 +250,54 @@ export const Performance: Story = {
       await canvas.findByRole('button', { name: 'Processing Lite · 2×' }),
     ).toBeVisible();
   },
+};
+
+/** Opens the details of the Gapless Bank reading, and leaves them open. */
+const openBank =
+  (reading: string, words: RegExp): Story['play'] =>
+  async ({ canvasElement }) => {
+    if (window.innerHeight <= 560) return;
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: reading }),
+    );
+    const dialog = within(
+      await body.findByRole('dialog', { name: 'Gapless Bank' }),
+    );
+    await expect(dialog.getByText(words)).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: 'Open Gapless Bank' }),
+    ).toBeVisible();
+  };
+export const BankPreparing: Story = {
+  args: { loading: PREPARING_BANK },
+  play: openBank('Gapless Bank Preparing 8/33', /Preparing Beefy Blues/),
+};
+export const BankReady: Story = {
+  args: { loading: READY_BANK },
+  play: openBank('Gapless Bank 5 of 32', /32 presets loaded in 4.8 s/),
+};
+/** One preset from the Library plays on its own. The bank stays saved. */
+export const BankOutside: Story = {
+  args: {
+    outside: true,
+    loading: sampleBank('ready', 1, 1, { elapsedMs: 700, playing: 'rig-1' }),
+  },
+  play: openBank('Gapless Bank Outside · 32', /1 preset loaded in 0.7 s/),
+};
+export const BankNotLoaded: Story = {
+  args: { loading: FAILED_BANK },
+  play: openBank(
+    'Gapless Bank Not loaded, needs attention',
+    /Could not load Blue Hammer/,
+  ),
+};
+export const BankNotLoadedLargeLabels: Story = {
+  args: { loading: FAILED_BANK, scale: 1.6 },
+};
+/** With audio stopped, the reading that explains it stays. */
+export const BankNotLoadedStopped: Story = {
+  args: { loading: { ...FAILED_BANK, playing: undefined }, stopped: true },
 };
 export const Modified: Story = { args: { status: 'modified' } };
 export const Pending: Story = { args: { status: 'pending' } };

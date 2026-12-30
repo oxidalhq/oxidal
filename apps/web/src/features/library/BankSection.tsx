@@ -23,6 +23,7 @@ import {
   setOrder,
 } from '../../api';
 import { BankLevels } from '../../BankLevels';
+import { useBankLoading } from '../../lib/bankLoadingFeed';
 import { friendlyError } from '../../lib/friendlyError';
 import {
   allRigs,
@@ -45,6 +46,13 @@ import { bankChains } from './bankSources';
 import { stageBank } from './stageBank';
 
 type Scene = { id: string; name: string };
+/** The words for a preset while the bank it belongs to loads. */
+const ARRIVING = {
+  waiting: 'queued',
+  preparing: 'preparing',
+  ready: 'ready',
+  failed: 'failed',
+} as const;
 
 async function readStartingScenes(revision: string) {
   const { manifest } = await rigDocument(revision);
@@ -178,6 +186,13 @@ export function BankSection({
   }, [connected, reload, busy]);
 
   const names = useMemo(() => labelRigs(rigs), [rigs]);
+  // The last answer about audio can be a few seconds old; this one is not.
+  const loading = useBankLoading();
+  const arriving = new Map(
+    connected && loading?.state === 'preparing'
+      ? loading.presets.map((preset) => [preset.revision, preset.state])
+      : [],
+  );
   const running = !!connected && audio?.phase === 'running';
   const loaded = new Set(running ? readyRevisions(audio) : []);
   const prepared = new Map(
@@ -405,7 +420,9 @@ export function BankSection({
                 prepared.get(entry.revision)?.error ??
                 (!rig ? 'Rig missing from the Library' : undefined);
               const waitingReason =
-                running && !loaded.has(entry.revision)
+                running &&
+                !loaded.has(entry.revision) &&
+                !arriving.has(entry.revision)
                   ? (skipped.get(entry.revision) ?? 'In the next restart plan')
                   : undefined;
               return {
@@ -419,8 +436,9 @@ export function BankSection({
                   !!entry.scene &&
                   scenes[entry.revision] === undefined,
                 reason: failure ?? waitingReason,
-                state:
-                  playing === entry.revision
+                state: arriving.has(entry.revision)
+                  ? ARRIVING[arriving.get(entry.revision)!]
+                  : playing === entry.revision
                     ? 'playing'
                     : failure
                       ? 'failed'

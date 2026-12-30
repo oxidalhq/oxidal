@@ -19,6 +19,8 @@ const labels = {
   playing: 'Playing',
   ready: 'Ready',
   waiting: 'Not loaded',
+  /** Waits its turn in a load that is running. */
+  queued: 'Waiting',
   preparing: 'Preparing',
   failed: 'Unavailable',
 };

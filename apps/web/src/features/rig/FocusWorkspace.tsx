@@ -18,6 +18,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@oxidal/design-system/components/popover';
+import { bankAlert } from '@oxidal/design-system/lib/bank-progress';
 import { focusDensity } from '@oxidal/design-system/lib/focus-layout';
 import { useUprightPhone } from '@oxidal/design-system/lib/use-media';
 import type { ChainWorkspace } from '@oxidal/design-system/patterns/chain-workspace';
@@ -31,6 +32,7 @@ import { FocusHint } from '@oxidal/design-system/widgets/focus-zoom';
 import { CompareToggle } from '@oxidal/design-system/widgets/versions';
 
 import './focus.css';
+import { useBankProgress } from '../../lib/bankLoadingFeed';
 import { BlockBox } from './BlockBox';
 import { FocusCanvasTools, PhoneMeters } from './FocusCanvasTools';
 import { FocusPanel } from './FocusPanel';
@@ -91,6 +93,7 @@ export function FocusWorkspace({
     f.placeAt(id, next);
   };
   const waiting = rigBusy(vm, rig);
+  const bankNews = !!bankAlert(useBankProgress(vm.state));
   const historyBlocked = waiting || !rig.connected || !!vm.draftCount;
   const map = chainView === 'map';
   const label =
@@ -282,6 +285,8 @@ export function FocusWorkspace({
         )
       )}
       {f.phone && <PhoneMeters show={f.show} />}
+      {/* A phone's toolbar has no room for the words. */}
+      {f.phone && bankNews && <div className="focus-bank-news">{barTrail}</div>}
       {!vm.performSwitching &&
       !(rig.performing && vm.running) &&
       (!rig.connected || rig.readOffline) ? (
@@ -420,7 +425,8 @@ export function FocusWorkspace({
             host={rig.matching?.manifest.oxidal}
             controls={vm.state.control?.controls}
           />
-          {!narrow && barTrail}
+          {/* A bank that loads or did not load is news: keep it in sight. */}
+          {(!narrow || (bankNews && !f.phone)) && barTrail}
         </div>
         <FocusCanvasTools
           onScenes={open ? () => f.show('scenes') : undefined}
@@ -464,7 +470,7 @@ export function FocusWorkspace({
                 )}
                 {changes}
                 <SplitControls rig={rig} vm={vm} />
-                {narrow && barTrail}
+                {narrow && !bankNews && barTrail}
                 {barCentre}
               </PopoverContent>
             </Popover>

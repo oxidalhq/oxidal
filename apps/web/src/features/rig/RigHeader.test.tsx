@@ -3,6 +3,7 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -11,6 +12,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { publishBankLoading } from '../../lib/bankLoadingFeed';
 import { useRigChangeTools } from './RigChanges';
 import { RigHeader } from './RigHeader';
 import type { RigViewProps } from './useMixedRigSession';
@@ -199,6 +201,51 @@ it('uses the saved Library name in a switch warning when the embedded name diffe
     'Saved Lead has unsaved changes. Opening Clean',
   );
 });
+
+it.each([true, false])(
+  'counts the presets while a bank loads (Focus: %s)',
+  (focus) => {
+    const { view } = props();
+    const record = {
+      state: 'preparing',
+      ready: 8,
+      total: 33,
+      elapsed_ms: 900,
+      current: 'b',
+      presets: [{ revision: 'b', name: 'Blue Hammer', state: 'preparing' }],
+    };
+    const show = (phase: string) => (
+      <RigHeader
+        {...view}
+        focus={focus}
+        vm={
+          {
+            ...view.vm,
+            performSwitching: true,
+            state: { ...view.vm.state, phase },
+          } as typeof view.vm
+        }
+      />
+    );
+    publishBankLoading(record);
+    const { rerender } = render(show('starting'));
+    try {
+      expect(screen.getByText('Preparing 8/33')).toBeVisible();
+      expect(screen.getByText('Blue Hammer')).toBeVisible();
+      expect(
+        screen.getByRole('button', { name: 'Gapless Bank details' }),
+      ).toBeEnabled();
+      // The bank failed and its active preset starts alone.
+      act(() => publishBankLoading({ ...record, state: 'failed' }));
+      expect(screen.getByText('Starting only the active preset')).toBeVisible();
+      // Moving on to another preset is not that failure.
+      rerender(show('running'));
+      expect(screen.queryByText('Starting only the active preset')).toBeNull();
+    } finally {
+      act(() => publishBankLoading(null));
+    }
+  },
+);
 
 it('centres the Focus switch indicator without the Classic card', () => {
   const { view } = props();

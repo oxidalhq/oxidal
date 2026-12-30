@@ -5,6 +5,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { useSideLabels } from '@oxidal/design-system/lib/rig-preferences';
+import { BankDetails } from '@oxidal/design-system/patterns/bank-progress';
 import { EdgeLanes } from '@oxidal/design-system/patterns/edge-lanes';
 import {
   arrangeFigures,
@@ -26,11 +27,13 @@ import {
 import { BoostControl } from '../../BoostControl';
 import { useBeatFigure } from '../../components/media/useMetronome';
 import { GuitarLane } from '../../GuitarSettings';
+import { useBankProgress } from '../../lib/bankLoadingFeed';
 import { OutLevelButton, OutputModeControl } from '../../MasterLevel';
 import { boostKey } from '../../presetChoices';
 import { useResource } from '../../resourceContext';
 import { requestScreen } from '../../screenNavigation';
 import { useDockParts } from '../dock/dockParts';
+import { loadBankWaits } from './bankWords';
 import { EvenOutPreset } from './EvenOutPreset';
 import {
   type RigLoad,
@@ -180,6 +183,10 @@ export function DeviceEdgeLanes({
     /** The bank order its workspace already reads; undefined while unknown. */
     bank: readonly string[] | undefined;
     context: Parameters<typeof rigContextFigures>[0];
+    /** Leave out where the bank cannot be loaded again. */
+    onLoadBank?: () => void;
+    /** Why it cannot be loaded again now. */
+    loadWaits?: string;
     activeScene?: Parameters<typeof rigFigures>[2]['activeScene'];
     cursor?: RigAudioState['control'];
     instanceCount: number;
@@ -268,6 +275,27 @@ export function DeviceEdgeLanes({
       title: `${midiName ?? midiPort} ${midi?.connected ? 'connected' : 'not connected'}. Open Settings › MIDI`,
       onOpen: () => requestScreen({ screen: 'settings', section: 'midi' }),
     });
+  const loading = mixed?.context.loading;
+  const bankFigure = (figures: ReturnType<typeof rigContextFigures>) => {
+    const slot = figures.find((item) => item.label === 'Gapless Bank');
+    if (slot) {
+      slot.details = loading ? (
+        <BankDetails
+          progress={loading}
+          summary={loading.state === 'ready'}
+          onRetry={mixed?.onLoadBank}
+          retryWaits={mixed?.loadWaits}
+        />
+      ) : (
+        <p>Switch to a ready rig or prepare the bank in Library.</p>
+      );
+      slot.onOpen = () => requestScreen({ screen: 'gapless' });
+    }
+    return figures;
+  };
+  // Without sound, only a bank that loads or did not load has news.
+  if (!running && loading)
+    left.push(...bankFigure(rigContextFigures({ loading })));
   if (running) {
     const kind = resource.preset?.kind;
     const context =
@@ -279,17 +307,8 @@ export function DeviceEdgeLanes({
           : kind === 'original'
             ? { source: 'TONE3000' as const, native: true }
             : undefined);
-    if (context) {
-      const figures = rigContextFigures({ ...context, bank });
-      const slot = figures.find((item) => item.label === 'Gapless Bank');
-      if (slot) {
-        slot.details = (
-          <p>Switch to a ready rig or prepare the bank in Library.</p>
-        );
-        slot.onOpen = () => requestScreen({ screen: 'gapless' });
-      }
-      left.push(...figures);
-    }
+    if (context)
+      left.push(...bankFigure(rigContextFigures({ ...context, bank })));
   }
   if (beat) right.push(beat);
   if (running && resource.preset?.kind !== 'graph') {
@@ -402,6 +421,7 @@ export function RigEdgeLanes({
     vm.state.configured?.stream?.output?.period_frames,
   );
   const performance = usePerformanceEditor({ rig, vm });
+  const loading = useBankProgress(vm.state);
   return (
     <>
       {performance.sheet}
@@ -409,7 +429,10 @@ export function RigEdgeLanes({
         className={className}
         mixed={{
           bank,
+          onLoadBank: () => void rig.command({ kind: 'restart' }),
+          loadWaits: loadBankWaits({ rig, vm }),
           context: {
+            loading,
             revision: vm.state.configured?.revision,
             prepared: vm.state.control?.prepared,
             source: !matching

@@ -77,7 +77,7 @@ measurement before playing. It uses processor time and can cause dropouts.
    Without a custom selection it groups adjacent rigs in fours.
    If you pick an unprepared Library preset outside a saved bank, Oxidal
    starts just that preset so you can try it sooner. The saved bank and its
-   mappings stay intact. Pads return to Waiting. Play a bank member to start
+   mappings stay intact. Pads return to Not loaded. Play a bank member to start
    preparing the bank again, or use **Prepare whole bank** for the full group.
 3. Open **Plan the next restart** to prioritise upcoming songs within the bank.
    Refresh the order after changing songs. Repeated songs use one prepared
@@ -104,7 +104,8 @@ bank available. Tap a ready bank pad to return.
 | ----------- | ------------------------------------------------------------------ |
 | Playing     | The current rig receives live input.                               |
 | Ready       | The worker loaded this rig. Tap to crossfade.                      |
-| Waiting     | The rig is in the bank but cannot be recalled from a bank pad yet. |
+| Waiting     | The rig is queued in the load that is running.                     |
+| Not loaded  | The rig is in the bank but cannot be recalled from a bank pad yet. |
 | Unavailable | Resolve the reported error before trying again.                    |
 
 Open the bank in Edit or Perform. Changing a bank pad leaves song position
@@ -140,7 +141,7 @@ unassigned program or missing scene leaves the current rig playing.
 Before testing footswitches, open **Settings → MIDI → Gapless Bank programs**.
 Choose **Chocolate 1 · scenes and rigs**, check A–D, then **Save program layout**.
 Without a bank layout, Program Changes can recall a Set list preset outside
-the prepared group and return bank pads to Waiting. Prepare the bank in
+the prepared group and return bank pads to Not loaded. Prepare the bank in
 Library, then open **Perform → Play**.
 
 Select **Manual** or **Auto Scene** per controller in Perform. The info

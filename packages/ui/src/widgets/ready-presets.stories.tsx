@@ -6,6 +6,11 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
+import {
+  FAILED_BANK,
+  PREPARING_BANK,
+  READY_BANK,
+} from '../patterns/bank-progress.fixtures';
 import { type ReadyPreset, ReadyPresets } from './ready-presets';
 
 /**
@@ -137,6 +142,86 @@ export const LargeBank: StoryObj = {
     );
     // Leave the list open to look at.
     await userEvent.click(trigger);
+  },
+};
+
+const SLOTS = Array.from({ length: 32 }, (_, i) => `slot-${i + 1}`);
+const LOADED: ReadyPreset[] = SLOTS.map((id, i) => ({
+  id,
+  name: READY_BANK.presets[i]?.name ?? `Rig ${i + 1}`,
+  state: i === 4 ? 'playing' : 'sleeping',
+}));
+
+/** On a phone the side readings are hidden: the button carries their words. */
+export const Slot: StoryObj = {
+  render: () => (
+    <ReadyPresets
+      presets={LOADED}
+      bank={SLOTS}
+      words="5 of 32"
+      loading={READY_BANK}
+      onSwitch={fn()}
+      onOpenBank={openBank}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', {
+        name: /Gapless Bank 5 of 32/,
+      }),
+    );
+    await expect(
+      await page.findByRole('dialog', { name: 'Loaded presets' }),
+    ).toHaveTextContent('32 presets loaded in 4.8 s.');
+  },
+};
+
+export const BankPreparing: StoryObj = {
+  render: () => (
+    <ReadyPresets
+      presets={[]}
+      loading={PREPARING_BANK}
+      onSwitch={fn()}
+      onOpenBank={openBank}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', {
+        name: 'Gapless Bank Preparing 8/33',
+      }),
+    );
+    await page.findByRole('dialog', { name: 'Gapless Bank' });
+  },
+};
+
+const retry = fn();
+/** Only one preset plays, and the button still says why the rest are missing. */
+export const BankNotLoaded: StoryObj = {
+  render: () => (
+    <ReadyPresets
+      presets={START.slice(0, 1)}
+      loading={FAILED_BANK}
+      onRetry={retry}
+      onSwitch={fn()}
+      onOpenBank={openBank}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    retry.mockClear();
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', {
+        name: 'Gapless Bank Not loaded',
+      }),
+    );
+    const dialog = within(
+      await page.findByRole('dialog', { name: 'Gapless Bank' }),
+    );
+    await userEvent.click(dialog.getByRole('button', { name: 'Try again' }));
+    await expect(retry).toHaveBeenCalledOnce();
   },
 };
 

@@ -16,7 +16,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-focus-startup] > [role='status'] {
+  [data-focus-startup] > div {
     animation: focus-loader-in 140ms ease-out 160ms backwards;
   }
 }

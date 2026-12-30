@@ -1499,6 +1499,17 @@ export async function sceneDraft(
   return body;
 }
 
+export type BankLoading = Contract['bank_loading'];
+const bankLoadingValidator = ajv.compile<BankLoading>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/BankLoading',
+});
+/** @see docs/gapless-audio.md#loading-progress */
+export function parseBankLoading(value: unknown): BankLoading {
+  if (!bankLoadingValidator(value)) throw new Error('Incompatible bank status');
+  return value;
+}
+
 export type CalibrationState = Contract['calibration'];
 export type CalibrationCoverage = Contract['calibration_coverage'];
 const calibrationValidator = ajv.compile<CalibrationState>({

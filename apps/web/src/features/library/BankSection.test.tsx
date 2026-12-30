@@ -3,6 +3,7 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -25,9 +26,11 @@ import {
   setKeepReady,
   voiceCaptures,
 } from '../../api';
+import { publishBankLoading } from '../../lib/bankLoadingFeed';
 import { BankSection } from './BankSection';
 
 vi.mock('../../api', () => ({
+  parseBankLoading: (value: unknown) => value,
   calibration: vi.fn(),
   keepReady: vi.fn(),
   publishRig: vi.fn(),
@@ -439,6 +442,38 @@ it.each(['leaving the page', 'a short connection drop'])(
     );
   },
 );
+
+it('keeps Waiting for presets queued in a load that is running', async () => {
+  const state = (
+    revision: string,
+    state: 'ready' | 'preparing' | 'waiting',
+  ) => ({
+    revision,
+    state,
+  });
+  publishBankLoading({
+    state: 'preparing',
+    ready: 1,
+    total: 4,
+    elapsed_ms: 900,
+    presets: [
+      state('a', 'ready'),
+      state('b', 'preparing'),
+      state('c', 'waiting'),
+      state('d', 'waiting'),
+    ],
+  });
+  try {
+    render(<BankSection connected onOpenRig={() => {}} />);
+    expect(
+      await screen.findByText(
+        '6 total · 0 playing · 1 ready · 2 not loaded · 2 waiting · 1 preparing',
+      ),
+    ).toBeVisible();
+  } finally {
+    act(() => publishBankLoading(null));
+  }
+});
 
 it('explains on return why a load failed while the page was closed', async () => {
   const user = userEvent.setup();

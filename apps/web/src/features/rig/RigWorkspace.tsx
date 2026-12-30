@@ -24,9 +24,11 @@ import { StreamStatus } from '@oxidal/design-system/widgets/stream-status';
 import { CompareToggle } from '@oxidal/design-system/widgets/versions';
 
 import { useEpaper } from '../../components/RouteTree.display';
+import { useBankProgress } from '../../lib/bankLoadingFeed';
 import { routeAfter } from '../../rigChain';
 import { requestScreen } from '../../screenNavigation';
 import { useDockParts } from '../dock/dockParts';
+import { bankSlot, loadBankWaits } from './bankWords';
 import { BlockControls } from './BlockControls';
 import { useChainView } from './chainView';
 import { FocusWorkspace } from './FocusWorkspace';
@@ -129,6 +131,7 @@ export function RigWorkspace({
   const { matching, copyOnEdit, edit, picker, openSave } = rig;
   const { selected, state, fullRoute, editable, sceneMixRouting, running } = vm;
   const waiting = rigBusy(vm, rig);
+  const loading = useBankProgress(state);
   // The same revision the edge lanes place in the Gapless Bank.
   const playing = state.configured?.revision;
   // The Delete key removes a block; this offers it back for a few seconds.
@@ -338,6 +341,11 @@ export function RigWorkspace({
           <ReadyPresets
             disabled={waiting}
             bank={bank}
+            // The side reading says this where it has room.
+            words={width < FIGURES_FROM ? bankSlot(vm, bank) : undefined}
+            loading={loading}
+            onRetry={() => void rig.command({ kind: 'restart' })}
+            retryWaits={loadBankWaits({ rig, vm })}
             onOpenBank={() => requestScreen({ screen: 'gapless' })}
             onSwitch={(revision) => void rig.switchPrepared(revision)}
             presets={[

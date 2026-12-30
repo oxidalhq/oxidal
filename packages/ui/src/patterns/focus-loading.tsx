@@ -5,6 +5,9 @@
 import { ArrowsClockwise, WifiSlash } from '@phosphor-icons/react';
 
 import './focus-loading.css';
+import type { BankProgress } from '../lib/bank-progress';
+import { cn } from '../lib/cn';
+import { BankProgressLine } from './bank-progress';
 
 /** A quiet status over the last confirmed map. Panning stays available. */
 export function FocusConnection() {
@@ -27,11 +30,18 @@ export function FocusLoading({
   label,
   detail,
   startup,
+  bank,
 }: {
   label: string;
   detail?: string;
   startup?: boolean;
+  /** Takes the place of the detail while several presets load. */
+  bank?: { progress: BankProgress; onOpen: () => void };
 }) {
+  const loading =
+    bank && bank.progress.total > 1 && bank.progress.state !== 'ready'
+      ? bank
+      : undefined;
   return (
     <div
       data-rig-switching=""
@@ -39,18 +49,36 @@ export function FocusLoading({
       className="pointer-events-none fixed inset-0 z-20 grid place-items-center p-4"
     >
       <div
-        role="status"
-        aria-live="polite"
-        className="shadow-sm flex w-fit max-w-full items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm"
+        className={cn(
+          'shadow-sm grid max-w-full gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm',
+          // The count changes: hold the width so the card does not jump.
+          loading ? 'w-80' : 'w-fit',
+        )}
       >
-        <ArrowsClockwise
-          aria-hidden="true"
-          className="size-5 shrink-0 motion-safe:animate-spin"
-        />
-        <span className="grid min-w-0 gap-0.5 text-balance wrap-anywhere">
-          <strong>{label}</strong>
-          {detail && <small className="text-muted-foreground">{detail}</small>}
-        </span>
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex min-w-0 items-center gap-3"
+        >
+          <ArrowsClockwise
+            aria-hidden="true"
+            className="size-5 shrink-0 motion-safe:animate-spin [[data-display=epaper]_&]:animate-none"
+          />
+          <span className="grid min-w-0 gap-0.5 text-balance wrap-anywhere">
+            <strong>{label}</strong>
+            {detail && !loading && (
+              <small className="text-muted-foreground">{detail}</small>
+            )}
+          </span>
+        </div>
+        {/* Outside the live region: a count that changes several times a
+            second must not be read out each time. */}
+        {loading && (
+          <BankProgressLine
+            progress={loading.progress}
+            onOpenBank={loading.onOpen}
+          />
+        )}
       </div>
     </div>
   );
