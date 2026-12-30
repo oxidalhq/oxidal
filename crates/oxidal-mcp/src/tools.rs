@@ -106,6 +106,20 @@ fn score(haystack: &str, query: &str) -> usize {
         .filter(|w| w.len() > 1 && hay.contains(w))
         .count()
 }
+/// Best first. An exact name stands alone, and results that match only a word or
+/// two of a longer question are left out.
+fn best(found: &mut Vec<(usize, Value)>, query: &str) -> bool {
+    found.sort_by_key(|(points, _)| std::cmp::Reverse(*points));
+    let query = query.trim();
+    let named = |(_, v): &(usize, Value)| text(v, "name").eq_ignore_ascii_case(query);
+    if !query.is_empty() && found.iter().any(named) {
+        found.retain(named);
+        return true;
+    }
+    let most = found.first().map_or(0, |(points, _)| *points);
+    found.retain(|(points, _)| points * 2 >= most);
+    false
+}
 fn limit(args: &Value, usual: usize) -> usize {
     args["limit"]
         .as_u64()
@@ -575,6 +589,15 @@ impl Tools {
         rigs.retain(|r| {
             !hidden.contains(text(r, "revision")) && (args["mine"] != true || r["origin"] == "mine")
         });
+        // The Library may show another title than the preset's own file.
+        for rig in &mut rigs {
+            let shown = list(&catalog, "items")
+                .iter()
+                .find(|i| i["kind"] == "rig" && i["id"] == rig["revision"]);
+            if let Some(name) = shown.and_then(|i| i["name"].as_str()) {
+                rig["name"] = json!(name);
+            }
+        }
         let query = text(args, "query");
         let wanted = |key: &str, held: &Value| {
             args[key].as_str().is_none_or(|w| {
@@ -614,10 +637,10 @@ impl Tools {
                 "techniques": more["techniques"], "inspiration": short(text(more, "inspiration"), 260),
                 "description": short(text(held, "description"), 260)})));
         }
-        found.sort_by_key(|(points, _)| std::cmp::Reverse(*points));
+        let exact = best(&mut found, query);
         let total = found.len();
         Ok(
-            json!({"matches": total, "presets": found.into_iter().take(limit(args, 12)).map(|(_, p)| p).collect::<Vec<_>>(),
+            json!({"matches": total, "exact_name": exact, "presets": found.into_iter().take(limit(args, 12)).map(|(_, p)| p).collect::<Vec<_>>(),
             "genres_on_this_device": genres}),
         )
     }
@@ -716,6 +739,8 @@ impl Tools {
                     text(p, "uri").ends_with("#mono"),
                 )
             });
+            let most_points = found.first().map_or(0, |(points, _)| *points);
+            found.retain(|(points, _)| points * 2 >= most_points);
             let total = found.len();
             let full = args["controls"] != false && most <= 20;
             return Ok(
@@ -743,7 +768,7 @@ impl Tools {
                 "amp" => "needs one after it", "amp-cab" | "full-rig" => "included, do not add one", "cab" => "this is one", _ => "" },
                 "sound": known["character"], "gain": known["gain"], "used_in_presets": known["presets"], "about": short(about, 160)})))
         }).collect();
-        found.sort_by_key(|(points, _)| std::cmp::Reverse(*points));
+        best(&mut found, query);
         let total = found.len();
         let mut answer = json!({"matches": total, "gear": found.into_iter().take(most).map(|(_, g)| g).collect::<Vec<_>>()});
         // A search for a rotary or a delay must not read as "nothing here"
@@ -2038,7 +2063,7 @@ pub const LIST: &[Tool] = &[
     Tool {
         name: "find_preset",
         access: Access::Look,
-        about: "Searches the presets on the device. Results are ranked by how many of your words match, across names, genres, techniques, gear and written notes on what inspired each one. A player or band is rarely named, so describe the sound and gear instead, then judge the inspiration text yourself. Presets that AI programs made are in Mine, with names that start with \"AI - \".",
+        about: "Searches the presets on the device. Results are ranked by how many of your words match, across names, genres, techniques, gear and written notes on what inspired each one. A player or band is rarely named, so describe the sound and gear instead, then judge the inspiration text yourself. A full title finds that preset alone, and exact_name says whether there is one. Presets that AI programs made are in Mine.",
         input: r##"{"type":"object","properties":{"query":{"type":"string"},"mine":{"type":"boolean","description":"Only the player's own presets"},"genre":{"type":"string"},"technique":{"type":"string"},"limit":{"type":"integer"}}}"##,
     },
     Tool {
@@ -2389,6 +2414,25 @@ mod checkpoint_tests {
             }
             assert_eq!(seen["bank"]["presets"].is_array(), listed);
         }
+    }
+
+    #[test]
+    fn a_search_puts_an_exact_name_alone_and_drops_weak_matches() {
+        let found = || {
+            vec![
+                (1, json!({"name": "Mud"})),
+                (4, json!({"name": "Slow Tide B"})),
+                (4, json!({"name": "Slow Tide"})),
+                (2, json!({"name": "Slow Funk"})),
+            ]
+        };
+        let mut one = found();
+        assert!(best(&mut one, " slow tide "));
+        assert_eq!(one.len(), 1);
+        let mut some = found();
+        assert!(!best(&mut some, "slow wide tide swell"));
+        assert_eq!(some.len(), 3);
+        assert!(!best(&mut vec![], "slow"));
     }
 
     #[test]
