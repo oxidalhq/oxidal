@@ -310,7 +310,10 @@ export function LiveBank({
       />
     );
   return (
-    <div className="min-w-0">
+    // With a mouse on a tablet-wide window the header has a second line.
+    <div
+      className={perform ? 'min-w-0 md:max-lg:pointer-fine:pt-8' : 'min-w-0'}
+    >
       {perform && choices.length > 1 && (
         <>
           <Button
