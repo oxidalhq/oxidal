@@ -13,7 +13,7 @@ const LEVEL = 'inputCalibrationLevel';
 const USUAL = 0.6;
 
 /** The engine keeps the interface level from 0 to 1, for −60 to +60 dBu. */
-export const toDbu = (value: number) => value * 120 - 60;
+const toDbu = (value: number) => value * 120 - 60;
 
 type Control = RigAudioState['control'];
 
