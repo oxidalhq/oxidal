@@ -422,6 +422,12 @@ export function mixedRigViewModel({
       ),
     };
   };
+  /** The switch of a whole block, when it has the block bypassed. */
+  const bypassed = (node: string) =>
+    state.control?.controls.find(
+      (c) =>
+        c.target.kind === 'bypass' && c.target.node === node && c.value === 1,
+    );
   const describeNode = (n: (typeof nodes)[number]) => {
     const branch = state.control?.branches?.find((b) => b.id === n.id);
     const bypass = state.control?.controls.find(
@@ -693,7 +699,8 @@ export function mixedRigViewModel({
           caption: `${assigned ? 'NAM / IR' : 'TONE3000'} · ${gear ? gearLabel(gear) : 'Model'}`,
           type: gearType(gear),
           drawing: glyphFor(gear, name),
-          on: enabled?.value !== 0,
+          // Its own switch, or the one for the whole rig it belongs to.
+          on: enabled?.value !== 0 && !bypassed(n.id),
           face: createElement(GearIcon, { gear, name }),
           load,
           loadReason:
@@ -944,7 +951,9 @@ export function mixedRigViewModel({
             c.target.symbol === 'hold',
         )
       : undefined;
+  /** What switches a capture in and out; first the switch that has it off. */
   const nativeSwitch = (node: string, block: string) =>
+    bypassed(node) ??
     state.control?.controls.find(
       (c) =>
         c.target.kind === 'native' &&

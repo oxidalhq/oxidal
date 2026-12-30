@@ -439,6 +439,49 @@ it('carries the engine load state of each native block onto its tile', () => {
   expect(tiles[0]!.loadReason).toBeUndefined();
 });
 
+it('shows every capture of a bypassed full rig as off, and names its switch', () => {
+  const rig = (bypass: number, capture = 1) => {
+    cleanup();
+    const { vm } = show(scenes(), 'running', false, {
+      authoring: [
+        {
+          node: 'clean',
+          status: {
+            layout: {
+              stereo: false,
+              left: [{ id: 'one', insert: false, load: 'ready' }],
+              right: [],
+            },
+          },
+        },
+      ],
+      controls: [
+        {
+          target: {
+            kind: 'native',
+            node: 'clean',
+            parameter: 'block:one:enabled',
+          },
+          label: 'Plexi · left · enabled',
+          value: capture,
+        },
+        {
+          target: { kind: 'bypass', node: 'clean' },
+          label: 'Bypass',
+          value: bypass,
+        },
+      ],
+    });
+    return {
+      on: vm.sceneLanes[0]!.blocks[0]!.on,
+      power: vm.nativeSwitch('clean', 'one')?.target.kind,
+    };
+  };
+  expect(rig(0)).toEqual({ on: true, power: 'native' });
+  expect(rig(1)).toEqual({ on: false, power: 'bypass' });
+  expect(rig(0, 0)).toEqual({ on: false, power: 'native' });
+});
+
 describe('a chain drawn from the saved file', () => {
   const sha = 'a'.repeat(64);
   const saved = new Map<string, PresetBlock[]>([
