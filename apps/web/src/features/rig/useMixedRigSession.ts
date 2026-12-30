@@ -257,6 +257,12 @@ export function useMixedRigSession({
   /** The scene tapped last, while another recall is still being sent. */
   const wantedScene = useRef<string | null>(null);
   const recallingScene = useRef(false);
+  /** Path levels and pans waiting for the move that is being sent. */
+  const pathMoves = useRef<{
+    session: string | undefined;
+    values: Map<string, [RigControl['target'], number]>;
+    run: Promise<void> | null;
+  }>({ session: undefined, values: new Map(), run: null });
   const [discardOpening, setDiscardOpening] = useState<RigAudioState | null>(
     null,
   );
@@ -1063,7 +1069,9 @@ export function useMixedRigSession({
   async function setControlsTogether(
     values: readonly (readonly [RigControl['target'], number])[],
     messages: { restored: string; partial: string },
+    hold = true,
   ) {
+    if (!hold) await commandIdle();
     const opening = current.current?.control;
     if (!opening || sending.current) return false;
     const sameSession = () => {
@@ -1073,7 +1081,7 @@ export function useMixedRigSession({
         cursor.source_revision === opening.source_revision
       );
     };
-    setBusy(true);
+    if (hold) setBusy(true);
     try {
       const result = await applyTogether(
         values,
@@ -1098,7 +1106,7 @@ export function useMixedRigSession({
       if (alive.current) setError(friendlyError(cause, 'update the rig'));
       return false;
     } finally {
-      if (alive.current) setBusy(false);
+      if (alive.current && hold) setBusy(false);
     }
   }
   /** Waits for the command being sent, so a quick second one is not lost. */
@@ -1110,13 +1118,41 @@ export function useMixedRigSession({
     )
       await new Promise((resolve) => window.setTimeout(resolve, 20));
   }
-  const setPathSides = async (values: [RigControl['target'], number][]) => {
-    await setControlsTogether(values, {
-      restored:
-        'That path change did not go through, so the path is back as it was. Try again.',
-      partial:
-        'That path change went through on one side only. Check the path’s level and pan, then try again.',
-    });
+  /**
+   * Sets a path's two sides. The mixer stays open meanwhile: moves made while
+   * one is being sent wait their turn, the latest value of each side first.
+   */
+  const setPathSides = (values: [RigControl['target'], number][]) => {
+    const session = current.current?.control?.session;
+    if (pathMoves.current.session !== session)
+      pathMoves.current = { session, values: new Map(), run: null };
+    const moves = pathMoves.current;
+    for (const move of values) moves.values.set(JSON.stringify(move[0]), move);
+    const send = async () => {
+      try {
+        while (
+          moves.values.size &&
+          alive.current &&
+          current.current?.control?.session === session
+        ) {
+          const next = [...moves.values.values()];
+          moves.values.clear();
+          await setControlsTogether(
+            next,
+            {
+              restored:
+                'That path change did not go through, so the path is back as it was. Try again.',
+              partial:
+                'That path change went through on one side only. Check the path’s level and pan, then try again.',
+            },
+            false,
+          );
+        }
+      } finally {
+        moves.run = null;
+      }
+    };
+    return (moves.run ??= send());
   };
   /**
    * Recalls a scene; a drafted update then replaces its saved snapshot live.

@@ -2519,6 +2519,60 @@ it('lists what changed since saved, undoes one line and hears the saved sound', 
   expect(rigAudioCommand).toHaveBeenCalledTimes(1);
 });
 
+it('keeps every quick mixer move, and keeps the mixer open meanwhile', async () => {
+  const { state } = twoPaths(
+    [],
+    ['left', 'right'].map((side) => ({
+      target: { kind: 'merge', node: `merge-${side}`, port: 0 },
+      label: 'Level',
+      display: '100%',
+      toggle: false,
+      value: 1,
+      minimum: 0,
+      maximum: 4,
+      integer: false,
+      logarithmic: false,
+    })),
+  );
+  let live = state;
+  const waiting: (() => void)[] = [];
+  vi.mocked(rigAudioCommand).mockImplementation(async (_state, action) => {
+    if (action.kind !== 'control') throw new Error('Unexpected rig command');
+    await new Promise<void>((done) => waiting.push(done));
+    live = structuredClone(live);
+    live.revision += 1;
+    live.control!.revision += 1;
+    live.control!.controls.find(
+      (c) => JSON.stringify(c.target) === JSON.stringify(action.command.target),
+    )!.value = action.command.value;
+    vi.mocked(rigAudioState).mockResolvedValue(live);
+    return live;
+  });
+  const mixer = await screen.findByRole('button', { name: /path levels$/ });
+  await waitFor(() => expect(mixer).toBeEnabled());
+  fireEvent.click(mixer);
+  await typeLevel(1, '-2');
+  await waitFor(() => expect(waiting).toHaveLength(1));
+  // The first move is still on its way to the device.
+  await typeLevel(2, '-6');
+  await typeLevel(2, '-4');
+  const timer = window.setInterval(() => waiting.shift()?.(), 5);
+  const heard = (side: string, port: number) =>
+    live.control!.controls.find(
+      (c) =>
+        c.target.kind === 'merge' &&
+        c.target.node === `merge-${side}` &&
+        c.target.port === port,
+    )!.value;
+  await waitFor(() => {
+    for (const side of ['left', 'right']) {
+      expect(heard(side, 0)).toBeCloseTo(10 ** (-2 / 20), 3);
+      expect(heard(side, 1)).toBeCloseTo(10 ** (-4 / 20), 3);
+    }
+  });
+  window.clearInterval(timer);
+});
+
 it('leaves factory controls on their saved baseline and undoes both sides of a real path mix', async () => {
   const { state, manifest } = twoPaths();
   manifest.extensions['urn:oxidal:authoring'].origin = 'oxidal_example';

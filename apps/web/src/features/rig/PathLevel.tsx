@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import {
@@ -55,6 +55,7 @@ export function PathLevel({
 }) {
   // Shown until the device answers, then the device's own value again.
   const [sent, setSent] = useState<PathMix | null>(null);
+  const latest = useRef<PathMix | null>(null);
   const read = pathMix(left, right);
   useEffect(() => {
     // A path heard again was set elsewhere: what was remembered is stale.
@@ -72,12 +73,15 @@ export function PathLevel({
     };
     const [l, r] = mixGains(to);
     if (id && to.level === 0) silent.set(id, to);
+    // A second move can come while the first is on its way: go on from that.
+    const [fromLeft, fromRight] = sent ? mixGains(sent) : [left, right];
     setSent(to);
+    latest.current = to;
     try {
-      if (Math.abs(l - left) > 0.0001 || Math.abs(r - right) > 0.0001)
+      if (Math.abs(l - fromLeft) > 0.0001 || Math.abs(r - fromRight) > 0.0001)
         await onCommit(l, r);
     } finally {
-      setSent(null);
+      if (latest.current === to) setSent(null);
     }
   };
   const max = Math.floor(toDb(maximum) * 2) / 2;
