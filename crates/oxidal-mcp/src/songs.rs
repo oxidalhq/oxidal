@@ -102,24 +102,33 @@ pub fn prepare(device: &Device, args: &Value) -> Result<Value, String> {
                 stems("six").join(", ")
             ));
         }
-        match split(device, song, &without)? {
-            Err(state) => {
-                waiting = true;
-                done.push(state);
+        if without.is_empty() {
+            // The whole song: nothing to split, and it can carry the sheet.
+            track = song.into();
+            done.push("Kept the song whole, with every part in it.".into());
+            if !preset.is_empty() {
+                done.push("The song was not joined to the preset: only a backing track without some parts can be. Its timeline still changes the sound.".into());
             }
-            Ok((id, mode)) => {
-                let (mix, asset, made) = backing(device, song, title, &id, &mode, &without)?;
-                if !made {
-                    crate::session::reused(device, "mix", &mix)?;
+        } else {
+            match split(device, song, &without)? {
+                Err(state) => {
+                    waiting = true;
+                    done.push(state);
                 }
-                done.push(if made {
-                    format!("Made a backing track without {}.", without.join(" and "))
-                } else {
-                    "The backing track was already there.".into()
-                });
-                track = asset;
-                if !preset.is_empty() {
-                    done.push(link_song(device, preset, song, &mix)?);
+                Ok((id, mode)) => {
+                    let (mix, asset, made) = backing(device, song, title, &id, &mode, &without)?;
+                    if !made {
+                        crate::session::reused(device, "mix", &mix)?;
+                    }
+                    done.push(if made {
+                        format!("Made a backing track without {}.", without.join(" and "))
+                    } else {
+                        "The backing track was already there.".into()
+                    });
+                    track = asset;
+                    if !preset.is_empty() {
+                        done.push(link_song(device, preset, song, &mix)?);
+                    }
                 }
             }
         }
@@ -135,7 +144,12 @@ pub fn prepare(device: &Device, args: &Value) -> Result<Value, String> {
         }
         if !track.is_empty() {
             let target = json!({"kind": "track", "asset": track});
-            done.push(link_sheet(device, target, &id, "backing track")?);
+            let what = if track == song {
+                "song"
+            } else {
+                "backing track"
+            };
+            done.push(link_sheet(device, target, &id, what)?);
         }
     }
     let next = if waiting {
@@ -175,7 +189,7 @@ fn split(
         .iter()
         .filter(|(mode, _)| list(&modes, "modes").iter().any(|m| m == mode))
         .find(|(_, names)| without.iter().all(|w| names.contains(w)))
-        .ok_or("The splitter that separates those parts is not installed. The player can add it in Oxidal under Settings.")?
+        .ok_or("The splitter that separates those parts is not installed. The player can add it in Oxidal under Settings. To use the song as it is, send without as an empty list.")?
         .0;
     let request = crate::device::new_id()?;
     device.post(

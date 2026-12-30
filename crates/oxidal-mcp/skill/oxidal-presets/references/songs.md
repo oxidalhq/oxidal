@@ -127,7 +127,7 @@ Morph moves the playing rig smoothly between two scenes, for example from a dry 
 
 ## Chord sheets
 
-Write ChordPro from what the player gave you, with `{start_of_verse}`, `{end_of_verse}`, `{start_of_chorus}`, `{end_of_chorus}` and chords as `[Am]`. Never write out lyrics that the player did not give. `prepare_song` saves the sheet and joins it to the preset. It also works with only a sheet and a preset.
+Write ChordPro from what the player gave you, with `{start_of_verse}`, `{end_of_verse}`, `{start_of_chorus}`, `{end_of_chorus}` and chords as `[Am]`. Never write out lyrics that the player did not give. `prepare_song` saves the sheet and joins it to the preset. It also works with only a sheet and a preset. For a song that needs no splitting, such as a backing track that already has no guitar, send `without` as an empty list: the song stays whole and gets the sheet.
 
 ## Practise the song
 

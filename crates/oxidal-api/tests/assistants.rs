@@ -280,6 +280,23 @@ async fn a_program_sends_songs_and_stems_from_the_players_computer() {
     let two = json!([{"name": "a.wav", "bytes": 9}, {"name": "b.wav", "bytes": 9}]);
     let two = call(create, json!({"files": two, "title": "Both"})).await;
     assert!(two.unwrap_err().contains("one file"));
+    // A song can stay whole and still carry its chord sheet.
+    let sheet = json!({"title": "My song", "text": "{start_of_verse}\n[Am]la\n{end_of_verse}"});
+    let whole = json!({"song": ready["id"], "without": [], "chord_sheet": sheet});
+    let done = ask(create, "prepare_song", whole.clone()).await.unwrap();
+    assert_eq!(done["finished"], true, "{done}");
+    assert!(
+        done.to_string()
+            .contains("Joined the chord sheet to the song."),
+        "{done}"
+    );
+    let again = ask(create, "prepare_song", whole).await.unwrap();
+    assert!(
+        again
+            .to_string()
+            .contains("The song already shows this chord sheet."),
+        "{again}"
+    );
     // The same file as a dry take is another thing, at its own level.
     let mut dry = file.clone();
     dry["files"][0]["dry"] = json!(true);
