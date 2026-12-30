@@ -265,7 +265,7 @@ it('explains how to recover when the Pi estimate admits no other rig', async () 
   } as never);
   render(<BankSection connected onOpenRig={() => {}} />);
   await user.click(
-    await screen.findByRole('button', { name: 'Plan the next restart' }),
+    await screen.findByRole('button', { name: 'What loads first' }),
   );
   const guide = screen.getByRole('button', {
     name: 'Use Pi 5 rehearsal estimate',
@@ -634,9 +634,7 @@ it('adds a Library preset without replacing any of the 32 bank rigs', async () =
   await user.click(
     await screen.findByRole('button', { name: 'Prepare whole bank' }),
   );
-  await user.click(
-    screen.getByRole('button', { name: 'Plan the next restart' }),
-  );
+  await user.click(screen.getByRole('button', { name: 'What loads first' }));
   await user.selectOptions(
     screen.getByLabelText('Extra Library preset'),
     'atlas',

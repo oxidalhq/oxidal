@@ -33,8 +33,9 @@ import {
   SheetHeader,
 } from '../components/ui/sheet';
 import { PageHeading } from '../patterns/app-shell';
-import { BankPlanning } from '../patterns/bank-planning';
+import { BankPlanning, EstimateNotice } from '../patterns/bank-planning';
 import { BankPreparation } from '../patterns/bank-preparation';
+import { BankTools } from '../patterns/bank-tools';
 import { GaplessManager } from '../patterns/gapless-manager';
 import { type LibraryItem, LibraryList } from '../patterns/library-list';
 import { LIBRARY_SECTIONS } from '../patterns/library-sections';
@@ -507,6 +508,39 @@ function BankDemo() {
   return (
     <>
       <GaplessManager
+        tools={
+          <>
+            <BankTools
+              tools={[
+                {
+                  id: 'order',
+                  label: 'What loads first',
+                  content: (
+                    <BankPlanning
+                      whole={whole}
+                      outside={
+                        whole ? [{ id: 'atlas', name: 'All-Night Atlas' }] : []
+                      }
+                      library={library}
+                      onLibrary={setLibrary}
+                      readOrder={async () => ({
+                        songs: ['blue', 'ambient'],
+                        current: 'Slow Blues',
+                      })}
+                      disabled={false}
+                      guide={guide}
+                      onGuide={setGuide}
+                      upcoming={upcoming}
+                      onUpcoming={setUpcoming}
+                      report={`${entries.filter((e) => e.state === 'waiting').length} not loaded · 5.33 ms per block · DSP p95 2.18 ms · 0 xruns`}
+                    />
+                  ),
+                },
+              ]}
+            />
+            {guide && <EstimateNotice block="capacity" />}
+          </>
+        }
         picker={{
           presets: saved.filter((r) => !entries.some((e) => e.id === r.id)),
           add: async (ids) => {
@@ -591,23 +625,6 @@ function BankDemo() {
           />
         )}
       </GaplessManager>
-      <BankPlanning
-        whole={whole}
-        outside={whole ? [{ id: 'atlas', name: 'All-Night Atlas' }] : []}
-        library={library}
-        onLibrary={setLibrary}
-        readOrder={async () => ({
-          songs: ['blue', 'ambient'],
-          current: 'Slow Blues',
-        })}
-        disabled={false}
-        guide={guide}
-        estimateBlock="capacity"
-        onGuide={setGuide}
-        upcoming={upcoming}
-        onUpcoming={setUpcoming}
-        report={`${entries.filter((e) => e.state === 'waiting').length} not loaded · 5.33 ms per block · DSP p95 2.18 ms · 0 xruns`}
-      />
     </>
   );
 }

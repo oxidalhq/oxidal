@@ -27,8 +27,7 @@ it('adds only saved, unambiguous, missing entries in page order', async () => {
   }));
   const read = vi.fn(async () => pages);
   render(<StageBank read={read} add={add} disabled={false} />);
-  expect(read).not.toHaveBeenCalled();
-  await user.click(screen.getByRole('button', { name: /Stage 32/ }));
+  expect(read).toHaveBeenCalledOnce();
   expect(add).not.toHaveBeenCalled();
   await user.click(
     await screen.findByRole('button', { name: 'Add from pages 1–3 (3)' }),

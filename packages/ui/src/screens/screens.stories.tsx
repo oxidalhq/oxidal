@@ -473,9 +473,7 @@ LibraryGapless.play = async ({ canvasElement }) => {
       }),
     ).toBeVisible();
   }
-  await userEvent.click(
-    bank.getByRole('button', { name: 'Plan the next restart' }),
-  );
+  await userEvent.click(bank.getByRole('button', { name: 'What loads first' }));
   await userEvent.click(
     bank.getByRole('button', { name: 'Use Pi 5 rehearsal estimate' }),
   );

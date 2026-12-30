@@ -48,10 +48,7 @@ const readings: CalibrationState = {
     },
   ],
 };
-function open() {
-  fireEvent.click(screen.getByRole('button', { name: 'Preview bank levels' }));
-}
-it('loads verified saved readings only on demand and compares the selected opening scenes without writing', async () => {
+it('reads verified saved levels and compares the selected opening scenes without writing', async () => {
   vi.mocked(calibration).mockResolvedValue(readings);
   render(
     <BankLevels
@@ -62,8 +59,6 @@ it('loads verified saved readings only on demand and compares the selected openi
       ]}
     />,
   );
-  expect(calibration).not.toHaveBeenCalled();
-  open();
   expect(await screen.findByText(/1.5 dB louder/)).toBeVisible();
   expect(screen.getByText(/No current measurement for Acoustic/)).toBeVisible();
   expect(screen.queryByText('Blues · Soft')).toBeNull();
@@ -86,7 +81,6 @@ it('excludes changing measurements and respects the confirmed opening scene afte
     })
     .mockResolvedValue(readings);
   render(<BankLevels entries={[{ revision: 'blues', name: 'Blues' }]} />);
-  open();
   expect(await screen.findByText(/Even out is measuring/)).toBeVisible();
   expect(screen.queryByRole('combobox')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Refresh levels' }));
@@ -100,7 +94,6 @@ it('excludes changing measurements and respects the confirmed opening scene afte
 it('keeps bank levels unavailable on older software with no calibration', async () => {
   vi.mocked(calibration).mockResolvedValue(null);
   render(<BankLevels entries={[{ revision: 'amp', name: 'Amp' }]} />);
-  open();
   expect(await screen.findByText(/Saved levels unavailable/)).toBeVisible();
   expect(screen.queryByRole('combobox')).toBeNull();
 });

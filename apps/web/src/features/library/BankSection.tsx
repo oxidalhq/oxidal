@@ -7,7 +7,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@oxidal/design-system/components/button';
 import { useConfirm } from '@oxidal/design-system/components/confirm';
 import { Caption } from '@oxidal/design-system/components/text';
-import { BankPlanning } from '@oxidal/design-system/patterns/bank-planning';
+import {
+  BankPlanning,
+  EstimateNotice,
+} from '@oxidal/design-system/patterns/bank-planning';
+import { BankTools } from '@oxidal/design-system/patterns/bank-tools';
 import {
   type BankAction,
   GaplessManager,
@@ -402,6 +406,93 @@ export function BankSection({
       ) : (
         <>
           <GaplessManager
+            tools={
+              <>
+                <BankTools
+                  tools={[
+                    ...(running && input
+                      ? [
+                          {
+                            id: 'order',
+                            label: 'What loads first',
+                            content: (
+                              <BankPlanning
+                                readOrder={async () => {
+                                  const [order, monitor] = await Promise.all([
+                                    setOrder(),
+                                    monitoring(),
+                                  ]);
+                                  return {
+                                    songs: nextRigs(
+                                      order,
+                                      monitor.set_entry?.entry.id,
+                                    ),
+                                    current: monitor.set_entry?.name,
+                                  };
+                                }}
+                                disabled={busy}
+                                whole={whole}
+                                outside={
+                                  complete
+                                    ? rigs
+                                        .filter(
+                                          (r) => !memberIds.has(r.revision),
+                                        )
+                                        .map((r) => ({
+                                          id: r.revision,
+                                          name: names.get(r.revision)!.name,
+                                        }))
+                                    : []
+                                }
+                                library={library}
+                                onLibrary={setExtra}
+                                guide={guide}
+                                onGuide={setGuide}
+                                upcoming={upcoming}
+                                onUpcoming={setUpcoming}
+                                report={`${planned.length} to prepare · ${skipped.size} outside this plan · ${((input.period_frames * 1000) / input.sample_rate).toFixed(2)} ms per block${audio.telemetry ? ' · DSP p95 ' + (audio.telemetry.process_us_p95 / 1000).toFixed(2) + ' ms · ' + audio.telemetry.xruns + ' xruns' : ''}`}
+                              />
+                            ),
+                          },
+                        ]
+                      : []),
+                    ...(entries.length
+                      ? [
+                          {
+                            id: 'levels',
+                            label: 'Compare levels',
+                            content: (
+                              <BankLevels
+                                refresh={reload}
+                                entries={entries.map((e) => ({
+                                  ...e,
+                                  name:
+                                    names.get(e.revision)?.name ??
+                                    'Unavailable',
+                                }))}
+                              />
+                            ),
+                          },
+                        ]
+                      : []),
+                    {
+                      id: 'stage',
+                      label: 'Stage 32 set',
+                      content: (
+                        <StageBank
+                          disabled={busy}
+                          read={async () => stageBank(rigs, await readBank())}
+                          add={add}
+                        />
+                      ),
+                    },
+                  ]}
+                />
+                {running && guide && estimateBlock && (
+                  <EstimateNotice block={estimateBlock} />
+                )}
+              </>
+            }
             picker={{
               onOpen: loadChains,
               loadingChains,
@@ -479,52 +570,6 @@ export function BankSection({
               onRefresh={retry}
             />
           </GaplessManager>
-          <StageBank
-            disabled={busy}
-            read={async () => stageBank(rigs, await readBank())}
-            add={add}
-          />
-          {running && input && (
-            <BankPlanning
-              readOrder={async () => {
-                const [order, monitor] = await Promise.all([
-                  setOrder(),
-                  monitoring(),
-                ]);
-                return {
-                  songs: nextRigs(order, monitor.set_entry?.entry.id),
-                  current: monitor.set_entry?.name,
-                };
-              }}
-              disabled={busy}
-              whole={whole}
-              outside={
-                complete
-                  ? rigs
-                      .filter((r) => !memberIds.has(r.revision))
-                      .map((r) => ({
-                        id: r.revision,
-                        name: names.get(r.revision)!.name,
-                      }))
-                  : []
-              }
-              library={library}
-              onLibrary={setExtra}
-              guide={guide}
-              estimateBlock={estimateBlock}
-              onGuide={setGuide}
-              upcoming={upcoming}
-              onUpcoming={setUpcoming}
-              report={`${planned.length} to prepare · ${skipped.size} outside this plan · ${((input.period_frames * 1000) / input.sample_rate).toFixed(2)} ms per block${audio.telemetry ? ' · DSP p95 ' + (audio.telemetry.process_us_p95 / 1000).toFixed(2) + ' ms · ' + audio.telemetry.xruns + ' xruns' : ''}`}
-            />
-          )}
-          <BankLevels
-            refresh={reload}
-            entries={entries.map((e) => ({
-              ...e,
-              name: names.get(e.revision)?.name ?? 'Unavailable',
-            }))}
-          />
           {!running && (
             <Caption>
               {audio

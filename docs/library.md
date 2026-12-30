@@ -82,7 +82,7 @@ keep the levels measured so far and load the bank.
    starts just that preset so you can try it sooner. The saved bank and its
    mappings stay intact. Pads return to Not loaded. Play a bank member to start
    preparing the bank again, or use **Prepare whole bank** for the full group.
-3. Open **Plan the next restart** to prioritise upcoming songs within the bank.
+3. Open **What loads first**, above the list, to prioritise upcoming songs within the bank.
    Refresh the order after changing songs. Repeated songs use one prepared
    copy of the same revision. The optional [Pi 5 estimate](capacity.md)
    uses model counts, effect counts and buffer size at 48 kHz. Check the

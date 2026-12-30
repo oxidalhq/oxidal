@@ -50,6 +50,7 @@ export function GaplessManager({
   onAction,
   onInspect,
   picker,
+  tools,
   children,
 }: {
   entries: Entry[];
@@ -63,6 +64,8 @@ export function GaplessManager({
     add: (ids: string[]) => Promise<boolean>;
     onOpen?: () => void;
   };
+  /** Usually BankTools: shown above the list, where it is easy to find. */
+  tools?: ReactNode;
   children?: ReactNode;
 }) {
   const [adding, setAdding] = useState(false);
@@ -136,6 +139,7 @@ export function GaplessManager({
           }}
         />
       )}
+      {tools}
       <CollapsibleSection
         title="How Gapless Bank works"
         defaultOpen={!entries.length}

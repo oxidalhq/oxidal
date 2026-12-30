@@ -90,7 +90,7 @@ Keep CC 2 and 3 free for the page switches in this layout.
 
 ### Stage 32
 
-Open **Library → Gapless Bank → Stage 32 · Chocolate 1**. Try the first four
+Open **Library → Gapless Bank → Stage 32 set**, above the list. Try the first four
 rigs, the first twelve, or all eight pages. The list uses saved Oxidal
 examples with matching local captures. Finish missing sounds in **Oxidal
 sounds**. If several versions match, add the one you want in the normal

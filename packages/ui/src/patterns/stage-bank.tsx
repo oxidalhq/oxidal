@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '../components/ui/button';
-import { CollapsibleSection } from '../components/ui/collapsible';
 import { Caption } from '../components/ui/text';
 
 type Page = {
@@ -32,8 +31,20 @@ export function StageBank({
   disabled: boolean;
 }) {
   const [pages, setPages] = useState<Page[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const first = useRef(read);
+  useEffect(() => {
+    let active = true;
+    first
+      .current()
+      .then((found) => active && setPages(found))
+      .catch(() => active && setError(true))
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, []);
   async function refresh() {
     setLoading(true);
     setError(false);
@@ -57,18 +68,15 @@ export function StageBank({
     if (await add(ids)) await refresh();
   }
   return (
-    <CollapsibleSection
-      title="Stage 32 · Chocolate 1"
-      onOpenChange={(open) => {
-        if (open && !loading) void refresh();
-      }}
-    >
+    <>
       <Caption>
-        Eight Auto Scene pages with Oxidal pedals. Amp and cabinet files are
-        still required. On Pi 5 with A2 Full, start at 48 kHz and 128 frames.
-        Prepare one page at a time and check Ready before playing. Finish
-        missing sounds in Oxidal sounds. Adding saved rigs leaves playback and
-        MIDI assignments alone.
+        32 ready-made presets on eight pages, laid out for a four-switch pedal
+        such as the Chocolate. Add a page, or all of them, to this bank.
+      </Caption>
+      <Caption>
+        They use Oxidal pedals, but you still need the amp and cabinet files. On
+        a Pi 5 with Full captures, start at 48 kHz and 128 frames. Adding
+        presets leaves the sound playing and your pedal’s assignments alone.
       </Caption>
       {loading ? (
         <Caption role="status">Checking saved versions…</Caption>
@@ -155,6 +163,6 @@ export function StageBank({
           </Caption>
         </>
       )}
-    </CollapsibleSection>
+    </>
   );
 }

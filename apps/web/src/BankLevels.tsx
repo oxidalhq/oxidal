@@ -5,7 +5,6 @@
 import { useEffect, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
-import { CollapsibleSection } from '@oxidal/design-system/components/collapsible';
 import { Caption } from '@oxidal/design-system/components/text';
 import { BankLevelsPanel } from '@oxidal/design-system/patterns/bank-levels';
 
@@ -26,9 +25,13 @@ export function BankLevels({
 }) {
   if (!entries.length) return null;
   return (
-    <CollapsibleSection title="Preview bank levels">
+    <>
+      <Caption>
+        How loud each preset measured, from readings already saved. Nothing is
+        changed.
+      </Caption>
       <Readings key={refresh} entries={entries} />
-    </CollapsibleSection>
+    </>
   );
 }
 
