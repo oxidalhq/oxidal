@@ -45,7 +45,15 @@ function Power({ name }: { name: string }) {
 type Knobs = { label: string; own: boolean }[];
 
 /** Which scenes a turned knob changes, as the app shows it. */
-function Scope({ knobs, held = 1 }: { knobs: Knobs; held?: number }) {
+function Scope({
+  knobs,
+  held = 1,
+  capture,
+}: {
+  knobs: Knobs;
+  held?: number;
+  capture?: boolean;
+}) {
   const [scope, setScope] = useState<'scene' | 'preset'>('scene');
   const scene = (id: string, name: string) => ({
     id,
@@ -64,7 +72,14 @@ function Scope({ knobs, held = 1 }: { knobs: Knobs; held?: number }) {
       soundingScene: scenes[1],
     },
   } as unknown as RigViewProps;
-  return <KnobScope {...session} knobs={knobs} onEditScenes={none} />;
+  return (
+    <KnobScope
+      {...session}
+      knobs={knobs}
+      capture={capture}
+      onEditScenes={none}
+    />
+  );
 }
 const own = (...labels: string[]): Knobs =>
   labels.map((label) => ({ label, own: true }));
@@ -273,9 +288,10 @@ export const AmpInAScene: StoryObj<typeof meta> = {
     <AmpPanel
       scope={
         <Scope
+          capture
           knobs={[
             ...own('Input gain', 'Output gain', 'Mix'),
-            ...shared('Gain', 'Bass', 'Mid', 'Treble'),
+            ...shared('Normalize'),
           ]}
         />
       }

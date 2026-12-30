@@ -17,9 +17,12 @@ export function KnobScope({
   rig,
   vm,
   knobs,
+  capture = false,
   onEditScenes,
 }: RigViewProps & {
   knobs: { label: string; own: boolean }[];
+  /** An amp or cabinet, whose tone settings are shared by every scene. */
+  capture?: boolean;
   onEditScenes?: () => void;
 }) {
   const control = vm.state.control;
@@ -37,7 +40,11 @@ export function KnobScope({
         sceneName={sceneName}
         sceneColour={at >= 0 ? sceneColour(at) : undefined}
         presetName="All scenes"
-        sceneAbout={`${sceneName} keeps its own knobs and its block on or off. Moving or removing a block changes every scene.`}
+        sceneAbout={
+          capture
+            ? `${sceneName} keeps its own gains, mix and block on or off. The model, its size, EQ and tone settings change every scene.`
+            : `${sceneName} keeps its own knobs and its block on or off. Moving or removing a block changes every scene.`
+        }
         onScope={rig.setKnobScope}
         onEditScenes={onEditScenes}
       />

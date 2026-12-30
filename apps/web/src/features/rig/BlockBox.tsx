@@ -375,8 +375,14 @@ export function BlockBox({
       vm={vm}
       knobs={(effect
         ? knobs.flatMap(({ id }) => lv2.live.get(id) ?? [])
-        : visibleControls.filter((c) => !c.toggle)
+        : visibleControls.filter(
+            // The panel's own switch covers whether the block is on.
+            (c) =>
+              c.target.kind !== 'native' ||
+              !c.target.parameter.endsWith(':enabled'),
+          )
       ).map((c) => ({ label: controlLabel(c.label), own: !!c.per_scene }))}
+      capture={selected.kind === 'tone3000'}
       onEditScenes={onEditScenes}
     />
   );
