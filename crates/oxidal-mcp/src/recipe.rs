@@ -6,6 +6,7 @@
 //! by ID and says what each scene plays; this file writes every node and wire,
 //! and the same list of settings for every scene, so an AI cannot break either.
 //! It follows the layout of Oxidal's own scene presets (buildFactoryRecipe).
+use crate::drive::Interface;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -33,6 +34,8 @@ pub struct Shelf<'a> {
     pub captures: &'a BTreeMap<String, Capture>,
     pub plugins: &'a [Value],
     pub profile: String,
+    /// The player's interface, for a capture that is driven as recorded.
+    pub interface: Interface,
 }
 type Port = (String, u64);
 /// The publish request, the lift of each scene in dB, and notes for the player.
@@ -86,6 +89,8 @@ struct Rig<'a> {
     /// The NAM size of each capture: 0 is Lite and 1 is Full.
     sizes: BTreeMap<String, u8>,
     usual_size: u8,
+    /// The capture that is driven at the level it was recorded at.
+    matched: Option<String>,
 }
 
 fn text<'v>(v: &'v Value, key: &str) -> &'v str {
@@ -356,6 +361,17 @@ impl Rig<'_> {
                     };
                     self.sizes.insert(id.clone(), size);
                 }
+            }
+            match &block["match_drive"] {
+                Value::Null | Value::Bool(false) => {}
+                Value::Bool(true) if is_model(capture) => self.matched = Some(id.clone()),
+                Value::Bool(true) => {
+                    return Err(format!(
+                        "{} is an impulse response, so match_drive does nothing to it.",
+                        capture.name
+                    ));
+                }
+                _ => return Err("match_drive is true or false".into()),
             }
             self.instances.push(json!({
                 "id": id, "preset": file, "profile": shelf.profile, "processingRole": "whole"}));
@@ -781,10 +797,14 @@ pub fn build(recipe: &Value, shelf: &Shelf, id: &str) -> Result<Built, String> {
         sections: vec![],
         sizes: BTreeMap::new(),
         usual_size,
+        matched: None,
     };
     let mut at = rig.chain(list(recipe, "before"), [("in".into(), 0), ("in".into(), 1)])?;
     at = rig.section("paths", "scene", &main_paths(recipe), at)?;
     at = rig.chain(list(recipe, "after"), at)?;
+    if rig.matched.is_some() && models > 1 {
+        return Err("match_drive is for a preset with one NAM capture. With several, each would change by a different amount and their balance would shift. Leave it out, or set inputGain on each with adjust.".into());
+    }
     rig.node("out", "output", 2, 0, None);
     for (side, from) in at.iter().enumerate() {
         rig.link(from, "out", side as u64);
@@ -1027,6 +1047,12 @@ pub fn build(recipe: &Value, shelf: &Shelf, id: &str) -> Result<Built, String> {
         for (id, size) in &rig.sizes {
             extensions["urn:oxidal:native-settings:1"]["instances"][id]["nam_size"] = json!(size);
         }
+        if let Some(id) = &rig.matched {
+            let held =
+                &mut extensions["urn:oxidal:native-settings:1"]["instances"][id]["parameters"];
+            held["calibrateInput"] = json!(1);
+            held["inputCalibrationLevel"] = json!(shelf.interface.value);
+        }
         required.insert(0, "urn:oxidal:native-settings:1");
     }
     let manifest = json!({
@@ -1080,6 +1106,7 @@ mod tests {
             captures: &captures,
             plugins: &plugins,
             profile: "p".into(),
+            interface: Interface::default(),
         };
         let recipe = |set: Value| {
             json!({"name": "Glass", "before": [{"key": "cry", "effect": "d", "set": set}],
@@ -1098,6 +1125,7 @@ mod tests {
             captures: &captures,
             plugins: &plugins,
             profile: "p".into(),
+            interface: Interface::default(),
         };
         build(&recipe, &shelf, "id").map(|(request, lifts, notes)| {
             (
@@ -1112,6 +1140,31 @@ mod tests {
             "after": [{"gear": "2:1"}, {"effect": "Echo", "key": "echo", "set": {"mode": "tape"}}],
             "scenes": [{"name": "Clean", "mix": {"clean": 1}, "set": {"echo": {"mix": 5}}},
                 {"name": "Dirt", "mix": {"dirt": 1}, "level_db": -6}]})
+    }
+    #[test]
+    fn match_drive_is_off_unless_asked_and_only_for_one_capture() {
+        let one = |extra: Value| {
+            let mut block = json!({"gear": "2:1"});
+            block["match_drive"] = extra;
+            json!({"name": "Glass", "after": [block, {"gear": "4:1"}], "any_order": true, "scenes": [{"name": "One"}]})
+        };
+        let held = |rig: &Value| {
+            let all = &rig["extensions"]["urn:oxidal:native-settings:1"]["instances"];
+            all.as_object()
+                .unwrap()
+                .values()
+                .filter(|i| i["parameters"]["calibrateInput"] == 1)
+                .count()
+        };
+        assert_eq!(held(&run(one(Value::Null)).unwrap().0), 0);
+        assert_eq!(held(&run(one(json!(false))).unwrap().0), 0);
+        assert_eq!(held(&run(one(json!(true))).unwrap().0), 1);
+        assert!(run(one(json!("yes"))).is_err());
+        let two = json!({"name": "Glass", "before": [{"gear": "3:1"}],
+            "after": [{"gear": "2:1", "match_drive": true}], "scenes": [{"name": "One"}]});
+        assert!(run(two).unwrap_err().contains("one NAM capture"));
+        let cab = json!({"name": "Glass", "after": [{"gear": "4:1", "match_drive": true}], "any_order": true, "scenes": [{"name": "One"}]});
+        assert!(run(cab).unwrap_err().contains("impulse response"));
     }
     #[test]
     fn every_scene_sets_the_same_things_and_every_input_is_wired_once() {

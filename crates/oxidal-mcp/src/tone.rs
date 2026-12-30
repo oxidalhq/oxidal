@@ -164,6 +164,7 @@ mod workflows {
                     "/api/v1/tone3000/voice" => json!({"captures":voices}),
                     "/api/v1/models/local?all=true" => json!({"data":gear}),
                     "/api/v1/plugins/lv2?sample_rate=48000" => json!({"plugins":[]}),
+                    "/api/v1/native/defaults" => json!({"settings":{"parameters":{}}}),
                     _ => panic!("Unexpected request to {path}"),
                 };
                 Ok((200, reply.to_string()))

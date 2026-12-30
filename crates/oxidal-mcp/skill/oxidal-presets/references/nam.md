@@ -49,13 +49,24 @@ An A2 capture holds two sizes of the same model. Set `size` on a capture block.
 - Every path counts, silent ones too, unless it sleeps. See `capacity` and `performance`.
 - Impulse responses have no size.
 
+## Match original drive
+
+A capture distorts as much as the real gear did when the signal into it is as strong as it was in the recording. Some files store that level.
+
+- `find_gear` gives `recorded_at_dbu` for each capture, or `unknown`. Never estimate an unknown one. `match_drive_db` is how much louder or quieter the signal would become.
+- `interface` is the player's interface level. With `set_by_player` false it is an assumed +12 dBu, so say that the match is a guess.
+- Put `"match_drive": true` on the capture when the player wants the real amp's response. It is off by default and works only in a preset with one NAM capture.
+- The guitar's trim is added on top. A trim of 0 is closest to the recording.
+- An effect before the capture also changes how hard it is driven.
+- `look` says for each playing capture whether it is on and what it changes.
+
 ## Oversampling
 
 Oversampling lowers the harsh artefacts of high gain and costs CPU. `build_preset` uses 4× for one or two captures and 2× for more. The player can change it in **Rig performance**.
 
 ## Settings of a capture block
 
-A recipe can set `size` and `off`, and scenes can switch a capture on or off. These settings are live only: change them with `adjust` while the preset plays, and the player can save the result.
+A recipe can set `size`, `match_drive` and `off`, and scenes can switch a capture on or off. These settings are live only: change them with `adjust` while the preset plays, and the player can save the result.
 
 | Setting                | Control                                                            | Range                                         |
 | ---------------------- | ------------------------------------------------------------------ | --------------------------------------------- |

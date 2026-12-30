@@ -3,6 +3,7 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 //! What a connected AI program can do. Each tool gives facts or makes one safe change.
 //! See docs/ai-assistants.md for live edits and their limits.
+use crate::drive::{self, Interface};
 use crate::{
     app,
     device::{Device, Setup, add_line, new_id},
@@ -71,6 +72,11 @@ pub struct Tools {
     captures: Option<BTreeMap<String, Capture>>,
     /// Longer text for each capture, by the same ID.
     about: BTreeMap<String, String>,
+    /// The downloaded NAM file of each capture, by the same ID.
+    files: BTreeMap<String, String>,
+    /// Input levels that were read from those files.
+    levels: BTreeMap<String, Option<f64>>,
+    interface: Interface,
     plugins: Option<Vec<Value>>,
     undo: Vec<Undo>,
     /// The session and the scene that was last seen playing in it.
@@ -142,6 +148,9 @@ impl Tools {
             access,
             captures: None,
             about: BTreeMap::new(),
+            files: BTreeMap::new(),
+            levels: BTreeMap::new(),
+            interface: Interface::default(),
             plugins: None,
             undo: Vec::new(),
             scene: None,
@@ -188,6 +197,7 @@ impl Tools {
         let names = device.model_names();
         let mut captures = BTreeMap::new();
         let mut about = BTreeMap::new();
+        let mut held = BTreeMap::new();
         let ready = list(&voices, "captures").iter().map(|v| (v, true));
         for (voice, ready) in ready.chain(list(&voices, "downloaded").iter().map(|v| (v, false))) {
             let (tone, model) = (&voice["tone_id"], &voice["model_id"]);
@@ -196,6 +206,10 @@ impl Tools {
             let own = names
                 .iter()
                 .find(|n| &n["tone_id"] == tone && &n["model_id"] == model);
+            let model = own.map(|n| text(n, "sha256")).filter(|s| !s.is_empty());
+            if let Some(model) = files.iter().find(|f| model == Some(text(f, "sha256"))) {
+                held.insert(id.clone(), text(model, "id").to_owned());
+            }
             let title = file
                 .map(|f| text(f, "title"))
                 .filter(|t| !t.is_empty())
@@ -236,7 +250,32 @@ impl Tools {
         }
         self.captures = Some(captures);
         self.about = about;
+        self.files = held;
         Ok(())
+    }
+    /// Read every time: the player may have entered the level since.
+    fn load_interface(&mut self) {
+        let read = self
+            .device()
+            .and_then(|d| d.get("native/defaults"))
+            .map(|d| Interface::read(&d));
+        self.interface = read.unwrap_or_default();
+    }
+    /// The level that a capture's file stores. None when the file was not read,
+    /// and Some(None) when it was read and does not say.
+    fn recorded(&mut self, gear: &str) -> Option<Option<f64>> {
+        if let Some(known) = self.levels.get(gear) {
+            return Some(*known);
+        }
+        let file = self.files.get(gear)?.clone();
+        let read = self
+            .device()
+            .ok()?
+            .get(&format!("models/local/{file}/levels"))
+            .ok()?;
+        let level = read["input_dbu"].as_f64();
+        self.levels.insert(gear.to_owned(), level);
+        Some(level)
     }
 
     pub fn call(&mut self, name: &str, args: &Value) -> Result<Value, String> {
@@ -565,6 +604,10 @@ impl Tools {
         let controls: Vec<_> = list(control, "controls").iter().map(|c| json!({
             "id": target_id(&c["target"]), "label": c["label"], "value": c["value"], "from": c["minimum"], "to": c["maximum"],
             "shown": c["display"], "saved": c.get("saved")})).collect();
+        let interface = device
+            .get("native/defaults")
+            .map(|d| Interface::read(&d))
+            .unwrap_or_default();
         // A rig has hundreds of them, and most questions need none.
         let controls = if args["controls"] == true || controls.is_empty() {
             json!(controls)
@@ -577,7 +620,7 @@ impl Tools {
         Ok(json!({
             "state": rig["phase"], "error": rig["error"], "preset": name, "revision": playing, "unsaved_changes": unsaved(&rig, &Value::Null).is_err(),
             "scene": control["scene"], "scenes": scene_names(control), "morph": control["morph"], "loaded_rigs": list(control, "prepared").len(),
-            "bank": loading(device),
+            "bank": loading(device), "captures": drive::playing(control), "interface": interface.describe(),
             "protect": device.get("protect")?["on"], "telemetry": brief(&rig["telemetry"]),
             "access": format!("{:?}", self.access).to_lowercase(),
             "access_note": if self.access == Access::Play { "" } else { "The player chooses Look, Create or Play in Oxidal under Settings, AI assistants, when adding a program. To change it, they add the program again there." },
@@ -779,7 +822,25 @@ impl Tools {
         }).collect();
         best(&mut found, query);
         let total = found.len();
-        let mut answer = json!({"matches": total, "gear": found.into_iter().take(most).map(|(_, g)| g).collect::<Vec<_>>()});
+        let mut gear: Vec<Value> = found.into_iter().take(most).map(|(_, g)| g).collect();
+        self.load_interface();
+        // Each level is read from its file, so a long list leaves them out.
+        if total <= 20 || most <= 20 {
+            for g in &mut gear {
+                if ["cab", "space"].contains(&text(g, "type")) {
+                    continue;
+                }
+                let id = text(g, "gear").to_owned();
+                if let Some(level) = self.recorded(&id) {
+                    g["recorded_at_dbu"] = drive::recorded(level);
+                    if let Some(level) = level {
+                        g["match_drive_db"] = json!(self.interface.change(level));
+                    }
+                }
+            }
+        }
+        let mut answer =
+            json!({"matches": total, "gear": gear, "interface": self.interface.describe()});
         // A search for a rotary or a delay must not read as "nothing here"
         // because the match is an effect and not a capture.
         if kind.is_empty() && !query.is_empty() {
@@ -1035,6 +1096,7 @@ impl Tools {
             captures: self.captures.as_ref().unwrap_or(&EMPTY),
             plugins: self.plugins.as_deref().unwrap_or(&[]),
             profile,
+            interface: self.interface,
         }
     }
     fn save(
@@ -1079,12 +1141,33 @@ impl Tools {
             None => None,
         };
         let profile = text(&self.device()?.get("presets/rigs")?, "native_profile").to_owned();
+        self.load_interface();
+        let matched: Vec<String> = recipe::blocks(recipe)
+            .iter()
+            .filter(|b| b["match_drive"] == true)
+            .filter_map(|b| b["gear"].as_str().map(str::to_owned))
+            .collect();
+        let said: Vec<String> = matched
+            .iter()
+            .filter_map(|gear| match self.recorded(gear)? {
+                Some(level) => Some(format!(
+                    "match_drive changes the level into {gear} by {} dB, for an interface at {} dBu{}.",
+                    self.interface.change(level),
+                    drive::dbu(self.interface.value),
+                    if self.interface.set { "" } else { ", which is assumed" }
+                )),
+                None => Some(format!(
+                    "{gear} doesn't store the level it was recorded at, so match_drive changes nothing."
+                )),
+            })
+            .collect();
         let shelf = self.shelf(profile);
         let id = match &old {
             Some((_, manifest)) => text(manifest, "id").to_owned(),
             None => new_id()?,
         };
         let (mut request, lifts, mut notes) = recipe::build(recipe, &shelf, &id)?;
+        notes.extend(said);
         let chain = recipe::sketch(recipe, &shelf);
         // An edit does not turn the player's own preset into a program's.
         if old.as_ref().is_none_or(|(_, m)| recipe::is_built(m)) {
@@ -2067,7 +2150,7 @@ pub const LIST: &[Tool] = &[
         name: "look",
         access: Access::Look,
         input: r##"{"type":"object","properties":{"controls":{"type":"boolean","description":"Also every live control with its ID, value and range. adjust needs these IDs"}}}"##,
-        about: "What is playing on the Oxidal device now: preset, scenes, load, and how far the Gapless Bank has loaded. Send controls: true for the live controls too.",
+        about: "What is playing on the Oxidal device now: preset, scenes, load, and how far the Gapless Bank has loaded. captures says how hard each one is driven. Send controls: true for the live controls too.",
     },
     Tool {
         name: "find_preset",
@@ -2084,7 +2167,7 @@ pub const LIST: &[Tool] = &[
     Tool {
         name: "find_gear",
         access: Access::Look,
-        about: "Lists amps, cabinets, pedals and effects that are on the device. Captures are fixed snapshots of real gear at one setting. Effects have knobs that scenes can change. If something is missing, tell the player what to look for; nothing is downloaded.",
+        about: "Lists amps, cabinets, pedals and effects that are on the device. Captures are fixed snapshots of real gear at one setting. Effects have knobs that scenes can change. If something is missing, tell the player what to look for; nothing is downloaded. recorded_at_dbu is the input level a capture's file stores, or unknown; never estimate it.",
         input: r##"{"type":"object","properties":{"kind":{"type":"string","enum":["amp","amp-cab","pedal","cab","space","effect"],"description":"amp needs a cab after it. amp-cab includes its cab."},"query":{"type":"string"},"limit":{"type":"integer"},"controls":{"type":"boolean","description":"false leaves out the knobs of effects, for a shorter list"}}}"##,
     },
     Tool {
@@ -2096,7 +2179,7 @@ pub const LIST: &[Tool] = &[
 "before":{"type":"array","items":{"$ref":"#/$defs/block"}},"paths":{"type":"object","description":"Path name to its blocks in order, or to {blocks, level, pan}. An empty list is a dry path. Leave out paths for one straight chain.","additionalProperties":true},"after":{"type":"array","items":{"$ref":"#/$defs/block"}},
 "scenes":{"type":"array","items":{"type":"object","required":["name"],"properties":{"name":{"type":"string"},"mix":{"type":"object","description":"Path name to level, 0 to 1.5. Paths left out are silent. Needed when there are several paths.","additionalProperties":{"type":"number"}},"blend":{"type":"object","description":"Key of a parallel block to the levels of its lanes in this scene"},"off":{"type":"array","items":{"type":"string"},"description":"Keys of blocks that are off in this scene"},"level_db":{"type":"number","description":"Louder or quieter than the other scenes, -12 to 12, added after the amp. 1.5 to 3 suits a lead; leave it out elsewhere."},"set":{"type":"object","description":"Block key to control values for this scene, such as the block echo with mix 20"}}}},
 "any_order":{"type":"boolean","description":"Allows chains that are usually a mistake, such as two cabinets, when the player wants to experiment. The reason is then a note."},"fade_ms":{"type":"integer","description":"How long a scene change takes, 1 to 1000. 15 is instant; 600 to 1000 lets a filter or level sweep."},"replaces":{"type":"string","description":"Revision of an earlier AI preset that this one improves. The old one is archived."}}}},
-"$defs":{"block":{"type":"object","properties":{"gear":{"type":"string","description":"Capture ID from find_gear, such as 104093:858617, or one starting with rig: from another preset's recipe"},"size":{"type":"string","enum":["lite","full"],"description":"Size of a NAM capture. full is closest to the gear, lite costs less. Not for cab or space."},"off":{"type":"boolean","description":"Starts switched off. Needs a key."},"parallel":{"type":"object","description":"Instead of gear or effect: lanes side by side at this point. Each is a list of blocks, or {blocks, level 0 to 1.5, pan -1 to 1}.","additionalProperties":true},"effect":{"type":"string","description":"Effect ID or exact name from find_gear"},"key":{"type":"string","description":"A short name so scenes can set this effect"},"set":{"type":"object","description":"Starting values by control symbol. Choices can be given by name."}}}}}"##,
+"$defs":{"block":{"type":"object","properties":{"gear":{"type":"string","description":"Capture ID from find_gear, such as 104093:858617, or one starting with rig: from another preset's recipe"},"size":{"type":"string","enum":["lite","full"],"description":"Size of a NAM capture. full is closest to the gear, lite costs less. Not for cab or space."},"match_drive":{"type":"boolean","description":"Drives the capture as hard as when it was recorded, from the level its file stores and the player's interface. Off unless the player asks for it. Only in a preset with one NAM capture. Shown in Oxidal as Match original drive."},"off":{"type":"boolean","description":"Starts switched off. Needs a key."},"parallel":{"type":"object","description":"Instead of gear or effect: lanes side by side at this point. Each is a list of blocks, or {blocks, level 0 to 1.5, pan -1 to 1}.","additionalProperties":true},"effect":{"type":"string","description":"Effect ID or exact name from find_gear"},"key":{"type":"string","description":"A short name so scenes can set this effect"},"set":{"type":"object","description":"Starting values by control symbol. Choices can be given by name."}}}}}"##,
     },
     Tool {
         name: "edit_preset",

@@ -55,8 +55,32 @@ fn sizes(manifest: &Value) -> Value {
     held.as_object()
         .into_iter()
         .flatten()
-        .map(|(id, s)| json!([id, s["nam_size"]]))
+        .map(|(id, s)| json!([id, s["nam_size"], calibrated(s)]))
         .collect()
+}
+fn calibrated(settings: &Value) -> bool {
+    settings["parameters"]["calibrateInput"]
+        .as_f64()
+        .unwrap_or(0.0)
+        != 0.0
+}
+/// The preset's only capture, when it is driven at the level it was recorded
+/// at. With several captures a recipe has no place for that.
+fn matched<'m>(manifest: &'m Value, shelf: &Shelf) -> Option<&'m str> {
+    let mut models = list(&manifest["tone3000"], "instances").iter().filter(|i| {
+        let file = list(manifest, "resources")
+            .iter()
+            .find(|r| r["id"] == i["preset"]);
+        let sha = file.map_or("", |f| text(f, "sha256"));
+        shelf
+            .captures
+            .values()
+            .find(|c| c.sha256 == sha)
+            .is_none_or(crate::recipe::is_model)
+    });
+    let one = text(models.next()?, "id");
+    let settings = &manifest["extensions"]["urn:oxidal:native-settings:1"]["instances"][one];
+    (models.next().is_none() && calibrated(settings)).then_some(one)
 }
 /// The parts of a preset that decide its sound.
 fn sound(manifest: &Value) -> Value {
@@ -204,14 +228,16 @@ impl Reader<'_> {
         {
             let short = name.trim_start_matches("urn:oxidal:");
             if short == "native-settings:1" {
-                let special = value["instances"]
-                    .as_object()
-                    .into_iter()
-                    .flatten()
-                    .any(|(_, i)| {
-                        i["parameters"]["pitchEnabled"].as_f64().unwrap_or(0.0) != 0.0
-                            || i["parameters"]["calibrateInput"].as_f64().unwrap_or(0.0) != 0.0
-                    });
+                let one = matched(self.manifest, self.shelf);
+                let special =
+                    value["instances"]
+                        .as_object()
+                        .into_iter()
+                        .flatten()
+                        .any(|(id, i)| {
+                            i["parameters"]["pitchEnabled"].as_f64().unwrap_or(0.0) != 0.0
+                                || calibrated(i) && one != Some(id.as_str())
+                        });
                 if special {
                     self.notes.push(
                         "Pitch or input calibration inside a capture is not carried over.".into(),
@@ -410,13 +436,19 @@ impl Reader<'_> {
             let sha = text(resource, "sha256");
             match self.shelf.captures.iter().find(|(_, c)| c.sha256 == sha) {
                 Some((id, _)) => {
+                    let instance = text(node, "instance");
                     let size = &self.manifest["extensions"]["urn:oxidal:native-settings:1"]["instances"]
-                        [text(node, "instance")]["nam_size"];
-                    match size.as_f64().filter(|_| is_model(&self.shelf.captures[id])) {
-                        Some(0.0) => json!({"gear": id, "size": "lite"}),
-                        Some(1.0) => json!({"gear": id, "size": "full"}),
-                        _ => json!({"gear": id}),
+                        [instance]["nam_size"];
+                    let mut block =
+                        match size.as_f64().filter(|_| is_model(&self.shelf.captures[id])) {
+                            Some(0.0) => json!({"gear": id, "size": "lite"}),
+                            Some(1.0) => json!({"gear": id, "size": "full"}),
+                            _ => json!({"gear": id}),
+                        };
+                    if matched(self.manifest, self.shelf) == Some(instance) {
+                        block["match_drive"] = json!(true);
                     }
+                    block
                 }
                 None => {
                     let name = self.manifest["extensions"]["urn:oxidal:authoring"]["labels"]
@@ -669,6 +701,7 @@ mod tests {
             captures: &captures,
             plugins: &plugins,
             profile: "p".into(),
+            interface: Default::default(),
         };
         let made = |r: &Value| {
             serde_json::from_str::<Value>(text(&build(r, &shelf, "x").unwrap().0, "manifest_json"))
@@ -680,6 +713,29 @@ mod tests {
         }
         let opened = open(&first, &shelf).unwrap().0;
         (first, made(&opened))
+    }
+    #[test]
+    fn match_drive_survives_an_edit_with_and_without_the_recipe() {
+        let recipe =
+            |blocks: Value| json!({"name": "A", "after": blocks, "scenes": [{"name": "One"}]});
+        for forget in [false, true] {
+            let (a, b) = round_trip(
+                &recipe(json!([{"gear": "1:1", "match_drive": true}])),
+                forget,
+            );
+            for made in [a, b] {
+                let held = &made["extensions"]["urn:oxidal:native-settings:1"]["instances"];
+                let (_, first) = held.as_object().unwrap().iter().next().unwrap();
+                assert_eq!(first["parameters"]["calibrateInput"], 1);
+                assert_eq!(first["parameters"]["inputCalibrationLevel"], 0.6);
+            }
+            let (off, _) = round_trip(&recipe(json!([{"gear": "1:1"}])), forget);
+            assert!(
+                !off["extensions"]
+                    .to_string()
+                    .contains("\"calibrateInput\":1")
+            );
+        }
     }
     #[test]
     fn a_preset_opened_from_its_wiring_sounds_the_same() {

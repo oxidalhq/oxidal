@@ -20,7 +20,15 @@ const RECIPE: &[&str] = &[
 ];
 const SCENE: &[&str] = &["id", "name", "mix", "blend", "off", "level_db", "set"];
 const BLOCK: &[&str] = &[
-    "id", "key", "gear", "size", "effect", "set", "off", "parallel",
+    "id",
+    "key",
+    "gear",
+    "size",
+    "match_drive",
+    "effect",
+    "set",
+    "off",
+    "parallel",
 ];
 const LANE: &[&str] = &["blocks", "level", "pan"];
 

@@ -135,6 +135,7 @@ mod tests {
             captures: &captures,
             plugins: &[],
             profile: String::new(),
+            interface: Default::default(),
         };
         let package = portable(
             detached(json!({"replaces":"private","paths":{
