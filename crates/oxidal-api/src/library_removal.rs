@@ -252,7 +252,9 @@ pub(super) async fn remove(
         };
         let (references, _) = references(&shared, &entry);
         let root = shared.config.preset_dir.clone();
+        let saves = shared.clone();
         let result = tokio::task::spawn_blocking(move || {
+            saves.rig_playback.settle();
             RemovalStore::new(root)
                 .begin(&request, &references)?
                 .commit()

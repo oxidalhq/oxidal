@@ -7,7 +7,7 @@ use crate::audio_boot::{Choice, Policy, Role};
 use crate::audio_change::{
     AudioChangeOwner, AudioChangePhase, Change, OwnerContext, OwnerMessage, OwnerRequest,
 };
-use crate::{Config, Shared, failure, rig_recovery::Recovery};
+use crate::{Config, Shared, background_save::Saver, failure, rig_recovery::Recovery};
 use axum::{
     Json,
     extract::{State, rejection::JsonRejection},
@@ -31,6 +31,7 @@ type Reply = Result<RigAudioState, String>;
 #[derive(Debug)]
 pub(super) struct RigPlayback {
     pub(super) morphs: Arc<crate::morph::Store>,
+    recovery_saver: Arc<Saver<Recovery>>,
     boot: Arc<Policy>,
     change: Arc<Change>,
     library_access: Arc<tokio::sync::RwLock<()>>,
@@ -232,6 +233,8 @@ struct Owner {
     confirmed: Option<StartRig>,
     follow_preparation: Option<String>,
     recovery_due: Option<Instant>,
+    recovery_saver: Arc<Saver<Recovery>>,
+    recovery_saving: bool,
     resume: Option<crate::device_wait::Wait<(StartRig, Option<String>)>>,
     state: RigAudioState,
     updates: watch::Sender<RigAudioState>,
@@ -348,9 +351,19 @@ impl Owner {
         if self.confirmed.is_none() {
             return;
         }
-        match self.persist_trial(false) {
-            Ok(()) => {
+        // A checkpoint must not hold up the next sound change.
+        match self.recovery(false) {
+            Ok(recovery) => {
+                self.recovery_saver.put(recovery);
                 self.recovery_due = None;
+                self.recovery_saving = true;
+            }
+            Err(error) => self.recovery_result(Err(error)),
+        }
+    }
+    fn recovery_result(&mut self, result: Result<(), String>) {
+        match result {
+            Ok(()) => {
                 if self.state.recovery_error.take().is_some() {
                     self.publish();
                 }
@@ -365,13 +378,19 @@ impl Owner {
             }
         }
     }
-    fn persist_trial(&self, candidate: bool) -> Result<(), String> {
+    fn recovery(&self, candidate: bool) -> Result<Recovery, String> {
         let mut settings = self.confirmed.clone().ok_or("No Mixed audio recovery")?;
         if !candidate {
             self.change
                 .previous(AudioChangeOwner::Mixed, &mut settings.stream);
         }
-        Recovery::new(settings).write(&self.recovery_path)
+        Ok(Recovery::new(settings))
+    }
+    /// An audio settings trial goes on only once its way back is on the card.
+    fn persist_trial(&self, candidate: bool) -> Result<(), String> {
+        let recovery = self.recovery(candidate)?;
+        let _ = self.recovery_saver.settle();
+        recovery.write(&self.recovery_path)
     }
 
     fn keep_previous_stream(&mut self) {
@@ -481,7 +500,7 @@ impl Owner {
         self.state.telemetry = Some(reply.telemetry);
         self.state.processed_frames = reply.processed_frames;
         if scene_changed {
-            self.follow_confirmed();
+            self.follow_confirmed(true);
         }
         self.publish();
         Ok(())
@@ -1163,7 +1182,7 @@ impl Owner {
                     if self.follow_preparation.take().as_deref()
                         == self.state.configured.as_ref().map(|s| s.revision.as_str())
                     {
-                        self.follow_confirmed();
+                        self.follow_confirmed(false);
                     }
                 }
             }
@@ -1671,11 +1690,11 @@ impl Owner {
         let recall = matches!(command.action, RigAudioAction::Switch { .. });
         self.run_action(command.action, restoring, scene).await?;
         if recall && self.state.phase == AudioPhase::Running {
-            self.follow_confirmed();
+            self.follow_confirmed(true);
         }
         Ok(self.state.clone())
     }
-    fn follow_confirmed(&mut self) {
+    fn follow_confirmed(&mut self, recall: bool) {
         if !self.boot.follows() {
             return;
         }
@@ -1699,7 +1718,13 @@ impl Owner {
                 (!control.scene_transitioning && scenes.iter().any(|s| &s.id == id))
                     .then(|| id.clone())
             });
-            if let Err(error) = self.boot.follow(Choice::Mixed { settings, scene }) {
+            let choice = Choice::Mixed { settings, scene };
+            let result = if recall {
+                self.boot.follow_soon(choice)
+            } else {
+                self.boot.follow(choice)
+            };
+            if let Err(error) = result {
                 self.state.error = Some(format!(
                     "Audio is playing, but startup could not be saved: {error}"
                 ));
@@ -2475,6 +2500,12 @@ impl Owner {
             }
         }
         self.poll_export().await;
+        if self.recovery_saving
+            && let Some(result) = self.recovery_saver.finished()
+        {
+            self.recovery_saving = false;
+            self.recovery_result(result);
+        }
         if self.recovery_due.is_some_and(|due| due <= Instant::now()) {
             self.checkpoint();
         }
@@ -2506,6 +2537,8 @@ impl RigPlayback {
         let boot = policy.snapshot();
         let recovery_path = config.preset_dir.join("last-rig-session.json");
         let recovery = Recovery::read(&recovery_path);
+        let file = recovery_path.clone();
+        let recovery_saver = Arc::new(Saver::new(move |recovery: Recovery| recovery.write(&file)));
         let recovery_error = recovery.as_ref().err().cloned();
         let recovered = recovery.ok().flatten().map(|r| r.settings);
         let initial = RigAudioState {
@@ -2567,6 +2600,8 @@ impl RigPlayback {
             confirmed: recovered,
             follow_preparation: None,
             recovery_due: None,
+            recovery_saver: recovery_saver.clone(),
+            recovery_saving: false,
             resume: None,
             state: initial,
             updates,
@@ -2609,6 +2644,9 @@ impl RigPlayback {
             drop(forgotten);
             let _shutdown_access = owner_access.clone().read_owned().await;
             owner.checkpoint();
+            let _ = owner.recovery_saver.settle();
+            let _ = owner.boot.settle();
+            let _ = owner.levels.settle();
             while owner.worker.is_some() || owner.export.is_some() {
                 let _ = owner.release().await;
                 let _ = owner.cancel_export().await;
@@ -2622,6 +2660,7 @@ impl RigPlayback {
             morphs,
             change,
             boot: policy,
+            recovery_saver,
             library_access,
             forget,
             protection,
@@ -2651,6 +2690,11 @@ impl RigPlayback {
         receipt
             .await
             .map_err(|_| "Playback owner stopped".to_owned())?
+    }
+    /// Finish background saves of the files that a library removal may move.
+    pub(super) fn settle(&self) {
+        let _ = self.recovery_saver.settle();
+        let _ = self.boot.settle();
     }
     pub(super) fn subscribe(&self) -> watch::Receiver<RigAudioState> {
         self.state.clone()

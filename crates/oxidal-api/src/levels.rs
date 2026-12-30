@@ -21,6 +21,8 @@ use std::{
 #[derive(Debug)]
 pub(crate) struct Levels {
     path: PathBuf,
+    /// Levels that follow a sound are saved here, after the sound has changed.
+    saver: crate::background_save::Saver<HostLevels>,
     value: RwLock<HostLevels>,
     transpose: RwLock<Transpose>,
     change: tokio::sync::Mutex<()>,
@@ -46,7 +48,9 @@ impl Levels {
         if setting.revision != 0 {
             setting.revision = setting.revision.wrapping_add(1);
         }
+        let file = path.clone();
         Self {
+            saver: crate::background_save::Saver::new(move |levels| write(&file, &levels)),
             transpose: RwLock::new(setting),
             change: Default::default(),
             path,
@@ -112,7 +116,7 @@ impl Levels {
             }
             _ => return Ok(None),
         };
-        self.save(levels)?;
+        self.save_soon(levels)?;
         Ok(Some(levels))
     }
 
@@ -147,22 +151,45 @@ impl Levels {
     pub(crate) fn save(&self, mut levels: HostLevels) -> Result<(), String> {
         levels.transpose = None;
         levels.validate()?;
+        // Wait for the card before taking the lock that sound changes need. One
+        // may still arrive in between, and two writers must not share the file.
+        let earlier = self.saver.settle();
         let mut value = self.value.write().map_err(|_| "Levels store unavailable")?;
-        if *value == levels {
+        let stored = earlier.and(self.saver.settle());
+        if *value == levels && stored.is_ok() {
             return Ok(());
         }
-        let parent = self.path.parent().ok_or("Levels file has no directory")?;
-        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-        let temporary = self.path.with_extension("tmp");
-        let bytes = serde_json::to_vec(&levels).map_err(|e| e.to_string())?;
-        let mut file = std::fs::File::create(&temporary).map_err(|e| e.to_string())?;
-        file.write_all(&bytes)
-            .and_then(|()| file.sync_all())
-            .map_err(|e| e.to_string())?;
-        std::fs::rename(&temporary, &self.path).map_err(|e| e.to_string())?;
+        write(&self.path, &levels)?;
         *value = levels;
         Ok(())
     }
+    /// The audio worker already plays these. Use them at once and store them
+    /// without waiting, because the next sound change comes through here too.
+    fn save_soon(&self, mut levels: HostLevels) -> Result<(), String> {
+        levels.transpose = None;
+        levels.validate()?;
+        let mut value = self.value.write().map_err(|_| "Levels store unavailable")?;
+        if *value != levels {
+            *value = levels;
+            self.saver.put(levels);
+        }
+        Ok(())
+    }
+    pub(crate) fn settle(&self) -> Result<(), String> {
+        self.saver.settle()
+    }
+}
+
+fn write(path: &std::path::Path, levels: &HostLevels) -> Result<(), String> {
+    let parent = path.parent().ok_or("Levels file has no directory")?;
+    std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    let temporary = path.with_extension("tmp");
+    let bytes = serde_json::to_vec(levels).map_err(|e| e.to_string())?;
+    let mut file = std::fs::File::create(&temporary).map_err(|e| e.to_string())?;
+    file.write_all(&bytes)
+        .and_then(|()| file.sync_all())
+        .map_err(|e| e.to_string())?;
+    std::fs::rename(&temporary, path).map_err(|e| e.to_string())
 }
 
 /// Apply the controller to the currently sounding master. An unchanged step
@@ -408,8 +435,11 @@ mod tests {
         assert!(store.confirm(&command, HostLevels::default()).is_err());
         assert!(!path.exists());
         assert_eq!(store.confirm(&command, confirmed).unwrap(), Some(confirmed));
+        assert_eq!(store.current(), confirmed);
+        store.settle().unwrap();
         let saved = std::fs::metadata(&path).unwrap();
         store.confirm(&command, confirmed).unwrap();
+        store.settle().unwrap();
         assert_eq!(saved.ino(), std::fs::metadata(&path).unwrap().ino());
         assert_eq!(Levels::load(path).current(), confirmed);
         std::fs::remove_dir_all(root).unwrap();

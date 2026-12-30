@@ -233,6 +233,7 @@ fn read_follow(path: &Path) -> bool {
 #[derive(Debug)]
 pub(super) struct Policy {
     path: PathBuf,
+    saver: crate::background_save::Saver<Choice>,
     choice: Mutex<Result<Option<Choice>, String>>,
     follow: std::sync::atomic::AtomicBool,
 }
@@ -240,8 +241,12 @@ impl Policy {
     pub fn new(path: PathBuf) -> Self {
         let choice = Mutex::new(read(&path));
         let follow = read_follow(&path);
+        let file = path.clone();
         Self {
             path,
+            saver: crate::background_save::Saver::new(move |choice| {
+                write(&file, Some(&choice), true)
+            }),
             choice,
             follow: follow.into(),
         }
@@ -252,6 +257,7 @@ impl Policy {
     /// Follow is stored beside the boot choice; it only matters while one is set.
     pub fn set_follow(&self, follow: bool) -> Result<(), String> {
         let mut current = self.choice.lock().map_err(|_| "Boot policy unavailable")?;
+        let _ = self.saver.settle();
         if let Ok(Some(choice)) = &*current {
             let result = write(&self.path, Some(choice), follow);
             *current = read(&self.path);
@@ -275,6 +281,7 @@ impl Policy {
     /// Publish the reviewed target and mode in one durable record.
     pub fn select(&self, choice: Choice, follow: bool) -> Result<(), String> {
         let mut current = self.choice.lock().map_err(|_| "Boot policy unavailable")?;
+        let _ = self.saver.settle();
         let result = write(&self.path, Some(&choice), follow);
         *current = read(&self.path);
         self.follow
@@ -286,12 +293,30 @@ impl Policy {
     /// Never enables startup by itself and never picks a different sound.
     pub fn follow(&self, choice: Choice) -> Result<(), String> {
         let mut current = self.choice.lock().map_err(|_| "Boot policy unavailable")?;
+        let _ = self.saver.settle();
         if !self.follows() || !matches!(&*current, Ok(Some(_))) {
             return Ok(());
         }
         let result = write(&self.path, Some(&choice), true);
         *current = read(&self.path);
         result
+    }
+    /// Follow for a change between ready sounds. The next one may come at any
+    /// moment, so this does not wait for the card. It returns the reason an
+    /// earlier save failed.
+    pub fn follow_soon(&self, choice: Choice) -> Result<(), String> {
+        let mut current = self.choice.lock().map_err(|_| "Boot policy unavailable")?;
+        if !self.follows() || !matches!(&*current, Ok(Some(_))) {
+            return Ok(());
+        }
+        choice.validate()?;
+        let earlier = self.saver.finished().unwrap_or(Ok(()));
+        *current = Ok(Some(choice.clone()));
+        self.saver.put(choice);
+        earlier
+    }
+    pub fn settle(&self) -> Result<(), String> {
+        self.saver.settle()
     }
     pub fn startup(&self) -> StartupState {
         let snapshot = self.snapshot();
@@ -334,6 +359,7 @@ impl Policy {
     /// Refresh memory after an exclusive library transaction removed its boot record.
     pub fn reload(&self) -> Result<(), String> {
         let mut choice = self.choice.lock().map_err(|_| "Boot policy unavailable")?;
+        let _ = self.saver.settle();
         *choice = read(&self.path);
         choice.as_ref().map(|_| ()).map_err(Clone::clone)
     }
@@ -359,6 +385,7 @@ impl Policy {
             .choice
             .lock()
             .map_err(|_| "Boot audio policy unavailable".to_owned())?;
+        let _ = self.saver.settle();
         let result = write(&self.path, Some(&choice), self.follows());
         // Even if directory fsync fails after rename, report what is actually published.
         *current = read(&self.path);
@@ -369,6 +396,7 @@ impl Policy {
             .choice
             .lock()
             .map_err(|_| "Boot audio policy unavailable".to_owned())?;
+        let _ = self.saver.settle();
         if matches!(&*current, Ok(Some(c)) if c.role() != role) {
             return Ok(());
         }
@@ -571,6 +599,56 @@ mod tests {
         policy.set_follow(false).unwrap();
         assert!(!Policy::new(path).follows());
         let _ = std::fs::remove_dir_all(root);
+    }
+    #[test]
+    fn a_background_follow_keeps_the_newest_sound_and_never_undoes_a_choice() {
+        let root = std::env::temp_dir().join(format!("oxidal-follow-soon-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("boot-audio.json");
+        let input = json!({"endpoint":"hw:CARD=USB,DEV=0","direction":"capture","sample_rate":48000,"channels":2,"format":"s16","period_frames":128,"periods":3});
+        let mut output = input.clone();
+        output["direction"] = json!("playback");
+        let stream = json!({"input":input,"output":output,"input_map":[0,1],"output_map":[0,1]});
+        let sound = |letter: &str| Choice::Mixed {
+            settings: serde_json::from_value(json!({"revision":letter.repeat(64),"stream":stream,
+                "recall":{"source_revision":letter.repeat(64),"values":[]}}))
+            .unwrap(),
+            scene: None,
+        };
+        let stored = || match Policy::new(path.clone()).snapshot().unwrap() {
+            Some(Choice::Mixed { settings, .. }) => settings.revision[..1].to_owned(),
+            _ => "none".into(),
+        };
+        let policy = Policy::new(path.clone());
+        policy.set_follow(true).unwrap();
+        // Following never picks a startup sound by itself.
+        policy.follow_soon(sound("a")).unwrap();
+        policy.settle().unwrap();
+        assert_eq!(stored(), "none");
+        policy.select(sound("a"), true).unwrap();
+        for letter in ["b", "c", "d", "e"] {
+            policy.follow_soon(sound(letter)).unwrap();
+        }
+        assert!(matches!(
+            policy.snapshot().unwrap(),
+            Some(Choice::Mixed { settings, .. }) if settings.revision.starts_with('e')
+        ));
+        policy.settle().unwrap();
+        assert_eq!(stored(), "e");
+        policy.follow_soon(sound("b")).unwrap();
+        policy.select(sound("f"), false).unwrap();
+        policy.settle().unwrap();
+        assert_eq!(stored(), "f");
+        policy.follow_soon(sound("b")).unwrap();
+        policy.settle().unwrap();
+        assert_eq!(stored(), "f");
+        // Closing Oxidal finishes the save that is still waiting.
+        policy.set_follow(true).unwrap();
+        policy.follow_soon(sound("c")).unwrap();
+        drop(policy);
+        assert_eq!(stored(), "c");
+        std::fs::remove_dir_all(root).unwrap();
     }
     #[test]
     fn boot_selection_is_exclusive_atomic_and_backward_compatible() {

@@ -10,6 +10,7 @@ mod audio_change;
 mod audit;
 mod audition;
 mod background;
+mod background_save;
 mod backup;
 mod bank_loading;
 mod blends;

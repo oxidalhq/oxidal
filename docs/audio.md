@@ -252,6 +252,9 @@ If the boost limit prevents that lift, the device turns down other scenes from t
 - When a scene chosen on screen needs a lower level, the level drops first, so
   the change is never louder than either scene. A scene changed by footswitch
   gets its level one step later.
+- The level, the startup choice and the recovery copy are saved in the
+  background after the sound has changed, so a slow SD card cannot hold up the
+  next scene or preset.
 
 The phrase is a repeatable comparison. It is not a guarantee for every guitar,
 playing style or long effect tail. Mono measurement is tested with one-sided
