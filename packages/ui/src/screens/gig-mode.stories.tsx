@@ -28,6 +28,7 @@ type Case =
   | 'Offline'
   | 'Library'
   | 'Set list'
+  | 'Song outside the bank'
   | 'Muted'
   | 'Chocolate Auto Scene'
   | 'Floor view'
@@ -70,7 +71,8 @@ function GigPreview({
 
   const active = bank[rig];
   const offline = scenario === 'Offline';
-  const partial = scenario === 'Partial bank';
+  const partial =
+    scenario === 'Partial bank' || scenario === 'Song outside the bank';
   const outside = rig === -1;
   const position = setOrder.indexOf(rig);
   const list = inSet && position >= 0;
@@ -86,6 +88,10 @@ function GigPreview({
     if (offline) return;
 
     setPanel('');
+    if (waitingFor(i) && fromSet) {
+      setNotice('Loading ' + bank[i]!.name + '…');
+      return;
+    }
     if (waitingFor(i)) {
       setNotice(bank[i]?.slot + ' is waiting · Prepare it in Library');
       return;
@@ -193,7 +199,10 @@ function GigPreview({
           bankIndex={rig}
           library={presets}
           favourites={presets.filter((p) => favourites.includes(p.index))}
-          songs={setOrder.map((i) => presets[i + 1]!)}
+          songs={setOrder.map((i) => ({
+            ...presets[i + 1]!,
+            ...(waitingFor(i) && { detail: 'Sound stops while it loads' }),
+          }))}
           active={presets[rig + 1]!.id}
           onPreset={(id, source) =>
             play(presets.find((p) => p.id === id)!.index, source === 'Set list')
@@ -236,6 +245,7 @@ const meta = {
         'Offline',
         'Library',
         'Set list',
+        'Song outside the bank',
         'Muted',
         'Chocolate Auto Scene',
         'Floor view',
@@ -366,6 +376,21 @@ export const ChocolateAutoScene: Story = {
   },
 };
 export const Song: Story = { args: { scenario: 'Set list' } };
+/** A song that is not in memory says what a tap costs, then loads. */
+export const SongOutsideTheBank: Story = {
+  args: { scenario: 'Song outside the bank' },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(screen.getByRole('button', { name: 'Set list' }));
+    const picker = within(await body.findByRole('dialog'));
+    const [song] = picker.getAllByRole('button', {
+      name: /Sound stops while it loads/,
+    });
+    await userEvent.click(song!);
+    await expect(screen.getByRole('status')).toHaveTextContent(/^Loading /);
+  },
+};
 export const LongName: Story = { args: { scenario: 'Long names', full: true } };
 export const SingleSound: Story = { args: { scenario: 'No scenes' } };
 export const Muted: Story = { args: { scenario: 'Muted' } };

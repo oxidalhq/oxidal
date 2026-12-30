@@ -23,6 +23,16 @@ vi.mock('../../api', () => ({
         entry: { id: 'again', preset: { kind: 'rig' } },
         content: 'atlas',
       },
+      {
+        name: 'Far song',
+        entry: { id: 'far', preset: { kind: 'rig' } },
+        content: 'outside',
+      },
+      {
+        name: 'Old song',
+        entry: { id: 'old', preset: { kind: 'tone3000' } },
+        content: 'old',
+      },
     ],
   }),
   recallOccurrence: vi.fn(async () => {}),
@@ -146,6 +156,49 @@ it('uses occurrence IDs, and blocks commands with stale readings', async () => {
   expect(screen.getByRole('status')).toHaveTextContent('Connection lost');
   fireEvent.click(screen.getByText('Funk'));
   expect(props.onScene).not.toHaveBeenCalled();
+});
+
+it('loads a set list song that is not in memory, and says the sound stops', async () => {
+  let done = () => {};
+  vi.mocked(recallOccurrence).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        done = () => resolve(undefined as never);
+      }),
+  );
+  const props = gig();
+  render(<GigStage {...props} />);
+  fireEvent.click(screen.getByText('Set list'));
+  const song = await screen.findByRole('button', { name: /Far song/ });
+  expect(song).toHaveTextContent('Sound stops while it loads');
+  fireEvent.click(song);
+  expect(recallOccurrence).toHaveBeenCalledWith('far', 'list2');
+  expect(screen.getByRole('status')).toHaveTextContent('Loading Far song…');
+  done();
+  await vi.waitFor(() => expect(props.onRefresh).toHaveBeenCalled());
+  await vi.waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+});
+
+it('says why a set list song did not load', async () => {
+  vi.mocked(recallOccurrence).mockRejectedValueOnce(
+    new Error('Save or discard your changes first'),
+  );
+  render(<GigStage {...gig()} />);
+  fireEvent.click(screen.getByText('Set list'));
+  fireEvent.click(await screen.findByRole('button', { name: /Far song/ }));
+  await vi.waitFor(() =>
+    expect(screen.getByRole('status')).toHaveTextContent(/changes/),
+  );
+});
+
+it('sends a song that is not a rig to Library', async () => {
+  render(<GigStage {...gig()} />);
+  fireEvent.click(screen.getByText('Set list'));
+  fireEvent.click(await screen.findByRole('button', { name: /Old song/ }));
+  expect(recallOccurrence).not.toHaveBeenCalled();
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Old song plays from Library only',
+  );
 });
 
 it('uses a personal note only on its own preset and scene', async () => {

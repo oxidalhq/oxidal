@@ -219,10 +219,13 @@ export function GigStage({
         ? order?.entries.find((r) => r.entry.id === id)
         : undefined;
     const target = song?.content ?? id;
-    if (
-      !choices.some((c) => c.id === target) ||
-      (song && song.entry.preset.kind !== 'rig')
-    ) {
+    const loaded = choices.some((c) => c.id === target);
+    if (song && song.entry.preset.kind !== 'rig') {
+      setNotice(song.name + ' plays from Library only');
+      return;
+    }
+    // A song outside the bank loads here, as it does from the other set lists.
+    if (!song && !loaded) {
       const row = bank.find((r) => r.id === target);
       setNotice(
         row?.detail ||
@@ -232,10 +235,12 @@ export function GigStage({
     }
     if (!song || !order) return select(target);
     lock.current = true;
+    if (!loaded) setNotice('Loading ' + song.name + '…');
     setSending(true);
     try {
       await recallOccurrence(song.entry.id, order.revision);
       onRefresh(await rigAudioState());
+      setNotice('');
     } catch (cause) {
       setNotice(friendlyError(cause, 'recall this set entry'));
     } finally {
@@ -327,12 +332,13 @@ export function GigStage({
           id: r.entry.id,
           name: r.name,
           detail:
-            r.entry.preset.kind === 'rig' &&
-            choices.some((c) => c.id === r.content)
-              ? r.entry.id === currentSong?.entry.id
+            r.entry.preset.kind !== 'rig'
+              ? 'Plays from Library'
+              : r.entry.id === currentSong?.entry.id && r.content === active
                 ? 'Playing'
-                : 'Ready'
-              : 'Not loaded',
+                : choices.some((c) => c.id === r.content)
+                  ? 'Ready'
+                  : 'Sound stops while it loads',
         })) ?? []
       }
       onPreset={(id, source) => void choose(id, source)}
