@@ -7,7 +7,7 @@ use crate::{
     app,
     device::{Device, Setup, add_line, new_id},
     edit, guide, listen, morph, notes,
-    recipe::{self, Capture, PREFIX, Shelf},
+    recipe::{self, Capture, Shelf},
     songs,
 };
 use serde_json::{Value, json};
@@ -618,14 +618,17 @@ impl Tools {
         let device = self.device()?;
         let saved = device.get(&format!("presets/rigs/{revision}"))?;
         if args["raw"] != true
-            && let Ok((recipe, notes)) = self.open_recipe(&revision, &saved["manifest"])
+            && let Ok((mut recipe, notes)) = self.open_recipe(&revision, &saved["manifest"])
         {
+            let name = self.shown_name(&revision, &saved["manifest"])?;
+            recipe["name"] = json!(name);
             let chain = recipe::sketch(&recipe, &self.shelf(String::new()));
             let player_notes = notes::read(self.device()?, &revision, &saved["manifest"]);
             return Ok(
-                json!({"name": saved["manifest"]["name"], "chain": chain, "recipe": recipe, "notes": notes, "player_notes": player_notes}),
+                json!({"name": name, "chain": chain, "recipe": recipe, "notes": notes, "player_notes": player_notes}),
             );
         }
+        let name = self.shown_name(&revision, &saved["manifest"])?;
         let device = self.device()?;
         let captures = device
             .get(&format!("presets/rigs/{revision}/blocks"))
@@ -654,7 +657,7 @@ impl Tools {
             .collect();
         let mut wires = wires;
         wires.dedup();
-        Ok(json!({"name": manifest["name"], "blocks": blocks, "scenes": scenes, "wires": wires}))
+        Ok(json!({"name": name, "blocks": blocks, "scenes": scenes, "wires": wires}))
     }
 
     fn find_gear(&mut self, args: &Value) -> Result<Value, String> {
@@ -771,8 +774,10 @@ impl Tools {
         let saved = self.device()?.get(&format!("presets/rigs/{revision}"))?;
         let manifest = &saved["manifest"];
         let (mut recipe, lost) = self.open_recipe(&revision, manifest)?;
-        edit::patch(&mut recipe, list(args, "changes"))?;
         let mine = edit::is_mine(manifest);
+        let shown = self.shown_name(&revision, manifest)?;
+        recipe["name"] = json!(shown.trim_start_matches("Oxidal · "));
+        edit::patch(&mut recipe, list(args, "changes"))?;
         // Saving over a preset must not lose a setting of the player's.
         let in_place = mine && lost.is_empty() && args["as_copy"] != true;
         if in_place {
@@ -782,6 +787,9 @@ impl Tools {
         }
         if let Some(name) = args["name"].as_str() {
             recipe["name"] = json!(name);
+        } else if !in_place && recipe["name"] == shown.as_str() {
+            // Two presets with one name cannot be told apart in the Library.
+            recipe["name"] = json!(format!("{shown} copy"));
         }
         let only_check = args["only_check"] == true;
         let mut result = self.save(
@@ -789,7 +797,15 @@ impl Tools {
             only_check,
             (!in_place).then_some(revision.as_str()),
         )?;
+        let wanted = text(&recipe, "name").trim().to_owned();
+        let unnamed = in_place && result["saved"] == true && {
+            let new = text(&result, "revision").to_owned();
+            !self.retitle(&new, &wanted)?
+        };
         if let Some(notes) = result["notes"].as_array_mut() {
+            if unnamed {
+                notes.push(json!("Saved, but the Library still shows the title from before. Rename it with app, library, after the session."));
+            }
             if mine && !lost.is_empty() {
                 notes.push(json!("This became a copy, because saving over the original would lose what is named below."));
             }
@@ -806,6 +822,39 @@ impl Tools {
         });
         result["before"] = json!(revision);
         Ok(result)
+    }
+    /// The name in the Library. A rename there leaves the preset's file as it was.
+    fn shown_name(&mut self, revision: &str, manifest: &Value) -> Result<String, String> {
+        let catalog = self.device()?.get("presets/catalog")?;
+        let item = list(&catalog, "items")
+            .iter()
+            .find(|item| item["kind"] == "rig" && item["id"] == revision);
+        Ok(item
+            .map(|item| text(item, "name"))
+            .filter(|name| !name.is_empty())
+            .unwrap_or(text(manifest, "name"))
+            .to_owned())
+    }
+    /// A title that was given in the Library stays with the next version, so a new
+    /// one must be set there too. A session cannot put a title back, so it waits.
+    fn retitle(&mut self, revision: &str, wanted: &str) -> Result<bool, String> {
+        let device = self.device()?;
+        let catalog = device.get("presets/catalog")?;
+        let shows = list(&catalog, "items")
+            .iter()
+            .any(|item| item["kind"] == "rig" && item["id"] == revision && item["name"] != wanted);
+        if !shows {
+            return Ok(true);
+        }
+        if device.recording.is_some() {
+            return Ok(false);
+        }
+        device.post(
+            "presets/catalog",
+            &json!({"expected_revision": catalog["revision"], "entry_kind": "rig", "id": revision,
+                "action": {"kind": "rename", "name": wanted}}),
+        )?;
+        Ok(true)
     }
     /// A copy is a preset of its own, with IDs of its own.
     fn without_ids(&self, recipe: &mut Value) {
@@ -998,13 +1047,11 @@ impl Tools {
         };
         let (mut request, lifts, mut notes) = recipe::build(recipe, &shelf, &id)?;
         let chain = recipe::sketch(recipe, &shelf);
-        // The player's own preset keeps its name.
-        if let Some((_, manifest)) = &old
-            && !text(manifest, "name").starts_with(PREFIX)
-        {
+        // An edit does not turn the player's own preset into a program's.
+        if old.as_ref().is_none_or(|(_, m)| recipe::is_built(m)) {
             let mut new: Value = serde_json::from_str(text(&request, "manifest_json"))
                 .map_err(|why| why.to_string())?;
-            new["name"] = manifest["name"].clone();
+            new["extensions"][recipe::RECIPE][recipe::BUILT] = json!(true);
             request["manifest_json"] = json!(new.to_string());
         }
         // Oxidal then keeps the place in set lists, the foot switches and the
@@ -1087,17 +1134,16 @@ impl Tools {
     fn archive(&mut self, args: &Value) -> Result<Value, String> {
         let revision = revision(args)?;
         let manifest = self.own_preset(&revision)?;
-        if !text(&manifest, "name").starts_with(PREFIX) {
-            return Err(format!(
-                "Only presets named \"{PREFIX}…\" can be archived here. The player can archive others in Oxidal."
-            ));
+        if !recipe::is_built(&manifest) {
+            return Err("Only presets that a program made can be archived here. The player can archive others in Oxidal.".into());
         }
         if self.device()?.get("rig-audio")?["configured"]["revision"] == revision.as_str() {
             return Err("That preset is playing. Load another one first.".into());
         }
+        let name = self.shown_name(&revision, &manifest)?;
         self.set_hidden(&revision)?;
         Ok(
-            json!({"archived": manifest["name"], "note": "It is not deleted. The player can bring it back from the Library archive."}),
+            json!({"archived": name, "note": "It is not deleted. The player can bring it back from the Library archive."}),
         )
     }
 
@@ -2005,7 +2051,7 @@ pub const LIST: &[Tool] = &[
     Tool {
         name: "build_preset",
         access: Access::Create,
-        about: "Saves a new preset from a recipe. It never changes an existing preset, and changes what is playing only with play. The name always starts with \"AI - \". Sound goes through before, then the paths side by side, then after. Each scene says how loud each path is, so a scene can use one path or blend several. Put drives in paths and a shared amp, its cab, delay and reverb in after. To change amp between scenes, put each amp and its cab in its own path. Name the preset for its sound, not for a player or band.",
+        about: "Saves a new preset from a recipe. It never changes an existing preset, and changes what is playing only with play. The name is kept exactly as you send it. Sound goes through before, then the paths side by side, then after. Each scene says how loud each path is, so a scene can use one path or blend several. Put drives in paths and a shared amp, its cab, delay and reverb in after. To change amp between scenes, put each amp and its cab in its own path. Use the title that the player asks for. Without one, name the preset for its sound, not for a player or band.",
         input: r##"{"type":"object","required":["recipe"],"properties":{"play":{"type":"boolean","description":"Also make it the current preset in the Rig view, on the same scene as before. Only when the player asked to hear it."},"discard_unsaved":{"type":"boolean","description":"With play: only after the player agreed to lose unsaved live changes"},"only_check":{"type":"boolean","description":"Check the recipe without saving"},"recipe":{"type":"object","required":["name","scenes"],"properties":{
 "name":{"type":"string"},"why":{"type":"string","description":"One or two sentences on the choices, shown to the player"},"genres":{"type":"array","items":{"type":"string"}},
 "before":{"type":"array","items":{"$ref":"#/$defs/block"}},"paths":{"type":"object","description":"Path name to its blocks in order, or to {blocks, level, pan}. An empty list is a dry path. Leave out paths for one straight chain.","additionalProperties":true},"after":{"type":"array","items":{"$ref":"#/$defs/block"}},
@@ -2016,7 +2062,7 @@ pub const LIST: &[Tool] = &[
     Tool {
         name: "edit_preset",
         access: Access::Create,
-        about: "Changes a preset step by step: add, remove, move or swap blocks, go from one path to parallel and back, change knobs, and add, reorder or edit scenes. The player's own presets, in Mine, get a new version under the same name, and the version before is kept: to go back, call this with the revision in before and no changes. Oxidal's and TONE3000's presets never change: they are copied to Mine first. While the player is trying a preset, send play so that each edit is heard at once. Changes are a JSON Patch (RFC 6902) on the recipe from read_preset.",
+        about: "Changes a preset step by step: add, remove, move or swap blocks, go from one path to parallel and back, change knobs, and add, reorder or edit scenes. The player's own presets, in Mine, get a new version under the same name unless you send another, and the version before is kept: to go back, call this with the revision in before and no changes. Oxidal's and TONE3000's presets never change: they are copied to Mine first. While the player is trying a preset, send play so that each edit is heard at once. Changes are a JSON Patch (RFC 6902) on the recipe from read_preset.",
         input: r##"{"type":"object","required":["revision","changes"],"properties":{"play":{"type":"boolean","description":"Also make it the current preset in the Rig view, on the same scene as before. Only when the player asked to hear it."},"discard_unsaved":{"type":"boolean","description":"With play: only after the player agreed to lose unsaved live changes"},"revision":{"type":"string"},"changes":{"type":"array","items":{"type":"object","required":["op","path"],"properties":{"op":{"type":"string","enum":["add","remove","replace","move","copy"]},"path":{"type":"string","description":"Such as /after/1, /paths/lead/-, /scenes/0/set/echo/mix"},"from":{"type":"string"},"value":{}}}},"name":{"type":"string"},"as_copy":{"type":"boolean","description":"Leave the player's preset as it is and save a copy"},"only_check":{"type":"boolean"}}}"##,
     },
     Tool {
@@ -2065,7 +2111,7 @@ pub const LIST: &[Tool] = &[
         name: "archive_preset",
         access: Access::Create,
         input: BY_REVISION,
-        about: "Moves one of the AI presets to the Library archive. It works only on presets named \"AI - …\" and does not delete them.",
+        about: "Moves one of the AI presets to the Library archive. It works only on presets that a program made and does not delete them.",
     },
     Tool {
         name: "load_preset",

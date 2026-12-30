@@ -118,6 +118,9 @@ instructions and have not been tried.
 | Create | Saves and edits presets in **Mine**, archives AI presets, measures scenes, prepares songs, adds notes and keeps takes |
 | Play   | Changes playback, records dry guitar, saves live edits, runs Morph and changes the settings below                     |
 
+- **Titles:** say what a new preset should be called and it gets exactly that
+  name. Without one, the program names it for its sound. You can rename it in the
+  Library at any time.
 - **Songs:** ask for a backing track without the guitar and give the chords.
   Oxidal splits the song itself and joins the track and the chord sheet to the
   preset. A program can also

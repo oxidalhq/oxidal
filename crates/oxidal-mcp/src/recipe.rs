@@ -9,9 +9,15 @@
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const PREFIX: &str = "AI - ";
 /// Where a preset keeps the recipe it was built from.
 pub const RECIPE: &str = "urn:oxidal:recipe:1";
+/// Kept beside the recipe of a preset that a program made, so that a program
+/// can archive its own work and never what the player made.
+pub const BUILT: &str = "built_by_assistant";
+/// Whether a program made this preset. Oxidal once put "AI - " before the names.
+pub fn is_built(manifest: &Value) -> bool {
+    manifest["extensions"][RECIPE][BUILT] == true || text(manifest, "name").starts_with("AI - ")
+}
 
 /// A capture that is ready to be a block.
 #[derive(Clone, Debug)]
@@ -611,16 +617,13 @@ pub fn sketch(recipe: &Value, shelf: &Shelf) -> String {
     parts.join(" > ")
 }
 
+/// The name as it was given: the player decides what a preset is called.
 pub fn preset_name(name: &str) -> Result<String, String> {
-    let plain = name.trim();
-    let plain = plain
-        .strip_prefix(PREFIX.trim_end())
-        .unwrap_or(plain)
-        .trim();
-    if plain.is_empty() || plain.chars().count() > 60 {
-        return Err("Give the preset a name of up to 60 characters.".into());
+    let name = name.trim();
+    if name.is_empty() || name.len() > 100 || name.chars().any(char::is_control) {
+        return Err("Give the preset a name of up to 100 characters.".into());
     }
-    Ok(format!("{PREFIX}{plain}"))
+    Ok(name.into())
 }
 
 /// Levels of one section's lanes in one scene.
@@ -1033,7 +1036,7 @@ mod tests {
     fn every_scene_sets_the_same_things_and_every_input_is_wired_once() {
         let (rig, lifts, _) = run(two_scenes()).unwrap();
         assert_eq!(lifts[1], ("scenes:id#scene-2".to_owned(), -6.0));
-        assert_eq!(rig["name"], "AI - Glass");
+        assert_eq!(rig["name"], "Glass");
         let scenes = list(&rig["extensions"]["urn:oxidal:scenes:2"], "scenes");
         assert_eq!(scenes[0]["controls"][0]["value"], 5.0);
         assert_eq!(scenes[1]["controls"][0]["value"], 1.0);
@@ -1098,9 +1101,16 @@ mod tests {
     }
     #[test]
     fn the_name_always_marks_a_test_preset() {
-        assert_eq!(preset_name("AI - Glass").unwrap(), "AI - Glass");
-        assert_eq!(preset_name(" Glass ").unwrap(), "AI - Glass");
-        assert!(preset_name("AI - ").is_err());
+        assert_eq!(preset_name(" Glass ").unwrap(), "Glass");
+        assert_eq!(preset_name("CDX - Glass").unwrap(), "CDX - Glass");
+        assert!(preset_name("  ").is_err() && preset_name(&"a".repeat(101)).is_err());
+        assert!(is_built(&json!({"name": "AI - Glass"})));
+        assert!(is_built(
+            &json!({"name": "Glass", "extensions": {RECIPE: {BUILT: true}}})
+        ));
+        assert!(!is_built(
+            &json!({"name": "Glass", "extensions": {RECIPE: {"recipe": {}}}})
+        ));
     }
 
     #[test]

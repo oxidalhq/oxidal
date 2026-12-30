@@ -40,6 +40,7 @@ Oxidal runs no AI. Plan, compare and write on this computer, and send finished w
 ## Whose preset it is
 
 - **Everything you build is new** and appears in the player's Library under **Mine**.
+- **The player names it.** Oxidal keeps a title exactly as you send it, so use the player's own words, with any prefix they ask for. Without a title from them, name the preset for its sound, not for a player or band.
 - **Presets in Mine are the player's own.** `edit_preset` changes them in place, under the same name. The version before is kept, and `before` in the answer goes back to it. Do this when the player asks to change that preset. For an experiment, use `as_copy`.
 - **Oxidal's and TONE3000's presets never change.** `edit_preset` copies them to Mine first. Say that it is a copy.
 
