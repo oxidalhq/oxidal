@@ -113,6 +113,13 @@ impl BundleStore {
         }
         Manifest::parse(&bytes)
     }
+    /// Changes only when the saved manifest does, so a list can keep what it
+    /// worked out from it. See [`crate::Remembered`].
+    pub fn stamp(&self, revision: &str) -> Result<crate::Stamp> {
+        let root = self.path(revision)?;
+        directory(&root)?;
+        crate::stamp(&root.join("manifest.json"))
+    }
     pub fn read(&self, revision: &str) -> Result<Bundle> {
         directory(&self.root)?;
         let root = self.path(revision)?;

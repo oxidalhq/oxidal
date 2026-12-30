@@ -18,6 +18,8 @@ pub use catalog::{
     VersionView, WaitingEntry, WaitingRequest, WaitingSound,
 };
 mod bundle;
+mod remembered;
+pub use remembered::{Remembered, Stamp, stamp};
 mod graph;
 pub mod manifest;
 pub use bundle::{Bundle, BundleStore};

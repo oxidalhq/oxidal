@@ -3,7 +3,7 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 //! Immutable owned snapshots, published atomically with source details beside the native bytes.
-use crate::{Error, Inspection, MAX_FILE_BYTES, Result, Store, inspect};
+use crate::{Error, Inspection, MAX_FILE_BYTES, Remembered, Result, Store, inspect, stamp};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::{fs, io::Write, path::PathBuf};
@@ -54,18 +54,32 @@ impl OwnedStore {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(vec![]),
             Err(e) => return Err(e.into()),
         };
-        let mut result = vec![];
+        let mut ids = vec![];
         for e in entries {
             let e = e?;
             let id = e.file_name().to_string_lossy().into_owned();
             if id.starts_with('.') {
                 continue;
             }
-            if result.len() >= MAX_OWNED {
+            if ids.len() >= MAX_OWNED {
                 return Err(Error::Invalid("Owned library full"));
             }
-            result.push(self.read(&id)?.0);
+            ids.push(id);
         }
+        // Snapshots never change; opening one always checks it in full.
+        static KNOWN: Remembered<OwnedPreset> = Remembered::new();
+        let mut result = KNOWN.list(
+            &self.root,
+            &ids,
+            |id| {
+                let path = self.path(id)?;
+                Ok(vec![
+                    stamp(&path.join("metadata.json"))?,
+                    stamp(&path.join(format!("{id}.t3kpreset")))?,
+                ])
+            },
+            |id| Ok(self.read(id)?.0),
+        )?;
         result.sort_by(|a, b| a.preset.name.cmp(&b.preset.name).then(a.id.cmp(&b.id)));
         Ok(result)
     }

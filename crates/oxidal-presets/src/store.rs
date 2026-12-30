@@ -28,7 +28,7 @@ struct Remembered {
 }
 /// The hidden file beside the originals that holds their remembered details.
 const DETAILS_FILE: &str = ".original-details.json";
-fn modified(metadata: &fs::Metadata) -> u128 {
+pub(crate) fn modified(metadata: &fs::Metadata) -> u128 {
     metadata
         .modified()
         .ok()

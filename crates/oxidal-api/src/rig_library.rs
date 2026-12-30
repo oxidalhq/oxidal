@@ -36,7 +36,7 @@ pub struct RigDocument {
     pub revision: String,
     pub manifest: Manifest,
 }
-#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RigEntry {
     pub revision: String,
@@ -60,7 +60,7 @@ pub struct RigEntry {
     pub blocks: Vec<RigBlock>,
 }
 /// One block of a saved preset, as a library list shows it.
-#[derive(Debug, Serialize, Deserialize, JsonSchema, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct RigBlock {
     pub kind: RigBlockKind,
@@ -71,7 +71,7 @@ pub struct RigBlock {
     #[serde(default)]
     pub bypassed: bool,
 }
-#[derive(Debug, Serialize, Deserialize, JsonSchema, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq)]
 #[serde(rename_all = "snake_case")]
 pub enum RigBlockKind {
     Tone3000,
@@ -134,7 +134,7 @@ fn chain_blocks(m: &Manifest) -> Vec<RigBlock> {
     }
     blocks
 }
-#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum RigTopology {
     Serial,
@@ -368,6 +368,74 @@ where
         ),
     }
 }
+/// What the lists show of every saved rig, without the unfinished drafts.
+pub(crate) fn entries(root: &std::path::Path) -> Result<Vec<RigEntry>, Error> {
+    // Saved rigs never change; playing one always checks all its files.
+    static KNOWN: oxidal_presets::Remembered<Option<RigEntry>> = oxidal_presets::Remembered::new();
+    let folder = root.join("bundles");
+    let store = BundleStore::new(folder.clone());
+    Ok(KNOWN
+        .list(
+            &folder,
+            &store.list()?,
+            |revision| Ok(vec![store.stamp(revision)?]),
+            |revision| {
+                let m = store.manifest(revision)?;
+                if m.extensions
+                    .get("urn:oxidal:authoring")
+                    .and_then(|a| a.get("draft"))
+                    == Some(&serde_json::Value::Bool(true))
+                {
+                    return Ok(None);
+                }
+                let scenes: Vec<String> = m
+                    .scenes()
+                    .ok()
+                    .flatten()
+                    .map(|s| s.scenes.into_iter().map(|scene| scene.name).collect())
+                    .unwrap_or_default();
+                let origin = oxidal_presets::LibraryOrigin::from_manifest(&m)?;
+                let topology = if !scenes.is_empty() {
+                    RigTopology::Scenes
+                } else if m
+                    .oxidal
+                    .as_ref()
+                    .is_some_and(|host| graph_has_parallel_paths(&host.graph))
+                {
+                    RigTopology::Parallel
+                } else {
+                    RigTopology::Serial
+                };
+                let blocks = chain_blocks(&m);
+                Ok(Some(RigEntry {
+                    blocks,
+                    revision: revision.into(),
+                    id: m.id,
+                    name: m.name,
+                    origin,
+                    native_instances: m.tone3000.instances.len(),
+                    lv2_instances: m.oxidal.as_ref().map_or(0, |h| h.lv2.len()),
+                    lv2_plugins: m
+                        .oxidal
+                        .as_ref()
+                        .map(|h| {
+                            h.lv2
+                                .iter()
+                                .map(|i| i.plugin_uri.clone())
+                                .collect::<BTreeSet<_>>()
+                                .into_iter()
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                    topology,
+                    scenes,
+                }))
+            },
+        )?
+        .into_iter()
+        .flatten()
+        .collect())
+}
 pub async fn list(
     State(shared): State<Arc<Shared>>,
     query: Result<Query<PageQuery>, QueryRejection>,
@@ -379,60 +447,7 @@ pub async fn list(
         return failure(StatusCode::UNPROCESSABLE_ENTITY, "Invalid rig page cursor");
     }
     job(shared, true, move |root| {
-        let store = BundleStore::new(root.join("bundles"));
-        let mut presets = Vec::new();
-        for revision in store.list()? {
-            let m = store.manifest(&revision)?;
-            if m.extensions
-                .get("urn:oxidal:authoring")
-                .and_then(|a| a.get("draft"))
-                == Some(&serde_json::Value::Bool(true))
-            {
-                continue;
-            }
-            let scenes: Vec<String> = m
-                .scenes()
-                .ok()
-                .flatten()
-                .map(|s| s.scenes.into_iter().map(|scene| scene.name).collect())
-                .unwrap_or_default();
-            let origin = oxidal_presets::LibraryOrigin::from_manifest(&m)?;
-            let topology = if !scenes.is_empty() {
-                RigTopology::Scenes
-            } else if m
-                .oxidal
-                .as_ref()
-                .is_some_and(|host| graph_has_parallel_paths(&host.graph))
-            {
-                RigTopology::Parallel
-            } else {
-                RigTopology::Serial
-            };
-            let blocks = chain_blocks(&m);
-            presets.push(RigEntry {
-                blocks,
-                revision,
-                id: m.id,
-                name: m.name,
-                origin,
-                native_instances: m.tone3000.instances.len(),
-                lv2_instances: m.oxidal.as_ref().map_or(0, |h| h.lv2.len()),
-                lv2_plugins: m
-                    .oxidal
-                    .as_ref()
-                    .map(|h| {
-                        h.lv2
-                            .iter()
-                            .map(|i| i.plugin_uri.clone())
-                            .collect::<BTreeSet<_>>()
-                            .into_iter()
-                            .collect()
-                    })
-                    .unwrap_or_default(),
-                topology,
-                scenes,
-            });
-        }
+        let presets = entries(&root)?;
         let catalog = oxidal_presets::CatalogStore::open(root.clone())?;
         let kind = oxidal_presets::LibraryKind::Rig;
         let mut visible = Vec::new();

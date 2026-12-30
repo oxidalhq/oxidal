@@ -187,18 +187,8 @@ pub(super) fn catalog_items(
     for p in oxidal_presets::GraphStore::new(root.join("graphs")).list()? {
         push(Kind::Graph, p.id, p.preset.name, Origin::Mine);
     }
-    let bundles = oxidal_presets::BundleStore::new(root.join("bundles"));
-    for id in bundles.list()? {
-        let manifest = bundles.manifest(&id)?;
-        if manifest
-            .extensions
-            .get("urn:oxidal:authoring")
-            .and_then(|v| v.get("draft"))
-            != Some(&serde_json::Value::Bool(true))
-        {
-            let origin = Origin::from_manifest(&manifest)?;
-            push(Kind::Rig, id, manifest.name, origin);
-        }
+    for rig in crate::rig_library::entries(root)? {
+        push(Kind::Rig, rig.revision, rig.name, rig.origin);
     }
     Ok(items)
 }
