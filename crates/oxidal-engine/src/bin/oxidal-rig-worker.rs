@@ -446,7 +446,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let misses = std::sync::Mutex::new(Vec::with_capacity(64));
     let omitted = std::sync::atomic::AtomicU64::new(0);
     let mut reporting = Vec::with_capacity(64);
-    let shared = oxidal_engine::render::SharedRig::new(session);
+    let owned = std::rc::Rc::new(oxidal_engine::render::SharedRig::new(session));
+    let shared = &*owned;
     let frames = std::sync::atomic::AtomicU64::new(0);
     let ready = AtomicBool::new(false);
     let song = oxidal_engine::render::SongClock::default();
@@ -776,7 +777,29 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
                 WorkerRequest::Authoring { command } => match model_root.as_deref() {
-                    Some(root) => rig.active_mut().authoring_command(command, root).err(),
+                    Some(root) => {
+                        let session = command.session.clone();
+                        let held = std::rc::Rc::clone(&owned);
+                        let keep_out: oxidal_tone3000::KeepAudioOut =
+                            std::rc::Rc::new(move |work| {
+                                let _rig = held.lock("silent load");
+                                work();
+                            });
+                        match rig.active_mut().start_live_edit(command, root, keep_out) {
+                            Ok(None) => None,
+                            Ok(Some(mut edit)) => {
+                                // The rig keeps playing while the edit runs.
+                                drop(rig);
+                                edit.run();
+                                rig = shared.lock("authoring");
+                                match rig.session_mut(&session) {
+                                    Some(session) => session.finish_live_edit(edit).err(),
+                                    None => return Err("The edited rig is gone".into()),
+                                }
+                            }
+                            Err(error) => Some(error),
+                        }
+                    }
                     None => Some("Native working store unavailable".into()),
                 },
                 WorkerRequest::Midi { settings } => {
@@ -920,7 +943,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         _ => result,
     };
     // The render thread is joined; the owner drops the rig and its engines.
-    drop(shared.into_inner());
+    let rig = std::rc::Rc::into_inner(owned).ok_or("The rig is still in use")?;
+    drop(rig.into_inner());
     result
 }
 #[cfg(target_os = "linux")]

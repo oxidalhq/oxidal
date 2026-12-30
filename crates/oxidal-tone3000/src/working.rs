@@ -705,7 +705,7 @@ impl Authoring {
         if self
             .gesture
             .as_ref()
-            .is_some_and(|g| g.updated.elapsed() > std::time::Duration::from_secs(120))
+            .is_some_and(|g| g.updated.elapsed() > gesture::ABANDONED)
         {
             self.finish_gesture(engine)?;
         }

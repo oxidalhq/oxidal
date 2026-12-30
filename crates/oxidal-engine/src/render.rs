@@ -41,6 +41,17 @@ pub(crate) fn pump_port(engine: &oxidal_tone3000::Engine) -> oxidal_tone3000::Pu
     unsafe { engine.pump_port() }
 }
 
+/// Handle for editing a playing engine without the rig lock.
+pub(crate) fn live_handle(
+    engine: &oxidal_tone3000::Engine,
+    keep_out: oxidal_tone3000::KeepAudioOut,
+) -> oxidal_tone3000::Engine {
+    // SAFETY: the owner thread, the only one that changes or drops engines,
+    // holds the handle inside one `LiveEdit` and does nothing else with the
+    // rig until that edit is finished. The render thread uses its own port.
+    unsafe { engine.live_handle(keep_out) }
+}
+
 /// A rig shared by its owner thread and one render thread under a mutex.
 ///
 /// The rig holds native engines and LV2 instances, which are not `Send`. The

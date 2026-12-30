@@ -65,11 +65,51 @@ impl Session {
         Ok(settled)
     }
 
+    /// Run a whole edit with nothing else using the rig: exports, checks and a
+    /// rig that is not playing.
     pub fn authoring_command(
         &mut self,
         command: AuthoringCommand,
         root: &Path,
     ) -> Result<(), String> {
+        let Some(mut edit) = self.start_edit(command, root)? else {
+            return Ok(());
+        };
+        let Some(Processor::Native(engine)) = self.graph.processor_mut(&edit.node) else {
+            return Err("Native authoring requires a native node".into());
+        };
+        edit.run(engine);
+        self.finish_edit(edit)
+    }
+    /// Start an edit the owner runs while the rig plays: it opens files, waits
+    /// for models and writes the undo history, which takes far longer than an
+    /// audio block. None means the edit was short and is already done.
+    pub fn start_live_edit(
+        &mut self,
+        command: AuthoringCommand,
+        root: &Path,
+        keep_out: oxidal_tone3000::KeepAudioOut,
+    ) -> Result<Option<LiveEdit>, String> {
+        let Some(edit) = self.start_edit(command, root)? else {
+            return Ok(None);
+        };
+        let Some(Processor::Native(engine)) = self.graph.processor_mut(&edit.node) else {
+            return Err("Native authoring requires a native node".into());
+        };
+        let engine = crate::render::live_handle(engine, keep_out);
+        Ok(Some(LiveEdit { edit, engine }))
+    }
+    pub fn finish_live_edit(&mut self, edit: LiveEdit) -> Result<(), String> {
+        let LiveEdit { edit, engine } = edit;
+        // The engine itself is used again from here.
+        drop(engine);
+        self.finish_edit(edit)
+    }
+    fn start_edit(
+        &mut self,
+        command: AuthoringCommand,
+        root: &Path,
+    ) -> Result<Option<Edit>, String> {
         if self.failed
             || self.model_pending()
             || !self.matches_cursor(&command.session, command.expected_revision)
@@ -110,6 +150,10 @@ impl Session {
             .find(|r| r.node == command.node)
             .map(|r| r.receipt.clone());
         let before_working = receipt.clone();
+        let expected_latency = self
+            .graph
+            .expected_latency(&command.node)
+            .ok_or("Missing node latency")?;
         let Some(Processor::Native(engine)) = self.graph.processor_mut(&command.node) else {
             return Err("Native authoring requires a native node".into());
         };
@@ -123,7 +167,7 @@ impl Session {
                 oxidal_tone3000::working::Authoring::for_source(root, source, receipt)
             });
         let tuner_command = match &command.action {
-            oxidal_audio::structure::AuthoringAction::Utility {
+            AuthoringAction::Utility {
                 command:
                     utility @ (oxidal_audio::tools::Command::Tuner { .. }
                     | oxidal_audio::tools::Command::Poll),
@@ -139,28 +183,75 @@ impl Session {
                 .find(|row| row.node == command.node)
                 .ok_or("Missing native authoring status")?;
             row.status.tools = tools;
-            return Ok(());
+            return Ok(None);
         }
-        let mutating = command.action.changes_tone();
-        let utility_poll = matches!(
-            command.action,
-            oxidal_audio::structure::AuthoringAction::Utility {
-                command: oxidal_audio::tools::Command::Poll
-            }
-        );
+        if let AuthoringAction::Gesture { edit } = &command.action
+            && let Some((parameter, value, display)) = owner.turn(engine, edit)?
+        {
+            let revision = self
+                .state
+                .revision
+                .checked_add(1)
+                .ok_or("Rig revision exhausted")?;
+            let state = Arc::make_mut(&mut self.state);
+            let control = state
+                .controls
+                .iter_mut()
+                .find(|c| {
+                    matches!(&c.target, Target::Native { node, parameter: p }
+                        if *node == command.node && *p == parameter)
+                })
+                .ok_or("Missing native control")?;
+            control.value = f64::from(value);
+            control.display = display;
+            state.revision = revision;
+            return Ok(None);
+        }
         let required_controls = self.state.scenes.as_ref().map_or_else(Vec::new, |scenes| {
             scenes.scenes[0]
                 .native_controls
                 .iter()
                 .filter(|c| c.node == command.node)
-                .map(|c| c.parameter.as_str())
+                .map(|c| c.parameter.clone())
                 .collect()
         });
-        let result = owner.command_retaining(engine, command.action, &required_controls);
+        let utility_poll = matches!(
+            command.action,
+            AuthoringAction::Utility {
+                command: oxidal_audio::tools::Command::Poll
+            }
+        );
+        let owner = self
+            .authoring_histories
+            .remove(&command.node)
+            .ok_or("Missing native history")?;
+        Ok(Some(Edit {
+            node: command.node,
+            mutating: command.action.changes_tone(),
+            action: Some(command.action),
+            utility_poll,
+            owner,
+            required_controls,
+            before_working,
+            expected_latency,
+            outcome: None,
+        }))
+    }
+    fn finish_edit(&mut self, edit: Edit) -> Result<(), String> {
+        let Edit {
+            node,
+            mutating,
+            utility_poll,
+            owner,
+            before_working,
+            outcome,
+            ..
+        } = edit;
         if owner.failed() {
             self.failed = true;
         }
-        let status = result?;
+        self.authoring_histories.insert(node.clone(), owner);
+        let (status, read) = outcome.ok_or("The native edit did not run")??;
         let mutating = mutating || status.working != before_working;
         if mutating {
             let receipt = status
@@ -170,28 +261,28 @@ impl Session {
             if let Some(row) = Arc::make_mut(&mut self.state)
                 .working
                 .iter_mut()
-                .find(|r| r.node == command.node)
+                .find(|r| r.node == node)
             {
                 row.receipt = receipt;
             } else {
                 Arc::make_mut(&mut self.state).working.push(NodeWorking {
-                    node: command.node.clone(),
+                    node: node.clone(),
                     receipt,
                 });
             }
             Arc::make_mut(&mut self.state)
                 .models
-                .retain(|row| row.node != command.node);
+                .retain(|row| row.node != node);
             Arc::make_mut(&mut self.state).model_change = None;
         }
-        if let Err(error) = self.refresh_model_node(&command.node) {
+        if let Err(error) = read.and_then(|read| self.publish_model_node(&node, read)) {
             self.failed = true;
             return Err(error);
         }
         if let Some(row) = Arc::make_mut(&mut self.state)
             .authoring
             .iter_mut()
-            .find(|r| r.node == command.node)
+            .find(|r| r.node == node)
         {
             row.status = status;
         }
@@ -207,6 +298,54 @@ impl Session {
             return Err("Authored native state exceeds IPC budget".into());
         }
         Ok(())
+    }
+}
+
+/// An edit taken out of its session, with the history it changes.
+#[derive(Debug)]
+struct Edit {
+    node: String,
+    mutating: bool,
+    action: Option<AuthoringAction>,
+    utility_poll: bool,
+    owner: oxidal_tone3000::working::Authoring,
+    required_controls: Vec<String>,
+    before_working: Option<String>,
+    expected_latency: u32,
+    outcome: Option<Result<Outcome, String>>,
+}
+type Outcome = (
+    oxidal_audio::structure::AuthoringStatus,
+    Result<super::models::NodeRead, String>,
+);
+impl Edit {
+    fn run(&mut self, engine: &mut oxidal_tone3000::Engine) {
+        let Some(action) = self.action.take() else {
+            return;
+        };
+        let required: Vec<_> = self.required_controls.iter().map(String::as_str).collect();
+        let owner = &mut self.owner;
+        let (node, latency) = (&self.node, self.expected_latency);
+        self.outcome = Some(
+            owner
+                .command_retaining(engine, action, &required)
+                .map(|status| {
+                    let read = super::models::NodeRead::take(node, engine, latency);
+                    (status, read)
+                }),
+        );
+    }
+}
+/// An edit running on the owner thread while the audio thread plays the rig.
+#[derive(Debug)]
+pub struct LiveEdit {
+    edit: Edit,
+    engine: oxidal_tone3000::Engine,
+}
+impl LiveEdit {
+    /// Call without the rig lock.
+    pub fn run(&mut self) {
+        self.edit.run(&mut self.engine);
     }
 }
 

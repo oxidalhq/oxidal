@@ -11,6 +11,8 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, OnceLock, Weak};
 pub(crate) mod authoring;
 mod capture_scenes;
+#[cfg(all(test, feature = "qualification"))]
+mod live_edit_tests;
 pub(crate) mod models;
 mod morph;
 mod native_scenes;
@@ -771,6 +773,9 @@ impl Session {
     pub(crate) fn source_revision(&self) -> &str {
         &self.state.source_revision
     }
+    pub(crate) fn is(&self, session: &str) -> bool {
+        self.state.session == session
+    }
     pub(crate) fn matches_cursor(&self, session: &str, revision: u64) -> bool {
         self.state.session == session && self.state.revision == revision
     }
@@ -1460,6 +1465,17 @@ impl Session {
             let Some(Processor::Native(p)) = self.graph.processor_mut(node) else {
                 return Err("Missing native processor".into());
             };
+            // A pedal can send this many times a second. Reading the whole
+            // engine back takes longer than an audio block.
+            if let Some(display) = p
+                .set_block_control(parameter, value as f32)
+                .map_err(|e| e.to_string())?
+            {
+                let c = &mut Arc::make_mut(&mut self.state).controls[index];
+                c.value = f64::from(value as f32);
+                c.display = display;
+                return Ok(());
+            }
             p.set_live_control(parameter, value as f32)
                 .map_err(|e| e.to_string())?;
             let read = p.live_controls().map_err(|e| e.to_string())?;

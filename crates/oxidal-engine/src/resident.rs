@@ -467,6 +467,13 @@ impl ResidentSet {
     pub fn active_mut(&mut self) -> &mut Session {
         &mut self.residents[self.active].session
     }
+    /// The rig with this live session, playing or not.
+    pub fn session_mut(&mut self, session: &str) -> Option<&mut Session> {
+        self.residents
+            .iter_mut()
+            .map(|resident| &mut resident.session)
+            .find(|candidate| candidate.is(session))
+    }
     pub fn switching(&self) -> bool {
         self.transition.is_some() || self.waiting.is_some()
     }

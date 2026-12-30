@@ -124,6 +124,12 @@ thread 3    | older return C       |                      |       |
   outside the render lock. It captures active and tail state together, then
   releases the lock between groups of four prepared control comparisons.
   The Linux lock requests priority inheritance.
+- The owner changes a capture while the rig keeps playing. One step of a knob
+  turn holds the lock only to set the value. A swap, Undo or Redo takes the
+  lock to start and to finish; loading the model, reading the result and
+  writing the undo history happen between the two, without it. If the audio
+  thread is not using that capture, the owner takes the lock and runs a few
+  silent blocks so the model can settle.
 
 ## Parallel amp and cabinet paths
 

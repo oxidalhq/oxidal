@@ -5,6 +5,8 @@
 //! Explicit scalar gesture boundaries give one undo entry per adjustment.
 use super::*;
 use oxidal_audio::structure::{GestureOwner, LiveGesture};
+/// An adjustment nobody touched for this long is finished by the next command.
+pub(super) const ABANDONED: std::time::Duration = std::time::Duration::from_secs(120);
 #[derive(Debug)]
 enum Target {
     Scalar,
@@ -104,6 +106,53 @@ impl Pending {
     }
 }
 impl Authoring {
+    /// One step of a knob that is being turned. It only sets the value, so it
+    /// is short enough to run between two audio blocks. Returns the control
+    /// and what it shows, or None if this step needs the full command.
+    pub fn turn(
+        &mut self,
+        engine: &mut Engine,
+        edit: &LiveGesture,
+    ) -> Result<Option<(String, f32, String)>, String> {
+        let LiveGesture::Preview {
+            owner,
+            token,
+            sequence,
+            value,
+        } = edit
+        else {
+            return Ok(None);
+        };
+        if self.failed || self.measurement.is_some() {
+            return Ok(None);
+        }
+        let Some(pending) = self
+            .gesture
+            .as_mut()
+            .filter(|g| &g.owner.owner == owner && &g.owner.token == token)
+            .filter(|g| *sequence > g.sequence && matches!(g.target, Target::Scalar))
+            .filter(|g| g.updated.elapsed() <= ABANDONED)
+        else {
+            return Ok(None);
+        };
+        let target = &pending.owner.target;
+        if !pending
+            .controls
+            .iter()
+            .any(|c| &c.target == target && c.accepts(*value))
+        {
+            return Ok(None);
+        }
+        let Some(display) = engine
+            .set_block_control(target, *value)
+            .map_err(|e| e.to_string())?
+        else {
+            return Ok(None);
+        };
+        pending.sequence = *sequence;
+        pending.updated = std::time::Instant::now();
+        Ok(Some((target.clone(), *value, display)))
+    }
     pub fn gesture_pending(&self) -> bool {
         self.gesture.is_some()
     }

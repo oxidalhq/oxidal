@@ -41,6 +41,35 @@ pub(crate) fn validate_model_assignment(
     }
     Ok(())
 }
+/// What a native node shows after an edit, read before the rig is locked.
+#[derive(Debug)]
+pub(super) struct NodeRead {
+    controls: Vec<Control>,
+    eq: Vec<oxidal_audio::eq::BlockEqState>,
+    slots: Vec<oxidal_audio::lifecycle::NativeSlot>,
+}
+impl NodeRead {
+    pub(super) fn take(
+        node: &str,
+        engine: &mut oxidal_tone3000::Engine,
+        expected_latency: u32,
+    ) -> Result<Self, String> {
+        if engine.latency_samples().map_err(|e| e.to_string())? != expected_latency {
+            return Err(
+                "Native model changed reported delay; fresh graph preparation required".into(),
+            );
+        }
+        Ok(Self {
+            controls: native_controls(node, engine)?,
+            eq: engine.eq_snapshot().map_err(|e| e.to_string())?,
+            slots: if engine.processing_role() == oxidal_tone3000::ProcessingRole::WholePreset {
+                engine.slots().map_err(|e| e.to_string())?
+            } else {
+                vec![]
+            },
+        })
+    }
+}
 impl Session {
     pub fn model_pending(&self) -> bool {
         self.model_task.pending()
@@ -232,11 +261,7 @@ impl Session {
         let Some(Processor::Native(engine)) = self.graph.processor_mut(node) else {
             return Err("Missing native processor".into());
         };
-        if engine.latency_samples().map_err(|e| e.to_string())? != expected {
-            return Err(
-                "Native model changed reported delay; fresh graph preparation required".into(),
-            );
-        }
+        let read = NodeRead::take(node, engine, expected)?;
         let status = if engine.processing_role() == oxidal_tone3000::ProcessingRole::WholePreset {
             Some(match self.authoring_histories.get(node) {
                 Some(owner) => owner.snapshot(engine)?,
@@ -248,13 +273,22 @@ impl Session {
         } else {
             None
         };
-        let controls = native_controls(node, engine)?;
-        let eq = engine.eq_snapshot().map_err(|e| e.to_string())?;
-        let slots = if engine.processing_role() == oxidal_tone3000::ProcessingRole::WholePreset {
-            engine.slots().map_err(|e| e.to_string())?
-        } else {
-            vec![]
-        };
+        if let Some(status) = status
+            && let Some(row) = Arc::make_mut(&mut self.state)
+                .authoring
+                .iter_mut()
+                .find(|r| r.node == node)
+        {
+            row.status = status;
+        }
+        self.publish_model_node(node, read)
+    }
+    pub(super) fn publish_model_node(&mut self, node: &str, read: NodeRead) -> Result<(), String> {
+        let NodeRead {
+            controls,
+            eq,
+            slots,
+        } = read;
         let matches = |c: &Control| matches!(&c.target,Target::Native {node:n,..} if n==node);
         let start = self
             .state
@@ -266,14 +300,6 @@ impl Session {
         Arc::make_mut(&mut self.state)
             .controls
             .splice(start..end, controls);
-        if let Some(status) = status
-            && let Some(row) = Arc::make_mut(&mut self.state)
-                .authoring
-                .iter_mut()
-                .find(|r| r.node == node)
-        {
-            row.status = status;
-        }
         Arc::make_mut(&mut self.state)
             .eq
             .iter_mut()

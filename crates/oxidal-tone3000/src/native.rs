@@ -7,6 +7,10 @@ use std::{
     marker::PhantomData,
     ptr::NonNull,
     rc::Rc,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 #[derive(Debug)]
@@ -416,7 +420,22 @@ pub struct Engine {
     role: ProcessingRole,
     owner: PhantomData<Rc<()>>,
     json_buffer: Vec<u8>,
+    /// Blocks the audio thread has rendered through this engine's port.
+    renders: Arc<AtomicU64>,
+    /// Set only on a second handle that edits an engine while it plays.
+    live: Option<Live>,
 }
+/// Runs work while the audio thread is kept out of the rig.
+pub type KeepAudioOut = Rc<dyn Fn(&mut dyn FnMut())>;
+/// How an editing handle follows the engine it shares with the audio thread.
+struct Live {
+    seen: u64,
+    since: std::time::Instant,
+    keep_out: KeepAudioOut,
+}
+/// After this long without a rendered block, nothing is playing the engine:
+/// the stream has stopped, or its path is asleep or bypassed.
+const NOT_PLAYING: std::time::Duration = std::time::Duration::from_millis(50);
 /// Render-only access for one realtime audio thread. The bridge admits only
 /// `process` from the thread that binds it; every other call stays on the
 /// owner. This matches the plugin-host contract the TONE3000 processor is built
@@ -426,6 +445,7 @@ pub struct AudioPort {
     ptr: NonNull<c_void>,
     frames: usize,
     bound: bool,
+    renders: Arc<AtomicU64>,
 }
 // SAFETY: the port renders only, from the single thread it binds; the bridge
 // rejects any other caller. `Engine::audio_port` requires the owner to stop that
@@ -455,7 +475,9 @@ impl AudioPort {
                 right.as_mut_ptr(),
                 left.len(),
             )
-        })
+        })?;
+        self.renders.fetch_add(1, Ordering::Release);
+        Ok(())
     }
 }
 /// Owner-thread handle for JUCE's process-wide message dispatch, usable while
@@ -523,6 +545,8 @@ impl Engine {
             role,
             owner: PhantomData,
             json_buffer: Vec::new(),
+            renders: Arc::default(),
+            live: None,
         };
         engine.apply_device_defaults(&defaults)?;
         Ok(engine)
@@ -1127,17 +1151,7 @@ impl Engine {
                     ),
                     value: p.value as f32,
                     toggle: p.step == 1.0,
-                    display: if p.step == 1.0 {
-                        if p.value == 1.0 {
-                            "On".into()
-                        } else {
-                            "Off".into()
-                        }
-                    } else if p.parameter == "inputGain" || p.parameter == "outputGain" {
-                        db_display((p.value - 0.5) * 48.0)
-                    } else {
-                        format!("{:.1}%", p.value * 100.0)
-                    },
+                    display: block_display(&p.parameter, p.value),
                 }),
         );
         if !valid_controls(&controls) {
@@ -1329,7 +1343,78 @@ impl Engine {
             ptr: self.ptr,
             frames: self.frames,
             bound: false,
+            renders: Arc::clone(&self.renders),
         }
+    }
+    /// A second handle for editing this engine while the audio thread keeps
+    /// rendering it. The native processor is built for that: the owner thread
+    /// changes the chain, the audio thread only renders. The handle never
+    /// renders a playing engine. If nothing plays the engine, it renders the
+    /// silent blocks a load needs, and `keep_out` holds the audio thread back
+    /// for each one. Dropping the handle leaves the engine as it is.
+    ///
+    /// # Safety
+    /// Only the owner thread may hold it, not after the engine is dropped, and
+    /// the engine itself must not be used until the handle is gone.
+    pub unsafe fn live_handle(&self, keep_out: KeepAudioOut) -> Self {
+        Self {
+            ptr: self.ptr,
+            frames: self.frames,
+            rate: self.rate,
+            role: self.role,
+            owner: PhantomData,
+            json_buffer: Vec::new(),
+            renders: Arc::clone(&self.renders),
+            live: Some(Live {
+                seen: self.renders.load(Ordering::Acquire),
+                since: std::time::Instant::now(),
+                keep_out,
+            }),
+        }
+    }
+    /// Let a pending load or splice move on, and say whether a block has been
+    /// rendered since the last call. Offline that renders silence. On a live
+    /// handle the audio thread does it.
+    fn advance(&mut self) -> Result<bool> {
+        let frames = self.frames;
+        let Some(live) = &mut self.live else {
+            self.render(&mut vec![0.0; frames], &mut vec![0.0; frames])?;
+            return Ok(true);
+        };
+        let renders = self.renders.load(Ordering::Acquire);
+        if renders != live.seen {
+            live.seen = renders;
+            live.since = std::time::Instant::now();
+            return Ok(true);
+        }
+        if live.since.elapsed() < NOT_PLAYING {
+            return Ok(false);
+        }
+        let keep_out = Rc::clone(&live.keep_out);
+        let (mut left, mut right) = (vec![0.0; frames], vec![0.0; frames]);
+        let mut result = Ok(());
+        keep_out(&mut || result = self.render(&mut left, &mut right));
+        result.map(|()| true)
+    }
+    /// Count rendered blocks from here, so a wait sees the edit before it.
+    fn mark(&mut self) {
+        if let Some(live) = &mut self.live {
+            live.seen = self.renders.load(Ordering::Acquire);
+        }
+    }
+    /// Set a capture's power, level, gain or mix without reading anything
+    /// back: the engine keeps the value exactly as given. Returns what it now
+    /// shows, or None if the target is another kind of control.
+    pub fn set_block_control(&mut self, target: &str, value: f32) -> Result<Option<String>> {
+        let Some((block, parameter)) = target
+            .strip_prefix("block:")
+            .and_then(|rest| rest.rsplit_once(':'))
+            .filter(|(_, parameter)| *parameter != "slimSize")
+        else {
+            return Ok(None);
+        };
+        self.set_block(block, parameter, value)?;
+        Ok(Some(block_display(parameter, f64::from(value))))
     }
     /// Message-dispatch handle for the owner thread.
     ///
@@ -1347,6 +1432,14 @@ impl Engine {
         checked(unsafe { oxidal_t3k_unbind_audio_thread(self.ptr.as_ptr()) })
     }
     pub fn process(&mut self, left: &mut [f32], right: &mut [f32]) -> Result<()> {
+        if self.live.is_some() {
+            return Err(NativeError(
+                "This handle edits a playing engine and cannot render it".into(),
+            ));
+        }
+        self.render(left, right)
+    }
+    fn render(&mut self, left: &mut [f32], right: &mut [f32]) -> Result<()> {
         if left.is_empty() || left.len() != right.len() || left.len() > self.frames {
             return Err(NativeError("invalid stereo buffer lengths".into()));
         }
@@ -1555,12 +1648,17 @@ impl Engine {
         Ok(bytes)
     }
     /// Pump queued loaders and process silent offline blocks until every native block is ready.
+    /// On a live handle the audio thread renders instead.
     /// No readiness claim is based on a fixed delay alone.
     pub fn wait_ready(&mut self) -> Result<()> {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+        self.mark();
         loop {
             self.pump()?;
-            self.process(&mut vec![0.0; self.frames], &mut vec![0.0; self.frames])?;
+            if !self.advance()? {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+                continue;
+            }
             let state = self.runtime()?;
             let blocks = state["blocks"]
                 .as_array()
@@ -1610,9 +1708,13 @@ impl Engine {
     pub fn wait_ready_without_missing(&mut self) -> Result<Vec<String>> {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
         let mut removed = Vec::new();
+        self.mark();
         loop {
             self.pump()?;
-            self.process(&mut vec![0.0; self.frames], &mut vec![0.0; self.frames])?;
+            if !self.advance()? {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+                continue;
+            }
             let state = self.runtime()?;
             let blocks = state["blocks"]
                 .as_array()
@@ -1873,7 +1975,10 @@ impl Engine {
                 return Err(NativeError("Variant preparation timed out".into()));
             }
             if state["phase"] == "applying" {
-                self.process(&mut vec![0.0; self.frames], &mut vec![0.0; self.frames])?;
+                self.advance()?;
+                if self.live.is_some() {
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
             } else {
                 self.pump()?;
                 std::thread::sleep(std::time::Duration::from_millis(2));
@@ -1905,6 +2010,10 @@ impl Engine {
 }
 impl Drop for Engine {
     fn drop(&mut self) {
+        if self.live.is_some() {
+            // The engine this handle edited owns the native processor.
+            return;
+        }
         // SAFETY: unique handle has not been destroyed; !Send prevents cross-thread destruction.
         if unsafe { oxidal_t3k_destroy(self.ptr.as_ptr()) } != 0 {
             // Never continue with a half-destroyed native processor.
@@ -1976,6 +2085,14 @@ pub(crate) fn parameter_label(id: &str) -> &str {
 pub(crate) fn db_display(value: f64) -> String {
     let rounded = (value * 10.0).round() / 10.0 + 0.0;
     format!("{rounded:.1} dB")
+}
+/// What a capture's own control shows: On or Off, decibels, or percent.
+fn block_display(parameter: &str, value: f64) -> String {
+    match parameter {
+        "enabled" | "normalize" => if value == 1.0 { "On" } else { "Off" }.into(),
+        "inputGain" | "outputGain" => db_display((value - 0.5) * 48.0),
+        _ => format!("{:.1}%", value * 100.0),
+    }
 }
 pub(crate) fn parameter_display(p: &crate::protocol::Parameter) -> String {
     if p.toggle {

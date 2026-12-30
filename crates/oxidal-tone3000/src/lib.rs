@@ -8,8 +8,8 @@
 mod native;
 #[cfg(feature = "native")]
 pub use native::{
-    AudioPort, Engine, InputMode, NativeError, ProcessingRole, PumpPort, SceneEdit, SceneParameter,
-    ScenePreparation, SplitStages, State, engine_info,
+    AudioPort, Engine, InputMode, KeepAudioOut, NativeError, ProcessingRole, PumpPort, SceneEdit,
+    SceneParameter, ScenePreparation, SplitStages, State, engine_info,
 };
 
 #[cfg(feature = "native")]
