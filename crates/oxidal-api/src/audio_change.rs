@@ -168,6 +168,11 @@ pub(super) enum OwnerRequest<C> {
         tap_note: Option<oxidal_lv2::TapNote>,
     },
     Action(C),
+    /// The output level that belongs to a sound, sent by the daemon around a
+    /// scene or preset change. Never built from a request, because Protect
+    /// lets it through.
+    /// @see docs/audio.md
+    Follow(C),
     Occurrence {
         action: C,
         scene: String,

@@ -69,6 +69,8 @@ type NativeStart = (
 struct Owner {
     change: Arc<Change>,
     protect: Arc<crate::protect::Protect>,
+    /// Set while the level that belongs to a sound follows it.
+    following: bool,
     last_tool_poll: std::time::Instant,
     levels: Arc<crate::levels::Levels>,
     midi_map: Arc<oxidal_presets::MidiMapStore>,
@@ -1865,6 +1867,20 @@ impl Owner {
             OwnerRequest::Occurrence { .. } | OwnerRequest::Timed { .. } => {
                 Err("Only Mixed presets have starting scenes".into())
             }
+            OwnerRequest::Follow(command) => {
+                let AudioAction::HostUtility {
+                    command: utility @ oxidal_audio::tools::HostUtility::Levels { .. },
+                } = &command.action
+                else {
+                    return Err("Only a level can follow a sound".into());
+                };
+                self.change
+                    .admits(AudioChangeOwner::Native, false, Some(utility))?;
+                self.following = true;
+                let result = self.command(command, false, false).await;
+                self.following = false;
+                result
+            }
             OwnerRequest::Action(command) => {
                 let stop = matches!(&command.action, AudioAction::Stop);
                 if stop
@@ -1988,9 +2004,12 @@ impl Owner {
 
     async fn command(&mut self, command: AudioCommand, safety: bool, restoring: bool) -> Reply {
         if !safety
-            && let Some(reason) = self
-                .protect
-                .refuse(crate::protect::native(&command.action, self.state.phase))
+            && let Some(reason) = if self.following {
+                self.protect.refuse_follow()
+            } else {
+                self.protect
+                    .refuse(crate::protect::native(&command.action, self.state.phase))
+            }
         {
             return Err(reason.into());
         }
@@ -2486,6 +2505,7 @@ impl Playback {
         let mut owner = Owner {
             change: change.clone(),
             protect,
+            following: false,
             last_tool_poll: std::time::Instant::now(),
             levels,
             midi_map,
@@ -2618,6 +2638,12 @@ impl Playback {
         state.start_on_boot = self.boot.enabled(Role::Native);
         state
     }
+    /// The level that belongs to a sound, on either side of its change.
+    pub(crate) async fn follow_level(&self, command: AudioCommand) -> Reply {
+        let access = self.library_access.clone().read_owned().await;
+        self.send(OwnerRequest::Follow(command), Some(access)).await
+    }
+
     pub(crate) async fn dispatch(&self, command: AudioCommand) -> Reply {
         let access = if matches!(command.action, AudioAction::Stop)
             && self.change.allows_stop(AudioChangeOwner::Native)

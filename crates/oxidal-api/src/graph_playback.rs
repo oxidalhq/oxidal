@@ -87,6 +87,8 @@ fn forward_midi(
 }
 struct Owner {
     protect: Arc<crate::protect::Protect>,
+    /// Set while the level that belongs to a sound follows it.
+    following: bool,
     change: Arc<Change>,
     levels: Arc<crate::levels::Levels>,
     boot: Arc<Policy>,
@@ -582,6 +584,20 @@ impl Owner {
             OwnerRequest::Occurrence { .. } | OwnerRequest::Timed { .. } => {
                 Err("Only Mixed presets have starting scenes".into())
             }
+            OwnerRequest::Follow(command) => {
+                let GraphAudioAction::HostUtility {
+                    command: utility @ oxidal_audio::tools::HostUtility::Levels { .. },
+                } = &command.action
+                else {
+                    return Err("Only a level can follow a sound".into());
+                };
+                self.change
+                    .admits(AudioChangeOwner::Effects, false, Some(utility))?;
+                self.following = true;
+                let result = self.command(command, false, false).await;
+                self.following = false;
+                result
+            }
             OwnerRequest::Action(command) => {
                 let stop = matches!(&command.action, GraphAudioAction::Stop);
                 if stop
@@ -690,9 +706,12 @@ impl Owner {
         restoring: bool,
     ) -> Reply {
         if !safety
-            && let Some(reason) = self
-                .protect
-                .refuse(crate::protect::graph(&command.action, self.state.phase))
+            && let Some(reason) = if self.following {
+                self.protect.refuse_follow()
+            } else {
+                self.protect
+                    .refuse(crate::protect::graph(&command.action, self.state.phase))
+            }
         {
             return Err(reason.into());
         }
@@ -1249,6 +1268,7 @@ impl GraphPlayback {
         let mut owner = Owner {
             protect: trial_protect,
             change: change.clone(),
+            following: false,
             levels,
             boot: policy.clone(),
             midi_enabled: config.simulator,
@@ -1341,6 +1361,12 @@ impl GraphPlayback {
         state.start_on_boot = self.boot.enabled(Role::Effects);
         state
     }
+    /// The level that belongs to a sound, on either side of its change.
+    pub(crate) async fn follow_level(&self, command: GraphAudioCommand) -> Reply {
+        let access = self.library_access.clone().read_owned().await;
+        self.send(OwnerRequest::Follow(command), Some(access)).await
+    }
+
     pub(crate) async fn dispatch(&self, command: GraphAudioCommand) -> Reply {
         let access = if matches!(command.action, GraphAudioAction::Stop)
             && self.change.allows_stop(AudioChangeOwner::Effects)

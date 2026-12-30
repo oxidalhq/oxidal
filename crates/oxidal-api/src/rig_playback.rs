@@ -210,6 +210,8 @@ struct Owner {
     morph_sent: Option<(String, u64, u64)>,
     change: Arc<Change>,
     protect: Arc<crate::protect::Protect>,
+    /// Set while the level that belongs to a sound follows it.
+    following: bool,
     levels: Arc<crate::levels::Levels>,
     midi_map: Arc<oxidal_presets::MidiMapStore>,
     midi: MidiOutputs,
@@ -1450,6 +1452,20 @@ impl Owner {
                 result
             }
 
+            OwnerRequest::Follow(command) => {
+                let RigAudioAction::HostUtility {
+                    command: utility @ oxidal_audio::tools::HostUtility::Levels { .. },
+                } = &command.action
+                else {
+                    return Err("Only a level can follow a sound".into());
+                };
+                self.change
+                    .admits(AudioChangeOwner::Mixed, false, Some(utility))?;
+                self.following = true;
+                let result = self.command(command, false, false).await;
+                self.following = false;
+                result
+            }
             OwnerRequest::Action(command) => {
                 let stop = matches!(&command.action, RigAudioAction::Stop);
                 if stop
@@ -1602,9 +1618,12 @@ impl Owner {
         scene: Option<String>,
     ) -> Reply {
         if !safety
-            && let Some(reason) = self
-                .protect
-                .refuse(crate::protect::rig(&command.action, self.state.phase))
+            && let Some(reason) = if self.following {
+                self.protect.refuse_follow()
+            } else {
+                self.protect
+                    .refuse(crate::protect::rig(&command.action, self.state.phase))
+            }
         {
             return Err(reason.into());
         }
@@ -2529,6 +2548,7 @@ impl RigPlayback {
             morph_sent: None,
             change: change.clone(),
             protect,
+            following: false,
             levels,
             midi_map,
             midi,
@@ -2646,6 +2666,13 @@ impl RigPlayback {
     pub(crate) async fn dispatch(&self, command: RigAudioCommand) -> Reply {
         let access = self.action_access(&command).await;
         self.send(OwnerRequest::Action(command), access).await
+    }
+
+    /// The level that belongs to a sound, on either side of its change.
+    pub(crate) async fn follow_level(&self, command: RigAudioCommand) -> Reply {
+        let access = self.action_access(&command).await;
+        self.send_recall(OwnerRequest::Follow(command), access)
+            .await
     }
 
     /// A step of a confirmed recall. Unlike `dispatch`, it waits briefly for
@@ -2933,7 +2960,7 @@ pub(crate) async fn prepare_gain(
     }
     let result = shared
         .rig_playback
-        .dispatch_recall(RigAudioCommand {
+        .follow_level(RigAudioCommand {
             session: request.session.clone(),
             expected_revision: request.expected_revision,
             action: RigAudioAction::HostUtility {
@@ -3816,6 +3843,84 @@ mod tests {
                 .unwrap();
             std::fs::remove_dir_all(root).unwrap();
         }
+    }
+    /// A louder scene is reached by lowering the output first. Protect must not
+    /// stop that step, or the scene cannot be played at all.
+    #[tokio::test]
+    async fn protect_lets_a_sound_bring_its_own_level() {
+        let root = std::env::temp_dir().join(format!("oxidal-follow-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let protect = Arc::new(crate::protect::Protect::new(root.join("protect.json")));
+        let rig = RigPlayback::new(
+            &Config {
+                debug_socket: None,
+                device_socket: None,
+                simulator: false,
+                native_worker: None,
+                audio_worker: None,
+                graph_worker: None,
+                rig_worker: None,
+                mapping_path: root.join("mapping"),
+                preset_dir: root.join("presets"),
+                media_dir: None,
+                ui_dir: root.join("ui"),
+                shutdown: None,
+            },
+            Arc::new(Policy::new(root.join("presets/boot-audio.json"))),
+            protect.clone(),
+            Arc::new(crate::levels::Levels::load(root.join("levels.json"))),
+            OwnerContext {
+                library_access: Arc::new(tokio::sync::RwLock::new(())),
+                change: Arc::new(Change::default()),
+                protect: protect.clone(),
+            },
+            Arc::new(oxidal_presets::MidiMapStore::new(root.join("presets"))),
+            MidiOutputs {
+                events: mpsc::channel(1).0,
+                action: watch::channel(Default::default()).0,
+            },
+        )
+        .unwrap();
+        let command = |action| {
+            let s = rig.snapshot();
+            RigAudioCommand {
+                session: s.session,
+                expected_revision: s.revision,
+                action,
+            }
+        };
+        let levels = || {
+            command(RigAudioAction::HostUtility {
+                command: oxidal_audio::tools::HostUtility::Levels {
+                    levels: Default::default(),
+                },
+            })
+        };
+        let locked = "Protect is on";
+        // Nothing plays here, so every command is refused in the end. The
+        // reason shows whether Protect was what stopped it.
+        let open = rig.dispatch(levels()).await.unwrap_err();
+        assert!(!open.contains(locked), "{open}");
+        protect.set(true).unwrap();
+        let by_hand = rig.dispatch(levels()).await.unwrap_err();
+        assert!(by_hand.contains(locked), "{by_hand}");
+        assert_eq!(rig.follow_level(levels()).await.unwrap_err(), open);
+        // The route carries levels only, and a reamp still holds the rig.
+        for other in [
+            RigAudioAction::Restart,
+            RigAudioAction::HostUtility {
+                command: oxidal_audio::tools::HostUtility::OutputMute { enabled: false },
+            },
+        ] {
+            let refused = rig.follow_level(command(other)).await.unwrap_err();
+            assert_eq!(refused, "Only a level can follow a sound");
+        }
+        protect
+            .job_flag()
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        let held = rig.follow_level(levels()).await.unwrap_err();
+        assert_eq!(held, crate::capture::REAMP_LOCKED);
+        std::fs::remove_dir_all(root).unwrap();
     }
     #[tokio::test]
     async fn preparation_is_cancellable_and_shutdown_reaps_before_releasing_device() {

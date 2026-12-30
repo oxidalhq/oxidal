@@ -404,6 +404,9 @@ device and stays on after a restart.
 | The same edits from MIDI                 | Effect on and off switches that support it          |
 | Editing notes and switch layouts         | Switching between prepared presets, mute, the tuner |
 
+A scene or preset brings its own saved level with it. A level you set by hand
+stays blocked.
+
 Wait for a preset to finish loading before you change Protect. If the audio
 engine cannot confirm the setting, audio stops with an error. It never keeps
 running unprotected.

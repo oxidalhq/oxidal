@@ -84,6 +84,14 @@ impl Protect {
         self.on.store(on, Ordering::SeqCst);
         Ok(next)
     }
+    /// Why a sound's own level cannot follow it now. Protect lets the player
+    /// change to any prepared sound, so it lets that sound's level through too.
+    /// A reamp that holds the rig still refuses it.
+    pub fn refuse_follow(&self) -> Option<&'static str> {
+        self.job
+            .load(Ordering::SeqCst)
+            .then_some(crate::capture::REAMP_LOCKED)
+    }
     /// Why a request must be refused now, if it must.
     pub fn refuse(&self, allowed: bool) -> Option<&'static str> {
         if allowed {

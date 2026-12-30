@@ -191,46 +191,58 @@ pub(super) async fn state(State(shared): State<Arc<Shared>>) -> Response {
 }
 /// Sends levels to whichever engine is playing. Each supervisor stores them
 /// after its worker confirms; a stopped unit just stores them for the next start.
-pub(crate) async fn apply_running(shared: &Shared, levels: HostLevels) -> Result<(), String> {
+/// `follow` marks the level that belongs to the playing sound. The daemon sets
+/// it after a change that Protect allows, so Protect lets the level through.
+pub(crate) async fn apply_running(
+    shared: &Shared,
+    levels: HostLevels,
+    follow: bool,
+) -> Result<(), String> {
     let _operation = shared.audio_change.operation().map_err(str::to_owned)?;
     use oxidal_audio::lifecycle::AudioPhase::Running;
     let command = oxidal_audio::tools::HostUtility::Levels { levels };
     let native = shared.playback.snapshot();
     if native.phase == Running {
-        shared
-            .playback
-            .dispatch(oxidal_audio::lifecycle::AudioCommand {
-                session: native.session,
-                expected_revision: native.revision,
-                action: oxidal_audio::lifecycle::AudioAction::HostUtility {
-                    command: command.clone(),
-                },
-            })
-            .await?;
+        let command = oxidal_audio::lifecycle::AudioCommand {
+            session: native.session,
+            expected_revision: native.revision,
+            action: oxidal_audio::lifecycle::AudioAction::HostUtility {
+                command: command.clone(),
+            },
+        };
+        if follow {
+            shared.playback.follow_level(command).await?;
+        } else {
+            shared.playback.dispatch(command).await?;
+        }
     }
     let mixed = shared.rig_playback.snapshot();
     if mixed.phase == Running {
-        shared
-            .rig_playback
-            .dispatch(oxidal_engine::protocol::RigAudioCommand {
-                session: mixed.session,
-                expected_revision: mixed.revision,
-                action: oxidal_engine::protocol::RigAudioAction::HostUtility {
-                    command: command.clone(),
-                },
-            })
-            .await?;
+        let command = oxidal_engine::protocol::RigAudioCommand {
+            session: mixed.session,
+            expected_revision: mixed.revision,
+            action: oxidal_engine::protocol::RigAudioAction::HostUtility {
+                command: command.clone(),
+            },
+        };
+        if follow {
+            shared.rig_playback.follow_level(command).await?;
+        } else {
+            shared.rig_playback.dispatch(command).await?;
+        }
     }
     let effects = shared.graph_playback.snapshot();
     if effects.phase == Running {
-        shared
-            .graph_playback
-            .dispatch(oxidal_lv2::protocol::GraphAudioCommand {
-                session: effects.session,
-                expected_revision: effects.revision,
-                action: oxidal_lv2::protocol::GraphAudioAction::HostUtility { command },
-            })
-            .await?;
+        let command = oxidal_lv2::protocol::GraphAudioCommand {
+            session: effects.session,
+            expected_revision: effects.revision,
+            action: oxidal_lv2::protocol::GraphAudioAction::HostUtility { command },
+        };
+        if follow {
+            shared.graph_playback.follow_level(command).await?;
+        } else {
+            shared.graph_playback.dispatch(command).await?;
+        }
     }
     Ok(())
 }
@@ -256,7 +268,7 @@ pub(super) async fn update(
     if let Err(e) = levels.validate() {
         return failure(StatusCode::UNPROCESSABLE_ENTITY, &e);
     }
-    if let Err(e) = apply_running(&shared, levels).await {
+    if let Err(e) = apply_running(&shared, levels, false).await {
         return failure(StatusCode::CONFLICT, &e);
     }
     let store = shared.levels.clone();

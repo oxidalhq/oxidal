@@ -332,7 +332,7 @@ pub(super) async fn update(
     if let Err(e) = guitars.validate() {
         return failure(StatusCode::UNPROCESSABLE_ENTITY, &e);
     }
-    match apply(&shared, guitars).await {
+    match apply(&shared, guitars, false).await {
         Ok(saved) => ([(header::CACHE_CONTROL, "no-store")], Json(saved)).into_response(),
         Err(e) => failure(StatusCode::CONFLICT, &e),
     }
@@ -340,11 +340,11 @@ pub(super) async fn update(
 
 /// Applies the active guitar's trim and gate, live and for later starts, then
 /// saves the profiles.
-async fn apply(shared: &Shared, guitars: Guitars) -> Result<Guitars, String> {
+async fn apply(shared: &Shared, guitars: Guitars, follow: bool) -> Result<Guitars, String> {
     let levels = guitars.own(HostLevels {
         ..shared.levels.current()
     });
-    crate::levels::apply_running(shared, levels).await?;
+    crate::levels::apply_running(shared, levels, follow).await?;
     let (store, unit) = (shared.guitars.clone(), shared.levels.clone());
     tokio::task::spawn_blocking(move || {
         unit.save(levels)?;
@@ -393,7 +393,7 @@ pub(crate) async fn follow_preset(shared: &Shared, playing: &[String]) {
     };
     guitars.active = Some(wanted);
     // A refused change leaves the guitar as it was; it never fails playback.
-    let _ = apply(shared, guitars).await;
+    let _ = apply(shared, guitars, true).await;
 }
 
 /// Footswitch action: play through the next guitar's profile. Resolves to its name.
@@ -406,7 +406,7 @@ pub(crate) async fn select_next(shared: &Shared) -> Result<String, String> {
         return Err("Add a guitar in Guitars first".to_owned());
     };
     guitars.active = Some(next.id);
-    apply(shared, guitars).await?;
+    apply(shared, guitars, false).await?;
     Ok(format!("Guitar: {}", next.name))
 }
 

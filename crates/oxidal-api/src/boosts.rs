@@ -359,7 +359,7 @@ pub(crate) async fn follow(shared: &Shared) -> BoostState {
         };
         // A stopped unit has nothing to change, and a refused change is
         // retried by the next command; neither may fail the caller.
-        let _ = crate::levels::apply_running(shared, levels).await;
+        let _ = crate::levels::apply_running(shared, levels, true).await;
     }
     BoostState {
         boosts: boosts.boosts,
