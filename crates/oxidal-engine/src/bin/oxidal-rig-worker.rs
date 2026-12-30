@@ -66,6 +66,21 @@ fn keep_audio_out(
         work();
     })
 }
+/// Take the next step of each model change, while the rig plays.
+#[cfg(target_os = "linux")]
+fn change_models(owned: &std::rc::Rc<oxidal_engine::render::SharedRig>) -> Result<(), String> {
+    let changing = owned.lock("tick").changing_models();
+    for index in changing {
+        let started = owned
+            .lock("model")
+            .continue_live_model(index, keep_audio_out(owned))?;
+        if let Some(mut step) = started {
+            step.run();
+            owned.lock("model").finish_live_model(index, step)?;
+        }
+    }
+    Ok(())
+}
 /// Read the captures whose controls just changed, while the rig plays.
 #[cfg(target_os = "linux")]
 fn read_back(owned: &std::rc::Rc<oxidal_engine::render::SharedRig>) -> Result<(), String> {
@@ -475,7 +490,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let misses = std::sync::Mutex::new(Vec::with_capacity(64));
     let omitted = std::sync::atomic::AtomicU64::new(0);
     let mut reporting = Vec::with_capacity(64);
-    session.read_controls_later();
+    session.play_live();
     let owned = std::rc::Rc::new(oxidal_engine::render::SharedRig::new(session));
     let shared = &*owned;
     let frames = std::sync::atomic::AtomicU64::new(0);
@@ -686,6 +701,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     dispatcher.pump().map_err(|e| e.to_string())?;
                 }
                 shared.tick()?;
+                change_models(&owned)?;
                 pump = Instant::now();
             }
             if switch_reply && !shared.lock("switch check").switching() {
@@ -899,7 +915,26 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 WorkerRequest::Eq { command } => rig.active_mut().apply_eq(command).err(),
                 WorkerRequest::Model { command } => match model_root.as_deref() {
-                    Some(root) => rig.active_mut().model_command(command, root).err(),
+                    Some(root) => {
+                        let started = rig.active_mut().start_live_model(
+                            command,
+                            root,
+                            keep_audio_out(&owned),
+                        );
+                        match started {
+                            Ok(mut step) => {
+                                drop(rig);
+                                step.run();
+                                rig = shared.lock("model");
+                                let session = step.session().to_owned();
+                                match rig.session_mut(&session) {
+                                    Some(session) => session.finish_live_model(step).err(),
+                                    None => return Err("The changed rig is gone".into()),
+                                }
+                            }
+                            Err(error) => Some(error),
+                        }
+                    }
                     None => Some("Model asset store is unavailable".into()),
                 },
                 request @ (WorkerRequest::Switch { .. } | WorkerRequest::RecallSwitch { .. }) => {

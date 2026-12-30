@@ -53,9 +53,10 @@ pub struct Session {
     // Only the small, advancing morph status changes on the audio thread.
     morph_status: Option<MorphStatus>,
     failed: bool,
-    /// A playing rig reads a capture's controls back after the rig lock is
-    /// released, for the nodes in `unread`.
-    read_later: bool,
+    /// Another thread plays this rig, so its owner does slow work on captures
+    /// without the rig lock: reading controls back and changing models.
+    live: bool,
+    /// Nodes whose controls were turned and not read back yet.
     unread: std::collections::BTreeSet<String>,
     replay_token: u64,
     model_task: oxidal_tone3000::model_preparation::Models,
@@ -327,7 +328,7 @@ impl Session {
             motion: Default::default(),
             initial_sleep_enabled,
             sleep_pending: None,
-            read_later: false,
+            live: false,
             unread: Default::default(),
             sleep_message: None,
             capture_fade_remaining: 0,
@@ -1483,7 +1484,7 @@ impl Session {
                 c.display = display;
                 return Ok(());
             }
-            if self.read_later {
+            if self.live {
                 return Ok(read_back::set_now(
                     p,
                     &mut Arc::make_mut(&mut self.state).controls,

@@ -70,6 +70,124 @@ impl NodeRead {
         })
     }
 }
+type Applied = (NodeRead, Option<oxidal_audio::structure::AuthoringStatus>);
+/// Everything shown for a node whose model changed.
+fn read_applied(
+    node: &str,
+    engine: &mut oxidal_tone3000::Engine,
+    expected_latency: u32,
+    owner: Option<&oxidal_tone3000::working::Authoring>,
+    source: String,
+    receipt: Option<String>,
+) -> Result<Applied, String> {
+    let read = NodeRead::take(node, engine, expected_latency)?;
+    let status = if engine.processing_role() == oxidal_tone3000::ProcessingRole::WholePreset {
+        Some(match owner {
+            Some(owner) => owner.snapshot(engine)?,
+            None => {
+                oxidal_tone3000::working::Authoring::for_source(Path::new("."), source, receipt)
+                    .snapshot(engine)?
+            }
+        })
+    } else {
+        None
+    };
+    Ok((read, status))
+}
+
+/// One step of a model change, taken out of its session with what it needs.
+#[derive(Debug)]
+struct ModelStep {
+    node: String,
+    root: std::path::PathBuf,
+    source: String,
+    receipt: Option<String>,
+    shown: Option<NodeModelChange>,
+    expected_latency: u32,
+    operation: Option<ModelOperation>,
+    serial: u64,
+    task: oxidal_tone3000::model_preparation::Models,
+    owner: Option<oxidal_tone3000::working::Authoring>,
+    outcome: Option<Result<Stepped, String>>,
+}
+#[derive(Debug)]
+struct Stepped {
+    progress: Option<ModelProgress>,
+    /// Where the undo history of an applied change was written.
+    receipt: Option<String>,
+    applied: Option<Result<Applied, String>>,
+}
+impl ModelStep {
+    fn run(&mut self, engine: &mut oxidal_tone3000::Engine) {
+        if let Some(operation) = self.operation.take() {
+            self.outcome = Some(self.step(engine, operation));
+        }
+    }
+    fn step(
+        &mut self,
+        engine: &mut oxidal_tone3000::Engine,
+        operation: ModelOperation,
+    ) -> Result<Stepped, String> {
+        let mut progress = self
+            .task
+            .operation(engine, &self.root, operation, self.serial)?;
+        let mut written = None;
+        if let Some(before) = self.task.take_applied_history() {
+            let owner = self.owner.get_or_insert_with(|| {
+                oxidal_tone3000::working::Authoring::for_source(
+                    &self.root,
+                    self.source.clone(),
+                    self.receipt.clone(),
+                )
+            });
+            match owner.record_external(engine, before) {
+                Ok(status) => {
+                    written = Some(status.working.ok_or("Missing model history receipt")?);
+                }
+                Err(error) if owner.failed() => return Err(error),
+                Err(error) => progress = self.task.reject_history(error),
+            }
+        }
+        let applied = progress.as_ref().is_some_and(|now| {
+            now.phase == ModelPhase::Applied
+                && self
+                    .shown
+                    .as_ref()
+                    .is_none_or(|shown| shown.node != self.node || shown.progress != *now)
+        });
+        let receipt = written.clone().or_else(|| self.receipt.clone());
+        Ok(Stepped {
+            applied: applied.then(|| {
+                read_applied(
+                    &self.node,
+                    engine,
+                    self.expected_latency,
+                    self.owner.as_ref(),
+                    self.source.clone(),
+                    receipt,
+                )
+            }),
+            progress,
+            receipt: written,
+        })
+    }
+}
+/// A step to run on the owner thread while the audio thread plays the rig.
+#[derive(Debug)]
+pub struct LiveModelStep {
+    session: String,
+    engine: oxidal_tone3000::Engine,
+    step: ModelStep,
+}
+impl LiveModelStep {
+    pub fn session(&self) -> &str {
+        &self.session
+    }
+    /// Call without the rig lock.
+    pub fn run(&mut self) {
+        self.step.run(&mut self.engine);
+    }
+}
 impl Session {
     pub fn model_pending(&self) -> bool {
         self.model_task.pending()
@@ -83,7 +201,107 @@ impl Session {
         }
         Ok(())
     }
-    pub fn model_command(&mut self, mut command: ModelCommand, root: &Path) -> Result<(), String> {
+    /// Run a whole step with nothing else using the rig.
+    pub fn model_command(&mut self, command: ModelCommand, root: &Path) -> Result<(), String> {
+        let step = self.start_model_command(command, root)?;
+        self.run_model_step(step)
+    }
+    fn run_model_step(&mut self, mut step: ModelStep) -> Result<(), String> {
+        match self.graph.processor_mut(&step.node) {
+            Some(Processor::Native(engine)) => step.run(engine),
+            _ => step.outcome = Some(Err("Missing model processor".into())),
+        }
+        self.finish_model_step(step)
+    }
+    /// Take a step the owner runs while the rig plays: a finished change reads
+    /// the whole engine and writes the undo history to storage.
+    pub fn start_live_model(
+        &mut self,
+        command: ModelCommand,
+        root: &Path,
+        keep_out: oxidal_tone3000::KeepAudioOut,
+    ) -> Result<LiveModelStep, String> {
+        let step = self.start_model_command(command, root)?;
+        self.live_model_step(step, keep_out)
+    }
+    /// The next step of a change that is under way in a playing rig.
+    pub fn continue_live_model(
+        &mut self,
+        keep_out: oxidal_tone3000::KeepAudioOut,
+    ) -> Result<Option<LiveModelStep>, String> {
+        if self.failed || !self.model_pending() {
+            return Ok(None);
+        }
+        let step = self.next_model_step()?;
+        self.live_model_step(step, keep_out).map(Some)
+    }
+    fn live_model_step(
+        &mut self,
+        step: ModelStep,
+        keep_out: oxidal_tone3000::KeepAudioOut,
+    ) -> Result<LiveModelStep, String> {
+        let Some(Processor::Native(engine)) = self.graph.processor_mut(&step.node) else {
+            self.put_back(step.task, &step.node, step.owner);
+            return Err("Missing model processor".into());
+        };
+        Ok(LiveModelStep {
+            session: self.state.session.clone(),
+            engine: crate::render::live_handle(engine, keep_out),
+            step,
+        })
+    }
+    pub fn finish_live_model(&mut self, live: LiveModelStep) -> Result<(), String> {
+        let LiveModelStep { step, engine, .. } = live;
+        // The engine itself is used again from here.
+        drop(engine);
+        self.finish_model_step(step)
+    }
+    fn put_back(
+        &mut self,
+        task: oxidal_tone3000::model_preparation::Models,
+        node: &str,
+        owner: Option<oxidal_tone3000::working::Authoring>,
+    ) {
+        self.model_task = task;
+        if let Some(owner) = owner {
+            self.authoring_histories.insert(node.to_owned(), owner);
+        }
+    }
+    fn model_step(
+        &mut self,
+        node: &str,
+        root: &Path,
+        operation: ModelOperation,
+        serial: u64,
+    ) -> Result<ModelStep, String> {
+        let expected_latency = self
+            .graph
+            .expected_latency(node)
+            .ok_or("Missing node latency")?;
+        Ok(ModelStep {
+            node: node.to_owned(),
+            root: root.to_owned(),
+            source: super::authoring::origin(self.source_revision(), node),
+            receipt: self
+                .state
+                .working
+                .iter()
+                .find(|r| r.node == node)
+                .map(|r| r.receipt.clone()),
+            shown: self.state.model_change.clone(),
+            expected_latency,
+            operation: Some(operation),
+            serial,
+            task: std::mem::take(&mut self.model_task),
+            owner: self.authoring_histories.remove(node),
+            outcome: None,
+        })
+    }
+    fn start_model_command(
+        &mut self,
+        mut command: ModelCommand,
+        root: &Path,
+    ) -> Result<ModelStep, String> {
         if self.has_armed_native_node(&command.node) {
             return Err("This model edit requires a rebuilt warm scene candidate".into());
         }
@@ -140,70 +358,44 @@ impl Session {
             .revision
             .checked_add(1)
             .ok_or("Rig revision exhausted")?;
-        let Some(Processor::Native(engine)) = self.graph.processor_mut(&command.node) else {
-            return Err("Missing native processor".into());
-        };
-        let progress = self
-            .model_task
-            .operation(engine, root, command.operation, serial)?;
-        self.model_root = Some(root.into());
-        self.model_node = Some(command.node.clone());
-        self.record_model(&command.node, progress)
+        self.model_step(&command.node, root, command.operation, serial)
     }
-    fn record_model(
-        &mut self,
-        node: &str,
-        mut progress: Option<ModelProgress>,
-    ) -> Result<(), String> {
-        if let Some(before) = self.model_task.take_applied_history() {
-            let root = self
-                .model_root
-                .as_ref()
-                .ok_or("Missing model history store")?
-                .clone();
-            let source = super::authoring::origin(self.source_revision(), node);
-            let receipt = self
-                .state
+    fn finish_model_step(&mut self, step: ModelStep) -> Result<(), String> {
+        let ModelStep {
+            node,
+            root,
+            task,
+            owner,
+            outcome,
+            ..
+        } = step;
+        if owner.as_ref().is_some_and(|owner| owner.failed()) {
+            self.failed = true;
+        }
+        self.put_back(task, &node, owner);
+        let Stepped {
+            progress,
+            receipt,
+            applied,
+        } = outcome.ok_or("The model step did not run")??;
+        self.model_root = Some(root);
+        self.model_node = Some(node.clone());
+        if let Some(receipt) = receipt {
+            if let Some(row) = Arc::make_mut(&mut self.state)
                 .working
-                .iter()
+                .iter_mut()
                 .find(|r| r.node == node)
-                .map(|r| r.receipt.clone());
-            let Some(Processor::Native(engine)) = self.graph.processor_mut(node) else {
-                return Err("Missing model history processor".into());
-            };
-            let owner = self
-                .authoring_histories
-                .entry(node.into())
-                .or_insert_with(|| {
-                    oxidal_tone3000::working::Authoring::for_source(&root, source, receipt)
+            {
+                row.receipt = receipt;
+            } else {
+                Arc::make_mut(&mut self.state).working.push(NodeWorking {
+                    node: node.clone(),
+                    receipt,
                 });
-            match owner.record_external(engine, before) {
-                Ok(status) => {
-                    let receipt = status.working.ok_or("Missing model history receipt")?;
-                    if let Some(row) = Arc::make_mut(&mut self.state)
-                        .working
-                        .iter_mut()
-                        .find(|r| r.node == node)
-                    {
-                        row.receipt = receipt;
-                    } else {
-                        Arc::make_mut(&mut self.state).working.push(NodeWorking {
-                            node: node.into(),
-                            receipt,
-                        });
-                    }
-                }
-                Err(error) => {
-                    if owner.failed() {
-                        self.failed = true;
-                        return Err(error);
-                    }
-                    progress = self.model_task.reject_history(error);
-                }
             }
         }
         let next = progress.map(|progress| NodeModelChange {
-            node: node.into(),
+            node: node.clone(),
             progress,
         });
         if next == self.state.model_change {
@@ -229,11 +421,12 @@ impl Session {
                 }
             } else {
                 Arc::make_mut(&mut self.state).models.push(NodeModels {
-                    node: node.into(),
+                    node: node.clone(),
                     assignments: vec![assignment],
                 });
             }
-            if let Err(error) = self.refresh_model_node(node) {
+            let read = applied.unwrap_or_else(|| Err("The changed model was not read".into()));
+            if let Err(error) = read.and_then(|read| self.publish_applied(&node, read)) {
                 self.failed = true;
                 return Err(error);
             }
@@ -245,6 +438,17 @@ impl Session {
             .checked_add(1)
             .ok_or("Rig revision exhausted")?;
         Ok(())
+    }
+    fn publish_applied(&mut self, node: &str, (read, status): Applied) -> Result<(), String> {
+        if let Some(status) = status
+            && let Some(row) = Arc::make_mut(&mut self.state)
+                .authoring
+                .iter_mut()
+                .find(|r| r.node == node)
+        {
+            row.status = status;
+        }
+        self.publish_model_node(node, read)
     }
     pub(super) fn refresh_model_node(&mut self, node: &str) -> Result<(), String> {
         let source = super::authoring::origin(self.source_revision(), node);
@@ -261,27 +465,15 @@ impl Session {
         let Some(Processor::Native(engine)) = self.graph.processor_mut(node) else {
             return Err("Missing native processor".into());
         };
-        let read = NodeRead::take(node, engine, expected)?;
-        let status = if engine.processing_role() == oxidal_tone3000::ProcessingRole::WholePreset {
-            Some(match self.authoring_histories.get(node) {
-                Some(owner) => owner.snapshot(engine)?,
-                None => {
-                    oxidal_tone3000::working::Authoring::for_source(Path::new("."), source, receipt)
-                        .snapshot(engine)?
-                }
-            })
-        } else {
-            None
-        };
-        if let Some(status) = status
-            && let Some(row) = Arc::make_mut(&mut self.state)
-                .authoring
-                .iter_mut()
-                .find(|r| r.node == node)
-        {
-            row.status = status;
-        }
-        self.publish_model_node(node, read)
+        let read = read_applied(
+            node,
+            engine,
+            expected,
+            self.authoring_histories.get(node),
+            source,
+            receipt,
+        )?;
+        self.publish_applied(node, read)
     }
     pub(super) fn publish_model_node(&mut self, node: &str, read: NodeRead) -> Result<(), String> {
         let NodeRead {
@@ -315,9 +507,14 @@ impl Session {
         Ok(())
     }
     pub(super) fn advance_model(&mut self) -> Result<(), String> {
-        if !self.model_pending() {
+        // The owner of a playing rig takes these steps without its lock.
+        if self.live || !self.model_pending() {
             return Ok(());
         }
+        let step = self.next_model_step()?;
+        self.run_model_step(step)
+    }
+    fn next_model_step(&mut self) -> Result<ModelStep, String> {
         let node = self.model_node.clone().ok_or("Missing model owner")?;
         let root = self.model_root.clone().ok_or("Missing model asset store")?;
         let operation = if self
@@ -330,13 +527,7 @@ impl Session {
         } else {
             ModelOperation::Poll
         };
-        let Some(Processor::Native(engine)) = self.graph.processor_mut(&node) else {
-            return Err("Missing model processor".into());
-        };
-        let progress = self
-            .model_task
-            .operation(engine, &root, operation, self.state.revision)?;
-        self.record_model(&node, progress)
+        self.model_step(&node, &root, operation, self.state.revision)
     }
     /// Isolated preparation/export only. Discard this candidate after any failure.
     pub fn restore_with_models(&mut self, recall: &Recall, root: &Path) -> Result<(), String> {

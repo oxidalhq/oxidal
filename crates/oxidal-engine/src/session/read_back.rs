@@ -91,8 +91,8 @@ impl ReadBack {
     }
 }
 impl Session {
-    pub fn read_controls_later(&mut self) {
-        self.read_later = true;
+    pub fn play_live(&mut self) {
+        self.live = true;
     }
     /// The next node whose controls were changed and not read yet.
     pub fn start_read_back(&mut self, keep_out: KeepAudioOut) -> Option<ReadBack> {

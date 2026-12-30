@@ -467,12 +467,50 @@ impl ResidentSet {
     pub fn active_mut(&mut self) -> &mut Session {
         &mut self.residents[self.active].session
     }
-    /// For a rig that plays while its owner changes it. The owner then calls
-    /// `start_read_back` after each change to a capture's controls.
-    pub fn read_controls_later(&mut self) {
+    /// For a rig that another thread plays while its owner changes it. The
+    /// owner then calls `start_read_back` after each change to a capture's
+    /// controls, and `continue_live_model` for the rigs in `changing_models`.
+    pub fn play_live(&mut self) {
         for resident in &mut self.residents {
-            resident.session.read_controls_later();
+            resident.session.play_live();
         }
+    }
+    pub fn changing_models(&self) -> Vec<usize> {
+        (0..self.residents.len())
+            .filter(|&i| {
+                self.residents[i].error.is_none() && self.residents[i].session.model_pending()
+            })
+            .collect()
+    }
+    pub fn continue_live_model(
+        &mut self,
+        index: usize,
+        keep_out: oxidal_tone3000::KeepAudioOut,
+    ) -> Result<Option<crate::session::models::LiveModelStep>, String> {
+        let step = self.residents[index].session.continue_live_model(keep_out);
+        self.contain(index, step).map(Option::flatten)
+    }
+    pub fn finish_live_model(
+        &mut self,
+        index: usize,
+        step: crate::session::models::LiveModelStep,
+    ) -> Result<(), String> {
+        let finished = self.residents[index].session.finish_live_model(step);
+        self.contain(index, finished).map(|_| ())
+    }
+    /// A fault in a rig that is not playing stops only that rig.
+    fn contain<T>(&mut self, index: usize, result: Result<T, String>) -> Result<Option<T>, String> {
+        let error = match result {
+            Ok(value) => return Ok(Some(value)),
+            Err(error) if index == self.active => return Err(error),
+            Err(error) => error,
+        };
+        self.residents[index].error = Some(error.clone());
+        if self.transition.as_ref().is_some_and(|t| t.target == index) {
+            self.transition = None;
+            self.switch_error = Some(format!("Prepared alternative failed: {error}"));
+        }
+        Ok(None)
     }
     /// The rig with this live session, playing or not.
     pub fn session_mut(&mut self, session: &str) -> Option<&mut Session> {
@@ -1052,16 +1090,8 @@ impl ResidentSet {
             if r.error.is_some() {
                 continue;
             }
-            if let Err(error) = r.session.tick() {
-                if index == self.active {
-                    return Err(error);
-                }
-                r.error = Some(error.clone());
-                if self.transition.as_ref().is_some_and(|t| t.target == index) {
-                    self.transition = None;
-                    self.switch_error = Some(format!("Prepared alternative failed: {error}"));
-                }
-            }
+            let ticked = r.session.tick();
+            self.contain(index, ticked)?;
         }
         if end < self.residents.len() {
             return Ok(Some(end));

@@ -9,6 +9,7 @@ use crate::{
     protocol::{AuthoringCommand, StartRig},
     render::SharedRig,
 };
+use oxidal_audio::lifecycle::{ModelAssignment, ModelOperation, ModelPhase};
 use oxidal_audio::structure::{AuthoringAction, LiveGesture};
 use serde_json::json;
 use std::{
@@ -153,6 +154,51 @@ fn turn(owned: &Rc<SharedRig>, parameter: &str, value: f64) -> Result<[(f64, Str
     assert_eq!(reads, 1, "one read for each change");
     Ok([before, shown(parameter)])
 }
+/// Choose another capture as the worker does. Returns the most blocks played
+/// during one step.
+fn swap(
+    owned: &Rc<SharedRig>,
+    root: &Path,
+    blocks: &AtomicU64,
+    operation: ModelOperation,
+) -> Result<u64, String> {
+    let keep_out = || -> oxidal_tone3000::KeepAudioOut {
+        Rc::new(|_: &mut dyn FnMut()| panic!("a playing rig renders its own blocks"))
+    };
+    let mut rig = owned.lock("model");
+    let snapshot = rig.active_mut().snapshot();
+    let command = ModelCommand {
+        session: snapshot.session.clone(),
+        expected_revision: snapshot.revision,
+        node: "amp".into(),
+        operation,
+    };
+    let mut step = rig
+        .active_mut()
+        .start_live_model(command, root, keep_out())?;
+    drop(rig);
+    step.run();
+    owned.lock("model").active_mut().finish_live_model(step)?;
+    let (started, mut most) = (std::time::Instant::now(), 0);
+    loop {
+        // The regular tick must leave the change to the steps below.
+        owned.tick()?;
+        let changing = owned.lock("tick").changing_models();
+        let Some(&index) = changing.first() else {
+            return Ok(most);
+        };
+        let step = owned.lock("model").continue_live_model(index, keep_out())?;
+        let mut step = step.ok_or("nothing to do")?;
+        let before = blocks.load(Ordering::Acquire);
+        step.run();
+        most = most.max(blocks.load(Ordering::Acquire) - before);
+        owned.lock("model").finish_live_model(index, step)?;
+        if started.elapsed() > Duration::from_secs(20) {
+            return Err("The swap never finished".into());
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
 fn gain(owned: &SharedRig) -> (String, f64, String) {
     let snapshot = owned.lock("status").active_mut().snapshot();
     snapshot
@@ -237,7 +283,7 @@ fn edit_while(playing: bool) -> Fallible {
             assert_eq!(gain(shared).1, 0.75);
             // The amp's own controls show their value at once, and the
             // engine's words for it after the read.
-            owned.lock("control").read_controls_later();
+            owned.lock("control").play_live();
             let [now, read] = turn(&owned, "outputLevel", 0.75)?;
             assert_eq!((now.0, read), (0.75, (0.75, "12.0 dB".into())));
             turn(&owned, "chainPanLinked", 1.0)?;
@@ -250,6 +296,40 @@ fn edit_while(playing: bool) -> Fallible {
                 matches!(&c.target, Target::Native { parameter, .. } if parameter == "chainPanLeft")
             });
             assert_eq!(left.unwrap().value, 0.25, "linked pans mirror each other");
+            if playing {
+                let changed = |owned: &SharedRig| {
+                    let snapshot = owned.lock("status").active_mut().snapshot();
+                    (snapshot.model_change.clone(), snapshot.models.clone())
+                };
+                let bytes = std::fs::read(std::env::var("OXIDAL_TONE3000_TEST_MODEL")?)?;
+                let (asset, _) = oxidal_presets::ModelStore::new(root.join("audition-models"))
+                    .stage_local("Another amp.nam", &bytes)?;
+                let block = gain(shared).0;
+                let block = block.split(':').nth(1).ok_or("no block")?.to_owned();
+                let prepare = |asset: &str| ModelOperation::Prepare {
+                    assignment: ModelAssignment {
+                        target: block.clone(),
+                        asset: asset.to_owned(),
+                        insertion: None,
+                    },
+                };
+                let played = swap(&owned, &root, &blocks, prepare(&asset))?;
+                assert!(played > 0, "the rig plays while a swap is finished");
+                let (change, models) = changed(shared);
+                assert_eq!(change.unwrap().progress.phase, ModelPhase::Applied);
+                assert_eq!(models[0].assignments[0].asset, asset);
+                // One Undo takes the swap back, and the knob stays as it was.
+                send(&owned, &root, &blocks, AuthoringAction::Undo)?;
+                assert!(changed(shared).1.is_empty());
+                assert_eq!(gain(shared).1, 0.75);
+                // A capture that is not there changes nothing.
+                swap(&owned, &root, &blocks, prepare(&"0".repeat(64)))?;
+                assert_eq!(
+                    changed(shared).0.unwrap().progress.phase,
+                    ModelPhase::Failed
+                );
+                assert_eq!(gain(shared).1, 0.75);
+            }
             // A refused edit leaves the rig as it was.
             let missing = AuthoringAction::Remove {
                 block_id: "missing".into(),
