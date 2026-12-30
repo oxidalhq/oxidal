@@ -339,6 +339,11 @@ rig at the same scene, with your pins in place.
 Scene pads change the routing inside the playing preset. **Update scene** keeps
 the current routing in that scene. **Save** saves the whole preset.
 
+Each scene has its own knob values. When you turn one of those knobs and choose
+another scene, your change stays with the scene you made it in, unsaved, and
+comes back with that scene in this browser. Press the playing scene again to go
+back to its saved values.
+
 In Focus, **Scenes** lists every scene, then what you can do with them:
 
 - [**Morph**](morph.md) blends smoothly from this scene into another.

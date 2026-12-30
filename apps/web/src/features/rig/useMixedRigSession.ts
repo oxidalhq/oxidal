@@ -90,6 +90,12 @@ import {
 } from './rigHistory';
 import { usePresetBlocks } from './rigLoad';
 import { RigSwitchTiming } from './rigSwitchTiming';
+import {
+  keepTurned,
+  readTurned,
+  type TurnedInScene,
+  turnedKey,
+} from './turnedInScene';
 
 /**
  * State and commands of the sounding mixed rig: confirmed-state polling, the
@@ -295,6 +301,49 @@ export function useMixedRigSession({
   const [sceneUpdates, setSceneUpdates] = useState<SceneDraft | null>(
     readSceneDraft,
   );
+  const latestUpdates = useRef(sceneUpdates);
+  useEffect(() => {
+    latestUpdates.current = sceneUpdates;
+  }, [sceneUpdates]);
+  const turned = useRef<TurnedInScene | null>(null);
+  /** Remembers a knob that was turned here, with the scene it belongs to. */
+  function noteTurned(target: RigControl['target'], value: number) {
+    const control = current.current?.control;
+    const key = turnedKey(target);
+    const scene =
+      control?.scene ??
+      (sceneDraft?.session === control?.session ? sceneDraft?.scene : null);
+    if (!control || !key || !scene) return;
+    const now = turned.current;
+    if (now?.session !== control.session || now.scene !== scene)
+      turned.current = {
+        session: control.session,
+        scene,
+        values: new Map(),
+      };
+    turned.current!.values.set(key, value);
+  }
+  /** Before another scene takes over, keeps what was turned in this one. */
+  function keepTurnedKnobs() {
+    const control = current.current?.control;
+    const now = turned.current;
+    turned.current = null;
+    if (!control || !now || now.session !== control.session) return;
+    const kept = keepTurned(now, control, latestUpdates.current);
+    if (!kept) return;
+    latestUpdates.current = kept;
+    setSceneUpdates(kept);
+  }
+  // A footswitch or another screen can choose the next scene too.
+  const playing = state?.control;
+  useEffect(() => {
+    const now = turned.current;
+    if (!playing || !now) return;
+    if (playing.session !== now.session) turned.current = null;
+    else if (!playing.scene || playing.scene === now.scene)
+      readTurned(now, playing.controls);
+    else keepTurnedKnobs();
+  }, [playing]);
   const [namingScene, setNamingScene] = useState<string | null>(null);
   /** Save while the heard mix differs from its scene asks what to keep (V37). */
   const [saveReview, setSaveReview] = useState(false);
@@ -963,6 +1012,9 @@ export function useMixedRigSession({
         }
         accept(next, action, direction);
       }
+      // Putting a scene's kept values back is not a new change.
+      if (action.kind === 'control' && !recallingScene.current)
+        noteTurned(action.command.target, action.command.value);
       if (
         promote &&
         // Keep Focus slider changes on the sounding worker. Exporting a
@@ -1179,6 +1231,13 @@ export function useMixedRigSession({
   async function recallOneScene(scene: string) {
     const control = current.current?.control;
     if (!control) return;
+    // Choosing the scene that plays puts its own values back.
+    if (turned.current?.scene === scene) turned.current = null;
+    else if (turned.current) {
+      readTurned(turned.current, control.controls);
+      keepTurnedKnobs();
+    }
+    const sceneUpdates = latestUpdates.current;
     const preview =
       sceneUpdates?.session === control.session
         ? sceneUpdates.native_bypass?.[scene]
@@ -1282,7 +1341,7 @@ export function useMixedRigSession({
   }
   /** Any preset from the picker: scene presets stay here, TONE3000 ones hand over. */
   async function choose(choice: PresetChoice, confirmed = false) {
-    const { changed } = view!;
+    const { changed, draftCount } = view!;
     const opening = current.current;
     if (
       requesting.current ||
@@ -1320,7 +1379,10 @@ export function useMixedRigSession({
     const ask = !confirmed && !autoDiscard();
     // Another saved scene of this preset is not an edit to lose.
     const reviewColdStart =
-      ask && !performing && changed && !opening?.control?.matches_saved_scene;
+      ask &&
+      !performing &&
+      // An edit kept with another scene would be lost too.
+      (draftCount > 0 || (changed && !opening?.control?.matches_saved_scene));
     // Opening a native preset also replaces the playing mixed session.
     if (ask && (working || (reviewColdStart && choice.kind === 'tone3000'))) {
       setDiscarding(choice);
@@ -1332,7 +1394,7 @@ export function useMixedRigSession({
       reviewColdStart &&
       discardsSceneEdits(choice, {
         revision,
-        modified: !!changed,
+        modified: !!changed || draftCount > 0,
         ready: opening ? readyRevisions(opening) : [],
       })
     ) {
@@ -1877,6 +1939,7 @@ export function useMixedRigSession({
     let cursor = current.current;
     const opening = control.value;
     latest.current = opening;
+    noteTurned(control.target, opening);
     setEdit({ control, value: opening });
     setError('');
     const target = control.target;

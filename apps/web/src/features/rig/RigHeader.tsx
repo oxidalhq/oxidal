@@ -145,7 +145,8 @@ export function RigHeader({
     !copyOnEdit && !drafts && !!vm.state.control?.matches_saved_scene;
   const hasEdits = useRef(false);
   useEffect(() => {
-    hasEdits.current = !sceneOnly && (!!changed || !!copyOnEdit);
+    // An edit kept with another scene is not heard now, but would be lost.
+    hasEdits.current = !!drafts || (!sceneOnly && (!!changed || !!copyOnEdit));
   });
   useEffect(() => {
     setUnsavedGuard((name) =>
@@ -210,7 +211,7 @@ export function RigHeader({
                   })
                 : '',
               name: rig.displayName ?? matching?.manifest.name,
-              modified: !!changed || !!copyOnEdit,
+              modified: !!changed || !!copyOnEdit || !!drafts,
               sceneOnly,
               reason: drafts
                 ? 'Scene updates'

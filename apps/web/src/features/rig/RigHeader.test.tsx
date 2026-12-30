@@ -189,6 +189,13 @@ it('lets the Library open a preset after only a scene change', async () => {
   expect(screen.getByRole('dialog')).toHaveTextContent(/unsaved|not saved/i);
 });
 
+it('asks before leaving a preset with an edit kept in another scene', () => {
+  const { view } = props({ drafts: 1 });
+  render(<RigHeader {...view} />);
+  act(() => void confirmLeavingEdits('Clean'));
+  expect(screen.getByRole('dialog')).toHaveTextContent(/unsaved|not saved/i);
+});
+
 it('separates audio confirmation from loading a Classic graph', () => {
   const { view } = props();
   const rig = { ...view.rig, matching: null };

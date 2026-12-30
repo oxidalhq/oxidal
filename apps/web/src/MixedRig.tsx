@@ -144,6 +144,7 @@ export function MixedRig(props: {
     changed,
     currentSave,
     disabled,
+    draftCount,
     modelChange,
     modelPending,
     nativeLoad,
@@ -222,7 +223,7 @@ export function MixedRig(props: {
               session: state.session,
               playing: running,
               name: rig.displayName ?? matching?.manifest.name,
-              modified: !!changed,
+              modified: !!changed || draftCount > 0,
               scene: state.control?.scenes?.scenes.find(
                 (scene) =>
                   scene.id ===
@@ -358,7 +359,7 @@ export function MixedRig(props: {
                       })
                     : '',
                   name: rig.displayName ?? matching?.manifest.name,
-                  modified: !!changed,
+                  modified: !!changed || draftCount > 0,
                 }}
                 disabled={waiting || !!copyOnEdit}
                 pads
@@ -373,7 +374,7 @@ export function MixedRig(props: {
                 current={{
                   key: revision ? choiceKey({ kind: 'scenes', revision }) : '',
                   name: rig.displayName ?? matching?.manifest.name,
-                  modified: !!changed,
+                  modified: !!changed || draftCount > 0,
                 }}
                 disabled={waiting || !!copyOnEdit}
                 onSelect={(choice) => void choose(choice)}
