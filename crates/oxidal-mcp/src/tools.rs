@@ -481,7 +481,7 @@ impl Tools {
                 }
                 Ok(result)
             }
-            "look" => self.look(),
+            "look" => self.look(args),
             "timeline" => crate::session::timeline(self.device()?,args),
             "find_preset" => self.find_preset(args),
             "read_preset" => self.read_preset(args),
@@ -553,7 +553,7 @@ impl Tools {
         }
     }
 
-    fn look(&mut self) -> Result<Value, String> {
+    fn look(&mut self, args: &Value) -> Result<Value, String> {
         let device = self.device()?;
         let rig = device.get("rig-audio")?;
         let control = &rig["control"];
@@ -565,6 +565,15 @@ impl Tools {
         let controls: Vec<_> = list(control, "controls").iter().map(|c| json!({
             "id": target_id(&c["target"]), "label": c["label"], "value": c["value"], "from": c["minimum"], "to": c["maximum"],
             "shown": c["display"], "saved": c.get("saved")})).collect();
+        // A rig has hundreds of them, and most questions need none.
+        let controls = if args["controls"] == true || controls.is_empty() {
+            json!(controls)
+        } else {
+            json!(format!(
+                "{} live controls. Send controls: true for their IDs and values, before adjust.",
+                controls.len()
+            ))
+        };
         Ok(json!({
             "state": rig["phase"], "error": rig["error"], "preset": name, "revision": playing, "unsaved_changes": unsaved(&rig, &Value::Null).is_err(),
             "scene": control["scene"], "scenes": scene_names(control), "morph": control["morph"], "loaded_rigs": list(control, "prepared").len(),
@@ -2057,8 +2066,8 @@ pub const LIST: &[Tool] = &[
     Tool {
         name: "look",
         access: Access::Look,
-        input: NOTHING,
-        about: "What is playing on the Oxidal device now: preset, scenes, every live control with its ID and range, load, and how far the Gapless Bank has loaded.",
+        input: r##"{"type":"object","properties":{"controls":{"type":"boolean","description":"Also every live control with its ID, value and range. adjust needs these IDs"}}}"##,
+        about: "What is playing on the Oxidal device now: preset, scenes, load, and how far the Gapless Bank has loaded. Send controls: true for the live controls too.",
     },
     Tool {
         name: "find_preset",
@@ -2433,6 +2442,28 @@ mod checkpoint_tests {
         assert!(!best(&mut some, "slow wide tide swell"));
         assert_eq!(some.len(), 3);
         assert!(!best(&mut vec![], "slow"));
+    }
+
+    #[test]
+    fn look_lists_the_live_controls_only_when_asked() {
+        let setup = Setup {
+            direct: Some(Arc::new(|_, path, _| {
+                Ok(match path {
+                    "/api/v1/rig-audio" => (
+                        200,
+                        json!({"control":{"controls":[{"target":{"kind":"lv2","node":"echo","symbol":"mix"},"value":30.0}]}}).to_string(),
+                    ),
+                    "/api/v1/protect" => (200, json!({"on":false}).to_string()),
+                    _ => (404, "{}".into()),
+                })
+            })),
+            ..Default::default()
+        };
+        let mut tools = Tools::new(Access::Look, setup);
+        let brief = tools.call("look", &json!({})).unwrap();
+        assert!(text(&brief, "controls").contains("controls: true"));
+        let full = tools.call("look", &json!({"controls": true})).unwrap();
+        assert!(!list(&full, "controls").is_empty());
     }
 
     #[test]

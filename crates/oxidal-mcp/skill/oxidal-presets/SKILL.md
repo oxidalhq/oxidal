@@ -20,7 +20,7 @@ Read the page for the job before you start. The `guide` tool has the same pages.
 | The player wants                                         | Main tools                                                          | Page                                 |
 | -------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------ |
 | A new sound, or a better one                             | `find_preset`, `find_gear`, `build_preset`, `edit_preset`, `listen` | This one, then `chains` and `nam`    |
-| A quick change to what plays now                         | `look`, `adjust`, `undo`, `save_changes`                            | This one                             |
+| A quick change to what plays now                         | `look` with `controls: true`, `adjust`, `undo`, `save_changes`      | This one                             |
 | A song to play along with, scenes that follow it         | `find_song`, `send_song`, `prepare_song`, `arrange`, `timeline`     | [songs](references/songs.md)         |
 | A set list or a show                                     | `gig`, `app`                                                        | [live](references/live.md)           |
 | To choose between sounds, take changes back, or practise | `audition`, `tone`, `session`, `practice`                           | [compare](references/compare.md)     |
