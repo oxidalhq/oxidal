@@ -36,6 +36,21 @@ struct PresetStaging {
       .getChildFile("adapter-presets").getChildFile(juce::Uuid().toString());
   ~PresetStaging() { if (root.exists()) root.deleteRecursively(); }
 };
+// A preset staged for one load. TONE3000's own writer waits until the file is on
+// the disk, which can stop a load for seconds on an SD card. This copy is read
+// back at once and never kept, so write it in the same format without waiting.
+void stagePreset(const juce::File& file, const juce::ValueTree& preset) {
+  juce::ValueTree header(t3k::presetfile::kHeaderTag);
+  header.setProperty("id", preset.getProperty("id").toString(), nullptr);
+  header.setProperty("name", preset.getProperty("name").toString(), nullptr);
+  juce::MemoryOutputStream identity, out;
+  header.writeToStream(identity);
+  out.write("T3KH", 4);
+  out.writeInt(static_cast<int>(identity.getDataSize()));
+  out.write(identity.getData(), identity.getDataSize());
+  preset.writeToStream(out);
+  if (!file.replaceWithData(out.getData(), out.getDataSize())) throw std::runtime_error("preset staging write");
+}
 struct Engine {
   juce::ScopedJuceInitialiser_GUI juce;
   // Destroy after the processor has joined pending loads, before JUCE shutdown.
@@ -443,14 +458,16 @@ EXPORT int oxidal_t3k_load_preset(void* ptr, const unsigned char* bytes, size_t 
     auto& e = engine(ptr);
     if (!bytes || length < 5 || length > 32 * 1024 * 1024) throw std::runtime_error("preset size");
     const auto& root = e.staging.root;
+    // Remove the copy when the load ends, so a stopped worker leaves none behind.
+    struct Unstage { const juce::File& root; ~Unstage() { root.deleteRecursively(); } } unstage{root};
     if (!root.createDirectory()) throw std::runtime_error("preset staging directory");
-    const auto file = root.getChildFile("input.t3kpreset");
-    if (!file.replaceWithData(bytes, length)) throw std::runtime_error("preset staging write");
-    auto tree = t3k::presetfile::read(file);
+    const auto source = root.getChildFile("source.bin");
+    if (!source.replaceWithData(bytes, length)) throw std::runtime_error("preset staging write");
+    auto tree = t3k::presetfile::read(source);
     if (!tree.isValid()) throw std::runtime_error("native preset parse failed");
     // Staging identity is never the imported/provider identity, and never leaves this cache.
     tree.setProperty("id", "oxidal-input", nullptr);
-    if (!t3k::presetfile::write(file, tree)) throw std::runtime_error("preset staging write");
+    stagePreset(root.getChildFile("input.t3kpreset"), tree);
     e.processor.setPresetStoreForTesting(root);
     // Oxidal's preset load is synchronous: the caller waits for the models and
     // then reads the chain back. TONE3000 0.0.14 instead stages a load on a

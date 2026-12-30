@@ -2191,8 +2191,8 @@ fn qualify_engine_isolation(preset: &[u8]) -> Result<(), Box<dyn Error>> {
     let mut second = prepared(preset, 44100.0)?;
     assert_eq!(
         staging_count()?,
-        before_staging + 2,
-        "each engine needs its own preset staging root"
+        before_staging,
+        "a loaded engine must not keep its staged preset"
     );
     second.set_normalized("outputLevel", 0.2)?;
     settle(&mut second)?;
@@ -2225,7 +2225,7 @@ fn qualify_engine_isolation(preset: &[u8]) -> Result<(), Box<dyn Error>> {
     );
     // Destroying either instance must leave its peer and a later instance usable.
     drop(first);
-    assert_eq!(staging_count()?, before_staging + 1);
+    assert_eq!(staging_count()?, before_staging);
     let second_before = serde_json::to_value(second.live_controls()?)?;
     let mut third = prepared(preset, 48000.0)?;
     assert_eq!(
@@ -2233,7 +2233,7 @@ fn qualify_engine_isolation(preset: &[u8]) -> Result<(), Box<dyn Error>> {
         second_before
     );
     drop(second);
-    assert_eq!(staging_count()?, before_staging + 1);
+    assert_eq!(staging_count()?, before_staging);
     assert!(block(&mut third, 0)?.iter().all(|s| s.is_finite()));
     assert!(!third.runtime()?["blocks"].as_array().unwrap().is_empty());
     drop(third);
