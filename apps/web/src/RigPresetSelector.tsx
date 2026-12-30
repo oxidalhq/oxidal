@@ -1201,6 +1201,7 @@ export function RigPresetSelector({
               preset={backingPreset}
               scope="rig"
               disabled={disabled}
+              compact
             />,
             slots.extras,
           )}

@@ -8,7 +8,7 @@
  *
  * @see docs/media.md#stem-mix-recipes
  */
-import { LinkSimple, MusicNotes, X } from '@phosphor-icons/react';
+import { LinkSimple, X } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
@@ -18,6 +18,8 @@ import {
   SegmentedControl,
 } from '@oxidal/design-system/components/segmented';
 import { Caption } from '@oxidal/design-system/components/text';
+import { useNotice } from '@oxidal/design-system/notices';
+import { BackingCue } from '@oxidal/design-system/widgets/backing-cue';
 
 import {
   type LibraryCatalog,
@@ -218,10 +220,12 @@ export function CueLinkedMix({
   preset,
   scope,
   disabled,
+  compact,
 }: {
   preset: Target['preset'];
   scope: Target['scope'];
   disabled: boolean;
+  compact?: boolean;
 }) {
   const { ready } = useSessionMedia();
   const [links, setLinks] = useState<SongLinks | null>(null);
@@ -257,6 +261,7 @@ export function CueLinkedMix({
       title={link.title ?? 'Mix unavailable'}
       asset={link.asset}
       disabled={disabled}
+      compact={compact}
       resolve={async () => {
         const latest = await songLinks();
         setLinks(latest);
@@ -303,12 +308,15 @@ function CueBackingButton({
   asset,
   available = !!asset,
   disabled,
+  compact = false,
   resolve,
 }: {
   title: string;
   asset?: string | null;
   available?: boolean;
   disabled: boolean;
+  /** The Rig header's quiet button; its error shows as a notice. */
+  compact?: boolean;
   resolve: () => Promise<string | null | undefined>;
 }) {
   const { player, pending, send } = useSessionMedia();
@@ -343,29 +351,28 @@ function CueBackingButton({
       setResolving(false);
     }
   }
+  useNotice(
+    'backing-cue',
+    compact && error
+      ? {
+          tone: 'error',
+          text: error,
+          action: { label: 'Try again', run: () => void cue() },
+        }
+      : null,
+  );
   return (
-    <div
-      className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-3 text-sm [&>svg]:size-4 [&>svg]:shrink-0"
-      data-missing={!available || undefined}
-    >
-      <MusicNotes aria-hidden="true" />
-      <span className="min-w-0 flex-1 font-semibold break-words">
-        <Caption as="span">Backing </Caption>
-        {title}
-      </span>
-      <Button
-        variant="outline"
-        disabled={disabled || !available || cued || pending || resolving}
-        onClick={() => void cue()}
-      >
-        {cued ? 'Cued' : 'Cue backing'}
-      </Button>
-      {error && (
-        <Caption as="span" role="alert">
-          {error}
-        </Caption>
-      )}
+    <>
+      <BackingCue
+        title={title}
+        cued={cued}
+        available={available}
+        disabled={disabled || pending || resolving}
+        compact={compact}
+        error={error}
+        onCue={() => void cue()}
+      />
       {dialog}
-    </div>
+    </>
   );
 }
