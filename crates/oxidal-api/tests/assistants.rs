@@ -190,9 +190,9 @@ async fn a_program_sends_songs_and_stems_from_the_players_computer() {
         made = send(&app, SETTINGS, None, add).await.1;
         keys.push(made["key"].as_str().unwrap().to_owned());
     }
-    let call = async |key: &str, args: Value| {
+    let ask = async |key: &str, tool: &str, args: Value| {
         let call = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-            "params": {"name": "send_song", "arguments": args}});
+            "params": {"name": tool, "arguments": args}});
         let result = send(&app, "/mcp", Some(key), call).await.1["result"].take();
         let said = result["content"][0]["text"]
             .as_str()
@@ -203,6 +203,7 @@ async fn a_program_sends_songs_and_stems_from_the_players_computer() {
         }
         Ok(serde_json::from_str::<Value>(&said).unwrap())
     };
+    let call = async |key: &str, args: Value| ask(key, "send_song", args).await;
     // The real command, against the real server.
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = format!("http://{}/mcp", listener.local_addr().unwrap());
@@ -272,6 +273,13 @@ async fn a_program_sends_songs_and_stems_from_the_players_computer() {
     let copy = settled(create, twice).await;
     assert_eq!(copy["state"], "ready");
     assert_ne!(copy["id"], ready["id"]);
+    // A title takes the place of one file's name, never of several.
+    let named = json!({"files": [{"name": "Mix 3.wav", "bytes": bytes}], "title": "Night/Day"});
+    let named = call(create, named).await.unwrap();
+    assert_eq!(named["uploads"][0]["title"], "Night-Day");
+    let two = json!([{"name": "a.wav", "bytes": 9}, {"name": "b.wav", "bytes": 9}]);
+    let two = call(create, json!({"files": two, "title": "Both"})).await;
+    assert!(two.unwrap_err().contains("one file"));
     // The same file as a dry take is another thing, at its own level.
     let mut dry = file.clone();
     dry["files"][0]["dry"] = json!(true);

@@ -90,6 +90,10 @@ fn open(device: &Device, code: Option<&UploadCode>, args: &Value) -> Result<Valu
     if files.len() > MOST {
         return Err(format!("Send at most {MOST} files at a time."));
     }
+    let title = text(args, "title").trim();
+    if !title.is_empty() && files.len() != 1 {
+        return Err("A title goes with one file, or with stems when you join them. Several files are named after themselves.".into());
+    }
     // Every file is checked first, so that a slip does not leave half of them open.
     for file in files {
         let name = text(file, "name").to_lowercase();
@@ -105,7 +109,15 @@ fn open(device: &Device, code: Option<&UploadCode>, args: &Value) -> Result<Valu
     }
     let mut uploads = Vec::new();
     for file in files {
-        let request = json!({"name": file["name"], "size": file["bytes"],
+        let name = text(file, "name");
+        // A song is called after its file, so a title takes the file's place.
+        let called = match name.rsplit_once('.') {
+            Some((_, ending)) if !title.is_empty() => {
+                format!("{}.{ending}", title.replace(['/', '\\'], "-"))
+            }
+            _ => name.to_owned(),
+        };
+        let request = json!({"name": called, "size": file["bytes"],
             "stem": file["stem"] == true, "dry": file["dry"] == true});
         match device.post("media/uploads", &request) {
             Ok(state) => uploads.push(describe(&state, Some(code))),
