@@ -13,6 +13,7 @@ mod guide;
 mod listen;
 mod morph;
 mod notes;
+mod options;
 mod practice;
 mod recipe;
 mod session;

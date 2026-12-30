@@ -659,34 +659,13 @@ fn levels(
 }
 
 pub fn build(recipe: &Value, shelf: &Shelf, id: &str) -> Result<Built, String> {
-    let known = [
-        "name",
-        "why",
-        "genres",
-        "before",
-        "paths",
-        "after",
-        "scenes",
-        "replaces",
-        "fade_ms",
-        "any_order",
-    ];
-    for key in recipe
-        .as_object()
-        .ok_or("The recipe must be an object")?
-        .keys()
-    {
-        if !known.contains(&key.as_str()) {
-            return Err(format!("A recipe has no \"{key}\""));
-        }
+    if !recipe.is_object() {
+        return Err("The recipe must be an object".into());
     }
-    for block in blocks(recipe) {
-        for key in block.as_object().ok_or("A block must be an object")?.keys() {
-            if !["gear", "effect", "key", "set", "off", "size", "id"].contains(&key.as_str()) {
-                return Err(format!("A block has no \"{key}\""));
-            }
-        }
+    if blocks(recipe).iter().any(|block| !block.is_object()) {
+        return Err("A block must be an object".into());
     }
+    crate::options::check_recipe(recipe)?;
     let name = preset_name(text(recipe, "name"))?;
     let scenes = list(recipe, "scenes");
     let fade = recipe

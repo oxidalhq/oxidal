@@ -211,16 +211,18 @@ impl Tools {
     }
 
     pub fn call(&mut self, name: &str, args: &Value) -> Result<Value, String> {
-        let needs = LIST
+        let tool = LIST
             .iter()
             .find(|t| t.name == name)
-            .ok_or_else(|| format!("No tool {name}"))?
-            .access;
-        if self.access < needs {
+            .ok_or_else(|| format!("No tool {name}"))?;
+        if self.access < tool.access {
             return Err(format!(
                 "{name} is off for this connection. The player can allow it with a higher access level."
             ));
         }
+        // Described for Play, so that a tool can still say what needs more access.
+        let input = tool.describe(Access::Play)["inputSchema"].take();
+        crate::options::check(name, &input, args)?;
         if name == "session" {
             let begin = args["action"] == "begin";
             let Some(mut session) =
@@ -1944,14 +1946,14 @@ pub const LIST: &[Tool] = &[
     Tool {
         name: "read_preset",
         access: Access::Look,
-        input: BY_REVISION,
+        input: r##"{"type":"object","properties":{"revision":{"type":"string","description":"The preset's 64 character revision"},"raw":{"type":"boolean","description":"The stored wiring instead of the recipe"}},"required":["revision"]}"##,
         about: "Opens one preset as a recipe, with a one-line drawing of its chain: every block, path, setting and scene. The recipe can be changed with edit_preset or sent to build_preset. Send raw for the stored wiring. Read a good preset before building something similar.",
     },
     Tool {
         name: "find_gear",
         access: Access::Look,
         about: "Lists amps, cabinets, pedals and effects that are on the device. Captures are fixed snapshots of real gear at one setting. Effects have knobs that scenes can change. If something is missing, tell the player what to look for; nothing is downloaded.",
-        input: r##"{"type":"object","properties":{"kind":{"type":"string","enum":["amp","amp-cab","pedal","cab","space","effect"],"description":"amp needs a cab after it. amp-cab includes its cab."},"query":{"type":"string"},"limit":{"type":"integer"}}}"##,
+        input: r##"{"type":"object","properties":{"kind":{"type":"string","enum":["amp","amp-cab","pedal","cab","space","effect"],"description":"amp needs a cab after it. amp-cab includes its cab."},"query":{"type":"string"},"limit":{"type":"integer"},"controls":{"type":"boolean","description":"false leaves out the knobs of effects, for a shorter list"}}}"##,
     },
     Tool {
         name: "build_preset",
