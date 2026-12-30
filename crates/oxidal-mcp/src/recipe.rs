@@ -183,12 +183,71 @@ fn scalar_state_complete(plugin: &Value) -> bool {
         && layout["controls"] == symbols(&|p| p["control"] == true && p["input"] == true)
 }
 /// Accepts a number, or the name of a mode such as "Tape".
+/// Some effects have control symbols such as `fslider1_`. A recipe may use the
+/// name that the player sees instead, and the saved recipe holds the symbol.
+fn with_symbols(recipe: &Value, shelf: &Shelf) -> Value {
+    fn rename(set: &mut Value, effect: &Value) {
+        let Some(set) = set.as_object_mut() else {
+            return;
+        };
+        let given: Vec<_> = set.keys().cloned().collect();
+        for given in given {
+            if control_ports(effect).any(|p| text(p, "symbol") == given) {
+                continue;
+            }
+            let mut named =
+                control_ports(effect).filter(|p| text(p, "name").eq_ignore_ascii_case(&given));
+            if let (Some(port), None) = (named.next(), named.next())
+                && !set.contains_key(text(port, "symbol"))
+                && let Some(value) = set.remove(&given)
+            {
+                set.insert(text(port, "symbol").into(), value);
+            }
+        }
+    }
+    fn walk(value: &mut Value, shelf: &Shelf, effects: &mut BTreeMap<String, Value>) {
+        if let Some(uri) = value["effect"].as_str()
+            && let Ok(effect) = plugin(shelf.plugins, uri).cloned()
+        {
+            effects.insert(text(value, "key").to_owned(), effect.clone());
+            if let Some(set) = value.get_mut("set") {
+                rename(set, &effect);
+            }
+            return;
+        }
+        match value {
+            Value::Array(all) => all.iter_mut().for_each(|v| walk(v, shelf, effects)),
+            Value::Object(all) => all.values_mut().for_each(|v| walk(v, shelf, effects)),
+            _ => {}
+        }
+    }
+    let mut recipe = recipe.clone();
+    let mut effects = BTreeMap::new();
+    for part in ["before", "paths", "after"] {
+        if let Some(part) = recipe.get_mut(part) {
+            walk(part, shelf, &mut effects);
+        }
+    }
+    for scene in recipe["scenes"].as_array_mut().into_iter().flatten() {
+        for (key, set) in scene["set"].as_object_mut().into_iter().flatten() {
+            if let Some(effect) = effects.get(key) {
+                rename(set, effect);
+            }
+        }
+    }
+    recipe
+}
 fn setting(plugin: &Value, symbol: &str, value: &Value) -> Result<f64, String> {
     let name = text(plugin, "name");
     let port = control_ports(plugin)
         .find(|p| text(p, "symbol") == symbol)
         .ok_or_else(|| {
-            let known: Vec<_> = control_ports(plugin).map(|p| text(p, "symbol")).collect();
+            let known: Vec<_> = control_ports(plugin)
+                .map(|p| match (text(p, "symbol"), text(p, "name")) {
+                    (symbol, name) if symbol.eq_ignore_ascii_case(name) => symbol.to_owned(),
+                    (symbol, name) => format!("{symbol} ({name})"),
+                })
+                .collect();
             format!(
                 "{name} has no control \"{symbol}\". It has: {}",
                 known.join(", ")
@@ -669,6 +728,7 @@ pub fn build(recipe: &Value, shelf: &Shelf, id: &str) -> Result<Built, String> {
         return Err("A block must be an object".into());
     }
     crate::options::check_recipe(recipe)?;
+    let recipe = &with_symbols(recipe, shelf);
     let name = preset_name(text(recipe, "name"))?;
     let scenes = list(recipe, "scenes");
     let fade = recipe
@@ -1010,6 +1070,27 @@ mod tests {
         let echo = json!({"uri": "e", "name": "Echo", "ports": [audio("input"), audio("input"), audio("output"), audio("output"), port("mix", 100.0), port("mode", 7.0)]});
         let drive = json!({"uri": "d", "name": "Drive", "ports": [audio("input"), audio("output"), port("gain", 10.0)]});
         (captures.into(), vec![echo, drive])
+    }
+    #[test]
+    fn a_control_can_be_set_by_the_name_that_the_player_sees() {
+        let (captures, mut plugins) = shelf();
+        plugins[1]["ports"][2]["symbol"] = json!("fslider1_");
+        plugins[1]["ports"][2]["name"] = json!("Wah");
+        let shelf = Shelf {
+            captures: &captures,
+            plugins: &plugins,
+            profile: "p".into(),
+        };
+        let recipe = |set: Value| {
+            json!({"name": "Glass", "before": [{"key": "cry", "effect": "d", "set": set}],
+                "scenes": [{"name": "One"}, {"name": "Two", "set": {"cry": {"WAH": 4}}}]})
+        };
+        let named = with_symbols(&recipe(json!({"wah": 2})), &shelf);
+        assert_eq!(named["before"][0]["set"], json!({"fslider1_": 2}));
+        assert_eq!(named["scenes"][1]["set"]["cry"], json!({"fslider1_": 4}));
+        assert!(build(&recipe(json!({"wah": 2})), &shelf, "x").is_ok());
+        let why = build(&recipe(json!({"speed": 2})), &shelf, "x").unwrap_err();
+        assert!(why.contains("fslider1_ (Wah)"), "{why}");
     }
     fn run(recipe: Value) -> Result<Built, String> {
         let (captures, plugins) = shelf();
