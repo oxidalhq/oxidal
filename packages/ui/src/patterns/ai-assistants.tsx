@@ -15,6 +15,13 @@ import {
 } from '../components/ui/dialog';
 import { FormField } from '../components/ui/form-layout';
 import { Segment, SegmentedControl } from '../components/ui/segmented';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select';
 import { StableLabel } from '../components/ui/stable-label';
 import { Switch } from '../components/ui/switch';
 import { Caption, Description } from '../components/ui/text';
@@ -116,24 +123,58 @@ function guides(program: AssistantProgram, url: string, key: string): Guide[] {
       },
     ];
   }
+  const settings = (extra: object = {}) =>
+    JSON.stringify(
+      {
+        mcpServers: {
+          oxidal: {
+            type: 'http',
+            url,
+            headers: { Authorization: `Bearer ${key}` },
+            ...extra,
+          },
+        },
+      },
+      null,
+      2,
+    );
+  const into = (file: string) => `Add this to ${file}`;
   return [
     {
       place: 'Any program',
       label: 'Add this to its MCP settings',
-      text: JSON.stringify(
-        {
-          mcpServers: {
-            oxidal: {
-              type: 'http',
-              url,
-              headers: { Authorization: `Bearer ${key}` },
-            },
-          },
-        },
-        null,
-        2,
-      ),
+      text: settings(),
       then: 'It must support MCP over HTTP, also called Streamable HTTP. Some programs ask for the address and the header separately. Ollama runs the model, so connect the program you chat in.',
+    },
+    {
+      place: 'Cursor',
+      label: into('~/.cursor/mcp.json'),
+      text: settings(),
+      then: 'If the file already lists servers, add only the oxidal part. Then restart Cursor.',
+    },
+    {
+      place: 'Gemini CLI',
+      label: paste,
+      text: `gemini mcp add --scope user --transport http oxidal ${url} ${header}`,
+      then: 'Then start gemini. Type /mcp to see Oxidal in the list.',
+    },
+    {
+      place: 'GitHub Copilot',
+      label: into('~/.copilot/mcp-config.json'),
+      text: settings({ tools: ['*'] }),
+      then: 'If the file already lists servers, add only the oxidal part. Then restart VS Code or Copilot.',
+    },
+    {
+      place: 'Kimi Code',
+      label: into('~/.kimi-code/mcp.json'),
+      text: settings(),
+      then: 'If the file already lists servers, add only the oxidal part. Then start a new Kimi session.',
+    },
+    {
+      place: 'OpenCode',
+      label: paste,
+      text: `opencode mcp add oxidal --global --url ${url} --header "Authorization=Bearer ${key}"`,
+      then: 'Then start opencode.',
     },
     {
       place: 'Qwen Code',
@@ -141,24 +182,19 @@ function guides(program: AssistantProgram, url: string, key: string): Guide[] {
       text: `qwen mcp add --scope user --transport http oxidal ${url} ${header}`,
       then: 'Then start qwen. Type /mcp to see Oxidal in the list.',
     },
-    {
-      place: 'Kimi Code',
-      label: paste,
-      text: `kimi mcp add --transport http oxidal ${url} ${header}`,
-      then: 'Then start kimi.',
-    },
   ];
 }
 
-/** Where each program looks for skills. */
-const SKILLS = {
+/** Where programs look for skills. All but Claude Code share one folder. */
+const SHARED_SKILLS = '$HOME/.agents/skills';
+const SKILLS: Record<AssistantProgram, string> = {
   claude: '${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills',
-  codex: '${CODEX_HOME:-$HOME/.codex}/skills',
+  codex: SHARED_SKILLS,
+  other: SHARED_SKILLS,
 };
-type SkillProgram = keyof typeof SKILLS;
 
 /** Fetches the skill from this Oxidal and unpacks it. Pasting it again updates it. */
-function skillCommand(program: SkillProgram, url: string) {
+function skillCommand(program: AssistantProgram, url: string) {
   return `(dir="${SKILLS[program]}" && mkdir -p "$dir" && cd "$dir" && curl -fsS "${url}?skill" -o oxidal-skill.tar && tar -xf oxidal-skill.tar && rm oxidal-skill.tar && echo "Oxidal skill installed")`;
 }
 
@@ -357,24 +393,37 @@ function AddAssistant({
                 <span className="text-sm font-medium">
                   {program === 'other' ? 'Program' : 'Where you use it'}
                 </span>
-                <SegmentedControl
-                  aria-label={
-                    program === 'other' ? 'Program' : 'Where you use it'
-                  }
-                  className="w-full"
-                  value={way.place}
-                  onValueChange={setPlace}
-                >
-                  {ways.map((each) => (
-                    <Segment
-                      key={each.place}
-                      value={each.place}
-                      className="px-1 text-xs sm:text-sm"
-                    >
-                      {each.place}
-                    </Segment>
-                  ))}
-                </SegmentedControl>
+                {program === 'other' ? (
+                  <Select value={way.place} onValueChange={setPlace}>
+                    <SelectTrigger aria-label="Program" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ways.map(({ place }) => (
+                        <SelectItem key={place} value={place}>
+                          {place}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <SegmentedControl
+                    aria-label="Where you use it"
+                    className="w-full"
+                    value={way.place}
+                    onValueChange={setPlace}
+                  >
+                    {ways.map((each) => (
+                      <Segment
+                        key={each.place}
+                        value={each.place}
+                        className="px-1 text-xs sm:text-sm"
+                      >
+                        {each.place}
+                      </Segment>
+                    ))}
+                  </SegmentedControl>
+                )}
               </div>
               <div className="grid gap-1.5">
                 <Command
@@ -489,9 +538,15 @@ function AddAssistant({
 }
 
 /** The skill comes from the device, so it always matches its version. */
-function InstallSkill({ url, codexOnly }: { url: string; codexOnly: boolean }) {
-  const [picked, setPicked] = React.useState<SkillProgram>();
-  const program = picked ?? (codexOnly ? 'codex' : 'claude');
+function InstallSkill({
+  url,
+  suggested,
+}: {
+  url: string;
+  suggested: AssistantProgram;
+}) {
+  const [picked, setPicked] = React.useState<AssistantProgram>();
+  const program = picked ?? suggested;
   return (
     <SettingGroup title="Oxidal skill">
       <div className="grid gap-3 py-2">
@@ -503,9 +558,9 @@ function InstallSkill({ url, codexOnly }: { url: string; codexOnly: boolean }) {
           aria-label="Install the skill for"
           className="w-full"
           value={program}
-          onValueChange={(v) => setPicked(v as SkillProgram)}
+          onValueChange={(v) => setPicked(v as AssistantProgram)}
         >
-          {(Object.keys(SKILLS) as SkillProgram[]).map((p) => (
+          {(Object.keys(PROGRAMS) as AssistantProgram[]).map((p) => (
             <Segment key={p} value={p}>
               {PROGRAMS[p]}
             </Segment>
@@ -516,9 +571,16 @@ function InstallSkill({ url, codexOnly }: { url: string; codexOnly: boolean }) {
           label="Paste this in a terminal"
           text={skillCommand(program, url)}
         />
+        {program === 'other' && (
+          <Caption>
+            For Cursor, Gemini CLI, Kimi Code, OpenCode and Qwen Code. They
+            share one folder with Codex. A program without skills can read the
+            same guide from Oxidal: ask it to read the Oxidal guide first.
+          </Caption>
+        )}
         <Caption>
           Then start a new chat. After an Oxidal update, paste it again to get
-          the new version. Other programs read the same guide when they connect.
+          the new version.
         </Caption>
       </div>
     </SettingGroup>
@@ -526,7 +588,7 @@ function InstallSkill({ url, codexOnly }: { url: string; codexOnly: boolean }) {
 }
 
 /**
- * Settings › AI assistants: let Claude Code or Codex on the same network use
+ * Settings › AI assistants: let an AI program on the same network use
  * this device. Off until the owner turns it on; each program has its own key.
  */
 export function AiAssistants({
@@ -570,8 +632,9 @@ export function AiAssistants({
         <SettingGroup title="Connected programs">
           {assistants.length === 0 && (
             <Description className="py-2">
-              Add Claude Code, Codex or another program, then ask for a sound in
-              your own words. New presets appear in Mine.
+              Add Claude Code, Codex or any other program that supports MCP,
+              then ask for a sound in your own words. New presets appear in
+              Mine.
             </Description>
           )}
           {assistants.map((assistant) => (
@@ -609,10 +672,7 @@ export function AiAssistants({
       {enabled && best && (
         <InstallSkill
           url={best.url}
-          codexOnly={
-            assistants.length > 0 &&
-            assistants.every(({ program }) => program === 'codex')
-          }
+          suggested={assistants[0]?.program ?? 'claude'}
         />
       )}
       {adding && (

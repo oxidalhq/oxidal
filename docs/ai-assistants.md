@@ -33,24 +33,34 @@ read the Oxidal guide first.
 
 ### Install the skill
 
-The skill holds the same guide on your computer, so Claude Code and Codex know
-when to use Oxidal and how to work with it. Oxidal hands it out itself, in the
-version that matches the device.
+The skill holds the same guide on your computer, so your program knows when to
+use Oxidal and how to work with it. It follows the open
+[Agent Skills](https://agentskills.io) format. Oxidal hands it out itself, in
+the version that matches the device.
 
 1. Install the [device certificate](device-service.md#device-certificate) if
    this is the first time on that computer.
-2. In **Settings → AI assistants → Oxidal skill**, choose **Claude Code** or
-   **Codex** and copy the command.
+2. In **Settings → AI assistants → Oxidal skill**, choose **Claude Code**,
+   **Codex** or **Other** and copy the command.
 3. Paste it in a terminal on that computer. It says “Oxidal skill installed”.
 4. Start a new chat.
 
 Paste the command again after an Oxidal update. It replaces the pages with the
-new ones. To remove the skill, delete the folder `oxidal-presets`:
+new ones. To remove the skill, delete the folder `oxidal-presets` from where
+your program looks:
 
-| Program     | Folder                                                  |
-| ----------- | ------------------------------------------------------- |
-| Claude Code | `~/.claude/skills`, or `skills` in `$CLAUDE_CONFIG_DIR` |
-| Codex       | `~/.codex/skills`, or `skills` in `$CODEX_HOME`         |
+- **Claude Code:** `~/.claude/skills`, or `skills` in `$CLAUDE_CONFIG_DIR`.
+- **Codex and the others:** `~/.agents/skills`. The makers' own pages name this
+  folder for [Codex](https://learn.chatgpt.com/docs/build-skills),
+  [Cursor](https://cursor.com/docs/skills),
+  [Gemini CLI](https://geminicli.com/docs/cli/skills),
+  [Kimi Code](https://www.kimi.com/code/docs/en/kimi-code-cli/customization/skills.html),
+  [OpenCode](https://opencode.ai/docs/skills) and
+  [Qwen Code](https://qwenlm.github.io/qwen-code-docs/en/users/features/skills/).
+
+[GitHub Copilot](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference)
+reads `~/.copilot/skills`, so copy the folder `oxidal-presets` there. A program
+without skills still gets the same pages through the `guide` tool.
 
 The command works in a macOS or Linux shell or Git Bash. It holds no key. The
 skill comes from `/mcp?skill`, which answers only while **Allow AI assistants**
@@ -74,8 +84,19 @@ environment you use to start Codex.
 ### Other programs
 
 Choose **Other** for any program that supports MCP over HTTP, also called
-Streamable HTTP. The page gives commands for Qwen Code and Kimi Code, and
-settings text for the rest. A program that asks for each part needs:
+Streamable HTTP. After you create the key, pick your program from the list:
+
+| Program        | What the page gives you                   |
+| -------------- | ----------------------------------------- |
+| Cursor         | Text for `~/.cursor/mcp.json`             |
+| Gemini CLI     | A command for the terminal                |
+| GitHub Copilot | Text for `~/.copilot/mcp-config.json`     |
+| Kimi Code      | Text for `~/.kimi-code/mcp.json`          |
+| OpenCode       | A command for the terminal                |
+| Qwen Code      | A command for the terminal                |
+| Any program    | Settings text that most programs can read |
+
+A program that asks for each part needs:
 
 | Part   | Value                                          |
 | ------ | ---------------------------------------------- |
@@ -85,7 +106,9 @@ settings text for the rest. A program that asks for each part needs:
 
 Ollama runs a model but does not connect to MCP by itself. Connect the program
 you chat in. A small local model may choose the wrong tools, so start with
-**Look**. Oxidal has been tried with Claude Code and Codex only.
+**Look**. Sounds have been built with Claude Code and Codex only. Gemini CLI has
+been connected and lists the skill. The other steps follow each maker's own
+instructions and have not been tried.
 
 ## What it may do
 

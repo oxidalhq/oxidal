@@ -124,15 +124,20 @@ export const Skill: StoryObj = {
     await expect(command).toHaveTextContent('$HOME/.claude}/skills');
     await userEvent.click(canvas.getByRole('radio', { name: 'Codex' }));
     await expect(canvas.getByText(/curl -fsS/)).toHaveTextContent(
-      '$HOME/.codex}/skills',
+      '$HOME/.agents/skills',
     );
+    await userEvent.click(canvas.getByRole('radio', { name: 'Other' }));
+    await expect(canvas.getByText(/curl -fsS/)).toHaveTextContent(
+      '$HOME/.agents/skills',
+    );
+    await expect(canvas.getByText(/A program without skills/)).toBeVisible();
     // The command can be shown again, so it never holds a key.
     await expect(canvas.queryByText(/Bearer/)).toBeNull();
   },
 };
 
 export const OtherProgram: StoryObj = {
-  name: 'Connect Qwen Code or any other program',
+  name: 'Connect Cursor, Gemini CLI or any other program',
   render: () => <Demo on />,
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
@@ -142,8 +147,21 @@ export const OtherProgram: StoryObj = {
     await userEvent.click(page.getByRole('radio', { name: 'Other' }));
     await userEvent.click(page.getByRole('button', { name: 'Create key' }));
     await expect(await page.findByText(/"mcpServers"/)).toBeVisible();
-    await userEvent.click(page.getByRole('radio', { name: 'Qwen Code' }));
-    await expect(page.getByText(/^qwen mcp add/)).toBeVisible();
+    for (const [name, text] of [
+      ['Cursor', /"mcpServers"/],
+      ['Gemini CLI', /^gemini mcp add --scope user --transport http oxidal/],
+      ['GitHub Copilot', /"tools"/],
+      ['Kimi Code', /"mcpServers"/],
+      ['OpenCode', /^opencode mcp add oxidal --global/],
+      ['Qwen Code', /^qwen mcp add/],
+    ] as const) {
+      await userEvent.click(page.getByRole('combobox', { name: 'Program' }));
+      await userEvent.click(await page.findByRole('option', { name }));
+      const command = await page.findByText(text);
+      await expect(command).toBeVisible();
+      await expect(command).toHaveTextContent('https://oxidal.local/mcp');
+      await expect(command).toHaveTextContent(/Authorization.*Bearer/);
+    }
   },
 };
 

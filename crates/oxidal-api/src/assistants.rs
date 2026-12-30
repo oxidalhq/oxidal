@@ -302,7 +302,7 @@ pub(super) fn connection(store: Arc<Store>, preset_dir: &std::path::Path, api: R
             setup,
         })
 }
-/// `/mcp?skill`: the skill for Claude Code and Codex, to unpack on the player's
+/// `/mcp?skill`: the skill for programs that read skills, to unpack on the player's
 /// computer. It holds no private data and asks for no key, so the command on
 /// the settings page can be used again after an update. It is here because the
 /// web server asks for the browser password everywhere else.

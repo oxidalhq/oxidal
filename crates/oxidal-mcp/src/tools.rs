@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Richard Sentino
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
-//! What Claude or Codex can do. Each tool gives facts or makes one safe change.
+//! What a connected AI program can do. Each tool gives facts or makes one safe change.
 //! See docs/ai-assistants.md for live edits and their limits.
 use crate::{
     app,

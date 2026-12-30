@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Richard Sentino
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
-//! Lets Claude or Codex find gear and build presets on an Oxidal device. The
-//! device's own server answers MCP messages with [`respond`]; the program in
-//! this crate does the same over standard input and output, for development.
+//! Lets any AI program that speaks MCP find gear and build presets on an
+//! Oxidal device. The device's own server answers MCP messages with
+//! [`respond`]; the program in this crate does the same over standard input
+//! and output, for development.
 mod app;
 mod arrange;
 mod device;
