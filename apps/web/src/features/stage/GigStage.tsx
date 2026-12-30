@@ -209,8 +209,8 @@ export function GigStage({
     setLastSound(soundKey);
     setNotice('');
   }
-  const blocked =
-    disabled || offline || sending || !!control?.scene_transitioning;
+  const waiting = disabled || offline || sending;
+  const blocked = waiting || !!control?.scene_transitioning;
   async function choose(id: string, source: string) {
     if (blocked || lock.current) return;
     setNotice('');
@@ -249,6 +249,7 @@ export function GigStage({
       onFull={setFull}
       offline={offline}
       disabled={blocked}
+      scenesDisabled={waiting}
       name={
         name ?? choices.find((c) => c.id === active)?.name ?? 'Playing preset'
       }
@@ -275,7 +276,7 @@ export function GigStage({
             : playingCue(author?.factory_recipe, s.name),
       }))}
       onScene={(i) => {
-        if (!blocked && scenes[i]) {
+        if (!waiting && scenes[i]) {
           setNotice('');
           onScene(scenes[i].id);
         }

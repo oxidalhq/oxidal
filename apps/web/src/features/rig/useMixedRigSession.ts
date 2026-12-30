@@ -254,6 +254,9 @@ export function useMixedRigSession({
   );
   const switching = requestedPreset !== null;
   const requesting = useRef(false);
+  /** The scene tapped last, while another recall is still being sent. */
+  const wantedScene = useRef<string | null>(null);
+  const recallingScene = useRef(false);
   const [discardOpening, setDiscardOpening] = useState<RigAudioState | null>(
     null,
   );
@@ -945,7 +948,9 @@ export function useMixedRigSession({
           accept(fresh);
           if (
             !samePlayingRig(before, fresh) ||
-            before.control?.scene !== fresh.control?.scene
+            // A chosen scene is wanted whichever scene is playing by now.
+            (action.kind !== 'scene' &&
+              before.control?.scene !== fresh.control?.scene)
           )
             throw first;
           next = await rigAudioCommand(fresh, rebase(action, fresh));
@@ -1096,6 +1101,15 @@ export function useMixedRigSession({
       if (alive.current) setBusy(false);
     }
   }
+  /** Waits for the command being sent, so a quick second one is not lost. */
+  async function commandIdle() {
+    for (
+      let i = 0;
+      i < 150 && alive.current && (sending.current || requesting.current);
+      i++
+    )
+      await new Promise((resolve) => window.setTimeout(resolve, 20));
+  }
   const setPathSides = async (values: [RigControl['target'], number][]) => {
     await setControlsTogether(values, {
       restored:
@@ -1110,6 +1124,23 @@ export function useMixedRigSession({
    * effect settings follow as ordinary control commands, without a ramp.
    */
   async function recallScene(scene: string) {
+    wantedScene.current = scene;
+    // The recall being sent picks up the latest choice when it is done.
+    if (recallingScene.current) return;
+    recallingScene.current = true;
+    try {
+      while (wantedScene.current !== null && alive.current) {
+        const next: string = wantedScene.current;
+        await commandIdle();
+        if (wantedScene.current === next) wantedScene.current = null;
+        else continue;
+        await recallOneScene(next);
+      }
+    } finally {
+      recallingScene.current = false;
+    }
+  }
+  async function recallOneScene(scene: string) {
     const control = current.current?.control;
     if (!control) return;
     const preview =
@@ -1190,6 +1221,8 @@ export function useMixedRigSession({
       const cursor = current.current?.control;
       // Another preset took over while the drafted values were going out.
       if (!cursor || cursor.session !== control.session) return;
+      // So did a later tap on another scene.
+      if (wantedScene.current !== null) return;
       const live = cursor.controls.find(
         (c) =>
           c.target.kind === target.kind &&

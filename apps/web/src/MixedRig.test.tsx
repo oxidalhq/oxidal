@@ -1934,6 +1934,51 @@ it('puts the first side back when the second side of a pan fails', async () => {
   expect(await screen.findByText(/the path is back as it was/)).toBeVisible();
 });
 
+it('ends on the last scene when several are tapped quickly', async () => {
+  const state = setup('mine', [], true);
+  const names = ['Clean', 'Crunch', 'Lead', 'Solo'];
+  state.control!.scenes = {
+    fade_ms: 15,
+    scenes: names.map((name) => ({
+      id: name,
+      name,
+      gains: [{ node: 'mix', port: 0, value: 1 }],
+    })),
+    branches: [],
+  } as never;
+  state.control!.scene = 'Clean';
+  let live = state;
+  let release = () => {};
+  vi.mocked(rigAudioCommand).mockImplementation(async (_, action) => {
+    if (action.kind !== 'scene') throw new Error('Unexpected rig command');
+    if (action.command.scene === 'Crunch')
+      await new Promise<void>((done) => (release = done));
+    live = structuredClone(live);
+    live.revision += 1;
+    live.control!.scene = action.command.scene;
+    vi.mocked(rigAudioState).mockResolvedValue(live);
+    return live;
+  });
+  const pad = async (index: number) =>
+    screen.findByRole('button', {
+      name: `Scene ${index + 1}: ${names[index]}`,
+    });
+  await waitFor(async () => expect(await pad(1)).toBeEnabled());
+  fireEvent.click(await pad(1));
+  await waitFor(() => expect(rigAudioCommand).toHaveBeenCalledTimes(1));
+  fireEvent.click(await pad(2));
+  fireEvent.click(await pad(3));
+  release();
+  await waitFor(() =>
+    expect(
+      vi
+        .mocked(rigAudioCommand)
+        .mock.calls.map(
+          ([, action]) => action.kind === 'scene' && action.command.scene,
+        ),
+    ).toEqual(['Crunch', 'Solo']),
+  );
+});
 it('recalls a scene with every drafted level and effect setting, not only the first', async () => {
   // Update scene drafted two levels and one effect setting for Stage mix.
   sessionStorage.setItem(

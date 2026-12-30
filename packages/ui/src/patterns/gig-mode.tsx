@@ -38,6 +38,8 @@ export type GigProps = {
   guitar?: string;
   offline: boolean;
   disabled?: boolean;
+  /** Scenes stay open while one fades in, so the last tap wins. Left out: as `disabled`. */
+  scenesDisabled?: boolean;
   full: boolean;
   onFull: (full: boolean) => void;
   readings: string[];
@@ -67,6 +69,7 @@ export function GigMode({
   guitar,
   offline,
   disabled,
+  scenesDisabled = disabled,
   full: details,
   onFull: setDetails,
   readings,
@@ -271,7 +274,7 @@ export function GigMode({
         {choices.map(({ title }, i) => (
           <button
             key={i}
-            disabled={offline || disabled}
+            disabled={offline || scenesDisabled}
             aria-pressed={current === i}
             onClick={() => onScene(i)}
           >

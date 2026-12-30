@@ -122,6 +122,19 @@ it('uses confirmed scenes, active guitar, ready bank and live readings', async (
   fireEvent.click(screen.getByText('Rig'));
   expect(props.onRig).toHaveBeenCalledOnce();
 });
+it('takes another scene while one is still fading in, but no other preset', () => {
+  const props = gig();
+  const state = {
+    ...props.state,
+    control: { ...props.state.control!, scene_transitioning: true },
+  };
+  render(<GigStage {...props} state={state} />);
+  fireEvent.click(screen.getByText('Funk'));
+  expect(props.onScene).toHaveBeenCalledWith('funk');
+  fireEvent.click(screen.getByText('Gapless Bank'));
+  fireEvent.click(screen.getByRole('button', { name: /1A\s*Beef/ }));
+  expect(props.select).not.toHaveBeenCalled();
+});
 it('uses occurrence IDs, and blocks commands with stale readings', async () => {
   const props = gig();
   const { rerender } = render(<GigStage {...props} />);
