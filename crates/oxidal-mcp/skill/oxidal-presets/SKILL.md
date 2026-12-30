@@ -1,6 +1,6 @@
 ---
 name: oxidal-presets
-description: Build, improve and explain guitar presets on an Oxidal device through its MCP tools. Use when someone asks for a tone, a preset, scenes, a chain, an amp or pedal choice, a sound like a song or player, or why their Oxidal rig sounds a certain way. Covers NAM captures, cabinets, LV2 effects, scenes, parallel paths and Oxidal's preset format.
+description: Build, improve and explain guitar sounds on an Oxidal device through its MCP tools, and prepare songs, set lists and practice with it. Use when someone asks for a tone, a preset, scenes, a chain, an amp or pedal choice, a sound like a song or player, a rig that changes with a song, a backing track, a gig check, a blind comparison, or why their Oxidal rig sounds a certain way.
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Richard Sentino -->
@@ -11,7 +11,31 @@ description: Build, improve and explain guitar presets on an Oxidal device throu
 
 Oxidal is a guitar multi-effects unit. It plays NAM captures of real gear and LV2 effects, and changes between scenes without a gap. The `oxidal` MCP tools do the work. This guide helps you choose well.
 
-You do not receive sound, but `listen` measures it: it plays the player's own dry guitar recording through a preset in the background and describes the tone. Use what gear is known for to start, `listen` to check and compare, and let the player's ears decide.
+`listen` lets you check your work: it plays the player's own dry guitar recording through a preset in the background, measures the tone and returns a clip or a picture. Use what gear is known for to start, `listen` to check and compare, and let the player's ears decide.
+
+## Which job is it?
+
+Read the page for the job before you start. The `guide` tool has the same pages.
+
+| The player wants                                         | Main tools                                                          | Page                                 |
+| -------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------ |
+| A new sound, or a better one                             | `find_preset`, `find_gear`, `build_preset`, `edit_preset`, `listen` | This one, then `chains` and `nam`    |
+| A quick change to what plays now                         | `look`, `adjust`, `undo`, `save_changes`                            | This one                             |
+| A song to play along with, scenes that follow it         | `find_song`, `prepare_song`, `arrange`, `timeline`, `morph`         | [songs](references/songs.md)         |
+| A set list or a show                                     | `gig`, `app`                                                        | [live](references/live.md)           |
+| To choose between sounds, take changes back, or practise | `audition`, `tone`, `session`, `practice`                           | [compare](references/compare.md)     |
+| Anything else in Oxidal                                  | `app`                                                               | The feature describes its own format |
+
+Your access decides which tools you have. With **Look** you can explain and suggest. **Create** saves presets. **Play** also changes what is playing. If a tool is missing, say what the player can do in Oxidal instead.
+
+## Do the thinking here
+
+Oxidal runs no AI. Plan, compare and write on this computer, and send finished work.
+
+- **Send a whole recipe at once**, with every scene. Do not build a preset one knob at a time.
+- **Read in few calls.** Search with the words that matter and open only the best match.
+- **Check before you save.** `only_check` tests a recipe without saving it. Spell options exactly as the tool lists them.
+- **Slow steps:** saving takes 5 to 20 seconds, `listen` about 20 to 45 for each scene, and splitting a song takes minutes. Tell the player what you are waiting for.
 
 ## Whose preset it is
 
@@ -26,9 +50,9 @@ You do not receive sound, but `listen` measures it: it plays the player's own dr
 3. **Find a preset that is close.** `find_preset` matches words, so search for the sound and the gear. Presets seldom name a player. Read the `inspiration` text and judge it yourself. Open the best one with `read_preset`.
 4. **Find gear.** Use `find_gear` for each part. `sound` and `used_in_presets` tell what a capture is good for, and the name often gives the channel, gain and microphone.
 5. **Build or edit.** Use `build_preset` for something new and `edit_preset` to start from an existing one. Try a complex rig with `only_check` first. Read `chains` before one with parallel sections.
-6. **Look at the chain.** Every answer draws it in one line. Check that it is what you meant.
+6. **Look at the chain.** Every answer draws it in one line. Check that it is what you meant, and that it says what plays now: a copy leaves the original playing.
 7. **Check.** Call `check_preset` until `finished` is true.
-8. **Listen.** Use `listen` to compare versions, to check that a change did what you meant, or to come closer to a song's guitar. Read the `listening` topic first.
+8. **Listen.** Use `listen` on every scene of a new preset, to compare versions, or to come closer to a song's guitar. Read the `listening` topic first. If two scenes measure nearly the same, they will feel the same: change one of them.
 9. **Report.** Give the name, each scene in a few words, the gear and why, and anything you were unsure of. Ask before `load_preset`, unless the player already asked for it to be loaded.
 10. **React.** Move one thing at a time. Write a clear like or dislike with `remember_taste`, in the player's words.
 
@@ -105,15 +129,20 @@ An empty path is a dry path. Use it for the clean scene when the amp is shared.
 - A scene that measures 10 dB hotter than the clean one is normal for a drive. It is evened out after the amp, so the gain stays.
 - Less reverb with more gain. More delay on a lead. Keep the same reverb type in every scene, because its tail carries over.
 
-## Songs, stems and chords
+## Go further than a pedalboard
 
-Oxidal has its own Splitter, Player and chord sheets. Never suggest another program for these.
+For "surprise me", a story or a picture, use what a normal pedalboard cannot do. Build one idea and carry it through every scene:
 
-1. **Find the song** with `find_song`. Audio on the player's computer has to be added by the player: in Oxidal, open the Player, then Backing tracks. Say so and carry on with the preset meanwhile.
-2. **Build the preset** for the song. Make scenes from its sections, and set delay times from its tempo.
-3. **Join them** with `prepare_song`: it splits the song, makes a backing track without the guitar, saves the chord sheet and joins both to the preset. Splitting takes minutes, so call it again until `finished` is true.
+| Idea                     | How                                                                                                                     |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| One guitar, many players | Parallel paths as parts of an orchestra or band: an octave below with a slow Swell for cellos, held chords for horns    |
+| Play over yourself       | Hold catches a chord and keeps it while the paths around it stay free for a melody. Moment repeats and reverses phrases |
+| A journey                | Each scene is a place or a year. Change the medium, the room and the width, not only the gain                           |
+| Something that grows     | Two scenes with the same blocks and far values, and a Morph between them                                                |
 
-Write the chord sheet in ChordPro from what the player gave you, with `{start_of_verse}`, `{end_of_verse}`, `{start_of_chorus}`, `{end_of_chorus}` and chords as `[Am]`. Never write out lyrics that the player did not give. Scenes do not change by themselves during a song.
+- **Clear the bottom.** Several wet or octave paths pile up below 150 Hz. Put a Filter with a low cut of 130 to 160 Hz on those paths or after them, and measure again.
+- **Keep one path honest.** One path with a clear attack lets the player feel the strings under the effects.
+- **Tell them how to play it.** Add one short note to each scene, such as "Hold a chord, then switch". A clever sound that the player cannot start is wasted.
 
 ## Notes
 
@@ -123,15 +152,6 @@ Write the chord sheet in ChordPro from what the player gave you, with `{start_of
 - **Without `scene`:** a card on the rig's map, for a riff, a reminder or why the rig is built this way.
 
 Add notes when the player asks, or offer them after a rig with scenes that need explaining.
-
-## Morph
-
-Morph moves the playing rig smoothly between two scenes, for example from a dry verse to a huge, wet bridge.
-
-1. **Build for it.** It moves path levels and smooth effect settings only. Keep the same blocks on in both scenes and give them different values: echo mix and feedback, reverb mix and decay, filter cut, path levels. Switches, effect modes, amp settings and the choice of capture stay with the base scene.
-2. **Try it.** Load the preset, `play_scene` the base, then `morph` with `target` and `move` 50. Go to `target`, then back to `base`.
-3. **Mind the level.** A scene's own level (`level_db`) stays with the base scene while Morph moves, so make the two scenes about as loud with their effect settings and path levels.
-4. **Keep it.** `morph` with `save` stores the target, times and mode for that scene and that version of the preset, so save it again after an edit. Modes: `toggle` goes there and back, `freeze` stops where you tap, `step` moves in steps, `momentary` moves while held. The player assigns the footswitch in Oxidal.
 
 ## The rest of Oxidal
 
@@ -158,7 +178,7 @@ After turning knobs with `adjust`, or when the player turned some, `save_changes
 
 - CPU cannot be measured until the preset plays. Captures cost the most, and silent paths still run unless they sleep. Keep to about ten captures.
 - When the player is in the Rig view and wants to hear changes, use `play` with `build_preset` or `edit_preset`. It saves, loads and stays on the same scene. The other loaded rigs are set aside, so it takes seconds. When the player is happy, offer to bring them back with `load_preset`, which can be silent for half a minute. For one quick knob move use `adjust`, which has no gap but is not saved.
-- `load_preset` can stop the sound for some seconds, and it takes longer when many rigs are loaded.
+- `load_preset` can stop the sound for some seconds, and it takes longer when many rigs are loaded. The `live` page lists what makes a gap.
 - Drive levels before an amp depend on the player's guitar and input level. Offer to adjust them.
 - `listen` narrows the choice, but the last step of matching a recording is the player's ear. Do not claim a preset is identical to a record.
 
@@ -168,6 +188,10 @@ The `guide` tool serves the same pages over MCP. Search the long ones, do not re
 
 | Page                                         | Use it for                                                                       |
 | -------------------------------------------- | -------------------------------------------------------------------------------- |
+| [songs](references/songs.md)                 | Backing tracks, chord sheets, scenes that follow a song, Morph                   |
+| [live](references/live.md)                   | Gaps, the bank, gig check, soundcheck and Protect                                |
+| [compare](references/compare.md)             | Sessions and undo, blind comparison, repairs, photos and practice                |
+| [listening](references/listening.md)         | What the numbers mean and how to match a sound                                   |
 | [chains](references/chains.md)               | Recipes from a pedalboard to wet/dry/wet, scene changes, editing step by step    |
 | [nam](references/nam.md)                     | The NAM format, Lite and Full, gain, gate, tone stack and other settings         |
 | [captures](references/captures.md)           | Every amp, pedal and cabinet in Oxidal's presets, with character and ID          |

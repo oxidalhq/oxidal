@@ -26,6 +26,11 @@ rhythm, dirt and lead.” The preset prompt appears with Create and Play.
 Every level can ask for an explanation of the sound. With Create, open the
 new preset from **Mine** to try it.
 
+A connected program can read Oxidal's own guide: how to turn a request into a
+sound, prepare a song, check a set and compare sounds. Its `guide` tool opens
+the pages, and `start` is the first. If a program works without it, ask it to
+read the Oxidal guide first.
+
 ### Terminal or desktop app
 
 Claude Code and Codex share their settings between the terminal and the desktop

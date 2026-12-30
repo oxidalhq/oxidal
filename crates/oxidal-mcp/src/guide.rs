@@ -2,17 +2,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-//! The skill's references, readable over MCP, so that every client has them.
+//! The skill and its references, readable over MCP, so that every client has them.
 use serde_json::{Value, json};
 use std::sync::LazyLock;
 
 macro_rules! pages {
     ($($name:literal: $about:literal),* $(,)?) => {
-        pub const PAGES: &[(&str, &str, &str)] = &[$(($name, $about,
+        pub const PAGES: &[(&str, &str, &str)] = &[("start",
+            "How to work with Oxidal, from a request to a finished sound. Read it before the first change",
+            include_str!("../skill/oxidal-presets/SKILL.md")), $(($name, $about,
             include_str!(concat!("../skill/oxidal-presets/references/", $name, ".md")))),*];
     };
 }
 pages! {
+    "songs": "From a song to a rig that follows it: backing track, chord sheet, timeline and Morph",
+    "live": "Playing live: what makes a gap, the bank, set check, soundcheck and Protect",
+    "compare": "Sessions and undo, blind comparison, repairs, photos and practice",
     "listening": "How to read what the listen tool reports, turn words into measurements, and match a song's guitar",
     "nam": "NAM and impulse response files: format, Lite and Full, levels, gate, tone stack and every setting",
     "captures": "Amps, pedals and cabinets chosen for Oxidal's presets, with character, gain and IDs",
@@ -67,6 +72,11 @@ pub fn read(topic: &str, find: &str) -> Result<Value, String> {
             let names: Vec<_> = PAGES.iter().map(|(name, _, _)| *name).collect();
             format!("No topic \"{topic}\". Choose from {}", names.join(", "))
         })?;
+    // The first lines of the skill tell a program when to load it. A reader has it already.
+    let text = text
+        .strip_prefix("---\n")
+        .and_then(|rest| rest.split_once("\n---\n"))
+        .map_or(*text, |(_, body)| body.trim_start());
     if find.trim().is_empty() {
         if text.len() <= LONGEST {
             return Ok(json!({"topic": topic, "text": text}));
@@ -142,6 +152,14 @@ mod tests {
     fn every_topic_opens_and_long_ones_can_be_searched() {
         for (name, _, _) in PAGES {
             assert!(read(name, "").is_ok(), "{name}");
+        }
+        let start = read("start", "").unwrap()["text"].to_string();
+        assert!(start.contains("Which job is it?") && !start.contains("description:"));
+        for page in ["songs", "live", "compare"] {
+            assert!(
+                read(page, "").unwrap()["text"].is_string(),
+                "{page} fits one answer"
+            );
         }
         let found = read("captures", "Centaur").unwrap()["text"].to_string();
         assert!(found.contains("79454:688261") && found.len() < LONGEST * 2);

@@ -29,14 +29,14 @@ pub use tools::{Access, Tools};
 
 fn instructions(access: Access) -> String {
     let mut guide = String::from(
-        "Oxidal is a guitar multi-effects unit. Find presets close to the requested sound, read the best one and look up gear on the device. Read the player's taste with the guide tool. Offer a few choices when the request is open. Use find_song for songs on the device. Use app to read settings. Listen can return clips and measurements. Ask before sending audio. Say what you measured and let the player's ears decide.",
+        "Oxidal is a guitar multi-effects unit. Unless you have the oxidal-presets skill, read the guide topic start before the first change. Find presets close to the requested sound, read the best one and look up gear on the device. Read the player's taste with the guide tool. Offer a few choices when the request is open. Use find_song for songs on the device. Use app to read settings. Listen can return clips and measurements. Ask before sending audio. Say what you measured and let the player's ears decide.",
     );
     if access == Access::Look {
         guide.push_str(
             " Look access can explain the rig and suggest changes. Leave edits to the player.",
         );
     } else {
-        guide.push_str(" Before a group of changes use session begin, then checkpoint. Preview before a confirmed keep, undo or discard. Describe irreversible effects before asking for consent. Read the guide topics chains and nam before building a complex rig. Build and check the preset, then use edit_preset to improve it. Use audition to compare saved presets on the same dry phrase. Use tone after reveal, arrange before a timeline save, gig for set checks and practice for dry takes and bounded comparisons. Use prepare_song for backing tracks and chord sheets, and add_note for playing instructions.");
+        guide.push_str(" Before a group of changes use session begin, then checkpoint. Preview before a confirmed keep, undo or discard. Describe irreversible effects before asking for consent. Read the guide topics chains and nam before building a complex rig, songs before preparing a song and live before a show. Build and check the preset, then use edit_preset to improve it. Use audition to compare saved presets on the same dry phrase. Use tone after reveal, arrange before a timeline save, gig for set checks and practice for dry takes and bounded comparisons. Use prepare_song for backing tracks and chord sheets, and add_note for playing instructions.");
         if access == Access::Play {
             guide.push_str(" Play access can change the playing sound, record guitar and change settings. Ask before loading a preset unless the player already asked to load it. Use morph to move between scenes and save_changes to keep live edits.");
         } else {
