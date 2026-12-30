@@ -1982,6 +1982,37 @@ test('mixed rig authoring: a shared Echo card follows the active scene', async (
   }
 });
 
+test('Focus keeps the folded scene bar clear of the toolbars', async ({
+  page,
+  request,
+}) => {
+  const revision = await publish(request, echoRig('Folded bars'));
+  await mockRig(page, request, revision);
+  try {
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await page.goto('/#rig');
+    await page.getByRole('button', { name: 'Fold', exact: true }).click();
+    for (const width of [1280, 1500, 1803, 2200]) {
+      await page.setViewportSize({ width, height: 1000 });
+      const scene = page.locator(".focus-top[data-folded='true']");
+      await expect(scene).toBeVisible();
+      // The toolbars grow with their tools and the loaded count.
+      await expect
+        .poll(async () => {
+          const bar = (await scene.boundingBox())!;
+          const tools = (await page
+            .getByRole('button', { name: /^Transpose/ })
+            .first()
+            .boundingBox())!;
+          return bar.y + bar.height <= tools.y;
+        })
+        .toBe(true);
+    }
+  } finally {
+    await remove(request, [revision]);
+  }
+});
+
 test('Focus pins Scenes beside a block and restores folded scenes', async ({
   page,
   request,
