@@ -585,6 +585,8 @@ export type ModelPhase =
   | 'cancelled';
 export type AudioPhase =
   'unavailable' | 'stopped' | 'starting' | 'running' | 'stopping' | 'failed';
+export type BankPresetState = 'waiting' | 'preparing' | 'ready' | 'failed';
+export type BankLoadState = 'preparing' | 'idle' | 'ready' | 'failed';
 export type BlockSettingsCommand =
   | {
       entry: NamedBlockSettings;
@@ -1614,6 +1616,7 @@ export interface Contract {
   audio_probe: AudioProbe;
   audio_probe_result: AudioProbeResult;
   audio_state: AudioState;
+  bank_loading: BankLoading;
   bank_recall: BankRecall;
   block_settings: BlockSettingsLibrary;
   block_settings_command: BlockSettingsCommand;
@@ -2580,6 +2583,50 @@ export interface RigSnapshot {
 export interface NativeSlot {
   position: SlotPosition;
   target: string;
+}
+export interface BankLoading {
+  /**
+   * The saved revision being prepared. None while audio opens.
+   */
+  current?: string | null;
+  /**
+   * Time spent so far, then the whole time once loading has ended.
+   */
+  elapsed_ms: number;
+  /**
+   * Why the last load failed. Kept while the previous presets load again.
+   */
+  failure?: BankFailure | null;
+  /**
+   * In the order they load.
+   */
+  presets: BankPreset[];
+  ready: number;
+  /**
+   * Milliseconds since 1970 on the device's clock.
+   */
+  started_at?: number | null;
+  state: BankLoadState;
+  /**
+   * The active preset is one of them.
+   */
+  total: number;
+}
+export interface BankFailure {
+  name?: string | null;
+  /**
+   * The saved revision that did not load, when one is to blame.
+   */
+  preset?: string | null;
+  reason: string;
+}
+export interface BankPreset {
+  /**
+   * Left out until the saved preset has been read.
+   */
+  name?: string | null;
+  revision: string;
+  state: BankPresetState;
 }
 export interface BankRecall {
   id: string;

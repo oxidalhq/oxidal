@@ -35,6 +35,25 @@ The worker log has one line for each rig: total time, processor time, and the
 time spent on each step. A total far above the processor time means that the
 worker was waiting.
 
+## Loading progress
+
+`GET /api/v1/rig-audio/bank` returns how far the bank has loaded. The device
+sends the same record as a `bank` event on its event stream, at most four
+times a second. It is separate from the rig status, so progress does not
+change the rig's revision. The playback owner updates it from messages that
+the worker already sends outside the audio callback.
+
+| State       | Meaning                                                                                             |
+| ----------- | --------------------------------------------------------------------------------------------------- |
+| `idle`      | Nothing is loaded.                                                                                  |
+| `preparing` | Presets are loading. `ready` of `total` are done and `current` names the next one.                  |
+| `ready`     | Every preset is loaded and audio is playing. `elapsed_ms` is the whole loading time.                |
+| `failed`    | The bank did not load. `failure` has the reason and, when one preset caused it, that preset's name. |
+
+`current` is empty while the audio device opens after the last preset. After
+a failure Oxidal may play the active preset alone. The state stays `failed`,
+so you can still see why the bank is missing.
+
 ## From a footswitch to the speakers
 
 ```mermaid

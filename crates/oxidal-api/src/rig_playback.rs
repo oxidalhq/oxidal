@@ -39,6 +39,7 @@ pub(super) struct RigPlayback {
     pub(super) finished: watch::Receiver<bool>,
     commands: mpsc::Sender<OwnerMessage<RigAudioCommand, RigAudioState>>,
     state: watch::Receiver<RigAudioState>,
+    loading: watch::Receiver<crate::bank_loading::BankLoading>,
     executable: Option<PathBuf>,
     preset_dir: PathBuf,
 }
@@ -56,8 +57,18 @@ struct Worker {
 }
 type ReadyPipes = (ChildStdin, BufReader<ChildStdout>, WorkerReply);
 struct Preparing {
-    task: tokio::task::JoinHandle<Result<ReadyPipes, String>>,
+    task: tokio::task::JoinHandle<Result<ReadyPipes, WorkerFailure>>,
     starting_scene: Option<String>,
+    load: Load,
+}
+/// What a start means for the loading progress that players see.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Load {
+    New,
+    /// The previous rig again, after a change that did not load.
+    Restore,
+    /// The active rig of a bank that failed: the bank still counts as failed.
+    Alone,
 }
 impl Worker {
     async fn read(&mut self) -> Result<WorkerReply, String> {
@@ -131,29 +142,50 @@ async fn start_worker(
     output: &mut (impl tokio::io::AsyncBufRead + Unpin),
     bytes: &[u8],
     residents: usize,
-) -> Result<WorkerReply, String> {
+    prepared: impl Fn(usize),
+) -> Result<WorkerReply, WorkerFailure> {
     use tokio::time::{Instant, timeout_at};
+    let failed = |failure: String| WorkerFailure {
+        failure,
+        preset: None,
+    };
     let start = Instant::now();
     let mut deadline = start + STARTUP_STALL;
-    let timeout = |_| "Mixed startup timed out".to_owned();
+    let timeout = |_| failed("Mixed startup timed out".into());
     timeout_at(deadline, input.write_all(bytes))
         .await
         .map_err(timeout)?
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| failed(e.to_string()))?;
     for count in 1..=residents {
         let frame = timeout_at(deadline, read_frame(output))
             .await
-            .map_err(timeout)??;
+            .map_err(timeout)?
+            .map_err(failed)?;
         if residents == 1 || frame != bank_progress(count).as_bytes() {
-            return decode_worker_reply(&frame);
+            return decode_worker_start(&frame);
         }
+        prepared(count);
         deadline = (Instant::now() + STARTUP_STALL).min(start + BANK_LIMIT);
     }
-    decode_worker_reply(
+    decode_worker_start(
         &timeout_at(deadline, read_frame(output))
             .await
-            .map_err(timeout)??,
+            .map_err(timeout)?
+            .map_err(failed)?,
     )
+}
+/// Bank order, with the active rig in its own place.
+fn load_order(settings: &StartRig) -> Vec<String> {
+    let mut order: Vec<_> = settings
+        .prepared
+        .iter()
+        .map(|rig| rig.revision.clone())
+        .collect();
+    order.insert(
+        settings.active_position.min(order.len()),
+        settings.revision.clone(),
+    );
+    order
 }
 fn encode<T: serde::Serialize>(value: &T) -> Result<Vec<u8>, String> {
     let mut bytes = serde_json::to_vec(value).map_err(|e| e.to_string())?;
@@ -201,6 +233,7 @@ struct Owner {
     resume: Option<crate::device_wait::Wait<(StartRig, Option<String>)>>,
     state: RigAudioState,
     updates: watch::Sender<RigAudioState>,
+    loading: crate::bank_loading::Progress,
 }
 impl Owner {
     async fn set_protect(&mut self, on: bool) -> Result<(), String> {
@@ -491,6 +524,12 @@ impl Owner {
         self.release_after_fault(error, true).await
     }
     async fn release_after_fault(&mut self, error: String, watch_reconnect: bool) -> String {
+        if self.state.phase == AudioPhase::Running {
+            // It had loaded and then stopped working, which is not a failed load.
+            self.loading.idle();
+        } else {
+            self.loading.failed_if_preparing(&error);
+        }
         if watch_reconnect
             && self.state.phase == AudioPhase::Running
             && self.confirmed.is_some()
@@ -562,9 +601,20 @@ impl Owner {
 
     async fn start_with_scene(
         &mut self,
+        settings: StartRig,
+        reserved: Option<tokio::sync::SemaphorePermit<'static>>,
+        starting_scene: Option<String>,
+    ) -> Result<(), String> {
+        self.start_load(settings, reserved, starting_scene, Load::New)
+            .await
+    }
+
+    async fn start_load(
+        &mut self,
         mut settings: StartRig,
         reserved: Option<tokio::sync::SemaphorePermit<'static>>,
         starting_scene: Option<String>,
+        load: Load,
     ) -> Result<(), String> {
         self.follow_preparation = None;
         // Unit levels follow the player, not the preset or the recovered session.
@@ -625,8 +675,29 @@ impl Owner {
         })?;
         let mut input = child.stdin.take().ok_or("Mixed stdin unavailable")?;
         let mut output = BufReader::new(child.stdout.take().ok_or("Mixed stdout unavailable")?);
+        // The worker prepares its rigs in this order.
+        let order = load_order(&settings);
+        if load != Load::Alone {
+            self.loading.begin(&order, load == Load::Restore);
+            self.read_names();
+        }
+        let loading = self.loading.clone();
         let task = tokio::spawn(async move {
-            let reply = start_worker(&mut input, &mut output, &bytes, residents).await?;
+            let reached = std::sync::atomic::AtomicUsize::new(0);
+            let reply = start_worker(&mut input, &mut output, &bytes, residents, |count| {
+                reached.store(count, std::sync::atomic::Ordering::Relaxed);
+                loading.prepared(count);
+            })
+            .await
+            .map_err(|failure| WorkerFailure {
+                // A worker that dies says nothing. Once one rig is ready, the
+                // next in order is the one it was preparing.
+                preset: failure.preset.or_else(|| {
+                    let reached = reached.load(std::sync::atomic::Ordering::Relaxed);
+                    (reached > 0).then(|| order.get(reached).cloned()).flatten()
+                }),
+                failure: failure.failure,
+            })?;
             Ok((input, output, reply))
         });
         self.worker = Some(Worker {
@@ -637,6 +708,7 @@ impl Owner {
             preparing: Some(Preparing {
                 task,
                 starting_scene,
+                load,
             }),
             _permit: permit,
         });
@@ -646,6 +718,21 @@ impl Owner {
         self.state.processed_frames = 0;
         self.phase(AudioPhase::Starting, None);
         Ok(())
+    }
+    /// Names come from the saved presets, away from the owner and the worker.
+    fn read_names(&self) {
+        let wanted = self.loading.unnamed();
+        if wanted.is_empty() {
+            return;
+        }
+        let store = oxidal_presets::BundleStore::new(self.root.clone());
+        let loading = self.loading.clone();
+        tokio::task::spawn_blocking(move || {
+            loading.named(wanted.into_iter().filter_map(|revision| {
+                let name = store.manifest(&revision).ok()?.name;
+                Some((revision, name))
+            }));
+        });
     }
     async fn prepare_native_edit(
         &mut self,
@@ -925,9 +1012,12 @@ impl Owner {
                 Some(original) => format!("{original}; previous settings also failed: {error}"),
                 None => error,
             };
+            self.loading.failed(&reason, None);
             self.fault(reason).await;
             return;
         };
+        // Players see why while the previous rig loads again.
+        self.loading.failed(&error, None);
         let reserved = match self.release_reserved().await {
             Ok(permit) => permit,
             Err(reap) => {
@@ -938,7 +1028,10 @@ impl Owner {
         };
         // Recreate the last confirmed scalar state; do not retry the rejected settings.
         self.state.configured = Some(previous.clone());
-        match self.start_reserved(previous, reserved).await {
+        match self
+            .start_load(previous, reserved, None, Load::Restore)
+            .await
+        {
             Ok(()) => {
                 self.restored_error = Some(format!(
                     "Audio settings rejected ({error}); previous settings restored"
@@ -963,7 +1056,9 @@ impl Owner {
     /// A bank that fails must not leave the player without sound. With nothing
     /// confirmed to go back to, start its active rig alone, once.
     /// @see docs/gapless-audio.md
-    async fn candidate_failed(&mut self, error: String, scene: Option<String>) {
+    async fn candidate_failed(&mut self, failure: WorkerFailure, scene: Option<String>) {
+        let error = failure.failure;
+        self.loading.failed(&error, failure.preset.as_deref());
         let bank = match &self.state.configured {
             Some(bank) if self.rollback.is_none() && !bank.prepared.is_empty() => bank.clone(),
             _ => return self.preparation_failed(error).await,
@@ -985,7 +1080,7 @@ impl Owner {
             ..bank.clone()
         };
         self.failed_bank = Some(bank);
-        match self.start_with_scene(alone, reserved, scene).await {
+        match self.start_load(alone, reserved, scene, Load::Alone).await {
             Ok(()) => {
                 let message = format!("The Gapless Bank did not load ({error}). {STARTING_ALONE}");
                 self.state.error = Some(message.clone());
@@ -1013,10 +1108,15 @@ impl Owner {
         }
         let preparing = worker.preparing.take().unwrap();
         let starting_scene = preparing.starting_scene;
+        let load = preparing.load;
+        let failed = |failure: String| WorkerFailure {
+            failure,
+            preset: None,
+        };
         let result = preparing
             .task
             .await
-            .map_err(|_| "Mixed preparation task failed".to_owned())
+            .map_err(|_| failed("Mixed preparation task failed".into()))
             .and_then(|r| r);
         match result {
             Ok((input, output, reply)) => {
@@ -1030,15 +1130,20 @@ impl Owner {
                     })
                 {
                     self.candidate_failed(
-                        reply
-                            .error
-                            .unwrap_or_else(|| "Mixed worker rejected startup".into()),
+                        failed(
+                            reply
+                                .error
+                                .unwrap_or_else(|| "Mixed worker rejected startup".into()),
+                        ),
                         starting_scene,
                     )
                     .await;
                 } else if let Err(e) = self.readback(reply) {
-                    self.candidate_failed(e, starting_scene).await;
+                    self.candidate_failed(failed(e), starting_scene).await;
                 } else {
+                    if load != Load::Alone {
+                        self.loading.ready();
+                    }
                     self.rollback = None;
                     // Keep a failed bank only while its active rig plays alone.
                     let playing = self.state.configured.as_ref();
@@ -1632,7 +1737,9 @@ impl Owner {
                 self.rollback = None;
                 self.restored_error = None;
                 self.phase(AudioPhase::Stopping, None);
-                if let Err(e) = self.release().await {
+                let released = self.release().await;
+                self.loading.idle();
+                if let Err(e) = released {
                     self.phase(AudioPhase::Failed, Some(e.clone()));
                     return Err(e);
                 }
@@ -2409,6 +2516,7 @@ impl RigPlayback {
             save: None,
         };
         let (updates, state) = watch::channel(initial.clone());
+        let (progress, loading) = crate::bank_loading::Progress::new();
         let (commands, mut receiver) =
             mpsc::channel::<OwnerMessage<RigAudioCommand, RigAudioState>>(1);
         let (forget, mut forgotten) = mpsc::channel::<crate::library_removal::Forget>(1);
@@ -2442,6 +2550,7 @@ impl RigPlayback {
             resume: None,
             state: initial,
             updates,
+            loading: progress,
         };
         let mut shutdown = config.shutdown.clone();
         let (done, finished) = watch::channel(false);
@@ -2499,6 +2608,7 @@ impl RigPlayback {
             finished,
             commands,
             state,
+            loading,
             executable: config.rig_worker.clone(),
             preset_dir: config.preset_dir.clone(),
         })
@@ -2524,6 +2634,9 @@ impl RigPlayback {
     }
     pub(super) fn subscribe(&self) -> watch::Receiver<RigAudioState> {
         self.state.clone()
+    }
+    pub(super) fn loading(&self) -> &watch::Receiver<crate::bank_loading::BankLoading> {
+        &self.loading
     }
     pub fn snapshot(&self) -> RigAudioState {
         let mut state = self.state.borrow().clone();
@@ -2928,6 +3041,7 @@ mod tests {
             &mut BufReader::new(reader),
             b"start",
             33,
+            |_| {},
         )
         .await
         .unwrap();
@@ -2955,11 +3069,12 @@ mod tests {
                 &mut BufReader::new(reader),
                 b"start",
                 residents,
+                |_| {},
             )
             .await
             .err()
             .unwrap();
-            assert_eq!(error, "Mixed startup timed out");
+            assert_eq!(error.failure, "Mixed startup timed out");
             assert_eq!(start.elapsed(), Duration::from_secs(limit));
             worker.abort();
         }
@@ -2972,11 +3087,17 @@ mod tests {
             ("prepared 2\n", "Invalid mixed worker protocol"),
             ("prepared 1\n{\"failure\":\"load failed\"}\n", "load failed"),
         ] {
-            let error = start_worker(&mut tokio::io::sink(), &mut frames.as_bytes(), b"start", 2)
-                .await
-                .err()
-                .unwrap();
-            assert_eq!(error, reason);
+            let error = start_worker(
+                &mut tokio::io::sink(),
+                &mut frames.as_bytes(),
+                b"start",
+                2,
+                |_| {},
+            )
+            .await
+            .err()
+            .unwrap();
+            assert_eq!(error.failure, reason);
         }
     }
 
@@ -3002,6 +3123,20 @@ mod tests {
     use crate::device_wait::TEST_DEVICE_MISSING;
     use std::os::unix::fs::PermissionsExt;
     static OWNER_TEST: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    use crate::bank_loading::{BankLoadState, BankLoading};
+    async fn loading_when(rig: &RigPlayback, state: BankLoadState) -> BankLoading {
+        let mut loading = rig.loading().clone();
+        // Progress is paced, so give an older value time to be replaced.
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        tokio::time::timeout(
+            Duration::from_secs(5),
+            loading.wait_for(|value| value.state == state),
+        )
+        .await
+        .unwrap()
+        .unwrap()
+        .clone()
+    }
     async fn check_running_bank(rig: &RigPlayback, root: &std::path::Path) {
         let a = "a".repeat(64);
         let b = "b".repeat(64);
@@ -3059,6 +3194,10 @@ mod tests {
             .clone()
         };
         assert!(wait().await.error.is_none());
+        let loaded = loading_when(rig, BankLoadState::Ready).await;
+        assert_eq!((loaded.ready, loaded.total), (2, 2));
+        assert_eq!(loaded.presets[0].revision, b, "bank order");
+        assert_eq!(loaded.failure, None);
         // The fixture rejects C during startup. The owner must recover A alongside B.
         rig.dispatch(prepare(vec![c])).await.unwrap();
         let restored = wait().await;
@@ -3071,6 +3210,11 @@ mod tests {
         let settings = restored.configured.unwrap();
         assert_eq!(settings.revision, b);
         assert_eq!(settings.prepared[0].revision, a);
+        // The bank is loaded again, and the refused change is still explained.
+        let loaded = loading_when(rig, BankLoadState::Ready).await;
+        assert_eq!((loaded.ready, loaded.total), (2, 2));
+        assert!(loaded.presets.iter().all(|p| p.revision != "c".repeat(64)));
+        assert!(loaded.failure.is_some());
     }
     /// A stopped or failed rig keeps an edited revision as its draft without
     /// opening audio; a running rig refuses it.
@@ -3509,8 +3653,9 @@ mod tests {
     async fn a_failed_bank_starts_its_active_rig_alone_and_keeps_the_whole_bank() {
         use serde_json::json;
         let _serial = OWNER_TEST.lock().await;
-        // "alone" plays once the bank is left out, "never" fails both ways.
-        for mode in ["alone", "never"] {
+        // "alone" plays once the bank is left out, "never" fails both ways. In
+        // "named" the worker says which preset failed, in "crash" it just dies.
+        for mode in ["alone", "never", "named", "crash"] {
             let root = std::env::temp_dir()
                 .join(format!("oxidal-failed-bank-{}-{mode}", std::process::id()));
             let _ = std::fs::remove_dir_all(&root);
@@ -3540,14 +3685,21 @@ mod tests {
             std::fs::write(&good, serde_json::to_vec(&reply).unwrap()).unwrap();
             reply.error = Some("Capture is missing".into());
             std::fs::write(&bad, serde_json::to_vec(&reply).unwrap()).unwrap();
-            let alone = if mode == "alone" { &good } else { &bad };
+            let alone = if mode == "never" { &bad } else { &good };
+            let bank = match mode {
+                "named" => format!(
+                    r#"echo '{{"failure":"Capture is missing","preset":"{other}"}}'; exit 1"#
+                ),
+                "crash" => "echo 'prepared 1'; exit 1".to_owned(),
+                _ => format!("answer='{}'", bad.display()),
+            };
             let executable = root.join("worker");
             let starts = root.join("starts");
             std::fs::write(
                 &executable,
                 format!(
-                    "#!/bin/sh\necho start >> '{}'\nanswer='{}'\nwhile IFS= read -r request; do\ncase \"$request\" in *{other}*) answer='{}' ;; esac\ncat \"$answer\"\necho\ndone\n",
-                    starts.display(), alone.display(), bad.display()
+                    "#!/bin/sh\necho start >> '{}'\nanswer='{}'\nwhile IFS= read -r request; do\ncase \"$request\" in *{other}*) {bank} ;; esac\ncat \"$answer\"\necho\ndone\n",
+                    starts.display(), alone.display()
                 ),
             )
             .unwrap();
@@ -3612,8 +3764,22 @@ mod tests {
             // One start for the bank and one for the rig alone, never a loop.
             assert_eq!(std::fs::read_to_string(&starts).unwrap().lines().count(), 2);
             let error = settled.error.as_deref().unwrap();
-            assert!(error.contains("Capture is missing"), "{error}");
-            if mode == "alone" {
+            let loading = loading_when(&rig, BankLoadState::Failed).await;
+            assert_eq!(loading.total, 2, "it still describes the whole bank");
+            let failure = loading.failure.unwrap();
+            assert_eq!(
+                failure.preset.as_deref(),
+                match mode {
+                    "named" => Some(other.as_str()),
+                    "crash" => Some(settings.revision.as_str()),
+                    _ => None,
+                },
+            );
+            if mode != "crash" {
+                assert!(error.contains("Capture is missing"), "{error}");
+                assert!(failure.reason.contains("Capture is missing"));
+            }
+            if mode != "never" {
                 assert_eq!(settled.phase, AudioPhase::Running);
                 assert!(error.contains("Only the active preset is ready"), "{error}");
                 let playing = settled.configured.as_ref().unwrap();
@@ -3630,6 +3796,7 @@ mod tests {
                     .unwrap();
                 assert_eq!(stopped.phase, AudioPhase::Stopped);
                 whole(&stopped);
+                loading_when(&rig, BankLoadState::Idle).await;
                 // Durable recovery still names every preset in the bank.
                 let saved = std::fs::read_dir(root.join("presets"))
                     .unwrap()
@@ -3775,6 +3942,11 @@ mod tests {
                 assert!(!stopped.device_owned);
                 assert!(crate::audio::PROBE.try_acquire().is_ok());
                 tokio::time::sleep(Duration::from_millis(250)).await;
+                // Cancelling is not a failure.
+                assert_eq!(
+                    loading_when(&rig, BankLoadState::Idle).await,
+                    BankLoading::default()
+                );
                 assert_eq!(rig.snapshot().phase, AudioPhase::Stopped);
                 let mut candidate = settings.stream.clone();
                 candidate.input.period_frames = 256;

@@ -4438,7 +4438,7 @@ async fn the_backing_player_cues_navigates_dedupes_and_restores_stopped() {
     // only one stream to the device.
     let mut device = reqwest::get(format!("{url}/events")).await.unwrap();
     let mut seen = String::new();
-    while !seen.contains("event: midi-action") {
+    while !seen.contains("event: bank") {
         let chunk = tokio::time::timeout(std::time::Duration::from_secs(2), device.chunk())
             .await
             .unwrap()
@@ -4449,8 +4449,19 @@ async fn the_backing_player_cues_navigates_dedupes_and_restores_stopped() {
     assert!(seen.starts_with("event: state"), "{seen}");
     assert!(seen.contains("\"title\":\"Song A\""), "{seen}");
     assert!(seen.contains("event: player"), "{seen}");
+    assert!(seen.contains("event: midi-action"), "{seen}");
     assert!(seen.contains("\"seq\":0"), "{seen}");
     drop(device);
+    let bank: Value = reqwest::get(format!("{url}/rig-audio/bank"))
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        bank,
+        json!({"state":"idle","ready":0,"total":0,"presets":[],"elapsed_ms":0})
+    );
     task.abort();
 
     // Reboot: same track cued, stopped at the start; level, repeat and order kept.

@@ -43,6 +43,9 @@
     "audio_state": {
       "$ref": "#/$defs/AudioState"
     },
+    "bank_loading": {
+      "$ref": "#/$defs/BankLoading"
+    },
     "bank_recall": {
       "$ref": "#/$defs/BankRecall"
     },
@@ -669,6 +672,7 @@
     "audio_state",
     "rig_audio_state",
     "rig_audio_command",
+    "bank_loading",
     "graph_audio_state",
     "graph_audio_command",
     "audio_command",
@@ -2858,6 +2862,122 @@
       },
       "additionalProperties": false,
       "required": ["id", "revision"]
+    },
+    "BankFailure": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": ["string", "null"]
+        },
+        "preset": {
+          "description": "The saved revision that did not load, when one is to blame.",
+          "type": ["string", "null"]
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["reason"]
+    },
+    "BankLoadState": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": ["preparing"]
+        },
+        {
+          "description": "Nothing is loaded.",
+          "type": "string",
+          "const": "idle"
+        },
+        {
+          "description": "Every preset is loaded and audio is playing.",
+          "type": "string",
+          "const": "ready"
+        },
+        {
+          "description": "The bank did not load. Its active preset may still be playing alone.",
+          "type": "string",
+          "const": "failed"
+        }
+      ]
+    },
+    "BankLoading": {
+      "type": "object",
+      "properties": {
+        "current": {
+          "description": "The saved revision being prepared. None while audio opens.",
+          "type": ["string", "null"]
+        },
+        "elapsed_ms": {
+          "description": "Time spent so far, then the whole time once loading has ended.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "failure": {
+          "description": "Why the last load failed. Kept while the previous presets load again.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BankFailure"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "presets": {
+          "description": "In the order they load.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BankPreset"
+          }
+        },
+        "ready": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "started_at": {
+          "description": "Milliseconds since 1970 on the device's clock.",
+          "type": ["integer", "null"],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "state": {
+          "$ref": "#/$defs/BankLoadState"
+        },
+        "total": {
+          "description": "The active preset is one of them.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["state", "ready", "total", "presets", "elapsed_ms"]
+    },
+    "BankPreset": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Left out until the saved preset has been read.",
+          "type": ["string", "null"]
+        },
+        "revision": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/BankPresetState"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["revision", "state"]
+    },
+    "BankPresetState": {
+      "type": "string",
+      "enum": ["waiting", "preparing", "ready", "failed"]
     },
     "BankProfile": {
       "description": "Wire programs start at zero. Scenes come first, followed by stable bank entry IDs.\nAn unassigned position stays empty rather than falling through to the set list.",

@@ -38,6 +38,9 @@ uses the audio interface at a time.
 | `/api/v1/audio`       | A saved TONE3000 preset on its own.                                              |
 | `/api/v1/graph-audio` | An LV2-only chain.                                                               |
 
+While a bank of mixed rigs loads, `/api/v1/rig-audio/bank` returns its
+[progress](gapless-audio.md#loading-progress).
+
 | Crate                                          | Role                                                |
 | ---------------------------------------------- | --------------------------------------------------- |
 | [`oxidal-engine`](../crates/oxidal-engine)     | The mixed rig worker.                               |

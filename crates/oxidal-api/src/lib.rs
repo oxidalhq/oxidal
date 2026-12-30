@@ -11,6 +11,7 @@ mod audit;
 mod audition;
 mod background;
 mod backup;
+mod bank_loading;
 mod blends;
 mod block_settings;
 mod boosts;
@@ -293,6 +294,7 @@ pub struct Contract {
     pub audio_state: oxidal_audio::lifecycle::AudioState,
     pub rig_audio_state: oxidal_engine::protocol::RigAudioState,
     pub rig_audio_command: oxidal_engine::protocol::RigAudioCommand,
+    pub bank_loading: bank_loading::BankLoading,
     pub graph_audio_state: oxidal_lv2::protocol::GraphAudioState,
     pub graph_audio_command: oxidal_lv2::protocol::GraphAudioCommand,
     pub audio_command: oxidal_audio::lifecycle::AudioCommand,
@@ -788,6 +790,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
                     oxidal_engine::protocol::REQUEST_LIMIT,
                 )),
         )
+        .route("/rig-audio/bank", get(bank_loading::state))
         .route("/plugins/lv2", get(plugins::catalog))
         .route("/plugins/lv2/artwork", get(plugins::artwork))
         .route(
@@ -1160,9 +1163,9 @@ async fn command(
         ),
     }
 }
-/// One event stream per browser tab: device state (`state`) and the backing
-/// player (`player`), so a few open tabs never exhaust the browser's
-/// connections to the device.
+/// One event stream per browser tab: device state (`state`), the backing
+/// player (`player`) and bank loading (`bank`), so a few open tabs never
+/// exhaust the browser's connections to the device.
 async fn state_events(State(shared): State<Arc<Shared>>) -> impl IntoResponse {
     let mut midi = shared.midi_action.subscribe();
     let mut receiver = shared.events.subscribe();
@@ -1171,8 +1174,10 @@ async fn state_events(State(shared): State<Arc<Shared>>) -> impl IntoResponse {
     let mut player = shared.player.subscribe();
     let mut venue = shared.venues.subscribe();
     let mut capture = shared.captures.subscribe();
+    let mut bank = shared.rig_playback.loading().clone();
     let mut shutdown = shared.config.shutdown.clone();
     let stream = async_stream::stream! {
+        let mut bank_changed = true;
         let mut midi_changed = true;
         let mut state_changed = true;
         let mut player_changed = true;
@@ -1204,7 +1209,17 @@ async fn state_events(State(shared): State<Arc<Shared>>) -> impl IntoResponse {
                 yield Ok::<Event,Infallible>(Event::default().event("midi-action").json_data(snapshot).expect("serializable MIDI action"));
             }
             midi_changed = false;
+            if bank_changed {
+                let snapshot = bank.borrow_and_update().clone();
+                yield Ok::<Event,Infallible>(Event::default().event("bank").json_data(snapshot).expect("serializable bank progress"));
+            }
+            bank_changed = false;
             tokio::select! {
+                changed = bank.changed() => {
+                    if changed.is_err() { break; }
+                    bank_changed = true;
+                    (state_changed, player_changed, venue_changed, capture_changed) = (false, false, false, false);
+                },
                 changed = monitor.changed() => {
                     if changed.is_err() { break; }
                     (state_changed, player_changed, venue_changed, capture_changed) = (false, false, false, false);
