@@ -190,24 +190,32 @@ pub fn listen(device: &Device, heard: &mut Heard, args: &Value) -> Result<Value,
     if !(2.0..=20.0).contains(&seconds) {
         return Err("seconds is 2 to 20.".into());
     }
-    let recording = match text(args, "recording") {
-        "" => known.first(),
-        id => Some(
-            known
-                .iter()
-                .find(|r| r["recording"] == id)
-                .ok_or("No dry recording has that ID. Call listen without sounds to see them.")?,
-        ),
-    };
     let include: Vec<&str> = match args["include"].as_array() {
         None => vec!["audio"],
         Some(given) => given.iter().filter_map(Value::as_str).collect(),
     };
-    let id = recording.map(|r| text(r, "recording"));
+    let one = |id: &str| {
+        known
+            .iter()
+            .find(|r| r["recording"] == id)
+            .ok_or("No dry recording has that ID. Call listen without sounds to see them.")
+    };
+    let recording = match text(args, "recording") {
+        "" => known.first(),
+        id => Some(one(id)?),
+    };
+    // A sound can have a riff of its own, such as chugs for one scene.
     let asked = sounds
         .iter()
-        .map(|sound| request(device, sound, id, seconds, &include))
-        .collect::<Result<Vec<_>, _>>()?;
+        .map(|sound| {
+            let own = match text(sound, "recording") {
+                "" => recording,
+                id => Some(one(id)?),
+            };
+            let id = own.map(|r| text(r, "recording"));
+            request(device, sound, id, seconds, &include)
+        })
+        .collect::<Result<Vec<_>, String>>()?;
     let start = Instant::now();
     let mut out: Vec<(usize, Value)> = Vec::new();
     let mut waiting = Vec::new();
@@ -242,6 +250,12 @@ pub fn listen(device: &Device, heard: &mut Heard, args: &Value) -> Result<Value,
         }
         let mut sound = heard.get(&key).cloned().unwrap_or_default();
         sound["name"] = json!(name);
+        if ask["kind"] == "rig"
+            && ask["recording"].as_str() != recording.map(|r| text(r, "recording"))
+        {
+            let own = known.iter().find(|r| r["recording"] == ask["recording"]);
+            sound["played_with"] = own.map_or(Value::Null, |r| r["title"].clone());
+        }
         if let Some(id) = sound["kept"].as_str() {
             sound["kept"] = json!({"id": id, "where": "Library, DI and reamps. The player can play it there and download it as WAV."});
         }
@@ -251,7 +265,9 @@ pub fn listen(device: &Device, heard: &mut Heard, args: &Value) -> Result<Value,
     // Only the first sound asked for can be the target.
     if let Some(first) = heard.get(&asked[0].1.to_string()) {
         for (place, sound) in &mut out {
-            if *place > 0 && sound["failed"].is_null() {
+            // Another riff would differ by itself, so only the same one compares.
+            let same = asked[*place].1["recording"] == asked[0].1["recording"];
+            if *place > 0 && same && sound["failed"].is_null() {
                 sound["against_first"] = compare(first, sound);
             }
         }
