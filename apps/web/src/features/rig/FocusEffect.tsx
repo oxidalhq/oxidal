@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
+import { Faders } from '@phosphor-icons/react';
 import { type ReactNode, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
@@ -12,6 +13,7 @@ import { safeLink } from '@oxidal/design-system/lib/links';
 import { oxidalEffectId } from '@oxidal/design-system/lib/oxidal-art';
 import type { BlockControl } from '@oxidal/design-system/widgets/block-editor';
 import { BlockIdentity } from '@oxidal/design-system/widgets/block-identity';
+import { BlockPanelGroups } from '@oxidal/design-system/widgets/block-panel-groups';
 import {
   type BlockSource,
   ProviderMark,
@@ -25,6 +27,8 @@ type Props = {
   role?: string;
   /** What the plug-in calls itself, such as Reverb. */
   category?: string;
+  /** What it runs as. The engine's own block is not an LV2 plug-in. */
+  format?: string;
   /** What the effect does, in a line or two. */
   summary?: EffectSummary;
   glyph: GlyphKey;
@@ -98,6 +102,7 @@ export function FocusEffect({
   label,
   role,
   category,
+  format = 'LV2',
   summary,
   glyph,
   controls,
@@ -125,26 +130,51 @@ export function FocusEffect({
         : undefined;
   return (
     <div className="focus-effect">
-      <div className="grid min-w-0 items-center gap-x-5 gap-y-1 py-2 @min-[570px]:grid-cols-2">
-        <BlockIdentity
-          // The maker arrives a moment later; its place is held.
-          className="min-h-32"
-          picture={
-            <EffectArt
-              effect={art}
-              glyph={glyph}
-              square
-              className="size-20 shrink-0 rounded-xl @min-[570px]:size-28"
-            />
-          }
-          mark={source && <ProviderMark source={source} />}
-          title={label}
-          summary={summary}
-          details={[category, 'LV2', licence]}
-        >
-          {source && <Maker source={source} />}
-        </BlockIdentity>
-        <div className="order-first min-w-0 @min-[570px]:order-none">
+      <BlockPanelGroups
+        identity={
+          <BlockIdentity
+            // The maker arrives a moment later; its place is held.
+            className="min-h-32"
+            picture={
+              <EffectArt
+                effect={art}
+                glyph={glyph}
+                square
+                className="size-20 shrink-0 rounded-xl @min-[570px]:size-28"
+              />
+            }
+            mark={source && <ProviderMark source={source} />}
+            title={label}
+            summary={summary}
+            details={[category, format, licence]}
+          >
+            {source && <Maker source={source} />}
+          </BlockIdentity>
+        }
+        power={power}
+        actions={
+          <>
+            {hasGraph && (
+              <Button
+                size="sm"
+                variant="outline"
+                aria-pressed={graph}
+                className="aria-pressed:bg-accent"
+                onClick={toggleGraph}
+              >
+                Graph
+              </Button>
+            )}
+            <Button size="sm" variant="outline" onClick={onAll}>
+              <Faders /> All controls
+            </Button>
+            <Button size="sm" variant="outline" onClick={onRouting}>
+              Routing
+            </Button>
+          </>
+        }
+      >
+        {controls.length || loading ? (
           <EffectKnobs
             name={label}
             role={role}
@@ -156,22 +186,12 @@ export function FocusEffect({
             graph={graph}
             onChange={onChange}
           />
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center border-t border-border">
-        {hasGraph && (
-          <Button variant="ghost" aria-pressed={graph} onClick={toggleGraph}>
-            Graph
-          </Button>
+        ) : (
+          <p className="py-2 text-center text-sm text-muted-foreground">
+            No knobs to show here. Open All controls for its settings.
+          </p>
         )}
-        <Button variant="ghost" onClick={onAll}>
-          All controls
-        </Button>
-        <Button variant="ghost" onClick={onRouting}>
-          Routing
-        </Button>
-        <div className="ml-auto">{power}</div>
-      </div>
+      </BlockPanelGroups>
     </div>
   );
 }

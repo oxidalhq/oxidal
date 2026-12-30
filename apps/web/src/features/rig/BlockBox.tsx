@@ -24,6 +24,7 @@ import {
   type BlockControl,
   BlockFullEditor,
 } from '@oxidal/design-system/widgets/block-editor';
+import { BlockPower } from '@oxidal/design-system/widgets/block-panel-groups';
 import { SourceCard } from '@oxidal/design-system/widgets/block-source';
 import { IrStereo } from '@oxidal/design-system/widgets/ir-facts';
 import {
@@ -336,16 +337,19 @@ export function BlockBox({
   // Every control of the block: in the card on a laptop, in a sheet on a
   // narrower screen.
   const captureEditor = focus && selected.kind === 'tone3000' && eqBlock;
+  // Focus has one panel for every block. A switch or a list among an effect's
+  // main controls stays in All controls; only knobs show here.
+  const knobs =
+    selected.kind === 'lv2' && lv2.controls.length > 0
+      ? tiles.filter(({ id }) =>
+          lv2.main.some((c) => c.symbol === id && c.kind === 'range'),
+        )
+      : tiles;
   // Its knobs, units and picture come from the plugin list. Until that
   // arrives their places are held, so the panel does not change shape.
   const reading = !!focus && selected.kind === 'lv2' && !plugins;
-  const compact =
-    !!captureEditor ||
-    reading ||
-    (focus && effect && lv2.main.every((c) => c.kind === 'range'));
   const power = (bypass || selectedView.branch) && (
-    <span className="flex shrink-0 items-center gap-2 px-1.5 py-1 text-xs">
-      <span aria-hidden="true">{on ? 'On' : 'Bypassed'}</span>
+    <BlockPower on={on}>
       <Switch
         aria-label={label + ' on'}
         title={
@@ -357,7 +361,7 @@ export function BlockBox({
         disabled={busy || vm.protected}
         onCheckedChange={toggle}
       />
-    </span>
+    </BlockPower>
   );
   const everything = (
     <>
@@ -370,7 +374,7 @@ export function BlockBox({
           vm={vm}
           onRange={writeControl}
           shown={shown}
-          hideVisual={allControls.inPlace && !compact}
+          hideVisual={allControls.inPlace && !focus}
         />
       ) : (
         <>
@@ -436,12 +440,12 @@ export function BlockBox({
           visual={<BlockEq rig={rig} vm={vm} />}
           irStereo={irStereo}
         />
-      ) : compact ? (
+      ) : focus ? (
         <FocusEffect
           key={selected.id}
           label={label}
           role={lv2.layout?.role}
-          controls={tiles}
+          controls={knobs}
           saved={Object.fromEntries(
             [...lv2.live].flatMap(([id, c]) =>
               c.saved == null ? [] : [[id, c.saved]],
@@ -453,7 +457,8 @@ export function BlockBox({
           onChange={setValue}
           onAll={() => setAll(true)}
           onRouting={() => setRouting(true)}
-          category={lv2.category}
+          category={selected.kind === 'lv2' ? lv2.category : caption}
+          format={selected.kind === 'lv2' ? 'LV2' : ''}
           summary={lv2.plugin ? effectSummary(lv2.plugin) : undefined}
           glyph={glyphFor(selectedView.block.kind, label)}
           source={source}
@@ -576,7 +581,7 @@ export function BlockBox({
         id="all-controls"
         title={label}
         description={`${caption} · every control`}
-        open={all && (compact || !allControls.inPlace)}
+        open={all && (!!focus || !allControls.inPlace)}
         onOpenChange={setAll}
         footer={
           <Button variant="outline" onClick={() => setAll(false)}>

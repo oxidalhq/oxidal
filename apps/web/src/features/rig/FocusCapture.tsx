@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
+import { ArrowsLeftRight, Faders } from '@phosphor-icons/react';
 import { type ReactNode, useState } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
@@ -12,6 +13,7 @@ import { modelCount } from '@oxidal/design-system/lib/model-count';
 import { usePhotoAttempt } from '@oxidal/design-system/lib/photo-retry';
 import type { BlockControl } from '@oxidal/design-system/widgets/block-editor';
 import { BlockIdentity } from '@oxidal/design-system/widgets/block-identity';
+import { BlockPanelGroups } from '@oxidal/design-system/widgets/block-panel-groups';
 import {
   type BlockSource,
   CreatorBadge,
@@ -367,125 +369,132 @@ export function FocusCapture({
   const chooses = selectedToneId != null || (list?.models.length ?? 0) > 1;
   return (
     <section aria-label="Block editor" className="focus-effect">
-      <div className="grid min-w-0 items-start gap-x-5 gap-y-4 py-2 @min-[570px]:grid-cols-2 @min-[570px]:gap-y-1">
-        <div className="grid min-w-0 gap-2">
-          {tone ? (
-            <CaptureCredit
-              tone={
-                // The playing file is on this device even when the capture
-                // lists no other files of the tone.
-                selectedCapture && !selectedCapture.ir_image
-                  ? { ...tone, onDevice: Math.max(variants.length, 1) }
-                  : tone
-              }
-              glyph={glyph}
-            />
-          ) : (
-            // A file from elsewhere has no photo, creator or page to show.
-            <BlockIdentity
-              picture={
-                <CaptureArt
-                  glyph={glyph}
-                  square
-                  className="size-20 shrink-0 rounded-xl border border-border @min-[570px]:size-28"
-                />
-              }
-              title={label}
-              details={[
-                selectedCapture?.ir_image ? 'IR' : 'NAM',
-                'File on this device',
-              ]}
-            >
-              {!chooses && model && model !== label && (
-                <span>Playing {model}</span>
-              )}
-            </BlockIdentity>
-          )}
-          {chooses && (
-            <PackModels
-              models={list?.models ?? []}
-              current={playingName ?? model}
-              loading={reading}
-              expected={tone?.models}
-              disabled={busy || disabled}
-              note={
-                list?.note ??
-                (pack === 'failed' && !list
-                  ? 'Connect to the internet and sign in to TONE3000 to see the other models.'
-                  : undefined)
-              }
-              onPlay={(id) => {
-                const local = variants.find((v) => 'v' + v.id === id);
-                if (local) selectVariant(local.id);
-                else get(id);
-              }}
-              onGet={eqBlock ? get : undefined}
-            />
-          )}
-        </div>
-        {/* The knobs come first where there is one column. */}
-        <div className="order-first min-w-0 @min-[570px]:order-none">
-          <EffectKnobs
-            name={label}
-            controls={levels.map(({ control, scale }) => scale(control))}
-            saved={Object.fromEntries(
-              levels.flatMap(({ control, saved, toShown }) =>
-                saved == null ? [] : [[control.id, toShown(saved)]],
-              ),
-            )}
-            on
-            disabled={disabled}
-            onChange={(id, value) => {
-              const level = levels.find((l) => l.control.id === id);
-              if (level) onChange(id, level.toRaw(value));
-            }}
-          />
-          {normalize && (
-            <label className="flex min-h-11 items-center justify-between gap-3 rounded-md bg-muted/40 px-2.5 text-sm font-medium">
-              {normalize.label}
-              <Switch
-                aria-label={normalize.label}
-                checked={normalize.value === 1}
-                disabled={disabled}
-                onCheckedChange={(on) => onChange(normalize.id, on ? 1 : 0)}
+      <BlockPanelGroups
+        identity={
+          <>
+            {tone ? (
+              <CaptureCredit
+                tone={
+                  // The playing file is on this device even when the capture
+                  // lists no other files of the tone.
+                  selectedCapture && !selectedCapture.ir_image
+                    ? { ...tone, onDevice: Math.max(variants.length, 1) }
+                    : tone
+                }
+                glyph={glyph}
               />
-            </label>
+            ) : (
+              // A file from elsewhere has no photo, creator or page to show.
+              <BlockIdentity
+                picture={
+                  <CaptureArt
+                    glyph={glyph}
+                    square
+                    className="size-20 shrink-0 rounded-xl border border-border @min-[570px]:size-28"
+                  />
+                }
+                title={label}
+                details={[
+                  selectedCapture?.ir_image ? 'IR' : 'NAM',
+                  'File on this device',
+                ]}
+              >
+                {!chooses && model && model !== label && (
+                  <span>Playing {model}</span>
+                )}
+              </BlockIdentity>
+            )}
+            {chooses && (
+              <PackModels
+                models={list?.models ?? []}
+                current={playingName ?? model}
+                loading={reading}
+                expected={tone?.models}
+                disabled={busy || disabled}
+                note={
+                  list?.note ??
+                  (pack === 'failed' && !list
+                    ? 'Connect to the internet and sign in to TONE3000 to see the other models.'
+                    : undefined)
+                }
+                onPlay={(id) => {
+                  const local = variants.find((v) => 'v' + v.id === id);
+                  if (local) selectVariant(local.id);
+                  else get(id);
+                }}
+                onGet={eqBlock ? get : undefined}
+              />
+            )}
+          </>
+        }
+        power={power}
+        actions={
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              className="aria-expanded:bg-accent"
+              aria-expanded={graph}
+              onClick={() => setGraph(!graph)}
+            >
+              Graph
+            </Button>
+            {onReplace && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || disabled}
+                onClick={onReplace}
+              >
+                <ArrowsLeftRight /> Change model
+              </Button>
+            )}
+            <Button size="sm" variant="outline" onClick={onAll}>
+              <Faders /> All controls
+            </Button>
+            <Button size="sm" variant="outline" onClick={onRouting}>
+              Routing
+            </Button>
+          </>
+        }
+      >
+        <EffectKnobs
+          name={label}
+          controls={levels.map(({ control, scale }) => scale(control))}
+          saved={Object.fromEntries(
+            levels.flatMap(({ control, saved, toShown }) =>
+              saved == null ? [] : [[control.id, toShown(saved)]],
+            ),
           )}
-          <ModelSize
-            rig={rig}
-            vm={vm}
-            busy={busy || disabled}
-            label={tone?.title ?? label}
-          />
-        </div>
-        {irStereo}
-      </div>
-      <div className="flex flex-wrap items-center border-t border-border">
-        <Button
-          variant="ghost"
-          aria-expanded={graph}
-          onClick={() => setGraph(!graph)}
-        >
-          Graph
-        </Button>
-        {onReplace && (
-          <Button
-            variant="ghost"
-            disabled={busy || disabled}
-            onClick={onReplace}
-          >
-            Change model
-          </Button>
+          on
+          disabled={disabled}
+          onChange={(id, value) => {
+            const level = levels.find((l) => l.control.id === id);
+            if (level) onChange(id, level.toRaw(value));
+          }}
+        />
+        {normalize && (
+          <label className="flex min-h-11 items-center justify-between gap-3 rounded-md bg-muted/40 px-2.5 text-sm font-medium">
+            {normalize.label}
+            <Switch
+              aria-label={normalize.label}
+              checked={normalize.value === 1}
+              disabled={disabled}
+              onCheckedChange={(on) => onChange(normalize.id, on ? 1 : 0)}
+            />
+          </label>
         )}
-        <Button variant="ghost" onClick={onAll}>
-          All controls
-        </Button>
-        <Button variant="ghost" onClick={onRouting}>
-          Routing
-        </Button>
-        <div className="ml-auto">{power}</div>
+        <ModelSize
+          rig={rig}
+          vm={vm}
+          busy={busy || disabled}
+          label={tone?.title ?? label}
+        />
+        {irStereo}
+      </BlockPanelGroups>
+      <div hidden={!graph} className="pt-3">
+        {visual}
       </div>
-      <div hidden={!graph}>{visual}</div>
     </section>
   );
 }

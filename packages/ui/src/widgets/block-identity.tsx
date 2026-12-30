@@ -40,7 +40,9 @@ export function BlockIdentity({
   return (
     <div
       data-slot="block-identity"
-      className={cn('flex min-w-0 items-center gap-3', className)}
+      // Start at the top: a line that arrives later is added below, so the
+      // name and picture never move.
+      className={cn('flex min-w-0 items-start gap-3', className)}
     >
       {picture ?? (
         <span
@@ -50,7 +52,7 @@ export function BlockIdentity({
           {icon}
         </span>
       )}
-      <div className="grid min-w-0 content-center justify-items-start gap-1 text-xs wrap-anywhere">
+      <div className="grid min-w-0 content-start justify-items-start gap-1 text-xs wrap-anywhere">
         {mark}
         <strong className="text-sm">{title}</strong>
         {summary && <BlockSummary summary={summary} />}

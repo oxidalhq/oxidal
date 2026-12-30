@@ -6,7 +6,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { type ReactNode, useState } from 'react';
 import { expect, screen, spyOn, within } from 'storybook/test';
 
+import { Switch } from '@oxidal/design-system/components/switch';
 import { effectSummary } from '@oxidal/design-system/lib/effect-summary';
+import { BlockPower } from '@oxidal/design-system/widgets/block-panel-groups';
 
 import '../../web/src/features/rig/focus.css';
 import { FocusCapture } from '../../web/src/features/rig/FocusCapture';
@@ -22,11 +24,20 @@ function Panel({ name, children }: { name: string; children: ReactNode }) {
     <div className="grid min-h-dvh content-end p-3">
       <section
         aria-label={name + ' editor'}
-        className="mx-auto w-full max-w-3xl rounded-xl border border-border bg-card p-3"
+        className="mx-auto w-full max-w-3xl rounded-xl border border-border bg-card px-3 pb-3"
       >
         {children}
       </section>
     </div>
+  );
+}
+
+function Power({ name }: { name: string }) {
+  const [on, setOn] = useState(true);
+  return (
+    <BlockPower on={on}>
+      <Switch aria-label={name + ' on'} checked={on} onCheckedChange={setOn} />
+    </BlockPower>
   );
 }
 
@@ -70,7 +81,7 @@ function EchoPanel({ loading = false }: { loading?: boolean }) {
           licence: 'AGPL-3.0',
           repo: 'https://github.com/oxidalhq/oxidal',
         }}
-        power={null}
+        power={<Power name="Echo" />}
         onChange={(id, value) => setValues((v) => ({ ...v, [id]: value }))}
         onAll={none}
         onRouting={none}
@@ -140,7 +151,7 @@ function AmpPanel({ tone = false }: { tone?: boolean }) {
         }))}
         disabled={false}
         busy={false}
-        power={null}
+        power={<Power name="Studio amp" />}
         visual={null}
         irStereo={null}
         onChange={(id, value) => {
@@ -381,7 +392,7 @@ export const MakerDescription: StoryObj = {
           comment: makerText,
         })}
         glyph="delay"
-        power={null}
+        power={<Power name="Example Delay" />}
         onChange={none}
         onAll={none}
         onRouting={none}
@@ -397,5 +408,35 @@ export const MakerDescription: StoryObj = {
       name: 'Full description',
     });
     await expect(all).toHaveTextContent('Turn Tone down');
+  },
+};
+
+/** An effect whose settings are switches and lists keeps the same panel. */
+export const NoKnobs: StoryObj = {
+  render: () => (
+    <Panel name="Moment">
+      <FocusEffect
+        label="Moment"
+        on
+        disabled={false}
+        controls={[]}
+        saved={{}}
+        category="Effect"
+        glyph="pedal"
+        power={<Power name="Moment" />}
+        onChange={none}
+        onAll={none}
+        onRouting={none}
+      />
+    </Panel>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/^No knobs to show here/)).toBeVisible();
+    await expect(
+      canvas.getByRole('button', { name: 'All controls' }),
+    ).toBeVisible();
+    await userEvent.click(canvas.getByRole('switch', { name: 'Moment on' }));
+    await expect(canvas.getByText('Bypassed')).toBeVisible();
   },
 };
