@@ -15,6 +15,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { publishBankLoading } from '../../lib/bankLoadingFeed';
 import { useRigChangeTools } from './RigChanges';
 import { RigHeader } from './RigHeader';
+import { confirmLeavingEdits } from './unsavedGuard';
 import type { RigViewProps } from './useMixedRigSession';
 
 vi.mock('../../RigPresetSelector', () => ({ RigPresetSelector: () => null }));
@@ -166,6 +167,26 @@ it('invalidates a reviewed discard when another viewer edits the same preset', (
   expect(screen.getByText(/Reopen Discard/)).toBeVisible();
   fireEvent.click(reload);
   expect(command).not.toHaveBeenCalled();
+});
+
+it('lets the Library open a preset after only a scene change', async () => {
+  const { view } = props();
+  const playing = (matches_saved_scene: boolean): RigViewProps => ({
+    rig: view.rig,
+    vm: {
+      ...view.vm,
+      changed: true,
+      state: {
+        ...view.vm.state,
+        control: { ...view.vm.state.control!, matches_saved_scene },
+      },
+    },
+  });
+  const header = render(<RigHeader {...playing(true)} />);
+  await expect(confirmLeavingEdits('Clean')).resolves.toBe(true);
+  header.rerender(<RigHeader {...playing(false)} />);
+  act(() => void confirmLeavingEdits('Clean'));
+  expect(screen.getByRole('dialog')).toHaveTextContent(/unsaved|not saved/i);
 });
 
 it('separates audio confirmation from loading a Classic graph', () => {

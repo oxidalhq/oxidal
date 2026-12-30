@@ -140,9 +140,12 @@ export function RigHeader({
     name: string;
     answer: (go: boolean) => void;
   } | null>(null);
+  // Another saved scene of the same preset is not an edit: nothing is lost.
+  const sceneOnly =
+    !copyOnEdit && !drafts && !!vm.state.control?.matches_saved_scene;
   const hasEdits = useRef(false);
   useEffect(() => {
-    hasEdits.current = !!changed || !!copyOnEdit;
+    hasEdits.current = !sceneOnly && (!!changed || !!copyOnEdit);
   });
   useEffect(() => {
     setUnsavedGuard((name) =>
@@ -208,10 +211,7 @@ export function RigHeader({
                 : '',
               name: rig.displayName ?? matching?.manifest.name,
               modified: !!changed || !!copyOnEdit,
-              sceneOnly:
-                !copyOnEdit &&
-                !drafts &&
-                !!vm.state.control?.matches_saved_scene,
+              sceneOnly,
               reason: drafts
                 ? 'Scene updates'
                 : copyOnEdit
