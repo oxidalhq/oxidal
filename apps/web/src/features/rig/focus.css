@@ -315,7 +315,7 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
   container-type: inline-size;
 }
 @container (max-width:570px) {
-  .focus-effect button {
+  .focus-effect button:not([role='switch']) {
     padding-inline: 8px;
   }
 }
