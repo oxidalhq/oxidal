@@ -724,7 +724,8 @@ pub(super) fn recall_policy(
         if state
             .control
             .as_ref()
-            .is_some_and(|control| control.modified)
+            // Another scene of the same preset is not an edit to lose.
+            .is_some_and(|control| control.modified && !control.matches_saved_scene)
         {
             return Err("Save or discard mixed-rig edits before MIDI preset recall".into());
         }

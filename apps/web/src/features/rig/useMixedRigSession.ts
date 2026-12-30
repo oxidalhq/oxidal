@@ -1248,7 +1248,9 @@ export function useMixedRigSession({
     const working =
       !!copyOnEdit && copyOnEdit.copy === opening?.configured?.revision;
     const ask = !confirmed && !autoDiscard();
-    const reviewColdStart = ask && !performing && changed;
+    // Another saved scene of this preset is not an edit to lose.
+    const reviewColdStart =
+      ask && !performing && changed && !opening?.control?.matches_saved_scene;
     // Opening a native preset also replaces the playing mixed session.
     if (ask && (working || (reviewColdStart && choice.kind === 'tone3000'))) {
       setDiscarding(choice);

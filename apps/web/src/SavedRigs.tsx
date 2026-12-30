@@ -304,7 +304,9 @@ export function SavedRigs({
       .then((rig) => {
         if (!alive.current || id !== readId.current) return;
         setRunning(rig.phase === 'running');
-        setModified(!!rig.control?.modified);
+        setModified(
+          !!rig.control?.modified && !rig.control.matches_saved_scene,
+        );
         setReady(readyRevisions(rig));
         setPlaying(
           rig.phase === 'running' ? (rig.configured?.revision ?? null) : null,

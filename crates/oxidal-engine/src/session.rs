@@ -538,7 +538,10 @@ impl Session {
             state.scene_transitioning = transitioning;
             state.branch_sleep = branch_sleep;
             state.morph = morph;
-            Self::finish_snapshot(state, &baseline, eq_unchanged, playing_morph)
+            let mut state = Self::finish_snapshot(state, &baseline, eq_unchanged, playing_morph);
+            // A changed sleep setting is an edit in every scene.
+            state.matches_saved_scene &= !sleep_changed;
+            state
         }
     }
 
@@ -653,22 +656,7 @@ impl Session {
 
         if let Some(scenes) = &state.scenes {
             let selected = Self::selected_scene(&state);
-            let matches_saved_scene = selected.is_some_and(|scene| {
-                eq_unchanged
-                    && state.models.is_empty()
-                    && state.working.is_empty()
-                    && state.controls.len() == baseline.len()
-                    && state
-                        .controls
-                        .iter()
-                        .zip(baseline.iter())
-                        .all(|(current, initial)| {
-                            current.target == initial.target
-                                && current.value as f32
-                                    == scene_value(scene, &current.target).unwrap_or(initial.value)
-                                        as f32
-                        })
-            });
+            let matches_saved_scene = Self::holds_saved_scene(&state, baseline, eq_unchanged);
             // A stomp can break the saved scene match without ending the overlay.
             // Keep the return-to-Base control reachable until it finishes.
             state.scene = if playing_morph {
@@ -732,12 +720,35 @@ impl Session {
             result
                 .get_or_init(|| {
                     let (state, initial, initial_eq) = inputs.expect("uncached prepared status");
-                    let modified =
-                        Self::modified(&state, &initial, state.eq == *initial_eq, sleep_changed);
+                    // A ready preset left on another of its scenes has no edit to lose.
+                    let eq_unchanged = state.eq == *initial_eq;
+                    let modified = sleep_changed
+                        || Self::modified(&state, &initial, eq_unchanged, false)
+                            && !Self::holds_saved_scene(&state, &initial, eq_unchanged);
                     (state.source_revision.clone(), modified)
                 })
                 .clone()
         }
+    }
+
+    /// Every control is where one of the preset's own scenes saved it.
+    fn holds_saved_scene(state: &Snapshot, initial: &[Control], eq_unchanged: bool) -> bool {
+        Self::selected_scene(state).is_some_and(|scene| {
+            eq_unchanged
+                && state.models.is_empty()
+                && state.working.is_empty()
+                && state.controls.len() == initial.len()
+                && state
+                    .controls
+                    .iter()
+                    .zip(initial)
+                    .all(|(current, initial)| {
+                        current.target == initial.target
+                            && current.value as f32
+                                == scene_value(scene, &current.target).unwrap_or(initial.value)
+                                    as f32
+                    })
+        })
     }
 
     fn modified(
@@ -1887,11 +1898,28 @@ mod scene_control_tests {
         let revision = rig.source_revision().to_owned();
         let original = rig.capture_prepared();
         rig.prepare_initial_scene("b".into()).unwrap();
-        let changed = rig.capture_prepared();
-        assert!(rig.snapshot().modified);
+        let scene = rig.capture_prepared();
+        let playing = rig.snapshot();
+        assert!(playing.modified && playing.matches_saved_scene);
+        Arc::make_mut(&mut rig.state).controls[0].value += 1.0;
+        let edited = rig.capture_prepared();
         drop(rig);
         assert_eq!(original(), (revision.clone(), false));
-        assert_eq!(changed(), (revision, true));
+        // Another scene is not an edit. A turned knob in that scene is.
+        assert_eq!(scene(), (revision.clone(), false));
+        assert_eq!(edited(), (revision, true));
+    }
+
+    #[test]
+    fn a_changed_sleep_setting_is_an_edit_in_every_scene() {
+        use oxidal_presets::manifest::SCENES_CONTROLS_EXTENSION;
+        let mut rig = prepare(SCENES_CONTROLS_EXTENSION).unwrap();
+        rig.prepare_initial_scene("b".into()).unwrap();
+        assert!(rig.snapshot().matches_saved_scene);
+        rig.initial_sleep_enabled = Some(!rig.graph.sleep_enabled().unwrap_or(false));
+        let playing = rig.snapshot();
+        assert!(playing.modified && !playing.matches_saved_scene);
+        assert!(rig.capture_prepared()().1);
     }
     #[test]
     fn captured_status_keeps_the_original_scene_after_the_rig_moves_on() {

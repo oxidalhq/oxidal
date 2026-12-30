@@ -141,6 +141,8 @@ export function RigPresetSelector({
     key: string;
     name: string | null | undefined;
     modified: boolean;
+    /** Only the scene differs, so opening another preset loses nothing. */
+    sceneOnly?: boolean;
     reason?: string;
     /** For an unsaved working copy, the list key of the preset it was made
      * from, so ‹ › keep stepping from that preset's place. */
@@ -350,7 +352,7 @@ export function RigPresetSelector({
   }
   async function createEmpty(discardEdits = false) {
     if (disabled || creatingEmpty || saving) return;
-    if (playing.modified && !discardEdits) {
+    if (playing.modified && !playing.sceneOnly && !discardEdits) {
       setOpen(true);
       setConfirmEmpty(true);
       return;

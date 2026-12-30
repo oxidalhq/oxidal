@@ -208,6 +208,10 @@ export function RigHeader({
                 : '',
               name: rig.displayName ?? matching?.manifest.name,
               modified: !!changed || !!copyOnEdit,
+              sceneOnly:
+                !copyOnEdit &&
+                !drafts &&
+                !!vm.state.control?.matches_saved_scene,
               reason: drafts
                 ? 'Scene updates'
                 : copyOnEdit

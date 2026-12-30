@@ -212,3 +212,38 @@ it('waits for dirty edit review and never retries a protected prepared switch', 
     unmount();
   }
 });
+
+it('opens a preset outside the bank without a question when only the scene changed', async () => {
+  const first = rig('A');
+  first.control!.modified = true;
+  first.control!.matches_saved_scene = true;
+  vi.mocked(rigAudioState).mockResolvedValue(first);
+  vi.mocked(rigAudioCommand).mockClear();
+  vi.mocked(rigAudioCommand).mockResolvedValue(rig('B'));
+  const { result, unmount } = renderHook(() =>
+    useMixedRigSession({
+      connected: true,
+      otherPlaying: false,
+      onPlaying: vi.fn(),
+      onPresent: vi.fn(),
+    }),
+  );
+  try {
+    await waitFor(() => expect(result.current.matching?.revision).toBe('A'));
+    await act(async () =>
+      result.current.choose({
+        kind: 'scenes',
+        revision: 'C',
+        name: 'Cold',
+        origin: 'mine',
+        topology: 'serial',
+        scenes: [],
+        nativeInstances: 1,
+        lv2Instances: 1,
+      }),
+    );
+    expect(result.current.discarding).toBeNull();
+  } finally {
+    unmount();
+  }
+});
