@@ -38,9 +38,7 @@ type TargetChoice = {
 };
 const targetKey = (target: Target) => JSON.stringify(target);
 const targetLabel = (target: Target) =>
-  target.kind === 'preset'
-    ? `${target.preset.kind} preset ${target.preset.id.slice(0, 12)}`
-    : `Backing track ${target.asset}`;
+  target.kind === 'preset' ? 'Preset' : 'Backing track';
 
 /** Only text is imported; source is retained for exact export and parsed as text nodes. */
 async function readText(file: File, maximum: number): Promise<string> {

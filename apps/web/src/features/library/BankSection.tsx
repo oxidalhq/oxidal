@@ -67,9 +67,12 @@ async function readStartingScenes(revision: string) {
 function labelRigs(rigs: RigPage['presets']) {
   const counts = new Map<string, number>();
   for (const { name } of rigs) counts.set(name, (counts.get(name) ?? 0) + 1);
+  const seen = new Map<string, number>();
   return new Map(
     rigs.map((rig) => {
       const duplicate = counts.get(rig.name)! > 1;
+      const copy = (seen.get(rig.name) ?? 0) + 1;
+      seen.set(rig.name, copy);
       const group = rig.origin === 'oxidal_example' ? 'oxidal' : rig.origin;
       const source =
         group === 'oxidal'
@@ -81,7 +84,7 @@ function labelRigs(rigs: RigPage['presets']) {
         rig.revision,
         {
           name: duplicate
-            ? `${rig.name} · ${rig.revision.slice(0, 8)}`
+            ? `${rig.name} · ${copy} of ${counts.get(rig.name)}`
             : rig.name,
           detail: duplicate
             ? `${source} · ${rigTopologyLabel({ ...rig, scenes: rig.scenes ?? [] })}`
@@ -506,8 +509,7 @@ export function BankSection({
                   : undefined;
               return {
                 ...entry,
-                name:
-                  rig?.name ?? `Missing rig · ${entry.revision.slice(0, 8)}`,
+                name: rig?.name ?? 'Missing preset',
                 source: rig?.source ?? 'Unavailable',
                 scenes: scenes[entry.revision] ?? [],
                 loadingScene:
@@ -535,9 +537,7 @@ export function BankSection({
                   ? { audio, entries, planned: alternatives, position, library }
                   : undefined
               }
-              nameOf={(id) =>
-                names.get(id)?.name ?? `Missing rig · ${id.slice(0, 8)}`
-              }
+              nameOf={(id) => names.get(id)?.name ?? 'Missing preset'}
               canPrepare={
                 running &&
                 planned.length > 0 &&

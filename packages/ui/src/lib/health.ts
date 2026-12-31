@@ -17,8 +17,8 @@ export type Health = {
 
 /**
  * The device's state in one word. The thresholds follow the audio period:
- * processing near the deadline is "Busy"; a peak over 90 % of the period or
- * the chip at 80 °C is "Running hot"; dropouts and clipping, which you can
+ * processing near the deadline is "Busy"; a peak over 90 % of the period is
+ * "Near its limit"; the chip at 80 °C is "Running hot"; dropouts and clipping, which you can
  * hear, are marked the same way as running hot; the rest "All good".
  */
 export function healthOf(
@@ -51,7 +51,7 @@ export function healthOf(
   if (peak > 0.9 || temperature >= 80)
     return {
       tone: 'hot',
-      word: 'Running hot',
+      word: temperature >= 80 ? 'Running hot' : 'Near its limit',
       advice:
         temperature >= 80
           ? 'The device is hot. Give it air, or use a lighter preset.'

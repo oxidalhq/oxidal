@@ -701,7 +701,7 @@ export function SavedRigs({
               playing={playing}
               nameOf={(id) =>
                 items.find((item) => item.revision === id)?.name ??
-                id.slice(0, 8)
+                'Missing preset'
               }
               canPrepare={running && pending}
               disabled={busy || !connected}

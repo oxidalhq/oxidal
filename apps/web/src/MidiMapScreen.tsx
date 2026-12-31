@@ -990,7 +990,7 @@ export function MidiMapScreen({
         nameOf={(revision) =>
           catalog.items.find(
             (item) => item.kind === 'rig' && item.id === revision,
-          )?.name ?? revision.slice(0, 8)
+          )?.name ?? 'Missing preset'
         }
         disabled={busy || !connected}
         onSave={(bank_profiles) =>

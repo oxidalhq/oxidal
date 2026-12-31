@@ -217,17 +217,17 @@ it('distinguishes duplicate saved names before selection and keeps the selection
   render(<BankSection connected onOpenRig={() => {}} />);
   await user.click(await screen.findByRole('button', { name: 'Add presets' }));
   const serial = await screen.findByRole('checkbox', {
-    name: /Blue · 12345678.*Serial chain/,
+    name: /Blue · 1 of 2.*Serial chain/,
   });
   await user.click(serial);
   const search = screen.getByRole('searchbox', { name: 'Find a preset' });
   await user.type(search, '2 scenes');
-  expect(screen.queryByRole('checkbox', { name: /12345678/ })).toBeNull();
+  expect(screen.queryByRole('checkbox', { name: /1 of 2/ })).toBeNull();
   expect(
-    screen.getByRole('checkbox', { name: /Blue · 87654321.*2 scenes/ }),
+    screen.getByRole('checkbox', { name: /Blue · 2 of 2.*2 scenes/ }),
   ).not.toBeChecked();
   await user.clear(search);
-  expect(screen.getByRole('checkbox', { name: /12345678/ })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: /1 of 2/ })).toBeChecked();
 });
 
 it('resolves saved scene IDs on load without inspecting every rig', async () => {

@@ -83,7 +83,7 @@ export function DisplaySettings({
           caption={
             status === 'simple'
               ? 'A light in the menu only when something needs attention; open the menu for the word and the numbers.'
-              : 'The light and its word stay in the menu: All good, Busy, Dropouts or Running hot. Tap it for the numbers.'
+              : 'The light and its word stay in the menu: All good, Busy, Near its limit, Dropouts or Running hot. Tap it for the numbers.'
           }
           stacked
         >

@@ -96,7 +96,7 @@ function Reading({
 
 /**
  * The device's health in one word with a dot — All good, Busy, Dropouts,
- * Clipping, Running hot, Audio stopped, Disconnected — for everyone. Tap it
+ * Clipping, Near its limit, Running hot, Audio stopped, Disconnected — for everyone. Tap it
  * for a small readout: each number with a bar against its limit (the oxide
  * line), dropouts and clips as counts, and the way to the full device page.
  * Players who want the strip always visible turn it on in Settings ›

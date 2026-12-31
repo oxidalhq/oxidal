@@ -23,9 +23,9 @@ it('says one word for the device state', () => {
   expect(healthOf({ ...calm, xruns: 2 }).word).toBe('Dropouts');
   expect(healthOf({ ...calm, clips: 1 }).word).toBe('Clipping');
   expect(healthOf({ ...calm, dsp: { p95: 0.8, peak: 0.95 } }).word).toBe(
-    'Running hot',
+    'Near its limit',
   );
-  expect(healthOf({ ...calm, temperature: 82 }).advice).toMatch(/hot/);
+  expect(healthOf({ ...calm, temperature: 82 }).word).toBe('Running hot');
   expect(healthOf(calm, 'stopped').word).toBe('Audio stopped');
   expect(healthOf(calm, 'disconnected').word).toBe('Disconnected');
 });

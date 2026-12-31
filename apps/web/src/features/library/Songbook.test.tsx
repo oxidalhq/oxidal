@@ -214,7 +214,7 @@ it('shows a missing reference, unlinks it explicitly and deletes against the new
   await screen.findByText(/Unlink these references before deleting/);
   expect(screen.getByRole('button', { name: 'Delete sheet' })).toBeDisabled();
   await user.click(
-    screen.getByRole('button', { name: 'Unlink Backing track missing-track' }),
+    screen.getByRole('button', { name: 'Unlink Backing track' }),
   );
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Delete sheet' })).toBeEnabled(),
