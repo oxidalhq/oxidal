@@ -63,6 +63,16 @@ COMPATIBLE_HTTPS = """    # One connection carries every request, so the browser
     listen 443 ssl http2 default_server;
     listen [::]:443 ssl http2 default_server;
 """
+ACCESS_LOG = '    access_log off;\n'
+COMPRESSION = '''    # Phones on Wi-Fi get the app and its lists at a fraction of their size.
+    # Live event streams and audio files are sent as they are.
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 4;
+    gzip_min_length 1024;
+    gzip_types application/json text/javascript application/javascript text/css image/svg+xml application/wasm;
+'''
 OLD_NETWORK_GUARDS = '''    if ($host !~ ^(oxidal\\.local|10\\.42\\.0\\.1)$) { return 403; }
     if ($oxidal_origin_ok = 0) { return 403; }
 '''
@@ -298,6 +308,15 @@ def http2_locations(config):
     raise ValueError('Unrecognized HTTPS listeners; review them before updating')
 
 
+def compressed_locations(config):
+    """Compress the app and its lists on the way to the browser."""
+    if config.count(ACCESS_LOG + COMPRESSION) == 1 and config.count('gzip on;') == 1:
+        return config
+    if config.count(ACCESS_LOG) != 1 or 'gzip' in config:
+        raise ValueError('Unrecognized compression settings; review them before updating')
+    return config.replace(ACCESS_LOG, ACCESS_LOG + COMPRESSION, 1)
+
+
 def deploy_certificate(files, filesystem=Path('/'), run=subprocess.run):
     """Install only the matching public CA and exact routes, with rollback."""
     if set(files) != {'ca.crt'}:
@@ -307,7 +326,8 @@ def deploy_certificate(files, filesystem=Path('/'), run=subprocess.run):
     public = filesystem / 'usr/share/oxidal/public'
     validated = certificate_files(files['ca.crt'], filesystem / 'etc/oxidal/tls/server.crt', portal.exists())
     updates = {public / name: data for name, data in validated.items()}
-    updates[config] = http2_locations(certificate_locations(network_address_locations(config.read_text()))).encode()
+    text = http2_locations(certificate_locations(network_address_locations(config.read_text())))
+    updates[config] = compressed_locations(text).encode()
     if portal.exists():
         updates[portal] = certificate_locations(portal.read_text(), True).encode()
     previous = {path: path.read_bytes() if path.exists() else None for path in updates}

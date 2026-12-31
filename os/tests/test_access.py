@@ -28,8 +28,11 @@ class AccessTests(unittest.TestCase):
         class Backend(BaseHTTPRequestHandler):
             def do_GET(self):
                 self.send_response(200)
+                kind = {'/list': 'application/json', '/events': 'text/event-stream'}.get(self.path)
+                if kind:
+                    self.send_header('Content-Type', kind)
                 self.end_headers()
-                self.wfile.write(json.dumps(dict(self.headers)).encode())
+                self.wfile.write(b'x' * 5000 if kind else json.dumps(dict(self.headers)).encode())
             do_POST = do_GET
             def log_message(self, *_):
                 pass
@@ -81,12 +84,14 @@ class AccessTests(unittest.TestCase):
                 with socket.create_connection(('127.0.0.1', proxy_port), timeout=5) as raw:
                     with h2_context.wrap_socket(raw, server_hostname='oxidal.local') as tls:
                         self.assertEqual(tls.selected_alpn_protocol(), 'h2')
-                def request(host='oxidal.local', origin=None, auth=True, password_value=password, path='/api/v1/commands', method='POST'):
+                def request(host='oxidal.local', origin=None, auth=True, password_value=password, path='/api/v1/commands', method='POST', gzip=False):
                     import http.client
                     conn = http.client.HTTPSConnection('127.0.0.1', proxy_port, context=context)
                     raw = socket.create_connection(('127.0.0.1', proxy_port), timeout=5)
                     conn.sock = context.wrap_socket(raw, server_hostname='oxidal.local')
                     headers = {'Host': host, 'Cookie': 'never-forward-me=1', 'X-Forwarded-Host': '127.0.0.1', 'X-Forwarded-For': '127.0.0.1'}
+                    if gzip:
+                        headers['Accept-Encoding'] = 'gzip'
                     if origin is not None:
                         headers['Origin'] = origin
                     if auth:
@@ -97,6 +102,10 @@ class AccessTests(unittest.TestCase):
                     conn.close()
                     return result
                 self.assertEqual(request(auth=False)[0], 401)
+                # Lists are compressed for browsers that ask. Live events never wait for it.
+                self.assertLess(len(request(path='/list', method='GET', gzip=True)[1]), 200)
+                self.assertEqual(request(path='/list', method='GET')[1], b'x' * 5000)
+                self.assertEqual(request(path='/events', method='GET', gzip=True)[1], b'x' * 5000)
                 self.assertEqual(request(password_value='wrong')[0], 401)
                 self.assertEqual(request(origin='https://evil.example')[0], 403)
                 self.assertEqual(request(host='evil.example')[0], 403)

@@ -333,6 +333,16 @@ class PublicCertificateTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Unrecognized'):
                 deploy.http2_locations(invalid)
 
+    def test_compression_migration_is_exact_and_refuses_unknown_settings(self):
+        current = (provision.HERE / 'config/oxidal-nginx.conf').read_text()
+        self.assertEqual(current.count(deploy.COMPRESSION), 1)
+        old = current.replace(deploy.COMPRESSION, '')
+        self.assertEqual(deploy.compressed_locations(old), current)
+        self.assertEqual(deploy.compressed_locations(current), current)
+        for invalid in [old + deploy.ACCESS_LOG, current + deploy.COMPRESSION, old + 'gzip on;', 'unknown settings']:
+            with self.assertRaisesRegex(ValueError, 'Unrecognized'):
+                deploy.compressed_locations(invalid)
+
     def test_failed_validation_or_reload_restores_every_previous_file(self):
         for fail_at in [1, 2]:
             with self.subTest(fail_at=fail_at):
