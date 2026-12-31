@@ -437,6 +437,8 @@ DI recordings, reamps or exports.
   offers an output trim that brings the peak back to +6 dB.
 - **Protect.** Every Venue EQ change is refused while Protect is on.
 
+Closing Venue EQ or leaving its screen with an unsaved edit asks first.
+
 An unsaved edit stays audible while the screen is open, and for 5 minutes after
 a phone sleeps or disconnects, so the PA does not jump. After that, or after a
 restart, the saved profile returns and the next visit says the edit was

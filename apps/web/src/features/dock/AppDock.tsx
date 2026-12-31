@@ -53,6 +53,7 @@ import { TimelineSaveStatus } from '../../components/media/SongTimelineSheet';
 import { LiveStemsPanel } from '../../components/media/StemMixer';
 import { VenueEq } from '../../components/media/VenueEq';
 import { TunerRailNote, TunerTool } from '../../GlobalTuner';
+import { leaveScreen } from '../../lib/leaveGuard';
 import { formatTime } from '../../lib/playerClock';
 import { requestTuner } from '../../tunerNavigation';
 import { LinkedSheet } from '../library/LinkedSheet';
@@ -120,7 +121,7 @@ function StemsTool() {
  */
 export function AppDock({
   layout,
-  onLayout,
+  onLayout: setLayout,
   focus = false,
   library,
   connected,
@@ -149,6 +150,19 @@ export function AppDock({
   const [expanded, setExpanded] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [tab, setTab] = useState<DockToolId>('player');
+  // An unsaved Venue EQ edit is dropped some minutes after its panel closes,
+  // so closing the panel asks first, as leaving the screen does.
+  const onLayout = (next: DockLayout) => {
+    const closes =
+      placeOf(layout, 'venue') !== 'closed' &&
+      placeOf(next, 'venue') === 'closed';
+    if (closes && !phone) leaveScreen(() => setLayout(next));
+    else setLayout(next);
+  };
+  const leaveTab = (go: () => void) => {
+    if (sheetOpen && tab === 'venue') leaveScreen(go);
+    else go();
+  };
 
   const all: (DockTool & { id: DockToolId })[] = [
     {
@@ -245,7 +259,8 @@ export function AppDock({
   };
   const toggle = (id: DockToolId) => {
     if (phone) {
-      if (sheetOpen && tab === id) setSheetOpen(false);
+      if (sheetOpen && tab === id) leaveTab(() => setSheetOpen(false));
+      else if (sheetOpen) leaveTab(() => open(id));
       else open(id);
     } else {
       // A tool hidden in a folded dock or behind another tab is shown,
@@ -351,9 +366,11 @@ export function AppDock({
         <DockSheet
           title={tab === 'player' && track ? track.title : current.title}
           open={sheetOpen}
-          onOpenChange={setSheetOpen}
+          onOpenChange={(next) =>
+            next ? setSheetOpen(true) : leaveTab(() => setSheetOpen(false))
+          }
           active={tab}
-          onActive={(id) => setTab(id as DockToolId)}
+          onActive={(id) => leaveTab(() => setTab(id as DockToolId))}
           tools={tabs}
         />
       )}

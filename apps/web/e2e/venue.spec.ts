@@ -10,7 +10,12 @@ import {
   test,
 } from '@playwright/test';
 
-import { goTo, setDisplayMode, useClassicNavigation } from './display';
+import {
+  goTo,
+  openTool,
+  setDisplayMode,
+  useClassicNavigation,
+} from './display';
 
 /**
  * Sprint 09 venue EQ against the real daemon: profiles, an owned preview,
@@ -210,6 +215,37 @@ test('venue EQ asks before leaving an unsaved edit', async ({
     .getByRole('button', { name: 'Revert and leave' })
     .click();
   await expect(page).toHaveURL(/#library/);
+  await expect.poll(async () => (await venue(request)).preview).toBeNull();
+});
+
+test('closing the Venue EQ tool asks before dropping an unsaved edit', async ({
+  page,
+  request,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('oxidal.rig.layout', JSON.stringify('classic')),
+  );
+  await page.goto('/#library/songbook');
+  await openTool(page, 'Venue EQ');
+  const panel = page.getByRole('region', { name: 'Venue EQ', exact: true });
+  await panel.getByRole('button', { name: 'Raise Gain' }).click();
+  await expect(edited(panel)).toBeVisible();
+  await expect.poll(async () => (await venue(request)).preview).not.toBeNull();
+  // A phone keeps its tools in a sheet; wider screens dock them.
+  const sheet = page.locator('[data-slot="sheet-content"]');
+  const close = async () => {
+    if (await sheet.isVisible())
+      await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+    else await openTool(page, 'Venue EQ');
+  };
+  const question = page.getByRole('dialog', { name: 'Unsaved venue edit' });
+  await close();
+  await question.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(edited(panel)).toBeVisible();
+  expect((await venue(request)).preview).not.toBeNull();
+  await close();
+  await question.getByRole('button', { name: 'Revert and leave' }).click();
+  await expect(panel).toHaveCount(0);
   await expect.poll(async () => (await venue(request)).preview).toBeNull();
 });
 
