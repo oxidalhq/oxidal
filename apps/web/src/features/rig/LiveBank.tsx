@@ -78,7 +78,9 @@ export function LiveBank({
   );
   /** The first answer about the bank has arrived. */
   const [known, setKnown] = useState(() => !!lastBank());
-  const [mapping, setMapping] = useState<MidiMap>();
+  const [mapping, setMapping] = useState<MidiMap | undefined>(
+    () => lastBank()?.mapping,
+  );
   const profiles = mapping ? (mapping.bank_profiles ?? []) : undefined;
   const controllers = useBankControllers(mapping, state.control);
   const [savingMode, setSavingMode] = useState(false);
@@ -112,6 +114,7 @@ export function LiveBank({
         rememberBank({
           entries: bank,
           names: lastBank()?.names ?? new Map(),
+          mapping: lastBank()?.mapping,
         });
         setKnown(true);
         setEntries(bank);
@@ -122,11 +125,20 @@ export function LiveBank({
         ]);
         if (!active || current !== request) return;
         setMapping(mapping ?? undefined);
+        rememberBank({
+          entries: bank,
+          names: lastBank()?.names ?? new Map(),
+          mapping: mapping ?? undefined,
+        });
         if (library) {
           const names = new Map(
             library.presets.map((p) => [p.revision, p.name]),
           );
-          rememberBank({ entries: bank, names });
+          rememberBank({
+            entries: bank,
+            names,
+            mapping: mapping ?? undefined,
+          });
           setNames(names);
         }
       } catch {
