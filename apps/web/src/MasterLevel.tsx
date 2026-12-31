@@ -31,6 +31,8 @@ import { friendlyError } from './lib/friendlyError';
 import { refreshMonitorFeed, useMonitorReadings } from './monitorFeed';
 
 const STEPS = 1000;
+/** A reading taken before a change can arrive this long after it. */
+const SETTLE_MS = 2500;
 
 /** Keep the figure tied to live worker reports. Re-read the master before a full levels write. */
 export function OutputModeControl({
@@ -90,11 +92,18 @@ function useMasterLevel() {
   const waiting = useRef<UnitLevels | null>(null);
   // Key repeats can arrive before React re-renders; step from the newest value.
   const latest = useRef<UnitLevels | null>(null);
+  const settled = useRef(0);
 
   useMonitorReadings(supported ? 1000 : null, ({ snapshot, disconnected }) => {
     const confirmed = snapshot?.audio?.monitoring?.levels;
     if (!confirmed || disconnected || sending.current || latest.current == null)
       return;
+    // An older reading would undo the change on screen, and the next step
+    // would then start from the wrong level.
+    const same =
+      confirmed.output_level_db === latest.current.output_level_db &&
+      confirmed.mono === latest.current.mono;
+    if (!same && Date.now() < settled.current) return;
     latest.current = confirmed;
     setLevels(confirmed);
   });
@@ -140,6 +149,7 @@ function useMasterLevel() {
         .catch(() => {});
     } finally {
       sending.current = false;
+      settled.current = Date.now() + SETTLE_MS;
     }
   }
   function change(db: number) {

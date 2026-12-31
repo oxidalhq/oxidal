@@ -20,7 +20,8 @@ vi.mock('./monitorFeed', () => ({
 }));
 vi.unmock('./MasterLevel');
 vi.mock('./api', () => ({ unitLevels: vi.fn() }));
-const { MasterLevel, OutputModeControl } = await import('./MasterLevel');
+const { MasterLevel, MasterSteps, OutputModeControl } =
+  await import('./MasterLevel');
 
 afterEach(() => {
   cleanup();
@@ -114,6 +115,43 @@ it('follows a confirmed master move from the worker', async () => {
     'aria-valuetext',
     '−30.0 dB',
   );
+});
+
+it('counts quick steps from the new level, not from a reading taken before them', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    vi.mocked(unitLevels).mockImplementation(
+      async (update) =>
+        update ?? { input_trim_db: 0, output_level_db: 9, mono: false },
+    );
+    const reading = (output_level_db: number) =>
+      act(async () => {
+        monitor.reading.mock.lastCall?.[1]({
+          disconnected: false,
+          snapshot: {
+            audio: {
+              monitoring: {
+                levels: { input_trim_db: 0, output_level_db, mono: false },
+              },
+            },
+          },
+        });
+      });
+    render(<MasterSteps />);
+    await screen.findByText('+9.0 dB');
+    const down = screen.getByRole('button', { name: 'Turn down 1 dB' });
+    await act(async () => fireEvent.click(down));
+    await reading(9);
+    await act(async () => fireEvent.click(down));
+    await act(async () => fireEvent.click(down));
+    expect(screen.getByText('+6.0 dB')).toBeVisible();
+    // Another screen's change still shows once this one has settled.
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    await reading(2);
+    expect(screen.getByText('+2.0 dB')).toBeVisible();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('switches telemetry output both ways with fresh levels and waits for each worker report', async () => {
