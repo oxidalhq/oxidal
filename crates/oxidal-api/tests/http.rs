@@ -10,6 +10,17 @@ use std::{
 };
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
+/// Removes a test's own folder. The daemon was only told to stop, so it may
+/// still write one last file while the folder is being emptied.
+fn remove_folder(path: impl AsRef<std::path::Path>) {
+    let mut tries = 0;
+    while let Err(error) = std::fs::remove_dir_all(&path) {
+        tries += 1;
+        assert!(tries < 100, "{}: {error}", path.as_ref().display());
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
 #[tokio::test]
 async fn interrupted_library_removal_recovers_before_router_start_and_corruption_blocks_startup() {
     use oxidal_presets::{LibraryKind, RemovalReferences, RemovalRequest, RemovalStore, Store};
@@ -63,7 +74,7 @@ async fn interrupted_library_removal_recovers_before_router_start_and_corruption
     assert!(error.contains("Cannot recover interrupted preset removal"));
     assert!(corrupt.join("intent.json").exists());
     assert!(root.join(format!("{id}.t3kpreset")).exists());
-    std::fs::remove_dir_all(root).unwrap();
+    remove_folder(root);
 }
 
 async fn start(simulator: bool) -> (String, tokio::task::JoinHandle<()>, PathBuf) {
@@ -1427,7 +1438,7 @@ async fn native_library_import_preserves_originals_and_never_mutates_the_rig() {
         .unwrap();
     assert_eq!(visible, after_library);
     task.abort();
-    std::fs::remove_dir_all(path.with_extension("presets")).unwrap();
+    remove_folder(path.with_extension("presets"));
 }
 
 #[tokio::test]
@@ -1542,7 +1553,7 @@ async fn native_binary_recovers_the_same_original_after_restart() {
         .unwrap();
     assert_eq!(bytes.as_ref(), CURRENT_PRESET);
     drop(second);
-    std::fs::remove_dir_all(root).unwrap();
+    remove_folder(root);
 }
 
 #[tokio::test]
@@ -2132,7 +2143,7 @@ async fn source_artwork_download_is_persisted_without_changing_audio_or_original
     );
     task.abort();
     let _ = task.await;
-    std::fs::remove_dir_all(path.with_extension("presets")).unwrap();
+    remove_folder(path.with_extension("presets"));
 }
 
 #[tokio::test]
@@ -2496,7 +2507,7 @@ async fn portable_library_publishes_verified_revisions_without_changing_audio() 
     assert!(revisions.contains(&changed["revision"]));
     assert!(page2["next"].is_null());
     task.abort();
-    std::fs::remove_dir_all(path.with_extension("presets")).unwrap();
+    remove_folder(path.with_extension("presets"));
 }
 
 #[tokio::test]
@@ -2546,7 +2557,7 @@ async fn transpose_is_shared_revision_checked_and_independent_of_levels() {
     let root = path.with_extension("presets");
     assert!(!root.join("unit-levels.json").exists());
     task.abort();
-    std::fs::remove_dir_all(root).unwrap();
+    remove_folder(root);
 }
 
 #[tokio::test]
@@ -2589,7 +2600,7 @@ async fn unit_levels_are_validated_durable_and_outside_presets() {
         wanted
     );
     task.abort();
-    std::fs::remove_dir_all(root).unwrap();
+    remove_folder(root);
 }
 
 #[tokio::test]
@@ -2637,7 +2648,7 @@ async fn boosts_are_stored_per_preset_and_scene_and_validated() {
     let root = path.with_extension("presets");
     assert!(root.join("boosts.json").is_file());
     task.abort();
-    std::fs::remove_dir_all(root).unwrap();
+    remove_folder(root);
 }
 
 #[tokio::test]
@@ -2716,7 +2727,7 @@ async fn calibration_reports_progress_and_refuses_without_audio_setup() {
         .unwrap();
     assert_eq!(reset["entries"], json!([]));
     task.abort();
-    std::fs::remove_dir_all(path.with_extension("presets")).unwrap();
+    remove_folder(path.with_extension("presets"));
 }
 
 #[tokio::test]
@@ -2776,7 +2787,7 @@ async fn guitar_profiles_set_the_unit_input_trim() {
     let root = path.with_extension("presets");
     assert!(root.join("guitars.json").is_file());
     task.abort();
-    std::fs::remove_dir_all(root).unwrap();
+    remove_folder(root);
 }
 
 #[tokio::test]
@@ -3146,7 +3157,7 @@ async fn local_file_upload_needs_no_provider_account_and_does_not_change_audio()
     assert_eq!(asset.tone["local"], true);
     assert_eq!(std::fs::read(file).unwrap(), bytes);
     task.abort();
-    std::fs::remove_dir_all(root).unwrap();
+    remove_folder(root);
 }
 
 #[tokio::test]
@@ -3215,7 +3226,7 @@ async fn native_log_export_is_bounded_read_only_and_does_not_follow_symlinks() {
         .unwrap();
     assert_eq!(audio["phase"], "unavailable");
     task.abort();
-    std::fs::remove_dir_all(root).unwrap();
+    remove_folder(root);
 }
 
 #[tokio::test]
@@ -3348,7 +3359,7 @@ async fn library_backup_streams_order_details_mappings_and_assets_without_accoun
     assert!(!listing.contains("presets/accounts"));
     assert!(!listing.contains("assistants.json"));
     task.abort();
-    std::fs::remove_dir_all(root).unwrap();
+    remove_folder(root);
 }
 
 #[tokio::test]
@@ -3597,7 +3608,7 @@ async fn model_artwork_is_source_bound_and_metadata_only() {
     .unwrap();
     assert_eq!(client.get(&base).send().await.unwrap().status(), 404);
     task.abort();
-    std::fs::remove_dir_all(root).unwrap();
+    remove_folder(root);
 }
 
 #[tokio::test]
@@ -3733,7 +3744,7 @@ async fn permanent_removal_rechecks_preview_and_preserves_shared_models_and_othe
     assert!(root.join("audition-models").join(model).exists());
     assert!(midi.snapshot().unwrap().entries.is_empty());
     task.abort();
-    std::fs::remove_dir_all(root).unwrap();
+    remove_folder(root);
 }
 
 #[tokio::test]
@@ -3844,7 +3855,7 @@ async fn permanent_removal_waits_for_startup_then_clears_resume_without_recreati
     assert!(!root.join("last-audio-session.json").exists());
     assert!(!root.join("boot-audio.json").exists());
     server.abort();
-    std::fs::remove_dir_all(root).unwrap();
+    remove_folder(root);
 }
 
 #[tokio::test]
@@ -3939,7 +3950,7 @@ async fn set_list_rejects_originals_appends_new_files_and_keeps_payloads_unchang
     assert_eq!(file["order"].as_array().unwrap().len(), 3);
     assert_eq!(file["order"][0], format!("owned:{}", owned.id));
     task.abort();
-    std::fs::remove_dir_all(root).unwrap();
+    remove_folder(root);
 }
 
 #[tokio::test]
