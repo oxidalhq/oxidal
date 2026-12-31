@@ -729,13 +729,7 @@ pub(super) fn recall_policy(
                 None => Ok(Prepared),
             };
         }
-        if state
-            .control
-            .as_ref()
-            // Another scene of the same preset is not an edit to lose.
-            .is_some_and(|control| control.modified && !control.matches_saved_scene)
-            && !discard
-        {
+        if state.unsaved() && !discard {
             return Err(
                 "The playing preset has unsaved changes. Save or discard them first.".into(),
             );

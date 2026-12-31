@@ -709,9 +709,10 @@ export function MixedRig(props: {
                 {currentSave?.error && <p role="alert">{currentSave.error}</p>}
                 {currentSave?.saved_revision && (
                   <p role="status">
-                    {changed
-                      ? 'Saved earlier settings · newer edits remain'
-                      : 'Saved for offline use'}
+                    {currentSave.replaces || !name
+                      ? 'Saved in Mine.'
+                      : `Saved as “${name}” in Mine and the set list. “${rig.displayName ?? matching?.manifest.name}” is still playing.`}
+                    {changed && ' Newer changes are not saved yet.'}
                   </p>
                 )}
               </div>

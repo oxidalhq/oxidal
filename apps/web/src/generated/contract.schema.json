@@ -14766,6 +14766,10 @@
         "error": {
           "type": ["string", "null"]
         },
+        "holds_playing": {
+          "description": "The saved preset holds everything that plays now, in any of its scenes.",
+          "type": "boolean"
+        },
         "replaces": {
           "description": "The version this save takes the place of; empty for a new preset.",
           "type": ["string", "null"]

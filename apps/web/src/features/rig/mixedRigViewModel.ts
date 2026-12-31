@@ -261,12 +261,7 @@ export function mixedRigViewModel({
       ? state.save
       : null;
   const changed =
-    !!state.control &&
-    state.control.modified &&
-    !(
-      currentSave?.saved_revision &&
-      currentSave.source_control_revision === state.control.revision
-    );
+    !!state.control && state.control.modified && !currentSave?.holds_playing;
   const nativeLoad = (() => {
     const engines = state.control?.authoring ?? [];
     const blocks = engines.reduce(

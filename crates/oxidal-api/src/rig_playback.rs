@@ -241,6 +241,8 @@ struct Owner {
     runtime: PathBuf,
     worker: Option<Worker>,
     export: Option<Export>,
+    /// What the last save kept, to tell when newer changes are not in it.
+    saved: Option<oxidal_engine::protocol::Recall>,
     rollback: Option<StartRig>,
     restored_error: Option<String>,
     /// The whole bank, kept while its active rig plays alone because the bank
@@ -471,6 +473,19 @@ impl Owner {
 
     fn publish(&mut self) {
         self.state.device_owned = self.worker.is_some();
+        if let Some(save) = &mut self.state.save {
+            save.holds_playing = save.saved_revision.is_some()
+                && !save.working
+                && save.copy_id.is_none()
+                && self
+                    .state
+                    .control
+                    .as_ref()
+                    .zip(self.saved.as_ref())
+                    .is_some_and(|(now, saved)| {
+                        now.session == save.source_session && now.saved_in(saved)
+                    });
+        }
         self.updates.send_replace(self.state.clone());
     }
     fn changed(&mut self) {
@@ -1264,6 +1279,7 @@ impl Owner {
             name: name.clone(),
         };
         let source = request.settings.revision.clone();
+        let recall = request.recall.clone();
         let replaces = target.as_ref().map(|t| t.expected_content.clone());
         // Only the version that plays, or the one this session saved from it.
         if replaces.as_ref().is_some_and(|content| {
@@ -1327,7 +1343,9 @@ impl Owner {
             running: true,
             saved_revision: None,
             error: None,
+            holds_playing: false,
         });
+        self.saved = Some(recall);
         self.changed();
         let result = tokio::time::timeout(Duration::from_secs(3), input.write_all(&bytes))
             .await
@@ -2633,6 +2651,7 @@ impl RigPlayback {
             runtime: config.preset_dir.join("rig-runtime"),
             worker: None,
             export: None,
+            saved: None,
             timed: None,
             rollback: None,
             restored_error: None,

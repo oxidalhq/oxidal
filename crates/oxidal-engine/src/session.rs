@@ -18,6 +18,7 @@ mod morph;
 mod native_scenes;
 pub mod read_back;
 mod scene_knobs;
+use crate::protocol::{held, scene_value};
 mod sleep;
 
 pub(crate) const MAX_CAPTURE_DEFAULTS: usize = 512;
@@ -586,15 +587,14 @@ impl Session {
                             if *node == control.node && *symbol == control.symbol)
                         && c.value
                             == f64::from(
-                                scene_knobs::held(knobs, scene, &c.target).unwrap_or(control.value)
-                                    as f32,
+                                held(knobs, scene, &c.target).unwrap_or(control.value) as f32
                             )
                 })
             }) && scene.bypass.iter().all(|bypass| {
                 state.controls.iter().any(|c| {
                     matches!(&c.target, Target::Bypass { node } if *node == bypass.node)
                         && c.value
-                            == scene_knobs::held(knobs, scene, &c.target)
+                            == held(knobs, scene, &c.target)
                                 .unwrap_or(f64::from(u8::from(bypass.value)))
                 })
             }) && scene.native_controls.iter().all(|value| {
@@ -602,7 +602,7 @@ impl Session {
                     capture_scenes::matches_control(c, value)
                         && c.value
                             == f64::from(
-                                scene_knobs::held(knobs, scene, &c.target).unwrap_or(value.value)
+                                held(knobs, scene, &c.target).unwrap_or(value.value)
                                     as f32,
                             )
                 })
@@ -623,7 +623,7 @@ impl Session {
             .or_else(|| {
                 scenes.scenes.iter().filter(matches).find(|scene| {
                     knobs.iter().all(|knob| {
-                        let held = scene_knobs::held(knobs, scene, &knob.target);
+                        let held = held(knobs, scene, &knob.target);
                         state
                             .controls
                             .iter()
@@ -1781,41 +1781,6 @@ impl Session {
             Arc::make_mut(&mut self.state).eq = eq.clone();
         }
         self.graph.finish_preparation()
-    }
-}
-
-/// The value a scene saves for one control, when it sets one.
-fn scene_value(scene: &oxidal_presets::manifest::Scene, target: &Target) -> Option<f64> {
-    match target {
-        Target::Lv2 { node, symbol } => scene
-            .controls
-            .iter()
-            .find(|c| &c.node == node && &c.symbol == symbol)
-            .map(|c| c.value),
-        Target::Bypass { node } => scene
-            .bypass
-            .iter()
-            .find(|b| &b.node == node)
-            .map(|b| if b.value { 1.0 } else { 0.0 }),
-        Target::Merge { node, port } => scene
-            .gains
-            .iter()
-            .find(|g| &g.node == node && usize::from(g.port) == *port)
-            .map(|g| g.value),
-        Target::Native { node, parameter } => scene
-            .native_controls
-            .iter()
-            .find(|c| &c.node == node && &c.parameter == parameter)
-            .map(|c| c.value)
-            .or_else(|| {
-                let block = parameter.strip_prefix("block:")?.strip_suffix(":enabled")?;
-                scene
-                    .native_bypass
-                    .iter()
-                    .find(|b| &b.node == node && b.block == block)
-                    .map(|b| if b.value { 0.0 } else { 1.0 })
-            }),
-        Target::StompGroup { .. } => None,
     }
 }
 

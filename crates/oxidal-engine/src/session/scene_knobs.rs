@@ -32,16 +32,6 @@ fn same(a: f64, b: f64) -> bool {
     a as f32 == b as f32
 }
 
-/// The value a scene has for a control, unsaved changes first.
-pub(super) fn held(knobs: &[SceneKnob], scene: &Scene, target: &Target) -> Option<f64> {
-    knobs
-        .iter()
-        .find(|k| &k.target == target)
-        .and_then(|k| k.values.iter().find(|v| v.scene == scene.id))
-        .map(|v| v.value)
-        .or_else(|| scene_value(scene, target))
-}
-
 fn capture_target(target: &Target) -> bool {
     matches!(target, Target::Native { node, parameter }
         if SceneNativeControl { node: node.clone(), parameter: parameter.clone(), value: 0.0 }

@@ -2381,6 +2381,37 @@ it('shows live symbol controls when discovery is unavailable', async () => {
   expect(rigAudioCommand).not.toHaveBeenCalled();
 });
 
+it('says what a save kept, and what is still playing', async () => {
+  const state = setup();
+  await openSaveCopy();
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: 'My stage sound' },
+  });
+  const save = {
+    source_session: state.control!.session,
+    source_control_revision: state.control!.revision,
+    running: false,
+    saved_revision: 'c'.repeat(64),
+    error: null,
+  };
+  // A scene changed after the save: the copy still holds everything.
+  vi.mocked(rigAudioCommand).mockResolvedValue({
+    ...state,
+    control: {
+      ...state.control!,
+      revision: state.control!.revision + 1,
+      modified: true,
+    },
+    save: { ...save, holds_playing: true },
+  } as never);
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  const said = await screen.findByText(
+    'Saved as “My stage sound” in Mine and the set list. “Test rig” is still playing.',
+  );
+  expect(said).toBeVisible();
+  expect(screen.queryByText('Unsaved')).toBeNull();
+});
+
 it('keeps live edits after saving an independent copy and reloads only on explicit Discard', async () => {
   const state = setup();
   state.control!.modified = true;

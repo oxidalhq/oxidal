@@ -206,6 +206,53 @@ impl Control {
             && (!self.toggle || v == self.minimum || v == self.maximum)
     }
 }
+/// The value a scene saves for one control, when it sets one.
+pub(crate) fn scene_value(scene: &oxidal_presets::manifest::Scene, target: &Target) -> Option<f64> {
+    match target {
+        Target::Lv2 { node, symbol } => scene
+            .controls
+            .iter()
+            .find(|c| &c.node == node && &c.symbol == symbol)
+            .map(|c| c.value),
+        Target::Bypass { node } => scene
+            .bypass
+            .iter()
+            .find(|b| &b.node == node)
+            .map(|b| if b.value { 1.0 } else { 0.0 }),
+        Target::Merge { node, port } => scene
+            .gains
+            .iter()
+            .find(|g| &g.node == node && usize::from(g.port) == *port)
+            .map(|g| g.value),
+        Target::Native { node, parameter } => scene
+            .native_controls
+            .iter()
+            .find(|c| &c.node == node && &c.parameter == parameter)
+            .map(|c| c.value)
+            .or_else(|| {
+                let block = parameter.strip_prefix("block:")?.strip_suffix(":enabled")?;
+                scene
+                    .native_bypass
+                    .iter()
+                    .find(|b| &b.node == node && b.block == block)
+                    .map(|b| if b.value { 0.0 } else { 1.0 })
+            }),
+        Target::StompGroup { .. } => None,
+    }
+}
+/// The value a scene has for a control, unsaved changes first.
+pub(crate) fn held(
+    knobs: &[SceneKnob],
+    scene: &oxidal_presets::manifest::Scene,
+    target: &Target,
+) -> Option<f64> {
+    knobs
+        .iter()
+        .find(|k| &k.target == target)
+        .and_then(|k| k.values.iter().find(|v| v.scene == scene.id))
+        .map(|v| v.value)
+        .or_else(|| scene_value(scene, target))
+}
 /// EQ belongs to a native graph node and its stable inner block identities.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -471,6 +518,30 @@ impl Snapshot {
                 })
                 .collect(),
         }
+    }
+    /// Whether `saved` holds everything that plays now, so that nothing is lost
+    /// by leaving. Another scene of the preset, with the changes that were saved
+    /// for it, holds nothing new either.
+    pub fn saved_in(&self, saved: &Recall) -> bool {
+        let now = self.recall();
+        let scene = self.scenes.as_ref().and_then(|scenes| {
+            let playing = self.scene.as_ref()?;
+            scenes.scenes.iter().find(|s| &s.id == playing)
+        });
+        saved.source_revision == now.source_revision
+            && saved.scene_knobs == now.scene_knobs
+            && saved.eq == now.eq
+            && saved.models == now.models
+            && saved.working == now.working
+            && saved.sleep_enabled == now.sleep_enabled
+            && saved.values.len() == now.values.len()
+            && saved.values.iter().zip(&now.values).all(|(old, new)| {
+                let kept = scene
+                    .and_then(|s| held(&now.scene_knobs, s, &new.target))
+                    .unwrap_or(old.value);
+                old.target == new.target
+                    && (old.value as f32 == new.value as f32 || kept as f32 == new.value as f32)
+            })
     }
 }
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -908,6 +979,9 @@ pub struct SaveState {
     pub running: bool,
     pub saved_revision: Option<String>,
     pub error: Option<String>,
+    /// The saved preset holds everything that plays now, in any of its scenes.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub holds_playing: bool,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -929,6 +1003,16 @@ pub struct RigAudioState {
     pub device_owned: bool,
     pub error: Option<String>,
     pub save: Option<SaveState>,
+}
+impl RigAudioState {
+    /// Leaving the playing preset would lose changes. Another of its saved
+    /// scenes is not a change, and neither is anything the last save kept.
+    pub fn unsaved(&self) -> bool {
+        self.control
+            .as_ref()
+            .is_some_and(|control| control.modified && !control.matches_saved_scene)
+            && !self.save.as_ref().is_some_and(|save| save.holds_playing)
+    }
 }
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -1038,6 +1122,65 @@ pub struct RigAudioCommand {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A preset with a Clean and a Lead scene, each with its own Gain.
+    fn playing(scene: &str, gain: f64, mix: f64, knobs: serde_json::Value) -> Snapshot {
+        let at = |id: &str, gain: f64| {
+            serde_json::json!({"id": id, "name": id, "gains": [],
+                "controls": [{"node": "fx", "symbol": "gain", "value": gain}]})
+        };
+        let control = |symbol: &str, value: f64| {
+            serde_json::json!({"target": {"kind": "lv2", "node": "fx", "symbol": symbol},
+                "label": symbol, "value": value, "minimum": 0.0, "maximum": 1.0,
+                "integer": false, "toggle": false, "logarithmic": false, "display": "",
+                "scale_points": []})
+        };
+        serde_json::from_value(serde_json::json!({
+            "modified": true, "session": "worker", "revision": 1,
+            "source_revision": "a".repeat(64), "buffer_bytes": 0, "latency_frames": 0,
+            "controls": [control("gain", gain), control("mix", mix)],
+            "scenes": {"fade_ms": 10, "scenes": [at("clean", 0.1), at("lead", 0.8)]},
+            "scene": scene, "scene_knobs": knobs,
+            "midi": {"input_ports": [], "connected": false, "events": 0, "learning": false}
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_save_holds_the_preset_in_all_its_scenes_until_something_changes() {
+        let turned = |value: f64| {
+            serde_json::json!([{"target": {"kind": "lv2", "node": "fx", "symbol": "gain"},
+                "values": [{"scene": "clean", "value": value}]}])
+        };
+        // Gain was turned in Clean and Mix in every scene, then the preset was saved.
+        let saved = playing("clean", 0.3, 0.6, turned(0.3)).recall();
+        assert!(playing("clean", 0.3, 0.6, turned(0.3)).saved_in(&saved));
+        // Lead plays its own Gain. Nothing is lost by leaving now.
+        assert!(playing("lead", 0.8, 0.6, turned(0.3)).saved_in(&saved));
+        // Newer changes: Gain again in Clean, Mix, and Gain in Lead.
+        assert!(!playing("clean", 0.4, 0.6, turned(0.4)).saved_in(&saved));
+        assert!(!playing("clean", 0.3, 0.5, turned(0.3)).saved_in(&saved));
+        assert!(!playing("lead", 0.9, 0.6, turned(0.3)).saved_in(&saved));
+        // A change made in Clean after the save counts while Lead plays.
+        assert!(!playing("lead", 0.8, 0.6, turned(0.4)).saved_in(&saved));
+        // Only a finished save makes an edited preset safe to leave.
+        let state = |holds: bool| -> RigAudioState {
+            serde_json::from_value(serde_json::json!({
+                "start_on_boot": false, "recovery_error": null, "session": "s", "revision": 1,
+                "phase": "running", "configured": null, "telemetry": null, "processed_frames": 0,
+                "control": playing("clean", 0.3, 0.6, turned(0.3)), "device_owned": true,
+                "error": null, "save": {"source_session": "worker", "source_control_revision": 1,
+                    "running": false, "saved_revision": null, "error": null,
+                    "holds_playing": holds}
+            }))
+            .unwrap()
+        };
+        assert!(state(false).unsaved());
+        assert!(!state(true).unsaved());
+        let mut other = saved.clone();
+        other.source_revision = "b".repeat(64);
+        assert!(!playing("clean", 0.3, 0.6, turned(0.3)).saved_in(&other));
+    }
     #[test]
     fn midi_scaling_uses_real_ranges_and_encoder_conventions() {
         use oxidal_audio::midi::ControlMode as M;

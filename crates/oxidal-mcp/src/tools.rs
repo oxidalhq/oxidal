@@ -1880,7 +1880,9 @@ fn unsaved(rig: &Value, args: &Value) -> Result<(), String> {
     // A scene that plays as it was saved also counts as modified, but holds
     // nothing to lose.
     let control = &rig["control"];
-    let changed = control["modified"] == true && control["matches_saved_scene"] != true;
+    let changed = control["modified"] == true
+        && control["matches_saved_scene"] != true
+        && rig["save"]["holds_playing"] != true;
     if changed && args["discard_unsaved"] != true {
         return Err("The playing preset has unsaved changes. Put the ones to keep in the preset with edit_preset, or ask the player whether to lose them, then send discard_unsaved.".into());
     }

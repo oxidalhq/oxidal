@@ -215,6 +215,9 @@ picker and MIDI program changes follow. Membership is explicit:
   but are not saved yet; choosing one saves it and plays it.
 - In Perform a preset change discards unsaved edits without asking, as on a
   modeller; the Rig editor still asks first.
+- After a save, nothing is unsaved until you change something again, also in
+  the preset's other scenes. Footswitches and set lists follow the same rule.
+  **Save a copy** leaves the original playing.
 
 ## Create a preset from the playing sound
 

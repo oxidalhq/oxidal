@@ -5594,6 +5594,10 @@ export interface SaveState {
   copy_id?: string | null;
   error?: string | null;
   /**
+   * The saved preset holds everything that plays now, in any of its scenes.
+   */
+  holds_playing?: boolean;
+  /**
    * The version this save takes the place of; empty for a new preset.
    */
   replaces?: string | null;

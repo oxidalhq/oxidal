@@ -306,7 +306,9 @@ export function SavedRigs({
         if (!alive.current || id !== readId.current) return;
         setRunning(rig.phase === 'running');
         setModified(
-          !!rig.control?.modified && !rig.control.matches_saved_scene,
+          !!rig.control?.modified &&
+            !rig.control.matches_saved_scene &&
+            !rig.save?.holds_playing,
         );
         setReady(readyRevisions(rig));
         setPlaying(
