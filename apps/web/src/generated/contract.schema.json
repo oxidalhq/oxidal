@@ -18510,6 +18510,10 @@
         "enabled": {
           "type": "boolean"
         },
+        "keep_tone": {
+          "description": "Put back the brightness that the shift moves.",
+          "type": "boolean"
+        },
         "revision": {
           "type": "integer",
           "format": "uint32",
@@ -18520,6 +18524,10 @@
           "format": "int8",
           "maximum": 127,
           "minimum": -128
+        },
+        "smooth_chords": {
+          "description": "Keep chords and low strings steady with a longer window.",
+          "type": "boolean"
         }
       },
       "additionalProperties": false,

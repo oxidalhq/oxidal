@@ -1960,8 +1960,16 @@ export interface AudioCommand {
  */
 export interface Transpose {
   enabled: boolean;
+  /**
+   * Put back the brightness that the shift moves.
+   */
+  keep_tone?: boolean;
   revision: number;
   semitones: number;
+  /**
+   * Keep chords and low strings steady with a longer window.
+   */
+  smooth_chords?: boolean;
 }
 /**
  * Unit-wide gain staging around every rig: guitar input trim before the rig,

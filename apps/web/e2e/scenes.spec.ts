@@ -705,6 +705,8 @@ test('Gapless Bank switches only ready rigs in Perform without stepping the set 
       revision: number;
       semitones: number;
       enabled: boolean;
+      smooth_chords?: boolean;
+      keep_tone?: boolean;
     };
   const initial = await readShift();
   const bank = [];
@@ -763,6 +765,15 @@ test('Gapless Bank switches only ready rigs in Perform without stepping the set 
       .getByRole('button', { name: 'Transpose −1', exact: true })
       .click();
     await expect(shift).toHaveText('Transpose −1');
+    const smooth = panel.getByRole('switch', { name: 'Smooth chords' });
+    await smooth.click();
+    await expect(smooth).toBeChecked();
+    await panel.getByRole('switch', { name: 'Keep tone' }).click();
+    await expect
+      .poll(readShift)
+      .toMatchObject({ semitones: -1, smooth_chords: true, keep_tone: true });
+    await smooth.click();
+    await expect(smooth).not.toBeChecked();
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
     const pads = stage.getByRole('region', { name: 'Gapless Bank' });
@@ -778,7 +789,11 @@ test('Gapless Bank switches only ready rigs in Perform without stepping the set 
     await expect(pads.getByRole('button', { name: /Blue bank/ })).toBeEnabled();
     expect(steps).toEqual(['bank']);
     await expect(shift).toHaveText('Transpose −1');
-    expect(await readShift()).toMatchObject({ enabled: true, semitones: -1 });
+    expect(await readShift()).toMatchObject({
+      enabled: true,
+      semitones: -1,
+      keep_tone: true,
+    });
     await page.getByRole('button', { name: 'Edit, back to Rig' }).click();
     await expect(page.getByTestId('active-preset')).toHaveText('Green bank');
   } finally {

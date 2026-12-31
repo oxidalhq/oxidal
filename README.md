@@ -304,7 +304,7 @@ See [Library](docs/library.md#set-list) and the
 
 ### Practice
 
-**[Transpose](docs/native-pitch.md)** shifts the live guitar by up to an octave either way. Use it beside Metronome or open Tools → Transpose. It stays with you when you change presets. The tuner and backing track keep their original pitch.
+**[Transpose](docs/native-pitch.md)** shifts the live guitar by up to an octave either way. Use it beside Metronome or open Tools → Transpose. It stays with you when you change presets. Smooth chords steadies chords and low strings. Keep tone brings back the brightness a shift moves. The tuner and backing track keep their original pitch.
 
 The player loops a section, changes speed from 0.5× to 1.5×, detects tempo and
 runs a metronome. Oxidal can split a song into four or six stems on the device,

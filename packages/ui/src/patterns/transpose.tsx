@@ -10,20 +10,29 @@ import {
 } from '@phosphor-icons/react';
 
 import { Button } from '../components/ui/button';
+import { Switch } from '../components/ui/switch';
 import { Caption } from '../components/ui/text';
 import { interval } from '../lib/transpose';
+
+/** How the shifted guitar sounds, kept with the interval. */
+export type TransposeSound = { smoothChords: boolean; keepTone: boolean };
+
 export function TransposePanel({
   semitones,
   enabled,
   disabled,
   onChange,
   running,
-}: {
+  smoothChords,
+  keepTone,
+  onSound,
+}: TransposeSound & {
   semitones: number;
   enabled: boolean;
   disabled: boolean;
   running: boolean;
   onChange: (semitones: number, enabled: boolean) => void;
+  onSound: (sound: TransposeSound) => void;
 }) {
   const step = (value: number) => onChange(value, value !== 0);
   return (
@@ -87,6 +96,35 @@ export function TransposePanel({
           </Button>
         ))}
       </div>
+      <label className="flex items-center justify-between gap-3">
+        <span>
+          Smooth chords
+          <Caption as="span" className="block">
+            Steadier chords and low strings. Big upward shifts answer a little
+            later.
+          </Caption>
+        </span>
+        <Switch
+          aria-label="Smooth chords"
+          checked={smoothChords}
+          disabled={disabled}
+          onCheckedChange={(on) => onSound({ smoothChords: on, keepTone })}
+        />
+      </label>
+      <label className="flex items-center justify-between gap-3">
+        <span>
+          Keep tone
+          <Caption as="span" className="block">
+            Less dull when tuned down, less thin when tuned up.
+          </Caption>
+        </span>
+        <Switch
+          aria-label="Keep tone"
+          checked={keepTone}
+          disabled={disabled}
+          onCheckedChange={(on) => onSound({ smoothChords, keepTone: on })}
+        />
+      </label>
       <Caption>
         Shifts the live guitar before every preset. Pitch effects in the preset
         still apply. The tuner and backing track stay in their original key.

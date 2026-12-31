@@ -112,7 +112,7 @@ const FEATURES: &[Feature] = &[
         ("transpose", "transpose"),
         "transpose",
         Way::Merge,
-        "Shifts the whole guitar by semitones",
+        "Shifts the whole guitar by semitones, with steadier chords (smooth_chords) or its own brightness kept (keep_tone)",
     ),
     feature(
         "preset_level",

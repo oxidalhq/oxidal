@@ -216,13 +216,23 @@ pub struct Transpose {
     pub semitones: i8,
     pub enabled: bool,
     pub revision: u32,
+    /// Keep chords and low strings steady with a longer window.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub smooth_chords: bool,
+    /// Put back the brightness that the shift moves.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep_tone: bool,
 }
 impl Transpose {
     pub fn valid(self) -> bool {
         (-12..=12).contains(&self.semitones) && (!self.enabled || self.semitones != 0)
     }
-    fn interval(self) -> i8 {
-        if self.enabled { self.semitones } else { 0 }
+    fn shift(self) -> oxidal_pitch_core::LiveShift {
+        oxidal_pitch_core::LiveShift {
+            semitones: if self.enabled { self.semitones } else { 0 },
+            smooth: self.smooth_chords,
+            keep_tone: self.keep_tone,
+        }
     }
 }
 
@@ -780,7 +790,7 @@ impl HostSignal {
                         && !self.reference.active()
                         && matches!(self.source, crate::session_media::InputSource::Live)
                 })
-                .map(|_| oxidal_pitch_core::Window::Live.latency(self.rate.into())),
+                .map(|t| t.shift().window().latency(self.rate.into())),
             hear_yourself: self.hear,
             output_muted: self.output_muted,
             boost_active: self.boost_active,
@@ -883,10 +893,7 @@ impl HostSignal {
             return;
         }
         self.pitch.live(
-            oxidal_pitch_core::LiveShift {
-                semitones: self.levels.transpose.unwrap_or_default().interval(),
-                ..Default::default()
-            },
+            self.levels.transpose.unwrap_or_default().shift(),
             left,
             right,
         );

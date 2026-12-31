@@ -38,12 +38,12 @@ export function useTranspose() {
       window.clearTimeout(timer);
     };
   }, [pending]);
-  async function change(semitones: number, enabled: boolean) {
+  async function change(update: Partial<Transpose>) {
     if (!value || writing.current) return;
     writing.current = true;
     setPending(true);
     try {
-      setValue(await transpose({ ...value, semitones, enabled }));
+      setValue(await transpose({ ...value, ...update }));
       setError('');
     } catch (cause) {
       setError(friendlyError(cause, 'change transpose'));
@@ -61,10 +61,16 @@ export function useTranspose() {
     <>
       {value ? (
         <TransposePanel
-          {...value}
+          semitones={value.semitones}
+          enabled={value.enabled}
+          smoothChords={value.smooth_chords ?? false}
+          keepTone={value.keep_tone ?? false}
           disabled={pending}
           running={running}
-          onChange={(n, on) => void change(n, on)}
+          onChange={(semitones, enabled) => void change({ semitones, enabled })}
+          onSound={({ smoothChords, keepTone }) =>
+            void change({ smooth_chords: smoothChords, keep_tone: keepTone })
+          }
         />
       ) : (
         <p role="status">Waiting for the device…</p>

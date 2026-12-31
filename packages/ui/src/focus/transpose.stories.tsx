@@ -15,7 +15,12 @@ import { TransposePanel } from '../patterns/transpose';
 import { RigMetronome } from './rig-metronome.demo';
 
 function Placement() {
-  const [setting, set] = useState({ semitones: -1, enabled: true });
+  const [setting, set] = useState({
+    semitones: -1,
+    enabled: true,
+    smoothChords: false,
+    keepTone: false,
+  });
   const [click, setClick] = useState({ bpm: 96, level: -12 });
   const [running, run] = useState(false);
   const [panel, open] = useState<'shift' | 'tempo' | 'tools'>('shift');
@@ -81,7 +86,10 @@ function Placement() {
             {...setting}
             disabled={false}
             running
-            onChange={(semitones, enabled) => set({ semitones, enabled })}
+            onChange={(semitones, enabled) =>
+              set({ ...setting, semitones, enabled })
+            }
+            onSound={(sound) => set({ ...setting, ...sound })}
           />
         ) : panel === 'tempo' ? (
           <RigMetronome
@@ -109,14 +117,22 @@ function Placement() {
 }
 
 function Demo() {
-  const [setting, set] = useState({ semitones: -1, enabled: true });
+  const [setting, set] = useState({
+    semitones: -1,
+    enabled: true,
+    smoothChords: false,
+    keepTone: false,
+  });
   return (
     <div className="max-w-xs p-4">
       <TransposePanel
         {...setting}
         running
         disabled={false}
-        onChange={(semitones, enabled) => set({ semitones, enabled })}
+        onChange={(semitones, enabled) =>
+          set({ ...setting, semitones, enabled })
+        }
+        onSound={(sound) => set({ ...setting, ...sound })}
       />
     </div>
   );
@@ -145,5 +161,21 @@ export const Guitar: StoryObj<typeof Demo> = {
     await expect(canvas.getByLabelText('Transpose interval')).toHaveTextContent(
       '−2',
     );
+    const smooth = canvas.getByRole('switch', { name: 'Smooth chords' });
+    const tone = canvas.getByRole('switch', { name: 'Keep tone' });
+    await userEvent.click(smooth);
+    await expect(smooth).toBeChecked();
+    await expect(tone).not.toBeChecked();
+    await userEvent.click(tone);
+    await userEvent.click(smooth);
+    await expect(smooth).not.toBeChecked();
+    await expect(tone).toBeChecked();
+    // Choosing a sound leaves the interval and the power alone.
+    await expect(canvas.getByLabelText('Transpose interval')).toHaveTextContent(
+      '−2',
+    );
+    await expect(
+      canvas.getByRole('button', { name: 'Guitar transpose Off' }),
+    ).toBeVisible();
   },
 };

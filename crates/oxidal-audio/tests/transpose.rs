@@ -14,6 +14,7 @@ fn transpose_only_reaches_live_audio_and_survives_level_edits() {
         enabled: true,
         semitones: -5,
         revision: 1,
+        ..Transpose::default()
     };
     host.command(HostUtility::Transpose { setting });
     host.command(HostUtility::Levels {
@@ -57,4 +58,35 @@ fn transpose_only_reaches_live_audio_and_survives_level_edits() {
     host.output(&mut left[..2], &mut right[..2]);
     assert_eq!(&left[..2], &[0.1, 0.3]);
     assert_eq!(&right[..2], &[0.2, 0.4]);
+}
+
+#[test]
+fn smooth_chords_and_keep_tone_are_separate_choices_for_the_live_guitar() {
+    let play = |smooth_chords, keep_tone| {
+        let mut host = HostSignal::new(48000, true, HostLevels::default());
+        host.command(HostUtility::Transpose {
+            setting: Transpose {
+                semitones: -5,
+                enabled: true,
+                revision: 1,
+                smooth_chords,
+                keep_tone,
+            },
+        });
+        let mut left: Vec<_> = (0..24000)
+            .map(|n| (n as f32 * 0.011).sin() * 0.3 + (n as f32 * 0.4).sin() * 0.1)
+            .collect();
+        let mut right = left.clone();
+        for (l, r) in left.chunks_mut(64).zip(right.chunks_mut(64)) {
+            host.input(l, r);
+        }
+        assert_eq!(left, right);
+        (host.state().transpose_frames, left)
+    };
+    let (live, plain) = play(false, false);
+    let (smooth, steady) = play(true, false);
+    assert_eq!((live, smooth), (Some(456), Some(240)));
+    assert_ne!(plain, steady);
+    assert_ne!(play(false, true).1, plain);
+    assert_ne!(play(true, true).1, steady);
 }

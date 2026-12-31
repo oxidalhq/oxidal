@@ -2565,6 +2565,15 @@ async fn transpose_is_shared_revision_checked_and_independent_of_levels() {
             .status(),
         200
     );
+    // The two sound choices are kept with the interval, and can be left out.
+    let chosen =
+        json!({"semitones":-2,"enabled":true,"revision":2,"smooth_chords":true,"keep_tone":true});
+    let saved = post(chosen.clone()).await.unwrap();
+    assert_eq!(saved.status(), 200);
+    let mut chosen = chosen;
+    chosen["revision"] = json!(3);
+    assert_eq!(saved.json::<Value>().await.unwrap(), chosen);
+    assert_eq!(get().await, chosen);
     let root = path.with_extension("presets");
     assert!(!root.join("unit-levels.json").exists());
     task.abort();

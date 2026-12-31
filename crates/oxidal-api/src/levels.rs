@@ -434,7 +434,7 @@ mod tests {
     use oxidal_audio::tools::HostUtility;
 
     #[test]
-    fn transpose_is_confirmed_by_the_worker_but_boot_remembers_only_the_interval() {
+    fn transpose_is_confirmed_by_the_worker_and_boot_remembers_everything_but_on() {
         let root = std::env::temp_dir().join(format!("oxidal-shift-{}", std::process::id()));
         let path = root.join("levels.json");
         let store = Levels::load(path.clone());
@@ -442,6 +442,8 @@ mod tests {
             enabled: true,
             semitones: -2,
             revision: 1,
+            smooth_chords: true,
+            keep_tone: true,
         };
         let command = HostUtility::Transpose { setting };
         assert!(store.confirm(&command, HostLevels::default()).is_err());
