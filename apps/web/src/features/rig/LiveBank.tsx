@@ -33,6 +33,7 @@ import {
   recallBankEntry,
 } from '../../presetChoices';
 import { type GigSession, GigStage } from '../stage/GigStage';
+import { lastBank, rememberBank } from './lastBank';
 import { useBankControllers } from './useBankControllers';
 
 function useBankDisclosure(preference: string, initial: boolean) {
@@ -72,14 +73,18 @@ export function LiveBank({
   onRefresh: (next: RigAudioState) => void;
   perform: boolean;
 }) {
-  const [entries, setEntries] = useState<BankEntry[]>([]);
+  const [entries, setEntries] = useState<BankEntry[]>(
+    () => lastBank()?.entries ?? [],
+  );
   /** The first answer about the bank has arrived. */
-  const [known, setKnown] = useState(false);
+  const [known, setKnown] = useState(() => !!lastBank());
   const [mapping, setMapping] = useState<MidiMap>();
   const profiles = mapping ? (mapping.bank_profiles ?? []) : undefined;
   const controllers = useBankControllers(mapping, state.control);
   const [savingMode, setSavingMode] = useState(false);
-  const [names, setNames] = useState(new Map<string, string>());
+  const [names, setNames] = useState(
+    () => lastBank()?.names ?? new Map<string, string>(),
+  );
   const [error, setError] = useState('');
   const [picker, setPicker] = useState(false);
   const [pending, setPending] = useState(false);
@@ -104,20 +109,26 @@ export function LiveBank({
       try {
         const bank = await readBank();
         if (!active || current !== request) return;
-        if (!bank.length && !inGig) {
-          setEntries([]);
-          return;
-        }
+        rememberBank({
+          entries: bank,
+          names: lastBank()?.names ?? new Map(),
+        });
+        setKnown(true);
+        setEntries(bank);
+        if (!bank.length && !inGig) return;
         const [mapping, library] = await Promise.all([
           midiMap().catch(() => null),
           allRigs().catch(() => null),
         ]);
         if (!active || current !== request) return;
-        setKnown(true);
-        setEntries(bank);
         setMapping(mapping ?? undefined);
-        if (library)
-          setNames(new Map(library.presets.map((p) => [p.revision, p.name])));
+        if (library) {
+          const names = new Map(
+            library.presets.map((p) => [p.revision, p.name]),
+          );
+          rememberBank({ entries: bank, names });
+          setNames(names);
+        }
       } catch {
         // The device's prepared list is authoritative even if names cannot be read.
       }
@@ -212,7 +223,10 @@ export function LiveBank({
         .join(' '),
       // A renamed copy retains the source manifest's name in the worker.
       // Use the same saved identity whether the rig is playing or standing by.
-      name: names.get(entry.revision) ?? entry.revision.slice(0, 8),
+      name:
+        names.get(entry.revision) ??
+        target?.name ??
+        (names.size ? 'Preset not found' : 'Reading the name…'),
       state: current
         ? 'playing'
         : target?.error

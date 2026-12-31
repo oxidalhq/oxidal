@@ -11,6 +11,7 @@ import {
   type RigAudioState,
   updateMidiMap,
 } from '../../api';
+import { rememberBank } from './lastBank';
 import { LiveBank } from './LiveBank';
 
 const library = [
@@ -67,6 +68,7 @@ afterEach(() => {
   mapped[1] = 'id-b';
   extra.length = 0;
   cleanup();
+  rememberBank(undefined);
   localStorage.clear();
 });
 
@@ -227,4 +229,23 @@ it('switches directly to Atlas without rebuilding a prepared bank', async () => 
     },
   });
   await vi.waitFor(() => expect(refresh).toHaveBeenCalledWith(next));
+});
+
+it('shows the last bank at once, so opening Perform moves nothing', async () => {
+  const bank = (
+    <LiveBank
+      perform
+      state={playback('d')}
+      disabled={false}
+      onRefresh={vi.fn()}
+    />
+  );
+  const view = render(bank);
+  await screen.findByRole('region', { name: 'Gapless Bank' });
+  await screen.findByText('AC09 Nested');
+  view.unmount();
+  render(bank);
+  // Before any answer from the device.
+  expect(screen.getByRole('region', { name: 'Gapless Bank' })).toBeVisible();
+  expect(screen.getByText('AC09 Nested')).toBeVisible();
 });
