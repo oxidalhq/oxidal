@@ -8,7 +8,8 @@
 //! [`export!`]. This crate holds the C interface from the LV2 core
 //! specification (`LV2_Descriptor` and its callbacks) and nothing else: no
 //! extensions, no state, no events. Ports are numbered controls first, then
-//! audio inputs, then audio outputs, as Oxidal's other effects are.
+//! audio inputs, then audio outputs, as Oxidal's other effects are. Controls
+//! added to a released effect follow the audio ports.
 //! @see docs/native-effects.md
 #![deny(unsafe_code)]
 
@@ -24,6 +25,10 @@ pub trait Plugin: Send + 'static {
     const CONTROLS: usize;
     /// Audio channels in and out: 1 for the mono plugin, 2 for the stereo one.
     const CHANNELS: usize;
+    /// Control inputs added after the first release. They are numbered after
+    /// the audio ports, so every older port keeps its number, and follow the
+    /// first `CONTROLS` values in [`Plugin::process`].
+    const ADDED_CONTROLS: usize = 0;
     /// Builds the effect and allocates everything it will ever need.
     fn new(sample_rate: f32) -> Self;
     /// Clears delay memories and filters; called when the host activates.
@@ -103,7 +108,7 @@ mod abi {
 
     struct Instance<P> {
         plugin: P,
-        /// Host buffers: controls, then audio inputs, then audio outputs.
+        /// Host buffers: controls, audio inputs, audio outputs, added controls.
         ports: Vec<*mut f32>,
         controls: Vec<f32>,
         /// Copies of the inputs, so in-place host buffers never alias.
@@ -118,8 +123,8 @@ mod abi {
     ) -> *mut c_void {
         let instance = Instance {
             plugin: P::new(sample_rate as f32),
-            ports: vec![core::ptr::null_mut(); P::CONTROLS + 2 * P::CHANNELS],
-            controls: vec![0.0; P::CONTROLS],
+            ports: vec![core::ptr::null_mut(); P::CONTROLS + 2 * P::CHANNELS + P::ADDED_CONTROLS],
+            controls: vec![0.0; P::CONTROLS + P::ADDED_CONTROLS],
             scratch: [vec![0.0; MAX_BLOCK], vec![0.0; MAX_BLOCK]],
         };
         Box::into_raw(Box::new(instance)).cast()
@@ -152,7 +157,9 @@ mod abi {
             scratch,
         } = unsafe { &mut *handle.cast::<Instance<P>>() };
         let _denormals = super::denormals::Guard::new();
-        for (value, port) in controls.iter_mut().zip(ports.iter()) {
+        let (first, rest) = ports.split_at(P::CONTROLS);
+        let (audio, added) = rest.split_at(2 * P::CHANNELS);
+        for (value, port) in controls.iter_mut().zip(first.iter().chain(added)) {
             if !port.is_null() {
                 // SAFETY: a connected control port points at one float.
                 let next = unsafe { **port };
@@ -161,7 +168,7 @@ mod abi {
                 }
             }
         }
-        let (inputs, outputs) = ports[P::CONTROLS..].split_at(P::CHANNELS);
+        let (inputs, outputs) = audio.split_at(P::CHANNELS);
         if inputs.iter().chain(outputs).any(|port| port.is_null()) {
             return;
         }
@@ -278,12 +285,13 @@ mod tests {
     static RESETS: AtomicUsize = AtomicUsize::new(0);
     static LARGEST_BLOCK: AtomicUsize = AtomicUsize::new(0);
 
-    /// Doubles the left input, adds the control, and counts resets.
+    /// Doubles the left input, adds both controls, and counts resets.
     struct Twice;
 
     impl Plugin for Twice {
         const CONTROLS: usize = 1;
         const CHANNELS: usize = 2;
+        const ADDED_CONTROLS: usize = 1;
         fn new(sample_rate: f32) -> Self {
             assert_eq!(sample_rate, 48_000.0);
             Self
@@ -294,7 +302,7 @@ mod tests {
         fn process(&mut self, controls: &[f32], inputs: &[&[f32]], outputs: &mut [&mut [f32]]) {
             LARGEST_BLOCK.fetch_max(inputs[0].len(), Ordering::Relaxed);
             for i in 0..inputs[0].len() {
-                outputs[0][i] = 2.0 * inputs[0][i] + controls[0];
+                outputs[0][i] = 2.0 * inputs[0][i] + controls[0] + controls[1];
                 outputs[1][i] = inputs[1][i] - inputs[0][i];
             }
         }
@@ -347,6 +355,9 @@ mod tests {
             (host.connect_port)(handle, 2, right_in.as_ptr().cast_mut().cast());
             (host.connect_port)(handle, 3, left.as_mut_ptr().cast());
             (host.connect_port)(handle, 4, right_out.as_mut_ptr().cast());
+            // A control added after the first release follows the audio ports.
+            // Without a host value it stays at zero.
+            let mut added_value = 0.25_f32;
             (host.connect_port)(handle, 99, core::ptr::null_mut()); // ignored
             (host.activate.unwrap())(handle);
             (host.run)(handle, frames as u32);
@@ -356,8 +367,9 @@ mod tests {
             }
             // A control that is not a number keeps its last value.
             control.write(f32::NAN);
+            (host.connect_port)(handle, 5, (&raw mut added_value).cast());
             (host.run)(handle, 1);
-            assert_eq!(left[0], 2.0 * 0.5 + 0.5);
+            assert_eq!(left[0], 2.0 * 0.5 + 0.5 + 0.25);
             assert_eq!(RESETS.load(Ordering::Relaxed), 1);
             assert_eq!(LARGEST_BLOCK.load(Ordering::Relaxed), MAX_BLOCK);
             (host.cleanup)(handle);

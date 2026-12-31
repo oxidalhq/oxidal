@@ -59,6 +59,7 @@ Oxidal's own effects are original code. Oxidal Pitch is the one exception: it po
 
 - **Crate:** `crates/oxidal-<name>/`, built as a library for tests and as the plugin's shared object: `src/`, `lv2/manifest.ttl`, `lv2/<name>.ttl`, `NOTICE`, `REFERENCES.md`, `tests/`, `examples/<name>_bench.rs`.
 - **Bundle:** `oxidal-<name>.lv2` with a mono and a stereo plugin, `urn:oxidal:plugin:<name>#mono` and `#stereo`, sharing one control layout. Ports numbered controls first, then audio inputs, then audio outputs.
+- **Later controls:** a released effect gains controls after its audio ports, so every older port keeps its number, name and range. Each one defaults to the sound the effect already had. List it in `older_values` in `crates/oxidal-engine/src/loading.rs`, so older presets still load.
 - **Controls:** float control ports only, so scenes and MIDI can set every one. Choices are integer enumeration ports with named scale points.
 - **Smoothing:** every continuous control is smoothed inside the effect; a mode change crossfades and does not cut a tail.
 - **Mix:** scales what is sent into the effect, so a tail rings out when Mix is turned down.
