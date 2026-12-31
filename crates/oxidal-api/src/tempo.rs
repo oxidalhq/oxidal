@@ -72,13 +72,33 @@ pub struct TempoState {
     pub reason: Option<String>,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Serialize, Deserialize)]
+/// The note a preset's own tap switch asked for. It ends with that preset.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SwitchTap {
+    preset: oxidal_presets::LibraryReference,
+    note: TapNote,
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Saved {
     source: TempoSource,
     tap: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     tap_note: Option<TapNote>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    switch_tap: Option<SwitchTap>,
+}
+
+impl Saved {
+    /// The Echo note in use: the playing preset's tap switch, or the device's.
+    fn note(&self) -> Option<TapNote> {
+        self.switch_tap
+            .as_ref()
+            .map(|tap| tap.note)
+            .or(self.tap_note)
+    }
 }
 
 fn unavailable(source: TempoSource) -> &'static str {
@@ -157,7 +177,7 @@ impl Inner {
     /// The tempo after a press at `at`. A single press, or one after a long
     /// pause, only starts the measurement.
     fn tap(&mut self, at: Instant) -> Saved {
-        let mut saved = self.saved;
+        let mut saved = self.saved.clone();
         if self.taps.back().is_some_and(|last| at < *last) {
             return saved;
         }
@@ -221,7 +241,7 @@ impl Tempo {
         let (status, _) = watch::channel(TempoState {
             revision: 0,
             source: saved.source,
-            tap_note: saved.tap_note,
+            tap_note: saved.note(),
             bpm,
             reason: bpm.is_none().then(|| unavailable(saved.source).to_owned()),
         });
@@ -308,15 +328,18 @@ impl Tempo {
         {
             return Err("The playing preset or session changed".into());
         }
-        let before = inner.saved;
+        let before = inner.saved.clone();
         let prior_taps = inner.taps.clone();
         let saved = match command {
             TempoCommand::Tap => {
                 let mut saved = inner.tap(at);
-                if let Some((note, _, _)) = switch
+                if let Some((note, preset, _)) = switch
                     && inner.taps.len() > 1
                 {
-                    saved.tap_note = Some(note);
+                    saved.switch_tap = Some(SwitchTap {
+                        preset: preset.clone(),
+                        note,
+                    });
                 }
                 saved
             }
@@ -329,7 +352,7 @@ impl Tempo {
                 Saved {
                     source: TempoSource::Tap,
                     tap: Some(bpm),
-                    ..before
+                    ..before.clone()
                 }
             }
             TempoCommand::SetTapNote {
@@ -339,7 +362,11 @@ impl Tempo {
                 if self.status.borrow().revision != expected_revision {
                     return Err("Tempo changed; check the current note and try again".into());
                 }
-                Saved { tap_note, ..before }
+                Saved {
+                    tap_note,
+                    switch_tap: None,
+                    ..before.clone()
+                }
             }
             TempoCommand::Select {
                 expected_revision,
@@ -355,12 +382,12 @@ impl Tempo {
                         SelectTempoSource::Song => TempoSource::Song,
                         SelectTempoSource::Preset => TempoSource::Preset,
                     },
-                    ..before
+                    ..before.clone()
                 }
             }
         };
         if before != saved {
-            if let Err(error) = self.persist(saved).await {
+            if let Err(error) = self.persist(saved.clone()).await {
                 inner.taps = prior_taps;
                 return Err(error);
             }
@@ -376,7 +403,7 @@ impl Tempo {
             return;
         }
         inner.saved.source = TempoSource::Preset;
-        if let Err(error) = self.persist(inner.saved).await {
+        if let Err(error) = self.persist(inner.saved.clone()).await {
             eprintln!("Cannot save the tempo source after stopping backing: {error}");
         }
         self.refresh(shared, &mut inner).await;
@@ -387,6 +414,15 @@ impl Tempo {
             .await;
     }
     async fn refresh_engine(&self, shared: &Shared, inner: &mut Inner, engine: Option<Engine>) {
+        if let Some(tap) = &inner.saved.switch_tap
+            && engine.is_some()
+            && crate::switch_layout::session(shared, &tap.preset).is_none()
+        {
+            inner.saved.switch_tap = None;
+            if let Err(error) = self.persist(inner.saved.clone()).await {
+                eprintln!("Could not save the end of a tap switch's note: {error}");
+            }
+        }
         let source = inner.saved.source;
         let mut bpm = match source {
             TempoSource::Tap => inner.saved.tap,
@@ -401,7 +437,7 @@ impl Tempo {
         };
         if let Some(engine) = engine {
             let note = if overlay.is_some() && source == TempoSource::Tap {
-                inner.saved.tap_note
+                inner.saved.note()
             } else {
                 None
             };
@@ -430,7 +466,7 @@ impl Tempo {
         }
         self.status.send_if_modified(|state| {
             if state.source == source
-                && state.tap_note == inner.saved.tap_note
+                && state.tap_note == inner.saved.note()
                 && state.bpm == bpm
                 && state.reason == reason
             {
@@ -439,7 +475,7 @@ impl Tempo {
             *state = TempoState {
                 revision: state.revision.saturating_add(1),
                 source,
-                tap_note: inner.saved.tap_note,
+                tap_note: inner.saved.note(),
                 bpm,
                 reason,
             };
@@ -655,12 +691,34 @@ mod tests {
                 ..Default::default()
             };
             let mut inner = Inner {
-                saved,
+                saved: saved.clone(),
                 ..Default::default()
             };
             assert_eq!(inner.tap(start), saved);
             let set = inner.tap(start + Duration::from_millis(500));
             assert_eq!((set.source, set.tap), (TempoSource::Tap, Some(120.0)));
         }
+    }
+
+    #[test]
+    fn a_tap_switch_note_stands_in_for_the_device_choice() {
+        let mut saved = Saved {
+            tap_note: Some(TapNote::Quarter),
+            ..Default::default()
+        };
+        assert_eq!(saved.note(), Some(TapNote::Quarter));
+        saved.switch_tap = Some(SwitchTap {
+            preset: oxidal_presets::LibraryReference {
+                kind: oxidal_presets::LibraryKind::Rig,
+                id: "a".repeat(64),
+            },
+            note: TapNote::DottedEighth,
+        });
+        assert_eq!(saved.note(), Some(TapNote::DottedEighth));
+        let kept: Saved = serde_json::from_slice(&serde_json::to_vec(&saved).unwrap()).unwrap();
+        assert_eq!(kept, saved);
+        let older: Saved =
+            serde_json::from_str(r#"{"source":"tap","tap":120.0,"tap_note":"eighth"}"#).unwrap();
+        assert_eq!(older.note(), Some(TapNote::Eighth));
     }
 }
