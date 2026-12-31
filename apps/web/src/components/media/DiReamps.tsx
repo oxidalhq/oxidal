@@ -10,6 +10,7 @@ import {
   Microphone,
   PencilSimple,
   Trash,
+  UploadSimple,
 } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -62,6 +63,7 @@ import {
   useSessionMedia,
 } from './sessionMedia';
 import { DeleteDialog, RenameDialog } from './TrackDialogs';
+import { UploadQueue } from './UploadQueue';
 
 /** Keeps the current or last job in view; jobs outlive a closed page. */
 function useCaptureJob() {
@@ -109,6 +111,7 @@ const active = (job: CaptureJob | null) =>
  */
 export function DiReamps({ connected }: { connected: boolean }) {
   const media = useSessionMedia();
+  const file = useRef<HTMLInputElement>(null);
   const { library, player, send, refreshLibrary } = media;
   const protect = useProtect();
   const { job, apply, ready } = useCaptureJob();
@@ -220,6 +223,20 @@ export function DiReamps({ connected }: { connected: boolean }) {
   return (
     <section className="grid min-w-0 gap-3" aria-label="DI and reamps">
       {protect && <Caption>{PROTECT_REASON}</Caption>}
+      <UploadQueue kind="dry" />
+      <input
+        ref={file}
+        type="file"
+        hidden
+        multiple
+        aria-label="Choose dry guitar files"
+        accept=".wav,.mp3,audio/wav,audio/x-wav,audio/mpeg"
+        onChange={(event) => {
+          for (const chosen of event.target.files ?? [])
+            media.queue?.add(chosen, 'dry');
+          event.target.value = '';
+        }}
+      />
       {(running || job) && (
         <div
           className="grid min-w-0 gap-3 border-b border-border pb-3"
@@ -291,31 +308,43 @@ export function DiReamps({ connected }: { connected: boolean }) {
         tile={<Microphone />}
         noun={['recording', 'recordings']}
         primary={
-          (!running || job?.kind === 'di') && (
-            <RecordDiToggle
-              recording={running}
-              disabled={
-                !ready ||
-                busy ||
-                !connected ||
-                (protect && !running) ||
-                job?.phase === 'finishing'
-              }
-              onRecording={(on) =>
-                void act(
-                  on ? recordDi : () => stopCapture(true),
-                  on ? 'start recording' : 'stop the recording',
-                )
-              }
-            />
-          )
+          <>
+            {!running && (
+              <Button
+                variant="outline"
+                disabled={locked}
+                onClick={() => file.current?.click()}
+              >
+                <UploadSimple aria-hidden="true" />
+                Import dry guitar…
+              </Button>
+            )}
+            {(!running || job?.kind === 'di') && (
+              <RecordDiToggle
+                recording={running}
+                disabled={
+                  !ready ||
+                  busy ||
+                  !connected ||
+                  (protect && !running) ||
+                  job?.phase === 'finishing'
+                }
+                onRecording={(on) =>
+                  void act(
+                    on ? recordDi : () => stopCapture(true),
+                    on ? 'start recording' : 'stop the recording',
+                  )
+                }
+              />
+            )}
+          </>
         }
         empty={{
           title: library
             ? 'No DI recordings or reamps yet'
             : 'Reading recordings…',
           text: library
-            ? 'Record DI keeps the raw guitar, before trim, gate and effects, while you hear your current rig.'
+            ? 'Record DI keeps the raw guitar, before trim, gate and effects, while you hear your current rig. Or import a dry guitar you recorded elsewhere.'
             : undefined,
         }}
         mainAction={() => ({

@@ -24,6 +24,8 @@ export interface UploadItem {
   key: string;
   name: string;
   size: number;
+  /** A dry guitar goes to DI and reamps, not to the Backing list. */
+  kind: 'backing' | 'dry';
   /** Bytes the device has confirmed. */
   sent: number;
   stage: UploadStage;
@@ -122,7 +124,7 @@ export class UploadQueue {
   }
 
   /** Queue a file and start sending it at once. */
-  add(file: File) {
+  add(file: File, kind: UploadItem['kind'] = 'backing') {
     const job: Job = {
       file,
       abort: new AbortController(),
@@ -131,6 +133,7 @@ export class UploadQueue {
         key: `upload-${++this.seq}`,
         name: file.name,
         size: file.size,
+        kind,
         sent: 0,
         stage: 'uploading',
         progress: 0,
@@ -205,6 +208,7 @@ export class UploadQueue {
           const state = await this.api.startUpload(
             job.item.name,
             job.item.size,
+            job.item.kind,
           );
           job.id = state.id;
         } catch (error) {

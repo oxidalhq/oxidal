@@ -51,6 +51,10 @@ export const Di: StoryObj = {
       await canvas.findByRole('button', { name: 'Record DI', pressed: true }),
     );
     await expect(await canvas.findByText('Take 3')).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Import dry guitar…' }),
+    );
+    await expect(canvas.getByText('Laptop take')).toBeVisible();
   },
 };
 

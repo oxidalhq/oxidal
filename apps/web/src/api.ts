@@ -2425,13 +2425,16 @@ export class OffsetConflict extends Error {
 export async function startUpload(
   name: string,
   size: number,
-  stem = false,
+  kind: 'backing' | 'stem' | 'dry' = 'backing',
 ): Promise<UploadState> {
   return uploadBody(
     await presetResponse(
       await fetch(
         '/api/v1/media/uploads',
-        json('POST', stem ? { name, size, stem } : { name, size }),
+        json(
+          'POST',
+          kind === 'backing' ? { name, size } : { name, size, [kind]: true },
+        ),
       ),
     ),
   );

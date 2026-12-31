@@ -7,6 +7,7 @@ import {
   LockSimpleOpen,
   Microphone,
   Play,
+  UploadSimple,
 } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 
@@ -188,6 +189,7 @@ export function DiReamps({
   takes,
   recording,
   preset,
+  onImport,
   onRecording,
   onReamp,
 }: {
@@ -195,6 +197,8 @@ export function DiReamps({
   recording: boolean;
   /** The preset a reamp plays through: the loaded one. */
   preset: string;
+  /** Choose dry guitar files recorded elsewhere. */
+  onImport: () => void;
   /** Start (true) or stop and keep (false) a DI recording. */
   onRecording: (recording: boolean) => void;
   onReamp: (take: string) => void;
@@ -203,7 +207,15 @@ export function DiReamps({
     <Card>
       <CardHeader>
         <CardTitle>DI and reamps</CardTitle>
-        <RecordDiToggle recording={recording} onRecording={onRecording} />
+        <span className="flex flex-wrap gap-2 max-sm:mt-2">
+          {!recording && (
+            <Button variant="outline" onClick={onImport}>
+              <UploadSimple aria-hidden="true" />
+              Import dry guitar…
+            </Button>
+          )}
+          <RecordDiToggle recording={recording} onRecording={onRecording} />
+        </span>
       </CardHeader>
       {recording && (
         <Caption role="status">

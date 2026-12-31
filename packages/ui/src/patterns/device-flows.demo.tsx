@@ -68,6 +68,17 @@ export function DiReampsDemo() {
       takes={takes}
       recording={recording}
       preset="Rhythm section"
+      onImport={() =>
+        setTakes((t) => [
+          {
+            id: `t${t.length + 1}`,
+            name: 'Laptop take',
+            length: '1:04',
+            reamps: 0,
+          },
+          ...t,
+        ])
+      }
       onRecording={(on) => {
         setRecording(on);
         if (!on)

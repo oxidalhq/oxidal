@@ -111,7 +111,7 @@ export function StemImportForm({
         if (!file) continue;
         let upload = uploads.current.get(role);
         if (!upload) {
-          const created = await startUpload(file.name, file.size, true);
+          const created = await startUpload(file.name, file.size, 'stem');
           upload = { id: created.id, offset: created.offset };
           uploads.current.set(role, upload);
         }

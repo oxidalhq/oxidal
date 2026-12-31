@@ -233,6 +233,28 @@ test('backing tracks import an MP3 through the device and play needs running aud
   await expect(await nowShowing(page)).toContainText('0:00');
 });
 
+test('a dry guitar imports beside the recorded ones, ready to reamp', async ({
+  page,
+}) => {
+  await page.goto('/#library/di');
+  await expect(
+    page.getByRole('button', { name: 'Import dry guitar…' }),
+  ).toBeVisible();
+  await page.getByLabel('Choose dry guitar files').setInputFiles(fixture);
+  const list = page.getByRole('region', { name: 'DI and reamps' });
+  await expect(
+    list.getByRole('button', { name: `Play ${title}`, exact: true }),
+  ).toBeVisible({ timeout: 20000 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  // It is a dry guitar, not another backing track.
+  await page.goto('/#library/backing');
+  await expect(page.getByText('No backing tracks yet')).toBeVisible();
+});
+
 test('backing mini-player stays on every page and opens the full player', async ({
   page,
 }, testInfo) => {

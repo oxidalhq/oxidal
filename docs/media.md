@@ -373,6 +373,8 @@ rig later.
 | **Record DI** | The interface input before trim, gate and effects. Mono, 32-bit float. |
 | **Reamp**     | The rig's output, with a DI played in place of the guitar.             |
 
+- **Import dry guitar…** adds WAV or MP3 files you recorded elsewhere. They
+  work like a DI made here.
 - While you record a DI, you hear your rig as usual. A backing track can keep
   playing; it never reaches the recording.
 - Press **Play** on a DI to hear it through your current preset, in place of

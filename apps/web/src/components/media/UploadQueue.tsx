@@ -36,8 +36,14 @@ function line(item: UploadItem): string {
  * the cause and the fix.
  * @see docs/media.md
  */
-export function UploadQueue() {
-  const { uploads, queue } = useSessionMedia();
+export function UploadQueue({
+  kind = 'backing',
+}: {
+  /** Which files this page shows: backing tracks or dry guitars. */
+  kind?: UploadItem['kind'];
+}) {
+  const { uploads: all, queue } = useSessionMedia();
+  const uploads = all.filter((item) => item.kind === kind);
   if (!uploads.length || !queue) return null;
   return (
     <section className="grid min-w-0 gap-3" aria-label="Importing">

@@ -59,7 +59,7 @@ it('sends 8 MiB chunks at confirmed offsets and reports the new track', async ()
   queue.whenReady(ready);
   queue.add(file(size));
   await vi.waitFor(() => expect(ready).toHaveBeenCalledWith('a1', 'Song'));
-  expect(api.startUpload).toHaveBeenCalledWith('Song.mp3', size);
+  expect(api.startUpload).toHaveBeenCalledWith('Song.mp3', size, 'backing');
   expect(
     api.sendChunk.mock.calls.map(([, offset, chunk]) => [offset, chunk.size]),
   ).toEqual([
@@ -186,4 +186,13 @@ it('shows the device reason when a file is refused or fails to import', async ()
   expect(second.snapshot()[0]?.error).toBe('Unsupported: 6 channels.');
   second.dismiss(key);
   expect(second.snapshot()).toEqual([]);
+});
+
+it('tells the device which files are dry guitars', async () => {
+  const api = transport(10);
+  const queue = new UploadQueue(api, fast);
+  queue.add(file(10, 'Riff.wav'), 'dry');
+  expect(queue.snapshot()[0]?.kind).toBe('dry');
+  await vi.waitFor(() => expect(queue.snapshot()).toHaveLength(0));
+  expect(api.startUpload).toHaveBeenCalledWith('Riff.wav', 10, 'dry');
 });
