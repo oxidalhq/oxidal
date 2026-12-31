@@ -16,6 +16,7 @@ use std::{
     path::PathBuf,
 };
 const LIMIT: u64 = 65536;
+pub(crate) const MAX_GRAPHS: usize = 128;
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -112,7 +113,7 @@ impl GraphStore {
             if name.starts_with('.') {
                 continue;
             }
-            if result.len() >= 128 {
+            if result.len() >= MAX_GRAPHS {
                 return Err(Error::Invalid("Graph preset library full"));
             }
             let id = name
@@ -135,7 +136,7 @@ impl GraphStore {
         if path.try_exists()? {
             return self.read(&id);
         }
-        if self.list()?.len() >= 128 {
+        if self.list()?.len() >= MAX_GRAPHS {
             return Err(Error::Invalid("Graph preset library full"));
         }
         fs::create_dir_all(&self.root)?;

@@ -3,10 +3,12 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 //! Device-local library labels/order/visibility; immutable tone payloads stay intact.
+mod join;
 mod keep_ready;
 fn is_zero_sequence(value: &u64) -> bool {
     *value == 0
 }
+pub use join::{Joined, check_room, join_entries};
 pub use keep_ready::{BankEntry, KeepReady};
 mod occurrences;
 pub use occurrences::{
@@ -301,14 +303,17 @@ impl CatalogStore {
         }
         self.view(items)
     }
+    /// Where a preset's own file or folder is kept.
+    fn payload(&self, kind: LibraryKind, id: &str) -> PathBuf {
+        match kind {
+            LibraryKind::Original => self.root.join(format!("{id}.t3kpreset")),
+            LibraryKind::Owned => self.root.join("owned").join(id),
+            LibraryKind::Rig => self.root.join("bundles").join(id),
+            LibraryKind::Graph => self.root.join("graphs").join(format!("{id}.json")),
+        }
+    }
     fn published(&self, item: &LibraryItem) -> std::time::SystemTime {
-        let path = match item.kind {
-            LibraryKind::Original => self.root.join(format!("{}.t3kpreset", item.id)),
-            LibraryKind::Owned => self.root.join("owned").join(&item.id),
-            LibraryKind::Rig => self.root.join("bundles").join(&item.id),
-            LibraryKind::Graph => self.root.join("graphs").join(format!("{}.json", item.id)),
-        };
-        fs::symlink_metadata(path)
+        fs::symlink_metadata(self.payload(item.kind, &item.id))
             .and_then(|m| m.modified())
             .unwrap_or(std::time::UNIX_EPOCH)
     }

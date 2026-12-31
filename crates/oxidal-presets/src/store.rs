@@ -15,8 +15,8 @@ use std::{
 
 /// Imported TONE3000 presets the library holds. Preset packs ship a few hundred
 /// files, and a file that bundles its captures is a few megabytes.
-const MAX_ENTRIES: usize = 1024;
-const MAX_LIBRARY_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+pub(crate) const MAX_ENTRIES: usize = 1024;
+pub(crate) const MAX_LIBRARY_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 
 /// What `list` remembers about one stored original.

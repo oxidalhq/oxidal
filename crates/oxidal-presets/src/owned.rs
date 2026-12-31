@@ -11,7 +11,8 @@ use std::{fs, io::Write, path::PathBuf};
 pub const OFFLINE_DRAFT_DIR: &str = "native-runtime/drafts";
 /// Most owned snapshots one library holds. The factory collection alone asks
 /// for about 180 captures and impulses, so this leaves room for the player's own.
-const MAX_OWNED: usize = 512;
+pub(crate) const MAX_OWNED: usize = 512;
+pub(crate) const MAX_OWNED_BYTES: u64 = 256 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -137,7 +138,7 @@ impl OwnedStore {
                 .map(|e| u64::from(e.preset.size_bytes))
                 .sum::<u64>()
                 + bytes.len() as u64
-                > 256 * 1024 * 1024
+                > MAX_OWNED_BYTES
         {
             return Err(Error::Invalid("Owned library full"));
         }

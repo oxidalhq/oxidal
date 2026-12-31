@@ -872,6 +872,35 @@ impl MidiMapStore {
         result
     }
 
+    /// Joins the MIDI map of a backup. A unit without a saved map takes it
+    /// whole. Otherwise this unit's inputs and switches stay, and only presets
+    /// without assignments here get theirs.
+    pub fn join(&self, other: &Self, apply: bool) -> Result<crate::Joined> {
+        let theirs = other.read()?;
+        let _lock = self.lock()?;
+        let (book, joined) = if self.root.join("midi-map.json").try_exists()? {
+            let mut book = self.read()?;
+            let mut joined = crate::join_entries(&mut book.entries, &theirs.entries);
+            let layouts = crate::join_entries(&mut book.switch_layouts, &theirs.switch_layouts);
+            joined.added += layouts.added;
+            joined.kept += layouts.kept;
+            (book, joined)
+        } else {
+            let added = 1 + theirs.entries.len() + theirs.switch_layouts.len();
+            (theirs, crate::Joined { added, kept: 0 })
+        };
+        if book.entries.len() > 4096 {
+            return Err(Error::Invalid("Unsupported or oversized MIDI map"));
+        }
+        book.validate_bank_profiles()?;
+        book.validate_switch_inputs()?;
+        book.navigation.validate(&book.entries)?;
+        if apply && joined.added > 0 {
+            self.write(&book)?;
+        }
+        Ok(joined)
+    }
+
     pub fn snapshot(&self) -> Result<MidiMap> {
         let book = self.read()?;
         let revision = revision(&book)?;

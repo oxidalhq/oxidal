@@ -356,6 +356,20 @@ impl DetailsStore {
         }
         result
     }
+    /// Adds the descriptions of a backup's presets. This unit's own stay.
+    pub fn join(&self, other: &Self, apply: bool) -> Result<crate::Joined> {
+        let theirs = other.read()?;
+        let _lock = self.lock()?;
+        let mut book = self.read()?;
+        let joined = crate::join_entries(&mut book.entries, &theirs.entries);
+        if book.entries.len() > 4096 {
+            return Err(Error::Invalid("Preset details entry limit reached"));
+        }
+        if apply && joined.added > 0 {
+            self.write(&book)?;
+        }
+        Ok(joined)
+    }
     fn catalog(book: Book) -> Result<DetailsCatalog> {
         let revision = revision(&book)?;
         let entries = book

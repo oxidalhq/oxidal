@@ -734,6 +734,27 @@ impl ModelStore {
         }
         Ok(())
     }
+    /// Adds the folders of a backup. A file moved here stays where it is.
+    pub fn join_folders(&self, other: &Self, apply: bool) -> Result<crate::Joined> {
+        let theirs = other.folders()?;
+        if !theirs.created.iter().all(|path| valid_folder(path))
+            || !theirs
+                .moved
+                .iter()
+                .all(|(id, path)| hash(id) && (path.is_empty() || valid_folder(path)))
+        {
+            return Err(Error::Invalid("Model folders are unreadable"));
+        }
+        let mut folders = self.folders()?;
+        let mut joined = crate::join_entries(&mut folders.moved, &theirs.moved);
+        let before = folders.created.len();
+        folders.created.extend(theirs.created);
+        joined.added += folders.created.len() - before;
+        if apply && joined.added > 0 {
+            self.save_folders(&folders)?;
+        }
+        Ok(joined)
+    }
     /// Every folder that holds files of this kind or was made by hand, with
     /// how many files it holds directly.
     pub fn folder_counts(&self, format: Option<&str>, downloads: bool) -> Result<Vec<FolderCount>> {
