@@ -14,6 +14,7 @@ import {
 
 import { Button } from '@oxidal/design-system/components/button';
 import { ActionRow } from '@oxidal/design-system/components/form-layout';
+import { cn } from '@oxidal/design-system/lib/cn';
 import { parseSong } from '@oxidal/design-system/lib/song';
 import { SheetViewer } from '@oxidal/design-system/widgets/sheet-viewer';
 
@@ -328,7 +329,14 @@ export function LinkedSheet({ stage = false }: { stage?: boolean }) {
           onScrollPosition={(top) => {
             shared.rememberScroll(document!.id, top);
           }}
-          className="h-[min(65dvh,48rem)] min-h-64"
+          className={cn(
+            'min-h-64',
+            // A dock leaves out the header, the toolbar and its own tabs, so
+            // the sheet's bottom row stays inside it.
+            stage
+              ? 'h-[min(65dvh,48rem)]'
+              : 'h-[min(calc(100dvh-20rem),48rem)]',
+          )}
         />
       )}
     </section>
