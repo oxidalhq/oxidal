@@ -58,6 +58,8 @@ export type GigProps = {
   onScene: (index: number) => void;
   bank: (Choice & { slot: string; waiting?: boolean })[];
   bankIndex: number;
+  /** The bank has not arrived from the device yet. */
+  bankReading?: boolean;
   library: Choice[];
   favourites: Choice[];
   songs: Choice[];
@@ -113,6 +115,7 @@ export function GigMode({
   onScene,
   bank,
   bankIndex,
+  bankReading,
   library,
   favourites,
   songs,
@@ -228,7 +231,11 @@ export function GigMode({
             ))}
           </div>
         ) : (
-          <p>No bank entries. Add presets to the bank in Library.</p>
+          <p>
+            {bankReading
+              ? 'Reading Gapless Bank…'
+              : 'No bank entries. Add presets to the bank in Library.'}
+          </p>
         )}
       </section>
     );

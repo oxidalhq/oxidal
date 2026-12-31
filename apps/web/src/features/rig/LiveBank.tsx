@@ -73,6 +73,8 @@ export function LiveBank({
   perform: boolean;
 }) {
   const [entries, setEntries] = useState<BankEntry[]>([]);
+  /** The first answer about the bank has arrived. */
+  const [known, setKnown] = useState(false);
   const [mapping, setMapping] = useState<MidiMap>();
   const profiles = mapping ? (mapping.bank_profiles ?? []) : undefined;
   const controllers = useBankControllers(mapping, state.control);
@@ -111,6 +113,7 @@ export function LiveBank({
           allRigs().catch(() => null),
         ]);
         if (!active || current !== request) return;
+        setKnown(true);
         setEntries(bank);
         setMapping(mapping ?? undefined);
         if (library)
@@ -303,6 +306,7 @@ export function LiveBank({
         error={error || gig.error}
         controllers={controllers}
         entries={entries}
+        reading={!known}
         rows={rows}
         choices={choices}
         select={select}

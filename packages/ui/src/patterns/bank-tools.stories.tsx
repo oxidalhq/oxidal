@@ -8,6 +8,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { Caption } from '../components/ui/text';
 import { BankPlanning } from './bank-planning';
 import { BankTools } from './bank-tools';
+import { GaplessManager } from './gapless-manager';
 import { StageBank } from './stage-bank';
 
 const meta = {
@@ -110,5 +111,42 @@ export const LoadOrder: Story = {
     await userEvent.click(
       within(canvasElement).getByRole('button', { name: 'What loads first' }),
     );
+  },
+};
+
+/** Long names in a full bank. On a phone the name opens a row's settings. */
+export const PresetRows: Story = {
+  render: () => (
+    <GaplessManager
+      disabled={false}
+      onAction={() => {}}
+      entries={[
+        'Oxidal · Beefy Blues Stack Dual · Brutal',
+        'Oxidal · Velvet Hollow with a long hall',
+        'Ringing Hollow · Live Lite',
+        'All-Night Atlas',
+      ].map((name, index) => ({
+        id: name,
+        name,
+        source: 'Oxidal sounds',
+        scenes: [],
+        pinned: index === 1,
+        state: (['playing', 'ready', 'waiting', 'failed'] as const)[index]!,
+        reason: [
+          undefined,
+          undefined,
+          'Loads with Prepare & restart audio',
+          'Not enough memory',
+        ][index],
+      }))}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const name = canvas.getByText('Oxidal · Beefy Blues Stack Dual · Brutal');
+    // Nothing of the name is cut off.
+    await expect(name.scrollHeight).toBeLessThanOrEqual(name.clientHeight + 1);
+    await userEvent.click(name);
+    await expect(canvas.getByLabelText('Fade (ms)')).toBeVisible();
   },
 };

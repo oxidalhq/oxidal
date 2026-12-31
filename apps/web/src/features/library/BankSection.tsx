@@ -133,7 +133,8 @@ export function BankSection({
     }
   }
   const [scenes, setScenes] = useState<Record<string, Scene[] | null>>({});
-  const [audio, setAudio] = useState<RigAudioState | null>(null);
+  /** Undefined until the first answer; null when the device gave none. */
+  const [audio, setAudio] = useState<RigAudioState | null>();
   const [error, setError] = useState('');
   const [changing, setChanging] = useState(false);
   const busy = useBankRun().busy || changing;
@@ -172,14 +173,16 @@ export function BankSection({
     const cancel = new AbortController();
     let timer: number | undefined;
     async function update() {
+      let starting = false;
       try {
         const current = await rigAudioState(cancel.signal);
+        starting = current.phase === 'starting';
         if (!cancel.signal.aborted) setAudio(current);
       } catch {
         if (!cancel.signal.aborted) setAudio(null);
       } finally {
         if (!cancel.signal.aborted)
-          timer = window.setTimeout(() => void update(), 3000);
+          timer = window.setTimeout(() => void update(), starting ? 500 : 3000);
       }
     }
     void update();
@@ -200,7 +203,7 @@ export function BankSection({
   const running = !!connected && audio?.phase === 'running';
   const loaded = new Set(running ? readyRevisions(audio) : []);
   const prepared = new Map(
-    running ? audio.control?.prepared?.map((p) => [p.revision, p]) : [],
+    running ? audio?.control?.prepared?.map((p) => [p.revision, p]) : [],
   );
   const playing = running ? audio.configured?.revision : null;
   const [extra, setExtra] = useState<string>();
@@ -386,7 +389,7 @@ export function BankSection({
       )}
       {!connected ? (
         <Caption>Reconnect to the device to manage Gapless Bank.</Caption>
-      ) : !entries ? (
+      ) : !entries || audio === undefined ? (
         !error && <Caption>Reading Gapless Bank…</Caption>
       ) : (
         <>

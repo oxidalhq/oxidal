@@ -46,7 +46,7 @@ export function OrderedRow({
         <span
           data-slot="ordered-row-name"
           title={name}
-          className="line-clamp-2 text-md font-semibold [overflow-wrap:anywhere]"
+          className="line-clamp-3 text-md font-semibold [overflow-wrap:anywhere]"
         >
           {name}
         </span>{' '}

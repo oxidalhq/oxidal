@@ -251,10 +251,11 @@ export function GaplessManager({
                       aria-label={`Edit scene, fade and order for ${item.name}`}
                       title="Edit scene, fade and order"
                       onClick={toggle}
-                      className="@max-lg:size-touch @max-lg:p-0"
+                      // The name opens the same settings. Phones need its width.
+                      className="@max-lg:hidden"
                     >
                       <PencilSimple aria-hidden="true" />
-                      <span className="hidden @lg:inline">Edit</span>
+                      Edit
                     </Button>
                     <Button
                       size="sm"

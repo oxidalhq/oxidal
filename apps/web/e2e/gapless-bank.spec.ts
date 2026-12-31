@@ -39,7 +39,8 @@ test('Gapless Bank manages a saved rig without starting audio', async ({
   await expect(
     bank.getByRole('button', { name: `Unpin ${name}` }),
   ).toBeVisible();
-  await bank.getByLabel(`Edit scene, fade and order for ${name}`).click();
+  // The name opens the row's settings at every size.
+  await bank.getByRole('button', { name: new RegExp(`^${name} `) }).click();
   await expect(bank.getByLabel('Fade (ms)').first()).toBeVisible();
   await expect(
     page.evaluate(
@@ -67,7 +68,8 @@ test('Gapless Bank manages a saved rig without starting audio', async ({
   await picker.getByRole('button', { name: 'Add 1 to the bank' }).click();
   await expect(picker).toHaveCount(0);
   await expect(bank.getByRole('button', { name: `Pin ${name}` })).toBeEnabled();
-  await bank.getByLabel(`Edit scene, fade and order for ${name}`).click();
+  // The name opens the row's settings at every size.
+  await bank.getByRole('button', { name: new RegExp(`^${name} `) }).click();
   await bank
     .getByRole('button', { name: `Remove ${name} from Gapless Bank` })
     .click();

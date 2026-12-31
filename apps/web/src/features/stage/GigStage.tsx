@@ -47,6 +47,8 @@ type Props = GigSession & {
   controllers: ReturnType<typeof useBankControllers>;
   rows: GaplessEntry[];
   entries: BankEntry[];
+  /** The bank has not arrived from the device yet. */
+  reading?: boolean;
   choices: { id: string; name: string }[];
   select: (revision: string) => Promise<void>;
   onRefresh: (state: RigAudioState) => void;
@@ -94,6 +96,7 @@ export function GigStage({
   controllers,
   rows,
   entries,
+  reading,
   choices,
   select,
   onRefresh,
@@ -338,6 +341,7 @@ export function GigStage({
         'CPU ' + (temp == null ? '—' : Math.round(temp) + '°C'),
       ]}
       bankIndex={index}
+      bankReading={reading}
       bank={bank}
       active={active}
       library={choices}
