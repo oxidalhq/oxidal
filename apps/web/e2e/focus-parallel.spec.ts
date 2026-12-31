@@ -426,12 +426,17 @@ async function exerciseParallelRig(
       await second.getByLabel('Value in dB').fill('-6');
       await page.keyboard.press('Enter');
       await expect(second.getByText('-6.0 dB')).toBeVisible();
-      expect(
-        writes.flatMap((w) => (w.kind === 'control' ? [w.command.target] : [])),
-      ).toEqual([
-        { kind: 'merge', node: 'merge-left', port: 1 },
-        { kind: 'merge', node: 'merge-right', port: 1 },
-      ]);
+      // The second side follows once the first has answered.
+      await expect
+        .poll(() =>
+          writes.flatMap((w) =>
+            w.kind === 'control' ? [w.command.target] : [],
+          ),
+        )
+        .toEqual([
+          { kind: 'merge', node: 'merge-left', port: 1 },
+          { kind: 'merge', node: 'merge-right', port: 1 },
+        ]);
       await routing.getByRole('button', { name: 'Done' }).click();
       await expect(routing).toHaveCount(0);
       return;
