@@ -15,6 +15,8 @@ export type ResourceReadings = {
   ram?: { used: number; total: number } | null;
   xruns?: number | null;
   clips?: number | null;
+  /** The last minute only, for the health light: slowest block and counts. */
+  recent?: { peak: number; xruns: number; clips: number };
   /** SoC temperature in °C. */
   temperature?: number | null;
 };

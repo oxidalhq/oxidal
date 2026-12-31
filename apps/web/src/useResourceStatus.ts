@@ -13,6 +13,7 @@ import type {
 import { dspTime, outputMode, rigReadings } from './features/rig/rigReadings';
 import { useMonitorFeed } from './monitorFeed';
 import { processingHeadroom } from './processingHeadroom';
+import { recentTrouble } from './recentTrouble';
 
 /** Confirmed monitor readings shared by the shell and device pages.
  * @see docs/monitoring.md
@@ -55,6 +56,7 @@ export function useResourceStatus(
     state.audio_age_ms != null &&
     state.audio_age_ms < 3000;
   const audio = fresh ? state.audio : null;
+  const [lately, setLately] = useState<ReturnType<typeof recentTrouble>>(null);
   const [window, setWindow] = useState<ReturnType<typeof rigReadings> | null>(
     null,
   );
@@ -74,6 +76,20 @@ export function useResourceStatus(
         0,
       )
     : null;
+  const trouble = recentTrouble(
+    lately,
+    audio && lately?.frames !== audio.frames
+      ? {
+          frames: audio.frames,
+          sampleRate: state?.stream?.input.sample_rate ?? 48_000,
+          peak: audio.process_us_max / audio.deadline_us,
+          late: audio.deadline_misses ?? 0,
+          xruns: state?.xruns ?? 0,
+          clips: clips ?? 0,
+        }
+      : null,
+  );
+  if (trouble !== lately) setLately(trouble);
   const peak_ = (v: number | undefined) =>
     v !== undefined && Number.isFinite(v) ? v : null;
   // Peak level of each channel, shown in the display bar; only while the meters are fresh.
@@ -183,6 +199,7 @@ export function useResourceStatus(
       temperature: host?.temperature_c,
       xruns: fresh ? state?.xruns : null,
       clips,
+      recent: trouble?.recent,
     } satisfies ResourceReadings,
   };
 }

@@ -201,7 +201,8 @@ export function HealthStatus({
               </dl>
               <Caption className="text-2xs">
                 Dropouts count xruns since audio started, including earlier
-                rigs. Clips include inputs and outputs.
+                rigs. Clips include inputs and outputs. The light shows only the
+                last minute.
               </Caption>
             </div>
           )}

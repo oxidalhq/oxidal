@@ -45,7 +45,9 @@ export function healthOf(
       word: 'Waiting',
       advice: 'Readings are a few seconds old; the device may be busy.',
     };
-  const peak = readings.dsp?.peak ?? 0;
+  // The counts run since audio started; the word is about now.
+  const { recent } = readings;
+  const peak = recent?.peak ?? readings.dsp?.peak ?? 0;
   const p95 = readings.dsp?.p95 ?? 0;
   const temperature = readings.temperature ?? 0;
   if (peak > 0.9 || temperature >= 80)
@@ -57,7 +59,7 @@ export function healthOf(
           ? 'The device is hot. Give it air, or use a lighter preset.'
           : 'Processing is close to its limit. A larger buffer or a lighter preset gives it room.',
     };
-  if ((readings.xruns ?? 0) > 0)
+  if ((recent?.xruns ?? readings.xruns ?? 0) > 0)
     return {
       tone: 'hot',
       word: 'Dropouts',
@@ -70,7 +72,7 @@ export function healthOf(
       word: 'Busy',
       advice: 'Working hard but keeping up.',
     };
-  if ((readings.clips ?? 0) > 0)
+  if ((recent?.clips ?? readings.clips ?? 0) > 0)
     return {
       tone: 'hot',
       word: 'Clipping',
