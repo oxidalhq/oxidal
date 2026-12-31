@@ -543,9 +543,10 @@
   .gig-study .gig-cue h1 {
     --gig-single: 2;
   }
+  /* Fonts differ between phones, so the full view keeps some height spare. */
   .gig-study[data-full] .gig-cue h1 {
-    --gig-room: 20vh;
-    --gig-cap: 10vh;
+    --gig-room: 16vh;
+    --gig-cap: 8vh;
   }
   .gig-study[data-alarm] .gig-cue h1 {
     --gig-room: 24vh;

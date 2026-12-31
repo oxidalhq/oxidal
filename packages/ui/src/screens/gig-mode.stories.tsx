@@ -550,6 +550,11 @@ export const AtlasCoverFull: Story = {
   args: { scenario: 'Library', full: true },
   play: checkFit,
 };
+export const AtlasPhoneFull: Story = {
+  globals: { viewport: { value: 'iphone16', isRotated: false } },
+  args: { scenario: 'Library', full: true },
+  play: checkFit,
+};
 export const OfflineLandscapeFull: Story = {
   globals: { viewport: { value: 'foldCover', isRotated: true } },
   args: { scenario: 'Offline', full: true },
