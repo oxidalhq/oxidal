@@ -907,10 +907,10 @@ impl Tools {
         let (mut recipe, lost) = self.open_recipe(&revision, manifest)?;
         let mine = edit::is_mine(manifest);
         let shown = self.shown_name(&revision, manifest)?;
-        recipe["name"] = json!(shown.trim_start_matches("Oxidal · "));
-        edit::patch(&mut recipe, list(args, "changes"))?;
         // Saving over a preset must not lose a setting of the player's.
         let in_place = mine && lost.is_empty() && args["as_copy"] != true;
+        recipe["name"] = json!(edit::name_for(&shown, in_place));
+        edit::patch(&mut recipe, list(args, "changes"))?;
         if in_place {
             recipe["replaces"] = json!(revision);
         } else {

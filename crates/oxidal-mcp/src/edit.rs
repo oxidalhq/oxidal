@@ -41,6 +41,15 @@ pub fn open(manifest: &Value, shelf: &Shelf) -> Result<(Value, Vec<String>), Str
     }
     .read()
 }
+/// A copy of one of Oxidal's sounds is the player's, so it does not carry
+/// Oxidal's name. A new version keeps the name as the player has it.
+pub fn name_for(shown: &str, in_place: bool) -> &str {
+    if in_place {
+        shown
+    } else {
+        shown.trim_start_matches("Oxidal · ")
+    }
+}
 /// An effect can gain a control after a preset was saved. The preset then plays
 /// it at its usual value, so that alone does not make the preset a changed one.
 fn leave_out_new_controls(again: &mut Value, saved: &Value, shelf: &Shelf) {
@@ -902,6 +911,14 @@ mod tests {
             [[0, 0, 0, 1000], [0, 0, 900, 675], [1000, 1000, 200, 200]]
         );
         assert_eq!(paths(&a), paths(&b));
+    }
+    #[test]
+    fn a_new_version_keeps_its_name() {
+        assert_eq!(
+            name_for("Oxidal · Lead · Live", true),
+            "Oxidal · Lead · Live"
+        );
+        assert_eq!(name_for("Oxidal · Lead", false), "Lead");
     }
     #[test]
     fn scenes_take_the_level_that_the_device_plays() {
