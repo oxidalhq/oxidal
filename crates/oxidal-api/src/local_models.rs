@@ -130,9 +130,8 @@ pub(super) async fn capture_levels(
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> Response {
     let root = shared.config.preset_dir.join("audition-models");
-    let permit = match shared.bundle_work.clone().try_acquire_owned() {
-        Ok(p) => p,
-        Err(_) => return failure(StatusCode::CONFLICT, "A library file is being checked"),
+    let Some(permit) = crate::rig_library::turn(&shared.bundle_work).await else {
+        return failure(StatusCode::CONFLICT, "A library file is being checked");
     };
     let access = shared.library_access.clone().read_owned().await;
     match tokio::task::spawn_blocking(move || {

@@ -204,7 +204,7 @@ fn update(root: &Path, command: BlockSettingsCommand) -> Result<BlockSettingsLib
 }
 
 pub async fn list(State(shared): State<Arc<Shared>>) -> Response {
-    rig_library::job(shared, true, |root| read(&root)).await
+    rig_library::job(shared, |root| read(&root)).await
 }
 
 pub async fn change(
@@ -249,5 +249,5 @@ pub async fn change(
             );
         }
     }
-    rig_library::job(shared, false, |root| update(&root, command)).await
+    rig_library::job(shared, |root| update(&root, command)).await
 }

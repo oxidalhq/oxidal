@@ -181,11 +181,11 @@ impl Drop for Scratch {
 
 async fn create(shared: Arc<Shared>, mut request: CaptureRigRequest) -> Result<RigDocument, Error> {
     request.validate()?;
-    let permit = shared
-        .bundle_work
-        .clone()
-        .try_acquire_owned()
-        .map_err(|_| Error::Conflict("A preset library operation is already in progress"))?;
+    let permit = crate::rig_library::turn(&shared.bundle_work)
+        .await
+        .ok_or(Error::Conflict(
+            "A preset library operation is already in progress",
+        ))?;
     let library = shared.library_access.clone().read_owned().await;
     let root = fs::canonicalize(&shared.config.preset_dir)?;
     let work = root.join("capture-builds");

@@ -305,7 +305,7 @@ async fn duplicate(shared: Arc<Shared>, request: oxidal_presets::LibraryUpdate) 
             "Only presets in Mine can be duplicated; open a TONE3000 original and use Save copy",
         );
     }
-    let Ok(permit) = shared.bundle_work.clone().try_acquire_owned() else {
+    let Some(permit) = crate::rig_library::turn(&shared.bundle_work).await else {
         return failure(
             StatusCode::CONFLICT,
             "Preset library operation already in progress",

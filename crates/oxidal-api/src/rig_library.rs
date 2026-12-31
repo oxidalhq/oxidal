@@ -239,7 +239,7 @@ pub struct RigNativeSource {
     pub source: ResourceSource,
 }
 pub async fn native_sources(State(shared): State<Arc<Shared>>) -> Response {
-    job(shared, true, move |root| {
+    job(shared, move |root| {
         let catalog = oxidal_presets::CatalogStore::open(root.clone())?;
         let originals = Store::new(root.clone())
             .list()?
@@ -319,25 +319,26 @@ fn valid_revision(s: &str) -> bool {
         && s.bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
-pub(crate) async fn job<F, T>(shared: Arc<Shared>, read_only: bool, operation: F) -> Response
+/// The next turn with the preset files. Short reads overlap while a screen
+/// opens, and playing an Oxidal sound first saves its copy: a request waits for
+/// those instead of being refused.
+pub(crate) async fn turn(
+    work: &Arc<tokio::sync::Semaphore>,
+) -> Option<tokio::sync::OwnedSemaphorePermit> {
+    tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        work.clone().acquire_owned(),
+    )
+    .await
+    .ok()?
+    .ok()
+}
+pub(crate) async fn job<F, T>(shared: Arc<Shared>, operation: F) -> Response
 where
     F: FnOnce(PathBuf) -> Result<T, Error> + Send + 'static,
     T: Serialize + Send + 'static,
 {
-    // Reads may overlap during navigation/React remounts. Queue their lightweight
-    // declarations briefly; publication still refuses a competing large request.
-    let permit = if read_only {
-        tokio::time::timeout(
-            std::time::Duration::from_secs(5),
-            shared.bundle_work.clone().acquire_owned(),
-        )
-        .await
-        .ok()
-        .and_then(Result::ok)
-    } else {
-        shared.bundle_work.clone().try_acquire_owned().ok()
-    };
-    let Some(permit) = permit else {
+    let Some(permit) = turn(&shared.bundle_work).await else {
         return failure(
             StatusCode::CONFLICT,
             "Preset library operation already in progress",
@@ -452,7 +453,7 @@ pub async fn list(
     if !(1..=500).contains(&limit) {
         return failure(StatusCode::UNPROCESSABLE_ENTITY, "Invalid rig page size");
     }
-    job(shared, true, move |root| {
+    job(shared, move |root| {
         let presets = entries(&root)?;
         let catalog = oxidal_presets::CatalogStore::open(root.clone())?;
         let kind = oxidal_presets::LibraryKind::Rig;
@@ -508,7 +509,7 @@ pub async fn import_resource(
         return failure(StatusCode::UNPROCESSABLE_ENTITY, "Invalid preset resource");
     }
     let presets = shared.presets.clone();
-    job(shared, true, move |root| {
+    job(shared, move |root| {
         let bundle = BundleStore::new(root.join("bundles")).read(&revision)?;
         let declared = bundle
             .manifest()
@@ -533,7 +534,7 @@ pub async fn import_resource(
     .await
 }
 pub async fn read(State(shared): State<Arc<Shared>>, Path(revision): Path<String>) -> Response {
-    job(shared, true, move |root| {
+    job(shared, move |root| {
         let b = BundleStore::new(root.join("bundles")).read(&revision)?;
         Ok(RigDocument {
             revision,
@@ -549,7 +550,7 @@ pub async fn blocks(State(shared): State<Arc<Shared>>, Path(revision): Path<Stri
     if !valid_revision(&revision) {
         return failure(StatusCode::UNPROCESSABLE_ENTITY, "Invalid rig revision");
     }
-    job(shared, true, move |root| {
+    job(shared, move |root| {
         let bundle = BundleStore::new(root.join("bundles")).read(&revision)?;
         let mut blocks = std::collections::BTreeMap::new();
         for resource in &bundle.manifest().resources {
@@ -571,7 +572,7 @@ pub async fn sleep_plan(
     if !valid_revision(&revision) {
         return failure(StatusCode::UNPROCESSABLE_ENTITY, "Invalid rig revision");
     }
-    job(shared, true, move |root| {
+    job(shared, move |root| {
         let manifest = BundleStore::new(root.join("bundles")).manifest(&revision)?;
         manifest.check_required_extensions()?;
         Ok::<RigSleepPlan, Error>(manifest.preview_sleep_branches())
@@ -638,7 +639,7 @@ pub async fn publish(
     let calibration = shared.calibration.clone();
     let mono = shared.levels.current().mono;
     let worker = shared.clone();
-    job(shared, false, move |root| {
+    job(shared, move |root| {
         if request.working && (request.source.is_none() || request.version_target.is_some()) {
             return Err(Error::Invalid("A working copy names its source"));
         }
@@ -1008,5 +1009,23 @@ mod chain_block_tests {
                 ("urn:echo".to_string(), false),
             ]
         );
+    }
+}
+
+#[cfg(test)]
+mod turn_tests {
+    #[tokio::test(start_paused = true)]
+    async fn a_library_change_waits_for_a_short_read_but_not_for_ever() {
+        let work = std::sync::Arc::new(tokio::sync::Semaphore::new(1));
+        let read = super::turn(&work).await.unwrap();
+        let change = tokio::spawn({
+            let work = work.clone();
+            async move { super::turn(&work).await.is_some() }
+        });
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        drop(read);
+        assert!(change.await.unwrap());
+        let _long = super::turn(&work).await.unwrap();
+        assert!(super::turn(&work).await.is_none());
     }
 }
