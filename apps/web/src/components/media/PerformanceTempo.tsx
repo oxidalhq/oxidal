@@ -48,7 +48,8 @@ export function PerformanceTempo() {
         onSelect={(source) => {
           if (tempo)
             void submit(
-              source === 'tap'
+              // Choosing Tap brings back its last tempo; pressing it again taps.
+              source === 'tap' && tempo.source === 'tap'
                 ? { kind: 'tap' }
                 : { kind: 'select', source, expected_revision: tempo.revision },
             );

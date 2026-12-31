@@ -1029,11 +1029,13 @@ async fn device_tempo_agrees_for_viewers_and_restores_preset_on_song_stop() {
     );
     let (_, stopped) = json_request(&app, "GET", "/tempo", Value::Null).await;
     assert_eq!(stopped["source"], "preset");
-    let (status, tapped) = json_request(&app, "POST", "/tempo", json!({"kind":"tap"})).await;
-    assert_eq!(status, 200, "{tapped}");
-    assert_eq!(tapped["source"], "tap");
+    // One press alone changes nothing.
+    let (status, pressed) = json_request(&app, "POST", "/tempo", json!({"kind":"tap"})).await;
+    assert_eq!(status, 200, "{pressed}");
+    assert_eq!(pressed, stopped);
     tokio::time::sleep(Duration::from_millis(500)).await;
     let (_, tapped) = json_request(&other, "POST", "/tempo", json!({"kind":"tap"})).await;
+    assert_eq!(tapped["source"], "tap");
     let bpm = tapped["bpm"].as_f64().unwrap();
     assert!((40.0..=130.0).contains(&bpm), "{tapped}");
     assert_eq!(

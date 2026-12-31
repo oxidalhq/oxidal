@@ -22,6 +22,8 @@ export type StageState = {
   playing: boolean;
   loop: boolean;
   bpm?: number | null;
+  /** The first press of Tap was heard; the next one sets the tempo. */
+  tapAgain?: boolean;
 };
 
 function describe(
@@ -51,7 +53,11 @@ function describe(
       return { label: 'Tuner', on: state.tuner };
     case 'tap':
       return {
-        label: state.bpm == null ? 'Tap tempo' : `Tap ${Math.round(state.bpm)}`,
+        label: state.tapAgain
+          ? 'Tap again'
+          : state.bpm == null
+            ? 'Tap tempo'
+            : `Tap ${Math.round(state.bpm)}`,
         on: false,
       };
     case 'boost':

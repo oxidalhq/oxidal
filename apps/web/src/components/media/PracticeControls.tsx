@@ -77,6 +77,7 @@ export function PracticeControls() {
     if (manualFirst !== null) setFirst(manualFirst);
   }
   const bpmEdited = useRef(false);
+  const lastTap = useRef(-Infinity);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
 
@@ -192,8 +193,12 @@ export function PracticeControls() {
   async function tap() {
     setError('');
     try {
+      const now = performance.now();
+      const second = now - lastTap.current <= 1500;
+      lastTap.current = now;
       const state = await sendTempo({ kind: 'tap' });
-      if (state.bpm != null) {
+      // One press measures nothing, so the click keeps its tempo.
+      if (second && state.source === 'tap' && state.bpm != null) {
         setBpm(state.bpm);
         setFollow(false);
         updateClick({ bpm: state.bpm, follow: false });

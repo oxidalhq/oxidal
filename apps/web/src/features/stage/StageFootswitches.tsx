@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
   CONTROLLERS,
@@ -51,6 +51,10 @@ export function StageFootswitches({
   const media = useSessionMedia();
   const [error, setError] = useState('');
   const tapPending = useRef(false);
+  const [tapAgain, setTapAgain] = useState(false);
+  const tapping = useRef(false);
+  const tapTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(tapTimer.current), []);
   const boostPending = useRef(false);
   const play = media.shown === 'playing' || media.shown === 'stalled';
   const canPlay =
@@ -103,6 +107,15 @@ export function StageFootswitches({
     if (!tempo || tapPending.current) return;
     tapPending.current = true;
     setError('');
+    // The device sets the tempo on the second press, within 1.5 seconds.
+    const first = !tapping.current;
+    tapping.current = true;
+    clearTimeout(tapTimer.current);
+    setTapAgain(first);
+    tapTimer.current = setTimeout(() => {
+      tapping.current = false;
+      setTapAgain(false);
+    }, 1500);
     try {
       await sendTempo({ kind: 'tap' });
     } catch (cause) {
@@ -135,6 +148,7 @@ export function StageFootswitches({
               playing: play,
               loop: media.player?.repeat ?? false,
               bpm: tempo?.bpm,
+              tapAgain,
             }}
             disabled={disabled || loading}
             onAction={(action) => {

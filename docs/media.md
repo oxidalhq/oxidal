@@ -549,6 +549,8 @@ The device holds one tempo source for every connected screen.
   dotted eighth, an eighth or an eighth-note triplet. It applies only while Tap
   is the source.
 - These settings do not change the preset's saved tempo or controls.
+- One press of **Tap** changes nothing, so a press by accident is safe. The
+  second press, 0.25 to 1.5 seconds later, sets the tempo.
 - A scene change keeps Tap.
 - Stopping the backing track returns Song to Preset. Tap stays active.
 - A missing tempo, or presets with conflicting tempos, show as unavailable.

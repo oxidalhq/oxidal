@@ -415,6 +415,21 @@ export const SongTempo: Story = {
   },
 };
 
+/** After one press of Tap; the next press sets the tempo. */
+export const TapAgain: Story = {
+  name: 'Tap switch after one press',
+  render: () => (
+    <Footswitches
+      profile={CONTROLLERS.find((c) => c.id === 'four')!}
+      state={{ ...STAGE, bpm: 96, tapAgain: true }}
+      onAction={() => {}}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText(/Tap again/)).toBeVisible();
+  },
+};
+
 export const Phone: Story = {
   render: () => <Metronome />,
   globals: { viewport: { value: 'foldCover' } },

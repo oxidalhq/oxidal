@@ -2516,14 +2516,18 @@ async fn builds_four_capture_scenes_offline_and_reopens_with_a_conditional_cabin
     let press = |gesture: &str, pressed: bool, session: &Value| {
         c.post(format!("{url}/{path}/action")).json(&json!({"profile":"four","position":2,"gesture":gesture,"pressed":pressed,"session":session,"revision":layout["revision"],"performer":"stage-test"})).send()
     };
-    assert!(
-        press("tap", true, &session)
-            .await
-            .unwrap()
-            .status()
-            .is_success()
-    );
-    assert_eq!(get(&c, &url, "tempo").await["tap_note"], "dotted_eighth");
+    // The switch's note arrives with the tempo, on the second press.
+    for note in [Value::Null, json!("dotted_eighth")] {
+        assert!(
+            press("tap", true, &session)
+                .await
+                .unwrap()
+                .status()
+                .is_success()
+        );
+        assert_eq!(get(&c, &url, "tempo").await["tap_note"], note);
+        tokio::time::sleep(Duration::from_millis(400)).await;
+    }
     let freeze = |state: &Value| {
         state["control"]["controls"]
             .as_array()

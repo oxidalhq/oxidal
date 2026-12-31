@@ -15360,8 +15360,17 @@
       "required": ["asset", "rate", "frames", "name", "a"]
     },
     "SelectTempoSource": {
-      "type": "string",
-      "enum": ["song", "preset"]
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": ["song", "preset"]
+        },
+        {
+          "description": "The last tapped or typed tempo.",
+          "type": "string",
+          "const": "tap"
+        }
+      ]
     },
     "SetOccurrence": {
       "type": "object",
@@ -17863,6 +17872,7 @@
     "TempoCommand": {
       "oneOf": [
         {
+          "description": "One press of Tap. The second press, 0.25 to 1.5 seconds later, sets the\ntempo; a single press changes nothing.",
           "type": "object",
           "properties": {
             "kind": {

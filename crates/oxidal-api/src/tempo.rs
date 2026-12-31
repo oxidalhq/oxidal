@@ -35,6 +35,8 @@ pub enum TempoSource {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SelectTempoSource {
+    /// The last tapped or typed tempo.
+    Tap,
     Song,
     Preset,
 }
@@ -42,11 +44,11 @@ pub enum SelectTempoSource {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum TempoCommand {
+    /// One press of Tap. The second press, 0.25 to 1.5 seconds later, sets the
+    /// tempo; a single press changes nothing.
     Tap,
     /// Set the tempo directly (40 to 240 BPM). It becomes the Tap tempo.
-    Set {
-        bpm: f32,
-    },
+    Set { bpm: f32 },
     SetTapNote {
         tap_note: Option<TapNote>,
         expected_revision: u64,
@@ -81,7 +83,7 @@ struct Saved {
 
 fn unavailable(source: TempoSource) -> &'static str {
     match source {
-        TempoSource::Tap => "Tap again to measure the tempo",
+        TempoSource::Tap => "Tap twice to set a tempo",
         TempoSource::Song => "No cued track with an available tempo from 40 to 240 BPM",
         TempoSource::Preset => "No single confirmed preset tempo",
     }
@@ -152,17 +154,17 @@ struct Inner {
 }
 
 impl Inner {
+    /// The tempo after a press at `at`. A single press, or one after a long
+    /// pause, only starts the measurement.
     fn tap(&mut self, at: Instant) -> Saved {
         let mut saved = self.saved;
         if self.taps.back().is_some_and(|last| at < *last) {
             return saved;
         }
-        if saved.source != TempoSource::Tap
-            || self.taps.back().is_some_and(|previous| {
-                !(Duration::from_millis(250)..=Duration::from_millis(1500))
-                    .contains(&at.saturating_duration_since(*previous))
-            })
-        {
+        if self.taps.back().is_some_and(|previous| {
+            !(Duration::from_millis(250)..=Duration::from_millis(1500))
+                .contains(&at.saturating_duration_since(*previous))
+        }) {
             self.taps.clear();
         }
         if self.taps.len() == 5 {
@@ -181,9 +183,11 @@ impl Inner {
             values.sort_by(f32::total_cmp);
             let middle = (values[(values.len() - 1) / 2] + values[values.len() / 2]) * 0.5;
             let bpm = (600.0 / middle).round() / 10.0;
-            saved.tap = Some(bpm).filter(|&value| valid(value)).or(saved.tap);
+            if valid(bpm) {
+                saved.tap = Some(bpm);
+                saved.source = TempoSource::Tap;
+            }
         }
-        saved.source = TempoSource::Tap;
         saved
     }
 }
@@ -309,7 +313,9 @@ impl Tempo {
         let saved = match command {
             TempoCommand::Tap => {
                 let mut saved = inner.tap(at);
-                if let Some((note, _, _)) = switch {
+                if let Some((note, _, _)) = switch
+                    && inner.taps.len() > 1
+                {
                     saved.tap_note = Some(note);
                 }
                 saved
@@ -345,6 +351,7 @@ impl Tempo {
                 inner.taps.clear();
                 Saved {
                     source: match source {
+                        SelectTempoSource::Tap => TempoSource::Tap,
                         SelectTempoSource::Song => TempoSource::Song,
                         SelectTempoSource::Preset => TempoSource::Preset,
                     },
@@ -626,8 +633,7 @@ mod tests {
         let mut inner = Inner::default();
         let start = Instant::now();
         inner.saved = inner.tap(start);
-        assert_eq!(inner.saved.source, TempoSource::Tap);
-        assert!(inner.saved.tap.is_none());
+        assert_eq!(inner.saved, Saved::default());
         inner.saved = inner.tap(start + Duration::from_millis(500));
         assert_eq!(inner.saved.tap, Some(120.0));
         inner.saved = inner.tap(start + Duration::from_millis(1000));
@@ -637,5 +643,24 @@ mod tests {
         assert_eq!(inner.saved.tap, Some(120.0));
         inner.saved = inner.tap(start + Duration::from_millis(6000));
         assert_eq!(inner.saved.tap, Some(60.0));
+    }
+
+    #[test]
+    fn one_press_keeps_the_playing_tempo_even_with_an_old_tap() {
+        let start = Instant::now();
+        for source in [TempoSource::Song, TempoSource::Preset, TempoSource::Tap] {
+            let saved = Saved {
+                source,
+                tap: Some(93.0),
+                ..Default::default()
+            };
+            let mut inner = Inner {
+                saved,
+                ..Default::default()
+            };
+            assert_eq!(inner.tap(start), saved);
+            let set = inner.tap(start + Duration::from_millis(500));
+            assert_eq!((set.source, set.tap), (TempoSource::Tap, Some(120.0)));
+        }
     }
 }

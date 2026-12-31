@@ -331,7 +331,7 @@ rig at the same scene, with your pins in place.
 
 - Choose **Four switches** or **Ten switches** for the on-screen board.
 - **Edit preset switches** sets what a tap or a hold does for this preset:
-  **Tap tempo** with a note division, or a Bloom Freeze or Echo Hold control.
+  **Tap tempo** with a note division (press it twice), or a Bloom Freeze or Echo Hold control.
 - A Freeze can toggle, or stay on only while you hold.
 - To pair a foot controller, choose **Listen for MIDI switch**, press the
   switch, then check its port, channel and CC under **Physical MIDI input**.

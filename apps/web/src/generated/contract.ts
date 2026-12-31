@@ -1570,7 +1570,7 @@ export type TempoCommand =
       kind: 'select';
       source: SelectTempoSource;
     };
-export type SelectTempoSource = 'song' | 'preset';
+export type SelectTempoSource = ('song' | 'preset') | 'tap';
 export type TerminalCommand =
   | {
       cursor: number;

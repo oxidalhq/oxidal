@@ -2,7 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import {
@@ -18,6 +24,7 @@ import {
   presetDetails,
   presetLibrary,
   rigLibrary,
+  sendTempo,
 } from './api';
 import {
   SessionMediaContext,
@@ -29,6 +36,7 @@ import { PerformView } from './PerformView';
 vi.mock('./api', () => ({
   midiPosition: vi.fn(),
   boostMidi: vi.fn(),
+  sendTempo: vi.fn(),
   muteMidi: vi.fn(),
   navigateMidi: vi.fn(),
   monitoring: vi.fn(),
@@ -275,6 +283,30 @@ it('shows boost from the worker and sends one Stage press', async () => {
   expect(button).toHaveAttribute('aria-pressed', 'false');
   view.rerender(<StageFootswitches {...props} boost />);
   expect(button).toHaveAttribute('aria-pressed', 'true');
+});
+
+it('asks for a second press of Tap, then shows the tempo again', () => {
+  vi.useFakeTimers();
+  try {
+    render(
+      <StageFootswitches
+        layout="ten"
+        blocks={[]}
+        disabled={false}
+        tempo={{ bpm: 96 }}
+        onStep={vi.fn()}
+        onToggle={vi.fn()}
+      />,
+    );
+    const pad = screen.getByRole('button', { name: /Tap 96/ });
+    fireEvent.click(pad);
+    expect(pad).toHaveTextContent('Tap again');
+    expect(sendTempo).toHaveBeenCalledExactlyOnceWith({ kind: 'tap' });
+    act(() => vi.advanceTimersByTime(1500));
+    expect(pad).toHaveTextContent('Tap 96');
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('holds A for Boost on four switches without also selecting its scene', () => {
