@@ -116,6 +116,7 @@ import { leaveScreen } from './lib/leaveGuard';
 import { publishPlayer } from './lib/playerFeed';
 import { writeSessionState } from './lib/sessionState';
 import { publishVenue } from './lib/venueFeed';
+import { LibraryBackup } from './LibraryBackup';
 import { LiveRig } from './LiveRig';
 import { MidiSettings } from './MidiSettings';
 import { refreshMonitorFeed } from './monitorFeed';
@@ -1452,17 +1453,8 @@ function InstrumentApp({
                     )}
                     {settingsSection === 'maintenance' && (
                       <>
+                        <LibraryBackup connected={connected} />
                         <SettingGroup title="Storage">
-                          <SettingRow
-                            label="Backup"
-                            caption="Presets, set lists, descriptions, MIDI maps and local NAM and IR files."
-                          >
-                            <Button size="sm" variant="outline" asChild>
-                              <a href="/api/v1/backup/library" download>
-                                Download backup
-                              </a>
-                            </Button>
-                          </SettingRow>
                           <SettingRow
                             label="Restore chord sheets"
                             caption="Open Songbook to review and restore a Songbook JSON backup."

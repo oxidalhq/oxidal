@@ -137,10 +137,32 @@ test('maintenance opens the Songbook JSON restore review', async ({ page }) => {
   await page.route('**/api/v1/media/sheets/links', (route) =>
     route.fulfill({ json: { registry_revision: '', links: [] } }),
   );
+  await page.route('**/api/v1/backup/sizes', (route) =>
+    route.fulfill({
+      json: {
+        library_bytes: 880_000_000,
+        recordings_bytes: 1_900_000_000,
+        recordings: 14,
+        media: true,
+      },
+    }),
+  );
+  await page.route('**/api/v1/restore', (route) =>
+    route.fulfill({ json: { restore: null, unfinished: false } }),
+  );
   await page.goto('/#settings/maintenance');
-  await expect(
-    page.getByRole('link', { name: 'Download backup' }),
-  ).toHaveAttribute('href', '/api/v1/backup/library');
+  const download = page.getByRole('link', { name: 'Download backup' });
+  await expect(download).toHaveAttribute(
+    'href',
+    '/api/v1/backup/library?recordings=true',
+  );
+  await page
+    .getByRole('switch', { name: 'Save recordings and stems too' })
+    .click();
+  await expect(download).toHaveAttribute(
+    'href',
+    '/api/v1/backup/library?recordings=false',
+  );
   await page.getByRole('link', { name: 'Open Songbook' }).click();
   await expect(page).toHaveURL(/#library\/songbook$/);
   // Restore is in the Backup and restore row under the Songbook.

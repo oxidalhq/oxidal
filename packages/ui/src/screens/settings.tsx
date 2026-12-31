@@ -42,6 +42,7 @@ import {
   PluginPacksDemo,
 } from '../patterns/engine-settings.demo';
 import { SoundCheck } from '../patterns/guitar-tools';
+import { LibraryBackup } from '../patterns/library-backup';
 import { NetworkSettingsDemo } from '../patterns/network-settings.demo';
 import { useWakePreview } from '../patterns/screen-awake.demo';
 import {
@@ -216,22 +217,29 @@ function Device() {
 }
 
 function Maintenance() {
+  const [recordings, setRecordings] = useState(true);
   return (
     <>
+      <LibraryBackup
+        size={{
+          library: '880 MB',
+          recordings: { count: 14, size: '1.9 GB' },
+        }}
+        recordings={recordings}
+        onRecordings={setRecordings}
+        href="#backup"
+        load={null}
+        onFile={() => {}}
+        onAdd={() => {}}
+        onCancel={() => {}}
+        onClose={() => {}}
+      />
       <SettingGroup title="Storage">
         <SettingRow
           label="Used"
           caption="Models 2.1 GB · tracks and stems 4.8 GB · recordings 0.3 GB"
         >
           <Readout size="sm">7.2 / 28 GB</Readout>
-        </SettingRow>
-        <SettingRow
-          label="Backup"
-          caption="Presets, set lists, descriptions, MIDI maps and local NAM and IR files."
-        >
-          <Button size="sm" variant="outline">
-            Download backup
-          </Button>
         </SettingRow>
         <SettingRow
           label="Restore chord sheets"

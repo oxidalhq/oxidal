@@ -134,17 +134,12 @@ async function openMenu() {
     await screen.findByRole('button', { name: 'More set list actions' }),
   );
 }
-it('offers a streamed library backup without account sessions', async () => {
+it('leads to the page that saves and loads backups', async () => {
   await view();
   await openMenu();
-  const link = screen.getByRole('menuitem', { name: 'Download backup' });
-  expect(link).toHaveAttribute('href', '/api/v1/backup/library');
-  expect(link).toHaveAttribute(
-    'title',
-    expect.stringMatching(
-      /Account sign-in and diagnostic history stay on this unit/,
-    ),
-  );
+  expect(
+    screen.getByRole('menuitem', { name: 'Back up or load…' }),
+  ).toHaveAttribute('href', '#settings/maintenance');
 });
 it('touch needs a hold and does not reorder when the gesture moves before it', async () => {
   const handle = await view();

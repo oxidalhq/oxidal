@@ -236,12 +236,8 @@ export function LibraryManagement({
         Show removed
       </DropdownMenuItem>
       <DropdownMenuItem asChild>
-        <a
-          href="/api/v1/backup/library"
-          download
-          title="Backup includes presets, set-list order, descriptions, MIDI maps and separate NAM/IR files. Account sign-in and diagnostic history stay on this unit."
-        >
-          <DownloadSimple aria-hidden="true" /> Download backup
+        <a href="#settings/maintenance">
+          <DownloadSimple aria-hidden="true" /> Back up or load…
         </a>
       </DropdownMenuItem>
     </>

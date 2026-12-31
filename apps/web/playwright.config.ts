@@ -25,8 +25,8 @@ const chainView = process.env.OXIDAL_E2E_CHAIN_VIEW === 'map' ? 'map' : 'tree';
 // Reuse the native load/edit/save scenario on each device when explicitly enabled.
 const deviceCoverage = {
   testMatch:
-    /(device-layout|presets|library|monitor|debug|account|network|storage|media|venue|oxidal-sounds|scenes|songbook)\.spec\.ts/,
-  grep: /backing|venue EQ|library sections|new preset creates|sounds deletes|protect refuses|live model comparison|network setup|storage protection|mixed rig authoring|graph authoring|TONE3000 account|rig controls follow|device portrait|folding and unfolding|stage display|touch adjustment|native editor loads|playback lifecycle|monitor shows|asset artwork|interactive terminal|songbook/,
+    /(device-layout|presets|library|monitor|debug|account|network|storage|media|venue|oxidal-sounds|scenes|songbook|library-backup)\.spec\.ts/,
+  grep: /backing|library backup|dry guitar|venue EQ|library sections|new preset creates|sounds deletes|protect refuses|live model comparison|network setup|storage protection|mixed rig authoring|graph authoring|TONE3000 account|rig controls follow|device portrait|folding and unfolding|stage display|touch adjustment|native editor loads|playback lifecycle|monitor shows|asset artwork|interactive terminal|songbook/,
 };
 
 export default defineConfig({

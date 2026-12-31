@@ -2750,6 +2750,95 @@ export const chordSheetExport = (id: string) =>
   `/api/v1/media/sheets/${encodeURIComponent(id)}/export`;
 export const chordSheetBackup = '/api/v1/media/sheets/backup';
 
+export type BackupSizes = Contract['backup_sizes'];
+export type RestoreStatus = Contract['restore_status'];
+export type RestoreState = NonNullable<RestoreStatus['restore']>;
+const backupSizesValidator = ajv.compile<BackupSizes>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/BackupSizes',
+});
+const restoreStatusValidator = ajv.compile<RestoreStatus>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/RestoreStatus',
+});
+const restoreStateValidator = ajv.compile<RestoreState>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/RestoreState',
+});
+function restoreBody(body: unknown): RestoreState {
+  if (!restoreStateValidator(body))
+    throw new Error('Incompatible backup response');
+  return body;
+}
+
+/** The whole library as one file, streamed by the device.
+ * @see docs/library.md#library-backup
+ */
+export const libraryBackup = (recordings: boolean) =>
+  `/api/v1/backup/library?recordings=${recordings}`;
+export async function backupSizes(): Promise<BackupSizes> {
+  const body = await presetResponse(await fetch('/api/v1/backup/sizes'));
+  if (!backupSizesValidator(body))
+    throw new Error('Incompatible backup response');
+  return body;
+}
+export async function restoreStatus(): Promise<RestoreStatus> {
+  const body = await presetResponse(
+    await fetch('/api/v1/restore', { cache: 'no-store' }),
+  );
+  if (!restoreStatusValidator(body))
+    throw new Error('Incompatible backup response');
+  return body;
+}
+/** Starts a load, or continues the open one for the same file. */
+export async function startRestore(
+  name: string,
+  bytes: number,
+): Promise<RestoreState> {
+  return restoreBody(
+    await presetResponse(
+      await fetch('/api/v1/restore', json('POST', { name, bytes })),
+    ),
+  );
+}
+/** Sends one piece. A piece at the wrong place answers where to continue. */
+export async function sendRestorePiece(
+  id: string,
+  offset: number,
+  piece: Blob,
+  signal?: AbortSignal,
+): Promise<RestoreState> {
+  const response = await fetch(
+    `/api/v1/restore/${encodeURIComponent(id)}?offset=${offset}`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: piece,
+      signal,
+    },
+  );
+  if (response.status === 409) {
+    const body: unknown = await response.json().catch(() => null);
+    if (restoreStateValidator(body)) return body;
+    throw deviceError(body, 409, 'The device is busy');
+  }
+  return restoreBody(await presetResponse(response));
+}
+export async function applyRestore(id: string): Promise<RestoreState> {
+  return restoreBody(
+    await presetResponse(
+      await fetch(`/api/v1/restore/${encodeURIComponent(id)}/apply`, {
+        method: 'POST',
+      }),
+    ),
+  );
+}
+/** Cancels the open load, or closes the message of one that is over. */
+export async function closeRestore(): Promise<void> {
+  const response = await fetch('/api/v1/restore', { method: 'DELETE' });
+  if (!response.ok) await presetResponse(response);
+}
+
 export type AudioChangeState = Contract['audio_change_state'];
 export type AudioChangeRequest = Contract['audio_change_request'];
 const audioChangeValidator = ajv.compile<AudioChangeState>({
