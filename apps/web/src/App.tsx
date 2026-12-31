@@ -133,6 +133,7 @@ import { OPEN_TUNER_EVENT, requestTuner } from './tunerNavigation';
 import { GUITARS_CHANGED_EVENT } from './useGuitars';
 import { useResourceStatus } from './useResourceStatus';
 import { useScreenSession } from './useScreenSession';
+import { useStreamRecovery } from './useStreamRecovery';
 import {
   replaceWorkspaceLocation,
   useSectionLocation,
@@ -367,6 +368,8 @@ function InstrumentApp({
     }
   }, []);
 
+  const reopenStream = useRef(() => {});
+  useStreamRecovery(reopenStream);
   useEffect(() => {
     let active = true;
     let events: EventSource | null = null;
@@ -468,9 +471,11 @@ function InstrumentApp({
     };
     window.addEventListener('offline', offline);
     window.addEventListener('online', open);
+    reopenStream.current = open;
     open();
     return () => {
       active = false;
+      reopenStream.current = () => {};
       clearTimeout(retry);
       events?.close();
       window.removeEventListener('offline', offline);

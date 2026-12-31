@@ -540,6 +540,8 @@ Classic keeps the chain in a panel with a floating bar at the top.
 
 ## If something goes wrong
 
+- **The phone slept or lost Wi-Fi.** The page connects again by itself and shows
+  what is playing now. Taps made while it was away are not sent later.
 - **A screen fails to load.** Choose **Reload interface**. The sound keeps
   playing.
 - **You leave an unsaved Venue EQ edit.** **Keep editing** returns to it.

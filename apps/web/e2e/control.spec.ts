@@ -279,6 +279,35 @@ test('disconnect disables edits and reconnect restores the authoritative snapsho
   await expect(namLevel).toBeEnabled();
 });
 
+test('the live view opens its connection again after the phone slept', async ({
+  page,
+}) => {
+  await page.clock.install();
+  let streams = 0;
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/v1/events') streams += 1;
+  });
+  await page.goto('/');
+  await expect.poll(() => streams).toBeGreaterThan(0);
+  const show = (hidden: boolean) =>
+    page.evaluate((hidden) => {
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        value: hidden,
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  const before = streams;
+  await show(true);
+  await page.clock.fastForward(3000);
+  await show(false);
+  expect(streams).toBe(before);
+  await show(true);
+  await page.clock.fastForward(60000);
+  await show(false);
+  await expect.poll(() => streams).toBe(before + 1);
+});
+
 test('a failed editor download keeps navigation and device readback available', async ({
   page,
 }) => {
