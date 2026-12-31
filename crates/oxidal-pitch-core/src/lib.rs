@@ -7,13 +7,19 @@
 //! A shared pair of moving read heads keeps both channels in phase.
 //! See docs/native-pitch.md for the difference between live and preset timing.
 mod filter;
+mod pick;
 mod search;
+mod tone;
 use filter::{Coefficients, Ramp, Section};
+use pick::Picks;
 use search::{Detector, Search};
+use tone::{Correction, Tone};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Window {
     Live,
+    /// Long enough for a low chord to repeat, with fresh picks brought forward.
+    Smooth,
     Ms20,
     Ms30,
     Ms40,
@@ -23,6 +29,7 @@ impl Window {
     fn bounds(self, rate: f64) -> (i64, i64) {
         let (low, high) = match self {
             Self::Live => (1, 18),
+            Self::Smooth => (1, 30),
             Self::Ms20 => (2, 20),
             Self::Ms30 => (2, 30),
             Self::Ms40 => (2, 40),
@@ -33,9 +40,31 @@ impl Window {
             (rate * high as f64 * 0.001) as i64,
         )
     }
+    /// The middle of the moving tap. `Smooth` reports the usual delay of a
+    /// pick instead, because it brings each pick forward.
     pub fn latency(self, rate: f64) -> u32 {
+        if self == Self::Smooth {
+            return (rate * 0.005) as u32;
+        }
         let (a, b) = self.bounds(rate);
         ((a + b) / 2) as u32
+    }
+}
+
+/// The settings of a shift on the live guitar. Zero semitones is bypass.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LiveShift {
+    pub semitones: i8,
+    pub smooth: bool,
+    pub keep_tone: bool,
+}
+impl LiveShift {
+    pub fn window(self) -> Window {
+        if self.smooth {
+            Window::Smooth
+        } else {
+            Window::Live
+        }
     }
 }
 
@@ -44,6 +73,7 @@ struct Channel {
     audio: Vec<f32>,
     high: Vec<f32>,
     filters: [Section; 5],
+    tone: Tone,
 }
 impl Channel {
     fn new(size: usize) -> Self {
@@ -51,6 +81,7 @@ impl Channel {
             audio: vec![0.; size],
             high: vec![0.; size],
             filters: Default::default(),
+            tone: Tone::default(),
         }
     }
     fn read(&self, pos: f64) -> f32 {
@@ -91,12 +122,34 @@ struct Fade {
     step: f64,
     correlation: f32,
 }
+impl Fade {
+    /// Gains for the old and new read positions, matched to their likeness.
+    fn gains(&mut self) -> (f32, f32, f64) {
+        let b = (0.5 - 0.5 * (std::f64::consts::PI * self.progress).cos()) as f32;
+        let a = 1. - b;
+        let scale = (a * a + b * b + 2. * a * b * self.correlation).sqrt();
+        self.progress += self.step;
+        (a / scale, b / scale, self.dest)
+    }
+}
+
+/// Slides between two intervals in small steps.
+#[derive(Debug, Default)]
+struct Glide {
+    time: f64,
+    target: f64,
+    step: f64,
+    left: u32,
+}
+/// Frames between two steps of a glide.
+const GLIDE_STEP: i64 = 16;
 
 #[derive(Debug)]
 pub struct Pitch {
     rate: f64,
     channels: [Channel; 2],
     detector: Detector,
+    picks: Picks,
     search: Search,
     window: Window,
     lo: i64,
@@ -112,6 +165,11 @@ pub struct Pitch {
     onset: i64,
     prime: i64,
     fade: Option<Fade>,
+    /// A new pick that takes over from the read positions above.
+    pick: Option<Fade>,
+    glide: Glide,
+    correction: Correction,
+    keep_tone: Ramp,
     power: Ramp,
     mix: Ramp,
     tonality: Ramp,
@@ -133,6 +191,7 @@ impl Pitch {
             rate,
             channels: std::array::from_fn(|_| Channel::new(size)),
             detector: Detector::new(rate),
+            picks: Picks::new(rate),
             search: Search::new(size, rate),
             window: Window::Ms30,
             lo: 0,
@@ -148,6 +207,10 @@ impl Pitch {
             onset: 0,
             prime: 0,
             fade: None,
+            pick: None,
+            glide: Glide::default(),
+            correction: Correction::new(rate, 1.),
+            keep_tone: Ramp::new(rate, 0.),
             power: Ramp::new(rate, 0.),
             mix: Ramp::new(rate, 1.),
             tonality: Ramp::new(rate, 0.),
@@ -169,6 +232,10 @@ impl Pitch {
         let mut lead = self.ms(4) as f64;
         let mut floor = self.ms(6);
         if drift > 0. {
+            if self.window == Window::Smooth {
+                // Long crossfades hold an upward shift further behind a pick.
+                hi = self.ms(20) as f64;
+            }
             hi = hi
                 .min((self.hi - self.lo) as f64 / (6. * drift))
                 .max(floor as f64);
@@ -195,22 +262,20 @@ impl Pitch {
             ch.audio.fill(0.);
             ch.high.fill(0.);
             ch.filters = Default::default();
+            ch.tone = Tone::default();
         }
         self.search.reset();
         self.detector = Detector::new(self.rate);
+        self.picks = Picks::new(self.rate);
         self.tap = (self.now - self.lo) as f64;
         self.quiet = self.hi + 8;
         self.prime = self.lo + 8;
         self.onset = -(1 << 30);
         self.fade = None;
+        self.pick = None;
         self.running = true;
     }
-    pub fn configure(&mut self, on: bool, interval: f32, window: Window, mix: f32, cutoff: f32) {
-        let interval = if interval.is_finite() {
-            interval.clamp(-24., 24.)
-        } else {
-            0.
-        };
+    fn shift(&mut self, interval: f32, window: Window) {
         if window != self.window || self.interval != interval {
             let ratio = 2f64.powf(interval as f64 / 12.);
             if self.window != window
@@ -222,8 +287,60 @@ impl Pitch {
             self.window = window;
             self.interval = interval;
             self.ratio = ratio;
+            self.correction = Correction::new(self.rate, ratio);
             self.geometry();
         }
+    }
+    fn slide(&mut self) {
+        if self.glide.left == 0 || self.now % GLIDE_STEP != 0 {
+            return;
+        }
+        self.glide.left -= 1;
+        let next = if self.glide.left == 0 {
+            self.glide.target as f32
+        } else {
+            (self.glide.target - self.glide.step * f64::from(self.glide.left)) as f32
+        };
+        self.shift(next, self.window);
+    }
+    /// Set these before `configure`. Both start at zero, which is off.
+    /// `keep_tone` runs from 0 to 1. `glide` is in seconds, up to five.
+    pub fn voice(&mut self, keep_tone: f32, glide: f32) {
+        if keep_tone.is_finite() {
+            let amount = keep_tone.clamp(0., 1.);
+            if self.running {
+                self.keep_tone.to(amount);
+            } else {
+                self.keep_tone = Ramp::new(self.rate, amount);
+            }
+        }
+        if glide.is_finite() {
+            self.glide.time = glide.clamp(0., 5.).into();
+        }
+    }
+    pub fn configure(&mut self, on: bool, interval: f32, window: Window, mix: f32, cutoff: f32) {
+        let interval = if interval.is_finite() {
+            interval.clamp(-24., 24.)
+        } else {
+            0.
+        };
+        let gliding = self.running && self.glide.time > 0.;
+        if gliding && f64::from(interval) != self.glide.target {
+            let steps = (self.glide.time * self.rate / GLIDE_STEP as f64)
+                .max(1.)
+                .floor();
+            self.glide.target = interval.into();
+            self.glide.step = f64::from(interval - self.interval) / steps;
+            self.glide.left = steps as u32;
+        }
+        let interval = if gliding && self.glide.left > 0 {
+            self.interval
+        } else {
+            self.glide.target = interval.into();
+            self.glide.left = 0;
+            interval
+        };
+        self.shift(interval, window);
         if on != self.enabled {
             self.enabled = on;
             if on && !self.running {
@@ -247,27 +364,40 @@ impl Pitch {
             self.tonality.to(if active { 1. } else { 0. });
         }
     }
+    fn fade_to(&mut self, head: f64, len: i64) -> Option<Fade> {
+        let dest = head + self.search.jump.take()? as f64;
+        let delay = self.now as f64 - dest;
+        (2.0..=(self.channels[0].audio.len() - 8) as f64)
+            .contains(&delay)
+            .then(|| Fade {
+                dest,
+                progress: 0.,
+                step: 1. / len.max(8) as f64,
+                correlation: self.search.correlation.clamp(0., 1.) as f32,
+            })
+    }
     fn splice(&mut self, len: i64) {
-        if let Some(jump) = self.search.jump.take() {
-            let dest = self.tap + jump as f64;
-            let delay = self.now as f64 - dest;
-            if (2.0..=(self.channels[0].audio.len() - 8) as f64).contains(&delay) {
-                self.fade = Some(Fade {
-                    dest,
-                    progress: 0.,
-                    step: 1. / len.max(8) as f64,
-                    correlation: self.search.correlation.clamp(0., 1.) as f32,
-                });
-            }
+        if let Some(fade) = self.fade_to(self.tap, len) {
+            self.fade = Some(fade);
         }
     }
     fn track(&mut self, control: f32) {
         self.search.write(self.now, control);
-        let attack = self.detector.attack(self.now, control.into());
-        if self.fade.is_some() {
+        let smooth = self.window == Window::Smooth;
+        let attack = if smooth {
+            self.picks.heard(control.into())
+        } else {
+            self.detector.attack(self.now, control.into())
+        };
+        if self.pick.is_some() || (self.fade.is_some() && !(smooth && attack)) {
             return;
         }
-        let delay = self.now as f64 - self.tap;
+        // During a crossfade, compare a new pick with the louder position.
+        let head = match &self.fade {
+            Some(f) if f.progress > 0.5 => f.dest,
+            _ => self.tap,
+        };
+        let delay = self.now as f64 - head;
         let drift = (self.ratio - 1.).abs();
         let up = self.ratio > 1.;
         let guard = self
@@ -292,11 +422,15 @@ impl Pitch {
         if attack && self.now - self.onset > self.ms(40) && delay > (lo + span) as f64 {
             self.onset = self.now;
             self.search
-                .begin(self.now, self.tap, length, lo..=(lo + span).min(self.hi), 1);
+                .begin(self.now, head, length, lo..=(lo + span).min(self.hi), 1);
             self.search.advance();
-            self.splice(self.ms(2));
+            if self.fade.is_some() {
+                self.pick = self.fade_to(head, self.ms(2));
+            } else {
+                self.splice(self.ms(2));
+            }
             self.detector.retrigger();
-        } else if drift > 0. {
+        } else if self.fade.is_none() && drift > 0. {
             let remaining = if up {
                 delay - guard as f64
             } else {
@@ -332,10 +466,11 @@ impl Pitch {
         if !self.running {
             return dry;
         }
+        self.slide();
         let mask = self.channels[0].audio.len() - 1;
         let index = self.now as usize & mask;
         let delayed = (self.now - self.lo) as usize & mask;
-        if self.window == Window::Live {
+        if matches!(self.window, Window::Live | Window::Smooth) {
             // An open guitar input can carry a little background noise.
             // After a full window below −60 dBFS, crossfade to the shortest
             // safe tap as a note starts. Crossfade for one millisecond.
@@ -348,6 +483,7 @@ impl Pitch {
                     let guard = self.lo.max((drift * self.fade_hi as f64) as i64 + 4);
                     let extra = (drift * (self.lo + self.lead + 6) as f64).ceil() as i64;
                     self.search.cancel();
+                    self.pick = None;
                     self.fade = Some(Fade {
                         dest: (self.now - guard - extra) as f64,
                         progress: 0.,
@@ -359,13 +495,8 @@ impl Pitch {
             }
         }
         self.track((dry[0] + dry[1]) * 0.5);
-        let gains = self.fade.as_mut().map(|f| {
-            let b = (0.5 - 0.5 * (std::f64::consts::PI * f.progress).cos()) as f32;
-            let a = 1. - b;
-            let scale = (a * a + b * b + 2. * a * b * f.correlation).sqrt();
-            f.progress += f.step;
-            (a / scale, b / scale, f.dest)
-        });
+        let gains = self.fade.as_mut().map(Fade::gains);
+        let pick = self.pick.as_mut().map(Fade::gains);
         if self.prime > 0 {
             self.prime -= 1;
             if self.prime == 0 && self.enabled {
@@ -375,6 +506,13 @@ impl Pitch {
         let power = self.power.next();
         let mix = self.mix.next();
         let tone = self.tonality.next();
+        let keep_tone = self.keep_tone.next();
+        // A fully wet Smooth shift needs no crossover or dry signal.
+        let blend = match self.window {
+            Window::Live => false,
+            Window::Smooth => mix != 1. || tone != 0.,
+            _ => true,
+        };
         let mut out = dry;
         for (ch, y) in self.channels.iter_mut().zip(&mut out) {
             ch.audio[index] = *y;
@@ -382,7 +520,13 @@ impl Pitch {
             if let Some((a, b, dest)) = gains {
                 wet = wet * a + b * ch.read(dest);
             }
-            if self.window != Window::Live {
+            if let Some((a, b, dest)) = pick {
+                wet = wet * a + b * ch.read(dest);
+            }
+            if keep_tone != 0. {
+                wet += keep_tone * (ch.tone.next(wet, self.correction) - wet);
+            }
+            if blend {
                 wet = ch.blend((index, delayed), wet, mix, tone, self.coeff);
             }
             *y = (1. - power) * *y + power * wet;
@@ -390,6 +534,15 @@ impl Pitch {
         if let Some(f) = &mut self.fade {
             if f.progress >= 1. {
                 self.tap = f.dest;
+                self.fade = None;
+            } else {
+                f.dest += self.ratio;
+            }
+        }
+        if let Some(f) = &mut self.pick {
+            if f.progress >= 1. {
+                self.tap = f.dest;
+                self.pick = None;
                 self.fade = None;
             } else {
                 f.dest += self.ratio;
@@ -404,11 +557,12 @@ impl Pitch {
             self.running = false;
         }
     }
-    pub fn live(&mut self, semitones: i8, left: &mut [f32], right: &mut [f32]) {
+    pub fn live(&mut self, shift: LiveShift, left: &mut [f32], right: &mut [f32]) {
+        self.voice(if shift.keep_tone { 1. } else { 0. }, 0.);
         self.configure(
-            semitones != 0,
-            semitones.clamp(-12, 12) as f32,
-            Window::Live,
+            shift.semitones != 0,
+            shift.semitones.clamp(-12, 12) as f32,
+            shift.window(),
             1.,
             0.,
         );

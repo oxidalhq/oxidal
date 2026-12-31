@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-use oxidal_pitch_core::{Pitch, Window};
+use oxidal_pitch_core::{LiveShift, Pitch, Window};
 
 #[test]
 fn reported_latency_and_settled_bypass() {
     let windows = [
         Window::Live,
+        Window::Smooth,
         Window::Ms20,
         Window::Ms30,
         Window::Ms40,
@@ -15,7 +16,7 @@ fn reported_latency_and_settled_bypass() {
     ];
     assert_eq!(
         windows.map(|w| w.latency(48000.)),
-        [456, 528, 768, 1008, 1488]
+        [456, 240, 528, 768, 1008, 1488]
     );
     for rate in [44100., 48000., 96000., 192000.] {
         let mut p = Pitch::new(rate);
@@ -44,7 +45,14 @@ fn no_allocation_while_shifting_or_switching() {
             for _ in 0..32 {
                 let mut left = [0.13; 128];
                 let mut right = [-0.13; 128];
-                p.live(interval, &mut left, &mut right);
+                p.live(
+                    LiveShift {
+                        semitones: interval,
+                        ..LiveShift::default()
+                    },
+                    &mut left,
+                    &mut right,
+                );
                 assert!(left.into_iter().zip(right).all(|(x, y)| x == -y));
             }
         }

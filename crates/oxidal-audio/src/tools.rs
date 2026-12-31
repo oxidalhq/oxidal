@@ -883,7 +883,10 @@ impl HostSignal {
             return;
         }
         self.pitch.live(
-            self.levels.transpose.unwrap_or_default().interval(),
+            oxidal_pitch_core::LiveShift {
+                semitones: self.levels.transpose.unwrap_or_default().interval(),
+                ..Default::default()
+            },
             left,
             right,
         );
