@@ -12,10 +12,11 @@ pub use details::{
 };
 mod catalog;
 pub use catalog::{
-    BankEntry, CatalogStore, EntrySettings, Joined, KeepReady, LibraryAction, LibraryCatalog,
-    LibraryItem, LibraryKind, LibraryOrigin, LibraryUpdate, OccurrenceAction, OccurrenceEdit,
-    PresetFamily, PresetVersion, ResolvedOccurrence, SetOccurrence, SetOrder, VersionAction,
-    VersionEdit, VersionView, WaitingEntry, WaitingRequest, WaitingSound, check_room, join_entries,
+    BankEntry, CatalogStore, EntrySettings, EntryTempo, Joined, KeepReady, LibraryAction,
+    LibraryCatalog, LibraryItem, LibraryKind, LibraryOrigin, LibraryUpdate, OccurrenceAction,
+    OccurrenceEdit, PresetFamily, PresetVersion, ResolvedOccurrence, SetOccurrence, SetOrder,
+    VersionAction, VersionEdit, VersionView, WaitingEntry, WaitingRequest, WaitingSound,
+    check_room, join_entries,
 };
 mod bundle;
 mod remembered;

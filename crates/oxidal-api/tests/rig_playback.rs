@@ -2222,13 +2222,50 @@ async fn repeated_set_entry_confirms_its_scene_before_replacing_the_playing_rig(
         get(&c, &url, "rig-audio").await["configured"]["revision"],
         cold_ok
     );
+    // A tap lasts through songs without a tempo, until a song brings its own.
+    assert_eq!(get(&c, &url, "tempo").await, tempo);
+    let mut settings = order["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["entry"]["id"] == "repeat")
+        .unwrap()["entry"]["settings"]
+        .clone();
+    settings["tempo"] = json!({"bpm_tenths":925,"beats":6,"unit":8,"count_in_bars":2});
+    let response = write(
+        "presets/set-list".into(),
+        json!({
+            "expected_revision":order["revision"],"entry":"repeat",
+            "action":{"kind":"change","settings":settings}
+        }),
+    )
+    .await
+    .unwrap();
+    assert!(
+        response.status().is_success(),
+        "{}",
+        response.text().await.unwrap()
+    );
+    let changed: Value = response.json().await.unwrap();
+    // Storing it changes nothing until the song is chosen.
+    assert_eq!(get(&c, &url, "tempo").await, tempo);
     let response = write(
         "presets/set-list/repeat/recall".into(),
-        json!({"expected_revision":order["revision"],"discard_edits":true}),
+        json!({"expected_revision":changed["revision"],"discard_edits":true}),
     )
     .await
     .unwrap();
     assert_eq!(response.status(), 204, "{}", response.text().await.unwrap());
+    let chosen = get(&c, &url, "tempo").await;
+    assert_eq!(
+        (&chosen["source"], &chosen["bpm"]),
+        (&json!("song"), &json!(92.5))
+    );
+    let click = get(&c, &url, "metronome").await["settings"].clone();
+    assert_eq!(
+        [&click["beats"], &click["unit"], &click["count_in_bars"]],
+        [&json!(6), &json!(8), &json!(2)]
+    );
     assert_eq!(
         get(&c, &url, "rig-audio").await["configured"]["revision"],
         prepared
@@ -2248,7 +2285,12 @@ async fn repeated_set_entry_confirms_its_scene_before_replacing_the_playing_rig(
     .await;
     assert_eq!(already_playing["control"]["scene"], "a");
     let same_pid = pids(&executable);
-    let response = jump(&bad_id).await.unwrap();
+    let response = write(
+        format!("presets/set-list/{bad_id}/recall"),
+        json!({"expected_revision":changed["revision"]}),
+    )
+    .await
+    .unwrap();
     assert_eq!(response.status(), 409, "{}", response.text().await.unwrap());
     let refused = get(&c, &url, "rig-audio").await;
     assert_eq!(refused["phase"], "running");

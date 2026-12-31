@@ -670,6 +670,11 @@ async fn recall_slot(
         row: target.clone(),
         bank_sound: None,
     });
+    let settings = &target.entry.settings;
+    shared.tempo.song_chosen(shared, settings).await;
+    if let Some(tempo) = settings.tempo {
+        shared.metronome.song_chosen(shared, tempo).await;
+    }
     Ok(())
 }
 

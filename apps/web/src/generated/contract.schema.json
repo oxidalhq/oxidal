@@ -5907,6 +5907,16 @@
         "sheet": {
           "type": ["string", "null"]
         },
+        "tempo": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EntryTempo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "track": {
           "type": ["string", "null"]
         },
@@ -5915,6 +5925,42 @@
         }
       },
       "additionalProperties": false
+    },
+    "EntryTempo": {
+      "description": "The tempo stored for one song in the set list. Choosing the song sets the\nclick and the synced effects; a tap afterwards wins until the next song.",
+      "type": "object",
+      "properties": {
+        "beats": {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "bpm_tenths": {
+          "description": "Tenths of a BPM, 400 to 2400.",
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "count_in_bars": {
+          "description": "Bars of click before the music, 0 to 2.",
+          "type": "integer",
+          "format": "uint8",
+          "default": 0,
+          "maximum": 255,
+          "minimum": 0
+        },
+        "unit": {
+          "description": "The beat's note: 4 for quarter notes, 8 for eighths.",
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["bpm_tenths", "beats", "unit"]
     },
     "EqBand": {
       "type": "object",

@@ -694,11 +694,14 @@ export function EntryTempo({
   bpm,
   meter,
   countIn,
+  found,
   onChange,
 }: {
   bpm: number | null;
   meter: string;
   countIn: 0 | 1 | 2;
+  /** The tempo heard in the song's backing track, offered to use. */
+  found?: number | null;
   onChange: (next: {
     bpm: number | null;
     meter: string;
@@ -711,15 +714,15 @@ export function EntryTempo({
         <span>
           Use a tempo for this song
           <Caption as="span" className="block">
-            Choosing the entry sets the click and synced effects. A tap
-            afterwards wins.
+            Choosing the song sets the click and synced effects. A tap
+            afterwards wins until the next song.
           </Caption>
         </span>
         <Switch
           aria-label="Use a tempo for this song"
           checked={bpm != null}
           onCheckedChange={(on) =>
-            onChange({ bpm: on ? 120 : null, meter, countIn })
+            onChange({ bpm: on ? (found ?? 120) : null, meter, countIn })
           }
         />
       </label>
@@ -776,6 +779,20 @@ export function EntryTempo({
               </SelectContent>
             </Select>
           </label>
+        </div>
+      )}
+      {bpm != null && found != null && found !== bpm && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Caption as="span">
+            The backing track sounds like {found} BPM.
+          </Caption>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => onChange({ bpm: found, meter, countIn })}
+          >
+            Use {found}
+          </Button>
         </div>
       )}
     </div>

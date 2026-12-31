@@ -12,7 +12,8 @@ pub use join::{Joined, check_room, join_entries};
 pub use keep_ready::{BankEntry, KeepReady};
 mod occurrences;
 pub use occurrences::{
-    EntrySettings, OccurrenceAction, OccurrenceEdit, ResolvedOccurrence, SetOccurrence, SetOrder,
+    EntrySettings, EntryTempo, OccurrenceAction, OccurrenceEdit, ResolvedOccurrence, SetOccurrence,
+    SetOrder,
 };
 mod versions;
 mod waiting;

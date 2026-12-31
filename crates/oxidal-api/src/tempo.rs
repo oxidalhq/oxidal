@@ -80,6 +80,25 @@ struct SwitchTap {
     note: TapNote,
 }
 
+/// The set list song that was chosen, with its own tempo.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChosenSong {
+    bpm_tenths: u16,
+    /// Where the tempo comes from again after songs that have their own.
+    before: TempoSource,
+    /// Its own track, and the one still cued when it was chosen. Another track
+    /// cued by hand afterwards brings its own tempo.
+    #[serde(default)]
+    tracks: Vec<String>,
+}
+
+impl ChosenSong {
+    fn holds(&self, cued: Option<&str>) -> bool {
+        cued.is_none_or(|cued| self.tracks.iter().any(|track| track == cued))
+    }
+}
+
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Saved {
@@ -89,9 +108,34 @@ struct Saved {
     tap_note: Option<TapNote>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     switch_tap: Option<SwitchTap>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    chosen: Option<ChosenSong>,
 }
 
 impl Saved {
+    /// A song with its own tempo starts at that tempo, whatever was tapped
+    /// before. Any other song keeps a tap, and lets go of the last song's tempo.
+    fn choose_song(&mut self, bpm_tenths: Option<u16>, tracks: Vec<String>) {
+        let last = self.chosen.take();
+        if let Some(bpm_tenths) = bpm_tenths {
+            let before = match (last, self.source) {
+                (Some(last), TempoSource::Song) => last.before,
+                (_, TempoSource::Song) => TempoSource::Song,
+                _ => TempoSource::Preset,
+            };
+            self.source = TempoSource::Song;
+            self.chosen = Some(ChosenSong {
+                bpm_tenths,
+                before,
+                tracks,
+            });
+        } else if let Some(last) = last
+            && self.source == TempoSource::Song
+        {
+            self.source = last.before;
+        }
+    }
+
     /// The Echo note in use: the playing preset's tap switch, or the device's.
     fn note(&self) -> Option<TapNote> {
         self.switch_tap
@@ -397,9 +441,28 @@ impl Tempo {
         Ok(self.snapshot())
     }
 
+    /// A set list song was chosen, from any screen or footswitch.
+    pub(super) async fn song_chosen(&self, shared: &Shared, song: &oxidal_presets::EntrySettings) {
+        let cued = shared.player.subscribe().borrow().track.clone();
+        let tracks = song.track.clone().into_iter().chain(cued.map(|t| t.id));
+        let mut inner = self.inner.lock().await;
+        let mut saved = inner.saved.clone();
+        saved.choose_song(song.tempo.map(|tempo| tempo.bpm_tenths), tracks.collect());
+        if saved == inner.saved {
+            return;
+        }
+        inner.taps.clear();
+        inner.saved = saved.clone();
+        if let Err(error) = self.persist(saved).await {
+            eprintln!("Could not save the song's tempo: {error}");
+        }
+        self.refresh(shared, &mut inner).await;
+    }
+
     pub(super) async fn backing_stopped(&self, shared: &Shared) {
         let mut inner = self.inner.lock().await;
-        if inner.saved.source != TempoSource::Song {
+        // A song's own tempo stays after Stop, so the band can play on.
+        if inner.saved.source != TempoSource::Song || inner.saved.chosen.is_some() {
             return;
         }
         inner.saved.source = TempoSource::Preset;
@@ -486,6 +549,11 @@ impl Tempo {
 
 async fn song_tempo(shared: &Shared, inner: &mut Inner) -> Option<f32> {
     let player = shared.player.subscribe().borrow().clone();
+    let cued = player.track.as_ref().map(|track| track.id.as_str());
+    if let Some(song) = inner.saved.chosen.as_ref().filter(|s| s.holds(cued)) {
+        let speed = player.speed_percent.filter(|_| player.track.is_some());
+        return at_speed(f32::from(song.bpm_tenths) / 10.0, speed);
+    }
     let track = player
         .track
         .filter(|_| player.state != PlayerState::Unavailable)?;
@@ -737,6 +805,41 @@ mod tests {
         let older: Saved =
             serde_json::from_str(r#"{"source":"tap","tap":120.0,"tap_note":"eighth"}"#).unwrap();
         assert_eq!(older.note(), Some(TapNote::Eighth));
+    }
+
+    #[test]
+    fn a_tap_lasts_until_the_next_song_with_a_tempo() {
+        let tap = |saved: &mut Saved, bpm| {
+            saved.source = TempoSource::Tap;
+            saved.tap = Some(bpm);
+        };
+        let song = |saved: &Saved| saved.chosen.as_ref().map(|song| song.bpm_tenths);
+        let mut saved = Saved::default();
+        saved.choose_song(Some(920), vec!["backing".into()]);
+        let chosen = saved.chosen.as_ref().unwrap();
+        assert!(chosen.holds(None) && chosen.holds(Some("backing")));
+        assert!(!chosen.holds(Some("another")));
+        assert_eq!((saved.source, song(&saved)), (TempoSource::Song, Some(920)));
+        // The drummer rushes; then the next song starts at its own tempo.
+        tap(&mut saved, 96.0);
+        saved.choose_song(Some(1200), vec![]);
+        assert_eq!(
+            (saved.source, song(&saved)),
+            (TempoSource::Song, Some(1200))
+        );
+        // A song without a tempo goes back to the preset's, not to 120.
+        saved.choose_song(None, vec![]);
+        assert_eq!((saved.source, song(&saved)), (TempoSource::Preset, None));
+        // A tap stays over a song without a tempo.
+        tap(&mut saved, 96.0);
+        saved.choose_song(None, vec![]);
+        assert_eq!((saved.source, saved.tap), (TempoSource::Tap, Some(96.0)));
+        // A player who follows every track goes back to that.
+        saved.source = TempoSource::Song;
+        saved.choose_song(Some(800), vec![]);
+        saved.choose_song(Some(900), vec![]);
+        saved.choose_song(None, vec![]);
+        assert_eq!((saved.source, song(&saved)), (TempoSource::Song, None));
     }
 
     #[test]

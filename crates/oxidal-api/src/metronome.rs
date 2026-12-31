@@ -229,6 +229,30 @@ impl Metronome {
         Ok(self.snapshot())
     }
 
+    /// The chosen set list song brings its time signature and count-in.
+    pub(super) async fn song_chosen(&self, shared: &Shared, tempo: oxidal_presets::EntryTempo) {
+        let mut inner = self.inner.lock().await;
+        let settings = MetronomeSettings {
+            beats: tempo.beats,
+            unit: tempo.unit,
+            count_in_bars: tempo.count_in_bars,
+            // The player's own accents stay while the bar keeps its shape.
+            accents: if (tempo.beats, tempo.unit) == (inner.saved.beats, inner.saved.unit) {
+                inner.saved.accents
+            } else {
+                oxidal_audio::metronome::default_accents(tempo.beats, tempo.unit)
+            },
+            ..inner.saved
+        };
+        if settings != inner.saved && settings.valid() {
+            if let Err(error) = self.persist(settings).await {
+                eprintln!("Could not save the song's time signature: {error}");
+            }
+            inner.saved = settings;
+        }
+        self.refresh_locked(shared, &mut inner).await;
+    }
+
     async fn send(shared: &Shared, command: MetronomeCommand) -> Result<(), String> {
         crate::player::send_utility(shared, HostUtility::Metronome { command })
             .await

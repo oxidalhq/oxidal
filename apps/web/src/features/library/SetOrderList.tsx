@@ -19,6 +19,7 @@ import {
 } from '@oxidal/design-system/components/select';
 import { Label } from '@oxidal/design-system/components/text';
 import { autoDiscard } from '@oxidal/design-system/lib/rig-preferences';
+import { EntryTempo } from '@oxidal/design-system/patterns/metronome';
 import {
   type Choice,
   SetListEditor,
@@ -32,6 +33,7 @@ import {
   libraryCatalog,
   mediaLibrary,
   type OccurrenceEdit,
+  practiceTiming,
   presetVersions,
   recallOccurrence,
   rigDocument,
@@ -163,6 +165,8 @@ function EntryEditor({
   const [scenes, setScenes] = useState<Choice[]>([]);
   const [mixes, setMixes] = useState<Choice[]>([]);
   const [error, setError] = useState('');
+  /** The tempo Oxidal heard in the track, once it was analysed. */
+  const [found, setFound] = useState<{ track: string; bpm: number }>();
   const { kind, id } = row.entry.preset;
   useEffect(() => {
     let active = true;
@@ -210,6 +214,26 @@ function EntryEditor({
       active = false;
     };
   }, [draft.track]);
+  useEffect(() => {
+    const { track } = draft;
+    let active = true;
+    if (track)
+      void practiceTiming(track)
+        .then((timing) => {
+          const bpm = timing?.bpm && Math.round(timing.bpm * 10) / 10;
+          if (active && bpm && bpm >= 40 && bpm <= 240)
+            setFound({ track, bpm });
+        })
+        .catch(() => {
+          // Only a suggestion; the song's tempo can be typed.
+        });
+    return () => {
+      active = false;
+    };
+    // The track alone decides what was heard.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft.track]);
+  const { tempo } = draft;
   return (
     <form
       id={form}
@@ -277,6 +301,27 @@ function EntryEditor({
           choices={sheets}
           empty="None"
           onChange={(sheet) => setDraft({ ...draft, sheet, own_media: true })}
+        />
+        <EntryTempo
+          bpm={tempo ? tempo.bpm_tenths / 10 : null}
+          meter={tempo ? `${tempo.beats}/${tempo.unit}` : '4/4'}
+          countIn={(tempo?.count_in_bars ?? 0) as 0 | 1 | 2}
+          found={found?.track === draft.track ? found?.bpm : null}
+          onChange={({ bpm, meter, countIn }) => {
+            const [beats, unit] = meter.split('/').map(Number);
+            setDraft({
+              ...draft,
+              tempo:
+                bpm == null
+                  ? undefined
+                  : {
+                      bpm_tenths: Math.round(bpm * 10),
+                      beats: beats!,
+                      unit: unit!,
+                      count_in_bars: countIn,
+                    },
+            });
+          }}
         />
       </fieldset>
       {error && <p role="alert">{error}</p>}

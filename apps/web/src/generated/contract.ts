@@ -4336,8 +4336,28 @@ export interface EntrySettings {
   own_media?: boolean;
   scene?: string | null;
   sheet?: string | null;
+  tempo?: EntryTempo | null;
   track?: string | null;
   version?: string | null;
+}
+/**
+ * The tempo stored for one song in the set list. Choosing the song sets the
+ * click and the synced effects; a tap afterwards wins until the next song.
+ */
+export interface EntryTempo {
+  beats: number;
+  /**
+   * Tenths of a BPM, 400 to 2400.
+   */
+  bpm_tenths: number;
+  /**
+   * Bars of click before the music, 0 to 2.
+   */
+  count_in_bars?: number;
+  /**
+   * The beat's note: 4 for quarter notes, 8 for eighths.
+   */
+  unit: number;
 }
 export interface MidiTemplateApply {
   entry: LibraryReference;

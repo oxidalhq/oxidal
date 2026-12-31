@@ -5,6 +5,30 @@
 //! A set-list slot has its own identity even when a preset appears twice.
 use super::*;
 
+/// The tempo stored for one song in the set list. Choosing the song sets the
+/// click and the synced effects; a tap afterwards wins until the next song.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EntryTempo {
+    /// Tenths of a BPM, 400 to 2400.
+    pub bpm_tenths: u16,
+    pub beats: u8,
+    /// The beat's note: 4 for quarter notes, 8 for eighths.
+    pub unit: u8,
+    /// Bars of click before the music, 0 to 2.
+    #[serde(default)]
+    pub count_in_bars: u8,
+}
+
+impl EntryTempo {
+    fn valid(&self) -> bool {
+        (400..=2400).contains(&self.bpm_tenths)
+            && (1..=16).contains(&self.beats)
+            && matches!(self.unit, 4 | 8)
+            && self.count_in_bars <= 2
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EntrySettings {
@@ -15,6 +39,8 @@ pub struct EntrySettings {
     pub track: Option<String>,
     pub mix: Option<String>,
     pub sheet: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tempo: Option<EntryTempo>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -88,6 +114,7 @@ impl SetOccurrence {
             .flatten()
             .all(|v| safe_id(v))
             && (self.settings.mix.is_none() || self.settings.track.is_some())
+            && self.settings.tempo.is_none_or(|tempo| tempo.valid())
     }
 }
 
@@ -365,12 +392,39 @@ mod tests {
                             track: Some("track2".into()),
                             mix: Some("mix2".into()),
                             sheet: Some("sheet2".into()),
+                            tempo: Some(EntryTempo {
+                                bpm_tenths: 920,
+                                beats: 6,
+                                unit: 8,
+                                count_in_bars: 1,
+                            }),
                         },
                     },
                 ),
             )
             .unwrap();
         assert!(changed.entries[0].entry.settings.scene.is_none());
+        assert!(changed.entries[0].entry.settings.tempo.is_none());
+        for bpm_tenths in [399, 2401] {
+            let settings = EntrySettings {
+                tempo: Some(EntryTempo {
+                    bpm_tenths,
+                    beats: 4,
+                    unit: 4,
+                    count_in_bars: 0,
+                }),
+                ..Default::default()
+            };
+            let refused = store.edit_occurrence(
+                items.clone(),
+                edit(
+                    &changed.revision,
+                    "chorus",
+                    OccurrenceAction::Change { settings },
+                ),
+            );
+            assert!(matches!(refused, Err(Error::Invalid(_))));
+        }
         assert_eq!(changed.entries[1].content, changed.entries[0].content);
         let mut store = CatalogStore::open(root.clone()).unwrap();
         let moved = store
@@ -387,6 +441,8 @@ mod tests {
             moved.entries[2].entry.settings.scene.as_deref(),
             Some("lead")
         );
+        let tempo = moved.entries[2].entry.settings.tempo.unwrap();
+        assert_eq!((tempo.bpm_tenths, tempo.beats, tempo.unit), (920, 6, 8));
         assert!(matches!(
             store.update(
                 items.clone(),

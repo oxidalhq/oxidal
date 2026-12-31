@@ -557,9 +557,27 @@ The device holds one tempo source for every connected screen.
   to the effects, the click and the count-in. Under 40 BPM it counts double, over
   240 BPM half.
 - A scene change keeps Tap.
-- Stopping the backing track returns Song to Preset. Tap stays active.
+- Stopping the backing track returns Song to Preset. Tap stays active, and so does
+  a tempo stored with the set list song.
+
+### A tempo for each set list song
+
+Edit a song in **Library › Set list** and turn on **Use a tempo for this song** to
+store its tempo, time signature and count-in. When the backing track was analysed,
+**Use** offers the tempo Oxidal heard.
+
+| You do this                         | Tempo you get                                |
+| ----------------------------------- | -------------------------------------------- |
+| Choose a song stored at 92          | 92, before you play a note                   |
+| Tap 96 during that song             | 96, through every scene and preset           |
+| Choose the next song, stored at 120 | 120                                          |
+| Choose a song with no stored tempo  | Your tap stays; otherwise the preset's tempo |
+| Press Stop on the backing track     | The song's stored tempo stays                |
+| Cue a different track by hand       | That track's tempo                           |
+
 - A missing tempo, or presets with conflicting tempos, show as unavailable.
-- The source and the last tapped tempo are remembered after a restart.
+- The source, the chosen song's tempo and the last tapped tempo are remembered
+  after a restart.
 - MIDI presses are time-stamped on the device as they arrive, so several
   presses in one update keep their timing.
 

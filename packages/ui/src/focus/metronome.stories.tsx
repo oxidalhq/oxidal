@@ -239,7 +239,7 @@ function Perform() {
   );
 }
 
-function SetListEntry() {
+function SetListEntry({ found }: { found?: number }) {
   const [entry, setEntry] = useState({
     bpm: 92 as number | null,
     meter: '6/8',
@@ -256,7 +256,7 @@ function SetListEntry() {
         </Title>
         <Caption>Clean Verse · version 3 · starts on Verse</Caption>
       </div>
-      <EntryTempo {...entry} onChange={setEntry} />
+      <EntryTempo {...entry} found={found} onChange={setEntry} />
     </section>
   );
 }
@@ -412,6 +412,23 @@ export const SongTempo: Story = {
       c.getByRole('switch', { name: 'Use a tempo for this song' }),
     );
     await expect(c.queryByText('Song tempo')).toBeNull();
+  },
+};
+
+/** The backing track was analysed, so its tempo is offered, never applied. */
+export const SongTempoFound: Story = {
+  name: 'Set-list entry, tempo found in the track',
+  render: () => <SetListEntry found={96.5} />,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(
+      c.getByRole('slider', { name: /^Song tempo/ }),
+    ).toHaveAttribute('aria-valuenow', '92');
+    await userEvent.click(c.getByRole('button', { name: 'Use 96.5' }));
+    await expect(
+      c.getByRole('slider', { name: /^Song tempo/ }),
+    ).toHaveAttribute('aria-valuenow', '96.5');
+    await expect(c.queryByRole('button', { name: 'Use 96.5' })).toBeNull();
   },
 };
 

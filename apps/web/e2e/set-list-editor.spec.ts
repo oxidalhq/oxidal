@@ -341,6 +341,15 @@ test('set-list editor replays the empty set and Friday set journeys', async ({
     await page.getByRole('option', { name: mix.title }).click();
     await edit.getByRole('combobox', { name: 'Chord sheet' }).click();
     await page.getByRole('option', { name: chord.title }).click();
+    await edit
+      .getByRole('switch', { name: 'Use a tempo for this song' })
+      .click();
+    await edit.getByRole('slider', { name: /^Song tempo/ }).click();
+    const bpm = edit.getByRole('textbox', { name: /^Song tempo/ });
+    await bpm.fill('92.5');
+    await bpm.press('Enter');
+    await edit.getByRole('combobox', { name: 'Song time signature' }).click();
+    await page.getByRole('option', { name: '6/8' }).click();
     const current = await order(request);
     const competitor = current.entries.find(
       (row) => row.entry.preset.id === fixtures[3],
@@ -377,6 +386,7 @@ test('set-list editor replays the empty set and Friday set journeys', async ({
       track: track.id,
       mix: mix.id,
       sheet: chord.id,
+      tempo: { bpm_tenths: 925, beats: 6, unit: 8, count_in_bars: 0 },
     });
 
     await pick(names.slice(4));
