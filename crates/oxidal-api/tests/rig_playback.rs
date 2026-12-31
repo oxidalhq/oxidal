@@ -1309,19 +1309,25 @@ async fn mixed_worker_http_controls_export_restart_exclusion_and_recovery() {
         .await
         .unwrap()
         .unwrap();
-    // The system may list an ended worker for a moment on a busy machine.
+    // An ended worker stays listed as a zombie until its parent collects it.
     let running = || {
         children
             .iter()
-            .any(|id| Path::new(&format!("/proc/{id}")).exists())
+            .filter_map(|id| std::fs::read_to_string(format!("/proc/{id}/status")).ok())
+            .filter(|status| !status.contains("State:\tZ"))
+            .collect::<Vec<_>>()
     };
     for _ in 0..100 {
-        if !running() {
+        if running().is_empty() {
             break;
         }
         tokio::time::sleep(Duration::from_millis(30)).await;
     }
-    assert!(!running(), "shutdown must end every rig worker");
+    assert_eq!(
+        running(),
+        [""; 0],
+        "shutdown must end every rig worker, of {children:?}"
+    );
     assert_ne!(
         c.post(format!("{url}/audio/probe"))
             .json(&stream()["input"])
