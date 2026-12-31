@@ -101,7 +101,7 @@ export function BandEditor({
   return (
     <>
       <div
-        className="@container grid min-w-0 grid-cols-7 gap-1 [&_small]:text-[0.625rem] [&_small]:whitespace-nowrap [&>button]:flex-col [&>button]:gap-0 [&>button]:px-0 [&>button]:py-1 [&>button[aria-pressed=true]]:bg-foreground [&>button[aria-pressed=true]]:text-background [&>button[data-off]]:border-dashed"
+        className="@container grid min-w-0 grid-cols-7 gap-1 [&_small]:text-[0.625rem] [&_small]:whitespace-nowrap [&>button]:min-w-0! [&>button]:flex-col [&>button]:gap-0 [&>button]:px-0 [&>button]:py-1 [&>button[aria-pressed=true]]:bg-foreground [&>button[aria-pressed=true]]:text-background [&>button[data-off]]:border-dashed"
         role="group"
         aria-label="Bands"
       >
@@ -133,7 +133,7 @@ export function BandEditor({
         ))}
       </div>
       <div
-        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] items-end gap-3"
+        className="grid min-w-0 grid-cols-2 items-end gap-3 @min-[36rem]:grid-cols-4"
         aria-label={`${info.name} settings`}
         role="group"
       >

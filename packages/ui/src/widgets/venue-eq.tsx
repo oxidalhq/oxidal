@@ -89,6 +89,7 @@ export function VenueEq({
   onChange,
   onHear,
   onProfiles,
+  gig = false,
   className,
 }: {
   profiles: VenueProfile[];
@@ -100,6 +101,8 @@ export function VenueEq({
   onHear?: (eq: VenueSettings | null) => void;
   /** The saved profiles after Save, Save as, rename or delete. */
   onProfiles?: (profiles: VenueProfile[]) => void;
+  /** Over Gig Mode: the graph and the band come first, the saved profiles last. */
+  gig?: boolean;
   className?: string;
 }) {
   const [localProfiles, setLocalProfiles] = React.useState(initial);
@@ -201,12 +204,8 @@ export function VenueEq({
     });
   };
 
-  return (
-    <section
-      data-slot="venue-eq"
-      aria-label="Venue EQ"
-      className={cn('grid gap-3', className)}
-    >
+  const saves = (
+    <>
       <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-48 flex-1">
           <Select value={selectedProfile?.id ?? ''} onValueChange={pick}>
@@ -290,6 +289,22 @@ export function VenueEq({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      <Caption className="text-xs">
+        {!selectedProfile
+          ? 'Current output settings are kept. Choose a saved profile or save these settings as a new one.'
+          : saved.builtIn
+            ? `“${saved.name}” is a starting point to tune by ear, not a measured correction. Saving makes your own copy.`
+            : 'Applies to the main outputs, and the headphones on this interface.'}
+      </Caption>
+    </>
+  );
+
+  return (
+    <section
+      data-slot="venue-eq"
+      aria-label="Venue EQ"
+      className={cn('grid gap-3', className)}
+    >
       <Dialog
         open={action !== null}
         onOpenChange={(open) => !open && setAction(null)}
@@ -354,220 +369,225 @@ export function VenueEq({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Caption className="text-xs">
-        {!selectedProfile
-          ? 'Current output settings are kept. Choose a saved profile or save these settings as a new one.'
-          : saved.builtIn
-            ? `“${saved.name}” is a starting point to tune by ear, not a measured correction. Saving makes your own copy.`
-            : 'Applies to the main outputs, and the headphones on this interface.'}
-      </Caption>
-
-      <svg
-        ref={svg}
-        viewBox={`0 0 ${W} ${H}`}
+      {!gig && saves}
+      {/* On a phone turned sideways the band comes first: it has no room for both. */}
+      <div
         className={cn(
-          'w-full touch-none rounded-lg border border-border bg-background',
-          bypass && 'opacity-50',
+          'grid min-w-0 gap-3',
+          gig && '[@media(max-height:500px)]:[&>:first-child]:order-last',
         )}
-        role="img"
-        aria-label={`Venue EQ response. Peak boost ${formatDb(room.peak)}.`}
-        onPointerMove={move}
-        onPointerUp={() => (dragging.current = null)}
-        onPointerLeave={() => (dragging.current = null)}
       >
-        {GRID_HZ.map((hz) => (
-          <g key={hz}>
-            <line
-              x1={x(hz)}
-              x2={x(hz)}
-              y1={PAD.t}
-              y2={H - PAD.b}
-              stroke="var(--border)"
-            />
-            <text
-              x={x(hz)}
-              y={H - 8}
-              textAnchor="middle"
-              fontSize="10"
-              fill="var(--muted-foreground)"
-            >
-              {hz >= 1000 ? `${hz / 1000}k` : hz}
-            </text>
-          </g>
-        ))}
-        {[12, 6, 0, -6, -12].map((db) => (
-          <g key={db}>
-            <line
-              x1={PAD.l}
-              x2={W - PAD.r}
-              y1={y(db)}
-              y2={y(db)}
-              stroke="var(--border)"
-              strokeWidth={db === 0 ? 1.5 : 1}
-            />
-            <text
-              x={PAD.l - 4}
-              y={y(db) + 3}
-              textAnchor="end"
-              fontSize="10"
-              fill="var(--muted-foreground)"
-            >
-              {db > 0 ? `+${db}` : db === 0 ? '0' : `−${-db}`}
-            </text>
-          </g>
-        ))}
-        <path
-          d={`${path} L${x(20000)} ${y(0)} L${x(20)} ${y(0)} Z`}
-          fill="var(--foreground)"
-          opacity="0.06"
-        />
-        <path
-          d={path}
-          fill="none"
-          stroke="var(--foreground)"
-          strokeWidth="2"
-          vectorEffect="non-scaling-stroke"
-        />
-        {eq.bands.map((b, i) => {
-          const pass = isPass(i);
-          const cx = x(b.freqHz);
-          const cy = y(pass ? 0 : (b.gainDb ?? 0));
-          const active = i === band;
-          return (
-            <g
-              key={i}
-              className="cursor-grab"
-              onPointerDown={(event) => {
-                setBand(i);
-                dragging.current = i;
-                (
-                  event.currentTarget.ownerSVGElement as SVGSVGElement
-                ).setPointerCapture(event.pointerId);
-              }}
-            >
-              {pass ? (
-                <rect
-                  x={cx - 6}
-                  y={cy - 6}
-                  width="12"
-                  height="12"
-                  fill={b.enabled ? 'var(--foreground)' : 'var(--background)'}
-                  stroke={active ? 'var(--brand)' : 'var(--foreground)'}
-                  strokeWidth="2"
-                />
-              ) : (
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r="7"
-                  fill={
-                    active
-                      ? 'var(--brand)'
-                      : b.enabled
-                        ? 'var(--foreground)'
-                        : 'var(--background)'
-                  }
-                  stroke={active ? 'var(--brand)' : 'var(--foreground)'}
-                  strokeWidth="2"
-                />
-              )}
+        <svg
+          ref={svg}
+          viewBox={`0 0 ${W} ${H}`}
+          className={cn(
+            'w-full touch-none rounded-lg border border-border bg-background',
+            bypass && 'opacity-50',
+          )}
+          role="img"
+          aria-label={`Venue EQ response. Peak boost ${formatDb(room.peak)}.`}
+          onPointerMove={move}
+          onPointerUp={() => (dragging.current = null)}
+          onPointerLeave={() => (dragging.current = null)}
+        >
+          {GRID_HZ.map((hz) => (
+            <g key={hz}>
+              <line
+                x1={x(hz)}
+                x2={x(hz)}
+                y1={PAD.t}
+                y2={H - PAD.b}
+                stroke="var(--border)"
+              />
               <text
-                x={cx}
-                y={pass ? cy + 20 : cy - 12}
+                x={x(hz)}
+                y={H - 8}
                 textAnchor="middle"
                 fontSize="10"
-                fontWeight="600"
-                fill="var(--foreground)"
+                fill="var(--muted-foreground)"
               >
-                {BANDS[i]!.short}
+                {hz >= 1000 ? `${hz / 1000}k` : hz}
               </text>
             </g>
-          );
-        })}
-      </svg>
+          ))}
+          {[12, 6, 0, -6, -12].map((db) => (
+            <g key={db}>
+              <line
+                x1={PAD.l}
+                x2={W - PAD.r}
+                y1={y(db)}
+                y2={y(db)}
+                stroke="var(--border)"
+                strokeWidth={db === 0 ? 1.5 : 1}
+              />
+              <text
+                x={PAD.l - 4}
+                y={y(db) + 3}
+                textAnchor="end"
+                fontSize="10"
+                fill="var(--muted-foreground)"
+              >
+                {db > 0 ? `+${db}` : db === 0 ? '0' : `−${-db}`}
+              </text>
+            </g>
+          ))}
+          <path
+            d={`${path} L${x(20000)} ${y(0)} L${x(20)} ${y(0)} Z`}
+            fill="var(--foreground)"
+            opacity="0.06"
+          />
+          <path
+            d={path}
+            fill="none"
+            stroke="var(--foreground)"
+            strokeWidth="2"
+            vectorEffect="non-scaling-stroke"
+          />
+          {eq.bands.map((b, i) => {
+            const pass = isPass(i);
+            const cx = x(b.freqHz);
+            const cy = y(pass ? 0 : (b.gainDb ?? 0));
+            const active = i === band;
+            return (
+              <g
+                key={i}
+                className="cursor-grab"
+                onPointerDown={(event) => {
+                  setBand(i);
+                  dragging.current = i;
+                  (
+                    event.currentTarget.ownerSVGElement as SVGSVGElement
+                  ).setPointerCapture(event.pointerId);
+                }}
+              >
+                {pass ? (
+                  <rect
+                    x={cx - 6}
+                    y={cy - 6}
+                    width="12"
+                    height="12"
+                    fill={b.enabled ? 'var(--foreground)' : 'var(--background)'}
+                    stroke={active ? 'var(--brand)' : 'var(--foreground)'}
+                    strokeWidth="2"
+                  />
+                ) : (
+                  <circle
+                    cx={cx}
+                    cy={cy}
+                    r="7"
+                    fill={
+                      active
+                        ? 'var(--brand)'
+                        : b.enabled
+                          ? 'var(--foreground)'
+                          : 'var(--background)'
+                    }
+                    stroke={active ? 'var(--brand)' : 'var(--foreground)'}
+                    strokeWidth="2"
+                  />
+                )}
+                <text
+                  x={cx}
+                  y={pass ? cy + 20 : cy - 12}
+                  textAnchor="middle"
+                  fontSize="10"
+                  fontWeight="600"
+                  fill="var(--foreground)"
+                >
+                  {BANDS[i]!.short}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
 
-      <div
-        role="group"
-        aria-label="Bands"
-        className="grid grid-cols-4 gap-1.5 sm:grid-cols-7"
-      >
-        {eq.bands.map((b, i) => (
-          <button
-            key={i}
-            type="button"
-            aria-pressed={i === band}
-            onClick={() => setBand(i)}
-            className={cn(
-              'grid min-h-touch place-items-center rounded-lg border border-input px-1 py-1 text-xs hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background',
-              !b.enabled && 'border-dashed',
-            )}
+        <div className="@container grid min-w-0 content-start gap-3">
+          {' '}
+          <div
+            role="group"
+            aria-label="Bands"
+            className="grid grid-cols-4 gap-1.5 sm:grid-cols-7"
           >
-            <span className="font-semibold">{BANDS[i]!.short}</span>{' '}
-            <span className="font-mono tabular-nums opacity-80">
-              {b.enabled ? formatHz(b.freqHz) : 'off'}
-            </span>
-            <span className="sr-only">{BANDS[i]!.name}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] items-end gap-3">
-        <div className="flex items-center gap-2">
-          <label htmlFor="band-on" className="text-sm font-medium">
-            {info.name}
-          </label>
-          <Switch
-            id="band-on"
-            checked={selected.enabled}
-            onCheckedChange={(on) => change(band, { enabled: on })}
-          />
-        </div>
-        <div className="grid gap-0.5">
-          <span className="small-caps text-xs text-muted-foreground">
-            Frequency
-          </span>
-          <NumberField
-            label={`${info.name} frequency`}
-            value={selected.freqHz}
-            min={info.minHz}
-            max={info.maxHz}
-            step={selected.freqHz >= 1000 ? 10 : 1}
-            unit="Hz"
-            digits={0}
-            onChange={(v) => change(band, { freqHz: roundHz(v) })}
-          />
-        </div>
-        {!isPass(band) && (
-          <div className="grid gap-0.5">
-            <span className="small-caps text-xs text-muted-foreground">
-              Gain
-            </span>
-            <NumberField
-              label={`${info.name} gain`}
-              value={selected.gainDb ?? 0}
-              min={-GAIN_LIMIT}
-              max={GAIN_LIMIT}
-              step={0.5}
-              unit="dB"
-              digits={1}
-              onChange={(v) => change(band, { gainDb: v })}
-            />
+            {eq.bands.map((b, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-pressed={i === band}
+                onClick={() => setBand(i)}
+                className={cn(
+                  'grid min-h-touch place-items-center rounded-lg border border-input px-1 py-1 text-xs hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background',
+                  !b.enabled && 'border-dashed',
+                )}
+              >
+                <span className="font-semibold">{BANDS[i]!.short}</span>{' '}
+                <span className="font-mono tabular-nums opacity-80">
+                  {b.enabled ? formatHz(b.freqHz) : 'off'}
+                </span>
+                <span className="sr-only">{BANDS[i]!.name}</span>
+              </button>
+            ))}
           </div>
-        )}
-        {info.kind === 'bell' && (
-          <div className="grid gap-0.5">
-            <span className="small-caps text-xs text-muted-foreground">Q</span>
-            <NumberField
-              label={`${info.name} Q`}
-              value={selected.q ?? 1}
-              min={0.3}
-              max={8}
-              step={0.1}
-              digits={2}
-              onChange={(v) => change(band, { q: v })}
-            />
+          <div className="grid grid-cols-2 items-end gap-3 @min-[36rem]:grid-cols-4">
+            <div className="flex items-center gap-2">
+              <label htmlFor="band-on" className="text-sm font-medium">
+                {info.name}
+              </label>
+              <Switch
+                id="band-on"
+                checked={selected.enabled}
+                onCheckedChange={(on) => change(band, { enabled: on })}
+              />
+            </div>
+            <div className="grid gap-0.5">
+              <span className="small-caps text-xs text-muted-foreground">
+                Frequency
+              </span>
+              <NumberField
+                label={`${info.name} frequency`}
+                value={selected.freqHz}
+                min={info.minHz}
+                max={info.maxHz}
+                step={selected.freqHz >= 1000 ? 10 : 1}
+                unit="Hz"
+                digits={0}
+                onChange={(v) => change(band, { freqHz: roundHz(v) })}
+              />
+            </div>
+            {!isPass(band) && (
+              <div className="grid gap-0.5">
+                <span className="small-caps text-xs text-muted-foreground">
+                  Gain
+                </span>
+                <NumberField
+                  label={`${info.name} gain`}
+                  value={selected.gainDb ?? 0}
+                  min={-GAIN_LIMIT}
+                  max={GAIN_LIMIT}
+                  step={0.5}
+                  unit="dB"
+                  digits={1}
+                  onChange={(v) => change(band, { gainDb: v })}
+                />
+              </div>
+            )}
+            {info.kind === 'bell' && (
+              <div className="grid gap-0.5">
+                <span className="small-caps text-xs text-muted-foreground">
+                  Q
+                </span>
+                <NumberField
+                  label={`${info.name} Q`}
+                  value={selected.q ?? 1}
+                  min={0.3}
+                  max={8}
+                  step={0.1}
+                  digits={2}
+                  onChange={(v) => change(band, { q: v })}
+                />
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
@@ -625,6 +645,7 @@ export function VenueEq({
             ` · trim to ${formatDb(room.trim)} to stay clear of clipping`}
         </span>
       </div>
+      {gig && saves}
       <Caption className="text-xs">
         Does not change presets, recordings or reamp results.
       </Caption>

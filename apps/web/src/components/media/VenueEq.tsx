@@ -404,6 +404,7 @@ export function VenueProvider({
 export function VenueEq({
   connected,
   bare = false,
+  gig = false,
 }: {
   connected: boolean;
   /**
@@ -411,6 +412,11 @@ export function VenueEq({
    * section under one rule instead of a card of its own.
    */
   bare?: boolean;
+  /**
+   * Over Gig Mode, in a sheet that already names it: the graph and the band
+   * come first, the saved profiles last.
+   */
+  gig?: boolean;
 }) {
   const context = useContext(VenueContext);
   const subscribe = context?.subscribe;
@@ -418,18 +424,20 @@ export function VenueEq({
   if (!context)
     return (
       <VenueProvider connected={connected}>
-        <VenueEq connected={connected} bare={bare} />
+        <VenueEq connected={connected} bare={bare} gig={gig} />
       </VenueProvider>
     );
-  return <VenueView owner={context.owner} bare={bare} />;
+  return <VenueView owner={context.owner} bare={bare} gig={gig} />;
 }
 
 /** The Venue EQ's frame: a card, or a section under one rule inside another card. */
 function Frame({
   bare,
+  gig,
   className,
   ...props
-}: ComponentProps<'section'> & { bare: boolean }) {
+}: ComponentProps<'section'> & { bare: boolean; gig: boolean }) {
+  if (gig) return <section className={className} {...props} />;
   return bare ? (
     <section
       className={cn('border-t border-border pt-4', className)}
@@ -440,7 +448,15 @@ function Frame({
   );
 }
 
-function VenueView({ owner, bare = false }: { owner: Owner; bare?: boolean }) {
+function VenueView({
+  owner,
+  bare = false,
+  gig = false,
+}: {
+  owner: Owner;
+  bare?: boolean;
+  gig?: boolean;
+}) {
   const titleId = useId();
   const {
     slow,
@@ -473,6 +489,7 @@ function VenueView({ owner, bare = false }: { owner: Owner; bare?: boolean }) {
     return (
       <Frame
         bare={bare}
+        gig={gig}
         className="grid min-w-0 items-start gap-3 gap-4 [&>button]:max-w-full [&>button]:justify-self-start"
         aria-labelledby={titleId}
       >
@@ -486,6 +503,7 @@ function VenueView({ owner, bare = false }: { owner: Owner; bare?: boolean }) {
     return (
       <Frame
         bare={bare}
+        gig={gig}
         className="grid min-w-0 items-start gap-3 gap-4 [&>button]:max-w-full [&>button]:justify-self-start"
         aria-labelledby={titleId}
       >
@@ -500,67 +518,8 @@ function VenueView({ owner, bare = false }: { owner: Owner; bare?: boolean }) {
   const builtins = venue.profiles.filter((profile) => profile.builtin);
   const check = headroom(work);
   const notice = venue.notice && venue.notice !== dismissed ? venue.notice : '';
-  return (
-    <Frame
-      bare={bare}
-      className="grid min-w-0 items-start gap-3 gap-4 [&>button]:max-w-full [&>button]:justify-self-start"
-      aria-labelledby={titleId}
-      data-locked={locked || undefined}
-    >
-      <div>
-        <Title
-          as="h2"
-          size="sm"
-          id={titleId}
-          data-venue-edit-heading
-          tabIndex={-1}
-        >
-          Venue EQ
-        </Title>
-        <Caption>
-          Applies to: Main outputs (and headphones on this interface).
-        </Caption>
-      </div>
-      {notice && (
-        <div
-          className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card px-3 py-2 [&>p]:m-0 [&>p]:flex-[1_1_12rem] [&>svg]:size-4 [&>svg]:shrink-0"
-          role="status"
-        >
-          <p>
-            {notice.replace(/\.?$/, '.')}
-            {!edited && ` You're hearing the saved "${active.name}".`}
-          </p>
-          <Button
-            variant="outline"
-            onClick={() => setDismissed(venue.notice ?? null)}
-          >
-            Dismiss
-          </Button>
-        </div>
-      )}
-      {locked && (
-        <div
-          className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card px-3 py-2 [&>p]:m-0 [&>p]:flex-[1_1_12rem] [&>svg]:size-4 [&>svg]:shrink-0"
-          role="status"
-          data-kind="locked"
-        >
-          <Lock aria-hidden="true" weight="bold" />
-          <p>{VENUE_LOCKED}</p>
-        </div>
-      )}
-      {conflict && (
-        <div
-          className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card px-3 py-2 [&>p]:m-0 [&>p]:flex-[1_1_12rem] [&>svg]:size-4 [&>svg]:shrink-0"
-          role="alert"
-          data-kind="conflict"
-        >
-          <Warning aria-hidden="true" weight="bold" />
-          <p>{conflict}</p>
-          <Button variant="outline" onClick={() => setConflict('')}>
-            Dismiss
-          </Button>
-        </div>
-      )}
+  const profiles = (
+    <>
       <div className="flex flex-wrap items-center gap-2">
         <label className="grid min-w-0 flex-[1_1_14rem]">
           <span className="sr-only">Venue profile</span>
@@ -650,31 +609,106 @@ function VenueView({ owner, bare = false }: { owner: Owner; bare?: boolean }) {
       ) : (
         active.notes && <Caption>{active.notes}</Caption>
       )}
-      <EqGraph
-        eq={work}
-        saved={active.eq}
-        edited={edited}
-        bypass={venue.bypass}
-        compare={compare}
-        selected={selected}
-        locked={disabled}
-        slow={slow}
-        label={active.name}
-        onSelect={setSelected}
-        onChange={editBand}
-      />
-      <BandEditor
-        slow={slow}
-        eq={work}
-        selected={selected}
-        locked={disabled}
-        onSelect={setSelected}
-        onChange={(index, change) => editBand(index, change, true)}
-      />
+    </>
+  );
+  return (
+    <Frame
+      bare={bare}
+      gig={gig}
+      className="grid min-w-0 items-start gap-3 gap-4 [&>button]:max-w-full [&>button]:justify-self-start"
+      aria-labelledby={titleId}
+      data-locked={locked || undefined}
+    >
+      <div className={gig ? 'sr-only' : undefined}>
+        <Title
+          as="h2"
+          size="sm"
+          id={titleId}
+          data-venue-edit-heading
+          tabIndex={-1}
+        >
+          Venue EQ
+        </Title>
+        <Caption>
+          Applies to: Main outputs (and headphones on this interface).
+        </Caption>
+      </div>
+      {notice && (
+        <div
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card px-3 py-2 [&>p]:m-0 [&>p]:flex-[1_1_12rem] [&>svg]:size-4 [&>svg]:shrink-0"
+          role="status"
+        >
+          <p>
+            {notice.replace(/\.?$/, '.')}
+            {!edited && ` You're hearing the saved "${active.name}".`}
+          </p>
+          <Button
+            variant="outline"
+            onClick={() => setDismissed(venue.notice ?? null)}
+          >
+            Dismiss
+          </Button>
+        </div>
+      )}
+      {locked && (
+        <div
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card px-3 py-2 [&>p]:m-0 [&>p]:flex-[1_1_12rem] [&>svg]:size-4 [&>svg]:shrink-0"
+          role="status"
+          data-kind="locked"
+        >
+          <Lock aria-hidden="true" weight="bold" />
+          <p>{VENUE_LOCKED}</p>
+        </div>
+      )}
+      {conflict && (
+        <div
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card px-3 py-2 [&>p]:m-0 [&>p]:flex-[1_1_12rem] [&>svg]:size-4 [&>svg]:shrink-0"
+          role="alert"
+          data-kind="conflict"
+        >
+          <Warning aria-hidden="true" weight="bold" />
+          <p>{conflict}</p>
+          <Button variant="outline" onClick={() => setConflict('')}>
+            Dismiss
+          </Button>
+        </div>
+      )}
+      {!gig && profiles}
+      {/* On a phone turned sideways the band comes first: it has no room for both. */}
+      <div
+        className={cn(
+          'grid min-w-0 gap-4',
+          gig && '[@media(max-height:500px)]:[&>:first-child]:order-last',
+        )}
+      >
+        <EqGraph
+          eq={work}
+          saved={active.eq}
+          edited={edited}
+          bypass={venue.bypass}
+          compare={compare}
+          selected={selected}
+          locked={disabled}
+          slow={slow}
+          label={active.name}
+          onSelect={setSelected}
+          onChange={editBand}
+        />
+        <div className="@container grid min-w-0 content-start gap-3">
+          <BandEditor
+            slow={slow}
+            eq={work}
+            selected={selected}
+            locked={disabled}
+            onSelect={setSelected}
+            onChange={(index, change) => editBand(index, change, true)}
+          />
+        </div>
+      </div>
       {/* Trim, the listening switches and the headroom reading share one
           wrapping row, as in the design system's Venue EQ. */}
       <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
-        <div className="min-w-0 flex-[1_1_11rem]">
+        <div className="min-w-0 flex-[1_1_14rem]">
           <StepField
             label="Output trim"
             value={
@@ -712,7 +746,7 @@ function VenueView({ owner, bare = false }: { owner: Owner; bare?: boolean }) {
           />
         </div>
         {/* On a narrow dock the two switches share their line evenly. */}
-        <div className="flex flex-[1_1_14rem] flex-wrap items-center gap-1.5 [&>button]:flex-1">
+        <div className="flex flex-[1_1_14rem] flex-wrap items-center gap-1.5 [&>button]:flex-auto">
           <Button
             size="sm"
             variant={venue.bypass ? 'default' : 'outline'}
@@ -760,6 +794,7 @@ function VenueView({ owner, bare = false }: { owner: Owner; bare?: boolean }) {
           </p>
         )}
       </div>
+      {gig && profiles}
       <Caption>Doesn't change presets, recordings or reamp results.</Caption>
       {message && !locked && !dialog && <p role="alert">{message}</p>}
       {busy && (
