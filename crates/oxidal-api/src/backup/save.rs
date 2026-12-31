@@ -522,7 +522,8 @@ async fn download(
     let (to, mut from) = mpsc::channel(4);
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        if let Err(error) = write(&prepared, &to) {
+        // The library is free again by now, so the playing sound goes first.
+        if let Err(error) = crate::background::run(|| write(&prepared, &to)) {
             // An error ends the download early, so the browser reports it.
             let _ = to.blocking_send(Err(error));
         }

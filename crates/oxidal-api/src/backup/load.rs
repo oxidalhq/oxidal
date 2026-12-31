@@ -383,12 +383,15 @@ async fn run_check(shared: Arc<Shared>, id: String) {
     };
     let worker = shared.clone();
     let checked = tokio::task::spawn_blocking(move || {
-        let layout = layout(&worker)?;
-        let checked = check::check(&layout, &unit(&worker), &watch);
-        if checked.is_err() {
-            let _ = join::clear(&layout);
-        }
-        checked
+        // Reading every file takes a while, so the playing sound goes first.
+        crate::background::run(|| {
+            let layout = layout(&worker)?;
+            let checked = check::check(&layout, &unit(&worker), &watch);
+            if checked.is_err() {
+                let _ = join::clear(&layout);
+            }
+            checked
+        })
     })
     .await
     .unwrap_or_else(|_| Err("The check stopped. Nothing changed.".into()));

@@ -3,9 +3,10 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 //! Song preparation (stem splits, mix renders, stem imports and tempo
-//! analysis) runs beside live audio. On Linux it uses the idle CPU policy and
-//! the idle disk class, so the audio worker, the backing-track reader and the
-//! API always run first. Protect, not playback, stops preparation.
+//! analysis) and reading a library backup run beside live audio. On Linux they
+//! use the idle CPU policy and the idle disk class, so the audio worker, the
+//! backing-track reader and the API always run first. Protect, not playback,
+//! stops preparation.
 //! @see docs/media.md#stem-mix-recipes
 
 /// Runs `work` on its own thread at idle CPU and disk priority and waits for
