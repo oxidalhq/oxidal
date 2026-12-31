@@ -91,7 +91,11 @@ export function useResourceStatus(
     : null;
   const tempo =
     !disconnected && running && state?.tempo?.bpm != null
-      ? { bpm: state.tempo.bpm, source: String(state.tempo.source) }
+      ? {
+          bpm: state.tempo.bpm,
+          source: String(state.tempo.source),
+          tapNote: state.tempo.tap_note,
+        }
       : null;
   const host = disconnected ? null : state?.host;
   const used = host?.memory_used_bytes;

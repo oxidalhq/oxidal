@@ -12,6 +12,7 @@ import { installedLv2, type Lv2Plugin, type RigControl } from '../../api';
 import type { SceneNativeControl } from '../../generated/contract';
 import { liveLv2Controls, quickEffectLayout } from '../../lv2PluginPanel';
 import type { NewScene, SceneControl } from '../../sceneEdit';
+import { atTempo, type PlayedTempo } from './tempoSync';
 import type { RigViewProps } from './useMixedRigSession';
 
 const NONE: Lv2Plugin[] = [];
@@ -72,14 +73,17 @@ export function effectControls(
   uri: string | undefined,
   node: string,
   controls: readonly RigControl[],
+  tempo: PlayedTempo = null,
 ) {
   const live = new Map<string, RigControl>();
   for (const control of controls)
     if (control.target.kind === 'lv2' && control.target.node === node)
       live.set(control.target.symbol, control);
   const plugin = plugins.find((item) => item.uri === uri);
-  const all: PluginControl[] = liveLv2Controls(plugin, live).filter(
-    (control) => !control.hidden,
+  const all: PluginControl[] = atTempo(
+    uri,
+    liveLv2Controls(plugin, live).filter((control) => !control.hidden),
+    tempo,
   );
   const layout = quickEffectLayout(uri);
   const main: PluginControl[] = (
@@ -219,6 +223,7 @@ export function captureReadings(
 export function selectedEffect(
   plugins: readonly Lv2Plugin[] | undefined,
   vm: RigViewProps['vm'],
+  tempo: PlayedTempo = null,
 ) {
   const { selected, selectedPluginUri, visibleControls } = vm;
   return effectControls(
@@ -226,5 +231,6 @@ export function selectedEffect(
     selectedPluginUri,
     selected?.kind === 'lv2' ? selected.id : '',
     visibleControls,
+    tempo,
   );
 }

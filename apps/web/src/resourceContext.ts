@@ -4,6 +4,7 @@
 
 import { createContext, useContext } from 'react';
 
+import type { PlayedTempo } from './features/rig/tempoSync';
 import type { useResourceStatus } from './useResourceStatus';
 
 /**
@@ -16,3 +17,8 @@ export const ResourceContext = createContext<
 >(null);
 
 export const useResource = () => useContext(ResourceContext);
+
+/** The played tempo by itself, so the chain is not redrawn with every reading. */
+const TempoContext = createContext<PlayedTempo>(null);
+export const useTempo = () => useContext(TempoContext);
+export const TempoProvider = TempoContext.Provider;

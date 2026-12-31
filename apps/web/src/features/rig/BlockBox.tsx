@@ -35,6 +35,7 @@ import {
 import { VisualControl } from '@oxidal/design-system/widgets/visual-control';
 
 import { controlLabel } from '../../lv2Control';
+import { useTempo } from '../../resourceContext';
 import { type IdStep, routeAfter } from '../../rigChain';
 import { usePluginSource } from '../../usePluginSource';
 import { useToneSource } from '../../useToneSource';
@@ -121,7 +122,8 @@ export function BlockBox({
   const [minimised, setMinimised] = useState(false);
   const tone = useToneSource(selectedToneId ?? null);
   const { plugins, shown, writeControl, controlsBusy } = useBlockControls();
-  const lv2 = selectedEffect(plugins, vm);
+  const tempo = useTempo();
+  const lv2 = selectedEffect(plugins, vm, tempo);
   // An effect credits its maker, website and pack (Guitarix and its site,
   // the package and version), as a TONE3000 block credits its creator.
   const pluginSource = usePluginSource(

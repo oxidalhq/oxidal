@@ -27,6 +27,7 @@ import {
 import { useEpaper } from '../../components/RouteTree.display';
 import { levelLabel } from '../../lib/panLabel';
 import { isOxidalEffect } from '../../lv2Source';
+import { useTempo } from '../../resourceContext';
 import { routeSpot } from '../../rigChain';
 import { canRemoveSceneMixBlock, pathMix, type RouteAt } from '../../rigRoute';
 import { blockNamSize } from './blockNamSize';
@@ -96,6 +97,7 @@ export function RigChainSurface({
   /** Room the map keeps clear at each side, for the edge lanes. */
   insetSide?: number;
 }) {
+  const tempo = useTempo();
   const {
     command,
     deleteBlock,
@@ -395,6 +397,7 @@ export function RigChainSurface({
                   uri,
                   n.id,
                   vm.state.control?.controls ?? [],
+                  tempo,
                 )
               : undefined;
             const readings =
