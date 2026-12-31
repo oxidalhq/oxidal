@@ -182,8 +182,12 @@ distribute one.
 - Use one option or the other.
 - Presets and captures may belong to other people. Including them in an image
   gives you no right to pass them on.
-- A library backup is cleaned first: account sign-ins, caches and the
-  play-at-power-on choice are removed. Reconnect TONE3000 afterwards.
+- A library backup can hold recordings, stems and chord sheets. Leave recordings
+  out to keep the image small, and [load them](../docs/library.md#load-a-backup)
+  on the device afterwards.
+- The backup is checked and cleaned first: account sign-ins, assistant keys,
+  caches and the play-at-power-on choice are removed. Reconnect TONE3000 and
+  your assistants afterwards.
 - For an image that is already built, `os/scripts/development_library.py
 --backup BACKUP --output NEW_OVERLAY.tar` produces the same files as an
   overlay.
