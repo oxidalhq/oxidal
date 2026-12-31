@@ -554,7 +554,9 @@ export function SetOrderList({
             version: version
               ? (versionNames[`${preset}:${version}`] ?? 'Named')
               : 'Default',
-            scene: scene ? (sceneNames[`${content}:${scene}`] ?? scene) : '',
+            scene: scene
+              ? (sceneNames[`${content}:${scene}`] ?? 'Chosen scene')
+              : '',
             track: track ?? undefined,
             sheet: sheet ?? undefined,
           };
