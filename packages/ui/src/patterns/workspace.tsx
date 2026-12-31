@@ -118,11 +118,13 @@ export function Workspace({
         <h2
           id={titleId}
           data-library-detail
-          className={
-            showTitle
-              ? 'm-0 font-display text-2xl font-semibold tracking-tight'
-              : 'sr-only'
-          }
+          className={cn(
+            'm-0 font-display text-2xl font-semibold tracking-tight',
+            // The picker already shows this name just above it.
+            !showTitle || (compact && !title)
+              ? 'sr-only'
+              : !title && 'max-md:sr-only',
+          )}
         >
           {title ?? section?.label}
         </h2>
