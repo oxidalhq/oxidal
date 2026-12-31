@@ -375,7 +375,14 @@ rig later.
 
 - While you record a DI, you hear your rig as usual. A backing track can keep
   playing; it never reaches the recording.
-- Choose **Play through a preset…** on a recording. It starts with the preset
+- Press **Play** on a DI to hear it through your current preset, in place of
+  your guitar. It uses the trim and gate of your guitar. Presets, scenes and
+  knobs stay free, so you can work on the sound with both hands.
+- It is separate from the player. A backing track or stems play on beside it,
+  with their own level and position, and never go through the rig.
+- **Dry guitar**, beside the Player's controls in the Rig and in the Player,
+  lists your DI recordings. **Repeat** is on until you turn it off.
+- **Play through a preset…** records the result. It starts with the preset
   and scene playing now. Your guitar is silent until it ends.
 - Choose another loaded preset to render a mono recording silently in the
   background. You can keep playing. It uses the first 20 seconds.

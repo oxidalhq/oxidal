@@ -19,6 +19,7 @@ import { type MediaAsset, originalPath, updateAsset } from '../../api';
 import { LiveSections } from '../../features/library/LinkedSheet';
 import { deviceSentence } from '../../lib/friendlyError';
 import { formatDb, formatTime } from '../../lib/playerClock';
+import { DryGuitarPicker } from './DryGuitarPicker';
 import { MetronomeTool } from './MetronomeTool';
 import { PerformanceTempo } from './PerformanceTempo';
 import { PositionBar } from './PositionBar';
@@ -222,9 +223,12 @@ export function FullPlayerBody({ docked }: { docked?: boolean }) {
       {!track || shown === 'empty' ? (
         <div className="grid min-w-0 content-start gap-3">
           <p>No track cued.</p>
-          <Button onClick={() => media.setSheet({ kind: 'list', docked })}>
-            Choose track
-          </Button>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <Button onClick={() => media.setSheet({ kind: 'list', docked })}>
+              Choose track
+            </Button>
+            <DryGuitarPicker variant="outline" />
+          </div>
         </div>
       ) : (
         <div
@@ -329,6 +333,7 @@ export function FullPlayerBody({ docked }: { docked?: boolean }) {
             >
               Backing list
             </Button>
+            <DryGuitarPicker variant="outline" />
             <Button
               variant="outline"
               disabled={!asset}
@@ -686,6 +691,7 @@ export function BackingPanelBody({
               >
                 Choose track
               </Button>
+              <DryGuitarPicker variant="outline" />
               {(onFull || !docked) && (
                 <Button
                   data-full-player
@@ -715,6 +721,7 @@ export function BackingPanelBody({
             />
             <div className="flex flex-wrap items-center gap-1">
               <CompactTransport />
+              <DryGuitarPicker variant="outline" />
               {asset?.kind === 'backing' && (
                 <Button
                   variant="outline"

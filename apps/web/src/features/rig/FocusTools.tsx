@@ -56,6 +56,7 @@ import { CaptureArtworkSetting } from '@oxidal/design-system/widgets/capture-cov
 
 import type { RigControl, RigDocument } from '../../api';
 import { setCommands } from '../../commandStore';
+import { DryGuitarPicker } from '../../components/media/DryGuitarPicker';
 import { MetronomeTool } from '../../components/media/MetronomeTool';
 import { useSessionMedia } from '../../components/media/sessionMedia';
 import {
@@ -412,6 +413,13 @@ export function FocusTools({
           <MusicNote />
           {track ? <PlayerTime /> : 'Player'}
         </Button>
+        <DryGuitarPicker
+          connected={rig.connected}
+          onOpenAll={() => {
+            setPanel('record');
+            setOpen(true);
+          }}
+        />
         <MetronomeButton
           running={metronome.state?.on ?? false}
           bpm={
@@ -446,7 +454,7 @@ export function FocusTools({
           }}
         >
           <MusicNotes />
-          {shift.active ? shift.label : 'Transpose'}
+          {shift.active ? shift.label : <span data-word="">Transpose</span>}
         </Button>
         <Button
           variant="ghost"

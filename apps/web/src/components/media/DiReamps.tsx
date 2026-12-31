@@ -154,8 +154,18 @@ export function DiReamps({ connected }: { connected: boolean }) {
       setBusy(false);
     }
   }
+  const guitar = player?.dryGuitar;
+  const sounding = (id: string) =>
+    (guitar?.playing && guitar.asset === id) ||
+    (player?.track?.id === id && player.state === 'playing');
   async function play(asset: MediaAsset) {
     setError('');
+    // A dry guitar goes through the rig, beside the player. A reamp is a
+    // finished sound, so it plays as a backing track does.
+    if (asset.kind === 'di') {
+      await send({ kind: 'play_dry_guitar', asset: asset.id });
+      return;
+    }
     if (player?.track?.id !== asset.id) {
       const cued = await send({ kind: 'cue', asset: asset.id });
       if (!cued) return;
@@ -180,7 +190,7 @@ export function DiReamps({ connected }: { connected: boolean }) {
   const byId = new Map(assets.map((asset) => [asset.id, asset]));
   const items: LibraryItem[] = assets.map((asset) => {
     const cued = player?.track?.id === asset.id;
-    const playing = cued && player?.state === 'playing';
+    const playing = sounding(asset.id);
     const incomplete = asset.provenance?.complete === false;
     return {
       id: asset.id,
@@ -194,9 +204,10 @@ export function DiReamps({ connected }: { connected: boolean }) {
         .filter(Boolean)
         .join(' · '),
       playable: connected && !running,
-      badge: cued
-        ? { text: playing ? 'Playing' : 'Cued', tone: 'live' }
-        : undefined,
+      badge:
+        cued || playing
+          ? { text: playing ? 'Playing' : 'Cued', tone: 'live' }
+          : undefined,
       badges: incomplete ? [{ text: 'Incomplete', tone: 'warning' }] : [],
       favourite: favourites.includes(asset.id),
       facts: [
@@ -247,6 +258,10 @@ export function DiReamps({ connected }: { connected: boolean }) {
           Compare three sounds on the same dry guitar recording.
         </Caption>
       </div>
+      <Caption>
+        Play sends a dry guitar through your current preset. A reamp plays as
+        recorded. A backing track keeps playing beside a dry guitar.
+      </Caption>
       <LibraryList
         items={items}
         query={query}
@@ -268,8 +283,9 @@ export function DiReamps({ connected }: { connected: boolean }) {
         onPlay={(id) => {
           const asset = byId.get(id);
           if (!asset) return;
-          if (player?.track?.id === id && player.state === 'playing')
-            void send({ kind: 'pause' });
+          if (guitar?.playing && guitar.asset === id)
+            void send({ kind: 'stop_dry_guitar' });
+          else if (sounding(id)) void send({ kind: 'pause' });
           else void play(asset);
         }}
         tile={<Microphone />}

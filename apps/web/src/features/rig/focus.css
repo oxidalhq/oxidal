@@ -426,6 +426,17 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
     display: none;
   }
 }
+/* Icons alone where the words would push the bank button into Tidy. The words
+   stay for screen readers. */
+@container (max-width: 1400px) {
+  .focus-rehearsal [data-word] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 /* The bank button needs the room of the Player, tempo and Transpose, which
    stay in Tools. */
 @container (max-width: 1200px) {
