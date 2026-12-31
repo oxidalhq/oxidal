@@ -677,6 +677,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
             "/models/local/{id}/levels",
             get(local_models::capture_levels),
         )
+        .route("/models/local/{id}/download", get(local_models::download))
         .route("/models/local/collection", post(local_models::collection))
         .route(
             "/models/local/folders",

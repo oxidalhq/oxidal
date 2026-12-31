@@ -15,7 +15,7 @@ pub(super) use join::recover;
 pub(super) use load::{Loads, append, apply, cancel, create, read};
 pub use load::{RestoreRequest, RestoreStatus};
 pub use save::BackupSizes;
-pub(super) use save::{library, preset, sizes};
+pub(super) use save::{file_name, library, preset, sizes};
 
 const BUSY: &str = "Another backup is already in progress";
 

@@ -231,6 +231,31 @@ async fn cancelling_or_a_damaged_file_leaves_the_unit_as_it_was() {
     assert!(!new.0.join("presets/.restore").exists());
 }
 
+#[tokio::test]
+async fn one_capture_downloads_exactly_as_it_was_added() {
+    let unit = Unit::new();
+    let app = unit.start();
+    fill(&app).await;
+    let page = get(&app, "/models/local").await;
+    let path = format!(
+        "/models/local/{}/download",
+        page["data"][0]["id"].as_str().unwrap()
+    );
+    let response = send(&app, "GET", &path, "application/json", vec![]).await;
+    assert_eq!(
+        response.headers()["content-disposition"],
+        "attachment; filename=\"Amp.nam\""
+    );
+    assert_eq!(bytes(response, StatusCode::OK).await, NAM);
+    let missing = format!("/models/local/{}/download", "0".repeat(64));
+    let missing = send(&app, "GET", &missing, "application/json", vec![]).await;
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+    let gone = format!("/backup/preset/{}", "0".repeat(64));
+    let gone = send(&app, "GET", &gone, "application/json", vec![]).await;
+    assert_eq!(gone.status(), StatusCode::NOT_FOUND);
+}
+
+/// Saves a preset through the API whose TONE3000 file comes from the library.
 async fn build(app: &Router) -> String {
     let native = get(app, "/presets/rig-sources").await[0].clone();
     let profile = get(app, "/presets/rigs").await["native_profile"].clone();

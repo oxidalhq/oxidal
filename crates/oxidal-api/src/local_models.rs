@@ -149,6 +149,55 @@ pub(super) async fn capture_levels(
         ),
     }
 }
+/// One NAM capture or IR, exactly as it was stored.
+pub(super) async fn download(
+    State(shared): State<Arc<Shared>>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> Response {
+    let root = shared.config.preset_dir.join("audition-models");
+    let access = shared.library_access.clone().read_owned().await;
+    let read = tokio::task::spawn_blocking(move || {
+        let _access = access;
+        let (asset, path) = ModelStore::new(root).read(&id)?;
+        if asset.tone["oxidal_collection"].is_array() {
+            return Err(Error::Invalid(
+                "Download the files of this group one by one",
+            ));
+        }
+        Ok((asset, std::fs::read(path)?))
+    })
+    .await;
+    match read {
+        Ok(Ok((asset, bytes))) => {
+            let (kind, extension) = if asset.format == "nam" {
+                ("application/json", "nam")
+            } else {
+                ("audio/wav", "wav")
+            };
+            let name = crate::backup::file_name(&asset.title);
+            (
+                [
+                    (header::CONTENT_TYPE, kind.to_owned()),
+                    (
+                        header::CONTENT_DISPOSITION,
+                        format!("attachment; filename=\"{name}.{extension}\""),
+                    ),
+                    (header::CACHE_CONTROL, "no-store".to_owned()),
+                ],
+                bytes,
+            )
+                .into_response()
+        }
+        Ok(Err(Error::Io(e))) if e.kind() == std::io::ErrorKind::NotFound => {
+            failure(StatusCode::NOT_FOUND, "This file is no longer in Library")
+        }
+        Ok(Err(e)) => error(e),
+        Err(_) => failure(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "The file could not be read",
+        ),
+    }
+}
 pub(super) async fn upload(
     State(shared): State<Arc<Shared>>,
     query: Result<Query<Upload>, QueryRejection>,
