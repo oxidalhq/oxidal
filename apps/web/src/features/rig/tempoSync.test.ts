@@ -10,6 +10,7 @@ import { atTempo } from './tempoSync';
 
 const ECHO = 'urn:oxidal:plugin:echo#stereo';
 const MOTION = 'urn:oxidal:plugin:motion#mono';
+const WAH = 'urn:oxidal:plugin:wah#stereo';
 const control = (
   symbol: string,
   value: number,
@@ -54,8 +55,11 @@ it('leaves a free Echo and other effects as they are', () => {
   expect(atTempo('urn:other', other, { bpm: 90 })).toBe(other);
 });
 
-it('shows the rate that a Motion plays, whatever the note for Tap', () => {
-  const motion = [control('rate', 0.8, 0.05, 12), ...echo(1).slice(1)];
-  const played = atTempo(MOTION, motion, { bpm: 90, tapNote: 'eighth' });
-  expect(played.find((c) => c.symbol === 'rate')?.value).toBeCloseTo(1.5);
-});
+it.each([MOTION, WAH])(
+  'shows the rate that %s plays, whatever the note for Tap',
+  (uri) => {
+    const motion = [control('rate', 0.8, 0.05, 12), ...echo(1).slice(1)];
+    const played = atTempo(uri, motion, { bpm: 90, tapNote: 'eighth' });
+    expect(played.find((c) => c.symbol === 'rate')?.value).toBeCloseTo(1.5);
+  },
+);

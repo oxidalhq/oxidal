@@ -4076,6 +4076,7 @@
         "max": 100,
         "default": 50,
         "unit": "%",
+        "priority": 4,
         "kind": "range"
       },
       {
@@ -4085,6 +4086,7 @@
         "max": 100,
         "default": 45,
         "unit": "%",
+        "priority": 2,
         "kind": "range"
       },
       {
@@ -4103,7 +4105,135 @@
         "max": 100,
         "default": 100,
         "unit": "%",
+        "priority": 1,
         "kind": "range"
+      },
+      {
+        "symbol": "movement",
+        "name": "Movement",
+        "min": 0,
+        "max": 2,
+        "default": 0,
+        "priority": 6,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "label": "Pedal", "value": 0 },
+          { "label": "Touch", "value": 1 },
+          { "label": "Sweep", "value": 2 }
+        ]
+      },
+      {
+        "symbol": "voice",
+        "name": "Voice",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "priority": 5,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "label": "Classic", "value": 0 },
+          { "label": "Vocal", "value": 1 }
+        ]
+      },
+      {
+        "symbol": "depth",
+        "name": "Depth",
+        "min": -100,
+        "max": 100,
+        "default": 60,
+        "unit": "%",
+        "priority": 3,
+        "kind": "range"
+      },
+      {
+        "symbol": "sensitivity",
+        "name": "Sensitivity",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "group": "Touch",
+        "kind": "range"
+      },
+      {
+        "symbol": "attack",
+        "name": "Attack",
+        "min": 1,
+        "max": 500,
+        "default": 10,
+        "unit": "ms",
+        "group": "Touch",
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "release",
+        "name": "Release",
+        "min": 20,
+        "max": 2000,
+        "default": 150,
+        "unit": "ms",
+        "group": "Touch",
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "rate",
+        "name": "Rate",
+        "min": 0.05,
+        "max": 10,
+        "default": 1,
+        "unit": "Hz",
+        "group": "Sweep",
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "sync",
+        "name": "Sync to tempo",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "group": "Sweep",
+        "integer": true,
+        "kind": "toggle"
+      },
+      {
+        "symbol": "bpm",
+        "name": "Tempo",
+        "min": 40,
+        "max": 240,
+        "default": 120,
+        "unit": "BPM",
+        "group": "Sweep",
+        "kind": "range"
+      },
+      {
+        "symbol": "division",
+        "name": "Division",
+        "min": 0,
+        "max": 12,
+        "default": 6,
+        "group": "Sweep",
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "label": "4 bars", "value": 0 },
+          { "label": "2 bars", "value": 1 },
+          { "label": "1 bar", "value": 2 },
+          { "label": "1/2 dotted", "value": 3 },
+          { "label": "1/2", "value": 4 },
+          { "label": "1/4 dotted", "value": 5 },
+          { "label": "1/4", "value": 6 },
+          { "label": "1/8 dotted", "value": 7 },
+          { "label": "1/4 triplet", "value": 8 },
+          { "label": "1/8", "value": 9 },
+          { "label": "1/8 triplet", "value": 10 },
+          { "label": "1/16", "value": 11 },
+          { "label": "1/16 triplet", "value": 12 }
+        ]
       }
     ]
   },

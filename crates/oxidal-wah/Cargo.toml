@@ -18,4 +18,5 @@ missing_debug_implementations = "warn"
 all = "warn"
 
 [dependencies]
+oxidal-dsp.workspace = true
 oxidal-lv2-plugin.workspace = true

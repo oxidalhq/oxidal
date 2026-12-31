@@ -99,5 +99,15 @@ it('reads individual Fuzz and Wah controls from single-line declarations', () =>
     'Resonance',
     'Range',
     'Mix',
+    'Movement',
+    'Voice',
+    'Depth',
+    'Sensitivity',
+    'Attack',
+    'Release',
+    'Rate',
+    'Sync to tempo',
+    'Tempo',
+    'Division',
   ]);
 });

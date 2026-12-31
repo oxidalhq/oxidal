@@ -8,24 +8,25 @@ Use the control names below in `set`. Modes can be given by name, such as `"mode
 
 The starting settings are suggestions, not measurements.
 
-| Effect    | Use it for                       | Main controls                                                                               | Place                                                            |
-| --------- | -------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `fuzz`    | Fuzz with adjustable drive       | `drive` `tone` `mix` 0–100, `level` −24 to 6 dB                                             | Before the amp                                                   |
-| `wah`     | Wah, or a fixed "cocked" wah     | `position` `resonance` `range` `mix` 0–100                                                  | Before the amp                                                   |
-| `swell`   | Volume swells without a pedal    | `threshold` −70 to −10 dB, `time` 20–4000 ms, `release`, `mix`                              | Before the amp, or before delay                                  |
-| `sustain` | Notes that keep singing          | `on`, `mode` Normal, Harmonic or Mix, `drive`, `bloom` ms, `level`, `dry`                   | Before or after the amp                                          |
-| `pitch`   | Transpose and harmonies          | `semitones` −24 to 24, `mix` 0–1, `window`                                                  | Before the amp. It adds latency.                                 |
-| `filter`  | Remove rumble and fizz           | `low_cut` 20–2000 Hz, `high_cut` 40–20000 Hz, slopes, `resonance`, `level`                  | After the cabinet                                                |
-| `motion`  | Chorus, phaser, tremolo and more | `mode`, `rate` 0.05–12 Hz, `depth`, `feedback`, `stereo` 0–180, `mix`                       | Phaser and vibe before the amp; chorus, rotary and tremolo after |
-| `echo`    | Delay                            | `mode`, `time` 20–4000 ms, `feedback` 0–110, `tone`, `mod`, `age`, `width`, `mix`           | After the cabinet                                                |
-| `bloom`   | Reverb                           | `mode`, `decay` 0.1–60 s, `predelay`, `size`, `tone`, `lowcut`, `mix`                       | Last                                                             |
-| `hold`    | Freeze a chord and play over it  | `hold`, `attack`, `release` ms, `level` dB, `dry`, `focus`                                  | After the amp                                                    |
-| `moment`  | Micro-loops and textures         | `loopmode` Tape, Stretch or Touch, `wetmode` Smear, Delay or Slip, `clock`, `length`, `mix` | After the cabinet                                                |
+| Effect    | Use it for                                               | Main controls                                                                                                       | Place                                                            |
+| --------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `fuzz`    | Fuzz with adjustable drive                               | `drive` `tone` `mix` 0–100, `level` −24 to 6 dB                                                                     | Before the amp                                                   |
+| `wah`     | Wah that opens as you pick, rocks by itself or stays put | `movement` Pedal, Touch or Sweep, `voice` Classic or Vocal, `position` `resonance` `mix` 0–100, `depth` -100 to 100 | Before the amp                                                   |
+| `swell`   | Volume swells without a pedal                            | `threshold` −70 to −10 dB, `time` 20–4000 ms, `release`, `mix`                                                      | Before the amp, or before delay                                  |
+| `sustain` | Notes that keep singing                                  | `on`, `mode` Normal, Harmonic or Mix, `drive`, `bloom` ms, `level`, `dry`                                           | Before or after the amp                                          |
+| `pitch`   | Transpose and harmonies                                  | `semitones` −24 to 24, `mix` 0–1, `window`                                                                          | Before the amp. It adds latency.                                 |
+| `filter`  | Remove rumble and fizz                                   | `low_cut` 20–2000 Hz, `high_cut` 40–20000 Hz, slopes, `resonance`, `level`                                          | After the cabinet                                                |
+| `motion`  | Chorus, phaser, tremolo and more                         | `mode`, `rate` 0.05–12 Hz, `depth`, `feedback`, `stereo` 0–180, `mix`                                               | Phaser and vibe before the amp; chorus, rotary and tremolo after |
+| `echo`    | Delay                                                    | `mode`, `time` 20–4000 ms, `feedback` 0–110, `tone`, `mod`, `age`, `width`, `mix`                                   | After the cabinet                                                |
+| `bloom`   | Reverb                                                   | `mode`, `decay` 0.1–60 s, `predelay`, `size`, `tone`, `lowcut`, `mix`                                               | Last                                                             |
+| `hold`    | Freeze a chord and play over it                          | `hold`, `attack`, `release` ms, `level` dB, `dry`, `focus`                                                          | After the amp                                                    |
+| `moment`  | Micro-loops and textures                                 | `loopmode` Tape, Stretch or Touch, `wetmode` Smear, Delay or Slip, `clock`, `length`, `mix`                         | After the cabinet                                                |
 
 ## Modes
 
 - **Echo:** Digital, Tape, Heads, Bucket, Reverse, Duck, Filter, Ping. Feedback above 100 grows by itself.
 - **Bloom:** Room, Hall, Plate, Spring, Cloud, Bloom, Shimmer, Nonlinear.
+- **Wah:** Pedal holds Position. Touch opens from Position as the player picks. Sweep rocks from Position at `rate`, or in time with `sync`. Without a pedal, use Touch or Sweep. Set `movement` and `voice` once for the preset and turn `mix` up in the wah scene. Vocal is the stronger voice; start at position 28, resonance 45, depth 55, sensitivity 60, attack 15, release 250.
 - **Motion:** Chorus, Flanger, Phaser, Vibe, Rotary, Tremolo, Harmonic, Vibrato, Ring.
 
 ## Starting settings

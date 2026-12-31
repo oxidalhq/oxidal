@@ -429,6 +429,34 @@ fn saved_before_working(
     Some(saved)
 }
 
+/// Values for controls that one of Oxidal's effects gained after its first
+/// release. A preset saved before then does not hold them, and with these it
+/// sounds as it did.
+/// @see docs/native-effects.md
+fn older_values(uri: &str) -> &'static [(&'static str, f64)] {
+    match uri {
+        // Pitch was fully wet, with no Keep tone or Glide.
+        "urn:oxidal:plugin:pitch#mono" | "urn:oxidal:plugin:pitch#stereo" => {
+            &[("mix", 1.0), ("keep_tone", 0.0), ("glide", 0.0)]
+        }
+        // Wah stayed at Position with one voice. The other values do nothing
+        // until Movement is changed.
+        "urn:oxidal:plugin:wah#mono" | "urn:oxidal:plugin:wah#stereo" => &[
+            ("movement", 0.0),
+            ("voice", 0.0),
+            ("depth", 60.0),
+            ("sensitivity", 50.0),
+            ("attack", 10.0),
+            ("release", 150.0),
+            ("rate", 1.0),
+            ("sync", 0.0),
+            ("bpm", 120.0),
+            ("division", 6.0),
+        ],
+        _ => &[],
+    }
+}
+
 pub(crate) fn control_values(
     instance: &Lv2Instance,
     info: &PluginInfo,
@@ -441,16 +469,9 @@ pub(crate) fn control_values(
     }
     let controls: Vec<_> = info.ports.iter().filter(|p| p.input && p.control).collect();
     let mut saved = std::borrow::Cow::Borrowed(&instance.controls);
-    // Pitch was fully wet before the mono and stereo LV2 bundles gained Mix.
-    // It had no Keep tone or Glide, so both start off in an older preset.
-    if matches!(
-        info.uri.as_str(),
-        "urn:oxidal:plugin:pitch#mono" | "urn:oxidal:plugin:pitch#stereo"
-    ) {
-        for (symbol, value) in [("mix", 1.0), ("keep_tone", 0.0), ("glide", 0.0)] {
-            if !saved.contains_key(symbol) && controls.iter().any(|p| p.symbol == symbol) {
-                saved.to_mut().insert(symbol.into(), value);
-            }
+    for (symbol, value) in older_values(&info.uri) {
+        if !saved.contains_key(*symbol) && controls.iter().any(|p| p.symbol == *symbol) {
+            saved.to_mut().insert((*symbol).into(), *value);
         }
     }
     if controls.len() != saved.len() {
@@ -505,6 +526,46 @@ mod tests {
             assert!(temporary_processing(&manifest, &choice(bad)).is_err());
         }
         assert_eq!(manifest, before);
+    }
+
+    #[test]
+    fn an_older_wah_preset_stays_a_still_wah() {
+        for (kind, audio) in [("mono", 2), ("stereo", 4)] {
+            let uri = format!("urn:oxidal:plugin:wah#{kind}");
+            let ports: Vec<_> = ["position", "resonance", "range", "mix"]
+                .into_iter()
+                .zip(0..)
+                .chain(
+                    older_values(&uri)
+                        .iter()
+                        .map(|(symbol, _)| *symbol)
+                        .zip(4 + audio..),
+                )
+                .map(|(symbol, index)| {
+                    json!({
+                        "index": index, "symbol": symbol, "control": true, "input": true,
+                        "audio": false, "output": false, "integer": false, "toggled": false,
+                        "logarithmic": false, "latency": false, "minimum": 0, "maximum": 1000
+                    })
+                })
+                .collect();
+            let info: PluginInfo =
+                serde_json::from_value(json!({"name": "Wah", "uri": uri, "ports": ports})).unwrap();
+            let mut saved: Lv2Instance = serde_json::from_value(json!({
+                "id": "fx", "pluginUri": uri, "assets": [], "requiredFeatures": [],
+                "controls": {"position": 35, "resonance": 55, "range": 75, "mix": 100}
+            }))
+            .unwrap();
+            let values = control_values(&saved, &info).unwrap();
+            assert_eq!(values.len(), 14);
+            assert_eq!(values[0], (0, 35.0));
+            assert_eq!(values[4..6], [(4 + audio, 0.0), (5 + audio, 0.0)]);
+            // A newer preset keeps its own choice, and an old gap still fails.
+            saved.controls.insert("movement".into(), 1.0);
+            assert_eq!(control_values(&saved, &info).unwrap()[4], (4 + audio, 1.0));
+            saved.controls.remove("mix");
+            assert!(control_values(&saved, &info).is_err());
+        }
     }
 
     #[test]

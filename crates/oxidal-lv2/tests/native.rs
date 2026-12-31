@@ -756,7 +756,7 @@ fn plugin_defaults_keep_moments_recorded_audio() {
 }
 
 #[test]
-#[ignore = "requires the actual shipped Echo, Motion and Moment LV2 bundles"]
+#[ignore = "requires the actual shipped Echo, Motion, Moment and Wah LV2 bundles"]
 fn shared_tempo_uses_the_effect_division_without_changing_authored_bpm() {
     for (var, uri, settings) in [
         (
@@ -788,6 +788,18 @@ fn shared_tempo_uses_the_effect_division_without_changing_authored_bpm() {
                 ("mix", 100.0),
                 ("wetmode", 1.0),
                 ("route", 0.0),
+            ][..],
+        ),
+        (
+            "OXIDAL_WAH_LV2_BUNDLE",
+            "urn:oxidal:plugin:wah#stereo",
+            &[
+                ("sync", 1.0),
+                ("division", 8.0),
+                ("mix", 100.0),
+                ("movement", 2.0),
+                ("position", 10.0),
+                ("depth", 80.0),
             ][..],
         ),
     ] {

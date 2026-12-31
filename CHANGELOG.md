@@ -66,7 +66,7 @@ All ten pedals support mono and stereo. Each can run before an amp, on a paralle
 | **Sustain** | Maintains a note or chord until the next attack or mute. Harmonic mode sustains an overtone.                                                                                    |
 | **Swell**   | Fades in each note automatically to soften the pick attack.                                                                                                                     |
 | **Fuzz**    | Controls drive, tone, level and the blend of clean and distorted signals.                                                                                                       |
-| **Wah**     | Sweeps a resonant filter or recalls a fixed position per scene.                                                                                                                 |
+| **Wah**     | Opens with your picking, rocks in time or recalls a position per scene.                                                                                                                 |
 
 ## LV2 effect packs
 

@@ -13769,6 +13769,11 @@
       {
         "index": 0,
         "symbol": "position",
+        "name": "Position",
+        "unit": "%",
+        "display_priority": 4,
+        "not_on_gui": false,
+        "enumeration": false,
         "audio": false,
         "control": true,
         "atom": false,
@@ -13778,13 +13783,18 @@
         "toggled": false,
         "logarithmic": false,
         "latency": false,
-        "minimum": 0.0,
-        "maximum": 100.0,
-        "default": 50.0
+        "minimum": 0,
+        "maximum": 100,
+        "default": 50
       },
       {
         "index": 1,
         "symbol": "resonance",
+        "name": "Resonance",
+        "unit": "%",
+        "display_priority": 2,
+        "not_on_gui": false,
+        "enumeration": false,
         "audio": false,
         "control": true,
         "atom": false,
@@ -13794,13 +13804,17 @@
         "toggled": false,
         "logarithmic": false,
         "latency": false,
-        "minimum": 0.0,
-        "maximum": 100.0,
-        "default": 45.0
+        "minimum": 0,
+        "maximum": 100,
+        "default": 45
       },
       {
         "index": 2,
         "symbol": "range",
+        "name": "Range",
+        "unit": "%",
+        "not_on_gui": false,
+        "enumeration": false,
         "audio": false,
         "control": true,
         "atom": false,
@@ -13810,13 +13824,18 @@
         "toggled": false,
         "logarithmic": false,
         "latency": false,
-        "minimum": 0.0,
-        "maximum": 100.0,
-        "default": 75.0
+        "minimum": 0,
+        "maximum": 100,
+        "default": 75
       },
       {
         "index": 3,
         "symbol": "mix",
+        "name": "Mix",
+        "unit": "%",
+        "display_priority": 1,
+        "not_on_gui": false,
+        "enumeration": false,
         "audio": false,
         "control": true,
         "atom": false,
@@ -13826,9 +13845,9 @@
         "toggled": false,
         "logarithmic": false,
         "latency": false,
-        "minimum": 0.0,
-        "maximum": 100.0,
-        "default": 100.0
+        "minimum": 0,
+        "maximum": 100,
+        "default": 100
       },
       {
         "index": 4,
@@ -13893,6 +13912,304 @@
         "minimum": null,
         "maximum": null,
         "default": null
+      },
+      {
+        "index": 8,
+        "symbol": "movement",
+        "name": "Movement",
+        "display_priority": 6,
+        "not_on_gui": false,
+        "enumeration": true,
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": true,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": 0,
+        "maximum": 2,
+        "default": 0,
+        "scale_points": [
+          {
+            "label": "Pedal",
+            "value": 0
+          },
+          {
+            "label": "Touch",
+            "value": 1
+          },
+          {
+            "label": "Sweep",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "index": 9,
+        "symbol": "voice",
+        "name": "Voice",
+        "display_priority": 5,
+        "not_on_gui": false,
+        "enumeration": true,
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": true,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0,
+        "scale_points": [
+          {
+            "label": "Classic",
+            "value": 0
+          },
+          {
+            "label": "Vocal",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "index": 10,
+        "symbol": "depth",
+        "name": "Depth",
+        "unit": "%",
+        "display_priority": 3,
+        "not_on_gui": false,
+        "enumeration": false,
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": -100,
+        "maximum": 100,
+        "default": 60
+      },
+      {
+        "index": 11,
+        "symbol": "sensitivity",
+        "name": "Sensitivity",
+        "unit": "%",
+        "group": "Touch",
+        "group_uri": "urn:oxidal:wah:controls:touch",
+        "group_symbol": "touch",
+        "not_on_gui": false,
+        "enumeration": false,
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": 0,
+        "maximum": 100,
+        "default": 50
+      },
+      {
+        "index": 12,
+        "symbol": "attack",
+        "name": "Attack",
+        "unit": "ms",
+        "group": "Touch",
+        "group_uri": "urn:oxidal:wah:controls:touch",
+        "group_symbol": "touch",
+        "not_on_gui": false,
+        "enumeration": false,
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": true,
+        "latency": false,
+        "minimum": 1,
+        "maximum": 500,
+        "default": 10
+      },
+      {
+        "index": 13,
+        "symbol": "release",
+        "name": "Release",
+        "unit": "ms",
+        "group": "Touch",
+        "group_uri": "urn:oxidal:wah:controls:touch",
+        "group_symbol": "touch",
+        "not_on_gui": false,
+        "enumeration": false,
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": true,
+        "latency": false,
+        "minimum": 20,
+        "maximum": 2000,
+        "default": 150
+      },
+      {
+        "index": 14,
+        "symbol": "rate",
+        "name": "Rate",
+        "unit": "Hz",
+        "group": "Sweep",
+        "group_uri": "urn:oxidal:wah:controls:sweep",
+        "group_symbol": "sweep",
+        "not_on_gui": false,
+        "enumeration": false,
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": true,
+        "latency": false,
+        "minimum": 0.05,
+        "maximum": 10,
+        "default": 1
+      },
+      {
+        "index": 15,
+        "symbol": "sync",
+        "name": "Sync to tempo",
+        "group": "Sweep",
+        "group_uri": "urn:oxidal:wah:controls:sweep",
+        "group_symbol": "sweep",
+        "not_on_gui": false,
+        "enumeration": false,
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": true,
+        "toggled": true,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0
+      },
+      {
+        "index": 16,
+        "symbol": "bpm",
+        "name": "Tempo",
+        "unit": "BPM",
+        "group": "Sweep",
+        "group_uri": "urn:oxidal:wah:controls:sweep",
+        "group_symbol": "sweep",
+        "not_on_gui": false,
+        "enumeration": false,
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": 40,
+        "maximum": 240,
+        "default": 120
+      },
+      {
+        "index": 17,
+        "symbol": "division",
+        "name": "Division",
+        "group": "Sweep",
+        "group_uri": "urn:oxidal:wah:controls:sweep",
+        "group_symbol": "sweep",
+        "not_on_gui": false,
+        "enumeration": true,
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": true,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": 0,
+        "maximum": 12,
+        "default": 6,
+        "scale_points": [
+          {
+            "label": "4 bars",
+            "value": 0
+          },
+          {
+            "label": "2 bars",
+            "value": 1
+          },
+          {
+            "label": "1 bar",
+            "value": 2
+          },
+          {
+            "label": "1/2 dotted",
+            "value": 3
+          },
+          {
+            "label": "1/2",
+            "value": 4
+          },
+          {
+            "label": "1/4 dotted",
+            "value": 5
+          },
+          {
+            "label": "1/4",
+            "value": 6
+          },
+          {
+            "label": "1/8 dotted",
+            "value": 7
+          },
+          {
+            "label": "1/4 triplet",
+            "value": 8
+          },
+          {
+            "label": "1/8",
+            "value": 9
+          },
+          {
+            "label": "1/8 triplet",
+            "value": 10
+          },
+          {
+            "label": "1/16",
+            "value": 11
+          },
+          {
+            "label": "1/16 triplet",
+            "value": 12
+          }
+        ]
       }
     ],
     "unsupported": null

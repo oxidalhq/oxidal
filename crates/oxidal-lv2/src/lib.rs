@@ -741,7 +741,9 @@ pub fn tempo_link_control(uri: &str) -> Option<(&'static str, f32)> {
         "urn:oxidal:plugin:echo#mono"
         | "urn:oxidal:plugin:echo#stereo"
         | "urn:oxidal:plugin:motion#mono"
-        | "urn:oxidal:plugin:motion#stereo" => Some(("sync", 1.0)),
+        | "urn:oxidal:plugin:motion#stereo"
+        | "urn:oxidal:plugin:wah#mono"
+        | "urn:oxidal:plugin:wah#stereo" => Some(("sync", 1.0)),
         "urn:oxidal:plugin:moment#mono" | "urn:oxidal:plugin:moment#stereo" => Some(("link", 3.0)),
         _ => None,
     }

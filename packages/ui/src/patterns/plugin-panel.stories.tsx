@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { Card } from '../components/ui/card';
+import { plugins } from '../focus/plugin-model';
 import { pitchControls } from '../lib/plugin';
 import { MOMENT_CONTROLS, MOMENT_PLUGIN } from './moment.fixture';
 import {

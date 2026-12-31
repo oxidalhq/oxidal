@@ -86,7 +86,7 @@ export const OXIDAL_EFFECTS: readonly OxidalEffect[] = [
     name: 'Wah',
     kind: 'Wah',
     summary:
-      'A resonant wah filter to place before drive or amp; scenes can sweep it.',
+      'A wah that opens with your picking, rocks in time or stays where you put it.',
     glyph: 'wah',
   },
   {

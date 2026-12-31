@@ -1326,7 +1326,7 @@
     "uri": "urn:oxidal:plugin:wah#mono",
     "name": "Oxidal Wah (Mono)",
     "category": "Filter",
-    "comment": null,
+    "comment": "A wah that can move by itself. Movement chooses what moves it: Pedal follows Position, Touch opens it with each pick and Sweep rocks it at Rate or in time with the tempo. Position is where it starts and Depth is how far it goes, down when negative. The Vocal voice has a stronger peak that is narrow at the heel and wide at the toe. Touch uses Sensitivity, Attack and Release. No latency.",
     "ports": [
       {
         "symbol": "position",
@@ -1347,6 +1347,116 @@
         "symbol": "mix",
         "control": true,
         "input": true
+      },
+      {
+        "symbol": "movement",
+        "control": true,
+        "input": true,
+        "scale_points": [
+          {
+            "label": "Pedal"
+          },
+          {
+            "label": "Touch"
+          },
+          {
+            "label": "Sweep"
+          }
+        ]
+      },
+      {
+        "symbol": "voice",
+        "control": true,
+        "input": true,
+        "scale_points": [
+          {
+            "label": "Classic"
+          },
+          {
+            "label": "Vocal"
+          }
+        ]
+      },
+      {
+        "symbol": "depth",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "sensitivity",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "attack",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "release",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "rate",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "sync",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "bpm",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "division",
+        "control": true,
+        "input": true,
+        "scale_points": [
+          {
+            "label": "4 bars"
+          },
+          {
+            "label": "2 bars"
+          },
+          {
+            "label": "1 bar"
+          },
+          {
+            "label": "1/2 dotted"
+          },
+          {
+            "label": "1/2"
+          },
+          {
+            "label": "1/4 dotted"
+          },
+          {
+            "label": "1/4"
+          },
+          {
+            "label": "1/8 dotted"
+          },
+          {
+            "label": "1/4 triplet"
+          },
+          {
+            "label": "1/8"
+          },
+          {
+            "label": "1/8 triplet"
+          },
+          {
+            "label": "1/16"
+          },
+          {
+            "label": "1/16 triplet"
+          }
+        ]
       }
     ]
   },
@@ -1354,7 +1464,7 @@
     "uri": "urn:oxidal:plugin:wah#stereo",
     "name": "Oxidal Wah (Stereo)",
     "category": "Filter",
-    "comment": null,
+    "comment": "Stereo Wah: one movement for both sides, which keep their own sound. Every control works as in the mono plugin. No latency.",
     "ports": [
       {
         "symbol": "position",
@@ -1375,6 +1485,116 @@
         "symbol": "mix",
         "control": true,
         "input": true
+      },
+      {
+        "symbol": "movement",
+        "control": true,
+        "input": true,
+        "scale_points": [
+          {
+            "label": "Pedal"
+          },
+          {
+            "label": "Touch"
+          },
+          {
+            "label": "Sweep"
+          }
+        ]
+      },
+      {
+        "symbol": "voice",
+        "control": true,
+        "input": true,
+        "scale_points": [
+          {
+            "label": "Classic"
+          },
+          {
+            "label": "Vocal"
+          }
+        ]
+      },
+      {
+        "symbol": "depth",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "sensitivity",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "attack",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "release",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "rate",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "sync",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "bpm",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "division",
+        "control": true,
+        "input": true,
+        "scale_points": [
+          {
+            "label": "4 bars"
+          },
+          {
+            "label": "2 bars"
+          },
+          {
+            "label": "1 bar"
+          },
+          {
+            "label": "1/2 dotted"
+          },
+          {
+            "label": "1/2"
+          },
+          {
+            "label": "1/4 dotted"
+          },
+          {
+            "label": "1/4"
+          },
+          {
+            "label": "1/8 dotted"
+          },
+          {
+            "label": "1/4 triplet"
+          },
+          {
+            "label": "1/8"
+          },
+          {
+            "label": "1/8 triplet"
+          },
+          {
+            "label": "1/16"
+          },
+          {
+            "label": "1/16 triplet"
+          }
+        ]
       }
     ]
   },

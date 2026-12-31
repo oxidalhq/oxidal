@@ -278,7 +278,7 @@ Eleven effects are built in. Each works in mono or stereo.
 | [Moment](docs/native-moment.md)   | Catches the phrase you just played, then slows, reverses or stretches the loop.            |
 | [Sustain](docs/native-sustain.md) | Holds a note or chord steady until you mute it or play the next one.                       |
 | [Fuzz](docs/native-fuzz.md)       | Fuzz with a Mix control to blend the clean attack back in.                                 |
-| [Wah](docs/native-wah.md)         | A resonant filter you sweep, or park at a position saved with a scene.                     |
+| [Wah](docs/native-wah.md)         | Opens with your picking, rocks in time, or stays at a position saved with a scene.         |
 | [Filter](docs/native-filter.md)   | Low cut and high cut in one block, with three slopes and resonance.                        |
 | [Hold](docs/native-hold.md)       | Freezes a ringing note or chord as a drone to play over.                                   |
 | [Swell](docs/native-swell.md)     | Fades in each new note, like a volume-pedal swell without the pick attack.                 |

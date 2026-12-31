@@ -2,19 +2,43 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-//! Oxidal Wah: an original, zero-latency resonant wah filter.
+//! Oxidal Wah: an original, zero-latency resonant wah filter that a player,
+//! the picking or a steady sweep can move.
 //! @see docs/native-wah.md
 
+mod movement;
+
+use movement::{Moving, Shape};
 use oxidal_lv2_plugin::Plugin;
 
 pub const CONTROLS: [&str; 4] = ["position", "resonance", "range", "mix"];
 
-fn value(controls: &[f32], index: usize, default: f32, min: f32, max: f32) -> f32 {
+/// Controls added later. Their ports follow the audio ports.
+pub const ADDED_CONTROLS: [&str; 10] = [
+    "movement",
+    "voice",
+    "depth",
+    "sensitivity",
+    "attack",
+    "release",
+    "rate",
+    "sync",
+    "bpm",
+    "division",
+];
+
+/// The plugin's defaults, added controls included. A preset saved before those
+/// existed plays with them.
+pub const DEFAULTS: [f32; 14] = [
+    50.0, 45.0, 75.0, 100.0, 0.0, 0.0, 60.0, 50.0, 10.0, 150.0, 1.0, 0.0, 120.0, 6.0,
+];
+
+fn value(controls: &[f32], index: usize, min: f32, max: f32) -> f32 {
     controls
         .get(index)
         .copied()
         .filter(|value| value.is_finite())
-        .unwrap_or(default)
+        .unwrap_or(DEFAULTS[index])
         .clamp(min, max)
 }
 
@@ -23,37 +47,51 @@ pub struct Wah<const N: usize> {
     rate: f32,
     low: [f32; 2],
     band: [f32; 2],
+    moving: Moving,
+}
+
+/// Centre frequency for a pedal at `position`, both from 0 to 1.
+fn centre(position: f32, range: f32) -> f32 {
+    350.0 * (2200.0_f32 / 350.0).powf(position * (0.4 + 0.8 * range))
 }
 
 impl<const N: usize> Plugin for Wah<N> {
     const CONTROLS: usize = CONTROLS.len();
     const CHANNELS: usize = N;
+    const ADDED_CONTROLS: usize = ADDED_CONTROLS.len();
 
     fn new(sample_rate: f32) -> Self {
+        let rate = if sample_rate.is_finite() {
+            sample_rate.max(8000.0)
+        } else {
+            48000.0
+        };
         Self {
-            rate: if sample_rate.is_finite() {
-                sample_rate.max(8000.0)
-            } else {
-                48000.0
-            },
+            rate,
             low: [0.0; 2],
             band: [0.0; 2],
+            moving: Moving::new(rate),
         }
     }
 
     fn reset(&mut self) {
         self.low = [0.0; 2];
         self.band = [0.0; 2];
+        self.moving = Moving::new(self.rate);
     }
 
     fn process(&mut self, controls: &[f32], inputs: &[&[f32]], outputs: &mut [&mut [f32]]) {
-        let position = value(controls, 0, 50.0, 0.0, 100.0) * 0.01;
-        let resonance = value(controls, 1, 45.0, 0.0, 100.0) * 0.01;
-        let range = value(controls, 2, 75.0, 0.0, 100.0) * 0.01;
-        let mix = value(controls, 3, 100.0, 0.0, 100.0) * 0.01;
+        if self.moving.follow(controls) {
+            self.process_moving(inputs, outputs);
+            return;
+        }
+        let position = value(controls, 0, 0.0, 100.0) * 0.01;
+        let resonance = value(controls, 1, 0.0, 100.0) * 0.01;
+        let range = value(controls, 2, 0.0, 100.0) * 0.01;
+        let mix = value(controls, 3, 0.0, 100.0) * 0.01;
         // Trapezoidal state-variable filter. Damping is inverse Q.
         // @see crates/oxidal-wah/REFERENCES.md
-        let hz = 350.0 * (2200.0_f32 / 350.0).powf(position * (0.4 + 0.8 * range));
+        let hz = centre(position, range);
         let g = (std::f32::consts::PI * hz.min(0.4 * self.rate) / self.rate).tan();
         let q = 0.7 + 4.3 * resonance;
         let a = 1.0 / (1.0 + g * (g + 1.0 / q));
@@ -69,6 +107,41 @@ impl<const N: usize> Plugin for Wah<N> {
                 self.low[channel] = 2.0 * low - self.low[channel];
                 let filtered = band * gain;
                 *out = (clean * (1.0 - mix) + filtered * mix).clamp(-8.0, 8.0);
+            }
+        }
+    }
+}
+
+impl<const N: usize> Wah<N> {
+    /// The same filter, on the same memory, with every setting gliding.
+    fn process_moving(&mut self, inputs: &[&[f32]], outputs: &mut [&mut [f32]]) {
+        for i in 0..inputs[0].len() {
+            let mut clean = [0.0; 2];
+            for (clean, input) in clean.iter_mut().zip(inputs) {
+                if input[i].is_finite() {
+                    *clean = input[i];
+                }
+            }
+            let Shape {
+                g,
+                damping,
+                gain,
+                warmth,
+                mix,
+            } = self.moving.next(clean[0].abs().max(clean[1].abs()));
+            let a = 1.0 / (1.0 + g * (g + damping));
+            let b = g * a;
+            for channel in 0..N {
+                let clean = clean[channel];
+                let delta = clean - self.low[channel];
+                let band = a * self.band[channel] + b * delta;
+                let low = self.low[channel] + g * band;
+                self.band[channel] = 2.0 * band - self.band[channel];
+                self.low[channel] = 2.0 * low - self.low[channel];
+                let filtered = band * gain;
+                // Rounds off the strong peak near 6 dB over full scale.
+                let wet = filtered / (1.0 + warmth * filtered * filtered).sqrt();
+                outputs[channel][i] = (clean * (1.0 - mix) + wet * mix).clamp(-8.0, 8.0);
             }
         }
     }

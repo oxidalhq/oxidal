@@ -73,6 +73,7 @@ for (const plugin of plugins) {
       default: p.default ?? undefined,
       unit: p.unit ?? units[declaration?.match(/units:unit units:(\w+)/)?.[1]],
       group: p.group ?? undefined,
+      priority: p.display_priority ?? undefined,
       integer: p.integer || undefined,
       logarithmic: p.logarithmic || undefined,
       kind: p.toggled ? 'toggle' : choices ? 'choice' : 'range',

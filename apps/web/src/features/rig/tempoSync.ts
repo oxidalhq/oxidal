@@ -43,10 +43,10 @@ export function atTempo(
   tempo: PlayedTempo,
 ): PluginControl[] {
   const echo = !!uri?.startsWith('urn:oxidal:plugin:echo#');
-  const motion = !!uri?.startsWith('urn:oxidal:plugin:motion#');
+  const rate = /^urn:oxidal:plugin:(motion|wah)#/.test(uri ?? '');
   const read = (symbol: string) =>
     controls.find((control) => control.symbol === symbol)?.value;
-  if ((!echo && !motion) || (read('sync') ?? 0) < 0.5) return controls;
+  if ((!echo && !rate) || (read('sync') ?? 0) < 0.5) return controls;
   const bpm = tempo?.bpm ?? read('bpm');
   const division =
     echo && tempo?.tapNote ? TAP_DIVISION[tempo.tapNote] : read('division');

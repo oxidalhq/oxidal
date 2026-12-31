@@ -40,6 +40,7 @@ const suggested: Record<string, string[]> = {
   Moment: ['clock', 'length', 'mix'],
   Sustain: ['drive', 'bloom', 'level'],
   Fuzz: ['drive', 'tone', 'level'],
+  Wah: ['position', 'depth', 'mix'],
   GxCompressor: ['THRESHOLD', 'RATIO', 'ATTACK'],
   '3 Band EQ': ['low', 'mid', 'high'],
   'Dragonfly Hall Reverb': ['decay', 'size', 'late_level'],
@@ -122,11 +123,13 @@ export function livePorts(p: Plugin, model: BlockModel): PluginControl[] {
     ...port,
     name: portName(port),
     value: values.get(port.symbol) ?? port.default ?? port.min,
-    priority: model.controls.find((c) => c.id === port.symbol)?.main
-      ? 2
-      : port.kind === 'choice'
-        ? 1
-        : 0,
+    priority:
+      port.priority ??
+      (model.controls.find((c) => c.id === port.symbol)?.main
+        ? 2
+        : port.kind === 'choice'
+          ? 1
+          : 0),
   }));
 }
 export const catalogEffects: EffectChoice[] = [
