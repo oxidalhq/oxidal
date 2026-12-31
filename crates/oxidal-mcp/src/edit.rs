@@ -20,8 +20,11 @@ pub fn open(manifest: &Value, shelf: &Shelf) -> Result<(Value, Vec<String>), Str
     let kept = &manifest["extensions"][RECIPE]["recipe"];
     if kept.is_object()
         && let Ok((request, _, _)) = build(kept, shelf, "x")
-        && let Ok(again) = serde_json::from_str::<Value>(text(&request, "manifest_json"))
-        && same(&sound(&again), &sound(manifest))
+        && let Ok(mut again) = serde_json::from_str::<Value>(text(&request, "manifest_json"))
+        && {
+            leave_out_new_controls(&mut again, manifest, shelf);
+            same(&sound(&again), &sound(manifest))
+        }
     {
         return Ok((kept.clone(), vec![]));
     }
@@ -37,6 +40,47 @@ pub fn open(manifest: &Value, shelf: &Shelf) -> Result<(Value, Vec<String>), Str
         sections: 0,
     }
     .read()
+}
+/// An effect can gain a control after a preset was saved. The preset then plays
+/// it at its usual value, so that alone does not make the preset a changed one.
+fn leave_out_new_controls(again: &mut Value, saved: &Value, shelf: &Shelf) {
+    for effect in again["oxidal"]["lv2"].as_array_mut().into_iter().flatten() {
+        let held = list(&saved["oxidal"], "lv2")
+            .iter()
+            .find(|l| l["id"] == effect["id"] && l["pluginUri"] == effect["pluginUri"]);
+        let ports = plugin(shelf.plugins, text(effect, "pluginUri")).map(|p| list(p, "ports"));
+        let (Some(held), Ok(ports)) = (held, ports) else {
+            continue;
+        };
+        if let Some(controls) = effect["controls"].as_object_mut() {
+            controls.retain(|symbol, value| {
+                !held["controls"][symbol].is_null()
+                    || !ports
+                        .iter()
+                        .any(|p| text(p, "symbol") == symbol && same(&p["default"], value))
+            });
+        }
+    }
+}
+/// Gives every scene the level the device plays it at. The player may have
+/// moved it since the recipe was written.
+pub fn scene_levels(recipe: &mut Value, preset: &str, boosts: &Value) {
+    for scene in recipe["scenes"].as_array_mut().into_iter().flatten() {
+        let Some(id) = scene["id"].as_str() else {
+            continue;
+        };
+        let db = boosts[format!("scenes:{preset}#{id}")]
+            .as_f64()
+            .unwrap_or(0.0);
+        let Some(scene) = scene.as_object_mut() else {
+            continue;
+        };
+        if db == 0.0 {
+            scene.remove("level_db");
+        } else {
+            scene.insert("level_db".into(), json!(db.clamp(-12.0, 12.0)));
+        }
+    }
 }
 /// Whether the player owns this preset. Oxidal's and TONE3000's never change.
 pub fn is_mine(manifest: &Value) -> bool {
@@ -325,6 +369,20 @@ impl Reader<'_> {
                                 .product::<f64>()
                         };
                         let (left, right) = (level(0), level(1));
+                        // A path that the first scene leaves out says nothing
+                        // about its place, so a scene that plays it does.
+                        let place = |s: usize, scene: &Value| {
+                            sides[s]
+                                .iter()
+                                .map(|(n, p)| {
+                                    gain_in(scene, n, *p).unwrap_or_else(|| self.saved_gain(n, *p))
+                                })
+                                .product::<f64>()
+                        };
+                        let played = list(scenes(self.manifest), "scenes")
+                            .iter()
+                            .map(|scene| (place(0, scene), place(1, scene)))
+                            .find(|(l, r)| left.max(right) == 0.0 && l.max(*r) > 0.0);
                         if left < 0.0 || right < 0.0 {
                             // A flipped polarity has no place in a recipe.
                             return None;
@@ -340,10 +398,12 @@ impl Reader<'_> {
                             })
                             .find(|n| !lanes.contains_key(n))?;
                         let most = left.max(right);
-                        lanes.insert(name.clone(), if most == 0.0 || (left - right).abs() < 1e-6 {
+                        lanes.insert(name.clone(), if let Some((l, r)) = played.filter(|(l, r)| l.min(*r) >= 0.0 && (l - r).abs() > 1e-6) {
+                            json!({"blocks": inner, "pan": pan(l, r)})
+                        } else if most == 0.0 || (left - right).abs() < 1e-6 {
                             if (most - 1.0).abs() < 1e-6 || most == 0.0 { json!(inner) } else { json!({"blocks": inner, "level": most.min(1.5)}) }
                         } else {
-                            json!({"blocks": inner, "level": most.min(1.5), "pan": if left > right { right / left - 1.0 } else { 1.0 - left / right }})
+                            json!({"blocks": inner, "level": most.min(1.5), "pan": pan(left, right)})
                         });
                         self.returns.push(Return {
                             section: key.clone(),
@@ -562,6 +622,15 @@ impl Reader<'_> {
             .collect()
     }
 }
+/// Where a path sits between left (-1) and right (1).
+fn pan(left: f64, right: f64) -> f64 {
+    let place = if left > right {
+        right / left - 1.0
+    } else {
+        1.0 - left / right
+    };
+    (place * 1e6).round() / 1e6
+}
 fn gain_in(scene: &Value, node: &str, port: u64) -> Option<f64> {
     list(scene, "gains")
         .iter()
@@ -766,6 +835,86 @@ mod tests {
             assert_eq!(kinds(&a), kinds(&b));
             assert_eq!(gains(&a), gains(&b), "forget {forget}");
         }
+    }
+    #[test]
+    fn a_new_control_does_not_make_a_saved_preset_a_changed_one() {
+        let port = |s: &str| json!({"symbol": s, "control": true, "input": true, "minimum": 0, "maximum": 100, "default": 20});
+        let audio = |side: &str| json!({"audio": true, side: true});
+        let effect = |controls: &[&str]| {
+            let mut ports = vec![
+                audio("input"),
+                audio("input"),
+                audio("output"),
+                audio("output"),
+            ];
+            ports.extend(controls.iter().map(|s| port(s)));
+            [json!({"uri": "x:fuzz", "name": "Fuzz", "ports": ports})]
+        };
+        let captures = BTreeMap::new();
+        fn shelf<'a>(captures: &'a BTreeMap<String, Capture>, plugins: &'a [Value]) -> Shelf<'a> {
+            Shelf {
+                captures,
+                plugins,
+                profile: "p".into(),
+                interface: Default::default(),
+            }
+        }
+        let (old, new) = (effect(&["mix"]), effect(&["mix", "bias"]));
+        let recipe = json!({"name": "A", "why": "Kept", "after": [{"effect": "Fuzz", "key": "fuzz", "set": {"mix": 60}}], "scenes": [{"name": "One", "level_db": -3}]});
+        let made = build(&recipe, &shelf(&captures, &old), "x").unwrap().0;
+        let mut saved: Value = serde_json::from_str(text(&made, "manifest_json")).unwrap();
+        assert_eq!(
+            open(&saved, &shelf(&captures, &new)).unwrap().0["why"],
+            "Kept"
+        );
+        // A knob that the player moved still counts.
+        saved["oxidal"]["lv2"][0]["controls"]["mix"] = json!(75);
+        let moved = open(&saved, &shelf(&captures, &new)).unwrap().0;
+        assert_eq!(moved["why"], Value::Null);
+        assert_eq!(moved["after"][0]["set"], json!({"mix": 75}));
+    }
+    #[test]
+    fn a_path_keeps_its_place_when_the_first_scene_leaves_it_out() {
+        let recipe = json!({"name": "A", "paths": {"clean": [], "left": {"blocks": [{"gear": "3:1"}], "pan": -0.25}, "right": {"blocks": [{"effect": "Echo"}], "pan": 1}},
+            "after": [{"gear": "1:1"}],
+            "scenes": [{"name": "Quiet", "mix": {"clean": 1}}, {"name": "Loud", "mix": {"clean": 0.2, "left": 0.9, "right": 1}}]});
+        let (a, b) = round_trip(&recipe, true);
+        // Paths without names come back in another order, so each path's
+        // levels are compared, scene by scene.
+        let paths = |m: &Value| {
+            let mut all: Vec<_> = (0..3)
+                .map(|port| {
+                    list(scenes(m), "scenes")
+                        .iter()
+                        .flat_map(|s| {
+                            ["scene-return-0", "scene-return-1"].map(|side| {
+                                (gain_in(s, side, port).unwrap() * 1000.0).round() as i64
+                            })
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .collect();
+            all.sort_unstable();
+            all
+        };
+        assert_eq!(
+            paths(&a),
+            [[0, 0, 0, 1000], [0, 0, 900, 675], [1000, 1000, 200, 200]]
+        );
+        assert_eq!(paths(&a), paths(&b));
+    }
+    #[test]
+    fn scenes_take_the_level_that_the_device_plays() {
+        let mut recipe = json!({"scenes": [{"id": "scene-1", "level_db": 1.5}, {"id": "scene-2"}, {"id": "scene-3", "level_db": -2}, {"level_db": 1}]});
+        scene_levels(
+            &mut recipe,
+            "x",
+            &json!({"scenes:x#scene-2": -11.0, "scenes:x#scene-3": 0.5, "scenes:y#scene-1": 4}),
+        );
+        assert_eq!(
+            recipe["scenes"],
+            json!([{"id": "scene-1"}, {"id": "scene-2", "level_db": -11.0}, {"id": "scene-3", "level_db": 0.5}, {"level_db": 1}])
+        );
     }
     #[test]
     fn one_path_becomes_two_and_blocks_move() {

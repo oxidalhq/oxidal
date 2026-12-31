@@ -1113,7 +1113,10 @@ impl Tools {
         self.load_captures()?;
         self.adopt(revision, manifest)?;
         self.adopt_used(&manifest["extensions"][recipe::RECIPE]["recipe"])?;
-        edit::open(manifest, &self.shelf(String::new()))
+        let boosts = self.device()?.get("boosts")?;
+        let (mut recipe, notes) = edit::open(manifest, &self.shelf(String::new()))?;
+        edit::scene_levels(&mut recipe, text(manifest, "id"), &boosts["boosts"]);
+        Ok((recipe, notes))
     }
     pub(crate) fn shelf(&self, profile: String) -> Shelf<'_> {
         static EMPTY: BTreeMap<String, Capture> = BTreeMap::new();
