@@ -113,8 +113,10 @@ function run(name, command, args, env = {}) {
   });
 }
 console.log(`Checking ${files.length} story files that this push changes`);
+// Vitest runs in the Storybook app, so it finds the app's own stories from there.
+const tests = files.map((file) => relative(app, join(root, file)));
 if (
-  (await run('Story tests', 'pnpm', ['exec', 'vitest', 'run', ...files])) &&
+  (await run('Story tests', 'pnpm', ['exec', 'vitest', 'run', ...tests])) &&
   (await run('Storybook build', 'pnpm', ['exec', 'storybook', 'build']))
 ) {
   const index = JSON.parse(
