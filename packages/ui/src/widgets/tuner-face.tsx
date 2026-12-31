@@ -178,7 +178,10 @@ export function TunerFace({
                   : `${shown} cents`
                 : undefined
             }
-            className="flex justify-between small-caps text-sm font-medium"
+            className={cn(
+              'flex items-baseline justify-between small-caps font-medium',
+              precision ? 'text-lg' : 'text-sm',
+            )}
           >
             <span
               data-on={heard && !inTune && cents < 0}

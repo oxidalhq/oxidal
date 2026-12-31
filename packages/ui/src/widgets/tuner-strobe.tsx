@@ -120,10 +120,10 @@ export function TunerStrobe({
         />
       </g>
       <text
-        className="fill-current font-mono text-[64px] font-semibold tracking-tight"
+        className="fill-current font-mono text-[96px] font-semibold tracking-tight"
         textAnchor="middle"
         x="120"
-        y="138"
+        y="144"
         aria-label="Detected note"
       >
         <tspan>{name}</tspan>
