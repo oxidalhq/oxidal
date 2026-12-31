@@ -453,6 +453,10 @@ fn older_values(uri: &str) -> &'static [(&'static str, f64)] {
             ("bpm", 120.0),
             ("division", 6.0),
         ],
+        // Fuzz had one voice. Bias does nothing in it.
+        "urn:oxidal:plugin:fuzz#mono" | "urn:oxidal:plugin:fuzz#stereo" => {
+            &[("voice", 0.0), ("bias", 25.0)]
+        }
         _ => &[],
     }
 }

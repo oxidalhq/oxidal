@@ -26,6 +26,7 @@ The starting settings are suggestions, not measurements.
 
 - **Echo:** Digital, Tape, Heads, Bucket, Reverse, Duck, Filter, Ping. Feedback above 100 grows by itself.
 - **Bloom:** Room, Hall, Plate, Spring, Cloud, Bloom, Shimmer, Nonlinear.
+- **Fuzz:** Classic is the first voice and is loud. Full is smoother on high notes, holds its loudness as `drive` changes, and has `bias`: high values cut off quiet notes. Use Full for a new preset.
 - **Wah:** Pedal holds Position. Touch opens from Position as the player picks. Sweep rocks from Position at `rate`, or in time with `sync`. Without a pedal, use Touch or Sweep. Set `movement` and `voice` once for the preset and turn `mix` up in the wah scene. Vocal is the stronger voice; start at position 28, resonance 45, depth 55, sensitivity 60, attack 15, release 250.
 - **Motion:** Chorus, Flanger, Phaser, Vibe, Rotary, Tremolo, Harmonic, Vibrato, Ring.
 

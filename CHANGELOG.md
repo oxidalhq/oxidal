@@ -65,7 +65,7 @@ All ten pedals support mono and stereo. Each can run before an amp, on a paralle
 | **Hold**    | Freezes a note or chord as a drone while the live input continues.                                                                                                              |
 | **Sustain** | Maintains a note or chord until the next attack or mute. Harmonic mode sustains an overtone.                                                                                    |
 | **Swell**   | Fades in each note automatically to soften the pick attack.                                                                                                                     |
-| **Fuzz**    | Controls drive, tone, level and the blend of clean and distorted signals.                                                                                                       |
+| **Fuzz**    | Controls drive, tone, level and the clean blend. The Full voice is smoother and adds Bias.                                                                                                       |
 | **Wah**     | Opens with your picking, rocks in time or recalls a position per scene.                                                                                                                 |
 
 ## LV2 effect packs

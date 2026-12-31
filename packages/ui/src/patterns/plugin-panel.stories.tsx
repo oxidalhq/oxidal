@@ -210,3 +210,64 @@ export const Pitch: StoryObj = {
     await expect(canvas.getByText('Smooth chords')).toBeVisible();
   },
 };
+
+const fuzz = plugins.find((p) => p.uri === 'urn:oxidal:plugin:fuzz#stereo')!;
+const wah = plugins.find((p) => p.uri === 'urn:oxidal:plugin:wah#stereo')!;
+
+/** Voice comes first; Bias only shapes the Full voice. */
+export const Fuzz: StoryObj = {
+  name: 'Fuzz · two voices',
+  render: () => (
+    <Demo
+      plugin={{
+        name: 'Oxidal Fuzz (Stereo)',
+        category: 'Distortion',
+        description:
+          'A fuzz with a clean blend, and a Full voice whose Bias makes notes sputter.',
+      }}
+      initial={fuzz.ports.map((port) => ({
+        ...port,
+        value: port.symbol === 'voice' ? 1 : (port.default ?? 0),
+      }))}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('radio', { name: 'Full' })).toBeChecked();
+    await expect(canvas.getByText('Bias')).toBeVisible();
+  },
+};
+
+/** Movement and Voice come first; what Touch and Sweep need is folded below. */
+export const Wah: StoryObj = {
+  name: 'Wah · moves by itself',
+  render: () => (
+    <Demo
+      plugin={{
+        name: 'Oxidal Wah (Stereo)',
+        category: 'Filter',
+        description:
+          'A wah that opens with your picking, rocks in time or stays where you put it.',
+      }}
+      initial={wah.ports.map((port) => ({ ...port, value: port.default ?? 0 }))}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const pedal = canvas.getByRole('radio', { name: 'Pedal' });
+    const touch = canvas.getByRole('radio', { name: 'Touch' });
+    await expect(pedal).toBeChecked();
+    await userEvent.click(touch);
+    await expect(touch).toBeChecked();
+    await userEvent.click(canvas.getByRole('radio', { name: 'Vocal' }));
+    await expect(
+      canvas.getByText(/2 differ from factory defaults/),
+    ).toBeVisible();
+    await expect(canvas.getByText('Depth')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: /^Touch 3/ }));
+    await expect(canvas.getByText('Sensitivity')).toBeVisible();
+    await expect(canvas.queryByText('Division')).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: /^Sweep 4/ }));
+    await expect(canvas.getByText('Sync to tempo')).toBeVisible();
+  },
+};

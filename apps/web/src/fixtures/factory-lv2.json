@@ -13589,6 +13589,52 @@
         "minimum": null,
         "maximum": null,
         "default": null
+      },
+      {
+        "index": 8,
+        "symbol": "voice",
+        "name": "Voice",
+        "enumeration": true,
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": true,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0,
+        "scale_points": [
+          {
+            "label": "Classic",
+            "value": 0
+          },
+          {
+            "label": "Full",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "index": 9,
+        "symbol": "bias",
+        "name": "Bias",
+        "unit": "%",
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": 0,
+        "maximum": 100,
+        "default": 25
       }
     ],
     "unsupported": null

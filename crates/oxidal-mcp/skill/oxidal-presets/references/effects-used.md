@@ -309,12 +309,14 @@ A hall-style reverb
 
 `urn:oxidal:plugin:fuzz#stereo` · Distortion · stereo · in 15 presets, such as Violet Fog, Smoke And Sub, Clank And Chorus, Rattle And Roll, Wall Of Haze, Garage Sixty-Six.
 
-| Control | Name  | Range       | Usual | In Oxidal presets (low, middle, high) | Choices |
-| ------- | ----- | ----------- | ----- | ------------------------------------- | ------- |
-| `drive` | Drive | 0 to 100 %  | 55    | 32, 60, 70                            |         |
-| `tone`  | Tone  | 0 to 100 %  | 55    | 45, 55, 55                            |         |
-| `mix`   | Mix   | 0 to 100 %  | 75    | 0, 60, 100                            |         |
-| `level` | Level | -24 to 6 dB | 0     | -3, -2, 0                             |         |
+| Control | Name  | Range       | Usual | In Oxidal presets (low, middle, high) | Choices           |
+| ------- | ----- | ----------- | ----- | ------------------------------------- | ----------------- |
+| `drive` | Drive | 0 to 100 %  | 55    | 32, 60, 70                            |                   |
+| `tone`  | Tone  | 0 to 100 %  | 55    | 45, 55, 55                            |                   |
+| `mix`   | Mix   | 0 to 100 %  | 75    | 0, 60, 100                            |                   |
+| `level` | Level | -24 to 6 dB | 0     | -3, -2, 0                             |                   |
+| `voice` | Voice | 0 to 1      | 0     |                                       | 0 Classic, 1 Full |
+| `bias`  | Bias  | 0 to 100 %  | 25    |                                       |                   |
 
 ## GxRat
 

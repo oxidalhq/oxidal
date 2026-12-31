@@ -1026,6 +1026,7 @@ dependencies = [
 name = "oxidal-fuzz"
 version = "1.0.0"
 dependencies = [
+ "oxidal-dsp",
  "oxidal-lv2-plugin",
 ]
 

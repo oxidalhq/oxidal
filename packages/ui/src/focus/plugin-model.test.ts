@@ -93,6 +93,8 @@ it('reads individual Fuzz and Wah controls from single-line declarations', () =>
     ['Tone', '%'],
     ['Mix', '%'],
     ['Level', 'dB'],
+    ['Voice', undefined],
+    ['Bias', '%'],
   ]);
   expect(ports('wah').map((p) => p.name)).toEqual([
     'Position',

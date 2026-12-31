@@ -78,7 +78,8 @@ export const OXIDAL_EFFECTS: readonly OxidalEffect[] = [
     id: 'fuzz',
     name: 'Fuzz',
     kind: 'Fuzz',
-    summary: 'A compact waveshaping fuzz with Drive, Tone, Mix and Level.',
+    summary:
+      'A fuzz with a clean blend, and a Full voice whose Bias makes notes sputter.',
     glyph: 'fuzz',
   },
   {

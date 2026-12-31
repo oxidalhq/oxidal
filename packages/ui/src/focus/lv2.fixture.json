@@ -3998,6 +3998,28 @@
         "default": 0,
         "unit": "dB",
         "kind": "range"
+      },
+      {
+        "symbol": "voice",
+        "name": "Voice",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "label": "Classic", "value": 0 },
+          { "label": "Full", "value": 1 }
+        ]
+      },
+      {
+        "symbol": "bias",
+        "name": "Bias",
+        "min": 0,
+        "max": 100,
+        "default": 25,
+        "unit": "%",
+        "kind": "range"
       }
     ]
   },

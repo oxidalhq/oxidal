@@ -440,6 +440,24 @@
         "symbol": "level",
         "control": true,
         "input": true
+      },
+      {
+        "symbol": "voice",
+        "control": true,
+        "input": true,
+        "scale_points": [
+          {
+            "label": "Classic"
+          },
+          {
+            "label": "Full"
+          }
+        ]
+      },
+      {
+        "symbol": "bias",
+        "control": true,
+        "input": true
       }
     ]
   },
@@ -466,6 +484,24 @@
       },
       {
         "symbol": "level",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "voice",
+        "control": true,
+        "input": true,
+        "scale_points": [
+          {
+            "label": "Classic"
+          },
+          {
+            "label": "Full"
+          }
+        ]
+      },
+      {
+        "symbol": "bias",
         "control": true,
         "input": true
       }
