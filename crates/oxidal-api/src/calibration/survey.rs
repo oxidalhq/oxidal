@@ -6,6 +6,7 @@
 use super::*;
 use oxidal_presets::{LibraryKind, LibraryReference};
 use std::collections::VecDeque;
+use tokio::sync::watch;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Survey {
@@ -120,6 +121,16 @@ fn defer(shared: &Shared, previous: Option<u64>) -> bool {
         || !available(&shared.monitor.borrow(), previous)
 }
 
+/// Resolves once Oxidal is shutting down.
+async fn stopping(signal: Option<watch::Receiver<bool>>) {
+    match signal {
+        Some(mut signal) => {
+            let _ = signal.wait_for(|stop| *stop).await;
+        }
+        None => std::future::pending().await,
+    }
+}
+
 async fn observe(
     shared: &Shared,
     preset: &LibraryReference,
@@ -163,6 +174,7 @@ async fn observe(
         let result = loop {
             tokio::select! {
                 _=&mut foreground=>return Err("Busy".into()),
+                _=stopping(shared.config.shutdown.clone())=>return Err("Busy".into()),
                 result=&mut work=>break result,
                 _=tokio::time::sleep(Duration::from_millis(250))=>{
                     if defer(shared,previous)||shared.levels.current().mono!=mono{return Err("Busy".into());}
@@ -235,12 +247,26 @@ pub(crate) fn start(shared: &Arc<Shared>) {
             }
         }
     });
+    // Measuring uses its own rig worker, which must not outlive the audio workers.
     let weak = Arc::downgrade(shared);
+    let signal = shared.config.shutdown.clone();
+    tokio::spawn(async move {
+        stopping(signal).await;
+        if let Some(shared) = weak.upgrade() {
+            shared.calibration.cancel.store(true, Ordering::Release);
+        }
+    });
+    let weak = Arc::downgrade(shared);
+    let signal = shared.config.shutdown.clone();
     tokio::spawn(async move {
         let mut previous = None;
         let mut last_queue = VecDeque::new();
         loop {
-            tokio::time::sleep(Duration::from_secs(8)).await;
+            tokio::select! {
+                biased;
+                _ = stopping(signal.clone()) => break,
+                _ = tokio::time::sleep(Duration::from_secs(8)) => (),
+            }
             let Some(shared) = weak.upgrade() else { break };
             let store = &shared.calibration;
             let queue = store

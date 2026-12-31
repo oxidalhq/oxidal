@@ -1293,6 +1293,17 @@ async fn mixed_worker_http_controls_export_restart_exclusion_and_recovery() {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     assert!(repaired, "checkpoint retry did not recover");
+    // The saves above queue a background loudness reading, taken every eight
+    // seconds while the rig is calm. Shutdown must end that worker as well.
+    for _ in 0..120 {
+        if pids(&executable).iter().any(|id| {
+            std::fs::read_to_string(format!("/proc/{id}/cmdline"))
+                .is_ok_and(|line| line.contains("--measure-loudness"))
+        }) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
     // Shutdown flushes another unsaved edit before the two-second coalescing timer.
     let last = apply(&c, &url, set(&edited, native.clone(), 0.43)).await;
     let confirmed = last["configured"].clone();
