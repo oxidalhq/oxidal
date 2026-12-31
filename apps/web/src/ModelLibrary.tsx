@@ -24,6 +24,7 @@ import {
   editModelFolders,
   type LocalModel,
   localModels,
+  modelDownload,
   type ModelFolderEdit,
   modelFolders,
   uploadLocalModel,
@@ -321,6 +322,7 @@ export function ModelLibrary({
               ),
             onDeleteFiles: setEmptying,
           }}
+          downloadHref={(choice) => modelDownload(choice.id)}
           onMove={(choice) => setMoving(byId(choice.id))}
           onDelete={(choice) => setDeleting(byId(choice.id))}
         />

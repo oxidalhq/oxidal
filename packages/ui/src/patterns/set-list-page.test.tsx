@@ -92,6 +92,6 @@ it('Play this set needs one ready sound; everything else is in the menu', async 
     'Add Oxidal effects tour',
     'Add Worship service',
     'Show removed',
-    'Download backup',
+    'Back up or load…',
   ]);
 });

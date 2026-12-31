@@ -109,6 +109,7 @@ export function DeviceFilesDemo() {
           onDelete: () => setSelected(null),
           onDeleteFiles: check,
         }}
+        downloadHref={(choice) => `#download-${choice.id}`}
         onMove={() => {}}
         onDelete={(m) => setModels((all) => all.filter((x) => x.id !== m.id))}
       />

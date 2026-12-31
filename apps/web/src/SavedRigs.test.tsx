@@ -30,6 +30,7 @@ vi.mock('./api', () => ({
   rigAudioState: vi.fn(),
   rigAudioCommand: vi.fn(),
   rigLibrary: vi.fn(),
+  presetBackup: (revision: string) => `/api/v1/backup/preset/${revision}`,
   keepReady: vi.fn(),
   setKeepReady: vi.fn(),
   libraryCatalog: vi.fn(async (update?: { action?: { kind: string } }) => ({
@@ -379,6 +380,7 @@ it('shows one action menu for a Mine row and the empty state when nothing is sav
   ).toEqual([
     'Edit',
     'Duplicate',
+    'Download',
     'Remove from set list',
     'Add to Gapless Bank',
     'MIDI',
@@ -648,6 +650,10 @@ it('on a wide screen shows the chosen preset beside the list with the menu actio
       expect(
         screen.getByRole('button', { name: new RegExp(`^${name}`) }),
       ).toBeVisible();
+    expect(screen.getByRole('link', { name: /^Download/ })).toHaveAttribute(
+      'href',
+      `/api/v1/backup/preset/${revisions[0]}`,
+    );
     // Choosing the other row's body shows it; nothing plays.
     fireEvent.click(
       screen.getByRole('button', { name: /^Details:\s*My rhythm/ }),

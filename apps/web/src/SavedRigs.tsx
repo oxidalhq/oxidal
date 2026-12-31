@@ -19,6 +19,7 @@ import {
 
 import {
   libraryCatalog,
+  presetBackup,
   type PresetDetails,
   rigAudioState,
   rigLibrary,
@@ -501,6 +502,11 @@ export function SavedRigs({
               label: 'Duplicate',
               onSelect: () => void duplicate(p.revision),
               disabled: !connected || busy,
+            },
+            {
+              label: 'Download',
+              href: presetBackup(p.revision),
+              download: true,
             },
             members?.has(`rig:${p.revision}`)
               ? {

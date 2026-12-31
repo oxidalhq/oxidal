@@ -184,6 +184,7 @@ export function ModelBrowser({
   onTry,
   onPlay,
   onGet,
+  downloadHref,
   onMove,
   onDelete,
 }: {
@@ -230,6 +231,8 @@ export function ModelBrowser({
     /** Delete a folder and the files in it, after the device checks them. */
     onDeleteFiles?: (path: string) => void;
   };
+  /** Where a file on this device can be downloaded from. */
+  downloadHref?: (choice: ModelChoice) => string;
   /** Move a file on this device to another folder. */
   onMove?: (choice: ModelChoice) => void;
   /** Delete a file from this device. */
@@ -428,12 +431,19 @@ export function ModelBrowser({
             <DownloadSimple /> Keep on this device
           </Button>
         )}
-        {m.from === 'mine' && (onMove || onDelete) && (
+        {m.from === 'mine' && (downloadHref || onMove || onDelete) && (
           <div className="flex flex-wrap gap-2 border-t border-border pt-3">
             {m.folder && (
               <Caption as="p" className="w-full text-xs">
                 In {folderLabel(m.folder)}
               </Caption>
+            )}
+            {downloadHref && (
+              <Button variant="outline" size="sm" asChild>
+                <a href={downloadHref(m)} download>
+                  <DownloadSimple /> Download
+                </a>
+              </Button>
             )}
             {onMove && (
               <Button variant="outline" size="sm" onClick={() => onMove(m)}>

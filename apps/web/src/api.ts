@@ -2779,6 +2779,12 @@ function restoreBody(body: unknown): RestoreState {
  */
 export const libraryBackup = (recordings: boolean) =>
   `/api/v1/backup/library?recordings=${recordings}`;
+/** One preset made in Oxidal, with its captures and IRs, as a small backup. */
+export const presetBackup = (revision: string) =>
+  `/api/v1/backup/preset/${encodeURIComponent(revision)}`;
+/** One NAM capture or IR on the device, as it was stored. */
+export const modelDownload = (id: string) =>
+  `/api/v1/models/local/${encodeURIComponent(id)}/download`;
 export async function backupSizes(): Promise<BackupSizes> {
   const body = await presetResponse(await fetch('/api/v1/backup/sizes'));
   if (!backupSizesValidator(body))

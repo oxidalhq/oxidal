@@ -27,6 +27,7 @@ vi.mock('./api', () => ({
   modelFolders: vi.fn().mockResolvedValue({ folders: [] }),
   editModelFolders: vi.fn().mockResolvedValue({ folders: [] }),
   localModels: vi.fn(),
+  modelDownload: (id: string) => `/api/v1/models/local/${id}/download`,
   uploadLocalModel: vi.fn(),
   publishCaptureRig: vi.fn(),
 }));
@@ -249,6 +250,10 @@ it('moves a file to another folder without changing it', async () => {
   );
   render(<ModelLibrary connected onOpenRig={() => {}} />);
   fireEvent.click(await screen.findByRole('button', { name: /^Close mic/ }));
+  expect(screen.getByRole('link', { name: 'Download' })).toHaveAttribute(
+    'href',
+    '/api/v1/models/local/Close mic/download',
+  );
   fireEvent.click(screen.getByRole('button', { name: /Move to folder/ }));
   const dialog = await screen.findByRole('dialog');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Top level' }));

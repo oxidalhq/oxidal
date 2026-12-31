@@ -103,7 +103,7 @@ export function SetListPage({
           <DropdownMenuItem>Add Worship service</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem>Show removed</DropdownMenuItem>
-          <DropdownMenuItem>Download backup</DropdownMenuItem>
+          <DropdownMenuItem>Back up or load…</DropdownMenuItem>
         </>
       }
     />
