@@ -205,7 +205,7 @@ picker and MIDI program changes follow. Membership is explicit:
 - **Add Oxidal effects tour** and **Add Worship service** work the same way.
 - The ⋯ menu also holds **Check set for rehearsal**, **Manage presets**
   (rename, hide, and the presets outside the set list), **Show removed** and
-  **Download backup**. **Add presets** and **Play this set** stay in view.
+  **Back up or load…**. **Add presets** and **Play this set** stay in view.
 
 - Previous and Next stop at the ends of the set list. From a preset outside
   it, Next goes to the first entry and Previous to the last.
@@ -325,9 +325,65 @@ the preset to keep it.
 
 ## Library backup
 
-Open **Library → Set list → Download backup** to export presets, captures,
-IRs, set-list order and MIDI mappings as a tar archive. Backups include a
-`chord-sheets.json` member when a sheet registry exists. TONE3000 account tokens,
-control-audit records and monitor history are excluded. Sign in again when
-setting up another device. The Library tar is a download. Use the separate
-chord-sheet JSON restore to restore sheets and their links. **Settings → Maintenance → Open Songbook** also opens that workflow.
+Open **Settings → Maintenance → Download backup** to save your library as one
+file, for a new SD card or another Oxidal. The sound keeps playing, and it works
+while Protect is on.
+
+| In the file                                                       | Not in the file                            |
+| ----------------------------------------------------------------- | ------------------------------------------ |
+| Presets, their versions, names, notes and descriptions            | TONE3000 sign-in                           |
+| NAM captures and IRs, with their folders                          | Assistant names and keys                   |
+| Set list, Gapless Bank, boosts, blends, Morph and loudness        | Control audit, monitor history and logs    |
+| Chord sheets, MIDI maps, guitars, venue EQs, saved block settings | Wi-Fi, device name and the start-up choice |
+| Recordings, stems, mixes and song plans, unless you turn them off | LV2 effects and stem models you installed  |
+
+The page shows how large the file is with and without **Recordings and stems**.
+Sign in to TONE3000 and connect your assistants again on the new device.
+
+The file is a plain tar. `manifest.json` comes first and says what is in it.
+`checksums.json` comes last with the size and SHA-256 of every other file.
+
+### Load a backup
+
+Open **Settings → Maintenance → Choose a backup…**. Loading only adds. Nothing
+you have is replaced or removed, and what you hear does not change.
+
+1. **Send.** Keep the screen open until the file has arrived. If Wi-Fi drops,
+   sending carries on from the same place. If the page closes, choose the same
+   file again. A load nobody touches for an hour is removed.
+2. **Check.** Oxidal checks every file and compares it with your library. You can
+   leave the page.
+3. **Review.** You see what is new, what is already here, where yours stays, and
+   any file that cannot be used.
+4. **Add.** Only now does your library change. If the power goes, Oxidal finishes
+   adding the next time it starts.
+
+| Already on this Oxidal                         | What happens                                                      |
+| ---------------------------------------------- | ----------------------------------------------------------------- |
+| The same preset, capture or recording          | Skipped                                                           |
+| A different name, boost, note or MIDI map      | Yours stays                                                       |
+| No set list, names or versions of your own yet | The backup's come over as they were                               |
+| A set list of your own                         | New entries go after yours                                        |
+| Levels, tempo, audio interface, Protect        | Never changed. They are in the file, but a load leaves them alone |
+
+- Loading needs free space for the file and for what it adds. It is refused
+  before anything changes when there is too little.
+- A damaged file, one that is cut short, or one from a newer Oxidal is refused
+  with the reason.
+- Loading is off while Protect is on.
+- Backups made before recordings were included still load.
+
+### One preset, capture or recording
+
+| To save            | Use                                                                   |
+| ------------------ | --------------------------------------------------------------------- |
+| A preset in Mine   | **⋯ → Download**. Load it on another Oxidal like a backup             |
+| A TONE3000 preset  | **⋯ → Download**, as a `.t3kpreset`                                   |
+| A NAM capture, IR  | Open it in **Tones and IRs**, then **Download**                       |
+| A recording, stems | **Download** in Backing tracks, DI and reamps, or the stems of a song |
+
+The file of one preset holds the captures and IRs that are kept inside it, its
+name and its notes. Boosts and MIDI settings stay on this Oxidal.
+
+Chord sheets also have their own
+JSON backup, under **Library → Songbook**.

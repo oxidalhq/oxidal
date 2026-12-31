@@ -347,8 +347,8 @@ Renaming a file's extension never makes it a TONE3000 preset.
 
 ## The Library on the device
 
-These records live beside the presets and never change a preset's bytes. Keep
-the whole presets folder in a Library backup.
+These records live beside the presets and never change a preset's bytes. A
+Library backup holds them all.
 
 | Record                      | File or route                                                      |
 | --------------------------- | ------------------------------------------------------------------ |

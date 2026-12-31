@@ -98,7 +98,7 @@ confirm, so a wrong password cannot lock you out. See
 | ----------------------------- | --------------------------------------------------------------------- |
 | Restart or shut down          | **Settings → Device**                                                 |
 | Run a command or open a shell | **Settings → Maintenance**. See [browser terminal](debug-console.md). |
-| Back up your sounds           | Download a Library backup. See [Library](library.md#library-backup).  |
+| Back up your sounds           | [Save or load a Library backup](library.md#library-backup).           |
 | Protect the card from writes  | [Storage lock](storage-lock.md)                                       |
 | Sign in over SSH              | User `oxidal-admin`, with the recovery password in `access.txt`.      |
 
