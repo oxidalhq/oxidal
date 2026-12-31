@@ -9,6 +9,8 @@
 //! Nothing here depends on a connected browser, so a track keeps playing with
 //! every client closed.
 //! @see docs/media.md
+mod dry_guitar;
+
 use crate::media::{Lease, MediaKind, MediaManifest};
 use crate::{Shared, failure};
 use axum::{
@@ -20,6 +22,8 @@ use axum::{
         sse::{Event, KeepAlive, Sse},
     },
 };
+use dry_guitar::DryGuitar;
+pub use dry_guitar::DryGuitarState;
 use oxidal_audio::backing::{
     BackingCommand, BackingStatus, Click, LoopRange, MediaId, STEM_NAMES, StemMix as LiveStems,
 };
@@ -92,6 +96,9 @@ pub struct PlayerSnapshot {
     /// Stems playing live instead of a render, with the mix being heard.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stems: Option<LiveStemMix>,
+    /// The dry guitar playing into the rig, beside whatever this player does.
+    #[serde(default)]
+    pub dry_guitar: DryGuitarState,
 }
 
 /// The live stem mix: change it with `set_stem_mix` while it plays.
@@ -208,6 +215,15 @@ pub enum PlayerCommand {
     AdjustLevel {
         delta_db: f32,
     },
+    /// Play a DI recording into the rig in place of the live guitar. The
+    /// backing track is left alone.
+    PlayDryGuitar {
+        asset: MediaId,
+    },
+    StopDryGuitar,
+    SetDryGuitarRepeat {
+        repeat: bool,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -285,6 +301,7 @@ struct Inner {
     /// Waiting for the worker's exact stop frame after a Pause.
     paused_sync: bool,
     last_broadcast: Instant,
+    guitar: DryGuitar,
 }
 
 #[derive(Debug)]
@@ -332,6 +349,7 @@ impl Inner {
                 _ => None,
             },
             underruns: self.underruns,
+            dry_guitar: self.guitar.state(),
             stems: self.stems.map(|(stems, recipe)| LiveStemMix {
                 muted_part: self.muted_part,
                 source: stems.source.as_str().to_owned(),
@@ -422,6 +440,7 @@ impl Player {
             lost: None,
             paused_sync: false,
             last_broadcast: Instant::now(),
+            guitar: DryGuitar::default(),
         };
         if let Some(saved) = saved {
             inner.repeat = saved.repeat;
@@ -450,6 +469,10 @@ impl Player {
 
     pub async fn playing(&self) -> bool {
         self.inner.lock().await.state == PlayerState::Playing
+    }
+
+    pub async fn guitar_playing(&self) -> bool {
+        self.inner.lock().await.guitar.state().playing
     }
 
     pub fn subscribe(&self) -> watch::Receiver<PlayerSnapshot> {
@@ -809,6 +832,7 @@ pub(crate) async fn send_utility(shared: &Shared, utility: HostUtility) -> Resul
                 HostUtility::BoostToggle => "Play a preset before using Boost",
                 HostUtility::OutputMuteToggle => "Play a preset before using Mute",
                 HostUtility::Backing { .. } => "Start the audio to play the track",
+                HostUtility::DryGuitar { .. } => "Start the audio to play a dry guitar",
                 _ => "Start audio before using this control",
             }
             .to_owned(),
@@ -959,6 +983,13 @@ async fn run(
     // A level or repeat change does not resolve a failed timeline cue.
     inner.clear_gap();
     match request.command {
+        PlayerCommand::PlayDryGuitar { asset } => {
+            dry_guitar::play(shared, &mut inner.guitar, asset).await?;
+        }
+        PlayerCommand::StopDryGuitar => dry_guitar::stop(shared, &mut inner.guitar).await?,
+        PlayerCommand::SetDryGuitarRepeat { repeat } => {
+            dry_guitar::repeat(shared, &mut inner.guitar, repeat).await?;
+        }
         PlayerCommand::TogglePlay | PlayerCommand::ToggleRepeat | PlayerCommand::ToggleClick => {
             let command = match request.command {
                 PlayerCommand::ToggleRepeat => PlayerCommand::SetRepeat {
@@ -1496,7 +1527,8 @@ pub(crate) fn follow(shared: Weak<Shared>) {
             let view = worker(&shared);
             let player = &shared.player;
             let mut inner = player.inner.lock().await;
-            let changed = observe(&shared, &mut inner, view).await;
+            let changed = observe(&shared, &mut inner, view).await
+                | dry_guitar::observe(&shared, &mut inner.guitar).await;
             if changed
                 || (inner.state == PlayerState::Playing
                     && inner.last_broadcast.elapsed() >= Duration::from_secs(1))

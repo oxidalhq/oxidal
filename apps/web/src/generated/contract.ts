@@ -227,6 +227,10 @@ export type HostUtility =
       kind: 'backing';
     }
   | {
+      command: BackingCommand;
+      kind: 'dry_guitar';
+    }
+  | {
       fade_frames: number;
       kind: 'rest';
       on: boolean;
@@ -1192,6 +1196,17 @@ export type PlayerCommand =
   | {
       delta_db: number;
       kind: 'adjust_level';
+    }
+  | {
+      asset: MediaId;
+      kind: 'play_dry_guitar';
+    }
+  | {
+      kind: 'stop_dry_guitar';
+    }
+  | {
+      kind: 'set_dry_guitar_repeat';
+      repeat: boolean;
     };
 /**
  * The editable settings saved with a generated stereo mix.
@@ -3301,6 +3316,10 @@ export interface HostState {
    * The worker's Record DI or reamp job, when one has run.
    */
   capture?: CaptureStatus | null;
+  /**
+   * The worker's dry guitar player, when its stream has one.
+   */
+  dry_guitar?: BackingStatus | null;
   hear_yourself: boolean;
   levels?: HostLevels2;
   /**
@@ -4781,6 +4800,7 @@ export interface StemMix {
 }
 export interface PlayerSnapshot {
   click?: Click | null;
+  dryGuitar?: DryGuitarState;
   /**
    * Frame at the moment this snapshot was taken. While `Playing`, clients
    * advance it locally until the next snapshot.
@@ -4807,6 +4827,25 @@ export interface PlayerSnapshot {
   stems?: LiveStemMix | null;
   track?: CuedTrack | null;
   underruns: number;
+}
+/**
+ * The dry guitar playing into the rig, beside whatever this player does.
+ */
+export interface DryGuitarState {
+  /**
+   * The recording chosen last.
+   */
+  asset?: string | null;
+  playing: boolean;
+  /**
+   * Why it stopped by itself.
+   */
+  reason?: string | null;
+  /**
+   * Start again at the end. On until turned off: a riff is short, and it
+   * plays while the sound is being changed.
+   */
+  repeat: boolean;
 }
 /**
  * The live stem mix: change it with `set_stem_mix` while it plays.

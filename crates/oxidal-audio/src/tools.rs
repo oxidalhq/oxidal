@@ -166,6 +166,11 @@ pub enum HostUtility {
     Backing {
         command: crate::backing::BackingCommand,
     },
+    /// A dry guitar recording, played into the rig in place of the live
+    /// guitar. It has its own transport, so a backing track keeps playing.
+    DryGuitar {
+        command: crate::backing::BackingCommand,
+    },
     /// The player rests here: the guitar fades out until `on` is false. It
     /// comes back by itself whenever the song is not playing.
     Rest {
@@ -320,6 +325,9 @@ pub struct HostState {
     /// The worker's backing player, when its stream has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backing: Option<crate::backing::BackingStatus>,
+    /// The worker's dry guitar player, when its stream has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dry_guitar: Option<crate::backing::BackingStatus>,
     /// The worker's Record DI or reamp job, when one has run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub capture: Option<crate::capture::CaptureStatus>,
@@ -366,6 +374,10 @@ pub struct HostSignal {
     metronome: crate::metronome::Metronome,
     /// The backing track waits for the count-in to end.
     backing_held: bool,
+    /// Plays a dry guitar recording into the rig.
+    guitar: Option<crate::backing::Backing>,
+    /// The live guitar steps aside while a recording plays into the rig.
+    live: Glide,
     capture: Option<crate::capture::Capture>,
     /// Job-owned mute while a reamp runs with monitoring off.
     job_gain: Glide,
@@ -567,6 +579,8 @@ impl HostSignal {
             backing: None,
             metronome: crate::metronome::Metronome::new(rate),
             backing_held: false,
+            guitar: None,
+            live: Glide::new(rate, 1.0),
             capture: None,
             job_gain: Glide::new(rate, 1.0),
         }
@@ -593,6 +607,10 @@ impl HostSignal {
     /// Gives this stream a backing player (its reader thread is already running).
     pub fn attach_backing(&mut self, backing: crate::backing::Backing) {
         self.backing = Some(backing);
+    }
+    /// Gives this stream a player for dry guitars (its reader is running).
+    pub fn attach_guitar(&mut self, guitar: crate::backing::Backing) {
+        self.guitar = Some(guitar);
     }
     /// Selects what feeds the rig. Returns the previous source so its ring is
     /// released by the caller, off the audio thread.
@@ -701,6 +719,11 @@ impl HostSignal {
                     backing.command(command);
                 }
             }
+            HostUtility::DryGuitar { command } => {
+                if let Some(guitar) = &mut self.guitar {
+                    guitar.command(command);
+                }
+            }
             HostUtility::Rest { on, fade_frames } => self.rest.set(on, fade_frames),
             HostUtility::Metronome { command } => self.metronome.command(command),
             HostUtility::CountInPlay { command } => {
@@ -765,6 +788,7 @@ impl HostSignal {
             levels: self.levels,
             reference: self.reference.reading(),
             backing: self.backing.as_ref().map(crate::backing::Backing::status),
+            dry_guitar: self.guitar.as_ref().map(crate::backing::Backing::status),
             capture: self
                 .capture
                 .as_ref()
@@ -802,6 +826,7 @@ impl HostSignal {
         self.tuner.input(left);
         if self.reference.active()
             || !self.hear
+            || self.recording_plays()
             || !matches!(self.source, crate::session_media::InputSource::Live)
         {
             self.pitch.interrupt();
@@ -835,18 +860,36 @@ impl HostSignal {
             }
             return;
         }
+        let recording = self.recording_plays();
+        self.live.target = if self.guitar.as_ref().is_some_and(|g| g.status().playing) {
+            0.0
+        } else {
+            1.0
+        };
+        self.live.apply(left, right);
         if !self.hear {
             left.fill(0.0);
             right.fill(0.0);
-            return;
+            if !recording {
+                return;
+            }
+        }
+        if let Some(guitar) = &mut self.guitar {
+            guitar.mix(left, right);
         }
         self.input_gain.apply(left, right);
         self.gate.apply(left, right);
+        if recording {
+            return;
+        }
         self.pitch.live(
             self.levels.transpose.unwrap_or_default().interval(),
             left,
             right,
         );
+    }
+    fn recording_plays(&self) -> bool {
+        self.guitar.as_ref().is_some_and(|g| g.sounding())
     }
     /// Where the backing track is now.
     pub fn song(&self) -> crate::backing::BackingStatus {

@@ -340,6 +340,9 @@ async fn start(
             if shared.player.playing().await {
                 return Err((StatusCode::CONFLICT, "Stop the backing track first".into()));
             }
+            if shared.player.guitar_playing().await {
+                return Err((StatusCode::CONFLICT, "Stop the dry guitar first".into()));
+            }
             if !(TAIL_RANGE.0..=TAIL_RANGE.1).contains(&request.tail_seconds) {
                 return Err((
                     StatusCode::UNPROCESSABLE_ENTITY,

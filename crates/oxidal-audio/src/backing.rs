@@ -397,11 +397,20 @@ pub fn media_root() -> PathBuf {
 /// Starts the reader thread for a stream at `rate` and returns the audio
 /// thread's half. The reader stops when the returned half is dropped.
 pub fn start(rate: u32, root: PathBuf) -> Backing {
+    start_named(rate, root, "backing-reader")
+}
+
+/// The dry guitar's own player, which feeds the rig's input.
+pub fn start_guitar(rate: u32, root: PathBuf) -> Backing {
+    start_named(rate, root, "guitar-reader")
+}
+
+fn start_named(rate: u32, root: PathBuf, name: &str) -> Backing {
     let (commands, command_rx) = sync_channel(8);
     let (arrival_tx, arrivals) = sync_channel(2);
     let (retire, retired) = sync_channel(8);
     std::thread::Builder::new()
-        .name("backing-reader".into())
+        .name(name.into())
         .spawn(move || reader(rate, root, command_rx, arrival_tx, retired))
         .expect("start the backing reader");
     let rate = rate.max(1);
@@ -453,6 +462,10 @@ fn gain(db: f32) -> f32 {
 impl Backing {
     pub fn status(&self) -> BackingStatus {
         self.status
+    }
+    /// Playing, or still fading out.
+    pub fn sounding(&self) -> bool {
+        self.want_playing || self.current.is_some()
     }
     /// A track is playing with its own click turned up.
     pub fn click_audible(&self) -> bool {
@@ -1301,6 +1314,86 @@ mod tests {
             stems: None,
             gain_db: 0.0,
         }
+    }
+
+    /// A dry guitar at 0.25 and a song at 0.5, through a whole host.
+    #[test]
+    fn a_dry_guitar_plays_into_the_rig_in_place_of_yours() {
+        use crate::tools::{HostLevels, HostSignal, HostUtility};
+        const SONG: &str = "01JD2W8T3N8M4K6V0P7Q9R1S2X";
+        let (root, asset) = render(8, 1);
+        let song = MediaId::parse(SONG).unwrap();
+        let frames = u64::from(RATE) * 2;
+        for (id, level) in [(ID, 0.25f32), (SONG, 0.5)] {
+            let dir = root.join("assets").join(id);
+            std::fs::create_dir_all(&dir).unwrap();
+            let bytes: Vec<u8> = (0..frames).flat_map(|_| level.to_le_bytes()).collect();
+            std::fs::write(dir.join(format!("play-{RATE}.f32")), bytes).unwrap();
+        }
+        let mut host = HostSignal::new(
+            RATE,
+            true,
+            HostLevels {
+                input_trim_db: -6.0,
+                ..HostLevels::default()
+            },
+        );
+        host.attach_backing(start(RATE, root.clone()));
+        host.attach_guitar(start_guitar(RATE, root.clone()));
+        let guitar = |command| HostUtility::DryGuitar { command };
+        let backing = |command| HostUtility::Backing { command };
+        // What the rig gets, and what a silent rig then sends out.
+        let block = |host: &mut HostSignal| {
+            let (mut l, mut r) = ([0.1f32; 64], [0.1f32; 64]);
+            host.input(&mut l, &mut r);
+            assert_eq!(l, r);
+            let rig = l;
+            let (mut l, mut r) = ([0.0f32; 64], [0.0f32; 64]);
+            host.output(&mut l, &mut r);
+            (rig, l)
+        };
+        let settle = |host: &mut HostSignal| {
+            let mut last = (0.0, 0.0);
+            let mut step = 0.0f32;
+            let mut before = None;
+            for _ in 0..1500 {
+                let (rig, out) = block(host);
+                for v in rig {
+                    step = step.max((v - before.unwrap_or(v)).abs());
+                    before = Some(v);
+                }
+                last = (rig[63], out[63]);
+                std::thread::sleep(std::time::Duration::from_micros(200));
+            }
+            assert!(step < 0.004, "the rig heard a click of {step}");
+            last
+        };
+        let near = |(rig, out): (f32, f32), want: (f32, f32)| {
+            assert!(
+                (rig - want.0).abs() < 1e-3 && (out - want.1).abs() < 1e-3,
+                "{rig} {out}, not {want:?}"
+            );
+        };
+        let trim = 10f32.powf(-6.0 / 20.0);
+        near(settle(&mut host), (0.1 * trim, 0.0));
+        // The recording has the trim of a guitar and is not heard beside the rig.
+        host.command(guitar(play(asset, frames, 0, 1, true, 1)));
+        near(settle(&mut host), (0.25 * trim, 0.0));
+        // Hear yourself is about the live guitar only.
+        host.command(HostUtility::HearYourself { enabled: false });
+        near(settle(&mut host), (0.25 * trim, 0.0));
+        host.command(HostUtility::HearYourself { enabled: true });
+        // A song starts, changes level and stops beside it, never in the rig.
+        host.command(backing(play(song, frames, 0, 1, true, 1)));
+        near(settle(&mut host), (0.25 * trim, 0.5));
+        host.command(backing(BackingCommand::Gain { gain_db: -6.0 }));
+        near(settle(&mut host), (0.25 * trim, 0.5 * trim));
+        // Your guitar is back and the song plays on.
+        host.command(guitar(BackingCommand::Stop { seq: 2 }));
+        near(settle(&mut host), (0.1 * trim, 0.5 * trim));
+        host.command(backing(BackingCommand::Stop { seq: 2 }));
+        near(settle(&mut host), (0.1 * trim, 0.0));
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     /// Runs blocks until `until` holds, collecting the left channel.

@@ -146,6 +146,10 @@ impl Duplex {
             config.input.sample_rate,
             crate::backing::media_root(),
         ));
+        host.attach_guitar(crate::backing::start_guitar(
+            config.input.sample_rate,
+            crate::backing::media_root(),
+        ));
         host.attach_capture(crate::capture::start(
             config.input.sample_rate,
             crate::backing::media_root(),

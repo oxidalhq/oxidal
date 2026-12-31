@@ -5295,6 +5295,28 @@
       "additionalProperties": false,
       "required": ["id", "name", "gains"]
     },
+    "DryGuitarState": {
+      "type": "object",
+      "properties": {
+        "asset": {
+          "description": "The recording chosen last.",
+          "type": ["string", "null"]
+        },
+        "playing": {
+          "type": "boolean"
+        },
+        "reason": {
+          "description": "Why it stopped by itself.",
+          "type": ["string", "null"]
+        },
+        "repeat": {
+          "description": "Start again at the end. On until turned off: a riff is short, and it\nplays while the sound is being changed.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["playing", "repeat"]
+    },
     "Edge": {
       "type": "object",
       "properties": {
@@ -6939,6 +6961,17 @@
             }
           ]
         },
+        "dry_guitar": {
+          "description": "The worker's dry guitar player, when its stream has one.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BackingStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "hear_yourself": {
           "type": "boolean"
         },
@@ -7173,6 +7206,21 @@
             "kind": {
               "type": "string",
               "const": "backing"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "command"]
+        },
+        {
+          "description": "A dry guitar recording, played into the rig in place of the live\nguitar. It has its own transport, so a backing track keeps playing.",
+          "type": "object",
+          "properties": {
+            "command": {
+              "$ref": "#/$defs/BackingCommand"
+            },
+            "kind": {
+              "type": "string",
+              "const": "dry_guitar"
             }
           },
           "additionalProperties": false,
@@ -11880,6 +11928,46 @@
           },
           "additionalProperties": false,
           "required": ["kind", "delta_db"]
+        },
+        {
+          "description": "Play a DI recording into the rig in place of the live guitar. The\nbacking track is left alone.",
+          "type": "object",
+          "properties": {
+            "asset": {
+              "$ref": "#/$defs/MediaId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "play_dry_guitar"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "asset"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "stop_dry_guitar"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "set_dry_guitar_repeat"
+            },
+            "repeat": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["kind", "repeat"]
         }
       ]
     },
@@ -11935,6 +12023,14 @@
               "type": "null"
             }
           ]
+        },
+        "dryGuitar": {
+          "description": "The dry guitar playing into the rig, beside whatever this player does.",
+          "$ref": "#/$defs/DryGuitarState",
+          "default": {
+            "playing": false,
+            "repeat": true
+          }
         },
         "frame": {
           "description": "Frame at the moment this snapshot was taken. While `Playing`, clients\nadvance it locally until the next snapshot.",

@@ -514,6 +514,7 @@ impl Change {
             Some(
                 HostUtility::OutputMute { .. }
                     | HostUtility::Backing { .. }
+                    | HostUtility::DryGuitar { .. }
                     | HostUtility::Metronome { .. }
                     | HostUtility::CountInPlay { .. }
             )
