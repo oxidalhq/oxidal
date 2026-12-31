@@ -395,6 +395,21 @@ impl Owner {
             }
         }
     }
+    /// A stop is normally confirmed with the session already on the card, but a
+    /// slow card must not hold up the next preset for longer than this.
+    async fn finish_recovery(&mut self) {
+        let end = Instant::now() + Duration::from_secs(1);
+        while self.recovery_saving {
+            if let Some(result) = self.recovery_saver.finished() {
+                self.recovery_saving = false;
+                self.recovery_result(result);
+            } else if Instant::now() >= end {
+                return;
+            } else {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        }
+    }
     fn recovery(&self, candidate: bool) -> Result<Recovery, String> {
         let mut settings = self.confirmed.clone().ok_or("No Mixed audio recovery")?;
         if !candidate {
@@ -1810,6 +1825,7 @@ impl Owner {
                     self.phase(AudioPhase::Failed, Some(e.clone()));
                     return Err(e);
                 }
+                self.finish_recovery().await;
                 self.state.configured = self.whole_configuration();
                 self.failed_bank = None;
                 self.phase(AudioPhase::Stopped, None);
