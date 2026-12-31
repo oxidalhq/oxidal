@@ -42,6 +42,7 @@ import {
   useClassicNavigation,
   useTreeChain,
 } from './display';
+import { savedRigs } from './savedRigs';
 
 // The Linux null worker owns PCM, but its synthetic endpoint does not exist
 // in the host ALSA inventory. Only stand in for that hardware probe.
@@ -3695,9 +3696,7 @@ for (const layout of ['serial', 'scenes'] as const) {
       ).inputGains,
     ).toEqual([0, 1]);
     expect(
-      (await (await request.get('/api/v1/presets/rigs')).json()).presets.some(
-        (p: { revision: string }) => p.revision === document.revision,
-      ),
+      (await savedRigs(request)).some((p) => p.revision === document.revision),
     ).toBe(false);
     const rig = page.getByRole('region', { name: 'Sounding mixed rig' });
     // Branch on/off lives in the selected block detail: select the branch tile first.

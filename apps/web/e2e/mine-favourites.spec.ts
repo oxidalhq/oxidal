@@ -5,18 +5,14 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
-import type {
-  AudioState,
-  DetailsCatalog,
-  LibraryCatalog,
-  RigPage,
-} from '../src/api';
+import type { AudioState, DetailsCatalog, LibraryCatalog } from '../src/api';
 import {
   mineHasPanel,
   minePresetAction,
   openImportedTone3000,
   selectWorkspaceSection,
 } from './display';
+import { savedRigs } from './savedRigs';
 
 test('Mine sorts saved presets with owned native rows, stars an entry and remembers its search', async ({
   page,
@@ -69,10 +65,7 @@ test('Mine sorts saved presets with owned native rows, stars an entry and rememb
   await creation.getByLabel('Name').fill(rigName);
   await creation.getByRole('button', { name: 'Create preset' }).click();
   await expect(creation).toHaveCount(0);
-  const rigs: RigPage = await (
-    await request.get('/api/v1/presets/rigs')
-  ).json();
-  const entry = rigs.presets.find((rig) => rig.name === rigName)!;
+  const entry = (await savedRigs(request)).find((rig) => rig.name === rigName)!;
   const details: DetailsCatalog = await (
     await request.get('/api/v1/presets/details')
   ).json();

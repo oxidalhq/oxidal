@@ -20,6 +20,7 @@ import {
   useClassicNavigation,
   workspaceSectionPicker,
 } from './display';
+import { savedRigs } from './savedRigs';
 
 /**
  * Library journeys against the real daemon: sections with their own links, old links that land on the new sections, one Mine list, an empty
@@ -360,9 +361,7 @@ test('the same TONE3000 tone added twice saves as two NAM blocks (7.16)', async 
   await expect(editor.getByText('TONE3000', { exact: true })).toHaveCount(2);
   await editor.getByRole('button', { name: 'Save' }).click();
   await expect(editor).toHaveCount(0);
-  const presets = (
-    await (await page.request.get('/api/v1/presets/rigs')).json()
-  ).presets as { name: string; revision: string; native_instances: number }[];
+  const presets = await savedRigs(page.request);
   const saved = presets.find((p) => p.name === name)!;
   expect(saved.native_instances).toBe(2);
   // Both blocks share one stored file; the original stays unchanged.
