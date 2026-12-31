@@ -15,6 +15,7 @@ import {
   snapComp,
   verb,
   wah,
+  wahFunk,
 } from './refreshKit.ts';
 
 /**
@@ -282,8 +283,8 @@ export const refreshShowBandRecipes: FactoryRecipe[] = [
     inspiration:
       'A working covers-and-originals band that has one guitar sound for the night, from clean pop to crunch rock to modern heavy.',
     performance:
-      'Clean and Chorus are the sparkling clean. Funk parks the wah. Crunch and Rock are the hot-rodded crunch, and Lead adds an echo and the level lift. Heavy is the modern high-gain amp, and Ambient is the clean with a long shimmering hall.',
-    before: [wah(50, 55, 75, 0), snapComp()],
+      'Clean and Chorus are the sparkling clean. Funk opens the wah on every stroke. Crunch and Rock are the hot-rodded crunch, and Lead adds an echo and the level lift. Heavy is the modern high-gain amp, and Ambient is the clean with a long shimmering hall.',
+    before: [wah(15, 45, 75, 0, wahFunk(65)), snapComp()],
     voices: [
       voice('Clean', nam('twin-srv')),
       voice('Crunch', nam('friedman-plexi')),
@@ -297,7 +298,7 @@ export const refreshShowBandRecipes: FactoryRecipe[] = [
     scenes: blends(
       ['Clean', [1, 0, 0], 1.25],
       ['Chorus', [1, 0, 0], 1.25, { motion: { mix: 55 } }],
-      ['Funk', [1, 0, 0], 1.25, { wah: { mix: 100, position: 50 } }],
+      ['Funk', [1, 0, 0], 1, { wah: { mix: 100 } }],
       ['Crunch', [0, 0.7, 0], 1.25],
       ['Rock', [0, 1, 0], 1.12],
       ['Lead', [0, 1, 0], 1.12, { echo: { mix: 22 } }],

@@ -27,6 +27,8 @@ import {
   softComp,
   verb,
   wah,
+  wahLead,
+  wahSweep,
 } from './refreshKit.ts';
 
 /**
@@ -58,11 +60,11 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
     era: '2000s',
     showBand: true,
     description:
-      'Two high-gain amps for heavy blues riffs, a wide clean with a piezo-style attack and a fixed wah lead. Every scene drops one semitone.',
+      'Two high-gain amps for heavy blues riffs, a wide clean with a piezo-style attack and a wah lead that opens with your picking. Every scene drops one semitone.',
     inspiration:
       'The weight of a blues stack and the tight low strings of progressive metal, with a layered clean for picked chords.',
     performance:
-      'Start on Glass Clean with the neck or middle pickup. It blends a chorused combo with a filtered copy of your guitar for a crisp attack. Push favours the stack. Brutal drives both amps hard with almost no room. Try the bridge pickup for palm mutes. Wah Lead adds Sustain, a parked wah and echoes. Move Wah Position to sweep. Pitch drops all four scenes one semitone. Set it to zero if already tuned down.',
+      'Start on Glass Clean with the neck or middle pickup. It blends a chorused combo with a filtered copy of your guitar for a crisp attack. Push favours the stack. Brutal drives both amps hard with almost no room. Try the bridge pickup for palm mutes. Wah Lead adds Sustain, a wah that opens as you pick and echoes. Move Wah Position to start the sweep lower or higher. Pitch drops all four scenes one semitone. Set it to zero if already tuned down.',
     before: [
       pitchFx(-1),
       keyed(
@@ -78,7 +80,7 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
         'input',
         fx('Oxidal Filter (Stereo)', { low_cut: 48, low_slope: 1, level: 0 }),
       ),
-      wah(66, 57, 80, 0),
+      wah(35, 45, 75, 0, wahLead(45)),
     ],
     // Sends drive the captures. Balance the stack against the
     // head and cabinet after amplification, before their shared tails.
@@ -153,7 +155,7 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
       [
         'Wah Lead',
         [0, 0, 1, 0.85],
-        1.12,
+        1,
         {
           input: { low_cut: 78, level: 2 },
           sustain: { on: 1 },
@@ -313,22 +315,17 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
     inspiration:
       'Fuzzy, wah-sweeping guitar from late-1960s psychedelic rock, with an octave-up lead on top.',
     performance:
-      'Stack is the clean-ish stack. Fuzz switches the fuzz on. Wah adds the wah, parked mid-sweep. Octave blends in a second path an octave up for the screaming lead.',
+      'Stack is the clean-ish stack. Fuzz switches the fuzz on. Wah adds a wah that rocks up and down on its own; Rate sets how fast. Octave blends in a second path an octave up for the screaming lead.',
     voices: [
       voice('Stack', nam('plexi-super')),
       voice('Octave', nam('plexi-super'), pitchFx(12, 1)),
     ],
-    before: [fuzz(70, 55, 0, -3), wah(40, 55, 75, 0)],
+    before: [fuzz(70, 55, 0, -3), wah(15, 45, 75, 0, wahSweep(1.1, 65))],
     after: [verb(BLOOM.plate, 1.4, 10)],
     scenes: blends(
       ['Stack', [0.8, 0], 1.25],
       ['Fuzz', [0.8, 0], 1.25, { fuzz: { mix: 90 } }],
-      [
-        'Wah',
-        [0.8, 0],
-        1.25,
-        { fuzz: { mix: 90 }, wah: { mix: 100, position: 45 } },
-      ],
+      ['Wah', [0.8, 0], 1.25, { fuzz: { mix: 90 }, wah: { mix: 100 } }],
       ['Octave', [0.8, 0.45], 1.12, { fuzz: { mix: 90 } }],
     ),
   }),

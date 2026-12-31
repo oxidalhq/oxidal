@@ -276,12 +276,22 @@ A hall-style reverb
 
 `urn:oxidal:plugin:wah#stereo` · Filter · stereo · in 21 presets, such as Sixteenth Chop, Beefy Blues Stack · Brutal, Violet Fog, Sunset Riff, Starlit Lead, Vocal Lead.
 
-| Control     | Name      | Range      | Usual | In Oxidal presets (low, middle, high) | Choices |
-| ----------- | --------- | ---------- | ----- | ------------------------------------- | ------- |
-| `position`  | Position  | 0 to 100 % | 50    | 45, 50, 66                            |         |
-| `resonance` | Resonance | 0 to 100 % | 45    | 50, 55, 55                            |         |
-| `range`     | Range     | 0 to 100 % | 75    | 70, 75, 75                            |         |
-| `mix`       | Mix       | 0 to 100 % | 100   | 0, 75, 100                            |         |
+| Control       | Name          | Range         | Usual | In Oxidal presets (low, middle, high) | Choices                                                                                                                                             |
+| ------------- | ------------- | ------------- | ----- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `position`    | Position      | 0 to 100 %    | 50    | 10, 28, 45                            |                                                                                                                                                     |
+| `resonance`   | Resonance     | 0 to 100 %    | 45    | 45, 45, 45                            |                                                                                                                                                     |
+| `range`       | Range         | 0 to 100 %    | 75    | 70, 75, 75                            |                                                                                                                                                     |
+| `mix`         | Mix           | 0 to 100 %    | 100   | 0, 75, 100                            |                                                                                                                                                     |
+| `movement`    | Movement      | 0 to 2        | 0     | 1, 1, 1                               | 0 Pedal, 1 Touch, 2 Sweep                                                                                                                           |
+| `voice`       | Voice         | 0 to 1        | 0     | 1, 1, 1                               | 0 Classic, 1 Vocal                                                                                                                                  |
+| `depth`       | Depth         | -100 to 100 % | 60    | 45, 55, 65                            |                                                                                                                                                     |
+| `sensitivity` | Sensitivity   | 0 to 100 %    | 50    | 55, 60, 60                            |                                                                                                                                                     |
+| `attack`      | Attack        | 1 to 500 ms   | 10    | 8, 15, 15                             |                                                                                                                                                     |
+| `release`     | Release       | 20 to 2000 ms | 150   | 140, 250, 250                         |                                                                                                                                                     |
+| `rate`        | Rate          | 0.05 to 10 Hz | 1     | 1.1, 1.1, 1.1                         |                                                                                                                                                     |
+| `sync`        | Sync to tempo | 0 to 1        | 0     |                                       |                                                                                                                                                     |
+| `bpm`         | Tempo         | 40 to 240 BPM | 120   |                                       |                                                                                                                                                     |
+| `division`    | Division      | 0 to 12       | 6     |                                       | 0 4 bars, 1 2 bars, 2 1 bar, 3 1/2 dotted, 4 1/2, 5 1/4 dotted, 6 1/4, 7 1/8 dotted, 8 1/4 triplet, 9 1/8, 10 1/8 triplet, 11 1/16, 12 1/16 triplet |
 
 ## GxBigMuffPi
 

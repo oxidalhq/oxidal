@@ -71,8 +71,37 @@ export const motion = (
   mix: number,
 ) => keyed('motion', fx('Oxidal Motion (Stereo)', { mode, rate, depth, mix }));
 /** Oxidal Wah: position 0 is heel down, 100 is toe down. */
-export const wah = (position = 50, resonance = 45, range = 75, mix = 100) =>
-  keyed('wah', fx('Oxidal Wah (Stereo)', { position, resonance, range, mix }));
+export const wah = (
+  position = 50,
+  resonance = 45,
+  range = 75,
+  mix = 100,
+  more: Controls = {},
+) =>
+  keyed(
+    'wah',
+    fx('Oxidal Wah (Stereo)', { position, resonance, range, mix, ...more }),
+  );
+/** The Vocal wah, opened by the picking: slow enough for a held lead note. */
+export const wahLead = (depth: number, more: Controls = {}): Controls => ({
+  movement: 1,
+  voice: 1,
+  depth,
+  sensitivity: 60,
+  attack: 15,
+  release: 250,
+  ...more,
+});
+/** The same, quick enough to answer every stroke of a muted rhythm. */
+export const wahFunk = (depth: number, more: Controls = {}): Controls =>
+  wahLead(depth, { sensitivity: 55, attack: 8, release: 140, ...more });
+/** The Vocal wah rocking up and down by itself, `rate` times a second. */
+export const wahSweep = (rate: number, depth: number): Controls => ({
+  movement: 2,
+  voice: 1,
+  depth,
+  rate,
+});
 /** Oxidal Fuzz. */
 export const fuzz = (drive = 55, tone = 55, mix = 75, level = 0) =>
   keyed('fuzz', fx('Oxidal Fuzz (Stereo)', { drive, tone, mix, level }));

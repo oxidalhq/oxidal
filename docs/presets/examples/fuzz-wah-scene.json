@@ -70,10 +70,20 @@
         "id": "wah",
         "pluginUri": "urn:oxidal:plugin:wah#stereo",
         "controls": {
-          "position": 28,
-          "resonance": 52,
+          "position": 25,
+          "resonance": 45,
           "range": 82,
-          "mix": 100
+          "mix": 100,
+          "movement": 1,
+          "voice": 1,
+          "depth": 60,
+          "sensitivity": 60,
+          "attack": 15,
+          "release": 250,
+          "rate": 1,
+          "sync": 0,
+          "bpm": 120,
+          "division": 6
         },
         "assets": [],
         "requiredFeatures": []
@@ -101,7 +111,6 @@
           "gains": [],
           "controls": [
             { "node": "fuzz", "symbol": "drive", "value": 64 },
-            { "node": "wah", "symbol": "position", "value": 72 },
             { "node": "wah", "symbol": "mix", "value": 100 }
           ]
         }

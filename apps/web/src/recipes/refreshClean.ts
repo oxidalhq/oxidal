@@ -20,6 +20,7 @@ import {
   softComp,
   verb,
   wah,
+  wahFunk,
 } from './refreshKit.ts';
 
 /**
@@ -266,29 +267,24 @@ export const refreshCleanRecipes: FactoryRecipe[] = [
     era: 'Modern',
     showBand: true,
     description:
-      'A big, clean tube combo with a light compressor, a wah you can place heel, middle or toe and a short digital delay. For modern funk-pop rhythm and licks. The documented funk rig is a clean tube combo with a wah and a delay and very little compression, so the compressor only evens the peaks.',
+      'A big, clean tube combo with a light compressor, a wah that moves with your strumming around the heel, the middle or the toe and a short digital delay. For modern funk-pop rhythm and licks. The documented funk rig is a clean tube combo with a wah and a delay and very little compression, so the compressor only evens the peaks.',
     inspiration:
       'Tight, dry funk-pop guitar from modern horn-band records, with muted sixteenths and quick wah answers.',
     performance:
-      'Pocket is the dry clean for muted rhythm. Heel, Mid and Toe set the wah position for answers and fills, so you can hold a spot like a parked pedal.',
+      'Pocket is the dry clean for muted rhythm. Heel, Mid and Toe set where the wah starts for answers and fills, and each stroke opens it from there. Turn Depth down to 0 to hold a spot like a parked pedal.',
     before: [softComp(-32)],
     voices: [voice('Clean', nam('twin-clean'))],
     after: [
-      wah(50, 55, 75, 0),
+      wah(30, 45, 75, 0, wahFunk(45)),
       echo(ECHO.digital, 330, 18, 0),
       earlyRoom(12, 10),
     ],
     scenes: sends(
       1.2,
       ['Pocket', 0.6],
-      ['Heel', 0.6, { wah: { mix: 100, position: 15 } }],
-      ['Mid', 0.6, { wah: { mix: 100, position: 50 } }],
-      [
-        'Toe',
-        0.7,
-        { wah: { mix: 100, position: 85 }, echo: { mix: 14 } },
-        LEAD,
-      ],
+      ['Heel', 0.6, { wah: { mix: 100, position: 10 } }],
+      ['Mid', 0.6, { wah: { mix: 100, position: 30 } }],
+      ['Toe', 0.7, { wah: { mix: 100, position: 50 }, echo: { mix: 14 } }, 0.9],
     ),
   }),
   sceneRig({

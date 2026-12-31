@@ -1264,7 +1264,7 @@ A woody class-A clean and the same amp pushed into crunch, blended by scene. Bot
 
 ## Sixteenth Chop
 
-A big, clean tube combo with a light compressor, a wah you can place heel, middle or toe and a short digital delay. For modern funk-pop rhythm and licks. The documented funk rig is a clean tube combo with a wah and a delay and very little compression, so the compressor only evens the peaks.
+A big, clean tube combo with a light compressor, a wah that moves with your strumming around the heel, the middle or the toe and a short digital delay. For modern funk-pop rhythm and licks. The documented funk rig is a clean tube combo with a wah and a delay and very little compression, so the compressor only evens the peaks.
 
 - **Genres:** Funk, Pop · Modern
 - **Techniques:** Show band
@@ -1272,7 +1272,7 @@ A big, clean tube combo with a light compressor, a wah you can place heel, middl
 - **Captures:** Huge, bright two-by-twelve clean with deep headroom
 - **Effects:** x42 Compressor Stereo, Oxidal Wah (Stereo), Oxidal Echo (Stereo), Dragonfly Early Reflections
 - **Inspiration:** Tight, dry funk-pop guitar from modern horn-band records, with muted sixteenths and quick wah answers.
-- **How to play it:** Pocket is the dry clean for muted rhythm. Heel, Mid and Toe set the wah position for answers and fills, so you can hold a spot like a parked pedal.
+- **How to play it:** Pocket is the dry clean for muted rhythm. Heel, Mid and Toe set where the wah starts for answers and fills, and each stroke opens it from there. Turn Depth down to 0 to hold a spot like a parked pedal.
 
 ## Glass House
 
@@ -1358,7 +1358,7 @@ A woolly early-stack crunch that cleans up when you ease off the guitar. One cap
 
 ## Beefy Blues Stack · Brutal
 
-Two high-gain amps for heavy blues riffs, a wide clean with a piezo-style attack and a fixed wah lead. Every scene drops one semitone.
+Two high-gain amps for heavy blues riffs, a wide clean with a piezo-style attack and a wah lead that opens with your picking. Every scene drops one semitone.
 
 - **Genres:** Blues, Hard rock, Progressive · 2000s
 - **Techniques:** Show band
@@ -1366,7 +1366,7 @@ Two high-gain amps for heavy blues riffs, a wide clean with a piezo-style attack
 - **Captures:** Shimmering class-A-style combo for pop and ambient; Thick, singing medium-to-high gain stack with a tight low end; Tight, articulate rhythm with a searing, vocal lead; Oversized four-by-twelve metal cabinet impulse
 - **Effects:** Oxidal Pitch (Stereo), Oxidal Sustain (Stereo), Oxidal Filter (Stereo), Oxidal Wah (Stereo), Oxidal Motion (Stereo), Oxidal Echo (Stereo), Oxidal Bloom (Stereo)
 - **Inspiration:** The weight of a blues stack and the tight low strings of progressive metal, with a layered clean for picked chords.
-- **How to play it:** Start on Glass Clean with the neck or middle pickup. It blends a chorused combo with a filtered copy of your guitar for a crisp attack. Push favours the stack. Brutal drives both amps hard with almost no room. Try the bridge pickup for palm mutes. Wah Lead adds Sustain, a parked wah and echoes. Move Wah Position to sweep. Pitch drops all four scenes one semitone. Set it to zero if already tuned down.
+- **How to play it:** Start on Glass Clean with the neck or middle pickup. It blends a chorused combo with a filtered copy of your guitar for a crisp attack. Push favours the stack. Brutal drives both amps hard with almost no room. Try the bridge pickup for palm mutes. Wah Lead adds Sustain, a wah that opens as you pick and echoes. Move Wah Position to start the sweep lower or higher. Pitch drops all four scenes one semitone. Set it to zero if already tuned down.
 
 ## Singing Sustain
 
@@ -1457,7 +1457,7 @@ A loud, bright stack with an Oxidal Fuzz, an Oxidal Wah and a second path that a
 - **Captures:** Hot, brash, bright stack from the late 1960s
 - **Effects:** Oxidal Fuzz (Stereo), Oxidal Wah (Stereo), Oxidal Pitch (Stereo), Oxidal Bloom (Stereo)
 - **Inspiration:** Fuzzy, wah-sweeping guitar from late-1960s psychedelic rock, with an octave-up lead on top.
-- **How to play it:** Stack is the clean-ish stack. Fuzz switches the fuzz on. Wah adds the wah, parked mid-sweep. Octave blends in a second path an octave up for the screaming lead.
+- **How to play it:** Stack is the clean-ish stack. Fuzz switches the fuzz on. Wah adds a wah that rocks up and down on its own; Rate sets how fast. Octave blends in a second path an octave up for the screaming lead.
 
 ## Muff Sustain
 
@@ -1507,15 +1507,15 @@ A loose, dynamic three-quarter-volume crunch with a lively top end. One capture,
 
 ## Sunset Riff
 
-A hot master-volume stack for 1980s hard-rock riffs and singing leads, with an Oxidal Wah you can park for a vocal solo sweep and a slow echo for the lead.
+A hot master-volume stack for 1980s hard-rock riffs and singing leads, with an Oxidal Wah that opens with your picking for a vocal solo and a slow echo for the lead.
 
 - **Genres:** Hard rock, Classic rock · 80s
 - **Techniques:** Show band
 - **Scenes:** Riff, Crunch, Lead, Cry
 - **Captures:** Hotter 1970s master-volume stack driven hard for lead
 - **Effects:** Oxidal Wah (Stereo), Invada High Pass Filter (stereo), Oxidal Echo (Stereo), Oxidal Bloom (Stereo)
-- **Inspiration:** Raw, loud hard-rock guitar from late-1980s Los Angeles: a hot stack, a neck-pickup lead and a wah held half open for the solo.
-- **How to play it:** Riff is the tight rhythm sound. Crunch drives the stack harder for choruses. Lead lifts the level and adds a digital echo. Cry parks the wah half open under the lead for the vocal solo sound. Documented for this era: a master-volume 100-watt head, a lot of wah and a digital delay, with the guitar tuned a half step down.
+- **Inspiration:** Raw, loud hard-rock guitar from late-1980s Los Angeles: a hot stack, a neck-pickup lead and a wah for the solo.
+- **How to play it:** Riff is the tight rhythm sound. Crunch drives the stack harder for choruses. Lead lifts the level and adds a digital echo. Cry opens the wah on every note under the lead for the vocal solo sound. Documented for this era: a master-volume 100-watt head, a lot of wah and a digital delay, with the guitar tuned a half step down.
 
 ## Northern Lights
 
@@ -1537,7 +1537,7 @@ A solid-state clean amp and the same amp pushed by a bright distortion pedal, wi
 - **Captures:** Round, soft solid-state clean, warmer than a flat clean; Open, bright two-by-twelve with deep lows; Hard, bright distortion pedal with a tight low end, high gain
 - **Effects:** Oxidal Wah (Stereo), Oxidal Motion (Stereo), Oxidal Echo (Stereo), Oxidal Bloom (Stereo)
 - **Inspiration:** Sustaining, melodic instrumental rock guitar from the late 1980s: a clean-channel solid-state amp driven by a distortion pedal, with a wah, a chorus and a long echo.
-- **How to play it:** Rhythm is the clean amp. Lead is the distortion pedal into the same amp with the level lift. Wah parks the wah under the lead. Echo adds a long digital repeat and the chorus for slow melodies.
+- **How to play it:** Rhythm is the clean amp. Lead is the distortion pedal into the same amp with the level lift. Wah opens with your picking under the lead. Echo adds a long digital repeat and the chorus for slow melodies.
 
 ## Vocal Lead
 
@@ -1548,7 +1548,7 @@ A dense, creamy lead stack with an Oxidal Sustain, an Oxidal Wah and a second pa
 - **Captures:** Dense, creamy, cutting lead stack
 - **Effects:** Oxidal Sustain (Stereo), Oxidal Wah (Stereo), Oxidal Pitch (Stereo), Oxidal Echo (Stereo), Oxidal Bloom (Stereo)
 - **Inspiration:** Singing, wide-vibrato lead guitar from late-1980s virtuoso rock, with a long sustain and an octave below on the big notes.
-- **How to play it:** Rhythm is the plain stack. Lead turns on the Sustain. Wah parks the wah under the lead. Thick blends in a second path an octave down for the biggest single notes.
+- **How to play it:** Rhythm is the plain stack. Lead turns on the Sustain. Wah opens with your picking under the lead. Thick blends in a second path an octave down for the biggest single notes.
 
 ## Brit Wall
 
@@ -1580,8 +1580,8 @@ A dark, heavy head through a separate impulse with an Oxidal Wah in front, for s
 - **Scenes:** Heavy, Wah, Open, Soft
 - **Captures:** Dark, huge, heavy head with a thick midrange; Deep, tight four-by-twelve with a big low midrange
 - **Effects:** Oxidal Wah (Stereo), Invada High Pass Filter (stereo), Oxidal Bloom (Stereo)
-- **Inspiration:** Dark, slow, heavy riffs from early-1990s Seattle rock, where a wah held in place shapes the whole riff.
-- **How to play it:** Heavy is the dark stack. Wah sets the Oxidal Wah mid-sweep for the talking riff. Open moves the wah toward the toe for the screaming bridge, and Soft backs off the drive for the verse.
+- **Inspiration:** Dark, slow, heavy riffs from early-1990s Seattle rock, where a wah shapes the whole riff.
+- **How to play it:** Heavy is the dark stack. Wah opens the Oxidal Wah with every note of the riff, so it talks. Open moves the same sweep toward the toe for the screaming bridge, and Soft backs off the drive for the verse.
 
 ## Shimmer Arena
 
@@ -1719,7 +1719,7 @@ Scooped rhythm, a chorused clean and two leads. A broad wah blends with the dire
 - **Captures:** Huge, bright two-by-twelve clean with deep headroom; Cutting, scooped, sharp-edged 1990s metal rhythm
 - **Effects:** ZamEQ2, Invada Low Pass Filter (stereo), Oxidal Wah (Stereo), Oxidal Motion (Stereo), Oxidal Echo (Stereo), Oxidal Bloom (Stereo)
 - **Inspiration:** Sharp, scooped, hard-hitting groove metal of the early 1990s: a clean chorused ballad, a cutting rhythm and a vocal wah lead.
-- **How to play it:** Clean adds chorus. Chug keeps the rhythm tight. Lead adds a short echo. Broad Wah keeps the full amp tone underneath a lower, wider filter with less echo. Sweep Position for movement.
+- **How to play it:** Clean adds chorus. Chug keeps the rhythm tight. Lead adds a short echo. Broad Wah keeps the full amp tone underneath a lower, wider filter that opens as you pick, with less echo.
 
 ## Southern Grind
 
@@ -1880,7 +1880,7 @@ A mid-forward early stack with extra gain, a tremolo-picking scene and a wah for
 - **Captures:** Modified fifty-watt stack with extra gain and a tight bottom; Punchy, cutting four-by-twelve with a hard midrange
 - **Effects:** Oxidal Wah (Stereo), Invada High Pass Filter (stereo), Oxidal Bloom (Stereo)
 - **Inspiration:** Fast, aggressive, mid-forward thrash metal of the 1980s: a tight, modified stack and a wild, wah-driven lead.
-- **How to play it:** Chug is the tight rhythm. Fast cuts lows and blends in a near-toe wah for a sharper pick attack. Lead sets the wah mid-sweep with the level lift, and Break opens the amp for a slow, heavy break.
+- **How to play it:** Chug is the tight rhythm. Fast cuts lows and blends in a near-toe wah for a sharper pick attack. Lead opens the wah with your picking and adds the level lift, and Break opens the amp for a slow, heavy break.
 
 ## Punch Channel
 
@@ -1904,7 +1904,7 @@ An eight-scene rig for a whole evening: a clean, a chorused clean, funk with a w
 - **Captures:** Huge, sparkling two-by-twelve with a beefy low end that stays clear when pushed; Hot-rodded early-stack crunch, tight and open; Modern fifty-watt high-gain rig with a close-miked cabinet
 - **Effects:** Oxidal Wah (Stereo), x42 Compressor Stereo, Oxidal Motion (Stereo), Oxidal Echo (Stereo), Oxidal Bloom (Stereo)
 - **Inspiration:** A working covers-and-originals band that has one guitar sound for the night, from clean pop to crunch rock to modern heavy.
-- **How to play it:** Clean and Chorus are the sparkling clean. Funk parks the wah. Crunch and Rock are the hot-rodded crunch, and Lead adds an echo and the level lift. Heavy is the modern high-gain amp, and Ambient is the clean with a long shimmering hall.
+- **How to play it:** Clean and Chorus are the sparkling clean. Funk opens the wah on every stroke. Crunch and Rock are the hot-rodded crunch, and Lead adds an echo and the level lift. Heavy is the modern high-gain amp, and Ambient is the clean with a long shimmering hall.
 
 ## Cover Night
 
@@ -2109,7 +2109,7 @@ A flat, even bass head and a bright one through the same bass cabinet impulse, w
 - **Captures:** Flat, even, clear bass head that stays out of the way; Eight-by-ten bass cabinet impulse; Full-gain bass head with a bright, forward character
 - **Effects:** x42 Compressor Stereo, Oxidal Wah (Stereo), Oxidal Motion (Stereo)
 - **Inspiration:** Slapped, popped and quacking funk bass from the 1970s and 1980s, tight and bright with a lot of snap.
-- **How to play it:** Thumb is the flat, even head for thumbed lines. Pop is the bright head for slapped notes. Quack parks the wah mid-sweep for the funky filter sound, and Chorus adds a slow chorus for the sustained notes.
+- **How to play it:** Thumb is the flat, even head for thumbed lines. Pop is the bright head for slapped notes. Quack opens the wah on every note with some of the plain bass underneath, and Chorus adds a slow chorus for the sustained notes.
 
 ## Modern Growl
 
@@ -2154,7 +2154,7 @@ A clean tube bass and an overdriven metal bass, with an Oxidal Wah in front for 
 - **Captures:** Clean, round tube bass head with a big, even low end; Eight-by-ten bass cabinet impulse; Overdriven metal-bass channel with a hard attack
 - **Effects:** Oxidal Wah (Stereo)
 - **Inspiration:** Wah-driven, distorted bass solos and heavy, picked riffs from 1980s thrash metal.
-- **How to play it:** Clean is the round tube head. Dirt is the overdriven metal bass for riffs. Wah sets the wah mid-sweep on the dirty path, and Solo moves the wah toward the toe with the level lift.
+- **How to play it:** Clean is the round tube head. Dirt is the overdriven metal bass for riffs. Wah opens with your picking on the dirty path, and Solo moves the same sweep higher so it cuts through.
 
 ## Studio Direct
 
@@ -2407,7 +2407,7 @@ A big, clean-headroom combo with a deep spring reverb, an overdrive, and a fuzz 
 - **Captures:** Small-combo clean that breaks up when you dig in
 - **Effects:** Oxidal Wah (Stereo), LittleFly, Oxidal Fuzz (Stereo), Oxidal Bloom (Stereo)
 - **Inspiration:** Modern blues-rock where a fuzz goes in front of an overdrive, set low, so the pair sounds thick but still follows the pick. Documented boards keep the pedals in the front of a clean amp.
-- **How to play it:** Clean is the amp alone. Drive adds the overdrive. Fuzz Stack puts the fuzz in front of the overdrive; keep the fuzz low. Wah parks the wah half open under the drive for the solo.
+- **How to play it:** Clean is the amp alone. Drive adds the overdrive. Fuzz Stack puts the fuzz in front of the overdrive; keep the fuzz low. Wah opens with your picking under the drive for the solo.
 
 ## Hot-Rodded Blackface
 
@@ -2418,7 +2418,7 @@ A warm, hot-rodded blackface-style combo with a screamer-style overdrive in fron
 - **Captures:** Warm, rounded clean with a firm low end and a soft top
 - **Effects:** Oxidal Wah (Stereo), GxTubeScreamer, Oxidal Echo (Stereo), Oxidal Bloom (Stereo)
 - **Inspiration:** Blues-rock played through hot-rodded blackface amps with a screamer-style overdrive, a wah and a tape echo, as documented for a modern touring rig.
-- **How to play it:** Clean is the amp alone. Drive adds the screamer-style overdrive. Lead adds the level lift and a tape echo. Wah parks the wah half open under the drive.
+- **How to play it:** Clean is the amp alone. Drive adds the screamer-style overdrive. Lead adds the level lift and a tape echo. Wah opens with your picking under the drive.
 
 ## Neo-Soul Drive
 
@@ -2440,7 +2440,7 @@ A hot, boutique stack with a bright boost in front, an Oxidal Wah and a digital 
 - **Captures:** Dense, articulate crunch
 - **Effects:** Oxidal Wah (Stereo), LittleFly, Oxidal Echo (Stereo), Oxidal Bloom (Stereo)
 - **Inspiration:** Southern and blues rock with a bright booster, a wah and a digital delay in front of a hot, loud stack, as documented for a long-running live rig.
-- **How to play it:** Rhythm is the stack alone. Boost adds the bright boost. Wah parks the wah half open under the boost. Lead adds the boost, the level lift and a digital echo.
+- **How to play it:** Rhythm is the stack alone. Boost adds the bright boost. Wah opens with your picking under the boost. Lead adds the boost, the level lift and a digital echo.
 
 ## Octave Muff
 
@@ -2517,7 +2517,7 @@ A tight master-volume stack for 1980s and 1990s heavy metal, with a boost pedal 
 - **Captures:** Mid-forward fifty-watt master-volume stack with a punchy low end; Thick mid-boost overdrive that tightens a hot stack; Vintage-voiced four-by-twelve with a rounded, woody midrange
 - **Effects:** Oxidal Wah (Stereo), Oxidal Motion (Stereo), Oxidal Echo (Stereo), Oxidal Bloom (Stereo)
 - **Inspiration:** Heavy metal guitar from the early 1990s: a master-volume stack, a mid-boost for solos, a wah and a chorus after the amp, spread across two speakers.
-- **How to play it:** Riff is the stack on its own. Boost adds the mid-boost pedal for solos. Chorus adds the wide chorus after the amp. Wah parks the wah half open under the boost.
+- **How to play it:** Riff is the stack on its own. Boost adds the mid-boost pedal for solos. Chorus adds the wide chorus after the amp. Wah opens the wah each time you pick, under the boost.
 
 ## Flange And Wah Dirt
 
@@ -2528,7 +2528,7 @@ A thick, scooped, saturated high-gain amp with an Oxidal Wah and a swirling chor
 - **Captures:** Scooped, saturated high-gain stack with a close-miked cabinet
 - **Effects:** Oxidal Wah (Stereo), Oxidal Motion (Stereo), Oxidal Echo (Stereo), Oxidal Bloom (Stereo)
 - **Inspiration:** Dark, heavy 1990s grunge-metal guitar: a saturated high-gain amp, a wah for the solos and a chorus or flanger for the swirl on slow, doomy chords.
-- **How to play it:** Riff is the amp on its own. Wah parks the wah half open for the solo. Swirl adds the wide chorus. Lead adds the level lift and an echo.
+- **How to play it:** Riff is the amp on its own. Wah opens with every note you pick and closes slowly, for the solo. Swirl adds the wide chorus. Lead adds the level lift and an echo.
 
 ## Effects Loop Riot
 
@@ -2539,7 +2539,7 @@ A loud 50-watt master-volume stack kept the same for every song, with everything
 - **Captures:** Mid-forward fifty-watt master-volume stack with a punchy low end; Vintage-voiced four-by-twelve with a rounded, woody midrange
 - **Effects:** Oxidal Pitch (Stereo), Oxidal Wah (Stereo), Oxidal Motion (Stereo), Oxidal Echo (Stereo)
 - **Inspiration:** Rage-and-rhythm guitar built on a fixed amp with a handful of pedals after it: a wah for rhythm and scratching, an octave pitch for squeals, a phaser and a delay.
-- **How to play it:** Riff is the stack alone. Wah parks the wah all the way down for the scratching sound. Phase adds the phaser. Octave adds the pitch path an octave up. Lead adds the delay and the level lift.
+- **How to play it:** Riff is the stack alone. Wah snaps open on every stroke, so muted strings scratch and talk. Phase adds the phaser. Octave adds the pitch path an octave up. Lead adds the delay and the level lift.
 
 ## Muff And Distortion
 
@@ -2550,7 +2550,7 @@ A huge, raw 200-watt-style stack with a clean boost, a hard distortion pedal and
 - **Captures:** Hard, bright distortion pedal with a tight low end, high gain; Huge, raw, bright stack for open-chord rock and singing lead
 - **Effects:** x42 Compressor Stereo, Oxidal Wah (Stereo), GxBigMuffPi, Oxidal Bloom (Stereo)
 - **Inspiration:** Funk-rock guitar from the early 2000s: a big stack, a hard distortion pedal and a thick fuzz as the two drives, with a wah and a light compressor for the rhythm.
-- **How to play it:** Clean is the compressor and the stack with the guitar volume rolled back. Distortion adds the hard distortion pedal. Fuzz swaps in the thick fuzz. Lead adds the fuzz, the wah and the level lift.
+- **How to play it:** Clean is the compressor and the stack with the guitar volume rolled back. Distortion adds the hard distortion pedal. Fuzz swaps in the thick fuzz. Lead adds the fuzz, a wah that opens with your picking and the level lift.
 
 ## Cold Echo Clean
 
@@ -2973,14 +2973,14 @@ A small boosted combo with a gated, synth-like fuzz and an octave below, for ang
 
 ## Envelope Jam Clean
 
-A huge, clean two-by-twelve head with a parked filter for a vocal, quacky tone, for long, melodic improvised jams with bright, round single notes.
+A huge, clean two-by-twelve head with a filter that opens as you pick for a vocal, quacky tone, for long, melodic improvised jams with bright, round single notes.
 
 - **Genres:** Classic rock, Country · 70s
 - **Scenes:** Clean, Quack, Lead, Space
 - **Captures:** Big, spacious clean with deep headroom, made for reverb washes; One-by-twelve combo cabinet impulse
 - **Effects:** Oxidal Wah (Stereo), Simple amplifier, Oxidal Echo (Stereo), Oxidal Bloom (Stereo)
 - **Inspiration:** 1970s jam rock: a very clean, very loud amp, a bright, round single-note tone and a filter effect that makes the guitar talk during long improvisations.
-- **How to play it:** Clean is the big clean for melodic lines. Quack parks the filter for the vocal tone. Lead adds the level lift with a little echo. Space opens long echoes for the spacey jams.
+- **How to play it:** Clean is the big clean for melodic lines. Quack opens the filter with each note: pick harder and it opens further. Lead adds the level lift with a little echo. Space opens long echoes for the spacey jams.
 
 ## Stacked Drive Peaks
 
@@ -3140,7 +3140,7 @@ Blues metal with a thick low-mid punch, a separate open blues combo and a tight 
 - **Captures:** Thick, singing medium-to-high gain stack with a tight low end; Thick, vocal combo crunch; Tight, mid-forward European high-gain rhythm; Classic four-by-twelve with thirty-watt speakers: thick and forward
 - **Effects:** Oxidal Pitch (Stereo), Oxidal Wah (Stereo), Oxidal Filter (Stereo), Oxidal Echo (Stereo), Oxidal Bloom (Stereo)
 - **Inspiration:** High-gain blues with a half-step drop, wide bends and a focused four-by-twelve for heavy rhythm.
-- **How to play it:** Pitch drops standard tuning one semitone in every scene. Thick starts on the hot stack. Roll the guitar volume back to clean it up. Blues switches to the warmer combo. Brutal tightens palm mutes. Lead mixes in a parked wah before the stack. Sweep Position on a bend and let the 315 ms echo answer.
+- **How to play it:** Pitch drops standard tuning one semitone in every scene. Thick starts on the hot stack. Roll the guitar volume back to clean it up. Blues switches to the warmer combo. Brutal tightens palm mutes. Lead mixes in a wah before the stack that opens as you pick. Hold a bend while it closes and let the 315 ms echo answer.
 
 ## Clear Current
 

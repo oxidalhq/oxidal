@@ -88,10 +88,7 @@ it('filters the four-scene collection by style and keeps the artist out of the t
   expect(hammer.recipe?.scenes.slice(0, 3).every((s) => !s.controls?.wah)).toBe(
     true,
   );
-  expect(hammer.recipe?.scenes[3]?.controls?.wah).toEqual({
-    position: 60,
-    mix: 58,
-  });
+  expect(hammer.recipe?.scenes[3]?.controls?.wah).toEqual({ mix: 58 });
   expect(hammer.sceneNames).toEqual(['Thick', 'Blues', 'Brutal', 'Lead']);
   expect(hammer.recipe?.scenes.map((scene) => scene.mix)).toEqual([
     [1, 0, 0],

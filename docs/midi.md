@@ -125,8 +125,8 @@ selected scene to get back to rigs.
 
 **Check the tuning.** 1A and 3A lower the whole guitar one semitone.
 On 1A, Glass Clean opens the rig. Use A for Glass Clean, B for Push,
-C for Brutal or D for Wah Lead. The lead brings in Sustain and a fixed wah.
-Move Wah Position to sweep it. Check any custom starting scenes before a song.
+C for Brutal or D for Wah Lead. The lead brings in Sustain and a wah that opens
+as you pick. Check any custom starting scenes before a song.
 
 The 32 assignments do not prepare 32 rigs. [Prepare a small group](library.md#prepare-before-playing)
 and check the Playing and Ready badges. On a Pi 5 with a Jogg, start with

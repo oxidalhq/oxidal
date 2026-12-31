@@ -20,6 +20,7 @@ import {
   sustainFx,
   verb,
   wah,
+  wahLead,
 } from './refreshKit.ts';
 
 /**
@@ -36,12 +37,12 @@ export const refreshRockRecipes: FactoryRecipe[] = [
     era: '80s',
     showBand: true,
     description:
-      'A hot master-volume stack for 1980s hard-rock riffs and singing leads, with an Oxidal Wah you can park for a vocal solo sweep and a slow echo for the lead.',
+      'A hot master-volume stack for 1980s hard-rock riffs and singing leads, with an Oxidal Wah that opens with your picking for a vocal solo and a slow echo for the lead.',
     inspiration:
-      'Raw, loud hard-rock guitar from late-1980s Los Angeles: a hot stack, a neck-pickup lead and a wah held half open for the solo.',
+      'Raw, loud hard-rock guitar from late-1980s Los Angeles: a hot stack, a neck-pickup lead and a wah for the solo.',
     performance:
-      'Riff is the tight rhythm sound. Crunch drives the stack harder for choruses. Lead lifts the level and adds a digital echo. Cry parks the wah half open under the lead for the vocal solo sound. Documented for this era: a master-volume 100-watt head, a lot of wah and a digital delay, with the guitar tuned a half step down.',
-    before: [wah(55, 50, 75, 0), lowCutScene(60)],
+      'Riff is the tight rhythm sound. Crunch drives the stack harder for choruses. Lead lifts the level and adds a digital echo. Cry opens the wah on every note under the lead for the vocal solo sound. Documented for this era: a master-volume 100-watt head, a lot of wah and a digital delay, with the guitar tuned a half step down.',
+    before: [wah(28, 45, 75, 0, wahLead(55)), lowCutScene(60)],
     voices: [voice('Stack', nam('jmp-2203-drive'))],
     after: [echo(ECHO.digital, 360, 22, 0), verb(BLOOM.room, 1.2, 10)],
     scenes: sends(
@@ -49,7 +50,7 @@ export const refreshRockRecipes: FactoryRecipe[] = [
       ['Riff', 0.75, { cut: { freq: 125 } }],
       ['Crunch', 1],
       ['Lead', 1, { echo: { mix: 20 } }, LEAD],
-      ['Cry', 1, { echo: { mix: 20 }, wah: { mix: 100, position: 55 } }, LEAD],
+      ['Cry', 1, { echo: { mix: 20 }, wah: { mix: 100 } }, LEAD],
     ),
   }),
   sceneRig({
@@ -89,8 +90,8 @@ export const refreshRockRecipes: FactoryRecipe[] = [
     inspiration:
       'Sustaining, melodic instrumental rock guitar from the late 1980s: a clean-channel solid-state amp driven by a distortion pedal, with a wah, a chorus and a long echo.',
     performance:
-      'Rhythm is the clean amp. Lead is the distortion pedal into the same amp with the level lift. Wah parks the wah under the lead. Echo adds a long digital repeat and the chorus for slow melodies.',
-    before: [wah(50, 55, 75, 0)],
+      'Rhythm is the clean amp. Lead is the distortion pedal into the same amp with the level lift. Wah opens with your picking under the lead. Echo adds a long digital repeat and the chorus for slow melodies.',
+    before: [wah(28, 45, 75, 0, wahLead(55))],
     voices: [
       voice('Rhythm', nam('jc-warm'), nam('ir-twin')),
       voice('Lead', nam('ds1-drive'), nam('jc-warm'), nam('ir-twin')),
@@ -103,12 +104,7 @@ export const refreshRockRecipes: FactoryRecipe[] = [
     scenes: blends(
       ['Rhythm', [1, 0], 1.3],
       ['Lead', [0, 1], 1.12, { motion: { mix: 25 } }],
-      [
-        'Wah',
-        [0, 1],
-        1.12,
-        { motion: { mix: 25 }, wah: { mix: 100, position: 50 } },
-      ],
+      ['Wah', [0, 1], 1.12, { motion: { mix: 25 }, wah: { mix: 100 } }],
       ['Echo', [0, 1], 1.12, { motion: { mix: 45 }, echo: { mix: 32 } }],
     ),
   }),
@@ -122,12 +118,12 @@ export const refreshRockRecipes: FactoryRecipe[] = [
     inspiration:
       'Singing, wide-vibrato lead guitar from late-1980s virtuoso rock, with a long sustain and an octave below on the big notes.',
     performance:
-      'Rhythm is the plain stack. Lead turns on the Sustain. Wah parks the wah under the lead. Thick blends in a second path an octave down for the biggest single notes.',
+      'Rhythm is the plain stack. Lead turns on the Sustain. Wah opens with your picking under the lead. Thick blends in a second path an octave down for the biggest single notes.',
     voices: [
       voice('Stack', nam('slo-drive')),
       voice('Octave down', nam('slo-drive'), pitchFx(-12, 1)),
     ],
-    before: [sustainFx(55, 0), wah(50, 55, 75, 0)],
+    before: [sustainFx(55, 0), wah(28, 45, 75, 0, wahLead(55))],
     after: [echo(ECHO.digital, 400, 26, 0), verb(BLOOM.hall, 2, 12)],
     scenes: blends(
       ['Rhythm', [0.75, 0], 1.3],
@@ -139,7 +135,7 @@ export const refreshRockRecipes: FactoryRecipe[] = [
         {
           sustain: { on: 1 },
           echo: { mix: 18 },
-          wah: { mix: 100, position: 50 },
+          wah: { mix: 100 },
         },
       ],
       ['Thick', [1, 0.4], 1.05, { sustain: { on: 1 }, echo: { mix: 18 } }],
@@ -198,17 +194,20 @@ export const refreshRockRecipes: FactoryRecipe[] = [
     description:
       'A dark, heavy head through a separate impulse with an Oxidal Wah in front, for slow, heavy riffs that talk.',
     inspiration:
-      'Dark, slow, heavy riffs from early-1990s Seattle rock, where a wah held in place shapes the whole riff.',
+      'Dark, slow, heavy riffs from early-1990s Seattle rock, where a wah shapes the whole riff.',
     performance:
-      'Heavy is the dark stack. Wah sets the Oxidal Wah mid-sweep for the talking riff. Open moves the wah toward the toe for the screaming bridge, and Soft backs off the drive for the verse.',
-    before: [wah(50, 55, 75, 0), lowCutScene(60)],
+      'Heavy is the dark stack. Wah opens the Oxidal Wah with every note of the riff, so it talks. Open moves the same sweep toward the toe for the screaming bridge, and Soft backs off the drive for the verse.',
+    before: [
+      wah(10, 45, 75, 0, wahLead(60, { release: 220 })),
+      lowCutScene(60),
+    ],
     voices: [voice('Stack', nam('orange-dark'), nam('ir-orange-v30'))],
     after: [verb(BLOOM.room, 1.2, 8)],
     scenes: sends(
       1.25,
       ['Heavy', 0.95],
-      ['Wah', 0.95, { wah: { mix: 100, position: 35 } }],
-      ['Open', 1, { wah: { mix: 100, position: 80 } }, LEAD],
+      ['Wah', 0.95, { wah: { mix: 100 } }, 0.9],
+      ['Open', 1, { wah: { mix: 100, position: 45, depth: 45 } }, 0.95],
       ['Soft', 0.5, { cut: { freq: 180 }, verb: { mix: 18 } }],
     ),
   }),

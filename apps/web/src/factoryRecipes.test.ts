@@ -643,7 +643,7 @@ it('tames the driven groove stack after the capture and keeps the clean path int
   expect(groove.after[0]).toMatchObject({
     plugin: 'Oxidal Wah (Stereo)',
     key: 'wah',
-    controls: { mix: 0, resonance: 22, range: 65 },
+    controls: { mix: 0, resonance: 22, range: 65, movement: 1, voice: 0 },
   });
   expect(groove.scenes.slice(0, 3).every((scene) => !scene.controls?.wah)).toBe(
     true,
@@ -651,7 +651,7 @@ it('tames the driven groove stack after the capture and keeps the clean path int
   expect(groove.scenes[3]).toMatchObject({
     name: 'Broad Wah',
     mix: [0, 0.85],
-    controls: { wah: { mix: 35, position: 48 }, echo: { mix: 8 } },
+    controls: { wah: { mix: 45 }, echo: { mix: 8 } },
   });
 });
 

@@ -29,6 +29,8 @@ import {
   swellFx,
   verb,
   wah,
+  wahFunk,
+  wahLead,
 } from './refreshKit.ts';
 
 /**
@@ -59,8 +61,8 @@ export const refreshArtistRecipes: FactoryRecipe[] = [
     inspiration:
       'Heavy metal guitar from the early 1990s: a master-volume stack, a mid-boost for solos, a wah and a chorus after the amp, spread across two speakers.',
     performance:
-      'Riff is the stack on its own. Boost adds the mid-boost pedal for solos. Chorus adds the wide chorus after the amp. Wah parks the wah half open under the boost.',
-    before: [wah(50, 50, 75, 0)],
+      'Riff is the stack on its own. Boost adds the mid-boost pedal for solos. Chorus adds the wide chorus after the amp. Wah opens the wah each time you pick, under the boost.',
+    before: [wah(28, 45, 75, 0, wahLead(55))],
     voices: [
       voice('Riff', nam('jcm-2204')),
       voice('Boost', nam('wylde-od'), nam('jcm-2204')),
@@ -75,7 +77,7 @@ export const refreshArtistRecipes: FactoryRecipe[] = [
       ['Riff', [0.9, 0], 1.2],
       ['Boost', [0, 1], LEAD, { echo: { mix: 14 } }],
       ['Chorus', [0.9, 0], 1.2, { motion: { mix: 50 } }],
-      ['Wah', [0, 1], LEAD, { wah: { mix: 100, position: 50 } }],
+      ['Wah', [0, 1], LEAD, { wah: { mix: 100 } }],
     ),
   }),
   sceneRig({
@@ -88,8 +90,8 @@ export const refreshArtistRecipes: FactoryRecipe[] = [
     inspiration:
       'Dark, heavy 1990s grunge-metal guitar: a saturated high-gain amp, a wah for the solos and a chorus or flanger for the swirl on slow, doomy chords.',
     performance:
-      'Riff is the amp on its own. Wah parks the wah half open for the solo. Swirl adds the wide chorus. Lead adds the level lift and an echo.',
-    before: [wah(50, 50, 75, 0)],
+      'Riff is the amp on its own. Wah opens with every note you pick and closes slowly, for the solo. Swirl adds the wide chorus. Lead adds the level lift and an echo.',
+    before: [wah(25, 45, 75, 0, wahLead(60, { release: 320 }))],
     voices: [voice('Amp', nam('dual-rec-g'))],
     after: [
       motion(MOTION.chorus, 0.4, 50, 0),
@@ -98,7 +100,7 @@ export const refreshArtistRecipes: FactoryRecipe[] = [
     ],
     scenes: blends(
       ['Riff', [0.8], 1.3],
-      ['Wah', [1], LEAD, { wah: { mix: 100, position: 50 } }],
+      ['Wah', [1], LEAD, { wah: { mix: 100 } }],
       ['Swirl', [0.8], 1.3, { motion: { mix: 55 } }],
       ['Lead', [1], LEAD, { echo: { mix: 20 } }],
     ),
@@ -113,7 +115,7 @@ export const refreshArtistRecipes: FactoryRecipe[] = [
     inspiration:
       'Rage-and-rhythm guitar built on a fixed amp with a handful of pedals after it: a wah for rhythm and scratching, an octave pitch for squeals, a phaser and a delay.',
     performance:
-      'Riff is the stack alone. Wah parks the wah all the way down for the scratching sound. Phase adds the phaser. Octave adds the pitch path an octave up. Lead adds the delay and the level lift.',
+      'Riff is the stack alone. Wah snaps open on every stroke, so muted strings scratch and talk. Phase adds the phaser. Octave adds the pitch path an octave up. Lead adds the delay and the level lift.',
     before: [],
     voices: [
       voice('Riff', nam('jcm-2204')),
@@ -121,13 +123,13 @@ export const refreshArtistRecipes: FactoryRecipe[] = [
     ],
     after: [
       nam('ir-marshall-g12'),
-      wah(50, 55, 80, 0),
+      wah(20, 45, 80, 0, wahFunk(70, { sensitivity: 60 })),
       motion(MOTION.phaser, 0.5, 50, 0),
       echo(ECHO.digital, 380, 26, 0),
     ],
     scenes: blends(
       ['Riff', [1, 0], 1.2],
-      ['Wah', [1, 0], 1.2, { wah: { mix: 100, position: 100 } }],
+      ['Wah', [1, 0], 0.6, { wah: { mix: 100 } }],
       ['Phase', [1, 0], 1.2, { motion: { mix: 50 } }],
       ['Octave', [0, 1], 1.1],
       ['Lead', [1, 0], LEAD, { echo: { mix: 22 } }],
@@ -143,8 +145,8 @@ export const refreshArtistRecipes: FactoryRecipe[] = [
     inspiration:
       'Funk-rock guitar from the early 2000s: a big stack, a hard distortion pedal and a thick fuzz as the two drives, with a wah and a light compressor for the rhythm.',
     performance:
-      'Clean is the compressor and the stack with the guitar volume rolled back. Distortion adds the hard distortion pedal. Fuzz swaps in the thick fuzz. Lead adds the fuzz, the wah and the level lift.',
-    before: [softComp(-30), wah(50, 50, 75, 0)],
+      'Clean is the compressor and the stack with the guitar volume rolled back. Distortion adds the hard distortion pedal. Fuzz swaps in the thick fuzz. Lead adds the fuzz, a wah that opens with your picking and the level lift.',
+    before: [softComp(-30), wah(28, 45, 75, 0, wahLead(55))],
     voices: [
       voice('Clean'),
       voice('Distortion', nam('ds1-drive')),
@@ -155,7 +157,7 @@ export const refreshArtistRecipes: FactoryRecipe[] = [
       ['Clean', [1, 0, 0], 1.3],
       ['Distortion', [0, 1, 0], 1.15],
       ['Fuzz', [0, 0, 1], 1.1],
-      ['Lead', [0, 0, 1], LEAD, { wah: { mix: 100, position: 55 } }],
+      ['Lead', [0, 0, 1], LEAD, { wah: { mix: 100 } }],
     ),
   }),
   sceneRig({
@@ -1148,17 +1150,17 @@ export const refreshArtistRecipes: FactoryRecipe[] = [
     genres: ['Classic rock', 'Country'],
     era: '70s',
     description:
-      'A huge, clean two-by-twelve head with a parked filter for a vocal, quacky tone, for long, melodic improvised jams with bright, round single notes.',
+      'A huge, clean two-by-twelve head with a filter that opens as you pick for a vocal, quacky tone, for long, melodic improvised jams with bright, round single notes.',
     inspiration:
       '1970s jam rock: a very clean, very loud amp, a bright, round single-note tone and a filter effect that makes the guitar talk during long improvisations.',
     performance:
-      'Clean is the big clean for melodic lines. Quack parks the filter for the vocal tone. Lead adds the level lift with a little echo. Space opens long echoes for the spacey jams.',
-    before: [wah(50, 55, 70, 0)],
+      'Clean is the big clean for melodic lines. Quack opens the filter with each note: pick harder and it opens further. Lead adds the level lift with a little echo. Space opens long echoes for the spacey jams.',
+    before: [wah(12, 45, 70, 0, wahFunk(65))],
     voices: [voice('Head', nam('twin-wash'), level(16), nam('ir-deluxe'))],
     after: [echo(ECHO.tape, 420, 26, 0), verb(BLOOM.room, 1.1, 9)],
     scenes: blends(
       ['Clean', [1], 1.05],
-      ['Quack', [1], 1.05, { wah: { mix: 100, position: 35 } }],
+      ['Quack', [1], 1.05, { wah: { mix: 100 } }],
       ['Lead', [1], LEAD, { echo: { mix: 12 } }],
       [
         'Space',

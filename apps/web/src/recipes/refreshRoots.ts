@@ -14,6 +14,7 @@ import {
   snapComp,
   verb,
   wah,
+  wahLead,
 } from './refreshKit.ts';
 
 /**
@@ -101,8 +102,8 @@ export const refreshRootsRecipes: FactoryRecipe[] = [
     inspiration:
       'Modern blues-rock where a fuzz goes in front of an overdrive, set low, so the pair sounds thick but still follows the pick. Documented boards keep the pedals in the front of a clean amp.',
     performance:
-      'Clean is the amp alone. Drive adds the overdrive. Fuzz Stack puts the fuzz in front of the overdrive; keep the fuzz low. Wah parks the wah half open under the drive for the solo.',
-    before: [wah(55, 50, 75, 0)],
+      'Clean is the amp alone. Drive adds the overdrive. Fuzz Stack puts the fuzz in front of the overdrive; keep the fuzz low. Wah opens with your picking under the drive for the solo.',
+    before: [wah(28, 45, 75, 0, wahLead(55))],
     voices: [
       voice('Clean'),
       voice('Drive', fly(0.6)),
@@ -113,7 +114,7 @@ export const refreshRootsRecipes: FactoryRecipe[] = [
       ['Clean', [1, 0, 0], 1.3],
       ['Drive', [0, 1, 0], 1.15],
       ['Fuzz Stack', [0, 0, 1], 1.1],
-      ['Wah', [0, 1, 0], LEAD, { wah: { mix: 100, position: 55 } }],
+      ['Wah', [0, 1, 0], 1, { wah: { mix: 100 } }],
     ),
   }),
   sceneRig({
@@ -126,8 +127,8 @@ export const refreshRootsRecipes: FactoryRecipe[] = [
     inspiration:
       'Blues-rock played through hot-rodded blackface amps with a screamer-style overdrive, a wah and a tape echo, as documented for a modern touring rig.',
     performance:
-      'Clean is the amp alone. Drive adds the screamer-style overdrive. Lead adds the level lift and a tape echo. Wah parks the wah half open under the drive.',
-    before: [wah(50, 50, 75, 0)],
+      'Clean is the amp alone. Drive adds the screamer-style overdrive. Lead adds the level lift and a tape echo. Wah opens with your picking under the drive.',
+    before: [wah(28, 45, 75, 0, wahLead(55))],
     voices: [voice('Clean'), voice('Drive', screamer(-14, 0.3))],
     after: [
       nam('pro-reverb'),
@@ -138,7 +139,7 @@ export const refreshRootsRecipes: FactoryRecipe[] = [
       ['Clean', [1, 0], 1.3],
       ['Drive', [0, 1], 1.15],
       ['Lead', [0, 1], LEAD, { echo: { mix: 20 } }],
-      ['Wah', [0, 1], LEAD, { wah: { mix: 100, position: 50 } }],
+      ['Wah', [0, 1], LEAD, { wah: { mix: 100 } }],
     ),
   }),
   sceneRig({
@@ -179,8 +180,8 @@ export const refreshRootsRecipes: FactoryRecipe[] = [
     inspiration:
       'Southern and blues rock with a bright booster, a wah and a digital delay in front of a hot, loud stack, as documented for a long-running live rig.',
     performance:
-      'Rhythm is the stack alone. Boost adds the bright boost. Wah parks the wah half open under the boost. Lead adds the boost, the level lift and a digital echo.',
-    before: [wah(50, 50, 75, 0)],
+      'Rhythm is the stack alone. Boost adds the bright boost. Wah opens with your picking under the boost. Lead adds the boost, the level lift and a digital echo.',
+    before: [wah(28, 45, 75, 0, wahLead(55))],
     voices: [voice('Rhythm'), voice('Boost', fly(0.75))],
     after: [
       nam('slo-crunch'),
@@ -190,7 +191,7 @@ export const refreshRootsRecipes: FactoryRecipe[] = [
     scenes: blends(
       ['Rhythm', [1, 0], 1.25],
       ['Boost', [0, 1], 1.15],
-      ['Wah', [0, 1], LEAD, { wah: { mix: 100, position: 50 } }],
+      ['Wah', [0, 1], 0.95, { wah: { mix: 100 } }],
       ['Lead', [0, 1], LEAD, { echo: { mix: 20 } }],
     ),
   }),

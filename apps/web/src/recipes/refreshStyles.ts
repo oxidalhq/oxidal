@@ -24,6 +24,7 @@ import {
   softComp,
   verb,
   wah,
+  wahLead,
 } from './refreshKit.ts';
 
 /** Four playable scenes per style. Artist names live in the search index.
@@ -236,8 +237,8 @@ export const styleRecipes: FactoryRecipe[] = [
     inspiration:
       'High-gain blues with a half-step drop, wide bends and a focused four-by-twelve for heavy rhythm.',
     performance:
-      'Pitch drops standard tuning one semitone in every scene. Thick starts on the hot stack. Roll the guitar volume back to clean it up. Blues switches to the warmer combo. Brutal tightens palm mutes. Lead mixes in a parked wah before the stack. Sweep Position on a bend and let the 315 ms echo answer.',
-    before: [pitchFx(-1), wah(60, 42, 75, 0)],
+      'Pitch drops standard tuning one semitone in every scene. Thick starts on the hot stack. Roll the guitar volume back to clean it up. Blues switches to the warmer combo. Brutal tightens palm mutes. Lead mixes in a wah before the stack that opens as you pick. Hold a bend while it closes and let the 315 ms echo answer.',
+    before: [pitchFx(-1), wah(38, 42, 75, 0, wahLead(40))],
     voices: [
       voice('Stack', nam('mzero-high')),
       voice('Blues', nam('bluesbreaker-crunch')),
@@ -257,9 +258,9 @@ export const styleRecipes: FactoryRecipe[] = [
       [
         'Lead',
         [1, 0, 0],
-        0.47,
+        0.42,
         {
-          wah: { position: 60, mix: 58 },
+          wah: { mix: 58 },
           echo: { mix: 18 },
           verb: { mix: 8 },
         },

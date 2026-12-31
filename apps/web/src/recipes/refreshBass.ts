@@ -19,6 +19,8 @@ import {
   softComp,
   verb,
   wah,
+  wahFunk,
+  wahLead,
 } from './refreshKit.ts';
 
 /**
@@ -114,8 +116,8 @@ export const refreshBassRecipes: FactoryRecipe[] = [
     inspiration:
       'Slapped, popped and quacking funk bass from the 1970s and 1980s, tight and bright with a lot of snap.',
     performance:
-      'Thumb is the flat, even head for thumbed lines. Pop is the bright head for slapped notes. Quack parks the wah mid-sweep for the funky filter sound, and Chorus adds a slow chorus for the sustained notes.',
-    before: [snapComp(), wah(45, 70, 70, 0)],
+      'Thumb is the flat, even head for thumbed lines. Pop is the bright head for slapped notes. Quack opens the wah on every note with some of the plain bass underneath, and Chorus adds a slow chorus for the sustained notes.',
+    before: [snapComp(), wah(8, 45, 70, 0, wahFunk(60))],
     voices: [
       voice('Thumb', nam('eden-flat'), nam('ir-ampeg-810')),
       voice('Pop', nam('eden-bright'), nam('ir-ampeg-810')),
@@ -124,7 +126,7 @@ export const refreshBassRecipes: FactoryRecipe[] = [
     scenes: blends(
       ['Thumb', [1, 0], 1.2],
       ['Pop', [0, 1], 1.15],
-      ['Quack', [0, 1], 1.15, { wah: { mix: 100, position: 45 } }],
+      ['Quack', [0, 1], 1.15, { wah: { mix: 75 } }],
       ['Chorus', [1, 0], 1.2, { motion: { mix: 45 } }],
     ),
   }),
@@ -202,8 +204,8 @@ export const refreshBassRecipes: FactoryRecipe[] = [
     inspiration:
       'Wah-driven, distorted bass solos and heavy, picked riffs from 1980s thrash metal.',
     performance:
-      'Clean is the round tube head. Dirt is the overdriven metal bass for riffs. Wah sets the wah mid-sweep on the dirty path, and Solo moves the wah toward the toe with the level lift.',
-    before: [wah(50, 55, 75, 0)],
+      'Clean is the round tube head. Dirt is the overdriven metal bass for riffs. Wah opens with your picking on the dirty path, and Solo moves the same sweep higher so it cuts through.',
+    before: [wah(12, 45, 75, 0, wahLead(60))],
     voices: [
       voice('Clean', nam('svt-clean'), nam('ir-ampeg-810')),
       voice('Dirt', nam('mesa-bass-drive')),
@@ -211,8 +213,8 @@ export const refreshBassRecipes: FactoryRecipe[] = [
     scenes: blends(
       ['Clean', [1, 0], 1.2],
       ['Dirt', [0, 1], 1.1],
-      ['Wah', [0, 1], 1.1, { wah: { mix: 100, position: 50 } }],
-      ['Solo', [0, 1], 1.25, { wah: { mix: 100, position: 80 } }],
+      ['Wah', [0, 1], 0.95, { wah: { mix: 100 } }],
+      ['Solo', [0, 1], 1, { wah: { mix: 100, position: 35, depth: 50 } }],
     ),
   }),
   plainRig({
