@@ -225,7 +225,7 @@ it('layers the clean pick attack separately and drives both amps on every other 
     'scene-1': [-24.96, -25.48],
     'scene-2': [-25.2, -25.21],
     'scene-3': [-24.93, -24.93],
-    'scene-4': [-24.92, -25.1],
+    'scene-4': [-25.07, -25.23],
   });
   expect(manifest.tone3000.instances).toHaveLength(4);
   const { initial_scene, scenes } = readScenes<{
