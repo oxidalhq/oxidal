@@ -75,11 +75,20 @@ export function BankNote({
   );
 }
 
+/** Presets that are in memory, and how to play one. */
+export type BankSwitching = {
+  ids: ReadonlySet<string>;
+  /** Another change is still being applied. */
+  waits?: boolean;
+  to: (id: string) => void;
+};
+
 /**
  * What the Gapless Bank reading, the bank button and the loading cover open:
  * how many presets are ready, each one's state, the time it took and, after a
  * failure, the reason with Try again. The bank loads in one go before sound
- * starts, so there is nothing here to pause or reorder.
+ * starts, so there is nothing here to pause or reorder. With `switching`, a
+ * press on a ready preset plays it and leaves the list open.
  * @see docs/gapless-audio.md#loading-progress
  */
 export function BankDetails({
@@ -87,6 +96,7 @@ export function BankDetails({
   summary = true,
   onRetry,
   retryWaits,
+  switching,
 }: {
   progress: BankProgress;
   /** Leave out where the summary already stands above the details. */
@@ -94,9 +104,12 @@ export function BankDetails({
   onRetry?: () => void;
   /** Why Try again is off, such as Protect. */
   retryWaits?: string;
+  switching?: BankSwitching;
 }) {
   const { state, presets, playing } = progress;
   const [scrolls, setScrolls] = useState(false);
+  // While a bank loads or after it failed, the ready rows are not in memory.
+  const play = state === 'ready' ? switching : undefined;
   // A load that has stopped has nothing left waiting its turn.
   const word = (row: BankRowState) =>
     row === 'waiting' && state === 'failed' ? 'Not loaded' : ROWS[row][1];
@@ -129,6 +142,11 @@ export function BankDetails({
           )}
         </div>
       )}
+      {play && presets.length > 1 && (
+        <Caption className="m-0">
+          Select a ready preset to switch without a gap.
+        </Caption>
+      )}
       {presets.length > 0 && (
         <ul
           role="list"
@@ -137,8 +155,8 @@ export function BankDetails({
           ref={(list) => {
             if (list) setScrolls(list.scrollHeight > list.clientHeight);
           }}
-          tabIndex={scrolls ? 0 : undefined}
-          className="-mx-1 my-0 grid max-h-[min(18rem,40dvh)] list-none overflow-y-auto overscroll-contain rounded-md px-1 py-0 focus-visible:outline-2 focus-visible:outline-ring"
+          tabIndex={scrolls && (!play || play.waits) ? 0 : undefined}
+          className="-mx-1 my-0 grid max-h-[min(18rem,40dvh)] list-none overflow-y-auto overscroll-contain rounded-md p-1 focus-visible:outline-2 focus-visible:outline-ring"
         >
           {presets.map((preset) => {
             const row =
@@ -146,11 +164,8 @@ export function BankDetails({
                 ? 'playing'
                 : preset.state;
             const Mark = ROWS[row][0];
-            return (
-              <li
-                key={preset.id}
-                className="flex min-w-0 items-center gap-2 py-1"
-              >
+            const line = (
+              <>
                 <Mark
                   aria-hidden="true"
                   weight={
@@ -176,6 +191,26 @@ export function BankDetails({
                 <span className="shrink-0 text-xs text-muted-foreground">
                   {row === 'playing' ? ROWS.playing[1] : word(row)}
                 </span>
+              </>
+            );
+            const heard = row === 'playing';
+            return (
+              <li key={preset.id} className="min-w-0">
+                {play && (heard || play.ids.has(preset.id)) ? (
+                  <button
+                    type="button"
+                    disabled={heard || play.waits}
+                    aria-current={heard || undefined}
+                    onClick={() => play.to(preset.id)}
+                    className="flex min-h-touch w-full min-w-0 items-center gap-2 rounded-md px-1 py-1 text-left hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:hover:bg-transparent [&:disabled:not([aria-current])]:opacity-50"
+                  >
+                    {line}
+                  </button>
+                ) : (
+                  <span className="flex min-w-0 items-center gap-2 py-1">
+                    {line}
+                  </span>
+                )}
               </li>
             );
           })}

@@ -57,7 +57,8 @@ so you can still see why the bank is missing.
 In Focus the **Gapless Bank** reading shows `Preparing 8/33`, then the slot
 such as `5 of 32`. It says `Outside · 32` when the playing preset is not in
 the bank and **Not loaded** after a failure. Select it for the list of
-presets, the time, the reason and **Try again**. On smaller screens the bank
+presets, the time, the reason and **Try again**. Once the bank is ready, select
+a preset in that list to switch to it. On smaller screens the bank
 button shows the same words. The loading screen shows the count too.
 
 ## From a footswitch to the speakers

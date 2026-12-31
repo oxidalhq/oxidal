@@ -70,6 +70,34 @@ export const Ready: Story = {
   },
 };
 
+const switchTo = fn();
+/** The same presets as buttons: a press plays one and the list stays open. */
+export const ReadyToSwitch: Story = {
+  args: {
+    progress: READY_BANK,
+    switching: {
+      ids: new Set(READY_BANK.presets.slice(0, -1).map((p) => p.id)),
+      to: switchTo,
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    switchTo.mockClear();
+    const rows = canvas.getAllByRole('listitem');
+    const playing = within(rows[4]!).getByRole('button');
+    await expect(playing).toBeDisabled();
+    await expect(playing).toHaveAttribute('aria-current', 'true');
+    const first = within(rows[0]!).getByRole('button');
+    await expect(first.getBoundingClientRect().height).toBeGreaterThanOrEqual(
+      44,
+    );
+    await userEvent.click(first);
+    await expect(switchTo).toHaveBeenCalledWith(READY_BANK.presets[0]!.id);
+    // One that is not in memory stays a plain row.
+    await expect(within(rows.at(-1)!).queryByRole('button')).toBeNull();
+  },
+};
+
 /** The active preset plays alone; Try again loads the whole bank. */
 export const NotLoaded: Story = {
   args: { progress: FAILED_BANK, onRetry: fn() },

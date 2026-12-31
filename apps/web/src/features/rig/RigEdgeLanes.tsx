@@ -5,7 +5,10 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { useSideLabels } from '@oxidal/design-system/lib/rig-preferences';
-import { BankDetails } from '@oxidal/design-system/patterns/bank-progress';
+import {
+  BankDetails,
+  type BankSwitching,
+} from '@oxidal/design-system/patterns/bank-progress';
 import { EdgeLanes } from '@oxidal/design-system/patterns/edge-lanes';
 import {
   arrangeFigures,
@@ -35,6 +38,7 @@ import { requestScreen } from '../../screenNavigation';
 import { useDockParts } from '../dock/dockParts';
 import { loadBankWaits } from './bankWords';
 import { EvenOutPreset } from './EvenOutPreset';
+import { rigBusy } from './mixedRigViewModel';
 import {
   type RigLoad,
   rigLoadFor,
@@ -187,6 +191,7 @@ export function DeviceEdgeLanes({
     onLoadBank?: () => void;
     /** Why it cannot be loaded again now. */
     loadWaits?: string;
+    switching?: BankSwitching;
     activeScene?: Parameters<typeof rigFigures>[2]['activeScene'];
     cursor?: RigAudioState['control'];
     instanceCount: number;
@@ -285,6 +290,7 @@ export function DeviceEdgeLanes({
           summary={loading.state === 'ready'}
           onRetry={mixed?.onLoadBank}
           retryWaits={mixed?.loadWaits}
+          switching={mixed?.switching}
         />
       ) : (
         <p>Switch to a ready rig or prepare the bank in Library.</p>
@@ -431,6 +437,17 @@ export function RigEdgeLanes({
           bank,
           onLoadBank: () => void rig.command({ kind: 'restart' }),
           loadWaits: loadBankWaits({ rig, vm }),
+          switching: vm.running
+            ? {
+                ids: new Set(
+                  (vm.state.control?.prepared ?? [])
+                    .filter((p) => !p.error)
+                    .map((p) => p.revision),
+                ),
+                waits: rigBusy(vm, rig),
+                to: (revision) => void rig.switchPrepared(revision),
+              }
+            : undefined,
           context: {
             loading,
             revision: vm.state.configured?.revision,
