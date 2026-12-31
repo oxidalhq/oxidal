@@ -128,6 +128,37 @@ function PitchPanel() {
       unit: 'Hz',
       value: 20000,
     },
+    {
+      symbol: 'window',
+      name: 'Buffer',
+      kind: 'choice',
+      min: 0,
+      max: 4,
+      value: 4,
+      default: 1,
+      choices: ['20 ms', '30 ms', '40 ms', '60 ms', 'Smooth chords'].map(
+        (label, value) => ({ label, value }),
+      ),
+    },
+    {
+      symbol: 'keep_tone',
+      name: 'Keep tone',
+      kind: 'range',
+      min: 0,
+      max: 1,
+      value: 0.5,
+      default: 0,
+    },
+    {
+      symbol: 'glide',
+      name: 'Glide',
+      kind: 'range',
+      min: 0,
+      max: 2000,
+      unit: 'ms',
+      value: 250,
+      default: 0,
+    },
   ]);
   function change(symbol: string, value: number) {
     setRaw((items) =>
@@ -141,7 +172,7 @@ function PitchPanel() {
         on
         controls={pitchControls('urn:oxidal:plugin:pitch#stereo', raw)}
         onControl={change}
-        mainCount={4}
+        mainCount={7}
         renderRange={(c) => (
           <PluginSlider control={c} onChange={(v) => change(c.symbol, v)} />
         )}
@@ -171,5 +202,10 @@ export const Pitch: StoryObj = {
     slider.focus();
     await userEvent.keyboard('{ArrowRight}');
     await expect(slider).toHaveAttribute('aria-valuenow', '-0.99');
+    const glide = canvas.getByRole('slider', { name: 'Glide' });
+    glide.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(glide).toHaveAttribute('aria-valuenow', '260');
+    await expect(canvas.getByText('Smooth chords')).toBeVisible();
   },
 };

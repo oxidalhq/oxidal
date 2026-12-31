@@ -442,13 +442,16 @@ pub(crate) fn control_values(
     let controls: Vec<_> = info.ports.iter().filter(|p| p.input && p.control).collect();
     let mut saved = std::borrow::Cow::Borrowed(&instance.controls);
     // Pitch was fully wet before the mono and stereo LV2 bundles gained Mix.
+    // It had no Keep tone or Glide, so both start off in an older preset.
     if matches!(
         info.uri.as_str(),
         "urn:oxidal:plugin:pitch#mono" | "urn:oxidal:plugin:pitch#stereo"
-    ) && !saved.contains_key("mix")
-        && controls.iter().any(|p| p.symbol == "mix")
-    {
-        saved.to_mut().insert("mix".into(), 1.0);
+    ) {
+        for (symbol, value) in [("mix", 1.0), ("keep_tone", 0.0), ("glide", 0.0)] {
+            if !saved.contains_key(symbol) && controls.iter().any(|p| p.symbol == symbol) {
+                saved.to_mut().insert(symbol.into(), value);
+            }
+        }
     }
     if controls.len() != saved.len() {
         return Err("Portable LV2 controls must be complete".into());
@@ -505,7 +508,7 @@ mod tests {
     }
 
     #[test]
-    fn legacy_pitch_is_fully_wet_and_other_missing_controls_are_rejected() {
+    fn legacy_pitch_is_fully_wet_without_newer_controls_and_other_gaps_are_rejected() {
         for (variant, index) in [("mono", 9), ("stereo", 11)] {
             let uri = format!("urn:oxidal:plugin:pitch#{variant}");
             let port = |index, symbol| {
@@ -516,7 +519,8 @@ mod tests {
                 })
             };
             let mut info: PluginInfo = serde_json::from_value(json!({
-                "name": "Pitch", "uri": uri, "ports": [port(0, "enabled"), port(index, "mix")]
+                "name": "Pitch", "uri": uri, "ports": [port(0, "enabled"), port(index, "mix"),
+                    port(index + 1, "keep_tone"), port(index + 2, "glide")]
             }))
             .unwrap();
             let mut saved: Lv2Instance = serde_json::from_value(json!({
@@ -526,7 +530,7 @@ mod tests {
             .unwrap();
             assert_eq!(
                 control_values(&saved, &info).unwrap(),
-                [(0, 1.0), (index, 1.0)]
+                [(0, 1.0), (index, 1.0), (index + 1, 0.0), (index + 2, 0.0)]
             );
             saved.controls.insert("mix".into(), 0.25);
             assert_eq!(control_values(&saved, &info).unwrap()[1], (index, 0.25));

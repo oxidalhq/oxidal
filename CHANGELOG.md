@@ -57,7 +57,7 @@ All ten pedals support mono and stereo. Each can run before an amp, on a paralle
 
 | Pedal       | Function                                                                                                                                                                        |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Pitch**   | Shifts up or down by up to two octaves. Blends dry and shifted signals and reports latency for parallel path alignment.                                                         |
+| **Pitch**   | Shifts up or down by up to two octaves. Blends dry and shifted signals and reports latency for parallel path alignment. Smooth chords steadies chords and low strings, Keep tone holds on to brightness and Glide slides between intervals. |
 | **Bloom**   | Eight reverb modes including Room, Hall, Plate, Spring, Cloud, Bloom, Shimmer and Nonlinear. Shimmer adds a rising octave or fifth.                                             |
 | **Echo**    | Eight delay modes with up to four seconds of delay, tempo sync and hold. Modes include tape, reverse, ducking and stereo ping-pong.                                             |
 | **Motion**  | Chorus, flanger, phaser, vibe, rotary, tremolo, harmonic tremolo, vibrato and ring modulation.                                                                                  |

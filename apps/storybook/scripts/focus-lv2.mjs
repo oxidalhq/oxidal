@@ -28,7 +28,7 @@ for (const plugin of plugins) {
   const own = uri.match(/^urn:oxidal:plugin:([a-z]+)#/)?.[1];
   const ttl = own
     ? await read(
-        ['hold', 'pitch', 'swell'].includes(own)
+        ['hold', 'swell'].includes(own)
           ? 'native/' + own + '/' + own + '.ttl'
           : 'crates/oxidal-' + own + '/lv2/' + own + '.ttl',
       )

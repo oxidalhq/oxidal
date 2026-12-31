@@ -38,7 +38,9 @@ export function pitchControls(
       };
     }
     if (c.symbol === 'tonality') return { ...c, step: 100 };
-    if (c.symbol === 'mix') return { ...c, step: 0.01 };
+    if (c.symbol === 'mix' || c.symbol === 'keep_tone')
+      return { ...c, step: 0.01 };
+    if (c.symbol === 'glide') return { ...c, step: 10 };
     return c;
   });
 }

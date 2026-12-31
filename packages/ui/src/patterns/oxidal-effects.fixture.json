@@ -1047,6 +1047,16 @@
         "symbol": "mix",
         "control": true,
         "input": true
+      },
+      {
+        "symbol": "keep_tone",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "glide",
+        "control": true,
+        "input": true
       }
     ]
   },
@@ -1093,6 +1103,16 @@
       },
       {
         "symbol": "mix",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "keep_tone",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "glide",
         "control": true,
         "input": true
       }

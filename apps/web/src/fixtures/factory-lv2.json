@@ -3657,7 +3657,7 @@
         "logarithmic": false,
         "latency": false,
         "minimum": 0.0,
-        "maximum": 3.0,
+        "maximum": 4.0,
         "default": 1.0
       },
       {
@@ -3772,6 +3772,41 @@
         "maximum": 1,
         "default": 1,
         "name": "Pitch mix"
+      },
+      {
+        "index": 12,
+        "symbol": "keep_tone",
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0,
+        "name": "Keep tone"
+      },
+      {
+        "index": 13,
+        "symbol": "glide",
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": 0,
+        "maximum": 2000,
+        "default": 0,
+        "name": "Glide",
+        "unit": "ms"
       }
     ],
     "unsupported": null

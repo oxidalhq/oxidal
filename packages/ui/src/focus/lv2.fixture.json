@@ -983,7 +983,7 @@
         "symbol": "window",
         "name": "Buffer",
         "min": 0,
-        "max": 3,
+        "max": 4,
         "default": 1,
         "integer": true,
         "kind": "range"
@@ -1003,6 +1003,23 @@
         "min": 0,
         "max": 1,
         "default": 1,
+        "kind": "range"
+      },
+      {
+        "symbol": "keep_tone",
+        "name": "Keep tone",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "kind": "range"
+      },
+      {
+        "symbol": "glide",
+        "name": "Glide",
+        "min": 0,
+        "max": 2000,
+        "default": 0,
+        "unit": "ms",
         "kind": "range"
       }
     ]

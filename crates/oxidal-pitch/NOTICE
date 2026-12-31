@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 Oxidal Pitch includes a Rust port of TONE3000 PitchShift v0.0.14 (39e0060).
+Smooth chords, Keep tone and Glide are original Oxidal code.
 The original adapter is Copyright (c) 2026 PiPedal contributors, MIT.
 The following MIT terms apply to the upstream work.
 
