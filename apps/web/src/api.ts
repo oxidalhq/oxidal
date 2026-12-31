@@ -145,6 +145,34 @@ const presetValidator = ajv.compile<Preset>({
   $defs: schema.$defs,
   $ref: '#/$defs/Inspection',
 });
+/** Reads under way that screens opening together share. */
+const reads = new Map<string, { since: number; answer: Promise<unknown> }>();
+/** A read this old may have missed a change made elsewhere. */
+const SHARED_FOR_MS = 1000;
+
+/** Every request of this file. An edit ends the sharing of earlier reads. */
+function fetch(url: string, init?: RequestInit): Promise<Response> {
+  const edits = !!init?.method && init.method !== 'GET';
+  if (edits) reads.clear();
+  const answer = init ? globalThis.fetch(url, init) : globalThis.fetch(url);
+  return edits ? answer.finally(() => reads.clear()) : answer;
+}
+
+/** One request for screens that ask for the same list at the same moment. */
+function sharedRead<T>(url: string, check: (body: unknown) => T): Promise<T> {
+  const running = reads.get(url);
+  if (running && Date.now() - running.since < SHARED_FOR_MS)
+    return running.answer as Promise<T>;
+  const answer = (async () => check(await presetResponse(await fetch(url))))();
+  const read = { since: Date.now(), answer };
+  reads.set(url, read);
+  const done = () => {
+    if (reads.get(url) === read) reads.delete(url);
+  };
+  answer.then(done, done);
+  return answer;
+}
+
 async function presetResponse(response: Response): Promise<unknown> {
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok)
@@ -995,14 +1023,13 @@ export async function rigSleepPlan(revision: string): Promise<RigSleepPlan> {
   if (!sleepPlanValidator(body)) throw new Error('Incompatible branch plan');
   return body;
 }
-export async function rigLibrary(after?: string): Promise<RigPage> {
-  const body = await presetResponse(
-    await fetch(
-      `/api/v1/presets/rigs${after ? `?after=${encodeURIComponent(after)}` : ''}`,
-    ),
-  );
-  if (!rigPageValidator(body)) throw new Error('Incompatible rig library');
-  return body;
+/** The first 20 rigs, or up to 500 of those `after` one in a single answer. */
+export function rigLibrary(after?: string): Promise<RigPage> {
+  const rest = after ? `?after=${encodeURIComponent(after)}&limit=500` : '';
+  return sharedRead(`/api/v1/presets/rigs${rest}`, (body) => {
+    if (!rigPageValidator(body)) throw new Error('Incompatible rig library');
+    return body;
+  });
 }
 
 const blockSettingsValidator = ajv.compile<Contract['block_settings']>({
@@ -1744,20 +1771,15 @@ const catalogValidator = ajv.compile<LibraryCatalog>({
 export async function libraryCatalog(
   update?: LibraryUpdate,
 ): Promise<LibraryCatalog> {
-  const body = await presetResponse(
-    await fetch(
-      '/api/v1/presets/catalog',
-      update
-        ? {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(update),
-          }
-        : undefined,
-    ),
-  );
-  if (!catalogValidator(body)) throw new Error('Incompatible library catalog');
-  return body;
+  const url = '/api/v1/presets/catalog';
+  const checked = (body: unknown) => {
+    if (!catalogValidator(body))
+      throw new Error('Incompatible library catalog');
+    return body;
+  };
+  return update
+    ? checked(await presetResponse(await fetch(url, json('POST', update))))
+    : sharedRead(url, checked);
 }
 
 type RehearsalReport = Contract['rehearsal'];
@@ -2090,20 +2112,14 @@ const detailsValidator = ajv.compile<DetailsCatalog>({
 export async function presetDetails(
   update?: DetailsUpdate,
 ): Promise<DetailsCatalog> {
-  const body = await presetResponse(
-    await fetch(
-      '/api/v1/presets/details',
-      update
-        ? {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(update),
-          }
-        : undefined,
-    ),
-  );
-  if (!detailsValidator(body)) throw new Error('Incompatible preset details');
-  return body;
+  const url = '/api/v1/presets/details';
+  const checked = (body: unknown) => {
+    if (!detailsValidator(body)) throw new Error('Incompatible preset details');
+    return body;
+  };
+  return update
+    ? checked(await presetResponse(await fetch(url, json('POST', update))))
+    : sharedRead(url, checked);
 }
 
 export type MediaLibrary = Contract['media_library'];

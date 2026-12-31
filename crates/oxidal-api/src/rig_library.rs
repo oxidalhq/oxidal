@@ -311,6 +311,8 @@ pub struct RigPublish {
 #[serde(deny_unknown_fields)]
 pub struct PageQuery {
     after: Option<String>,
+    /// How many to answer with: 20, or up to 500 in one round trip.
+    limit: Option<usize>,
 }
 fn valid_revision(s: &str) -> bool {
     s.len() == 64
@@ -446,6 +448,10 @@ pub async fn list(
     if query.after.as_ref().is_some_and(|v| !valid_revision(v)) {
         return failure(StatusCode::UNPROCESSABLE_ENTITY, "Invalid rig page cursor");
     }
+    let limit = query.limit.unwrap_or(20);
+    if !(1..=500).contains(&limit) {
+        return failure(StatusCode::UNPROCESSABLE_ENTITY, "Invalid rig page size");
+    }
     job(shared, true, move |root| {
         let presets = entries(&root)?;
         let catalog = oxidal_presets::CatalogStore::open(root.clone())?;
@@ -471,9 +477,9 @@ pub async fn list(
         let mut presets = visible
             .into_iter()
             .skip(offset)
-            .take(21)
+            .take(limit + 1)
             .collect::<Vec<_>>();
-        let next = if presets.len() > 20 {
+        let next = if presets.len() > limit {
             presets.pop();
             presets.last().map(|p| p.revision.clone())
         } else {

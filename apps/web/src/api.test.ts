@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   deviceCertificate,
   deviceNetwork,
+  libraryCatalog,
   parseSnapshot,
   publishRig,
 } from './api';
@@ -48,6 +49,41 @@ it('retries the identical rig publication after a busy Library read', async () =
   ).resolves.toEqual(document);
   expect(fetcher).toHaveBeenCalledTimes(2);
   expect(fetcher.mock.calls[0]).toEqual(fetcher.mock.calls[1]);
+});
+
+it('shares one read between screens until something is edited', async () => {
+  const catalog = { revision: 'one', items: [] };
+  const fetcher = vi.fn(async () => Response.json(catalog));
+  vi.stubGlobal('fetch', fetcher);
+  // Screens that open together ask at the same moment.
+  await Promise.all([libraryCatalog(), libraryCatalog(), libraryCatalog()]);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  // An answer that has arrived is never used again.
+  await libraryCatalog();
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  // A read that began before an edit does not answer one after it.
+  const before = libraryCatalog();
+  const edit = libraryCatalog({
+    expected_revision: 'one',
+    edit: { action: 'reorder', order: [] },
+  } as never);
+  const after = libraryCatalog();
+  await Promise.all([before, edit, after]);
+  expect(fetcher).toHaveBeenCalledTimes(5);
+});
+
+it('lets every screen see that a shared read failed, then asks again', async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ error: 'Busy' }, { status: 500 }))
+    .mockImplementation(async () =>
+      Response.json({ revision: 'one', items: [] }),
+    );
+  vi.stubGlobal('fetch', fetcher);
+  const both = await Promise.allSettled([libraryCatalog(), libraryCatalog()]);
+  expect(both.map((read) => read.status)).toEqual(['rejected', 'rejected']);
+  await expect(libraryCatalog()).resolves.toMatchObject({ revision: 'one' });
+  expect(fetcher).toHaveBeenCalledTimes(2);
 });
 
 it('does not retry a conflicting rig save', async () => {

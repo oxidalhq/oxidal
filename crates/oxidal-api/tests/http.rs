@@ -2257,6 +2257,17 @@ async fn portable_library_publishes_verified_revisions_without_changing_audio() 
         first
     );
     let listed = get(&c, &url, "presets/rigs").await;
+    // The rest of a long list comes in one answer.
+    assert_eq!(get(&c, &url, "presets/rigs?limit=500").await, listed);
+    let rest = get(&c, &url, &format!("presets/rigs?after={revision}&limit=1")).await;
+    assert_eq!(
+        (&rest["presets"], &rest["next"]),
+        (&json!([]), &Value::Null)
+    );
+    for size in ["0", "501"] {
+        let refused = c.get(format!("{url}/presets/rigs?limit={size}"));
+        assert_eq!(refused.send().await.unwrap().status(), 422);
+    }
     assert_eq!(listed["presets"][0]["topology"], "serial");
     assert_eq!(listed["presets"][0]["native_instances"], 0);
     assert_eq!(listed["presets"][0]["lv2_instances"], 0);
