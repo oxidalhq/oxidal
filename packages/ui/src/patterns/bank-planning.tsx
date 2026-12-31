@@ -10,7 +10,6 @@ import { Caption } from '../components/ui/text';
 /** Deliberate preparation between songs. This never starts audio by itself.
  * @see docs/capacity.md#switching-between-prepared-rigs */
 export function BankPlanning({
-  whole,
   outside,
   library,
   onLibrary,
@@ -22,8 +21,6 @@ export function BankPlanning({
   onUpcoming,
   report,
 }: {
-  /** Set beside "Prepare & restart audio". */
-  whole: boolean;
   outside: { id: string; name: string }[];
   library?: string;
   onLibrary: (id: string) => void;
@@ -57,9 +54,9 @@ export function BankPlanning({
   return (
     <div className="grid gap-2">
       <Caption>
-        Choose which presets load first the next time you prepare the bank.
-        Pinned presets always come first. Set-list order takes the songs after
-        the one playing. Nothing loads until you confirm.
+        Preparing loads the whole bank. Set-list order loads the songs after the
+        one playing first. The Pi 5 estimate loads only what should fit. Nothing
+        loads until you confirm.
       </Caption>
       {outside.length > 0 && (
         <label className="grid gap-1 text-sm">
@@ -79,55 +76,51 @@ export function BankPlanning({
           </select>
         </label>
       )}
-      {!whole && (
-        <>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant={!upcoming ? 'secondary' : 'outline'}
-              aria-pressed={!upcoming}
-              disabled={disabled || loading}
-              onClick={() => {
-                onUpcoming();
-                setMessage('');
-              }}
-            >
-              Bank order
-            </Button>
-            <Button
-              size="sm"
-              variant={upcoming ? 'secondary' : 'outline'}
-              aria-pressed={!!upcoming}
-              disabled={disabled || loading}
-              onClick={() => void load()}
-            >
-              {loading
-                ? 'Reading songs…'
-                : upcoming
-                  ? 'Refresh set-list order'
-                  : 'Use set-list order'}
-            </Button>
-          </div>
-          {message && <Caption role="status">{message}</Caption>}
-          <Button
-            size="sm"
-            className="justify-self-start"
-            variant={guide ? 'secondary' : 'outline'}
-            aria-pressed={guide}
-            disabled={disabled}
-            onClick={() => onGuide(!guide)}
-          >
-            Use Pi 5 rehearsal estimate
-          </Button>
-        </>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant={!upcoming ? 'secondary' : 'outline'}
+          aria-pressed={!upcoming}
+          disabled={disabled || loading}
+          onClick={() => {
+            onUpcoming();
+            setMessage('');
+          }}
+        >
+          Bank order
+        </Button>
+        <Button
+          size="sm"
+          variant={upcoming ? 'secondary' : 'outline'}
+          aria-pressed={!!upcoming}
+          disabled={disabled || loading}
+          onClick={() => void load()}
+        >
+          {loading
+            ? 'Reading songs…'
+            : upcoming
+              ? 'Refresh set-list order'
+              : 'Use set-list order'}
+        </Button>
+      </div>
+      {message && <Caption role="status">{message}</Caption>}
+      <Button
+        size="sm"
+        className="justify-self-start"
+        variant={guide ? 'secondary' : 'outline'}
+        aria-pressed={guide}
+        disabled={disabled}
+        onClick={() => onGuide(!guide)}
+      >
+        Use Pi 5 rehearsal estimate
+      </Button>
+      {guide && (
+        <Caption>
+          Estimates use the buffer size and model and effect counts. Memory,
+          active tails and actual DSP time can change what fits. Test before
+          playing live.
+        </Caption>
       )}
-      <Caption>
-        {whole
-          ? 'All available bank rigs will be requested. Check readiness after restarting.'
-          : guide
-            ? 'Estimates use the buffer size and model and effect counts. Memory, active tails and actual DSP time can change what fits. Test before playing live.'
-            : 'Keeps the presets that are already loaded. A new plan starts with up to four others.'}
-      </Caption>
       <Caption role="status">{report}</Caption>
     </div>
   );
@@ -146,8 +139,8 @@ export function EstimateNotice({
         : block === 'unknown'
           ? 'The playing rig is missing from the Library, so its load cannot be estimated.'
           : 'No other bank rig fits alongside the playing rig in this estimate. Try a lighter rig.'}{' '}
-      Turn off the Pi 5 rehearsal estimate in “What loads first” to use default
-      preparation.
+      Turn off the Pi 5 rehearsal estimate in “What loads first” to load the
+      whole bank.
     </Caption>
   );
 }

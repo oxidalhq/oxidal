@@ -456,7 +456,6 @@ function BankDemo() {
         index === 1 ? 'Download the missing capture first.' : undefined,
     })),
   ];
-  const [whole, setWhole] = useState(false);
   const [library, setLibrary] = useState('');
   const [guide, setGuide] = useState(false);
   const [upcoming, setUpcoming] = useState<string[]>();
@@ -491,7 +490,7 @@ function BankDemo() {
       name: 'My ambient rig',
       source: 'Mine',
       state: 'waiting',
-      reason: 'In the next restart plan',
+      reason: 'Loads with Prepare & restart audio',
       pinned: false,
       scenes: [],
     },
@@ -517,10 +516,7 @@ function BankDemo() {
                   label: 'What loads first',
                   content: (
                     <BankPlanning
-                      whole={whole}
-                      outside={
-                        whole ? [{ id: 'atlas', name: 'All-Night Atlas' }] : []
-                      }
+                      outside={[{ id: 'atlas', name: 'All-Night Atlas' }]}
                       library={library}
                       onLibrary={setLibrary}
                       readOrder={async () => ({
@@ -604,8 +600,6 @@ function BankDemo() {
               count: entries.filter((e) => e.state !== 'failed').length,
               total: entries.length,
             }}
-            whole={whole}
-            onWhole={setWhole}
             status={status}
             onConfirm={(action) => {
               setStatus(

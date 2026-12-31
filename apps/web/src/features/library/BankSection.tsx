@@ -44,7 +44,7 @@ import { readScenes } from '../../sceneFormat';
 import { confirmLeavingEdits } from '../rig/unsavedGuard';
 import { saveBankTone } from './addToBank';
 import { BankActions } from './BankActions';
-import { nextRigs, planBank, preparationOrder } from './bankPlan';
+import { nextRigs, planBank, wholeBank } from './bankPlan';
 import { useBankRun } from './bankRun';
 import { bankChains } from './bankSources';
 import { stageBank } from './stageBank';
@@ -203,7 +203,6 @@ export function BankSection({
     running ? audio.control?.prepared?.map((p) => [p.revision, p]) : [],
   );
   const playing = running ? audio.configured?.revision : null;
-  const [whole, setWhole] = useState(false);
   const [extra, setExtra] = useState<string>();
   const [guide, setGuide] = useState(false);
   const [upcoming, setUpcoming] = useState<string[]>();
@@ -213,9 +212,7 @@ export function BankSection({
     skipped,
     estimateBlock,
   } = planBank(entries ?? [], playing ?? '', rigs, {
-    upcoming: whole ? undefined : upcoming,
-    whole,
-    configured: audio?.configured,
+    upcoming,
     guide:
       guide && input
         ? { frames: input.period_frames, rate: input.sample_rate }
@@ -229,27 +226,15 @@ export function BankSection({
     memberIds.has(playing) &&
     planned.length + 1 === memberIds.size;
   const library = complete ? (extra ?? previousExtra) || undefined : undefined;
-  const fullOrder =
-    whole && entries ? preparationOrder(entries, '', null, true) : [];
-  // The extra rig runs last. Keep it off the same worker as 1A.
-  if (
-    fullOrder.length === 32 &&
-    planned.length + (memberIds.has(playing ?? '') ? 1 : 0) === 32 &&
-    (library || !memberIds.has(playing ?? ''))
-  ) {
-    fullOrder.push(fullOrder.shift()!);
-  }
-  const alternatives = whole
-    ? fullOrder.filter((id) => planned.includes(id))
-    : planned;
-  const position =
-    whole && playing
-      ? memberIds.has(playing)
-        ? fullOrder.indexOf(playing)
-        : planned.length
-      : guide || upcoming
-        ? 0
-        : audio?.configured?.active_position;
+  // The estimate and the next songs have their own order. Otherwise the bank
+  // keeps the order its render lanes were chosen for.
+  const { planned: alternatives, position } =
+    guide || upcoming || !entries || !playing
+      ? { planned, position: 0 }
+      : wholeBank(entries, playing, {
+          available: (id) => planned.includes(id),
+          extra: !!library,
+        });
   const waiting = planned.filter((id) => !loaded.has(id));
   const retry = () => {
     setError('');
@@ -431,7 +416,6 @@ export function BankSection({
                                   };
                                 }}
                                 disabled={busy}
-                                whole={whole}
                                 outside={
                                   complete
                                     ? rigs
@@ -514,7 +498,8 @@ export function BankSection({
                 running &&
                 !loaded.has(entry.revision) &&
                 !arriving.has(entry.revision)
-                  ? (skipped.get(entry.revision) ?? 'In the next restart plan')
+                  ? (skipped.get(entry.revision) ??
+                    'Loads with Prepare & restart audio')
                   : undefined;
               return {
                 ...entry,
@@ -547,24 +532,13 @@ export function BankSection({
                   ? { audio, entries, planned: alternatives, position, library }
                   : undefined
               }
-              whole={whole}
-              onWhole={
-                running && input
-                  ? (value) => {
-                      setWhole(value);
-                      setGuide(false);
-                      setUpcoming(undefined);
-                      setExtra(undefined);
-                    }
-                  : undefined
-              }
               nameOf={(id) =>
                 names.get(id)?.name ?? `Missing rig · ${id.slice(0, 8)}`
               }
               canPrepare={
                 running &&
                 planned.length > 0 &&
-                (waiting.length > 0 || whole || library !== previousExtra)
+                (waiting.length > 0 || library !== previousExtra)
               }
               disabled={busy}
               onRefresh={retry}
@@ -577,16 +551,6 @@ export function BankSection({
                 : 'Waiting for audio status.'}
             </Caption>
           )}
-          {playing &&
-            !guide &&
-            [...skipped.keys()].some(
-              (id) => names.has(id) && !loaded.has(id),
-            ) && (
-              <Caption>
-                This plan requests {planned.length} additional rigs. Pin a
-                waiting rig or move it up to include it in the next restart.
-              </Caption>
-            )}
         </>
       )}
     </div>

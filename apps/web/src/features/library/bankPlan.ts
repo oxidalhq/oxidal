@@ -14,47 +14,58 @@ export function configuredOrder(config: RigAudioState['configured']) {
   return ids;
 }
 
-export function preparationOrder(
-  bank: readonly BankEntry[],
-  playing: string,
-  config: RigAudioState['configured'],
-  whole = false,
-) {
-  const members = new Set(bank.map((e) => e.revision));
-  const previous = configuredOrder(config);
-  const saved = previous.filter((id) => members.has(id));
-  // A reviewed group takes precedence over the small initial suggestion.
-  if (
-    !whole &&
-    saved.length &&
-    config?.prepared?.length &&
-    members.has(playing) &&
-    saved.includes(playing)
-  ) {
-    const completeWithExtra =
-      saved.length === members.size && previous.length === saved.length + 1;
-    return (completeWithExtra ? previous : saved).filter(
-      (id) => id !== playing,
-    );
-  }
-  if (whole && bank.length === 32) {
+/** Every preset in the bank, in the order the render lanes take them. */
+function renderOrder(bank: readonly BankEntry[]) {
+  if (bank.length === 32) {
     // Spread the adjacent rigs, page changes and 7A/8B tails across four lanes.
     return [
       0, 1, 2, 3, 5, 4, 7, 8, 10, 6, 12, 11, 13, 9, 15, 17, 16, 14, 22, 20, 18,
       19, 25, 23, 21, 24, 28, 26, 27, 30, 31, 29,
-    ]
-      .map((i) => bank[i]!.revision)
-      .filter((id) => id !== playing);
+    ].map((i) => bank[i]!.revision);
   }
   const ordered = [...bank]
     .sort((a, b) => Number(b.pinned) - Number(a.pinned))
-    .map((e) => e.revision)
-    .filter((id) => id !== playing);
-  if (whole) return ordered;
-  if (saved.length && config?.prepared?.length) {
-    return saved.filter((id) => id !== playing);
+    .map((e) => e.revision);
+  return [...new Set(ordered)];
+}
+
+/** Loads the whole bank beside the playing rig, which keeps its own place. */
+export function wholeBank(
+  bank: readonly BankEntry[],
+  playing: string,
+  options: { available?: (id: string) => boolean; extra?: boolean } = {},
+) {
+  const order = renderOrder(bank).filter(
+    (id) => id === playing || (options.available?.(id) ?? true),
+  );
+  const inside = order.includes(playing);
+  // The extra rig runs last. Keep it off the same worker as 1A.
+  if (order.length === 32 && (options.extra || !inside)) {
+    order.push(order.shift()!);
   }
-  return ordered.slice(0, 4);
+  return {
+    planned: order.filter((id) => id !== playing),
+    position: inside ? order.indexOf(playing) : order.length,
+  };
+}
+
+/** The group a restart keeps, or undefined when none was loaded before. */
+export function savedGroup(
+  bank: readonly BankEntry[],
+  playing: string,
+  config: RigAudioState['configured'],
+) {
+  if (!config?.prepared?.length) return undefined;
+  const members = new Set(bank.map((e) => e.revision));
+  const previous = configuredOrder(config);
+  const saved = previous.filter((id) => members.has(id));
+  if (!saved.length) return undefined;
+  const completeWithExtra =
+    members.has(playing) &&
+    saved.includes(playing) &&
+    saved.length === members.size &&
+    previous.length === saved.length + 1;
+  return (completeWithExtra ? previous : saved).filter((id) => id !== playing);
 }
 
 type Weight = Pick<
@@ -70,9 +81,9 @@ export function planBank(
   playing: string,
   rigs: readonly Weight[],
   options: {
+    /** The next songs, to load before the rest of the bank. */
     upcoming?: readonly string[];
-    configured?: RigAudioState['configured'];
-    whole?: boolean;
+    /** Load only what the Pi 5 estimate allows. */
     guide?: { frames: number; rate: number };
   },
 ) {
@@ -84,13 +95,6 @@ export function planBank(
     ...members,
   ]);
   ordered.delete(playing);
-  const preferred = preparationOrder(
-    bank,
-    playing,
-    options.configured,
-    options.whole,
-  );
-  const reuse = !options.guide && !options.upcoming;
   const plan: string[] = [];
   const skipped = new Map<string, string>();
   const guide = options.guide;
@@ -112,9 +116,7 @@ export function planBank(
     );
   }
   let remaining = (limit ?? 0) - cost(playing);
-  for (const id of reuse
-    ? new Set([...preferred.filter((id) => members.has(id)), ...ordered])
-    : ordered) {
+  for (const id of ordered) {
     if (!weights.has(id)) {
       skipped.set(id, 'Unavailable in Library');
       continue;
@@ -125,16 +127,6 @@ export function planBank(
     }
     if (guide && !(cost(id) <= remaining)) {
       skipped.set(id, 'Above Pi rehearsal estimate');
-      continue;
-    }
-    if (
-      !guide &&
-      !options.whole &&
-      (reuse && options.configured?.prepared?.length
-        ? !preferred.includes(id)
-        : plan.length >= Math.max(4, preferred.length))
-    ) {
-      skipped.set(id, 'Outside the default startup group');
       continue;
     }
     plan.push(id);

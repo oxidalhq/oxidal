@@ -35,8 +35,6 @@ export function BankActions({
   members,
   playing,
   preview,
-  whole,
-  onWhole,
   nameOf,
   canPrepare,
   disabled,
@@ -45,9 +43,6 @@ export function BankActions({
   members: string[];
   playing: string | null | undefined;
   preview?: BankPreview;
-  /** Load the whole bank. Left out where the plan cannot be changed. */
-  whole?: boolean;
-  onWhole?: (enabled: boolean) => void;
   nameOf: (id: string) => string;
   canPrepare: boolean;
   disabled: boolean;
@@ -141,8 +136,6 @@ export function BankActions({
           total: members.length,
         }
       }
-      whole={whole}
-      onWhole={onWhole}
       status={status}
       onLoadNow={loadNow}
       error={error}

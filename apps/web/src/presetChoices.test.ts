@@ -409,6 +409,32 @@ it('starts an unprepared Library preset alone and still plans the entire group f
   });
 });
 
+it('loads the whole bank again after a preset from outside it', async () => {
+  const revisions = Array.from({ length: 12 }, (_, i) =>
+    i.toString(16).padStart(64, '0'),
+  );
+  vi.mocked(rigAudioState).mockResolvedValue({
+    phase: 'stopped',
+    configured: { revision: a, prepared: [], stream: {} },
+  } as never);
+  vi.mocked(playbackState).mockResolvedValue({ device_owned: false } as never);
+  vi.mocked(graphAudioState).mockResolvedValue({
+    device_owned: false,
+  } as never);
+  vi.mocked(keepReady).mockResolvedValue({ revisions });
+  await playScenes(revisions[7]!);
+  expect(vi.mocked(rigAudioCommand).mock.calls.at(-1)?.[1]).toMatchObject({
+    kind: 'start',
+    settings: {
+      revision: revisions[7],
+      active_position: 7,
+      prepared: revisions
+        .filter((_, i) => i !== 7)
+        .map((revision) => ({ revision, recall: null })),
+    },
+  });
+});
+
 it('protects edited alternatives before starting a sound outside the bank', async () => {
   vi.mocked(keepReady).mockResolvedValue({ revisions: [a] });
   vi.mocked(rigAudioState).mockResolvedValue({

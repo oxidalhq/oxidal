@@ -23,7 +23,11 @@ import {
   setKeepReady,
   voiceCaptures,
 } from './api';
-import { configuredOrder, preparationOrder } from './features/library/bankPlan';
+import {
+  configuredOrder,
+  savedGroup,
+  wholeBank,
+} from './features/library/bankPlan';
 import { needsModelFiles } from './features/library/importFile';
 
 /**
@@ -545,10 +549,12 @@ async function playScenesWithReadback(
   const outside = keep.length > 0 && !keep.some((e) => e.revision === revision);
   if (outside && rig.control?.prepared?.some((p) => p.modified))
     throw new Error('Save edits to the other prepared presets first.');
+  const whole = wholeBank(keep, revision);
+  const saved = savedGroup(keep, revision, rig.configured);
   const bank = outside
     ? []
     : keep.length
-      ? preparationOrder(keep, revision, rig.configured)
+      ? (saved ?? whole.planned)
       : gaplessBank(revision, adjacent.length ? adjacent : [revision]);
   const previous = configuredOrder(rig.configured);
   const alternatives = bank.filter((id) => id !== revision);
@@ -556,7 +562,9 @@ async function playScenesWithReadback(
     ? previous
         .slice(0, previous.indexOf(revision))
         .filter((id) => alternatives.includes(id)).length
-    : alternatives.length;
+    : keep.length && !outside && !saved
+      ? whole.position
+      : alternatives.length;
   const { stream, rig: next } = await freeForScenes(rig);
   if (!stream)
     throw new Error(
@@ -620,16 +628,14 @@ export async function reviewPreparation(
     throw new Error(
       'The bank or rig changed. Review the new selection before restarting.',
     );
+  const library = preview ? preview.library : outsideRevision(bank, rig);
+  const whole = wholeBank(bank, revision, { extra: !!library });
   return {
     audio: rig,
     entries: bank,
-    planned:
-      preview?.planned ??
-      preparationOrder(bank, revision, rig.configured).filter((id) =>
-        bank.some((e) => e.revision === id),
-      ),
-    position: preview?.position ?? rig.configured?.active_position,
-    library: preview ? preview.library : outsideRevision(bank, rig),
+    planned: preview?.planned ?? whole.planned,
+    position: preview ? preview.position : whole.position,
+    library,
   };
 }
 

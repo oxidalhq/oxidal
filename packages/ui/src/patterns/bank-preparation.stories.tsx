@@ -3,7 +3,6 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { BankPreparation } from './bank-preparation';
@@ -28,9 +27,8 @@ const meta = {
     disabled: false,
     canPrepare: true,
     planned: PLANNED,
-    loads: { count: 5, total: 32 },
+    loads: { count: 32, total: 32 },
     onConfirm: fn(),
-    onWhole: fn(),
   },
   decorators: [
     (Story) => (
@@ -45,8 +43,9 @@ type Story = StoryObj<typeof meta>;
 
 export const Start: Story = {};
 
-/** Only part of the bank loads: the dialog says how much, and how to load all. */
+/** The Pi 5 estimate or a missing preset leaves some out: the dialog says how many. */
 export const ConfirmPart: Story = {
+  args: { loads: { count: 5, total: 32 } },
   play: async ({ args, canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
     const open = within(canvasElement).getByRole('button', {
@@ -56,7 +55,7 @@ export const ConfirmPart: Story = {
     const dialog = within(await page.findByRole('dialog'));
     await expect(
       dialog.getByText(/Loads 5 of the 32 presets in this bank/),
-    ).toHaveTextContent('Prepare whole bank');
+    ).toHaveTextContent('says why beside each of the others');
     await userEvent.click(
       dialog.getByRole('checkbox', {
         name: 'Even out levels before restarting',
@@ -72,24 +71,11 @@ export const ConfirmPart: Story = {
   },
 };
 
+/** A load takes the whole bank without another choice to find first. */
 export const ConfirmWholeBank: Story = {
-  render: function Render(args) {
-    const [whole, setWhole] = useState(false);
-    return (
-      <BankPreparation
-        {...args}
-        whole={whole}
-        onWhole={setWhole}
-        loads={{ count: whole ? 32 : 5, total: 32 }}
-      />
-    );
-  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const page = within(canvasElement.ownerDocument.body);
-    const whole = canvas.getByRole('button', { name: 'Prepare whole bank' });
-    await userEvent.click(whole);
-    await expect(whole).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(
       canvas.getByRole('button', { name: 'Prepare & restart audio…' }),
     );

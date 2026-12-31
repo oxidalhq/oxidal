@@ -76,20 +76,18 @@ keep the levels measured so far and load the bank.
    from 1 to 250 ms. The
    default fade is 10 ms. The incoming rig can take additional time to prime.
    Set [Rig spillover](mixed-engine.md#spillover-and-scene-blend) on the outgoing rig to preserve its delay and reverb tails.
-2. For a new bank, Oxidal initially suggests up to four other rigs beside the playing one.
-   Without a custom selection it groups adjacent rigs in fours.
+2. **Prepare & restart audio** loads the whole bank beside the playing rig.
    If you pick an unprepared Library preset outside a saved bank, Oxidal
    starts just that preset so you can try it sooner. The saved bank and its
-   mappings stay intact. Pads return to Not loaded. Play a bank member to start
-   preparing the bank again, or use **Prepare whole bank** for the full group.
+   mappings stay intact. Pads return to Not loaded. Play a bank member to load
+   the whole bank again.
 3. Open **What loads first**, above the list, to prioritise upcoming songs within the bank.
    Refresh the order after changing songs. Repeated songs use one prepared
    copy of the same revision. The optional [Pi 5 estimate](capacity.md)
    uses model counts, effect counts and buffer size at 48 kHz. Check the
    proposed list before restarting. These options apply to this preparation
    only. Oxidal does not load the next song in the background during playback.
-4. For a complete group, select **Prepare whole bank** beside **Prepare &
-   restart audio**. The dialog says how many of the bank's presets will load. With a bank member
+4. The dialog says how many of the bank's presets will load. With a bank member
    playing, choose **Extra Library preset** to include one more saved sound.
    This leaves the controller assignments and bank order alone. To replace
    the extra sound, play a bank member and review the next restart again.

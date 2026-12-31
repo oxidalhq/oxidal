@@ -314,6 +314,8 @@ it('reports only worker-confirmed Ready and restarts to prepare after confirmati
   expect(rigAudioCommand).toHaveBeenCalledTimes(1);
   expect(vi.mocked(rigAudioCommand).mock.calls[0]![1]).toEqual({
     kind: 'prepare_bank',
+    // The playing preset is not in this bank, so it goes last.
+    active_position: 3,
     revisions: revisions.slice(1, 4),
   });
 });

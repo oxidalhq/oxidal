@@ -21,7 +21,6 @@ const meta = {
         label: 'What loads first',
         content: (
           <BankPlanning
-            whole={false}
             outside={[]}
             onLibrary={() => {}}
             readOrder={async () => ({ songs: [], current: 'Slow Blues' })}

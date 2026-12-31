@@ -78,15 +78,16 @@ measurement before playing. It uses processor time and can cause dropouts.
    from 1 to 250 ms. The
    default fade is 10 ms. The incoming rig can take additional time to prime.
    Set Rig spillover on the outgoing rig to preserve its delay and reverb tails.
-2. For a new bank, Oxidal initially suggests up to four other rigs beside the playing one.
-   Without a custom selection it groups adjacent rigs in fours.
-3. Open **Plan the next restart** to prioritise upcoming songs within the bank.
+2. **Prepare & restart audio** loads the whole bank beside the playing rig.
+   Playing a Library preset from outside the bank loads just that preset. Play
+   a bank member to load the whole bank again.
+3. Open **What loads first** to prioritise upcoming songs within the bank.
    Refresh the order after changing songs. Repeated songs use one prepared
    copy of the same revision. The optional Pi 5 estimate
    uses model counts, effect counts and buffer size at 48 kHz. Check the
    proposed list before restarting. These options apply to this preparation
    only. Oxidal does not load the next song in the background during playback.
-4. For a complete group, select **Prepare whole bank**. With a bank member
+4. The dialog says how many of the bank's presets will load. With a bank member
    playing, choose **Extra Library preset** to include one more saved sound.
    This leaves the controller assignments and bank order alone. To replace
    the extra sound, play a bank member and review the next restart again.

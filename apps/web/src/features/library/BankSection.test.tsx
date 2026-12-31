@@ -292,8 +292,9 @@ it('recalls only worker-confirmed ready entries', async () => {
   await screen.findByText(
     '6 total · 1 playing · 1 ready · 3 not loaded · 1 unavailable',
   );
-  expect(screen.getAllByText(/In the next restart plan/)).toHaveLength(2);
-  expect(screen.getByText(/Outside the default startup group/)).toBeVisible();
+  expect(
+    screen.getAllByText('Loads with Prepare & restart audio'),
+  ).toHaveLength(3);
   for (const k of ['a', 'c', 'd', 'e', 'f'])
     expect(
       screen.getByRole('button', { name: 'Switch to Rig ' + k }),
@@ -357,19 +358,19 @@ async function confirmPreparation(
   await user.click(dialog.getByRole('button', { name: 'Prepare & restart' }));
 }
 
-it('checks the current bank member and only the planned alternatives before restarting', async () => {
+it('checks and loads the whole bank beside the playing rig', async () => {
   const user = userEvent.setup();
   vi.mocked(calibration).mockResolvedValueOnce(levels());
   render(<BankSection connected onOpenRig={() => {}} />);
   await confirmPreparation(user);
   await waitFor(() => expect(rigAudioCommand).toHaveBeenCalledOnce());
   expect(calibration).toHaveBeenCalledExactlyOnceWith(
-    { run_bank: ['a', 'b', 'c', 'd', 'e'] },
+    { run_bank: ['a', 'b', 'c', 'd', 'e', 'f'] },
     expect.any(AbortSignal),
   );
   expect(rigAudioCommand).toHaveBeenCalledWith(expect.anything(), {
     kind: 'prepare_bank',
-    revisions: ['b', 'c', 'd', 'e'],
+    revisions: ['b', 'c', 'd', 'e', 'f'],
   });
 });
 
@@ -503,12 +504,6 @@ it('says how much of the bank a restart loads', async () => {
     );
     return screen.getByRole('dialog');
   };
-  expect(await open()).toHaveTextContent(
-    'Loads 5 of the 6 presets in this bank. To load them all, cancel and turn on Prepare whole bank.',
-  );
-  await user.click(screen.getByRole('button', { name: 'Cancel' }));
-  // In sight without opening a section.
-  await user.click(screen.getByRole('button', { name: 'Prepare whole bank' }));
   expect(await open()).toHaveTextContent('Loads all 6 presets in this bank.');
   expect(rigAudioCommand).not.toHaveBeenCalled();
 });
@@ -608,8 +603,12 @@ it('keeps the slot identity, scene and fade when moving a pinned rig', async () 
     screen.getByRole('button', { name: 'Prepare & restart audio…' }),
   );
   const dialog = screen.getByRole('dialog');
-  expect(within(dialog).getByText('Rig f')).toBeVisible();
-  expect(within(dialog).queryByText('Rig e')).toBeNull();
+  // The pinned rig leads the whole bank.
+  expect(
+    within(dialog)
+      .getAllByRole('listitem')
+      .map((row) => row.textContent),
+  ).toEqual(['Rig f', 'Rig b', 'Rig c', 'Rig d', 'Rig e']);
   await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
   expect(rigAudioCommand).not.toHaveBeenCalled();
 });
@@ -632,9 +631,8 @@ it('adds a Library preset without replacing any of the 32 bank rigs', async () =
   } as never);
   render(<BankSection connected onOpenRig={() => {}} />);
   await user.click(
-    await screen.findByRole('button', { name: 'Prepare whole bank' }),
+    await screen.findByRole('button', { name: 'What loads first' }),
   );
-  await user.click(screen.getByRole('button', { name: 'What loads first' }));
   await user.selectOptions(
     screen.getByLabelText('Extra Library preset'),
     'atlas',

@@ -13,8 +13,6 @@ export function BankPreparation({
   canPrepare,
   planned,
   loads,
-  whole,
-  onWhole,
   onConfirm,
   status,
   onLoadNow,
@@ -25,9 +23,6 @@ export function BankPreparation({
   planned?: string[];
   /** How many of the bank's presets a restart loads, the playing one included. */
   loads?: { count: number; total: number };
-  /** Load every preset in the bank instead of the first few. */
-  whole?: boolean;
-  onWhole?: (enabled: boolean) => void;
   onConfirm: (action: 'prepare' | 'matchAndPrepare' | 'levels') => void;
   status?: string;
   /** While levels are measured before a load: load without waiting for them. */
@@ -48,10 +43,10 @@ export function BankPreparation({
                   {loads.count < loads.total
                     ? `Loads ${loads.count} of the ${loads.total} presets in this bank.`
                     : `Loads all ${loads.total} presets in this bank.`}
-                  {loads.count < loads.total && onWhole && !whole && (
+                  {loads.count < loads.total && (
                     <span className="font-normal">
                       {' '}
-                      To load them all, cancel and turn on Prepare whole bank.
+                      The bank list says why beside each of the others.
                     </span>
                   )}
                 </p>
@@ -116,16 +111,6 @@ export function BankPreparation({
       >
         Even out bank…
       </Button>
-      {onWhole && (
-        <Button
-          variant="outline"
-          aria-pressed={!!whole}
-          disabled={disabled}
-          onClick={() => onWhole(!whole)}
-        >
-          Prepare whole bank
-        </Button>
-      )}
       {canPrepare && (
         <Button
           variant="outline"
