@@ -163,6 +163,47 @@ it.each(['wav', 'mp3'])(
   },
 );
 
+it('says when a split waits for the playing sound', async () => {
+  const job = {
+    id: 'job',
+    requestId: 'r',
+    mode: 'four',
+    phase: 'running',
+    error: null,
+    progress: { stage: 'separating', percent: 40, waiting: true },
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url.endsWith('/split-options'))
+        return Response.json({ modes: ['four', 'six'] });
+      if (url.endsWith('/split-job')) return Response.json(job);
+      return Response.json({ source: source.id, splits: [], mixes: [] });
+    }),
+  );
+  const file = {
+    file: 'original.wav',
+    bytes: 100,
+    sha256: 'source-hash',
+    container: 'wav',
+    codec: 'pcm',
+    rate: 44100,
+    channels: 2,
+    frames: 44100,
+    lossy: false,
+  } as const;
+  render(
+    <StemMixEditor
+      source={{ ...source, source: file }}
+      locked={false}
+      onClose={() => {}}
+    />,
+  );
+  expect(
+    await screen.findByText(/^Waiting\. Your sound needs the processor/),
+  ).toBeVisible();
+});
+
 it('restores mute, undoes an edit, saves the new level and switches to four stems', async () => {
   const updates: unknown[] = [];
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {

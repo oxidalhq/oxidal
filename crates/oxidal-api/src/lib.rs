@@ -68,6 +68,7 @@ mod song_timeline;
 mod songs;
 mod split_jobs;
 mod split_models;
+mod split_pace;
 mod stem_import;
 mod storage_lock;
 mod switch_layout;

@@ -179,7 +179,12 @@ fn split(
     if running["source"].is_string() {
         let percent = &running["job"]["progress"]["percent"];
         return Ok(Err(if running["source"] == song {
-            format!("Splitting, {percent}% done.")
+            let waits = if running["job"]["progress"]["waiting"] == true {
+                " It waits while the playing sound needs the processor."
+            } else {
+                ""
+            };
+            format!("Splitting, {percent}% done.{waits}")
         } else {
             format!("Another song is being split first, {percent}% done.")
         }));

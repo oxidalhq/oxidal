@@ -49,3 +49,15 @@ export const Mixing: StoryObj = {
   name: 'A song with stems',
   render: () => <StemWorkspaceDemo />,
 };
+
+/** A split keeps to one core while a preset plays, and waits when it must. */
+export const SplitWaiting: StoryObj = {
+  name: 'Splitting waits for the sound',
+  render: () => <StemWorkspaceDemo waiting />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      'Your sound needs the processor right now',
+    );
+  },
+};

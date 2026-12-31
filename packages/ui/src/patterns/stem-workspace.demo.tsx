@@ -38,11 +38,18 @@ const STARTS = [
 /** Stands in for the device: splits in a moment, saves mixes, imports files. */
 export function StemWorkspaceDemo({
   split: ready = true,
+  waiting = false,
 }: {
   split?: boolean;
+  /** A split that waits while the playing sound needs the processor. */
+  waiting?: boolean;
 }) {
   const [split, setSplit] = React.useState<StemSplit>(
-    ready ? { state: 'ready', count: 6 } : { state: 'none' },
+    waiting
+      ? { state: 'splitting', progress: 35, waiting }
+      : ready
+        ? { state: 'ready', count: 6 }
+        : { state: 'none' },
   );
   const [saved, setSaved] = React.useState(['No guitar']);
   const [pending, setPending] = React.useState<StemImport | undefined>();

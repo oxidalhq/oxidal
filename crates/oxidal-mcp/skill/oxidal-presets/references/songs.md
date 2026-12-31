@@ -21,7 +21,7 @@ With Create access, stop after the plan. The player can save it in Oxidal or giv
 ## Before you start
 
 - **The song must be on the device.** If `find_song` does not find it, send the player's file with `send_song`, or ask the player to add it: open the Player, then Backing tracks.
-- **Splitting is heavy work.** `prepare_song` splits the song into parts on the device, which takes minutes and can cause dropouts in the sound. Ask for a moment when the player is not playing. A song that is already split needs no new split.
+- **Splitting is heavy work.** `prepare_song` splits the song into parts on the device, which takes minutes. The player can carry on playing: the split then takes longer, and it waits when their sound needs the processor. It is fastest while nothing plays. A song that is already split needs no new split.
 - **Ask for the first beat and the tempo** if the device does not know them. A wrong first beat moves every change.
 
 ## Send a song

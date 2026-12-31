@@ -33,7 +33,12 @@ import {
 export type StemMix = Partial<Record<StemRole, StemControls>>;
 export type StemSplit =
   | { state: 'none' }
-  | { state: 'splitting'; progress: number }
+  | {
+      state: 'splitting';
+      progress: number;
+      /** The playing sound needs the processor, so the split waits. */
+      waiting?: boolean;
+    }
   | { state: 'ready'; count: number }
   | { state: 'failed' | 'cancelled' | 'interrupted'; message: string };
 export type StemImport = {
@@ -146,6 +151,12 @@ export function StemWorkspace({
               Splitting {song.name}… {progress}%
             </span>
             <Progress value={progress} label="Split progress" />
+            {split.state === 'splitting' && split.waiting && (
+              <Caption>
+                Waiting. Your sound needs the processor right now; the split
+                carries on by itself.
+              </Caption>
+            )}
             {onCancelSplit && (
               <Button variant="outline" onClick={onCancelSplit}>
                 Cancel split

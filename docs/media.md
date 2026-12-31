@@ -235,6 +235,9 @@ flowchart LR
 
 - **Split a track…** separates a song into 4 or 6 stems on the device. A
   progress bar follows the job; you can close the sheet.
+- You can keep playing. A split is fastest while nothing plays. Beside a preset
+  it takes about 1.6 times as long: roughly 10 minutes for a 3-minute song. It
+  waits by itself when your sound needs the processor.
 - **Play** plays the stems live. A change is heard within about half a second.
 - **Start from** offers starting points: Full song, No vocals, No guitar, No
   bass, No drums, No keys, Drums and bass, and Drums only. Only the parts
@@ -326,6 +329,11 @@ Reopen **Library → Stems** to see the available modes.
   without a restart.
 - A split runs on the CPU with two threads, at idle CPU and disk priority.
   Audio, the backing player and the API run first.
+- Priority alone does not protect the sound, because all cores share memory and
+  a cache. While anything plays, a split keeps to the last core. It also waits
+  10 seconds after a dropout or late audio block, or when audio blocks need
+  more than three quarters of their time. Each wait for the same preset is
+  twice as long as the one before, up to about 11 minutes.
 - The finished split is aligned to the source and published in one step.
 - Install it on a development device with `pnpm deploy:local splitter`. See
   [local deployment](../os/README.md#local-deployment).

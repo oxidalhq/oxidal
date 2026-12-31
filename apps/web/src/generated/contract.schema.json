@@ -16557,6 +16557,10 @@
         },
         "stage": {
           "$ref": "#/$defs/SplitStage"
+        },
+        "waiting": {
+          "description": "The playing sound needs the processor, so the split waits.",
+          "type": "boolean"
         }
       },
       "additionalProperties": false,

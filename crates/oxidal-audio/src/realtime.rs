@@ -40,9 +40,21 @@ pub fn leave() {
 
 /// Lowers the calling thread to the idle CPU policy and idle disk class, for
 /// preparation work (stem splits, mix renders) that runs beside live audio.
-/// Child processes started from the thread inherit both.
+/// It also stays on the last core, because the cores share memory and a cache:
+/// work on all of them makes audio blocks take longer at any priority.
+/// Child processes started from the thread inherit all three.
 pub fn idle() {
     imp::idle();
+}
+
+/// Lets a child process use every core, or keeps it on the last one.
+pub fn spread(process: u32, every_core: bool) {
+    imp::spread(process, every_core);
+}
+
+/// Stops a child process where it is, or lets it carry on.
+pub fn hold(process: u32, held: bool) {
+    imp::hold(process, held);
 }
 
 /// Lowers an offline native owner and its future threads within the ordinary
@@ -122,6 +134,40 @@ mod imp {
             libc::pthread_setschedparam(libc::pthread_self(), libc::SCHED_IDLE, &param);
         }
         idle_io();
+        cores(0, false);
+    }
+    /// Sets the cores of one thread; 0 names the caller.
+    fn cores(thread: libc::pid_t, every: bool) {
+        // SAFETY: sysconf takes no pointers. The set is a plain bit mask that
+        // stays valid for the call, and its size is passed with it.
+        unsafe {
+            let count = usize::try_from(libc::sysconf(libc::_SC_NPROCESSORS_ONLN))
+                .unwrap_or(1)
+                .clamp(1, libc::CPU_SETSIZE as usize);
+            let mut set: libc::cpu_set_t = std::mem::zeroed();
+            for core in if every { 0 } else { count - 1 }..count {
+                libc::CPU_SET(core, &mut set);
+            }
+            libc::sched_setaffinity(thread, size_of::<libc::cpu_set_t>(), &raw const set);
+        }
+    }
+    pub fn spread(process: u32, every_core: bool) {
+        // New threads take the cores of the thread that starts them.
+        let threads = std::fs::read_dir(format!("/proc/{process}/task"));
+        for thread in threads.into_iter().flatten().flatten() {
+            if let Some(id) = thread.file_name().to_str().and_then(|id| id.parse().ok()) {
+                cores(id, every_core);
+            }
+        }
+    }
+    pub fn hold(process: u32, held: bool) {
+        let signal = if held { libc::SIGSTOP } else { libc::SIGCONT };
+        if let Ok(process) = libc::pid_t::try_from(process)
+            && process > 0
+        {
+            // SAFETY: a plain signal to one process, never to a group.
+            unsafe { libc::kill(process, signal) };
+        }
     }
     fn idle_io() {
         const IOPRIO_WHO_PROCESS: libc::c_long = 1;
@@ -146,8 +192,49 @@ mod imp {
     }
     pub fn leave() {}
     pub fn idle() {}
+    pub fn spread(_: u32, _: bool) {}
+    pub fn hold(_: u32, _: bool) {}
     pub fn background_owner() {}
     pub fn monotonic_millis() -> Option<u64> {
         None
+    }
+}
+
+#[cfg(all(test, target_os = "linux", feature = "alsa"))]
+mod tests {
+    use super::*;
+    use std::{process::Command, time::Duration};
+
+    fn read(process: u32, name: &str) -> String {
+        let status = std::fs::read_to_string(format!("/proc/{process}/status")).unwrap();
+        let line = status.lines().find(|line| line.starts_with(name)).unwrap();
+        line.split_once(':').unwrap().1.trim().to_owned()
+    }
+
+    #[test]
+    fn preparation_keeps_to_one_core_until_it_may_use_them_all_and_can_be_held() {
+        std::thread::spawn(|| {
+            idle();
+            let mut child = Command::new("sleep").arg("30").spawn().unwrap();
+            let id = child.id();
+            let alone = read(id, "Cpus_allowed_list");
+            assert!(alone.parse::<usize>().is_ok(), "{alone} is not one core");
+            spread(id, true);
+            let every = read(id, "Cpus_allowed_list");
+            assert!(every == alone || every.contains(['-', ',']), "{every}");
+            spread(id, false);
+            assert_eq!(read(id, "Cpus_allowed_list"), alone);
+            for (held, state) in [(true, "T"), (false, "S")] {
+                hold(id, held);
+                std::thread::sleep(Duration::from_millis(100));
+                assert!(read(id, "State").starts_with(state));
+            }
+            // A held process still ends when the split is cancelled.
+            hold(id, true);
+            child.kill().unwrap();
+            child.wait().unwrap();
+        })
+        .join()
+        .unwrap();
     }
 }

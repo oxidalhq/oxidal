@@ -5,6 +5,7 @@
 //! Lifecycle for locally installed Rust Demucs/ONNX inference.
 //! @see docs/media.md#local-splitter-runtime
 
+use crate::split_pace::{Load, Pace, Pacer};
 use crate::{
     Shared, failure,
     media::{self, MediaError, Store},
@@ -72,6 +73,9 @@ pub struct SplitProgress {
     pub stage: SplitStage,
     /// 0 to 100 across the whole job.
     pub percent: u8,
+    /// The playing sound needs the processor, so the split waits.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub waiting: bool,
 }
 
 impl SplitProgress {
@@ -85,6 +89,7 @@ impl SplitProgress {
         Self {
             stage,
             percent: (start + part).min(100) as u8,
+            waiting: false,
         }
     }
 }
@@ -426,7 +431,17 @@ pub(crate) async fn start(
             };
             let mut done = job;
             let report = |value| *progress.lock().unwrap_or_else(|e| e.into_inner()) = value;
-            let prepared = split(&store, &source, &hash, &done, model, stopped, report);
+            let mut pacer = Pacer::default();
+            let pace = || pacer.next(Instant::now(), Load::read(&shared));
+            let prepared = split(
+                &store,
+                (&source, &hash),
+                &done,
+                model,
+                stopped,
+                pace,
+                report,
+            );
             match prepared {
                 Ok(()) => done.phase = Phase::Ready,
                 Err(_) if cancel.load(Ordering::Acquire) => done.phase = Phase::Cancelled,
@@ -490,11 +505,11 @@ fn check(stopped: impl Fn() -> bool) -> Result<(), MediaError> {
 
 fn split(
     store: &Store,
-    source: &str,
-    source_hash: &str,
+    (source, source_hash): (&str, &str),
     job: &SplitJob,
     model: Model,
     stopped: impl Fn() -> bool,
+    mut pace: impl FnMut() -> Pace,
     progress: impl Fn(SplitProgress),
 ) -> Result<(), MediaError> {
     check(&stopped)?;
@@ -544,7 +559,8 @@ fn split(
         drop(wav);
         let digest = model_digest(&model.graph)?;
         check(&stopped)?;
-        // The runner inherits this thread's idle CPU and disk priority.
+        // The runner inherits this thread's idle CPU and disk priority, and its
+        // one core until the pace allows more.
         let mut command = Command::new(&model.runner);
         let stderr = File::create(staging.file("worker.log")?)?;
         let stdout_path = staging.file("runner.out")?;
@@ -568,16 +584,21 @@ fn split(
                 MediaError::Invalid("Cannot start the installed splitter runner".into())
             })?;
         progress(SplitProgress::at(SplitStage::Separating, 0, 1));
-        let mut last_read = Instant::now();
+        let mut last_read = None::<Instant>;
         loop {
-            if last_read.elapsed() >= Duration::from_millis(400) {
-                last_read = Instant::now();
-                if let Some((done, total)) = fs::read(&stdout_path)
+            if last_read.is_none_or(|at| at.elapsed() >= Duration::from_millis(400)) {
+                last_read = Some(Instant::now());
+                let pace = pace();
+                oxidal_audio::realtime::spread(child.id(), pace == Pace::Full);
+                oxidal_audio::realtime::hold(child.id(), pace == Pace::Wait);
+                let (done, total) = fs::read(&stdout_path)
                     .ok()
                     .and_then(|bytes| runner_chunks(&bytes))
-                {
-                    progress(SplitProgress::at(SplitStage::Separating, done, total));
-                }
+                    .unwrap_or((0, 1));
+                progress(SplitProgress {
+                    waiting: pace == Pace::Wait,
+                    ..SplitProgress::at(SplitStage::Separating, done, total)
+                });
             }
             if stopped() || store.admit(1).is_err() {
                 let _ = child.kill();
@@ -746,11 +767,11 @@ esac
             };
             split(
                 &store,
-                &source.id,
-                source_hash,
+                (&source.id, source_hash),
                 &job,
                 jobs.model(mode).unwrap(),
                 || false,
+                || Pace::Full,
                 |_| {},
             )
             .unwrap();
@@ -764,11 +785,11 @@ esac
             assert!(
                 split(
                     &store,
-                    &source.id,
-                    source_hash,
+                    (&source.id, source_hash),
                     &interrupted,
                     jobs.model(mode).unwrap(),
                     || true,
+                    || Pace::Full,
                     |_| {}
                 )
                 .is_err()
@@ -821,11 +842,11 @@ esac
             };
             split(
                 &store,
-                &source.id,
-                hash,
+                (&source.id, hash),
                 &job,
                 jobs.model(mode).unwrap(),
                 || false,
+                || Pace::Full,
                 |_| {},
             )
             .unwrap();

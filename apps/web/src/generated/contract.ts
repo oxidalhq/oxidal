@@ -6111,6 +6111,10 @@ export interface SplitProgress {
    */
   percent: number;
   stage: SplitStage;
+  /**
+   * The playing sound needs the processor, so the split waits.
+   */
+  waiting?: boolean;
 }
 export interface ImportStems {
   stems: StemUpload[];

@@ -913,8 +913,8 @@ function SplitChooser({
         ))}
       </div>
       <Caption>
-        Runs on this device in the background at low priority, so you can keep
-        playing. A full song takes a few minutes; close this any time.
+        Runs on this device in the background, so you can keep playing. A full
+        song takes about 10 minutes while a preset plays; close this any time.
       </Caption>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Button disabled={disabled} onClick={() => onStart(mode)}>
@@ -958,8 +958,9 @@ function SplitProgressCard({
       </div>
       <Progress label="Split progress" value={percent} />
       <Caption role="status">
-        {job.progress ? STAGE_WORD[job.progress.stage] : 'Starting'}… You can
-        keep playing or close this sheet; the split carries on.
+        {job.progress?.waiting
+          ? 'Waiting. Your sound needs the processor right now; the split carries on by itself.'
+          : `${job.progress ? STAGE_WORD[job.progress.stage] : 'Starting'}… You can keep playing or close this sheet; the split carries on.`}
       </Caption>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Button variant="outline" onClick={onCancel}>
