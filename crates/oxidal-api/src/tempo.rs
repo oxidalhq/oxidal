@@ -489,15 +489,16 @@ async fn song_tempo(shared: &Shared, inner: &mut Inner) -> Option<f32> {
     let track = player
         .track
         .filter(|_| player.state != PlayerState::Unavailable)?;
+    let speed = player.speed_percent;
     if let Some(Click::Manual { bpm_tenths, .. }) = player.click {
         let bpm = f32::from(bpm_tenths) / 10.0;
-        return Some(bpm).filter(|&value| valid(value));
+        return at_speed(bpm, speed);
     }
     if let Some((asset, checked, bpm)) = &inner.song
         && asset == &track.id
         && checked.elapsed() < Duration::from_secs(2)
     {
-        return *bpm;
+        return bpm.and_then(|bpm| at_speed(bpm, speed));
     }
     let media = shared.media.as_ref().ok()?.clone();
     let id = track.id.clone();
@@ -506,10 +507,26 @@ async fn song_tempo(shared: &Shared, inner: &mut Inner) -> Option<f32> {
         .ok()
         .flatten()
         .and_then(|timing| timing.bpm)
-        .map(|bpm| bpm as f32)
-        .filter(|&value| valid(value));
+        .map(|bpm| bpm as f32);
     inner.song = Some((track.id, Instant::now(), bpm));
-    bpm
+    bpm.and_then(|bpm| at_speed(bpm, speed))
+}
+
+/// A song's tempo as it sounds at the player's speed. A practice speed can
+/// take it past the limits, so it then counts at double or half, on the beat.
+fn at_speed(bpm: f32, speed_percent: Option<u16>) -> Option<f32> {
+    if !valid(bpm) {
+        return None;
+    }
+    let heard = bpm * f32::from(speed_percent.unwrap_or(100)) / 100.0;
+    let counted = if heard < 40.0 {
+        heard * 2.0
+    } else if heard > 240.0 {
+        heard / 2.0
+    } else {
+        heard
+    };
+    Some((counted * 10.0).round() / 10.0).filter(|&value| valid(value))
 }
 
 async fn preset_tempo(shared: &Shared, inner: &mut Inner, engine: Option<&Engine>) -> Option<f32> {
@@ -720,5 +737,20 @@ mod tests {
         let older: Saved =
             serde_json::from_str(r#"{"source":"tap","tap":120.0,"tap_note":"eighth"}"#).unwrap();
         assert_eq!(older.note(), Some(TapNote::Eighth));
+    }
+
+    #[test]
+    fn a_song_tempo_follows_the_practice_speed_and_stays_on_the_beat() {
+        for (bpm, speed, heard) in [
+            (120.0, None, Some(120.0)),
+            (120.0, Some(100), Some(120.0)),
+            (120.0, Some(75), Some(90.0)),
+            (92.5, Some(110), Some(101.8)),
+            (60.0, Some(50), Some(60.0)),
+            (200.0, Some(150), Some(150.0)),
+            (300.0, Some(50), None),
+        ] {
+            assert_eq!(at_speed(bpm, speed), heard, "{bpm} at {speed:?}");
+        }
     }
 }

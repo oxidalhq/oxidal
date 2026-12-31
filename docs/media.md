@@ -553,6 +553,9 @@ The device holds one tempo source for every connected screen.
   second press, 0.25 to 1.5 seconds later, sets the tempo.
 - A tap switch with its own note value uses that note in its own preset only. It
   ends when you change to another preset.
+- A song's tempo follows the player's speed: a 120 BPM track at 75 % gives 90 BPM
+  to the effects, the click and the count-in. Under 40 BPM it counts double, over
+  240 BPM half.
 - A scene change keeps Tap.
 - Stopping the backing track returns Song to Preset. Tap stays active.
 - A missing tempo, or presets with conflicting tempos, show as unavailable.
