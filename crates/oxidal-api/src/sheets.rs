@@ -661,6 +661,17 @@ async fn backup(State(shared): State<Arc<Shared>>) -> Response {
     .await
 }
 
+/// Joins the chord sheets of a library backup to this unit's.
+pub(super) fn join_backup(
+    store: &Store,
+    bytes: &[u8],
+    apply: bool,
+) -> Result<oxidal_presets::Joined, String> {
+    let archive: SheetArchive =
+        serde_json::from_slice(bytes).map_err(|_| "The chord sheets are damaged")?;
+    Registry::join(store, archive, apply).map_err(|error| error.description().1.into())
+}
+
 pub(super) fn backup_snapshot(store: &Store) -> Result<Option<Vec<u8>>, Box<Response>> {
     match Registry::snapshot(store) {
         Ok(snapshot) => Ok(snapshot),

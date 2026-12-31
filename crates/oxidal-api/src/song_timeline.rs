@@ -227,6 +227,10 @@ fn frame(ms: u32, rate: u32) -> u64 {
 }
 
 impl Timelines {
+    /// Read the saved timelines again after files arrived from a backup.
+    pub(crate) fn reload(&self) {
+        self.read.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
     fn load(&self, store: &Store, source: &str) -> Arc<SongTimeline> {
         let mut read = self.read.lock().unwrap_or_else(|e| e.into_inner());
         read.entry(source.to_owned())

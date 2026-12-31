@@ -30,6 +30,8 @@ use tokio::sync::{Mutex, watch};
 /// follow without migrating files.
 const MAIN: &str = "main";
 const FLAT: &str = "builtin-flat";
+/// Most saved profiles a joined backup may bring this unit to.
+const MAX_JOINED: usize = 256;
 const PREVIEW_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -263,6 +265,16 @@ impl Inner {
     }
 }
 
+fn write(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, bytes)?;
+    std::fs::File::open(&tmp)?.sync_all()?;
+    std::fs::rename(&tmp, path)
+}
+
 fn valid_name(name: &str) -> Result<String, Refusal> {
     let name = name.trim();
     if name.is_empty() || name.chars().count() > 60 || name.chars().any(char::is_control) {
@@ -312,6 +324,41 @@ impl Venues {
         }
     }
 
+    /// Adds a backup's saved profiles. The profile in use stays.
+    pub(crate) fn join(&self, other: &Self, apply: bool) -> Result<oxidal_presets::Joined, String> {
+        const BUSY: &str = "Venue EQ is being changed. Try again";
+        let theirs = other.inner.try_lock().map_err(|_| BUSY)?.user.clone();
+        let mut inner = self.inner.try_lock().map_err(|_| BUSY)?;
+        let mut joined = oxidal_presets::Joined::default();
+        let mut user = inner.user.clone();
+        for profile in theirs {
+            match user.iter().find(|p| p.id == profile.id) {
+                None if valid_name(&profile.name).is_ok() => {
+                    user.push(profile);
+                    joined.added += 1;
+                }
+                Some(own) if *own != profile => joined.kept += 1,
+                _ => {}
+            }
+        }
+        if user.len() > MAX_JOINED {
+            return Err(format!(
+                "This Oxidal has room for {MAX_JOINED} venue profiles"
+            ));
+        }
+        if apply && joined.added > 0 {
+            let mut saved = inner.saved();
+            saved.revision += 1;
+            saved.profiles.clone_from(&user);
+            let bytes = serde_json::to_vec_pretty(&saved).map_err(|e| e.to_string())?;
+            write(&self.path, &bytes).map_err(|e| e.to_string())?;
+            inner.revision += 1;
+            inner.user = user;
+            self.events.send_replace(inner.state());
+        }
+        Ok(joined)
+    }
+
     /// The saved sound, for the first stream start after boot.
     pub fn applied_now(&self) -> VenueApplied {
         self.inner.try_lock().map_or(
@@ -330,16 +377,7 @@ impl Venues {
     async fn persist(&self, inner: &Inner) -> Result<(), Refusal> {
         let path = self.path.clone();
         let bytes = serde_json::to_vec_pretty(&inner.saved()).expect("venues serialize");
-        let written = tokio::task::spawn_blocking(move || -> std::io::Result<()> {
-            if let Some(parent) = path.parent() {
-                std::fs::create_dir_all(parent)?;
-            }
-            let tmp = path.with_extension("json.tmp");
-            std::fs::write(&tmp, bytes)?;
-            std::fs::File::open(&tmp)?.sync_all()?;
-            std::fs::rename(&tmp, &path)
-        })
-        .await;
+        let written = tokio::task::spawn_blocking(move || write(&path, &bytes)).await;
         match written {
             Ok(Ok(())) => Ok(()),
             _ => Err((

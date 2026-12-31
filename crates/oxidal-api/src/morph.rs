@@ -143,6 +143,34 @@ impl Store {
             })
             .unwrap_or_default()
     }
+    /// Adds a backup's Morph settings for scenes that have none here.
+    pub(crate) fn join(&self, other: &Self, apply: bool) -> Result<oxidal_presets::Joined, String> {
+        const BUSY: &str = "Morph settings unavailable";
+        let theirs = other.profiles.lock().map_err(|_| BUSY)?.clone();
+        let mut guard = self.profiles.lock().map_err(|_| BUSY)?;
+        let mut next = guard.clone();
+        let mut joined = oxidal_presets::Joined::default();
+        for profile in theirs {
+            match next
+                .iter()
+                .find(|p| p.revision == profile.revision && p.base == profile.base)
+            {
+                None => {
+                    next.push(profile);
+                    joined.added += 1;
+                }
+                Some(own) if *own != profile => joined.kept += 1,
+                Some(_) => {}
+            }
+        }
+        if next.len() > 256 {
+            return Err("This Oxidal has room for 256 Morph settings".into());
+        }
+        if apply && joined.added > 0 {
+            self.write(&mut guard, next)?;
+        }
+        Ok(joined)
+    }
     fn save(&self, revision: &str, update: MorphUpdate) -> Result<(), String> {
         let mut guard = self
             .profiles
@@ -153,6 +181,9 @@ impl Store {
         if let Some(p) = update.profile {
             next.push(p);
         }
+        self.write(&mut guard, next)
+    }
+    fn write(&self, guard: &mut Vec<MorphProfile>, next: Vec<MorphProfile>) -> Result<(), String> {
         let data = serde_json::to_vec(&next).map_err(|e| e.to_string())?;
         if next.len() > 256 || data.len() > 512 * 1024 {
             return Err("Remove an old Morph assignment first".into());

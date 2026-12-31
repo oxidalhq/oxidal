@@ -3286,7 +3286,8 @@ async fn library_backup_streams_order_details_mappings_and_assets_without_accoun
         NEXT.fetch_add(1, Ordering::Relaxed)
     ));
     let presets = root.join("presets");
-    std::fs::create_dir_all(presets.join("models")).unwrap();
+    let capture = format!("audition-models/{}/model.wav", "a".repeat(64));
+    std::fs::create_dir_all(presets.join(&capture).parent().unwrap()).unwrap();
     std::fs::create_dir_all(presets.join("accounts")).unwrap();
     std::fs::write(
         presets.join("library.json"),
@@ -3294,8 +3295,9 @@ async fn library_backup_streams_order_details_mappings_and_assets_without_accoun
     )
     .unwrap();
     std::fs::write(presets.join("preset-details.json"), br#"{"entries":{}}"#).unwrap();
-    std::fs::write(presets.join("models/cab.wav"), b"asset bytes").unwrap();
+    std::fs::write(presets.join(&capture), b"asset bytes").unwrap();
     std::fs::write(presets.join("accounts/token.json"), b"private token").unwrap();
+    std::fs::write(presets.join("assistants.json"), b"private key").unwrap();
     std::fs::write(
         root.join("mappings.json"),
         br#"{"version":1,"mappings":[]}"#,
@@ -3337,12 +3339,14 @@ async fn library_backup_streams_order_details_mappings_and_assets_without_accoun
         "manifest.json",
         "presets/library.json",
         "presets/preset-details.json",
-        "presets/models/cab.wav",
+        &format!("presets/{capture}"),
         "mappings.json",
+        "checksums.json",
     ] {
         assert!(listing.lines().any(|line| line == entry), "missing {entry}");
     }
     assert!(!listing.contains("presets/accounts"));
+    assert!(!listing.contains("assistants.json"));
     task.abort();
     std::fs::remove_dir_all(root).unwrap();
 }

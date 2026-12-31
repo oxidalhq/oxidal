@@ -352,6 +352,33 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     sync_dir(path.parent().unwrap_or(Path::new(".")))
 }
 
+/// The check behind `Store::check`, also used for recordings that arrive in a
+/// library backup and are not in the store yet.
+pub(crate) fn check_folder(dir: &Path, name: &str) -> Result<MediaManifest, String> {
+    if !valid_id(name) {
+        return Err("not an Oxidal asset".into());
+    }
+    let bytes = fs::read(dir.join("manifest.json")).map_err(|_| "manifest missing")?;
+    let manifest: MediaManifest =
+        serde_json::from_slice(&bytes).map_err(|e| format!("manifest unreadable: {e}"))?;
+    manifest.validate()?;
+    if manifest.id != name {
+        return Err("manifest ID does not match its directory".into());
+    }
+    let size = |file: &str| fs::metadata(dir.join(file)).map(|m| m.len()).ok();
+    if let Some(source) = &manifest.source
+        && size(&source.file) != Some(source.bytes)
+    {
+        return Err(format!("{} is missing or the wrong size", source.file));
+    }
+    for render in &manifest.renders {
+        if size(&render.file) != Some(render_bytes(render)) {
+            return Err(format!("{} is missing or the wrong size", render.file));
+        }
+    }
+    Ok(manifest)
+}
+
 impl Store {
     /// Opens (creating if needed) the store and reconciles it: unfinished
     /// work in `incoming/` is deleted and invalid assets are quarantined.
@@ -436,29 +463,7 @@ impl Store {
     /// Manifest present and valid, and every file the size it says. Hashes
     /// are checked when a file is read for export, not on every start.
     fn check(&self, name: &str) -> Result<MediaManifest, String> {
-        if !valid_id(name) {
-            return Err("not an Oxidal asset".into());
-        }
-        let dir = self.root.join("assets").join(name);
-        let bytes = fs::read(dir.join("manifest.json")).map_err(|_| "manifest missing")?;
-        let manifest: MediaManifest =
-            serde_json::from_slice(&bytes).map_err(|e| format!("manifest unreadable: {e}"))?;
-        manifest.validate()?;
-        if manifest.id != name {
-            return Err("manifest ID does not match its directory".into());
-        }
-        let size = |file: &str| fs::metadata(dir.join(file)).map(|m| m.len()).ok();
-        if let Some(source) = &manifest.source
-            && size(&source.file) != Some(source.bytes)
-        {
-            return Err(format!("{} is missing or the wrong size", source.file));
-        }
-        for render in &manifest.renders {
-            if size(&render.file) != Some(render_bytes(render)) {
-                return Err(format!("{} is missing or the wrong size", render.file));
-            }
-        }
-        Ok(manifest)
+        check_folder(&self.root.join("assets").join(name), name)
     }
 
     fn quarantine(&self, name: &str, reason: &str) -> Result<(), MediaError> {

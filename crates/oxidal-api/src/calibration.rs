@@ -285,6 +285,21 @@ impl Store {
             change(&mut progress);
         }
     }
+    /// Adds a backup's loudness measurements for presets that were not here.
+    pub(crate) fn join(
+        &self,
+        other: &Self,
+        here: &std::collections::BTreeSet<String>,
+        apply: bool,
+    ) -> Result<oxidal_presets::Joined, String> {
+        let mut calibration = self.current();
+        let joined =
+            crate::boosts::join_new(&mut calibration.measured, &other.current().measured, here);
+        if apply && joined.added > 0 {
+            self.save(calibration)?;
+        }
+        Ok(joined)
+    }
     fn save(&self, calibration: Calibration) -> Result<(), String> {
         let mut value = self.value.lock().map_err(|_| "Calibration unavailable")?;
         let parent = self

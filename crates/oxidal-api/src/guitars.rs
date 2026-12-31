@@ -275,6 +275,31 @@ impl Store {
             followed: std::sync::Mutex::new(None),
         }
     }
+    /// Adds a backup's guitars and which preset each belongs to. The guitar in
+    /// use stays, so the input level does not move.
+    pub(crate) fn join(&self, other: &Self, apply: bool) -> Result<oxidal_presets::Joined, String> {
+        let mut guitars = self.current();
+        let theirs = other.current();
+        let mut joined = oxidal_presets::Joined::default();
+        for guitar in theirs.guitars {
+            match guitars.guitars.iter().find(|g| g.id == guitar.id) {
+                None => {
+                    guitars.guitars.push(guitar);
+                    joined.added += 1;
+                }
+                Some(own) if *own != guitar => joined.kept += 1,
+                Some(_) => {}
+            }
+        }
+        let presets = oxidal_presets::join_entries(&mut guitars.presets, &theirs.presets);
+        joined.added += presets.added;
+        joined.kept += presets.kept;
+        guitars.validate()?;
+        if apply && joined.added > 0 {
+            self.save(guitars)?;
+        }
+        Ok(joined)
+    }
     pub(crate) fn current(&self) -> Guitars {
         self.value.lock().map(|g| g.clone()).unwrap_or_default()
     }

@@ -14,10 +14,11 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use oxidal_audio::{lifecycle::AudioPhase, tools::HostLevels};
+use oxidal_presets::{Joined, join_entries};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap},
     io::Write,
     path::PathBuf,
     sync::{Arc, Mutex},
@@ -106,6 +107,29 @@ impl Boosts {
     }
 }
 
+/// Joins settings kept by preset or by preset and scene. `here` names the
+/// presets this unit had before the backup; they keep the settings they have.
+pub(crate) fn join_new<V: PartialEq + Clone>(
+    ours: &mut BTreeMap<String, V>,
+    theirs: &BTreeMap<String, V>,
+    here: &BTreeSet<String>,
+) -> Joined {
+    let (mut arrived, mut kept) = (BTreeMap::new(), 0);
+    for (key, value) in theirs {
+        let preset = key
+            .split_once('#')
+            .map_or(key.as_str(), |(preset, _)| preset);
+        if !here.contains(preset) {
+            arrived.insert(key.clone(), value.clone());
+        } else if ours.get(key) != Some(value) {
+            kept += 1;
+        }
+    }
+    let mut joined = join_entries(ours, &arrived);
+    joined.kept += kept;
+    joined
+}
+
 #[derive(Debug)]
 pub(crate) struct Store {
     path: PathBuf,
@@ -126,6 +150,22 @@ impl Store {
             value: Mutex::new(value),
             ids: Mutex::new(HashMap::new()),
         }
+    }
+    /// Adds a backup's boosts, except for presets that were already here:
+    /// a preset without a boost keeps playing without one.
+    pub(crate) fn join(
+        &self,
+        other: &Self,
+        here: &BTreeSet<String>,
+        apply: bool,
+    ) -> Result<Joined, String> {
+        let mut boosts = self.current();
+        let joined = join_new(&mut boosts.boosts, &other.current().boosts, here);
+        boosts.validate()?;
+        if apply && joined.added > 0 {
+            self.save(boosts)?;
+        }
+        Ok(joined)
     }
     fn current(&self) -> Boosts {
         self.value.lock().map(|b| b.clone()).unwrap_or_default()

@@ -704,8 +704,7 @@ async fn audio_change_keep_revert_timeout_and_resume_use_real_workers() {
                     );
                     let backup = request(&app, "GET", "backup/library", None).await;
                     assert_eq!(backup.status(), 200);
-                    // The stream owns the exclusive Library guard until its
-                    // body is drained or dropped.
+                    // A download that nobody reads must not hold up the change.
                     library_backup = Some(backup);
                     std::fs::write(&launch_delay, []).unwrap();
                     let viewer = app.clone();

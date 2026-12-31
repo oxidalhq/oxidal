@@ -31,7 +31,7 @@ pub struct BlockSettingsLibrary {
     entries: Vec<NamedBlockSettings>,
 }
 
-#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NamedBlockSettings {
     id: String,
@@ -107,6 +107,44 @@ fn read(root: &Path) -> Result<BlockSettingsLibrary, Error> {
         return Err(Error::Invalid("Invalid saved block settings library"));
     }
     Ok(saved)
+}
+
+/// Adds a backup's named settings. A name saved here stays as it is.
+pub(crate) fn join(
+    root: &Path,
+    other: &Path,
+    apply: bool,
+) -> Result<oxidal_presets::Joined, Error> {
+    let theirs = read(other)?;
+    let mut library = read(root)?;
+    let mut joined = oxidal_presets::Joined::default();
+    for entry in theirs.entries {
+        match library.entries.iter().find(|e| e.id == entry.id) {
+            None => {
+                library.entries.push(entry);
+                joined.added += 1;
+            }
+            Some(own) if *own != entry => joined.kept += 1,
+            Some(_) => {}
+        }
+    }
+    if library.entries.len() > 256 {
+        return Err(Error::Invalid("The library already has 256 block settings"));
+    }
+    if apply && joined.added > 0 {
+        library.revision = library
+            .revision
+            .checked_add(1)
+            .ok_or(Error::Invalid("Block settings revision exhausted"))?;
+        let bytes = serde_json::to_vec(&library)
+            .map_err(|_| Error::Invalid("Cannot write block settings"))?;
+        if bytes.len() > MAX_BYTES {
+            return Err(Error::Invalid("Block settings file is full"));
+        }
+        std::fs::create_dir_all(root)?;
+        media::write_atomic(&root.join(FILE), &bytes)?;
+    }
+    Ok(joined)
 }
 
 fn update(root: &Path, command: BlockSettingsCommand) -> Result<BlockSettingsLibrary, Error> {

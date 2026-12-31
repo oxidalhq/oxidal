@@ -43,6 +43,9 @@
     "audio_state": {
       "$ref": "#/$defs/AudioState"
     },
+    "backup_sizes": {
+      "$ref": "#/$defs/BackupSizes"
+    },
     "bank_loading": {
       "$ref": "#/$defs/BankLoading"
     },
@@ -333,6 +336,12 @@
     },
     "removal_result": {
       "$ref": "#/$defs/RemovalResult"
+    },
+    "restore_request": {
+      "$ref": "#/$defs/RestoreRequest"
+    },
+    "restore_status": {
+      "$ref": "#/$defs/RestoreStatus"
     },
     "rig": {
       "$ref": "#/$defs/Rig"
@@ -692,6 +701,9 @@
     "calibration_coverage",
     "morph_profiles",
     "morph_update",
+    "backup_sizes",
+    "restore_request",
+    "restore_status",
     "scene_blends",
     "scene_blend_update",
     "scene_draft",
@@ -2837,6 +2849,36 @@
         }
       },
       "additionalProperties": false
+    },
+    "BackupSizes": {
+      "description": "What a backup would hold now.",
+      "type": "object",
+      "properties": {
+        "library_bytes": {
+          "description": "About how large the file is without recordings.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "media": {
+          "description": "False when the media storage cannot be read, so recordings and chord\nsheets are not saved.",
+          "type": "boolean"
+        },
+        "recordings": {
+          "description": "Recordings: backing tracks, dry guitars and reamps.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "recordings_bytes": {
+          "description": "About how much recordings, stems and mixes add.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": ["library_bytes", "recordings_bytes", "recordings", "media"]
     },
     "BankEntry": {
       "description": "Slot bindings use id across edits and reordering. Readiness belongs to the worker.\n@see docs/library.md#gapless-preset-switching",
@@ -13543,6 +13585,301 @@
           "required": ["kind", "revision", "resource"]
         }
       ]
+    },
+    "RestoreCount": {
+      "type": "object",
+      "properties": {
+        "add": {
+          "description": "Not on this unit yet.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "here": {
+          "description": "Already on this unit, so skipped.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "item": {
+          "$ref": "#/$defs/RestoreItem"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["item", "add", "here"]
+    },
+    "RestoreItem": {
+      "description": "What a line of the review counts.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "presets",
+            "recordings",
+            "stems",
+            "mixes",
+            "song_plans",
+            "notes"
+          ]
+        },
+        {
+          "description": "Replaced saves of a preset and captures kept inside presets.",
+          "type": "string",
+          "const": "earlier_versions"
+        },
+        {
+          "description": "NAM captures and impulse responses in Tones and IRs.",
+          "type": "string",
+          "const": "captures"
+        }
+      ]
+    },
+    "RestoreJoin": {
+      "type": "object",
+      "properties": {
+        "add": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "kept": {
+          "description": "Both have it and they differ; this unit's version stays.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "settings": {
+          "$ref": "#/$defs/RestoreSettings"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["settings", "add", "kept"]
+    },
+    "RestorePhase": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": ["done"]
+        },
+        {
+          "description": "The file is still arriving.",
+          "type": "string",
+          "const": "receiving"
+        },
+        {
+          "description": "Its content is being checked and unpacked. Nothing has changed yet.",
+          "type": "string",
+          "const": "checking"
+        },
+        {
+          "description": "The review waits for the player.",
+          "type": "string",
+          "const": "ready"
+        },
+        {
+          "description": "The library is being added to. This finishes, even after a power cut.",
+          "type": "string",
+          "const": "restoring"
+        },
+        {
+          "description": "The file cannot be used, or the load stopped. `reason` says why.",
+          "type": "string",
+          "const": "refused"
+        }
+      ]
+    },
+    "RestoreProblem": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["name", "reason"]
+    },
+    "RestoreRequest": {
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["name", "bytes"]
+    },
+    "RestoreReview": {
+      "description": "What loading the backup would do, worked out before anything changes.",
+      "type": "object",
+      "properties": {
+        "add_bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "created_at": {
+          "description": "When the backup was made; unknown for the oldest ones.",
+          "type": ["string", "null"]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RestoreCount"
+          }
+        },
+        "problem_count": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "problems": {
+          "description": "Files that cannot be used. The rest still loads.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RestoreProblem"
+          }
+        },
+        "recordings": {
+          "description": "Whether it holds recordings and stems.",
+          "type": "boolean"
+        },
+        "settings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RestoreJoin"
+          }
+        },
+        "version": {
+          "description": "The Oxidal version that made it.",
+          "type": ["string", "null"]
+        },
+        "whole_set_list": {
+          "description": "The set list, names and versions come over as they are, because none\nwere made on this unit yet.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "recordings",
+        "items",
+        "settings",
+        "whole_set_list",
+        "problems",
+        "problem_count",
+        "add_bytes"
+      ]
+    },
+    "RestoreSettings": {
+      "description": "A group of settings that is joined entry by entry.",
+      "type": "string",
+      "enum": [
+        "set_list",
+        "descriptions",
+        "midi_map",
+        "knob_mappings",
+        "folders",
+        "boosts",
+        "blends",
+        "morph",
+        "loudness",
+        "guitars",
+        "venue_eq",
+        "block_settings",
+        "chord_sheets",
+        "song_links",
+        "downloaded_captures",
+        "taste"
+      ]
+    },
+    "RestoreState": {
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "check_bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "checked": {
+          "description": "Bytes checked so far, of `check_bytes`.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "description": "The file's name on the sending device.",
+          "type": "string"
+        },
+        "phase": {
+          "$ref": "#/$defs/RestorePhase"
+        },
+        "reason": {
+          "type": ["string", "null"]
+        },
+        "received": {
+          "description": "Bytes confirmed; the next piece starts here.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RestoreReview"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "bytes",
+        "received",
+        "phase",
+        "checked",
+        "check_bytes"
+      ]
+    },
+    "RestoreStatus": {
+      "description": "The one load this unit has open.",
+      "type": "object",
+      "properties": {
+        "restore": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RestoreState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unfinished": {
+          "description": "An earlier load was confirmed but could not finish at start-up.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["unfinished"]
     },
     "Rig": {
       "description": "Persisted routing data, independent of UI layout and audio resources.\n@see docs/architecture.md",

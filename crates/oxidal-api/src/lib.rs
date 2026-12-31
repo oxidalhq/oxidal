@@ -315,6 +315,9 @@ pub struct Contract {
     pub calibration_coverage: calibration::CalibrationCoverage,
     pub morph_profiles: Vec<oxidal_engine::protocol::MorphProfile>,
     pub morph_update: morph::MorphUpdate,
+    pub backup_sizes: backup::BackupSizes,
+    pub restore_request: backup::RestoreRequest,
+    pub restore_status: backup::RestoreStatus,
     pub scene_blends: blends::Blends,
     pub scene_blend_update: blends::BlendUpdate,
     pub scene_draft: scene_draft::SceneDraftState,
@@ -385,6 +388,9 @@ struct Shared {
     account: provider::Account,
     artwork_work: Arc<tokio::sync::Semaphore>,
     bundle_work: Arc<tokio::sync::Semaphore>,
+    /// One library download at a time.
+    backup_work: Arc<tokio::sync::Semaphore>,
+    loads: backup::Loads,
     catalog_work: Arc<tokio::sync::Semaphore>,
     library_access: Arc<tokio::sync::RwLock<()>>,
     debug: debug::DebugBridge,
@@ -453,6 +459,14 @@ impl WorkersStopped {
     }
 }
 pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), String> {
+    oxidal_presets::RemovalStore::new(config.preset_dir.clone())
+        .recover()
+        .map_err(|e| format!("Cannot recover interrupted preset removal: {e}"))?;
+    // A load that a power cut interrupted finishes here, before any store reads
+    // its files. Trouble with it never keeps Oxidal from starting.
+    if let Err(reason) = backup::recover(&config) {
+        eprintln!("Cannot finish loading a library backup: {reason}");
+    }
     let mut control = Control::default();
     match std::fs::read(&config.mapping_path) {
         Ok(bytes) => {
@@ -483,9 +497,6 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         )
         .layer(middleware::from_fn(ui_cache));
     let (monitor_updates, monitor) = watch::channel(monitor::Monitoring::default());
-    oxidal_presets::RemovalStore::new(config.preset_dir.clone())
-        .recover()
-        .map_err(|e| format!("Cannot recover interrupted preset removal: {e}"))?;
     let library_access = Arc::new(tokio::sync::RwLock::new(()));
     let audio_change = Arc::new(audio_change::Change::new(&config.preset_dir)?);
     let boot = Arc::new(audio_boot::Policy::new(
@@ -552,6 +563,8 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         )?,
         artwork_work: Arc::new(tokio::sync::Semaphore::new(1)),
         bundle_work: Arc::new(tokio::sync::Semaphore::new(1)),
+        backup_work: Arc::new(tokio::sync::Semaphore::new(1)),
+        loads: backup::Loads::default(),
         catalog_work: Arc::new(tokio::sync::Semaphore::new(1)),
         debug: debug::DebugBridge::new(config.debug_socket.clone()),
         network_details: oxidal_device::public_network::Readback::default(),
@@ -712,6 +725,19 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         .route("/audit", get(audit::history))
         .route("/audit/export", get(audit::export))
         .route("/backup/library", get(backup::library))
+        .route("/backup/sizes", get(backup::sizes))
+        .route("/backup/preset/{revision}", get(backup::preset))
+        .route(
+            "/restore",
+            get(backup::read)
+                .post(backup::create)
+                .delete(backup::cancel),
+        )
+        .route(
+            "/restore/{id}",
+            axum::routing::put(backup::append).layer(DefaultBodyLimit::max(media_api::CHUNK_LIMIT)),
+        )
+        .route("/restore/{id}/apply", post(backup::apply))
         .route("/monitor/history", get(monitor_history::state))
         .route("/monitor/history/export", get(monitor_history::export))
         .route("/monitor/events", get(monitor::events))

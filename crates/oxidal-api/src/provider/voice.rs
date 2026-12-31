@@ -151,6 +151,29 @@ impl Captures {
     }
 }
 
+/// Adds a backup's list of downloaded captures, for the captures on this unit.
+pub(crate) fn join(
+    root: &Path,
+    other: &Path,
+    apply: bool,
+) -> Result<oxidal_presets::Joined, &'static str> {
+    let mut theirs = Captures::load(other)?.0;
+    theirs.retain(|key, id| {
+        let id = id.as_str();
+        let on_unit = |root: &Path| root.join("owned").join(id).is_dir();
+        id.len() == 64
+            && id.bytes().all(|b| b.is_ascii_hexdigit())
+            && key.len() <= 64
+            && (on_unit(root) || on_unit(other))
+    });
+    let mut captures = Captures::load(root)?;
+    let joined = oxidal_presets::join_entries(&mut captures.0, &theirs);
+    if apply && joined.added > 0 {
+        captures.save(root)?;
+    }
+    Ok(joined)
+}
+
 /// Owned files in this index are internal capture assets, not saved presets.
 /// Keep the files and catalog metadata: rigs may still refer to them.
 pub(crate) fn capture_ids(root: &Path) -> std::collections::BTreeSet<String> {

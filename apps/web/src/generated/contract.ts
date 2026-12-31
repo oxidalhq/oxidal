@@ -1272,6 +1272,35 @@ export type VersionAction =
       action: 'delete';
     };
 export type RehearsalStatus = 'prepared' | 'loads_on_recall' | 'blocked';
+export type RestorePhase =
+  'done' | 'receiving' | 'checking' | 'ready' | 'restoring' | 'refused';
+/**
+ * What a line of the review counts.
+ */
+export type RestoreItem =
+  | ('presets' | 'recordings' | 'stems' | 'mixes' | 'song_plans' | 'notes')
+  | 'earlier_versions'
+  | 'captures';
+/**
+ * A group of settings that is joined entry by entry.
+ */
+export type RestoreSettings =
+  | 'set_list'
+  | 'descriptions'
+  | 'midi_map'
+  | 'knob_mappings'
+  | 'folders'
+  | 'boosts'
+  | 'blends'
+  | 'morph'
+  | 'loudness'
+  | 'guitars'
+  | 'venue_eq'
+  | 'block_settings'
+  | 'chord_sheets'
+  | 'song_links'
+  | 'downloaded_captures'
+  | 'taste';
 export type RigAudioAction =
   | {
       command: PluginDefaultsCommand;
@@ -1635,6 +1664,7 @@ export interface Contract {
   audio_probe: AudioProbe;
   audio_probe_result: AudioProbeResult;
   audio_state: AudioState;
+  backup_sizes: BackupSizes;
   bank_loading: BankLoading;
   bank_recall: BankRecall;
   block_settings: BlockSettingsLibrary;
@@ -1729,6 +1759,8 @@ export interface Contract {
   removal_preview: RemovalPreview;
   removal_request: RemovalRequest;
   removal_result: RemovalResult;
+  restore_request: RestoreRequest;
+  restore_status: RestoreStatus;
   rig: Rig;
   rig_audio_command: RigAudioCommand;
   rig_audio_state: RigAudioState;
@@ -2607,6 +2639,28 @@ export interface RigSnapshot {
 export interface NativeSlot {
   position: SlotPosition;
   target: string;
+}
+/**
+ * What a backup would hold now.
+ */
+export interface BackupSizes {
+  /**
+   * About how large the file is without recordings.
+   */
+  library_bytes: number;
+  /**
+   * False when the media storage cannot be read, so recordings and chord
+   * sheets are not saved.
+   */
+  media: boolean;
+  /**
+   * Recordings: backing tracks, dry guitars and reamps.
+   */
+  recordings: number;
+  /**
+   * About how much recordings, stems and mixes add.
+   */
+  recordings_bytes: number;
 }
 export interface BankLoading {
   /**
@@ -5057,6 +5111,93 @@ export interface RemovalResult {
   cleanup_pending: boolean;
   deleted: LibraryReference;
   model_files_deleted: number;
+}
+export interface RestoreRequest {
+  bytes: number;
+  name: string;
+}
+/**
+ * The one load this unit has open.
+ */
+export interface RestoreStatus {
+  restore?: RestoreState | null;
+  /**
+   * An earlier load was confirmed but could not finish at start-up.
+   */
+  unfinished: boolean;
+}
+export interface RestoreState {
+  bytes: number;
+  check_bytes: number;
+  /**
+   * Bytes checked so far, of `check_bytes`.
+   */
+  checked: number;
+  id: string;
+  /**
+   * The file's name on the sending device.
+   */
+  name: string;
+  phase: RestorePhase;
+  reason?: string | null;
+  /**
+   * Bytes confirmed; the next piece starts here.
+   */
+  received: number;
+  review?: RestoreReview | null;
+}
+/**
+ * What loading the backup would do, worked out before anything changes.
+ */
+export interface RestoreReview {
+  add_bytes: number;
+  /**
+   * When the backup was made; unknown for the oldest ones.
+   */
+  created_at?: string | null;
+  items: RestoreCount[];
+  problem_count: number;
+  /**
+   * Files that cannot be used. The rest still loads.
+   */
+  problems: RestoreProblem[];
+  /**
+   * Whether it holds recordings and stems.
+   */
+  recordings: boolean;
+  settings: RestoreJoin[];
+  /**
+   * The Oxidal version that made it.
+   */
+  version?: string | null;
+  /**
+   * The set list, names and versions come over as they are, because none
+   * were made on this unit yet.
+   */
+  whole_set_list: boolean;
+}
+export interface RestoreCount {
+  /**
+   * Not on this unit yet.
+   */
+  add: number;
+  /**
+   * Already on this unit, so skipped.
+   */
+  here: number;
+  item: RestoreItem;
+}
+export interface RestoreProblem {
+  name: string;
+  reason: string;
+}
+export interface RestoreJoin {
+  add: number;
+  /**
+   * Both have it and they differ; this unit's version stays.
+   */
+  kept: number;
+  settings: RestoreSettings;
 }
 export interface RigAudioCommand {
   action: RigAudioAction;

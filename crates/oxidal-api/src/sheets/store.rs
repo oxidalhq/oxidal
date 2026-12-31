@@ -439,6 +439,46 @@ impl Registry {
         true
     }
 
+    /// Adds a backup's chord sheets and links. Sheets and links made here stay.
+    pub(super) fn join(
+        store: &Store,
+        archive: SheetArchive,
+        apply: bool,
+    ) -> Result<oxidal_presets::Joined, SheetError> {
+        validate_contents(archive.schema, &archive.sheets, &archive.links)?;
+        let mut registry = Self::load(store)?;
+        let mut joined = oxidal_presets::Joined::default();
+        for sheet in archive.sheets {
+            match registry.sheets.iter().find(|own| own.id == sheet.id) {
+                None => {
+                    registry.sheets.push(sheet);
+                    joined.added += 1;
+                }
+                Some(own) if own.title != sheet.title || own.source != sheet.source => {
+                    joined.kept += 1;
+                }
+                Some(_) => {}
+            }
+        }
+        for link in archive.links {
+            match registry.links.iter().find(|own| own.target == link.target) {
+                None => {
+                    registry.links.push(link);
+                    joined.added += 1;
+                }
+                Some(own) if own.sheet != link.sheet => joined.kept += 1,
+                Some(_) => {}
+            }
+        }
+        validate_contents(registry.schema, &registry.sheets, &registry.links)?;
+        registry.revision = new_id();
+        registry.bytes()?;
+        if apply && joined.added > 0 {
+            registry.save(store)?;
+        }
+        Ok(joined)
+    }
+
     fn bytes(&self) -> Result<Vec<u8>, SheetError> {
         let bytes = serde_json::to_vec(self).map_err(|_| SheetError::Unavailable)?;
         if bytes.len() > MAX_REGISTRY {

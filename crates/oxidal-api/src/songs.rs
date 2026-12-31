@@ -258,6 +258,33 @@ pub(crate) fn read_mix(store: &Store, source: &str, mix: &str) -> Result<SavedMi
     Ok(record)
 }
 
+/// Whether split stems from a backup are complete, before they join the store.
+pub(crate) fn check_split_folder(dir: &Path, id: &str) -> Result<(), MediaError> {
+    let split: Split = read_json(&dir.join("manifest.json"))?;
+    let bytes = split.frames.checked_mul(8).filter(|&n| n != 0);
+    let complete = split.mode.roles().iter().all(|&role| {
+        fs::symlink_metadata(mixing_file(dir, role))
+            .is_ok_and(|m| m.is_file() && Some(m.len()) == bytes)
+    });
+    if split.id != id || !complete {
+        return Err(MediaError::Invalid("The stems are incomplete".into()));
+    }
+    Ok(())
+}
+
+/// Whether a mix from a backup can be read, before it joins the store.
+pub(crate) fn check_mix_file(path: &Path, id: &str) -> Result<(), MediaError> {
+    let mix: SavedMix = read_json(path)?;
+    if mix.id != id
+        || ![&mix.revision, &mix.asset, &mix.split]
+            .iter()
+            .all(|v| valid_id(v))
+    {
+        return Err(MediaError::Invalid("Invalid saved mix".into()));
+    }
+    Ok(())
+}
+
 pub(crate) fn generated_mix(manifest: &MediaManifest) -> Option<(&str, &str)> {
     let generated = manifest.provenance.as_ref()?.get("splitMix")?;
     Some((

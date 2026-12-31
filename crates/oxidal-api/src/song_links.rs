@@ -5,7 +5,7 @@
 //! Local, revision-checked links between catalog presets and logical mixes.
 use crate::{
     Shared, failure,
-    media::{MediaError, Store, new_id, write_atomic},
+    media::{MediaError, Store, new_id, valid_id, write_atomic},
     media_api::{blocking, no_store, store},
     song_api,
     songs::{self, SongError},
@@ -149,6 +149,43 @@ pub(crate) fn follow(
         &serde_json::to_vec(&record).expect("links serialize"),
     )?;
     Ok(())
+}
+
+/// Adds a backup's links from presets to mixes. A link made here stays.
+/// `theirs` is the backup's own copy of the file.
+pub(crate) fn join(
+    store: &Store,
+    theirs: &std::path::Path,
+    apply: bool,
+) -> Result<oxidal_presets::Joined, MediaError> {
+    let damaged = |error| MediaError::Invalid(format!("Damaged song links: {error}"));
+    let theirs: Records = serde_json::from_slice(&fs::read(theirs)?).map_err(damaged)?;
+    let _write = WRITE.lock().unwrap_or_else(|e| e.into_inner());
+    let mut record = load(store)?;
+    let mut joined = oxidal_presets::Joined::default();
+    for entry in theirs.links {
+        if !valid_id(&entry.mix.source) || !valid_id(&entry.mix.mix) {
+            return Err(MediaError::Invalid("Damaged song links".into()));
+        }
+        match record.links.iter().find(|own| own.target == entry.target) {
+            None => {
+                record.links.push(entry);
+                joined.added += 1;
+            }
+            Some(own) if own.mix.source != entry.mix.source || own.mix.mix != entry.mix.mix => {
+                joined.kept += 1;
+            }
+            Some(_) => {}
+        }
+    }
+    if apply && joined.added > 0 {
+        record.revision = new_id();
+        write_atomic(
+            &path(store),
+            &serde_json::to_vec(&record).expect("links serialize"),
+        )?;
+    }
+    Ok(joined)
 }
 
 fn path(store: &Store) -> PathBuf {

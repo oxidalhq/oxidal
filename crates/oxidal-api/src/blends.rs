@@ -18,7 +18,12 @@ use axum::{
 use oxidal_engine::protocol::{MAX_RELEASE_MS, RigAudioAction, RigAudioCommand};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, io::Write, path::PathBuf, sync::Arc, sync::Mutex};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    io::Write,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
 
 const MAX_BLENDS: usize = 256;
 
@@ -72,6 +77,27 @@ impl Store {
             path,
             value: Mutex::new(value),
         }
+    }
+    /// Adds a backup's blends for presets that were not here before.
+    pub(crate) fn join(
+        &self,
+        other: &Self,
+        here: &BTreeSet<String>,
+        apply: bool,
+    ) -> Result<oxidal_presets::Joined, String> {
+        let mut blends = self.current();
+        // Blends are kept by the bare preset id, boosts by `scenes:` and the id.
+        let here = here
+            .iter()
+            .filter_map(|key| key.strip_prefix("scenes:"))
+            .map(str::to_owned)
+            .collect();
+        let joined = crate::boosts::join_new(&mut blends.blends, &other.current().blends, &here);
+        blends.validate()?;
+        if apply && joined.added > 0 {
+            self.save(blends)?;
+        }
+        Ok(joined)
     }
     fn current(&self) -> Blends {
         self.value.lock().map(|b| b.clone()).unwrap_or_default()
