@@ -27,6 +27,7 @@ vi.mock('./MasterLevel', () => ({
   MasterLevel: () => null,
   OutLevelButton: () => null,
   OutputModeControl: () => null,
+  MasterSteps: () => null,
 }));
 vi.mock('./GuitarSettings', () => ({
   GuitarSettings: () => null,

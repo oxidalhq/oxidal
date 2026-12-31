@@ -19,14 +19,18 @@ import {
   type SetOrder,
   setOrder,
 } from '../../api';
+import { VenueEq } from '../../components/media/VenueEq';
 import { friendlyError } from '../../lib/friendlyError';
+import { leaveScreen } from '../../lib/leaveGuard';
 import { useSessionState } from '../../lib/sessionState';
-import { useMonitorFeed } from '../../monitorFeed';
+import { MasterSteps } from '../../MasterLevel';
+import { refreshMonitorFeed, useMonitorFeed } from '../../monitorFeed';
 import type { BankEntry } from '../../presetChoices';
 import { requestTuner } from '../../tunerNavigation';
 import { useGuitars } from '../../useGuitars';
 import { readFavourites } from '../library/favourites';
 import type { useBankControllers } from '../rig/useBankControllers';
+import { setOutputMute } from './outputMute';
 
 export type GigSession = {
   connected: boolean;
@@ -108,6 +112,7 @@ export function GigStage({
   const [order, setList] = useState<SetOrder>();
   const [notice, setNotice] = useState('');
   const [sending, setSending] = useState(false);
+  const [muting, setMuting] = useState(false);
   const lock = useRef(false);
   const offline = !connected || disconnected;
   const active = state.configured?.revision ?? '';
@@ -248,6 +253,18 @@ export function GigStage({
       setSending(false);
     }
   }
+  async function mute(on: boolean) {
+    setNotice('');
+    setMuting(true);
+    try {
+      await setOutputMute(on);
+    } catch (cause) {
+      setNotice(friendlyError(cause, on ? 'mute the output' : 'unmute'));
+    } finally {
+      refreshMonitorFeed();
+      setMuting(false);
+    }
+  }
   return (
     <GigMode
       full={full}
@@ -266,11 +283,9 @@ export function GigStage({
       status={
         notice ||
         error ||
-        (muted
-          ? 'Output muted'
-          : (input ?? -60) >= 0 || (output ?? -60) >= 0
-            ? 'Clipping'
-            : undefined)
+        (!muted && ((input ?? -60) >= 0 || (output ?? -60) >= 0)
+          ? 'Clipping'
+          : undefined)
       }
       current={current}
       scenes={scenes.map((s) => ({
@@ -343,6 +358,15 @@ export function GigStage({
       }
       onPreset={(id, source) => void choose(id, source)}
       onTuner={requestTuner}
+      sound={{
+        muted: !!muted,
+        busy: muting,
+        onMute: (on) => void mute(on),
+        eq: <VenueEq connected={!offline} gig />,
+        // Offline, a revert cannot reach the device: never hold the player here.
+        leaveEq: (go) => (offline ? go() : leaveScreen(go)),
+        level: <MasterSteps disabled={offline} />,
+      }}
       onRig={onRig}
       onTools={onTools}
     />

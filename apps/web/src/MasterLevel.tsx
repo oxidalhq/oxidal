@@ -15,6 +15,7 @@ import { Slider } from '@oxidal/design-system/components/slider';
 import { Switch } from '@oxidal/design-system/components/switch';
 import { Caption } from '@oxidal/design-system/components/text';
 import { cn } from '@oxidal/design-system/lib/cn';
+import { LevelSteps } from '@oxidal/design-system/patterns/gig-sound';
 import { OutputModePicker } from '@oxidal/design-system/patterns/rig-levels';
 
 import { type UnitLevels, unitLevels } from './api';
@@ -179,6 +180,34 @@ export function MasterLevel({
       extra={extra}
       layout={layout}
     />
+  );
+}
+
+/** The same master level in whole-dB steps, for Gig Mode's large buttons. */
+export function MasterSteps({ disabled = false }: { disabled?: boolean }) {
+  const { supported, levels, error, latest, change } = useMasterLevel();
+  if (!supported) return null;
+  const db = levels?.output_level_db;
+  return (
+    <div className="grid gap-2">
+      <LevelSteps
+        value={db === undefined ? '—' : formatLevel(db)}
+        disabled={disabled || db === undefined}
+        atMin={db !== undefined && db <= LEVEL_MIN}
+        atMax={db !== undefined && db >= LEVEL_MAX}
+        onStep={(direction) => {
+          const from = latest.current?.output_level_db;
+          if (from === undefined) return;
+          change(
+            Math.min(
+              LEVEL_MAX,
+              Math.max(LEVEL_MIN, Math.round(from) + direction),
+            ),
+          );
+        }}
+      />
+      {error && <p role="alert">{error}</p>}
+    </div>
   );
 }
 

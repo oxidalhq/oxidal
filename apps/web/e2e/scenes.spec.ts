@@ -3224,6 +3224,19 @@ test('mixed rig authoring: Focus plays a 12-effect, 10-scene show from Rig and G
     });
     await pads.filter({ hasText: 'Verse' }).first().click();
     await expect(playing).toHaveText('Verse');
+    // The master level is one tap away and leaves the scene alone.
+    await gig.getByRole('button', { name: 'Sound', exact: true }).click();
+    const sound = page.getByRole('dialog', { name: 'Sound', exact: true });
+    await expect(sound.getByRole('button', { name: 'Mute' })).toBeVisible();
+    // The room's EQ opens over Gig Mode, which hides the docks.
+    await sound.getByRole('button', { name: 'Venue EQ' }).click();
+    const room = page.getByRole('dialog', { name: 'Venue EQ', exact: true });
+    await expect(
+      room.getByRole('button', { name: 'Raise Gain' }),
+    ).toBeInViewport();
+    await room.getByRole('button', { name: 'Close Venue EQ' }).click();
+    await expect(room).toHaveCount(0);
+    await expect(playing).toHaveText('Verse');
     await gig.getByRole('button', { name: 'Rig', exact: true }).click();
     if (desktop) await expect(leftDock).toBeVisible();
     await expect(button('Scenes · Verse')).toBeVisible();

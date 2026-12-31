@@ -319,6 +319,7 @@ when the device supports it.
 - **Set list** plays any song in it. One outside the Gapless Bank says **Sound stops while it loads**, and takes the bank out of memory. Unsaved changes stop it from loading.
 - Tap the preset name to search ready Library sounds, browser favourites or the set list. An unprepared song says **Not loaded**. **Gapless Bank** groups the saved order into pages of four. Browsing pages leaves the current sound playing.
 - **Full screen**, beside the sun, hides the browser's address bar. It is also inside the sun's panel, which is where a phone has it in the Rig. It does not keep the screen awake; the sun does. Where the browser has no full screen, the panel explains how to add Oxidal to the Home Screen instead.
+- **Sound** opens the master level in 1 dB steps, **Mute** and **Venue EQ**. They apply to every preset and are not saved in presets. Closing Venue EQ returns to Gig Mode, and asks first when an edit is not saved. While the output is muted, a bar across the screen says so, with **Unmute** beside it.
 - **Tuner** opens the shared tuner. A lost connection marks the last known sound and blocks recalls until the connection recovers.
 
 ## Perform

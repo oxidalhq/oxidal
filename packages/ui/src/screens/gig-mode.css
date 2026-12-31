@@ -105,6 +105,8 @@
   text-align: center;
   flex: 1;
   min-width: 0;
+  width: 100%;
+  container-type: inline-size;
 }
 .gig-cue b {
   font: 700 clamp(16px, 2.8vw, 24px)/1.2 var(--font-mono);
@@ -113,7 +115,23 @@
   letter-spacing: 0.12em;
 }
 .gig-cue h1 {
-  font-size: clamp(44px, min(19vw, 13vh), 132px);
+  /* As large as the room allows, on one line or with one word a line: the
+     phone may be on the floor, about 1.7 m from the player's eyes. */
+  --gig-room: 26vh;
+  --gig-one: min(
+    100cqi / var(--gig-all, 12) / 0.6,
+    var(--gig-room) / var(--gig-single, 1)
+  );
+  --gig-many: min(
+    100cqi / var(--gig-word, 8) / 0.6,
+    var(--gig-room) / var(--gig-lines, 2)
+  );
+  font-size: clamp(
+    32px,
+    max(var(--gig-one), var(--gig-many)),
+    var(--gig-cap, 160px)
+  );
+  overflow-wrap: anywhere;
   font-weight: 740;
   line-height: 1.03;
   letter-spacing: -0.015em;
@@ -178,7 +196,11 @@
   padding: 11px;
 }
 .gig-pads b {
-  font-size: 1.22em;
+  font-size: clamp(38px, 8vh, 76px);
+  line-height: 0.95;
+}
+.gig-bank b {
+  font-size: clamp(38px, 7vh, 64px);
 }
 .gig-pads svg {
   position: absolute;
@@ -193,6 +215,54 @@
 .gig-study footer button {
   flex: auto;
   gap: 5px;
+}
+/* Silence and a lost connection must be seen from standing height. */
+.gig-alarm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 9px;
+  background: var(--foreground);
+  color: var(--background);
+}
+.gig-study .gig-alarm [role='status'] {
+  max-width: none;
+  padding: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  font: 740 clamp(20px, 5.6vw, 34px)/1.1 var(--font-sans);
+}
+.gig-alarm small {
+  font-size: 14px;
+  font-weight: 600;
+}
+.gig-alarm small::before {
+  content: '· ' / '';
+}
+@media (max-width: 519px) {
+  .gig-alarm small {
+    display: block;
+  }
+  .gig-alarm small::before {
+    content: none;
+  }
+}
+.gig-study .gig-alarm button {
+  flex: none;
+}
+.gig-study[data-full] .gig-cue h1 {
+  --gig-room: 17vh;
+}
+.gig-study[data-full] .gig-pads b {
+  font-size: clamp(28px, 5.5vh, 64px);
+}
+.gig-study .gig-alarm button {
+  padding: 0 14px;
+  background: var(--background);
+  color: var(--foreground);
 }
 /* The bank has the whole screen, so its two rows of pads grow to fill it. */
 .gig-bank {
@@ -259,7 +329,7 @@
     padding: 12px;
   }
   .gig-cue h1 {
-    font-size: min(11vw, 14vh);
+    --gig-room: 24vh;
   }
 }
 @media (max-height: 500px) and (min-width: 600px) {
@@ -283,15 +353,7 @@
   .gig-study .gig-pads button {
     min-height: 48px;
     font-size: clamp(17px, 2.45vw, 23px);
-    flex-direction: row;
-    align-items: center;
-    justify-content: start;
-    padding: 6px;
-  }
-  .gig-pads svg {
-    flex-shrink: 0;
-    position: static;
-    margin-left: auto;
+    padding: 6px 10px;
   }
   .gig-info {
     padding-block: 0;
@@ -315,46 +377,88 @@
     gap: 4px;
   }
 }
-@media (max-height: 365px) and (min-width: 600px) {
-  .gig-study {
-    gap: 3px;
-    padding-block: 3px;
-  }
-  .gig-study header {
-    padding-bottom: 1px;
-  }
-  .gig-cue:has(p) {
+/* A phone on its side: the scene and its pads share the height. */
+@media (max-height: 500px) and (min-width: 600px) {
+  .gig-study[aria-label='Gig Mode'] {
     display: grid;
-    grid-template-columns: auto auto;
-    align-content: center;
-    column-gap: 12px;
-    row-gap: 1px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+    column-gap: 14px;
+    height: 100dvh;
+    min-height: 0;
   }
-  .gig-cue:has(p) b {
-    justify-self: end;
-  }
-  .gig-cue:has(p) h1 {
-    justify-self: start;
-  }
-  .gig-cue :is(p, div) {
+  .gig-study > :is(header, footer, .gig-alarm) {
     grid-column: 1 / -1;
-    justify-self: center;
   }
-  .gig-cue p {
-    font-size: 16px;
+  .gig-study > :is(.gig-preset, .gig-live, .gig-role) {
+    grid-column: 1;
   }
-  .gig-cue h1 {
-    font-size: min(9vw, 11vh);
+  .gig-study > .gig-preset {
+    grid-row: 3;
   }
-  .gig-study .gig-pads button {
-    min-height: 44px;
+  .gig-study > .gig-live {
+    grid-row: 4;
+    min-height: 0;
+    flex-direction: column;
+  }
+  .gig-study > .gig-role {
+    grid-row: 5;
+    font-size: 14px;
+  }
+  .gig-study[aria-label='Gig Mode'] > .gig-pads {
+    grid-column: 2;
+    grid-row: 3 / 6;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .gig-study > footer {
+    grid-row: 6;
+  }
+  .gig-study .gig-cue h1 {
+    --gig-room: 23vh;
+  }
+  .gig-study[data-full] .gig-cue h1 {
+    --gig-room: 16vh;
+  }
+  .gig-study[data-alarm] .gig-cue h1 {
+    --gig-room: 20vh;
+  }
+  .gig-study .gig-cue b {
+    font-size: 15px;
+  }
+  .gig-study[data-alarm] .gig-cue :is(div, b),
+  .gig-study[data-full] .gig-cue :is(div, b),
+  .gig-study[data-alarm][data-full] .gig-info,
+  .gig-study .gig-preset strong:not([role]),
+  .gig-study .gig-info > :first-child {
+    display: none;
+  }
+  .gig-study .gig-preset button {
+    font-size: 18px;
+  }
+  .gig-study .gig-alarm {
+    padding-block: 2px;
+  }
+  .gig-study .gig-alarm [role='status'] {
+    font-size: 24px;
+  }
+  .gig-study .gig-pads b {
+    font-size: clamp(30px, 15vh, 60px);
+  }
+  .gig-study[data-alarm] .gig-pads b,
+  .gig-study[data-many] .gig-pads b {
+    font-size: 30px;
+  }
+  .gig-study .gig-info {
+    width: 100%;
   }
 }
 .gig-study [role='status'] {
   white-space: normal;
   max-width: 50%;
 }
-.gig-study[data-scenes='8'] .gig-pads button {
+.gig-study[data-many] .gig-pads button {
   min-height: 48px;
   flex-direction: row;
   align-items: center;
@@ -362,32 +466,22 @@
   padding: 6px;
   font-size: 15px;
 }
-.gig-study[data-scenes='8'] .gig-pads svg {
+.gig-study[data-many] .gig-pads b {
+  font-size: 30px;
+}
+.gig-study[data-many] .gig-pads svg {
   display: none;
 }
-.gig-study[data-scenes='8'] .gig-cue h1 {
-  font-size: min(13vw, 10vh);
+.gig-study[data-many] .gig-cue h1 {
+  --gig-room: 15vh;
 }
-@media (max-height: 500px) and (min-width: 740px) {
-  .gig-study[data-scenes='8'] .gig-pads {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-    gap: 4px;
-  }
-  .gig-study[data-scenes='8'] .gig-pads button {
-    font-size: 13px;
-    gap: 4px;
-    padding: 3px;
-  }
-}
-
-.gig-study[data-scenes='8'] .gig-pads button[aria-pressed='true'] b {
+.gig-study[data-many] .gig-pads button[aria-pressed='true'] b {
   text-decoration: underline double;
   text-underline-offset: 2px;
 }
 
 .gig-study[data-scenes='0'] .gig-cue h1 {
-  overflow-wrap: anywhere;
-  font-size: clamp(30px, min(10vw, 11vh), 92px);
+  --gig-room: 34vh;
 }
 .gig-study header button[aria-label='Gig Mode tools'] {
   font-weight: 740;
@@ -403,8 +497,75 @@
   color: var(--background);
 }
 
+/* More than eight pads scroll by themselves, so the buttons below stay put. */
+.gig-study[data-many='lots'] {
+  height: 100dvh;
+}
+.gig-study[data-many='lots'] > .gig-live {
+  flex-shrink: 0;
+}
+.gig-study[data-many='lots'] > .gig-pads {
+  min-height: 0;
+  overflow-y: auto;
+  /* Room for the focus outline, which scrolling would cut off. */
+  margin: -5px;
+  padding: 5px;
+}
+@media (min-width: 600px) and (min-height: 501px) {
+  .gig-study[data-many] .gig-pads button {
+    min-height: 64px;
+    padding: 10px;
+    gap: 10px;
+    font-size: clamp(16px, 2.2vw, 22px);
+  }
+  .gig-study[data-many] .gig-pads b {
+    font-size: clamp(38px, 5.5vh, 60px);
+  }
+}
+@media (max-height: 500px) and (min-width: 600px) {
+  .gig-study[data-many='lots'] > .gig-pads {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: minmax(48px, 1fr);
+  }
+}
+
 /* Keep the title on the screen centre even when the controls need their own row. */
 @media (max-width: 519px) {
+  /* Four actions fit one row as words. */
+  .gig-study footer button {
+    white-space: nowrap;
+    padding-inline: 4px;
+  }
+  .gig-study footer svg {
+    display: none;
+  }
+  /* Make room for the bar, so the pads stay where they are. */
+  .gig-study .gig-cue h1 {
+    --gig-single: 2;
+  }
+  .gig-study[data-full] .gig-cue h1 {
+    --gig-room: 20vh;
+    --gig-cap: 10vh;
+  }
+  .gig-study[data-alarm] .gig-cue h1 {
+    --gig-room: 24vh;
+    --gig-cap: 13vh;
+  }
+  .gig-study .gig-pads b {
+    font-size: clamp(28px, 7.2vh, 64px);
+  }
+  .gig-study[data-full] .gig-pads b {
+    font-size: clamp(28px, 5.2vh, 48px);
+  }
+  .gig-study[data-many] .gig-pads b {
+    font-size: 30px;
+  }
+  .gig-study[data-alarm] .gig-cue :is(div, b),
+  .gig-study[data-full] .gig-cue :is(div, b),
+  .gig-study[data-alarm='offline'] .gig-info,
+  .gig-study[data-alarm] .gig-facts {
+    display: none;
+  }
   .gig-study header.gig-header {
     grid-template-columns: auto 1fr;
     row-gap: 2px;

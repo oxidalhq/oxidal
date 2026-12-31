@@ -10,8 +10,11 @@ import {
   type RigAudioState,
   type RigDocument,
   sceneNotes,
+  unitLevels,
 } from '../../api';
+import { setLeaveGuard } from '../../lib/leaveGuard';
 import { GigStage } from './GigStage';
+import { setOutputMute } from './outputMute';
 
 vi.mock('../../api', () => ({
   sceneNotes: vi.fn(async () => ({ revision: '', notes: {} })),
@@ -37,12 +40,26 @@ vi.mock('../../api', () => ({
   }),
   recallOccurrence: vi.fn(async () => {}),
   rigAudioState: vi.fn(async () => ({})),
+  unitLevels: vi.fn(async (next?: object) => ({
+    output_level_db: -6,
+    mono: false,
+    ...next,
+  })),
 }));
+vi.unmock('../../MasterLevel');
+vi.mock('../../components/media/VenueEq', () => ({
+  VenueEq: () => <p>EQ editor</p>,
+}));
+const muted = vi.hoisted(() => ({ on: false }));
+vi.mock('./outputMute', () => ({ setOutputMute: vi.fn(async () => {}) }));
 vi.mock('../../monitorFeed', () => ({
+  refreshMonitorFeed: vi.fn(),
+  useMonitorReadings: vi.fn(),
   useMonitorFeed: () => ({
     snapshot: {
       host: { temperature_c: 52 },
       audio: {
+        monitoring: { output_muted: muted.on },
         deadline_misses: 2,
         xruns: 1,
         process_us_p95: 500,
@@ -60,6 +77,7 @@ vi.mock('../../useGuitars', () => ({
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
+  muted.on = false;
   vi.clearAllMocks();
 });
 function gig() {
@@ -225,4 +243,61 @@ it('uses a personal note only on its own preset and scene', async () => {
     />,
   );
   expect(screen.queryByText('Count four')).toBeNull();
+});
+
+it('shows a muted output across the screen and unmutes it there', async () => {
+  muted.on = true;
+  render(<GigStage {...gig()} />);
+  expect(screen.getByText('Output muted')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Unmute' }));
+  expect(setOutputMute).toHaveBeenCalledWith(false);
+});
+it('says why when unmuting fails', async () => {
+  muted.on = true;
+  vi.mocked(setOutputMute).mockRejectedValueOnce(
+    new Error('Nothing is playing, so there is nothing to mute.'),
+  );
+  render(<GigStage {...gig()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Unmute' }));
+  expect(await screen.findByText(/Nothing is playing/)).toBeTruthy();
+});
+it('changes the master level and mutes from Sound', async () => {
+  render(<GigStage {...gig()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Sound' }));
+  await screen.findByText('−6.0 dB');
+  fireEvent.click(screen.getByRole('button', { name: 'Turn down 1 dB' }));
+  expect(await screen.findByText('−7.0 dB')).toBeTruthy();
+  expect(vi.mocked(unitLevels).mock.lastCall?.[0]).toMatchObject({
+    output_level_db: -7,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Mute' }));
+  expect(setOutputMute).toHaveBeenCalledWith(true);
+});
+it('opens Venue EQ over Gig Mode and asks before dropping an unsaved edit', () => {
+  const asked = vi.fn();
+  const forget = setLeaveGuard((go) => {
+    asked(go);
+    return true;
+  });
+  render(<GigStage {...gig()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Sound' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Venue EQ' }));
+  expect(screen.getByText('EQ editor')).toBeTruthy();
+  const close = screen.getByRole('button', { name: 'Close Venue EQ' });
+  fireEvent.click(close);
+  expect(asked).toHaveBeenCalledOnce();
+  expect(screen.getByText('EQ editor')).toBeTruthy();
+  forget();
+  fireEvent.click(close);
+  expect(screen.queryByText('EQ editor')).toBeNull();
+});
+it('never holds the player in Venue EQ while the connection is lost', () => {
+  const forget = setLeaveGuard(() => true);
+  const { rerender } = render(<GigStage {...gig()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Sound' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Venue EQ' }));
+  rerender(<GigStage {...gig()} connected={false} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Close Venue EQ' }));
+  expect(screen.queryByText('EQ editor')).toBeNull();
+  forget();
 });

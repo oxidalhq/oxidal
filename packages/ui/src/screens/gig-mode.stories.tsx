@@ -10,8 +10,12 @@ import { FullscreenContext } from '../lib/fullscreen';
 import { ScreenAwakeContext, type WakeStatus } from '../lib/screen-awake';
 import { atlas, bank } from '../patterns/gig-guides';
 import { GigMode } from '../patterns/gig-mode';
+import { LevelSteps } from '../patterns/gig-sound';
 import { SceneNote } from '../patterns/scene-note';
 import { useWakePreview } from '../patterns/screen-awake.demo';
+import { VenueEq } from '../widgets/venue-eq';
+import { VENUE_PROFILES } from '../widgets/venue-eq.data';
+
 const readings = [
   'DSP 58%',
   'Late 0',
@@ -34,6 +38,8 @@ type Case =
   | 'Floor view'
   | 'No MIDI'
   | 'No scenes'
+  | 'Six scenes'
+  | 'Twelve scenes'
   | 'Long names';
 type Props = { full: boolean; scenario: Case; wake?: WakeStatus };
 
@@ -42,6 +48,13 @@ const library = [
   ...bank.map(({ slot, name }, index) => ({ id: slot, name, index })),
 ];
 const setOrder = [1, 8, 0, 11];
+const show = [
+  ...atlas,
+  { title: 'Intro Swell', cue: 'Roll the volume in slowly' },
+  { title: 'Verse', cue: 'Pick lightly near the neck' },
+  { title: 'Breakdown', cue: 'Leave space for the vocal' },
+  { title: 'Last Chorus', cue: 'Everything open' },
+];
 const favourites = [-1, 0, 8];
 function GigPreview({
   full,
@@ -67,6 +80,8 @@ function GigPreview({
   );
   const [panel, setPanel] = useState('');
   const [notice, setNotice] = useState('');
+  const [muted, setMuted] = useState(scenario === 'Muted');
+  const [master, setMaster] = useState(-6);
   const [rig, setRig] = useState(scenario === 'Library' ? -1 : floor ? 24 : 0);
 
   const active = bank[rig];
@@ -77,7 +92,12 @@ function GigPreview({
   const position = setOrder.indexOf(rig);
   const list = inSet && position >= 0;
   const next = bank[setOrder[position + 1] ?? -1];
-  const choices = active?.scenes ?? atlas;
+  const choices =
+    scenario === 'Six scenes'
+      ? atlas.slice(0, 6)
+      : scenario === 'Twelve scenes'
+        ? show
+        : (active?.scenes ?? atlas);
   const name = outside
     ? 'All-Night Atlas'
     : scenario === 'Long names' && rig === 0
@@ -147,11 +167,25 @@ function GigPreview({
                 ? position + 1 + '/' + setOrder.length
                 : (active?.slot ?? '')
           }
-          status={scenario === 'Muted' ? 'Output muted' : notice}
+          status={notice}
+          sound={{
+            muted,
+            onMute: setMuted,
+            eq: <VenueEq profiles={VENUE_PROFILES} gig />,
+            level: (
+              <LevelSteps
+                value={(master < 0 ? '−' : '+') + Math.abs(master) + '.0 dB'}
+                disabled={offline}
+                atMin={master <= -60}
+                atMax={master >= 12}
+                onStep={(by) => setMaster(master + by)}
+              />
+            ),
+          }}
           offline={offline}
           readings={readings}
           input={-12}
-          output={scenario === 'Muted' ? -60 : -6}
+          output={muted ? -60 : -6}
           role={
             scenario === 'No scenes'
               ? 'Single sound'
@@ -252,6 +286,8 @@ const meta = {
         'No MIDI',
         'Long names',
         'No scenes',
+        'Six scenes',
+        'Twelve scenes',
       ],
     },
   },
@@ -393,7 +429,78 @@ export const SongOutsideTheBank: Story = {
 };
 export const LongName: Story = { args: { scenario: 'Long names', full: true } };
 export const SingleSound: Story = { args: { scenario: 'No scenes' } };
-export const Muted: Story = { args: { scenario: 'Muted' } };
+export const SixScenes: Story = { args: { scenario: 'Six scenes' } };
+/** Every pad of a long preset can be reached and played. */
+export const TwelveScenes: Story = {
+  args: { scenario: 'Twelve scenes' },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement);
+    const last = screen.getByRole('button', { name: /Last Chorus/ });
+    last.scrollIntoView({ block: 'nearest' });
+    await userEvent.click(last);
+    await expect(last).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      screen.getByRole('heading', { level: 1, name: 'Last Chorus' }),
+    ).toBeVisible();
+  },
+};
+export const Muted: Story = {
+  args: { scenario: 'Muted' },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement);
+    await expect(screen.getByRole('status')).toHaveTextContent('Output muted');
+    await expect(screen.getByRole('button', { name: 'Unmute' })).toBeVisible();
+  },
+};
+/** Unmuting clears the bar and leaves the scene and its pads as they were. */
+export const Unmute: Story = {
+  args: { scenario: 'Muted' },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement);
+    await userEvent.click(screen.getByRole('button', { name: 'Unmute' }));
+    await expect(screen.queryByText('Output muted')).toBeNull();
+    await expect(
+      screen.getByRole('button', { name: /Brutal/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  },
+};
+/** Volume, Mute and Venue EQ between songs, without leaving Gig Mode. */
+export const Sound: Story = {
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement);
+    await userEvent.click(screen.getByRole('button', { name: 'Sound' }));
+    const sheet = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+        name: 'Sound',
+      }),
+    );
+    await userEvent.click(
+      sheet.getByRole('button', { name: 'Turn down 1 dB' }),
+    );
+    await expect(sheet.getByText('−7.0 dB')).toBeVisible();
+    await userEvent.click(sheet.getByRole('button', { name: 'Mute' }));
+    await expect(
+      sheet.getByRole('button', { name: 'Muted · Tap to unmute' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  },
+};
+/** Venue EQ opens over Gig Mode at every width, and closing it returns there. */
+export const VenueEqFromSound: Story = {
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(screen.getByRole('button', { name: 'Sound' }));
+    await userEvent.click(
+      await body.findByRole('button', { name: 'Venue EQ' }),
+    );
+    const close = await body.findByRole('button', { name: 'Close Venue EQ' });
+    await userEvent.click(close);
+    await expect(body.queryByRole('dialog')).toBeNull();
+    await expect(
+      screen.getByRole('heading', { level: 1, name: 'Brutal' }),
+    ).toBeVisible();
+  },
+};
 export const MissingMidi: Story = { args: { scenario: 'No MIDI' } };
 export const Waiting: Story = {
   args: { scenario: 'Partial bank' },

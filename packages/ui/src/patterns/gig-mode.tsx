@@ -10,9 +10,16 @@ import {
   Guitar,
   List,
   MusicNote,
+  SpeakerHigh,
   SquaresFour,
 } from '@phosphor-icons/react';
-import { useState } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import '../screens/gig-mode.css';
 import { Button } from '../components/ui/button';
@@ -25,6 +32,7 @@ import {
 import { FocusPresetList } from '../patterns/focus-preset-list';
 import { SegmentMeter } from '../widgets/segment-meter';
 import { FullscreenButton } from './fullscreen-button';
+import { GigSound } from './gig-sound';
 import { ScreenAwakeButton } from './screen-awake';
 
 type Source = 'Library' | 'Set list' | 'Favourites';
@@ -59,7 +67,32 @@ export type GigProps = {
   onTuner: () => void;
   openPicker?: boolean;
   onTools?: () => void;
+  /** Output controls, one tap away. Left out: no Sound button. */
+  sound?: {
+    muted: boolean;
+    /** While a mute or unmute is on its way to the device. */
+    busy?: boolean;
+    onMute: (muted: boolean) => void;
+    /** The Venue EQ editor, shown over Gig Mode. */
+    eq: ReactNode;
+    /** Asks first when the EQ has an unsaved edit. */
+    leaveEq?: (go: () => void) => void;
+    /** The master level, from the app that owns it. */
+    level: ReactNode;
+  };
 };
+/** A, B … Z, then 27, 28. */
+const sceneLetter = (i: number) =>
+  i < 26 ? String.fromCharCode(65 + i) : String(i + 1);
+/** Word lengths let the stylesheet size a name to the room it has. */
+function fit(name: string) {
+  const words = name.split(/\s+/).map((word) => word.length);
+  return {
+    '--gig-all': Math.max(3, name.length),
+    '--gig-word': Math.max(3, ...words),
+    '--gig-lines': Math.min(3, words.length),
+  } as CSSProperties;
+}
 export function GigMode({
   name,
   badge,
@@ -89,11 +122,20 @@ export function GigMode({
   onTuner,
   openPicker,
   onTools,
+  sound,
 }: GigProps) {
   const [source, setSource] = useState<Source | null>(
     openPicker ? 'Library' : null,
   );
   const [help, setHelp] = useState(false);
+  const [mixing, setMixing] = useState(false);
+  const pads = useRef<HTMLDivElement>(null);
+  // A footswitch can choose a scene whose pad has scrolled out of view.
+  useEffect(() => {
+    pads.current
+      ?.querySelector('[aria-pressed="true"]')
+      ?.scrollIntoView?.({ block: 'nearest' });
+  }, [current]);
   const [bankOpen, setBankOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [lastBank, setLastBank] = useState(0);
@@ -111,6 +153,7 @@ export function GigMode({
         : library;
   const scene = choices[current];
   const alert = offline ? 'Connection lost · Last known sound' : status;
+  const silent = !offline && sound?.muted;
   function openBank() {
     setPage(Math.floor(lastBank / 4));
     setSource(null);
@@ -193,6 +236,11 @@ export function GigMode({
     <section
       className="gig-study"
       data-scenes={choices.length}
+      data-many={
+        choices.length > 8 ? 'lots' : choices.length > 4 ? 'some' : undefined
+      }
+      data-full={details || undefined}
+      data-alarm={offline ? 'offline' : silent ? 'muted' : undefined}
       aria-label="Gig Mode"
     >
       <header className="gig-header">
@@ -233,17 +281,37 @@ export function GigMode({
           <span>{name}</span>
           <CaretDown aria-hidden="true" className="shrink-0" />
         </button>
-        {alert ? (
+        {offline ? null : alert ? (
           <strong role="status">{alert}</strong>
-        ) : (
+        ) : silent ? null : (
           <strong>{loaded}</strong>
         )}
       </div>
+      {(offline || silent) && (
+        <div className="gig-alarm">
+          <strong role="status">
+            {offline ? (
+              <>
+                Connection lost <small>Last known sound</small>
+              </>
+            ) : (
+              'Output muted'
+            )}
+          </strong>
+          {offline ? (
+            <button onClick={() => setHelp(true)}>Reconnect</button>
+          ) : (
+            <button disabled={sound?.busy} onClick={() => sound?.onMute(false)}>
+              Unmute
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="gig-live">
         <div className="gig-cue">
-          {scene && <b>Scene {String.fromCharCode(65 + current)}</b>}
-          <h1>{scene?.title ?? name}</h1>
+          {scene && <b>Scene {sceneLetter(current)}</b>}
+          <h1 style={fit(scene?.title ?? name)}>{scene?.title ?? name}</h1>
           {scene?.cue && <p aria-label="How to play it">{scene.cue}</p>}
           {guitar && (
             <div>
@@ -270,7 +338,7 @@ export function GigMode({
         <span>{role}</span>
         <span>{offline ? 'MIDI unknown' : midi}</span>{' '}
       </div>
-      <div className="gig-pads">
+      <div className="gig-pads" ref={pads}>
         {choices.map(({ title }, i) => (
           <button
             key={i}
@@ -278,8 +346,8 @@ export function GigMode({
             aria-pressed={current === i}
             onClick={() => onScene(i)}
           >
-            <b>{String.fromCharCode(65 + i)}</b>
-            {title}
+            <b>{sceneLetter(i)}</b>
+            <span>{title}</span>
             {current === i && <Check aria-hidden="true" />}
           </button>
         ))}
@@ -289,12 +357,17 @@ export function GigMode({
           <SquaresFour />
           Gapless Bank
         </button>
-        {offline ? (
-          <button onClick={() => setHelp(true)}>Reconnect</button>
-        ) : (
-          <button disabled={disabled} onClick={() => setSource('Set list')}>
-            <List />
-            Set list
+        <button
+          disabled={offline || disabled}
+          onClick={() => setSource('Set list')}
+        >
+          <List />
+          Set list
+        </button>
+        {sound && (
+          <button onClick={() => setMixing(true)}>
+            <SpeakerHigh />
+            Sound
           </button>
         )}
         <button onClick={onTuner}>
@@ -302,6 +375,18 @@ export function GigMode({
           Tuner
         </button>
       </footer>
+      {sound && mixing && (
+        <GigSound
+          muted={sound.muted}
+          busy={sound.busy}
+          offline={offline}
+          level={sound.level}
+          onMute={sound.onMute}
+          eq={sound.eq}
+          leaveEq={sound.leaveEq}
+          onClose={() => setMixing(false)}
+        />
+      )}
       {help && (
         <Sheet open onOpenChange={setHelp}>
           <SheetContent onOpenChange={setHelp}>
