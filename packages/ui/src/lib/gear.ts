@@ -78,6 +78,7 @@ const EFFECT_METAL: Record<OxidalEffectId, Metal> = {
   wah: 'brass',
   filter: 'brass',
   eq: 'brass',
+  hum: 'brass',
   swell: 'aluminium',
   gate: 'aluminium',
   pitch: 'aluminium',

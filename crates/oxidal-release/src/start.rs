@@ -21,6 +21,7 @@ const EFFECTS: &[&str] = &[
     "fuzz",
     "gate",
     "hold",
+    "hum",
     "moment",
     "motion",
     "overdrive",

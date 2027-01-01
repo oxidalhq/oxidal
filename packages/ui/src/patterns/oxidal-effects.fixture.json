@@ -2079,5 +2079,83 @@
         "input": true
       }
     ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:hum#mono",
+    "name": "Oxidal Hum (Mono)",
+    "category": "Filter",
+    "comment": "Learns mains hum while the guitar is quiet and takes it away, also while a note plays. Leave the strings quiet for two seconds after loading a preset. Mains is the frequency: Auto finds 50 or 60 Hz. Amount is how much of the hum is taken away. Harmonics is how many multiples of the mains frequency are treated: more for a buzzing hum. Threshold is the level under which it learns: set it just above the hum. Put it first, before any distortion. In a long passage without a pause the hum slowly comes back, until the next pause. It does not treat hiss. At Amount 0 the signal is untouched. No latency.",
+    "ports": [
+      {
+        "symbol": "mains",
+        "control": true,
+        "input": true,
+        "scale_points": [
+          {
+            "label": "Auto"
+          },
+          {
+            "label": "50 Hz"
+          },
+          {
+            "label": "60 Hz"
+          }
+        ]
+      },
+      {
+        "symbol": "amount",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "harmonics",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "threshold",
+        "control": true,
+        "input": true
+      }
+    ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:hum#stereo",
+    "name": "Oxidal Hum (Stereo)",
+    "category": "Filter",
+    "comment": "Learns mains hum while the guitar is quiet and takes it away, also while a note plays. Leave the strings quiet for two seconds after loading a preset. Mains is the frequency: Auto finds 50 or 60 Hz. Amount is how much of the hum is taken away. Harmonics is how many multiples of the mains frequency are treated: more for a buzzing hum. Threshold is the level under which it learns: set it just above the hum. Put it first, before any distortion. In a long passage without a pause the hum slowly comes back, until the next pause. It does not treat hiss. At Amount 0 the signal is untouched. No latency.",
+    "ports": [
+      {
+        "symbol": "mains",
+        "control": true,
+        "input": true,
+        "scale_points": [
+          {
+            "label": "Auto"
+          },
+          {
+            "label": "50 Hz"
+          },
+          {
+            "label": "60 Hz"
+          }
+        ]
+      },
+      {
+        "symbol": "amount",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "harmonics",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "threshold",
+        "control": true,
+        "input": true
+      }
+    ]
   }
 ]

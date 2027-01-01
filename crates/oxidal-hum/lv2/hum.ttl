@@ -1,0 +1,37 @@
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+@prefix lv2: <http://lv2plug.in/ns/lv2core#> .
+@prefix doap: <http://usefulinc.com/ns/doap#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix units: <http://lv2plug.in/ns/extensions/units#> .
+
+# @see docs/native-hum.md
+<urn:oxidal:plugin:hum#mono> a lv2:Plugin, lv2:FilterPlugin ;
+    doap:name "Oxidal Hum (Mono)" ; doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
+    rdfs:comment "Learns mains hum while the guitar is quiet and takes it away, also while a note plays. Leave the strings quiet for two seconds after loading a preset. Mains is the frequency: Auto finds 50 or 60 Hz. Amount is how much of the hum is taken away. Harmonics is how many multiples of the mains frequency are treated: more for a buzzing hum. Threshold is the level under which it learns: set it just above the hum. Put it first, before any distortion. In a long passage without a pause the hum slowly comes back, until the next pause. It does not treat hiss. At Amount 0 the signal is untouched. No latency." ;
+    lv2:minorVersion 0 ; lv2:microVersion 1 ; lv2:optionalFeature lv2:hardRTCapable ;
+    lv2:port
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "mains" ; lv2:name "Mains" ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:default 0 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+        lv2:scalePoint [ rdfs:label "Auto" ; rdf:value 0 ], [ rdfs:label "50 Hz" ; rdf:value 1 ], [ rdfs:label "60 Hz" ; rdf:value 2 ] ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "amount" ; lv2:name "Amount" ; lv2:minimum 0 ; lv2:maximum 100 ; lv2:default 100 ; units:unit units:pc ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "harmonics" ; lv2:name "Harmonics" ; lv2:minimum 1 ; lv2:maximum 32 ; lv2:default 16 ; lv2:portProperty lv2:integer ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "threshold" ; lv2:name "Threshold" ; lv2:minimum -90 ; lv2:maximum -20 ; lv2:default -50 ; units:unit units:db ],
+      [ a lv2:InputPort, lv2:AudioPort ; lv2:index 4 ; lv2:symbol "in_l" ; lv2:name "Input" ],
+      [ a lv2:OutputPort, lv2:AudioPort ; lv2:index 5 ; lv2:symbol "out_l" ; lv2:name "Output" ] .
+
+<urn:oxidal:plugin:hum#stereo> a lv2:Plugin, lv2:FilterPlugin ;
+    doap:name "Oxidal Hum (Stereo)" ; doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
+    rdfs:comment "Learns mains hum while the guitar is quiet and takes it away, also while a note plays. Leave the strings quiet for two seconds after loading a preset. Mains is the frequency: Auto finds 50 or 60 Hz. Amount is how much of the hum is taken away. Harmonics is how many multiples of the mains frequency are treated: more for a buzzing hum. Threshold is the level under which it learns: set it just above the hum. Put it first, before any distortion. In a long passage without a pause the hum slowly comes back, until the next pause. It does not treat hiss. At Amount 0 the signal is untouched. No latency." ;
+    lv2:minorVersion 0 ; lv2:microVersion 1 ; lv2:optionalFeature lv2:hardRTCapable ;
+    lv2:port
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "mains" ; lv2:name "Mains" ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:default 0 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+        lv2:scalePoint [ rdfs:label "Auto" ; rdf:value 0 ], [ rdfs:label "50 Hz" ; rdf:value 1 ], [ rdfs:label "60 Hz" ; rdf:value 2 ] ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "amount" ; lv2:name "Amount" ; lv2:minimum 0 ; lv2:maximum 100 ; lv2:default 100 ; units:unit units:pc ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "harmonics" ; lv2:name "Harmonics" ; lv2:minimum 1 ; lv2:maximum 32 ; lv2:default 16 ; lv2:portProperty lv2:integer ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "threshold" ; lv2:name "Threshold" ; lv2:minimum -90 ; lv2:maximum -20 ; lv2:default -50 ; units:unit units:db ],
+      [ a lv2:InputPort, lv2:AudioPort ; lv2:index 4 ; lv2:symbol "in_l" ; lv2:name "Input left" ],
+      [ a lv2:InputPort, lv2:AudioPort ; lv2:index 5 ; lv2:symbol "in_r" ; lv2:name "Input right" ],
+      [ a lv2:OutputPort, lv2:AudioPort ; lv2:index 6 ; lv2:symbol "out_l" ; lv2:name "Output left" ],
+      [ a lv2:OutputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "out_r" ; lv2:name "Output right" ] .

@@ -1063,6 +1063,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxidal-hum"
+version = "1.0.0"
+dependencies = [
+ "oxidal-dsp",
+ "oxidal-lv2-plugin",
+]
+
+[[package]]
 name = "oxidal-lv2"
 version = "1.0.0"
 dependencies = [

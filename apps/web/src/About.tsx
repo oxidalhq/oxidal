@@ -227,8 +227,8 @@ export function About({ audio }: { audio?: string } = {}) {
         </Title>
         <Caption>
           Bloom, Echo, Motion, Moment, Sustain, Fuzz, Wah, Filter, Gate,
-          Compressor, EQ and Overdrive are written in Rust. Hold and Swell are
-          native plugins. Their algorithm references are documented with the
+          Compressor, EQ, Overdrive and Hum are written in Rust. Hold and Swell
+          are native plugins. Their algorithm references are documented with the
           source. Pitch uses a third-party engine.
         </Caption>
         <dl className="m-0 grid">

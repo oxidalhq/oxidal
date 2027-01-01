@@ -82,6 +82,11 @@ const RUST = {
     'M34 72C38 52 42 50 52 50S66 52 70 72 76 94 86 94 100 92 104 72 110 50 120 50 132 52 136 72',
     10,
   ),
+  // A steady wave that is cut out of the middle.
+  hum:
+    line('M30 72q7-24 14 0t14 0', 8) +
+    line('M58 72H112', 3) +
+    line('M112 72q7-24 14 0t14 0', 8),
 };
 
 const pedalKnob = (x, y, r) =>

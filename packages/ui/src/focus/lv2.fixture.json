@@ -4343,6 +4343,54 @@
     ]
   },
   {
+    "uri": "urn:oxidal:plugin:hum#stereo",
+    "name": "Oxidal Hum (Stereo)",
+    "category": "Filter",
+    "ports": [
+      {
+        "symbol": "mains",
+        "name": "Mains",
+        "min": 0,
+        "max": 2,
+        "default": 0,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "Auto" },
+          { "value": 1, "label": "50 Hz" },
+          { "value": 2, "label": "60 Hz" }
+        ]
+      },
+      {
+        "symbol": "amount",
+        "name": "Amount",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "harmonics",
+        "name": "Harmonics",
+        "min": 1,
+        "max": 32,
+        "default": 16,
+        "integer": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "threshold",
+        "name": "Threshold",
+        "min": -90,
+        "max": -20,
+        "default": -50,
+        "unit": "dB",
+        "kind": "range"
+      }
+    ]
+  },
+  {
     "uri": "urn:oxidal:plugin:wah#stereo",
     "name": "Oxidal Wah (Stereo)",
     "category": "Filter",

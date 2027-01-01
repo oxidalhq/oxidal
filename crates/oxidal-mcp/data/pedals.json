@@ -144,5 +144,15 @@
     "stereo": "Each side is clipped on its own.",
     "watch": "It is not neutral at drive 0, so switch it off for the clean sound. As a boost, keep drive low and raise level.",
     "first_controls": ["drive", "body", "level"]
+  },
+  "hum": {
+    "kind": "noise",
+    "place": "first, before any gate, drive, fuzz or amp",
+    "latency": "none",
+    "tail": "none",
+    "input_level": "It learns only below threshold, so that must be above the hum and below normal playing.",
+    "stereo": "Each side has its own hum, with one shared frequency.",
+    "watch": "It must hear quiet moments with the hum in them. A gate before it, also the one in the guitar's profile, makes it forget the hum. It does not treat hiss. Keep the strings quiet for two seconds after loading.",
+    "first_controls": ["threshold", "harmonics", "mains"]
   }
 }

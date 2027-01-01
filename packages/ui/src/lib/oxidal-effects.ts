@@ -127,6 +127,13 @@ export const OXIDAL_EFFECTS: readonly OxidalEffect[] = [
     glyph: 'od',
   },
   {
+    id: 'hum',
+    name: 'Hum',
+    kind: 'Hum remover',
+    summary: 'Learns mains hum in the pauses and takes it away as you play.',
+    glyph: 'lpf',
+  },
+  {
     id: 'pitch',
     name: 'Pitch',
     kind: 'Pitch shift',

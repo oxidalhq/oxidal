@@ -43,6 +43,7 @@ pages! {
     "oxidal/compressor": "Compressor in detail",
     "oxidal/eq": "EQ in detail",
     "oxidal/overdrive": "Overdrive in detail",
+    "oxidal/hum": "Hum in detail",
     "oxidal/scenes": "Mixed rigs, scenes, tails, stomp groups and sleeping paths",
     "oxidal/morph": "Morph between scenes",
     "oxidal/preset-format": "The full preset format",

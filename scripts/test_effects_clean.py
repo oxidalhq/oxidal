@@ -13,12 +13,13 @@ CRATES = [
     'oxidal-dsp', 'oxidal-lv2-plugin', 'oxidal-bloom', 'oxidal-sustain',
     'oxidal-echo', 'oxidal-motion', 'oxidal-moment', 'oxidal-fuzz', 'oxidal-wah',
     'oxidal-filter', 'oxidal-gate', 'oxidal-compressor', 'oxidal-eq', 'oxidal-overdrive',
+    'oxidal-hum',
 ]
 # Earlier original effects in C++.
 NATIVE = ['hold', 'swell']
 # Effects whose REFERENCES.md must match its table to its numbered list.
 NUMBERED_REFERENCES = [
-    'oxidal-gate', 'oxidal-compressor', 'oxidal-eq', 'oxidal-overdrive',
+    'oxidal-gate', 'oxidal-compressor', 'oxidal-eq', 'oxidal-overdrive', 'oxidal-hum',
 ]
 NAMES = re.compile(
     r'strymon|big ?sky|capistan|volante|sustainiac|freqout|guitarix|freeverb|'

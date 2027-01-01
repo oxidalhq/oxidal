@@ -42,6 +42,7 @@ const docs = {
   fuzz: 'native-fuzz',
   gate: 'native-gate',
   hold: 'native-hold',
+  hum: 'native-hum',
   moment: 'native-moment',
   motion: 'native-motion',
   overdrive: 'native-overdrive',

@@ -14494,6 +14494,156 @@
     "unsupported": null
   },
   {
+    "name": "Oxidal Hum (Stereo)",
+    "uri": "urn:oxidal:plugin:hum#stereo",
+    "category": "Filter",
+    "ports": [
+      {
+        "index": 0,
+        "symbol": "mains",
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": true,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": 0.0,
+        "maximum": 2.0,
+        "default": 0.0,
+        "scale_points": [
+          {
+            "value": 0.0,
+            "label": "Auto"
+          },
+          {
+            "value": 1.0,
+            "label": "50 Hz"
+          },
+          {
+            "value": 2.0,
+            "label": "60 Hz"
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "symbol": "amount",
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": 0.0,
+        "maximum": 100.0,
+        "default": 100.0
+      },
+      {
+        "index": 2,
+        "symbol": "harmonics",
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": true,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": 1.0,
+        "maximum": 32.0,
+        "default": 16.0
+      },
+      {
+        "index": 3,
+        "symbol": "threshold",
+        "audio": false,
+        "control": true,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": -90.0,
+        "maximum": -20.0,
+        "default": -50.0
+      },
+      {
+        "index": 4,
+        "symbol": "in_l",
+        "audio": true,
+        "control": false,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": null,
+        "maximum": null,
+        "default": null
+      },
+      {
+        "index": 5,
+        "symbol": "in_r",
+        "audio": true,
+        "control": false,
+        "atom": false,
+        "input": true,
+        "output": false,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": null,
+        "maximum": null,
+        "default": null
+      },
+      {
+        "index": 6,
+        "symbol": "out_l",
+        "audio": true,
+        "control": false,
+        "atom": false,
+        "input": false,
+        "output": true,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": null,
+        "maximum": null,
+        "default": null
+      },
+      {
+        "index": 7,
+        "symbol": "out_r",
+        "audio": true,
+        "control": false,
+        "atom": false,
+        "input": false,
+        "output": true,
+        "integer": false,
+        "toggled": false,
+        "logarithmic": false,
+        "latency": false,
+        "minimum": null,
+        "maximum": null,
+        "default": null
+      }
+    ],
+    "unsupported": null
+  },
+  {
     "name": "Oxidal Wah (Stereo)",
     "uri": "urn:oxidal:plugin:wah#stereo",
     "category": "Filter",

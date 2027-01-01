@@ -18,6 +18,8 @@ struct Path {
     /// Oxidal's delays and reverbs before any amp.
     unamped: BTreeSet<String>,
     reverbs: BTreeSet<String>,
+    /// Gates and blocks that distort, which Hum cannot work after.
+    before_hum: BTreeSet<String>,
     amp: bool,
 }
 
@@ -58,6 +60,7 @@ impl Review<'_> {
             out.ringing.extend(path.ringing);
             out.unamped.extend(path.unamped);
             out.reverbs.extend(path.reverbs);
+            out.before_hum.extend(path.before_hum);
             out.amp |= path.amp;
         }
         out
@@ -126,6 +129,18 @@ impl Review<'_> {
                     );
                 }
             }
+            "hum" => {
+                if path.amp {
+                    path.before_hum.insert("the amp".to_owned());
+                }
+                for first in path.before_hum.clone() {
+                    self.say(
+                        &[label, &first],
+                        "Hum comes after a gate or a block that distorts. After a gate it forgets the hum, and distortion mixes hum with the notes.",
+                        format!("Move {label} to the start of the chain."),
+                    );
+                }
+            }
             "fuzz" | "wah" | "overdrive" if path.amp => self.say(
                 &[label],
                 "It is after the amp. It usually goes before it.",
@@ -135,6 +150,9 @@ impl Review<'_> {
                 self.loud.insert(label.to_owned());
             }
             _ => {}
+        }
+        if ["gate", "fuzz", "overdrive"].contains(&name) {
+            path.before_hum.insert(label.to_owned());
         }
         if ["echo", "bloom", "hold", "moment"].contains(&name) {
             path.ringing.insert(label.to_owned());
@@ -324,6 +342,7 @@ mod tests {
             "hold",
             "compressor",
             "overdrive",
+            "hum",
         ]
         .map(|n| json!({"uri": format!("urn:oxidal:plugin:{n}#stereo"), "name": n, "ports": []}))
         .into();
@@ -372,6 +391,21 @@ mod tests {
             all.contains("after the amp") && all.contains("One reverb feeds another"),
             "{all}"
         );
+    }
+    #[test]
+    fn hum_belongs_before_gates_and_distortion() {
+        let rig = |chain: Value| json!({"after": chain, "scenes": [{"name": "A"}]});
+        let good = rig(
+            json!([fx("hum"), fx("gate"), fx("compressor"), fx("overdrive"), {"gear": CLEAN}, fx("echo")]),
+        );
+        assert!(found(&good).is_empty(), "{:?}", found(&good));
+        for first in [fx("gate"), fx("overdrive"), json!({"gear": CLEAN})] {
+            let all = found(&rig(json!([first, fx("hum")])));
+            assert!(
+                all.len() == 1 && all[0].contains("forgets the hum"),
+                "{all:?}"
+            );
+        }
     }
     #[test]
     fn a_compressor_after_a_tail_is_found() {
