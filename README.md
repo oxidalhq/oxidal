@@ -268,22 +268,23 @@ Blues. In **Manual** mode, rig and scene switches keep their own assignments.
 
 ### Effects
 
-Twelve effects are built in. Each works in mono or stereo.
+Thirteen effects are built in. Each works in mono or stereo.
 
-| Effect                            | What it does                                                                               |
-| --------------------------------- | ------------------------------------------------------------------------------------------ |
-| [Bloom](docs/native-bloom.md)     | Reverb with eight voices, including room, hall, plate and spring.                          |
-| [Echo](docs/native-echo.md)       | Delay of up to four seconds, set in tempo divisions, with hold.                            |
-| [Motion](docs/native-motion.md)   | Nine kinds of modulation, including chorus, flanger, phaser and vibe.                      |
-| [Moment](docs/native-moment.md)   | Catches the phrase you just played, then slows, reverses or stretches the loop.            |
-| [Sustain](docs/native-sustain.md) | Holds a note or chord steady until you mute it or play the next one.                       |
-| [Fuzz](docs/native-fuzz.md)       | Two fuzz voices, a clean blend and a Bias that makes notes sputter.                        |
-| [Wah](docs/native-wah.md)         | Opens with your picking, rocks in time, or stays at a position saved with a scene.         |
-| [Filter](docs/native-filter.md)   | Low cut and high cut in one block, with three slopes and resonance.                        |
-| [Gate](docs/native-gate.md)       | Quiets hiss and hum when you stop playing, by as much as you set.                          |
-| [Hold](docs/native-hold.md)       | Freezes a ringing note or chord as a drone to play over.                                   |
-| [Swell](docs/native-swell.md)     | Fades in each new note, like a volume-pedal swell without the pick attack.                 |
-| [Pitch](docs/native-pitch.md)     | Shifts up or down by as much as two octaves, blended with the dry note or on its own path. |
+| Effect                                  | What it does                                                                               |
+| --------------------------------------- | ------------------------------------------------------------------------------------------ |
+| [Bloom](docs/native-bloom.md)           | Reverb with eight voices, including room, hall, plate and spring.                          |
+| [Echo](docs/native-echo.md)             | Delay of up to four seconds, set in tempo divisions, with hold.                            |
+| [Motion](docs/native-motion.md)         | Nine kinds of modulation, including chorus, flanger, phaser and vibe.                      |
+| [Moment](docs/native-moment.md)         | Catches the phrase you just played, then slows, reverses or stretches the loop.            |
+| [Sustain](docs/native-sustain.md)       | Holds a note or chord steady until you mute it or play the next one.                       |
+| [Fuzz](docs/native-fuzz.md)             | Two fuzz voices, a clean blend and a Bias that makes notes sputter.                        |
+| [Wah](docs/native-wah.md)               | Opens with your picking, rocks in time, or stays at a position saved with a scene.         |
+| [Filter](docs/native-filter.md)         | Low cut and high cut in one block, with three slopes and resonance.                        |
+| [Gate](docs/native-gate.md)             | Quiets hiss and hum when you stop playing, by as much as you set.                          |
+| [Compressor](docs/native-compressor.md) | Evens out loud and quiet playing, with one main Amount control.                            |
+| [Hold](docs/native-hold.md)             | Freezes a ringing note or chord as a drone to play over.                                   |
+| [Swell](docs/native-swell.md)           | Fades in each new note, like a volume-pedal swell without the pick attack.                 |
+| [Pitch](docs/native-pitch.md)           | Shifts up or down by as much as two octaves, blended with the dry note or on its own path. |
 
 For more, install LV2 effect packs such as Guitarix, Dragonfly Reverb and Calf
 from **Settings → LV2 & stems**. Oxidal supports the plugins listed in the

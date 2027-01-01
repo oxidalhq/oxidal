@@ -4131,6 +4131,69 @@
     ]
   },
   {
+    "uri": "urn:oxidal:plugin:compressor#stereo",
+    "name": "Oxidal Compressor (Stereo)",
+    "category": "Compressor",
+    "ports": [
+      {
+        "symbol": "amount",
+        "name": "Amount",
+        "min": 0,
+        "max": 100,
+        "default": 40,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "ratio",
+        "name": "Ratio",
+        "min": 1.5,
+        "max": 20,
+        "default": 4,
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "attack",
+        "name": "Attack",
+        "min": 0.5,
+        "max": 100,
+        "default": 10,
+        "unit": "ms",
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "release",
+        "name": "Release",
+        "min": 30,
+        "max": 1000,
+        "default": 150,
+        "unit": "ms",
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "mix",
+        "name": "Mix",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "level",
+        "name": "Level",
+        "min": -24,
+        "max": 12,
+        "default": 0,
+        "unit": "dB",
+        "kind": "range"
+      }
+    ]
+  },
+  {
     "uri": "urn:oxidal:plugin:wah#stereo",
     "name": "Oxidal Wah (Stereo)",
     "category": "Filter",

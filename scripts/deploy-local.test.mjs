@@ -129,7 +129,7 @@ for (const [name, change, accepted] of [
   ['lists every effect', (text) => text, true],
   [
     'does not know the newest effect',
-    (text) => text.replace(/^(LV2_EFFECTS = .*), 'gate'/m, '$1'),
+    (text) => text.replace(/^(LV2_EFFECTS = .*), 'compressor'/m, '$1'),
     false,
   ],
 ])

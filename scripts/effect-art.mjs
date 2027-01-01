@@ -72,6 +72,9 @@ const RUST = {
   pitch: low('<path d="M30 116V84H70V62H98V40H126V18H156V0H196V116Z"/>'),
   // Open while the note lasts, then shut: only a thin line is left.
   gate: '<path d="M30 46H104V90H196V96H30Z"/>',
+  // Peaks of different heights, pressed to one level.
+  compressor:
+    '<path d="M30 52H132V60H30zM50 66H62V96H50zM72 66H84V96H72zM94 66H106V96H94zM116 66H128V96H116z"/>',
 };
 
 const pedalKnob = (x, y, r) =>

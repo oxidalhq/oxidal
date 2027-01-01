@@ -114,5 +114,15 @@
     "stereo": "Width 0 keeps the incoming picture; higher adds movement.",
     "watch": "With catch on, going back to an earlier scene plays the caught phrase again, if that scene keeps catch on. Mix 0 records silence, so keep some mix in the scene where the player catches.",
     "first_controls": ["loopmode", "length", "mix"]
+  },
+  "compressor": {
+    "kind": "dynamics",
+    "place": "before drive and the amp, after a gate",
+    "latency": "none",
+    "tail": "Brings up tails that come before it.",
+    "input_level": "The threshold is a fixed level. Amount is about even in loudness when hard picks peak near -18 dBFS. Hotter input is turned down much more.",
+    "stereo": "One detector hears the louder side, and both sides get the same gain.",
+    "watch": "High amount lifts hiss and lets the first pick after silence jump out, by up to 12 dB at amount 100. It is not a limiter.",
+    "first_controls": ["amount", "attack", "level"]
   }
 }

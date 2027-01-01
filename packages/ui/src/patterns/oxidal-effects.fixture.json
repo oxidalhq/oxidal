@@ -1809,5 +1809,81 @@
         "input": true
       }
     ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:compressor#mono",
+    "name": "Oxidal Compressor (Mono)",
+    "category": "Compressor",
+    "comment": "Evens out loud and quiet playing. Amount is how much: more brings up quiet notes and the end of each note, at about the same loudness. At 0 the signal is untouched, apart from Level. Ratio goes from gentle to firm. A longer Attack lets more of the pick through. Release is how fast it lets go. Mix blends in the dry guitar. It brings up hiss and hum with the quiet notes. It usually goes before drive and amp. In stereo both sides move together. No latency.",
+    "ports": [
+      {
+        "symbol": "amount",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "ratio",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "attack",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "release",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "mix",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "level",
+        "control": true,
+        "input": true
+      }
+    ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:compressor#stereo",
+    "name": "Oxidal Compressor (Stereo)",
+    "category": "Compressor",
+    "comment": "Evens out loud and quiet playing. Amount is how much: more brings up quiet notes and the end of each note, at about the same loudness. At 0 the signal is untouched, apart from Level. Ratio goes from gentle to firm. A longer Attack lets more of the pick through. Release is how fast it lets go. Mix blends in the dry guitar. It brings up hiss and hum with the quiet notes. It usually goes before drive and amp. In stereo both sides move together. No latency.",
+    "ports": [
+      {
+        "symbol": "amount",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "ratio",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "attack",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "release",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "mix",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "level",
+        "control": true,
+        "input": true
+      }
+    ]
   }
 ]

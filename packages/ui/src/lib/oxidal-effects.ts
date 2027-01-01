@@ -106,6 +106,13 @@ export const OXIDAL_EFFECTS: readonly OxidalEffect[] = [
     glyph: 'gate',
   },
   {
+    id: 'compressor',
+    name: 'Compressor',
+    kind: 'Compressor',
+    summary: 'Evens out loud and quiet playing, with one main Amount control.',
+    glyph: 'comp',
+  },
+  {
     id: 'pitch',
     name: 'Pitch',
     kind: 'Pitch shift',

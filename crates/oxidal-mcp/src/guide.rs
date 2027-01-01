@@ -40,6 +40,7 @@ pages! {
     "oxidal/fuzz": "Fuzz in detail",
     "oxidal/filter": "Filter in detail",
     "oxidal/gate": "Gate in detail",
+    "oxidal/compressor": "Compressor in detail",
     "oxidal/scenes": "Mixed rigs, scenes, tails, stomp groups and sleeping paths",
     "oxidal/morph": "Morph between scenes",
     "oxidal/preset-format": "The full preset format",

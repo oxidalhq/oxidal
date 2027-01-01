@@ -82,6 +82,7 @@ const EFFECT_METAL: Record<OxidalEffectId, Metal> = {
   pitch: 'aluminium',
   sustain: 'iron',
   fuzz: 'iron',
+  compressor: 'iron',
 };
 
 /** The gear for a block on the Rig. A capture that says nothing is an amp. */

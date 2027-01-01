@@ -19,6 +19,7 @@ const own = new Map<string, { folder: string; licence: string }>(
       ['fuzz', 'crates/oxidal-fuzz'],
       ['filter', 'crates/oxidal-filter'],
       ['gate', 'crates/oxidal-gate'],
+      ['compressor', 'crates/oxidal-compressor'],
       ['hold', 'native/hold'],
       ['swell', 'native/swell'],
       ['pitch', 'native/pitch', 'MIT'],

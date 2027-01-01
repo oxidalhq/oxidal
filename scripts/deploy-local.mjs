@@ -90,6 +90,7 @@ const effects = [
   'filter',
   'pitch',
   'gate',
+  'compressor',
 ];
 mkdirSync(join(work, 'target'), { recursive: true });
 

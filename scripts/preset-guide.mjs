@@ -35,6 +35,7 @@ const page = (name, text) =>
 // Product documentation, with links that would lead nowhere made plain.
 const docs = {
   bloom: 'native-bloom',
+  compressor: 'native-compressor',
   echo: 'native-echo',
   filter: 'native-filter',
   fuzz: 'native-fuzz',

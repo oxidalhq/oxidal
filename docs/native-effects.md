@@ -4,20 +4,21 @@ Oxidal ships these LV2 effects with the appliance; no effect pack is needed.
 Hold and Swell are C++ components under `native/`. The other effects are
 Rust crates.
 
-| Effect         | Directory               | Page                                   |
-| -------------- | ----------------------- | -------------------------------------- |
-| Oxidal Hold    | `native/hold`           | [native-hold.md](native-hold.md)       |
-| Oxidal Swell   | `native/swell`          | [native-swell.md](native-swell.md)     |
-| Oxidal Pitch   | `crates/oxidal-pitch`   | [native-pitch.md](native-pitch.md)     |
-| Oxidal Bloom   | `crates/oxidal-bloom`   | [native-bloom.md](native-bloom.md)     |
-| Oxidal Sustain | `crates/oxidal-sustain` | [native-sustain.md](native-sustain.md) |
-| Oxidal Echo    | `crates/oxidal-echo`    | [native-echo.md](native-echo.md)       |
-| Oxidal Motion  | `crates/oxidal-motion`  | [native-motion.md](native-motion.md)   |
-| Oxidal Moment  | `crates/oxidal-moment`  | [native-moment.md](native-moment.md)   |
-| Oxidal Fuzz    | `crates/oxidal-fuzz`    | [native-fuzz.md](native-fuzz.md)       |
-| Oxidal Wah     | `crates/oxidal-wah`     | [native-wah.md](native-wah.md)         |
-| Oxidal Filter  | `crates/oxidal-filter`  | [native-filter.md](native-filter.md)   |
-| Oxidal Gate    | `crates/oxidal-gate`    | [native-gate.md](native-gate.md)       |
+| Effect            | Directory                  | Page                                         |
+| ----------------- | -------------------------- | -------------------------------------------- |
+| Oxidal Hold       | `native/hold`              | [native-hold.md](native-hold.md)             |
+| Oxidal Swell      | `native/swell`             | [native-swell.md](native-swell.md)           |
+| Oxidal Pitch      | `crates/oxidal-pitch`      | [native-pitch.md](native-pitch.md)           |
+| Oxidal Bloom      | `crates/oxidal-bloom`      | [native-bloom.md](native-bloom.md)           |
+| Oxidal Sustain    | `crates/oxidal-sustain`    | [native-sustain.md](native-sustain.md)       |
+| Oxidal Echo       | `crates/oxidal-echo`       | [native-echo.md](native-echo.md)             |
+| Oxidal Motion     | `crates/oxidal-motion`     | [native-motion.md](native-motion.md)         |
+| Oxidal Moment     | `crates/oxidal-moment`     | [native-moment.md](native-moment.md)         |
+| Oxidal Fuzz       | `crates/oxidal-fuzz`       | [native-fuzz.md](native-fuzz.md)             |
+| Oxidal Wah        | `crates/oxidal-wah`        | [native-wah.md](native-wah.md)               |
+| Oxidal Filter     | `crates/oxidal-filter`     | [native-filter.md](native-filter.md)         |
+| Oxidal Gate       | `crates/oxidal-gate`       | [native-gate.md](native-gate.md)             |
+| Oxidal Compressor | `crates/oxidal-compressor` | [native-compressor.md](native-compressor.md) |
 
 ## Shared crates
 

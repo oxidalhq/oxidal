@@ -32,7 +32,17 @@ pub const FEATURES: &str =
     "oxidal-api/alsa,oxidal-tone3000/audio-worker,oxidal-lv2/worker,oxidal-engine/worker";
 /// Oxidal's own Rust effects. See docs/native-effects.md.
 const RUST_EFFECTS: &[&str] = &[
-    "bloom", "sustain", "echo", "motion", "moment", "fuzz", "wah", "filter", "pitch", "gate",
+    "bloom",
+    "sustain",
+    "echo",
+    "motion",
+    "moment",
+    "fuzz",
+    "wah",
+    "filter",
+    "pitch",
+    "gate",
+    "compressor",
 ];
 const FILES: &[(&str, &str)] = &[
     ("LICENSE", "LICENSE"),

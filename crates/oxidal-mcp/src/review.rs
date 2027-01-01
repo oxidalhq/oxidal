@@ -117,6 +117,15 @@ impl Review<'_> {
                     );
                 }
             }
+            "compressor" => {
+                for tail in path.ringing.clone() {
+                    self.say(
+                        &[label, &tail],
+                        "The compressor comes after a sound that rings on, so it brings the tail up.",
+                        format!("Move {label} before {tail}, unless this is the sound you want."),
+                    );
+                }
+            }
             "fuzz" | "wah" if path.amp => self.say(
                 &[label],
                 "It is after the amp. It usually goes before it.",
@@ -306,11 +315,17 @@ mod tests {
             (id.to_owned(), capture)
         })
         .into();
-        let plugins: Vec<Value> = ["echo", "bloom", "gate", "fuzz", "filter", "hold"]
-            .map(
-                |n| json!({"uri": format!("urn:oxidal:plugin:{n}#stereo"), "name": n, "ports": []}),
-            )
-            .into();
+        let plugins: Vec<Value> = [
+            "echo",
+            "bloom",
+            "gate",
+            "fuzz",
+            "filter",
+            "hold",
+            "compressor",
+        ]
+        .map(|n| json!({"uri": format!("urn:oxidal:plugin:{n}#stereo"), "name": n, "ports": []}))
+        .into();
         let shelf = Shelf {
             captures: &captures,
             plugins: &plugins,
@@ -355,6 +370,15 @@ mod tests {
         assert!(
             all.contains("after the amp") && all.contains("One reverb feeds another"),
             "{all}"
+        );
+    }
+    #[test]
+    fn a_compressor_after_a_tail_is_found() {
+        let rig = json!({"after": [{"gear": CLEAN}, fx("echo"), fx("compressor")], "scenes": [{"name": "A"}]});
+        let all = found(&rig);
+        assert!(
+            all.len() == 1 && all[0].contains("brings the tail up"),
+            "{all:?}"
         );
     }
     #[test]
