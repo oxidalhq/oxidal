@@ -58,6 +58,7 @@ it('asks before a set entry replaces unsaved edits, then opens it', async () => 
       connected
       onChanged={vi.fn()}
       onPlay={onPlay}
+      onOpenRig={vi.fn()}
       onAddStarter={vi.fn()}
       menu={() => null}
       onReady={vi.fn()}

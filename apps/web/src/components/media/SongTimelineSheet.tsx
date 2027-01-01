@@ -29,8 +29,8 @@ import {
 import { deviceSentence } from '../../lib/friendlyError';
 import { positionAt } from '../../lib/playerClock';
 import { peakStore } from '../../lib/songPeaks';
+import { stemsOf } from './liveStems';
 import { mixSourceOf, useProtect, useSessionMedia } from './sessionMedia';
-import { blankRecipe } from './stemMix';
 import {
   fromDevice,
   partName,
@@ -241,19 +241,8 @@ export function SongTimelineSheet({ onClose }: { onClose: () => void }) {
   );
 
   async function playStems() {
-    // Six stems keep the guitar apart, so prefer them.
-    const found =
-      split?.splits.find((s) => s.mode === 'six') ?? split?.splits.at(-1);
-    if (!found || !view) return;
-    const recipe =
-      split?.mixes.find((mix) => mix.split === found.id)?.recipe ??
-      blankRecipe(found.mode);
-    await send({
-      kind: 'cue_stems',
-      source: view.source,
-      split: found.id,
-      recipe,
-    });
+    const command = stemsOf(split);
+    if (command) await send(command);
   }
 }
 

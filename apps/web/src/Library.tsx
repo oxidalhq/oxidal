@@ -1085,7 +1085,7 @@ export function Library({
         )}
         {section === 'songbook' && (
           <div>
-            <Songbook connected={connected} />
+            <Songbook connected={connected} onOpenRig={onOpenRig} />
           </div>
         )}
       </Workspace>

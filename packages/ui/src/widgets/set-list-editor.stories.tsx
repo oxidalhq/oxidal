@@ -37,6 +37,8 @@ function Editor({ initial }: { initial: SetListEntry[] }) {
       tracks={SET_TRACKS}
       sheets={SET_SHEETS}
       onPlay={() => {}}
+      onPlayFrom={() => {}}
+      onPractise={() => {}}
       className="max-w-2xl"
     />
   );

@@ -435,6 +435,45 @@ test('set-list editor replays the empty set and Friday set journeys', async ({
         () => document.documentElement.scrollWidth <= innerWidth + 1,
       ),
     ).toBe(true);
+    // Practise cues the saved mix and opens the sheet and player. This machine
+    // may have no audio device, so the recall itself is answered here.
+    const recalls: unknown[] = [];
+    await page.route(`**${orderUrl}/*/recall`, async (route) => {
+      recalls.push(route.request().postDataJSON());
+      await route.fulfill({ json: {} });
+    });
+    await request.post('/api/v1/metronome', {
+      data: { kind: 'start', count_in: false },
+    });
+    const practising = await order(request);
+    await editor
+      .getByRole('button', { name: 'Practise Lead boost' })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/#rig$/);
+    await expect(
+      page.getByRole('region', { name: 'Linked chord sheet' }),
+    ).toBeVisible();
+    expect(recalls).toEqual([{ expected_revision: practising.revision }]);
+    const player = await (await request.get('/api/v1/player')).json();
+    expect(player).toMatchObject({
+      state: 'ready',
+      track: { id: backing.mix.asset },
+    });
+    const monitor = await (await request.get('/api/v1/monitor')).json();
+    expect(monitor.metronome.on).toBe(false);
+    await request.post('/api/v1/player/commands', {
+      data: {
+        requestId: randomUUID(),
+        origin: 'ui',
+        expectedCue: backing.mix.asset,
+        command: { kind: 'clear' },
+      },
+    });
+    await page.unroute(`**${orderUrl}/*/recall`);
+    await page.goto('/#library/setlist');
+    await expect(play).toBeEnabled();
+
     const beforePlay = await order(request);
     const neon = beforePlay.entries.find(
       (row) => row.entry.preset.id === fixtures[4],

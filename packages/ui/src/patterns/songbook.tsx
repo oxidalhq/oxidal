@@ -3,6 +3,7 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 import {
+  BookOpen,
   DownloadSimple,
   FilePlus,
   Link,
@@ -51,6 +52,7 @@ export function Songbook({
   onNew,
   onEdit,
   onLink,
+  onPractise,
   onDownload,
   onDelete,
   busy = false,
@@ -73,6 +75,8 @@ export function Songbook({
   onNew: () => void;
   onEdit: () => void;
   onLink: () => void;
+  /** Get this song ready: its preset, backing track, tempo and this sheet. */
+  onPractise?: () => void;
   onDownload: () => void;
   onDelete: () => void;
   busy?: boolean;
@@ -157,6 +161,16 @@ export function Songbook({
         {song ? (
           <>
             <div className="flex flex-wrap items-center justify-end gap-2">
+              {onPractise && (
+                <Button
+                  size="sm"
+                  disabled={busy}
+                  title="Load its preset, backing track and tempo"
+                  onClick={onPractise}
+                >
+                  <BookOpen /> Practise
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="outline"

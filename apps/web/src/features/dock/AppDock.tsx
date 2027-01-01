@@ -50,7 +50,6 @@ import {
   useSessionMedia,
 } from '../../components/media/sessionMedia';
 import { TimelineSaveStatus } from '../../components/media/SongTimelineSheet';
-import { LiveStemsPanel } from '../../components/media/StemMixer';
 import { VenueEq } from '../../components/media/VenueEq';
 import { TunerRailNote, TunerTool } from '../../GlobalTuner';
 import { leaveScreen } from '../../lib/leaveGuard';
@@ -59,6 +58,7 @@ import { requestTuner } from '../../tunerNavigation';
 import { LinkedSheet } from '../library/LinkedSheet';
 import { setPresetSlot } from '../rig/PresetSlot';
 import { DockPartsContext } from './dockParts';
+import { StemsTool } from './StemsTool';
 import {
   type DockToolId,
   OPEN_TOOL_EVENT,
@@ -88,27 +88,6 @@ function SetListSlot() {
     return () => setPresetSlot(null);
   }, [element]);
   return <div ref={setElement} className="min-w-0" />;
-}
-
-/** Stems for the playing track; the Player chooses a track first. */
-function StemsTool() {
-  const { player, split } = useSessionMedia();
-  return (
-    <>
-      {split?.phase === 'running' && (
-        <p role="status" className="m-0 mb-3 text-sm">
-          Splitting · {split.percent}%
-        </p>
-      )}
-      {player?.stems ? (
-        <LiveStemsPanel faders />
-      ) : (
-        <p className="m-0 text-sm text-muted-foreground">
-          The playing track has no stems. Choose a split song in the Player.
-        </p>
-      )}
-    </>
-  );
 }
 
 /**
@@ -203,7 +182,14 @@ export function AppDock({
       id: 'sheet',
       title: 'Sheet',
       icon: <FileText />,
-      content: <LinkedSheet />,
+      content: phone ? (
+        <div className="grid gap-2">
+          <LinkedSheet />
+          <PlayerStrip inSheet />
+        </div>
+      ) : (
+        <LinkedSheet />
+      ),
     },
     ...(setList
       ? [
@@ -248,13 +234,28 @@ export function AppDock({
   ];
   const offered = (id: DockToolId) => all.some((t) => t.id === id);
 
+  const initialSide = (id: DockToolId) =>
+    focus && ['sheet', 'setlist', 'library'].includes(id) ? 'left' : 'right';
   const open = (id: DockToolId, side?: 'left' | 'right') => {
     if (!offered(id)) return;
     setTab(id);
     // A phone shows it in the sheet; the layout keeps it for a wider screen.
-    const initial =
-      focus && ['sheet', 'setlist', 'library'].includes(id) ? 'left' : 'right';
-    onLayout(side ? moveTool(layout, id, side) : showTool(layout, id, initial));
+    onLayout(
+      side ? moveTool(layout, id, side) : showTool(layout, id, initialSide(id)),
+    );
+    if (phone) setSheetOpen(true);
+  };
+  const openAll = (ids: DockToolId[]) => {
+    const shown = ids.filter(offered);
+    if (!shown[0]) return;
+    setTab(shown[0]);
+    // The first is placed last, so it is in front where they share a side.
+    onLayout(
+      shown.reduceRight(
+        (next, id) => showTool(next, id, initialSide(id)),
+        layout,
+      ),
+    );
     if (phone) setSheetOpen(true);
   };
   const toggle = (id: DockToolId) => {
@@ -318,6 +319,7 @@ export function AppDock({
   // Other screens open a tool by event (the capsule's now-playing part).
   const onOpenTool = useEffectEvent((request: ToolRequest) => {
     if (typeof request === 'string') open(request);
+    else if (Array.isArray(request)) openAll(request);
     else open(request.id, request.side);
   });
   useEffect(() => {
@@ -385,12 +387,16 @@ export function AppDock({
  * @see docs/interface.md
  */
 export function PhoneMiniPlayer() {
-  const phone = useVerticalRig();
+  return useVerticalRig() ? <PlayerStrip /> : null;
+}
+
+/** The strip itself. Under a phone's chord sheet it has Stop, not Clear. */
+function PlayerStrip({ inSheet = false }: { inSheet?: boolean }) {
   const media = useSessionMedia();
   const { at, length } = usePlayerPosition();
   const { player, shown, split, send, muted, notice, slow } = media;
   const track = player?.track;
-  if (!phone || !media.ready || !track || shown === 'empty') return null;
+  if (!media.ready || !track || shown === 'empty') return null;
   const playing = shown === 'playing' || shown === 'stalled';
   // Said in words whenever it is not simply playing (always on E-paper),
   // with why a running track is silent and why one cannot play.
@@ -414,7 +420,12 @@ export function PhoneMiniPlayer() {
       playing={playing}
       onPlay={() => void send({ kind: 'play' })}
       onPause={() => void send({ kind: 'pause' })}
-      onClear={() => void send({ kind: 'clear' })}
+      {...(inSheet
+        ? {
+            onStop: () => void send({ kind: 'stop' }),
+            className: 'sticky bottom-0 rounded-lg border px-3',
+          }
+        : { onClear: () => void send({ kind: 'clear' }) })}
       onOpen={() => requestTool('player')}
       note={note || undefined}
       status={

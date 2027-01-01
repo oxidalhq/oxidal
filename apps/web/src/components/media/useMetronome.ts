@@ -24,6 +24,7 @@ import {
 } from '../../api';
 import { friendlyError } from '../../lib/friendlyError';
 import { refreshMonitorFeed, useMonitorFeed } from '../../monitorFeed';
+import { useSessionMedia } from './sessionMedia';
 
 export type Saved = MetronomeState['settings'];
 
@@ -103,6 +104,7 @@ const SETTLE_MS = 200;
 
 export function useMetronome() {
   const feed = useMonitorFeed(1000);
+  const media = useSessionMedia();
   const [reply, setReply] = useState<MetronomeState | null>(null);
   const [draft, setDraft] = useState<Saved | null>(null);
   const [error, setError] = useState('');
@@ -118,6 +120,9 @@ export function useMetronome() {
   async function send(request: MetronomeRequest) {
     setError('');
     try {
+      // One click at a time: the metronome takes over from the track's own.
+      if (request.kind === 'start' && media.player?.click)
+        await media.send({ kind: 'set_click', click: null });
       setReply(await sendMetronome(request));
     } catch (cause) {
       setError(friendlyError(cause, 'change the metronome'));

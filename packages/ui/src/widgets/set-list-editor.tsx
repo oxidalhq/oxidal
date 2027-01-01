@@ -5,6 +5,7 @@
 import {
   ArrowDown,
   ArrowUp,
+  BookOpen,
   Copy,
   DotsThree,
   PencilSimple,
@@ -41,6 +42,7 @@ import {
 import { EmptyState } from '../components/ui/states';
 import { Caption, Label, Title } from '../components/ui/text';
 import { cn } from '../lib/cn';
+import { useMedia } from '../lib/use-media';
 import { OrderedRow } from '../patterns/ordered-row';
 import { useOrderedRows } from '../patterns/ordered-rows';
 import { PresetPicker } from '../patterns/preset-picker';
@@ -110,6 +112,7 @@ export function SetListEditor({
   sheets,
   onPlay,
   onPlayFrom,
+  onPractise,
   actions,
   disabled = false,
   error,
@@ -130,6 +133,11 @@ export function SetListEditor({
   onPlay?: () => void;
   /** Start the set from this song. */
   onPlayFrom?: (key: string) => void;
+  /**
+   * Get this song ready to practise: preset, backing track, tempo and chord
+   * sheet. Offered for songs that have a track or a sheet.
+   */
+  onPractise?: (key: string) => void;
   actions?: EntryActions;
   disabled?: boolean;
   error?: React.ReactNode;
@@ -158,6 +166,25 @@ export function SetListEditor({
   const entry = entries.find((e) => e.key === editing);
   const nameOf = (entry: SetListEntry) =>
     entry.name ?? presetOf(entry.preset)?.name ?? 'Missing preset';
+  const wide = useMedia('(min-width: 40rem)');
+  const practise = (e: SetListEntry) =>
+    onPractise &&
+    (e.track || e.sheet) && (
+      <Button
+        size="sm"
+        variant="outline"
+        aria-label={`Practise ${nameOf(e)}`}
+        title="Load its preset, backing track, tempo and chord sheet"
+        disabled={disabled}
+        onClick={() => onPractise(e.key)}
+        className={cn(
+          !wide && 'col-span-2 col-start-3 mt-1 mb-2 justify-self-end',
+        )}
+      >
+        <BookOpen />
+        Practise
+      </Button>
+    );
   const openAdd = () => {
     setAdding(true);
   };
@@ -422,9 +449,13 @@ export function SetListEditor({
                           <span className="max-sm:sr-only">Play</span>
                         </Button>
                       )}
+                      {wide && practise(e)}
                     </>
                   }
-                />
+                >
+                  {/* A narrow row has no room for its word beside the rest. */}
+                  {!wide && practise(e)}
+                </OrderedRow>
               </React.Fragment>
             );
           })}

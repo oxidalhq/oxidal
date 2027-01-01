@@ -81,6 +81,7 @@ function GigPreview({
   const [panel, setPanel] = useState('');
   const [notice, setNotice] = useState('');
   const [muted, setMuted] = useState(scenario === 'Muted');
+  const [track, setTrack] = useState<'waiting' | 'cued' | 'playing'>('waiting');
   const [master, setMaster] = useState(-6);
   const [rig, setRig] = useState(scenario === 'Library' ? -1 : floor ? 24 : 0);
 
@@ -249,6 +250,16 @@ function GigPreview({
           onTuner={() => setPanel('Tuner')}
           openPicker={openPicker}
           onTools={() => setPanel('Performance tools')}
+          track={
+            list && scenario === 'Set list'
+              ? {
+                  title: 'Harbour Lights',
+                  state: track,
+                  onPress: () =>
+                    setTrack(track === 'cued' ? 'playing' : 'cued'),
+                }
+              : undefined
+          }
         />
       </FullscreenContext.Provider>
     </ScreenAwakeContext.Provider>
@@ -411,7 +422,21 @@ export const ChocolateAutoScene: Story = {
     await expect(screen.getByText('Press C again for rigs')).toBeVisible();
   },
 };
-export const Song: Story = { args: { scenario: 'Set list' } };
+/** The song's backing track: cue it, play it, stop it. */
+export const Song: Story = {
+  args: { scenario: 'Set list' },
+  play: async (context) => {
+    const screen = within(context.canvasElement);
+    for (const word of ['Cue', 'Play', 'Stop'])
+      await userEvent.click(
+        screen.getByRole('button', { name: `${word} Harbour Lights` }),
+      );
+    await expect(
+      screen.getByRole('button', { name: 'Play Harbour Lights' }),
+    ).toBeVisible();
+    await checkFit!(context);
+  },
+};
 /** A song that is not in memory says what a tap costs, then loads. */
 export const SongOutsideTheBank: Story = {
   args: { scenario: 'Song outside the bank' },

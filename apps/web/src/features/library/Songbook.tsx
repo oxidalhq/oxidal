@@ -27,6 +27,9 @@ import { friendlyError } from '../../lib/friendlyError';
 import { useSessionState } from '../../lib/sessionState';
 import { subscribeSheetMidi } from '../../sheetMidi';
 import { useWorkspaceState } from '../../workspaceMemory';
+import { songOfSheet } from '../practice/practiseSong';
+import { usePractise } from '../practice/usePractise';
+import { useSheetChoice } from './linkedSheetContext';
 import { useSongbook } from './useSongbook';
 
 type Target = SheetLinks['links'][number]['target'];
@@ -64,7 +67,16 @@ function download(path: string) {
 /** Device-backed Songbook, with local viewer choices and retained conflicting drafts.
  * @see docs/media.md
  */
-export function Songbook({ connected }: { connected: boolean }) {
+export function Songbook({
+  connected,
+  onOpenRig,
+}: {
+  connected: boolean;
+  /** Shows the Rig once a song is ready to practise. */
+  onOpenRig?: () => void;
+}) {
+  const practice = usePractise(() => onOpenRig?.());
+  const chooseSheet = useSheetChoice();
   const book = useSongbook(connected);
   const [query, setQuery] = useSessionState('songbook-query', '');
   const [preferences, setPreferences] = useSessionState<
@@ -81,7 +93,8 @@ export function Songbook({ connected }: { connected: boolean }) {
   }>();
   const file = useRef<HTMLInputElement>(null);
   const backupFile = useRef<HTMLInputElement>(null);
-  const busy = book.busy || book.loading || !connected || !!book.damage;
+  const busy =
+    book.busy || book.loading || practice.busy || !connected || !!book.damage;
   const shown = book.shown;
   const song = useMemo(
     () =>
@@ -119,6 +132,18 @@ export function Songbook({ connected }: { connected: boolean }) {
         [shown.id, { ...viewer, ...next }],
       ]),
     );
+  };
+  const practise = async () => {
+    if (!shown) return;
+    book.setError('');
+    try {
+      const found = await songOfSheet(shown, book.links?.links ?? []);
+      if (found === 'stay') return;
+      if (found.trackOnly) chooseSheet?.(shown.id, found.trackOnly);
+      await practice.practise(found.song);
+    } catch (cause) {
+      book.setError(friendlyError(cause, `get ${shown.title} ready`));
+    }
   };
   const openLinks = async () => {
     setLinking(true);
@@ -173,6 +198,8 @@ export function Songbook({ connected }: { connected: boolean }) {
         </p>
       )}
       {book.loading && <p role="status">Reading Songbook…</p>}
+      {practice.busy && <p role="status">Getting the song ready…</p>}
+      {practice.error && <p role="alert">{practice.error}</p>}
       {book.error && <p role="alert">{book.error}</p>}
       {book.warning && <p role="status">{book.warning}</p>}
       {/* Picks up another viewer's save; kept in view for that reason. */}
@@ -249,6 +276,7 @@ export function Songbook({ connected }: { connected: boolean }) {
           )
         }
         onLink={() => void openLinks()}
+        onPractise={onOpenRig && (() => void practise())}
         onDownload={() => shown && download(chordSheetExport(shown.id))}
         onDelete={() => void book.previewDelete()}
         busy={busy}
@@ -265,6 +293,7 @@ export function Songbook({ connected }: { connected: boolean }) {
         notice={notices}
       />
       {backupRow}
+      {practice.dialog}
       <input
         ref={file}
         type="file"

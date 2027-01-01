@@ -10,8 +10,11 @@ import {
   Guitar,
   List,
   MusicNote,
+  MusicNotes,
+  Play,
   SpeakerHigh,
   SquaresFour,
+  Stop,
 } from '@phosphor-icons/react';
 import {
   type CSSProperties,
@@ -34,6 +37,8 @@ import { SegmentMeter } from '../widgets/segment-meter';
 import { FullscreenButton } from './fullscreen-button';
 import { GigSound } from './gig-sound';
 import { ScreenAwakeButton } from './screen-awake';
+
+const TRACK_WORDS = { waiting: 'Cue', cued: 'Play', playing: 'Stop' };
 
 type Source = 'Library' | 'Set list' | 'Favourites';
 type Choice = { id: string; name: string; detail?: string };
@@ -69,6 +74,15 @@ export type GigProps = {
   onTuner: () => void;
   openPicker?: boolean;
   onTools?: () => void;
+  /** The backing track of the song that is playing. Left out: no row. */
+  track?: {
+    title: string;
+    state: 'waiting' | 'cued' | 'playing';
+    /** The track cannot be cued or played now. */
+    disabled?: boolean;
+    /** Cues it, plays it or stops it, by its state. */
+    onPress: () => void;
+  };
   /** Output controls, one tap away. Left out: no Sound button. */
   sound?: {
     muted: boolean;
@@ -86,6 +100,8 @@ export type GigProps = {
 /** A, B … Z, then 27, 28. */
 const sceneLetter = (i: number) =>
   i < 26 ? String.fromCharCode(65 + i) : String(i + 1);
+/** A line that wraps never starts with the dot between two facts. */
+const joined = (text: string) => text.replaceAll(' · ', '\u00a0· ');
 /** Word lengths let the stylesheet size a name to the room it has. */
 function fit(name: string) {
   const words = name.split(/\s+/).map((word) => word.length);
@@ -125,6 +141,7 @@ export function GigMode({
   onTuner,
   openPicker,
   onTools,
+  track,
   sound,
 }: GigProps) {
   const [source, setSource] = useState<Source | null>(
@@ -319,11 +336,11 @@ export function GigMode({
         <div className="gig-cue">
           {scene && <b>Scene {sceneLetter(current)}</b>}
           <h1 style={fit(scene?.title ?? name)}>{scene?.title ?? name}</h1>
-          {scene?.cue && <p aria-label="How to play it">{scene.cue}</p>}
+          {scene?.cue && <p aria-label="How to play it">{joined(scene.cue)}</p>}
           {guitar && (
             <div>
               <Guitar aria-hidden="true" />
-              {guitar}
+              {joined(guitar)}
             </div>
           )}{' '}
         </div>
@@ -345,6 +362,25 @@ export function GigMode({
         <span>{role}</span>
         <span>{offline ? 'MIDI unknown' : midi}</span>{' '}
       </div>
+      {track && (
+        <div className="gig-track" role="group" aria-label="Backing track">
+          <MusicNotes aria-hidden="true" />
+          <span>{track.title}</span>
+          <button
+            disabled={offline || track.disabled}
+            aria-label={`${TRACK_WORDS[track.state]} ${track.title}`}
+            data-playing={track.state === 'playing' || undefined}
+            onClick={track.onPress}
+          >
+            {track.state === 'playing' ? (
+              <Stop weight="fill" aria-hidden="true" />
+            ) : track.state === 'cued' ? (
+              <Play weight="fill" aria-hidden="true" />
+            ) : null}
+            {TRACK_WORDS[track.state]}
+          </button>
+        </div>
+      )}
       <div className="gig-pads" ref={pads}>
         {choices.map(({ title }, i) => (
           <button

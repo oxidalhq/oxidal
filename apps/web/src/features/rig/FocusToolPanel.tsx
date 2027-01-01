@@ -54,7 +54,7 @@ export default function FocusToolPanel({
     case 'accounts':
       return <Tone3000Account connected={connected} />;
     case 'songbook':
-      return <Songbook connected={connected} />;
+      return <Songbook connected={connected} onOpenRig={close} />;
     case 'split':
       return <StemSongs connected={connected} />;
     case 'record':

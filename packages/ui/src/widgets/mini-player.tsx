@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { Pause, Play, X } from '@phosphor-icons/react';
+import { Pause, Play, Stop, X } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 
 import { Button } from '../components/ui/button';
@@ -23,6 +23,7 @@ export function MiniPlayer({
   playing,
   onPlay,
   onPause,
+  onStop,
   onClear,
   onOpen,
   note,
@@ -39,6 +40,8 @@ export function MiniPlayer({
   playing: boolean;
   onPlay: () => void;
   onPause: () => void;
+  /** Stops and goes back to the start, keeping the track cued. */
+  onStop?: () => void;
   /** Stops and unloads the cued track, removing this strip. */
   onClear?: () => void;
   /** Opens the player, stems and sheet. */
@@ -80,6 +83,16 @@ export function MiniPlayer({
       >
         {playing ? <Pause /> : <Play />}
       </Button>
+      {onStop && (
+        <Button
+          variant="outline"
+          size="icon-sm"
+          aria-label="Stop"
+          onClick={onStop}
+        >
+          <Stop />
+        </Button>
+      )}
       {onClear && (
         <Button
           variant="ghost"

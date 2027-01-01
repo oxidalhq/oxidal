@@ -20,10 +20,16 @@ import { Switch } from '@oxidal/design-system/components/switch';
 import { Caption } from '@oxidal/design-system/components/text';
 import { SongWaveform } from '@oxidal/design-system/widgets/song-waveform';
 
-import { type PracticeTiming, practiceTiming, sendTempo } from '../../api';
+import {
+  type PracticeTiming,
+  practiceTiming,
+  sendMetronome,
+  sendTempo,
+} from '../../api';
 import type { PlayerCommand } from '../../generated/contract';
 import { deviceSentence } from '../../lib/friendlyError';
 import { clock, spokenTime } from '../../lib/playerClock';
+import { refreshMonitorFeed } from '../../monitorFeed';
 import { PositionBar } from './PositionBar';
 import { PracticeSections } from './PracticeSections';
 import { usePlayerPosition, useProtect, useSessionMedia } from './sessionMedia';
@@ -373,12 +379,19 @@ export function PracticeControls() {
               aria-label="Click"
               checked={!!click}
               disabled={pending}
-              onCheckedChange={(on) =>
+              onCheckedChange={(on) => {
                 void send({
                   kind: 'set_click',
                   click: on ? clickSettings() : null,
-                })
-              }
+                }).then((sent) => {
+                  // One click at a time: this one replaces the metronome.
+                  if (sent && on)
+                    void sendMetronome({ kind: 'stop' }).then(
+                      refreshMonitorFeed,
+                      () => {},
+                    );
+                });
+              }}
             />
           </label>
           <Button

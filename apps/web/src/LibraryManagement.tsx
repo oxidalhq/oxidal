@@ -260,6 +260,7 @@ export function LibraryManagement({
             setPerform({ on: true, mode: 'play' });
             onOpenRig?.();
           }}
+          onOpenRig={() => onOpenRig?.()}
         />
       )}
       {plain && (

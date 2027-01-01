@@ -23,21 +23,26 @@ vi.mock('../../api', () => ({
     entries: [
       {
         name: 'Atlas encore',
-        entry: { id: 'again', preset: { kind: 'rig' } },
+        entry: {
+          id: 'again',
+          preset: { kind: 'rig' },
+          settings: { track: 'song', mix: 'quiet' },
+        },
         content: 'atlas',
       },
       {
         name: 'Far song',
-        entry: { id: 'far', preset: { kind: 'rig' } },
+        entry: { id: 'far', preset: { kind: 'rig' }, settings: {} },
         content: 'outside',
       },
       {
         name: 'Old song',
-        entry: { id: 'old', preset: { kind: 'tone3000' } },
+        entry: { id: 'old', preset: { kind: 'tone3000' }, settings: {} },
         content: 'old',
       },
     ],
   }),
+  songView: async () => ({ mixes: [{ id: 'quiet', asset: 'song-quiet' }] }),
   recallOccurrence: vi.fn(async () => {}),
   rigAudioState: vi.fn(async () => ({})),
   unitLevels: vi.fn(async (next?: object) => ({
@@ -51,12 +56,32 @@ vi.mock('../../components/media/VenueEq', () => ({
   VenueEq: () => <p>EQ editor</p>,
 }));
 const muted = vi.hoisted(() => ({ on: false }));
+const live = vi.hoisted(() => ({
+  entry: undefined as string | undefined,
+  track: undefined as string | undefined,
+  state: 'stopped',
+  send: vi.fn(async () => true),
+}));
+vi.mock('../../components/media/sessionMedia', () => ({
+  useSessionMedia: () => ({
+    ready: true,
+    pending: false,
+    refusal: '',
+    tracks: [{ id: 'song', title: 'Harbour Lights' }],
+    player: {
+      state: live.state,
+      track: live.track ? { id: live.track } : null,
+    },
+    send: live.send,
+  }),
+}));
 vi.mock('./outputMute', () => ({ setOutputMute: vi.fn(async () => {}) }));
 vi.mock('../../monitorFeed', () => ({
   refreshMonitorFeed: vi.fn(),
   useMonitorReadings: vi.fn(),
   useMonitorFeed: () => ({
     snapshot: {
+      set_entry: live.entry ? { entry: { id: live.entry } } : undefined,
       host: { temperature_c: 52 },
       audio: {
         monitoring: { output_muted: muted.on },
@@ -78,6 +103,8 @@ afterEach(() => {
   cleanup();
   sessionStorage.clear();
   muted.on = false;
+  live.entry = live.track = undefined;
+  live.state = 'stopped';
   vi.clearAllMocks();
 });
 function gig() {
@@ -300,4 +327,30 @@ it('never holds the player in Venue EQ while the connection is lost', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Close Venue EQ' }));
   expect(screen.queryByText('EQ editor')).toBeNull();
   forget();
+});
+it("cues, plays and stops the set list song's own mix", async () => {
+  live.entry = 'again';
+  const view = render(<GigStage {...gig()} />);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Cue Harbour Lights' }),
+  );
+  await vi.waitFor(() =>
+    expect(live.send).toHaveBeenCalledWith({
+      kind: 'cue',
+      asset: 'song-quiet',
+    }),
+  );
+  live.track = 'song-quiet';
+  view.rerender(<GigStage {...gig()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Play Harbour Lights' }));
+  expect(live.send).toHaveBeenLastCalledWith({ kind: 'play' });
+  live.state = 'playing';
+  view.rerender(<GigStage {...gig()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Stop Harbour Lights' }));
+  expect(live.send).toHaveBeenLastCalledWith({ kind: 'stop' });
+});
+
+it('shows no track row away from the set list', () => {
+  render(<GigStage {...gig()} />);
+  expect(screen.queryByRole('group', { name: 'Backing track' })).toBeNull();
 });

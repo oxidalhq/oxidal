@@ -3,7 +3,6 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 import {
-  createContext,
   type ReactNode,
   useContext,
   useEffect,
@@ -34,29 +33,9 @@ import {
 import { friendlyError } from '../../lib/friendlyError';
 import { useMonitorFeed } from '../../monitorFeed';
 import { subscribeSheetMidi } from '../../sheetMidi';
+import { LinkedSheetContext, type Reading } from './linkedSheetContext';
 import { resolveSheet, SHEETS_CHANGED } from './sheetResolution';
 
-type Reading = { document: SheetDocument; source: string };
-type SharedSheet = {
-  reading?: Reading;
-  links?: SheetLinks;
-  source: string;
-  sheet?: string;
-  loading: boolean;
-  error: string;
-  missing: boolean;
-  entryOwnsMedia: boolean;
-  refresh: () => void;
-  size: number;
-  setSize: (size: number) => void;
-  chordsVisible: boolean;
-  setChordsVisible: (visible: boolean) => void;
-  speed: number;
-  setSpeed: (speed: number) => void;
-  scrollPosition: (id: string) => number;
-  rememberScroll: (id: string, top: number) => void;
-};
-const LinkedSheetContext = createContext<SharedSheet | null>(null);
 const VIEWER_KEY = 'oxidal.chord-viewer.v1';
 const defaultViewer = { size: 3, speed: 4, chordsVisible: true };
 function readViewer() {
@@ -113,6 +92,13 @@ export function LinkedSheetProvider({
     track ?? null,
     occurrence?.entry.id ?? null,
   ]);
+  // Chosen in the Songbook for a track; it ends with the preset or the track.
+  const rig = JSON.stringify([preset ?? null, occurrence?.entry.id ?? null]);
+  const [chosen, setChosen] = useState<{
+    sheet: string;
+    track: string;
+    rig: string;
+  }>();
   const [links, setLinks] = useState<SheetLinks>();
   const [reading, setReading] = useState<Reading>();
   const [linkError, setLinkError] = useState('');
@@ -179,7 +165,9 @@ export function LinkedSheetProvider({
   const link = resolveSheet(links?.links ?? [], preset, track);
   const settings = occurrence?.entry.settings;
   const sheet =
-    settings?.sheet ?? (settings?.own_media ? undefined : link?.sheet);
+    chosen && chosen.track === track && chosen.rig === rig
+      ? chosen.sheet
+      : (settings?.sheet ?? (settings?.own_media ? undefined : link?.sheet));
   useEffect(() => {
     if (!connected || !sheet) return;
     let active = true;
@@ -226,6 +214,7 @@ export function LinkedSheetProvider({
         missing: !sheet,
         entryOwnsMedia: !!settings?.own_media,
         refresh: () => setRetry((n) => n + 1),
+        choose: (sheet, track) => setChosen({ sheet, track, rig }),
         size,
         setSize,
         speed,
@@ -335,7 +324,7 @@ export function LinkedSheet({ stage = false }: { stage?: boolean }) {
             // the sheet's bottom row stays inside it.
             stage
               ? 'h-[min(65dvh,48rem)]'
-              : 'h-[min(calc(100dvh-20rem),48rem)]',
+              : 'h-[min(calc(100dvh-22rem),48rem)]',
           )}
         />
       )}

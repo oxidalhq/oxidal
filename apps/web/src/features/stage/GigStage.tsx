@@ -19,6 +19,7 @@ import {
   type SetOrder,
   setOrder,
 } from '../../api';
+import { useSessionMedia } from '../../components/media/sessionMedia';
 import { VenueEq } from '../../components/media/VenueEq';
 import { friendlyError } from '../../lib/friendlyError';
 import { leaveScreen } from '../../lib/leaveGuard';
@@ -29,6 +30,7 @@ import type { BankEntry } from '../../presetChoices';
 import { requestTuner } from '../../tunerNavigation';
 import { useGuitars } from '../../useGuitars';
 import { readFavourites } from '../library/favourites';
+import { songTrack } from '../practice/songTrack';
 import type { useBankControllers } from '../rig/useBankControllers';
 import { setOutputMute } from './outputMute';
 
@@ -189,6 +191,13 @@ export function GigStage({
       (r) => r.entry.id === currentSong?.entry.id && r.content === active,
     ) ?? -1;
   const next = order?.entries[position + 1];
+  const media = useSessionMedia();
+  // A song can play a saved mix, known only once its track has been read.
+  const [mixOf, setMixOf] = useState<Record<string, string>>({});
+  const song = position >= 0 ? order?.entries[position] : undefined;
+  const asset =
+    song && (mixOf[song.entry.id] ?? song.entry.settings.track ?? undefined);
+  const cued = !!asset && media.player?.track?.id === asset;
   const [stars, starred] = useState(readFavourites);
   useEffect(() => {
     if (offline) return;
@@ -256,6 +265,23 @@ export function GigStage({
       setSending(false);
     }
   }
+  async function pressTrack() {
+    if (!song) return;
+    setNotice('');
+    if (cued)
+      return void (await media.send({
+        kind: media.player?.state === 'playing' ? 'stop' : 'play',
+      }));
+    try {
+      const found = await songTrack(song.entry.settings);
+      if (!found) return setNotice('This backing track is no longer available');
+      setMixOf((known) => ({ ...known, [song.entry.id]: found }));
+      if (media.player?.track?.id !== found)
+        await media.send({ kind: 'cue', asset: found });
+    } catch (cause) {
+      setNotice(friendlyError(cause, 'cue the backing track'));
+    }
+  }
   async function mute(on: boolean) {
     setNotice('');
     setMuting(true);
@@ -285,6 +311,7 @@ export function GigStage({
       }
       status={
         notice ||
+        media.refusal ||
         error ||
         (!muted && ((input ?? -60) >= 0 || (output ?? -60) >= 0)
           ? 'Clipping'
@@ -362,6 +389,22 @@ export function GigStage({
       }
       onPreset={(id, source) => void choose(id, source)}
       onTuner={requestTuner}
+      track={
+        media.ready && song && asset
+          ? {
+              title:
+                media.tracks.find((t) => t.id === song.entry.settings.track)
+                  ?.title ?? song.name,
+              state: !cued
+                ? 'waiting'
+                : media.player?.state === 'playing'
+                  ? 'playing'
+                  : 'cued',
+              disabled: media.pending,
+              onPress: () => void pressTrack(),
+            }
+          : undefined
+      }
       sound={{
         muted: !!muted,
         busy: muting,

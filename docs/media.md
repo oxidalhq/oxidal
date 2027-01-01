@@ -78,6 +78,29 @@ Open the **Practice** section and choose
 - Changing song resets the loop, click and speed.
 - The click follows the output routing, including Mute.
 - A song with uncertain beats can use a tempo and first beat you enter.
+- Only one click is on at a time. Turning on **Click** switches the metronome
+  off, and starting the metronome switches **Click** off.
+
+#### Practise a song
+
+**Practise** gets a whole song ready with one press. It is on each song in
+**Library → Set list** that has a backing track or a chord sheet, and on an open
+sheet in **Library → Songbook**.
+
+1. Loads the song's preset and starting scene.
+2. Cues its backing track or saved mix. Nothing plays until you press **Play**.
+3. Sets the tempo: the one stored with the song, then the track's analysed
+   tempo, then the tempo written in the chord sheet.
+4. Switches the metronome off.
+5. Opens the chord sheet and the player in the Rig. A phone opens the chord sheet
+   with **Play**, **Pause** and **Stop** under it.
+
+- It asks first if the playing preset has unsaved changes, or if another track is
+  playing. If the preset cannot be loaded, the track, tempo and tools stay as they
+  are.
+- In the Songbook, a set list song that uses the sheet is chosen first. Otherwise
+  it uses the preset and track linked to the sheet.
+- A sheet linked only to a track keeps the playing preset.
 
 #### Save a timestamp or loop
 

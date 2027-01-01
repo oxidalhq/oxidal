@@ -164,6 +164,31 @@
   letter-spacing: 0.025em;
   text-wrap: balance;
 }
+.gig-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gig-track > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gig-track svg {
+  flex: none;
+}
+.gig-study .gig-track button {
+  min-width: 96px;
+  padding-inline: 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+.gig-study .gig-track button[data-playing] {
+  background: var(--foreground);
+  color: var(--background);
+}
 .gig-role span:last-child {
   text-align: right;
 }
@@ -382,7 +407,7 @@
   .gig-study[aria-label='Gig Mode'] {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto;
     column-gap: 14px;
     height: 100dvh;
     min-height: 0;
@@ -390,8 +415,11 @@
   .gig-study > :is(header, footer, .gig-alarm) {
     grid-column: 1 / -1;
   }
-  .gig-study > :is(.gig-preset, .gig-live, .gig-role) {
+  .gig-study > :is(.gig-preset, .gig-live, .gig-role, .gig-track) {
     grid-column: 1;
+  }
+  .gig-study > .gig-track {
+    grid-row: 6;
   }
   .gig-study > .gig-preset {
     grid-row: 3;
@@ -407,13 +435,13 @@
   }
   .gig-study[aria-label='Gig Mode'] > .gig-pads {
     grid-column: 2;
-    grid-row: 3 / 6;
+    grid-row: 3 / 7;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-rows: minmax(0, 1fr);
     gap: 6px;
   }
   .gig-study > footer {
-    grid-row: 6;
+    grid-row: 7;
   }
   .gig-study .gig-cue h1 {
     --gig-room: 23vh;

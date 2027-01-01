@@ -49,6 +49,7 @@ function Demo({ refuse = false }: { refuse?: boolean }) {
           setDraft(saved);
         }}
         onLink={fn()}
+        onPractise={fn()}
         onDownload={fn()}
         onDelete={fn()}
         song={parseSong(saved.source, saved.format, saved.title)}

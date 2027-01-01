@@ -8,7 +8,6 @@ import {
   ListBullets,
   Minus,
   Pause,
-  Play,
   Plus,
   TextAa,
 } from '@phosphor-icons/react';
@@ -427,14 +426,14 @@ export function SheetViewer({
             >
               <Minus />
             </Button>
+            {/* Worded, so it is not taken for the backing track's Play. */}
             <Button
-              size="icon"
+              size="sm"
               variant={scrolling ? 'default' : 'outline'}
-              aria-label={scrolling ? 'Pause scrolling' : 'Start scrolling'}
               aria-pressed={scrolling}
               onClick={() => setScrolling((on) => !on)}
             >
-              {scrolling ? <Pause weight="fill" /> : <Play weight="fill" />}
+              {scrolling ? <Pause /> : <ArrowDown />} Scroll
             </Button>
             <Readout
               size="sm"

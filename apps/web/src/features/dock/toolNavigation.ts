@@ -14,7 +14,8 @@ export type ToolRequest =
   | {
       id: DockToolId;
       side: 'left' | 'right';
-    };
+    }
+  | DockToolId[];
 
 /**
  * Opens a docked tool from anywhere, such as the capsule's now-playing part
@@ -25,5 +26,13 @@ export function requestTool(id: DockToolId, side?: 'left' | 'right') {
     new CustomEvent<ToolRequest>(OPEN_TOOL_EVENT, {
       detail: side ? { id, side } : id,
     }),
+  );
+}
+
+/** Opens several tools at once. A phone shows the first; the rest are its tabs. */
+export function requestTools(ids: DockToolId[]) {
+  if (!ids.length) return;
+  window.dispatchEvent(
+    new CustomEvent<ToolRequest>(OPEN_TOOL_EVENT, { detail: ids }),
   );
 }

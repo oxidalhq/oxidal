@@ -45,6 +45,8 @@ import { CueEntryBacking } from '../../components/media/SongLinkControls';
 import { errorDetails, friendlyError } from '../../lib/friendlyError';
 import { setReturnTarget, useSessionState } from '../../lib/sessionState';
 import { readScenes } from '../../sceneFormat';
+import { songOfEntry } from '../practice/practiseSong';
+import { usePractise } from '../practice/usePractise';
 import { GetTonesDialog } from './oxidal/GetTonesDialog';
 import { cardState } from './oxidal/oxidalSounds.model';
 import { useOxidalSounds } from './oxidal/useOxidalSounds';
@@ -335,6 +337,7 @@ export function SetOrderList({
   onChanged,
   onReady,
   onPlay,
+  onOpenRig,
   menu,
   onAddStarter,
   notice,
@@ -344,6 +347,8 @@ export function SetOrderList({
   onChanged: () => void;
   onReady: (ready: boolean) => void;
   onPlay: () => void;
+  /** Show the Rig itself, for practice. */
+  onOpenRig: () => void;
   /** The ⋯ menu items; `check` opens the rehearsal check. */
   menu: (check?: () => void) => ReactNode;
   onAddStarter: () => void;
@@ -500,6 +505,7 @@ export function SetOrderList({
       onChanged();
     });
   }
+  const practice = usePractise(onOpenRig);
   /** The entry that waits for a yes: the playing preset has unsaved edits. */
   const [leaving, setLeaving] = useState<string | null>(null);
   function play(id: string, discard = autoDiscard()) {
@@ -614,10 +620,14 @@ export function SetOrderList({
         }))}
         tracks={tracks}
         sheets={sheets}
-        disabled={!connected || busy || reloading}
+        disabled={!connected || busy || reloading || practice.busy}
         error={failure}
         onPlay={() => play(order.entries[0]!.entry.id)}
         onPlayFrom={(id) => play(id)}
+        onPractise={(id) => {
+          const row = order.entries.find((r) => r.entry.id === id);
+          if (row) void practice.practise(songOfEntry(row, order.revision));
+        }}
         waiting={waitingRows}
         onFix={fix}
         onDropWaiting={(sound) =>
@@ -692,6 +702,13 @@ export function SetOrderList({
           },
         }}
       />
+      {practice.busy && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Getting the song ready…
+        </p>
+      )}
+      {practice.error && <p role="alert">{practice.error}</p>}
+      {practice.dialog}
       {unit.progress && (
         <p role="status" className="text-sm text-muted-foreground">
           {unit.progress.label}…

@@ -50,12 +50,15 @@ it('steps text size and scroll speed within their ranges', async () => {
 it('starts and pauses scrolling from the button and from a tap on the words', async () => {
   const user = userEvent.setup();
   render(<SheetViewer song={SONG} />);
-  await user.click(screen.getByRole('button', { name: 'Start scrolling' }));
-  expect(
-    screen.getByRole('button', { name: 'Pause scrolling' }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  await user.click(screen.getByRole('button', { name: 'Scroll' }));
+  expect(screen.getByRole('button', { name: 'Scroll' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await user.click(screen.getByRole('document'));
-  expect(screen.getByRole('button', { name: 'Start scrolling' })).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Scroll', pressed: false }),
+  ).toBeVisible();
 });
 
 it('steps the measured viewport with overlap and clamps both ends in E-paper', async () => {
@@ -68,7 +71,7 @@ it('steps the measured viewport with overlap and clamps both ends in E-paper', a
     scrollHeight: { value: 550 },
   });
   expect(
-    screen.queryByRole('button', { name: 'Start scrolling' }),
+    screen.queryByRole('button', { name: 'Scroll' }),
   ).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Next page' }));
   expect(words.scrollTop).toBe(180);
@@ -85,16 +88,17 @@ it('steps the measured viewport with overlap and clamps both ends in E-paper', a
 it('stops continuous scrolling on a display-mode change and does not resume on return', async () => {
   const user = userEvent.setup();
   render(<SheetViewer song={SONG} />);
-  await user.click(screen.getByRole('button', { name: 'Start scrolling' }));
+  await user.click(screen.getByRole('button', { name: 'Scroll' }));
   document.documentElement.dataset.display = 'epaper';
   await waitFor(() =>
     expect(screen.getByRole('group', { name: 'Page stepping' })).toBeVisible(),
   );
   document.documentElement.dataset.display = 'default';
   await waitFor(() =>
-    expect(
-      screen.getByRole('button', { name: 'Start scrolling' }),
-    ).toHaveAttribute('aria-pressed', 'false'),
+    expect(screen.getByRole('button', { name: 'Scroll' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    ),
   );
 });
 
@@ -110,9 +114,13 @@ it('applies hardware scroll and speed to the mounted sheet and advances pages on
   );
   act(() => command({ presses: 1, speed: 10 }));
   expect(onSpeed).toHaveBeenCalledWith(10);
-  expect(screen.getByRole('button', { name: 'Pause scrolling' })).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Scroll', pressed: true }),
+  ).toBeVisible();
   act(() => command({ presses: 1 }));
-  expect(screen.getByRole('button', { name: 'Start scrolling' })).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Scroll', pressed: false }),
+  ).toBeVisible();
   view.unmount();
   document.documentElement.dataset.display = 'epaper';
   render(
