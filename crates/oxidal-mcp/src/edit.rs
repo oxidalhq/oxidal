@@ -4,9 +4,12 @@
 
 //! Opens a saved preset as a recipe and changes it step by step. Presets built
 //! here keep their recipe. For any other, the recipe is read from its wiring.
-use crate::recipe::{RECIPE, Shelf, blocks, build, is_model, plugin};
+use crate::guide::own;
+use crate::recipe::{
+    LEVEL_MOST, PATH_MOST, RECIPE, Shelf, blocks, build, is_level, is_model, plugin,
+};
 use serde_json::{Map, Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn text<'v>(v: &'v Value, key: &str) -> &'v str {
     v[key].as_str().unwrap_or("")
@@ -35,6 +38,8 @@ pub fn open(manifest: &Value, shelf: &Shelf) -> Result<(Value, Vec<String>), Str
         keys: BTreeMap::new(),
         names: BTreeMap::new(),
         returns: vec![],
+        controls: BTreeSet::new(),
+        heard: BTreeSet::new(),
         notes: vec![],
         count: 0,
         sections: 0,
@@ -168,12 +173,30 @@ fn same(a: &Value, b: &Value) -> bool {
     }
 }
 
-/// Where one lane comes back: its return node on each side, its port, and the
-/// gain nodes on its way.
+/// Gain nodes with their ports, on the left and on the right.
+type Gains = [Vec<(String, u64)>; 2];
+/// Where one lane comes back, or a level control in a chain.
 struct Return {
     section: String,
     lane: String,
-    gains: [Vec<(String, u64)>; 2],
+    gains: Gains,
+    /// The level where a lane starts, when a scene silences the lane there. A
+    /// recipe leaves such a lane out of the mix.
+    gate: Option<Gains>,
+    /// How much of the level the recipe sends to the left and right.
+    sides: [f64; 2],
+    /// The steady level at the end of a lane that plays above a path's limit.
+    boost: f64,
+    control: bool,
+}
+/// What `chain` read, up to the merge or output at its end.
+struct Read {
+    blocks: Vec<Value>,
+    end: String,
+    port: u64,
+    /// Gains before the first block and after the last.
+    head: Vec<(String, u64)>,
+    tail: Vec<(String, u64)>,
 }
 struct Reader<'a> {
     manifest: &'a Value,
@@ -182,6 +205,10 @@ struct Reader<'a> {
     keys: BTreeMap<String, String>,
     names: BTreeMap<String, usize>,
     returns: Vec<Return>,
+    /// Keys of level controls.
+    controls: BTreeSet<String>,
+    /// Gain nodes that the recipe holds.
+    heard: BTreeSet<String>,
     notes: Vec<String>,
     count: usize,
     sections: usize,
@@ -216,10 +243,15 @@ impl Reader<'_> {
             .find(|n| text(n, "kind") == "input")
             .ok_or_else(odd)?;
         let start = text(input, "id").to_owned();
-        let (mut chain, end, _) = self.chain((start, 0), 0).ok_or_else(odd)?;
-        if text(self.node(&end), "kind") != "output" {
+        let mut read = self.chain((start, 0), 0).ok_or_else(odd)?;
+        if text(self.node(&read.end), "kind") != "output" {
             return Err(odd());
         }
+        let first = self.level(read.head, "input-level", false);
+        let last = self.level(read.tail, "output-level", false);
+        let mut chain: Vec<Value> = first.ok_or_else(odd)?.into_iter().collect();
+        chain.append(&mut read.blocks);
+        chain.extend(last.ok_or_else(odd)?);
         let held = list(&self.manifest["oxidal"], "lv2").len()
             + list(&self.manifest["tone3000"], "instances").len();
         if self.count != held {
@@ -227,14 +259,20 @@ impl Reader<'_> {
         }
         // The section that scenes change becomes the main paths.
         let changed = |key: &str| {
-            self.returns
-                .iter()
-                .any(|r| r.section == key && r.gains[0].iter().any(|(n, p)| self.moves(n, *p)))
+            self.returns.iter().any(|r| {
+                let gate = r.gate.iter().flat_map(|g| &g[0]);
+                r.section == key
+                    && r.gains[0]
+                        .iter()
+                        .chain(gate)
+                        .any(|(n, p)| self.moves(n, *p))
+            })
         };
+        let paths = |b: &Value| b["parallel"].is_object() && !is_level(b);
         let at = chain
             .iter()
-            .position(|b| b["parallel"].is_object() && changed(text(b, "key")))
-            .or_else(|| chain.iter().position(|b| b["parallel"].is_object()));
+            .position(|b| paths(b) && changed(text(b, "key")))
+            .or_else(|| chain.iter().position(paths));
         let mut recipe = json!({"name": self.manifest["name"].as_str().unwrap_or("Copy").trim_start_matches("Oxidal · ")});
         let main = match at {
             Some(at) => {
@@ -258,6 +296,7 @@ impl Reader<'_> {
             recipe["fade_ms"] = json!(fade);
         }
         self.look_for_losses();
+        self.look_for_lost_levels();
         // Nothing may go missing without a word.
         if blocks(&recipe).len() != held {
             return Err(odd());
@@ -314,21 +353,129 @@ impl Reader<'_> {
             .collect();
         values.windows(2).any(|w| (w[0] - w[1]).abs() > 1e-6)
     }
+    /// The levels that the left and right get in each scene, or as saved when
+    /// there are no scenes.
+    fn in_scenes(&self, gains: &Gains) -> Vec<[f64; 2]> {
+        let none = [Value::Null];
+        let all = list(scenes(self.manifest), "scenes");
+        let all = if all.is_empty() { &none } else { all };
+        all.iter()
+            .map(|scene| self.in_scene(gains, scene))
+            .collect()
+    }
+    fn in_scene(&self, gains: &Gains, scene: &Value) -> [f64; 2] {
+        [0, 1].map(|side| {
+            gains[side]
+                .iter()
+                .map(|(n, p)| gain_in(scene, n, *p).unwrap_or_else(|| self.saved_gain(n, *p)))
+                .product()
+        })
+    }
+    fn both_sides(&mut self, left: Vec<(String, u64)>) -> Gains {
+        let right: Vec<_> = left.iter().map(|(n, p)| (self.other_side(n), *p)).collect();
+        let sides = [left, right];
+        let nodes = sides.iter().flatten().map(|(n, _)| n.clone());
+        self.heard.extend(nodes);
+        sides
+    }
+    /// The node that does the same on the right. Oxidal numbers them, as in
+    /// `scene-return-0` and `scene-return-1`, or names them, as in
+    /// `scene-feed-left-0` and `scene-feed-right-0`.
+    fn other_side(&self, node: &str) -> String {
+        let named: Vec<_> = node
+            .split('-')
+            .map(|word| if word == "left" { "right" } else { word })
+            .collect();
+        let numbered = node.strip_suffix("-0").map(|n| format!("{n}-1"));
+        [Some(named.join("-")), numbered]
+            .into_iter()
+            .flatten()
+            .find(|other| other != node && self.node(other)["kind"] == self.node(node)["kind"])
+            .unwrap_or_else(|| node.to_owned())
+    }
+    /// A level control for gains between blocks. None when they change nothing,
+    /// and no answer at all for a flipped polarity, which a recipe cannot hold.
+    /// With `gated`, scenes that silence it leave its path out instead.
+    fn level(
+        &mut self,
+        gains: Vec<(String, u64)>,
+        key: &str,
+        gated: bool,
+    ) -> Option<Option<Value>> {
+        let gains = self.both_sides(gains);
+        let values = self.in_scenes(&gains);
+        if values.iter().flatten().any(|v| *v < 0.0) {
+            return None;
+        }
+        let plays = |v: &&[f64; 2]| v[0].max(v[1]) > 0.0;
+        if values
+            .iter()
+            .filter(|v| !gated || plays(v))
+            .flatten()
+            .all(|v| (v - 1.0).abs() < 1e-6)
+        {
+            return Some(None);
+        }
+        let [left, right] = *values.iter().find(plays).unwrap_or(&[0.0, 0.0]);
+        let mut lane = json!({"blocks": [], "level": exact(left.max(right).min(LEVEL_MOST))});
+        let place = place(left, right);
+        if place != 0.0 {
+            lane["pan"] = json!(place);
+        }
+        let key = self.free_key(key);
+        self.returns.push(Return {
+            section: key.clone(),
+            lane: "level".into(),
+            gate: gated.then(|| gains.clone()),
+            gains,
+            sides: sides_of(place),
+            boost: 1.0,
+            control: true,
+        });
+        Some(Some(json!({"parallel": {"level": lane}, "key": key})))
+    }
+    fn free_key(&mut self, key: &str) -> String {
+        let mut free = key.to_owned();
+        let mut n = 1;
+        while !self.controls.insert(free.clone()) {
+            n += 1;
+            free = format!("{key}-{n}");
+        }
+        free
+    }
+    /// Whether a lane can still be heard after its input goes silent. Little is
+    /// known about effects from others, so they count.
+    fn rings(&self, lane: &[Value]) -> bool {
+        let whole = json!({"after": lane});
+        blocks(&whole).iter().any(|b| {
+            if let Some(uri) = b["effect"].as_str() {
+                own(uri).is_none_or(|name| RINGING.contains(&name))
+            } else {
+                let held = self.shelf.captures.get(text(b, "gear"));
+                held.is_some_and(|c| c.gear == "space")
+            }
+        })
+    }
     /// Reads blocks until lanes come back together or the output is reached.
     /// Follows one side; the other must mirror it, which the count checks.
-    #[allow(clippy::type_complexity)]
-    fn chain(
-        &mut self,
-        mut at: (String, u64),
-        depth: usize,
-    ) -> Option<(Vec<Value>, String, (u64, Vec<(String, u64)>))> {
+    fn chain(&mut self, mut at: (String, u64), depth: usize) -> Option<Read> {
         let mut blocks = Vec::new();
+        let mut head = Vec::new();
         let mut gains = Vec::new();
         for _ in 0..500 {
             let (id, port) = self.next(&at.0, at.1)?;
             let node = self.node(&id).clone();
             let outputs = node["audioOutputs"].as_u64()?;
-            match text(&node, "kind") {
+            let kind = text(&node, "kind");
+            if ["lv2", "tone3000", "split"].contains(&kind) {
+                let before = std::mem::take(&mut gains);
+                if blocks.is_empty() && head.is_empty() {
+                    head = before;
+                } else {
+                    blocks.extend(self.level(before, "level", false)?);
+                }
+            }
+            match kind {
                 "lv2" | "tone3000" => {
                     blocks.push(self.block(&node)?);
                     self.count += 1;
@@ -346,12 +493,14 @@ impl Reader<'_> {
                     at = (id, 0);
                 }
                 "merge" => {
-                    let next = self.next(&id, 0).map(|(n, _)| self.node(&n).clone());
-                    let to_mono = next.is_some_and(|n| {
-                        ["lv2", "tone3000"].contains(&text(&n, "kind")) && n["audioInputs"] == 1
-                    });
-                    if !to_mono {
-                        return Some((blocks, id, (port, gains)));
+                    if !self.sums_to_mono(&id) {
+                        return Some(Read {
+                            blocks,
+                            end: id,
+                            port,
+                            head,
+                            tail: gains,
+                        });
                     }
                     at = (id, 0);
                 }
@@ -361,42 +510,17 @@ impl Reader<'_> {
                     self.sections += 1;
                     let key = format!("section-{}", self.sections);
                     for lane in 0..outputs {
-                        let (inner, end, (port, mut through)) =
-                            self.chain((id.clone(), lane), depth + 1)?;
-                        if back.as_ref().is_some_and(|b| *b != end)
-                            || text(self.node(&end), "kind") != "merge"
+                        let read = self.chain((id.clone(), lane), depth + 1)?;
+                        if back.as_ref().is_some_and(|b| *b != read.end)
+                            || text(self.node(&read.end), "kind") != "merge"
                         {
                             return None;
                         }
-                        through.push((end.clone(), port));
-                        let mirrored = through.iter().map(|(n, p)| (other_side(n), *p)).collect();
-                        let sides = [through, mirrored];
-                        let level = |s: usize| {
-                            sides[s]
-                                .iter()
-                                .map(|(n, p)| self.saved_gain(n, *p))
-                                .product::<f64>()
-                        };
-                        let (left, right) = (level(0), level(1));
-                        // A path that the first scene leaves out says nothing
-                        // about its place, so a scene that plays it does.
-                        let place = |s: usize, scene: &Value| {
-                            sides[s]
-                                .iter()
-                                .map(|(n, p)| {
-                                    gain_in(scene, n, *p).unwrap_or_else(|| self.saved_gain(n, *p))
-                                })
-                                .product::<f64>()
-                        };
-                        let played = list(scenes(self.manifest), "scenes")
-                            .iter()
-                            .map(|scene| (place(0, scene), place(1, scene)))
-                            .find(|(l, r)| left.max(right) == 0.0 && l.max(*r) > 0.0);
-                        if left < 0.0 || right < 0.0 {
-                            // A flipped polarity has no place in a recipe.
-                            return None;
-                        }
-                        let name = self.lane_name(&sides[0], &inner);
+                        let mut inner = read.blocks;
+                        let mut through = read.tail;
+                        through.push((read.end.clone(), read.port));
+                        let named: Vec<_> = read.head.iter().chain(&through).cloned().collect();
+                        let name = self.lane_name(&named, &inner);
                         let name = (1..)
                             .map(|n| {
                                 if n == 1 {
@@ -406,29 +530,113 @@ impl Reader<'_> {
                                 }
                             })
                             .find(|n| !lanes.contains_key(n))?;
-                        let most = left.max(right);
-                        lanes.insert(name.clone(), if let Some((l, r)) = played.filter(|(l, r)| l.min(*r) >= 0.0 && (l - r).abs() > 1e-6) {
-                            json!({"blocks": inner, "pan": pan(l, r)})
-                        } else if most == 0.0 || (left - right).abs() < 1e-6 {
-                            if (most - 1.0).abs() < 1e-6 || most == 0.0 { json!(inner) } else { json!({"blocks": inner, "level": most.min(1.5)}) }
+                        // A scene can silence a lane where it starts or where it
+                        // comes back. The two differ only for a tail.
+                        let feed = self.both_sides(read.head.clone());
+                        let gated = !self.rings(&inner)
+                            && self.in_scenes(&feed).iter().any(|v| v[0].max(v[1]) == 0.0);
+                        let drive = self.level(read.head, &format!("{name}-feed"), gated)?;
+                        if let Some(drive) = drive {
+                            inner.insert(0, drive);
+                        }
+                        let gains = self.both_sides(through);
+                        let values = self.in_scenes(&gains);
+                        if values.iter().flatten().any(|v| *v < 0.0) {
+                            // A flipped polarity has no place in a recipe.
+                            return None;
+                        }
+                        // A path that the first scene leaves out says nothing
+                        // about its place, so a scene that plays it does.
+                        let [left, right] = *values
+                            .iter()
+                            .find(|v| v[0].max(v[1]) > 0.0)
+                            .unwrap_or(&[0.0, 0.0]);
+                        let peak = values.iter().flatten().copied().fold(0.0, f64::max);
+                        let boost = if peak > PATH_MOST {
+                            exact(peak.min(LEVEL_MOST))
                         } else {
-                            json!({"blocks": inner, "level": most.min(1.5), "pan": pan(left, right)})
-                        });
+                            1.0
+                        };
+                        if boost > 1.0 {
+                            let key = self.free_key(&format!("{name}-level"));
+                            let lane = json!({"level": {"blocks": [], "level": boost}});
+                            inner.push(json!({"parallel": lane, "key": key}));
+                        }
+                        let (most, place) = (left.max(right) / boost, place(left, right));
+                        let mut made = json!({"blocks": inner});
+                        if (most - 1.0).abs() > 1e-6 {
+                            made["level"] = json!(most.min(PATH_MOST));
+                        }
+                        if place != 0.0 {
+                            made["pan"] = json!(place);
+                        }
+                        if made.as_object().is_some_and(|m| m.len() == 1) {
+                            made = made["blocks"].take();
+                        }
+                        lanes.insert(name.clone(), made);
                         self.returns.push(Return {
                             section: key.clone(),
                             lane: name,
-                            gains: sides,
+                            gains,
+                            gate: gated.then_some(feed),
+                            sides: sides_of(place),
+                            boost,
+                            control: false,
                         });
-                        back = Some(end);
+                        back = Some(read.end);
                     }
                     blocks.push(json!({"parallel": lanes, "key": key}));
                     at = (back?, 0);
                 }
-                "output" => return Some((blocks, id, (0, gains))),
+                "output" => {
+                    return Some(Read {
+                        blocks,
+                        end: id,
+                        port: 0,
+                        head,
+                        tail: gains,
+                    });
+                }
                 _ => return None,
             }
         }
         None
+    }
+    /// A merge that feeds a mono block only joins the left and right.
+    fn sums_to_mono(&self, merge: &str) -> bool {
+        self.next(merge, 0).is_some_and(|(next, _)| {
+            let next = self.node(&next);
+            ["lv2", "tone3000"].contains(&text(next, "kind")) && next["audioInputs"] == 1
+        })
+    }
+    /// Levels that were not met on the way, such as one on the right only.
+    fn look_for_lost_levels(&mut self) {
+        let all = list(scenes(self.manifest), "scenes");
+        let mut lost = Vec::new();
+        for node in list(self.graph(), "nodes") {
+            let id = text(node, "id");
+            if !["gain", "merge"].contains(&text(node, "kind")) || self.heard.contains(id) {
+                continue;
+            }
+            let usual = if text(node, "kind") == "merge" && self.sums_to_mono(id) {
+                0.5
+            } else {
+                1.0
+            };
+            let other = (0..list(node, "inputGains").len() as u64).any(|port| {
+                let saved = self.saved_gain(id, port);
+                let set = all.iter().filter_map(|scene| gain_in(scene, id, port));
+                set.chain([saved]).any(|v| (v - usual).abs() > 1e-6)
+            });
+            if other {
+                let label = self.manifest["extensions"]["urn:oxidal:authoring"]["labels"][id]
+                    .as_str()
+                    .filter(|label| !label.is_empty())
+                    .unwrap_or(id);
+                lost.push(format!("The level at {label} is not carried over."));
+            }
+        }
+        self.notes.append(&mut lost);
     }
     fn saved_gain(&self, node: &str, port: u64) -> f64 {
         self.node(node)["inputGains"][port as usize]
@@ -563,48 +771,68 @@ impl Reader<'_> {
                 "Scene changes inside captures, such as their gain, are not carried over.".into(),
             );
         }
-        if saved.is_empty() {
-            let mix: Map<_, _> = self
-                .returns
-                .iter()
-                .filter(|r| r.section == main)
-                .map(|r| (r.lane.clone(), json!(1)))
-                .collect();
-            return vec![if mix.is_empty() {
-                json!({"name": "Main"})
-            } else {
-                json!({"name": "Main", "mix": mix})
-            }];
-        }
-        saved
+        let saved = if saved.is_empty() {
+            vec![json!({"name": "Main"})]
+        } else {
+            saved
+        };
+        // A scene that names one lane of a section has to name them all.
+        let moving: BTreeSet<&String> = self
+            .returns
+            .iter()
+            .filter(|back| {
+                let gate = back.gate.iter().flatten();
+                let mut gains = back.gains.iter().chain(gate).flatten();
+                gains.any(|(n, p)| {
+                    if back.control {
+                        self.moves(n, *p)
+                    } else {
+                        gain_in(&saved[0], n, *p).is_some()
+                    }
+                })
+            })
+            .map(|back| &back.section)
+            .collect();
+        let mut inexact = Vec::new();
+        let made = saved
             .iter()
             .map(|scene| {
-                let mut out = json!({"name": scene["name"], "id": scene["id"]});
+                let mut out = json!({"name": scene["name"]});
+                if !scene["id"].is_null() {
+                    out["id"] = scene["id"].clone();
+                }
                 for back in &self.returns {
-                    let moves = back
-                        .gains
-                        .iter()
-                        .flatten()
-                        .any(|(n, p)| gain_in(scene, n, *p).is_some());
-                    if !moves && back.section != main {
+                    if !moving.contains(&back.section) && back.section != main {
                         continue;
                     }
-                    let side = |s: usize| {
-                        back.gains[s]
-                            .iter()
-                            .map(|(n, p)| {
-                                gain_in(scene, n, *p).unwrap_or_else(|| self.saved_gain(n, *p))
-                            })
-                            .product::<f64>()
-                    };
-                    let level = (side(0).max(side(1)).clamp(0.0, 1.5) * 1000.0).round() / 1000.0;
-                    if level == 0.0 {
+                    let [left, right] = self.in_scene(&back.gains, scene);
+                    let gate = back.gate.as_ref().map(|gate| self.in_scene(gate, scene));
+                    let silent = gate.is_some_and(|[l, r]| l.max(r) == 0.0);
+                    if back.control && silent {
                         continue;
                     }
-                    if back.section == main {
-                        out["mix"][&back.lane] = json!(level);
+                    let most = if back.control { LEVEL_MOST } else { PATH_MOST };
+                    let level = exact((left.max(right) / back.boost).min(most));
+                    let kept = back.sides.map(|side| side * level * back.boost);
+                    if !silent && (kept[0] - left).abs().max((kept[1] - right).abs()) > 1e-3 {
+                        inexact.push(format!(
+                            "In scene {}, {} plays at {:.2} left and {:.2} right. The recipe has {:.2} and {:.2}.",
+                            text(scene, "name"),
+                            if back.control { &back.section } else { &back.lane },
+                            left, right, kept[0], kept[1]
+                        ));
+                    }
+                    let place = if back.section == main {
+                        &mut out["mix"]
                     } else {
-                        out["blend"][&back.section][&back.lane] = json!(level);
+                        &mut out["blend"][&back.section]
+                    };
+                    // A section without any level would play at its usual ones.
+                    if place.is_null() {
+                        *place = json!({});
+                    }
+                    if back.control || !silent && level != 0.0 {
+                        place[&back.lane] = json!(level);
                     }
                 }
                 for control in list(scene, "controls") {
@@ -628,8 +856,28 @@ impl Reader<'_> {
                 }
                 out
             })
-            .collect()
+            .collect();
+        self.notes.append(&mut inexact);
+        made
     }
+}
+/// Oxidal's effects that go on sounding when nothing comes in.
+pub(crate) const RINGING: [&str; 4] = ["echo", "bloom", "hold", "moment"];
+/// Four decimals: far closer than anyone can hear, and still short to read.
+fn exact(level: f64) -> f64 {
+    (level * 1e4).round() / 1e4
+}
+/// Where a path sits, with the middle for one that is silent.
+fn place(left: f64, right: f64) -> f64 {
+    if (left - right).abs() < 1e-6 {
+        0.0
+    } else {
+        pan(left, right)
+    }
+}
+/// How much of a level reaches the left and right, as `build` places it.
+fn sides_of(pan: f64) -> [f64; 2] {
+    [(1.0 - pan).min(1.0), (1.0 + pan).min(1.0)]
 }
 /// Where a path sits between left (-1) and right (1).
 fn pan(left: f64, right: f64) -> f64 {
@@ -646,12 +894,6 @@ fn gain_in(scene: &Value, node: &str, port: u64) -> Option<f64> {
         .find(|g| g["node"] == node && g["port"] == port)?["value"]
         .as_f64()
 }
-/// `scene-return-0` belongs to the left and `scene-return-1` to the right.
-fn other_side(node: &str) -> String {
-    node.strip_suffix("-0")
-        .map_or_else(|| node.to_owned(), |n| format!("{n}-1"))
-}
-
 /// Applies the changes of a JSON Patch (RFC 6902) to a recipe.
 pub fn patch(recipe: &mut Value, changes: &[Value]) -> Result<(), String> {
     for (n, change) in changes.iter().enumerate() {
@@ -750,6 +992,8 @@ fn take(recipe: &mut Value, path: &str) -> Result<Value, String> {
     .ok_or_else(|| format!("nothing is at {path}"))
 }
 
+#[cfg(test)]
+mod level_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

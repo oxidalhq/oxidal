@@ -155,7 +155,7 @@ impl Review<'_> {
         if ["gate", "fuzz", "overdrive"].contains(&name) {
             path.before_hum.insert(label.to_owned());
         }
-        if ["echo", "bloom", "hold", "moment"].contains(&name) {
+        if edit::RINGING.contains(&name) {
             path.ringing.insert(label.to_owned());
         }
         if ["echo", "bloom"].contains(&name) && !path.amp {
@@ -248,7 +248,7 @@ impl Review<'_> {
     }
 
     /// A stored preset can hold scene changes that a recipe has no word for, such
-    /// as how hard a scene drives the amp. Those scenes are not the same.
+    /// as the gain inside a capture. Those scenes are not the same.
     fn scenes(&mut self, recipe: &Value, stored: &Value) {
         let plays = |scene: &Value| {
             let mut off: Vec<_> = list(scene, "off").iter().map(Value::to_string).collect();
