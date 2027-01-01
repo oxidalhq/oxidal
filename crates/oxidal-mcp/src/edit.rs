@@ -95,7 +95,7 @@ pub fn scene_levels(recipe: &mut Value, preset: &str, boosts: &Value) {
 pub fn is_mine(manifest: &Value) -> bool {
     manifest["extensions"]["urn:oxidal:authoring"]["origin"] == "mine"
 }
-fn scenes(manifest: &Value) -> &Value {
+pub(crate) fn scenes(manifest: &Value) -> &Value {
     manifest["extensions"]
         .as_object()
         .into_iter()

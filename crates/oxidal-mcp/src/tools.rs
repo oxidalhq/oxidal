@@ -734,7 +734,8 @@ impl Tools {
             let name = self.shown_name(&revision, &saved["manifest"])?;
             recipe["name"] = json!(name);
             let chain = recipe::sketch(&recipe, &self.shelf(String::new()));
-            let review = crate::review::review(&recipe, &self.shelf(String::new()));
+            let review =
+                crate::review::review(&recipe, &saved["manifest"], &self.shelf(String::new()));
             let player_notes = notes::read(self.device()?, &revision, &saved["manifest"]);
             return Ok(
                 json!({"name": name, "chain": chain, "recipe": recipe, "notes": notes, "review": review, "player_notes": player_notes}),
@@ -1205,7 +1206,7 @@ impl Tools {
         let (mut request, lifts, mut notes) = recipe::build(recipe, &shelf, &id)?;
         notes.extend(said);
         let chain = recipe::sketch(recipe, &shelf);
-        let review = crate::review::review(recipe, &shelf);
+        let review = crate::review::review(recipe, &Value::Null, &shelf);
         // An edit does not turn the player's own preset into a program's.
         if old.as_ref().is_none_or(|(_, m)| recipe::is_built(m)) {
             let mut new: Value = serde_json::from_str(text(&request, "manifest_json"))

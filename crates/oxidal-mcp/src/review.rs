@@ -5,6 +5,7 @@
 //! Points out what is worth a second look in a recipe that is allowed. It
 //! reads the layout and settings only, so it never says how a rig sounds.
 //! Chains that cannot work are refused in recipe.rs instead.
+use crate::edit;
 use crate::guide::{self, own};
 use crate::recipe::{self, Shelf};
 use serde_json::{Value, json};
@@ -246,7 +247,9 @@ impl Review<'_> {
         }
     }
 
-    fn scenes(&mut self, recipe: &Value) {
+    /// A stored preset can hold scene changes that a recipe has no word for, such
+    /// as how hard a scene drives the amp. Those scenes are not the same.
+    fn scenes(&mut self, recipe: &Value, stored: &Value) {
         let plays = |scene: &Value| {
             let mut off: Vec<_> = list(scene, "off").iter().map(Value::to_string).collect();
             off.sort();
@@ -255,7 +258,17 @@ impl Review<'_> {
                 other => other.clone(),
             };
             let level = scene["level_db"].as_f64().unwrap_or(0.0).to_string();
-            (given("mix"), given("blend"), given("set"), off, level)
+            let held = list(edit::scenes(stored), "scenes")
+                .iter()
+                .find(|s| !scene["id"].is_null() && s["id"] == scene["id"]);
+            let beyond = ["gains", "native_controls", "native_bypass"]
+                .map(|key| held.map_or(Value::Null, |s| s[key].clone()));
+            (
+                [given("mix"), given("blend"), given("set")],
+                off,
+                level,
+                beyond,
+            )
         };
         let scenes = list(recipe, "scenes");
         for (index, scene) in scenes.iter().enumerate() {
@@ -272,8 +285,9 @@ impl Review<'_> {
 }
 
 /// What is worth a second look, with the blocks or scenes it is about and one
-/// thing to try. An empty list means that these checks found nothing.
-pub fn review(recipe: &Value, shelf: &Shelf) -> Vec<Value> {
+/// thing to try. An empty list means that these checks found nothing. `stored`
+/// is the saved preset that the recipe was read from, or null.
+pub fn review(recipe: &Value, stored: &Value, shelf: &Shelf) -> Vec<Value> {
     let mut review = Review {
         shelf,
         found: vec![],
@@ -290,7 +304,7 @@ pub fn review(recipe: &Value, shelf: &Shelf) -> Vec<Value> {
     review.chain(list(recipe, "after"), path);
     review.dry(recipe);
     review.hold(recipe);
-    review.scenes(recipe);
+    review.scenes(recipe, stored);
     // Only on a device that has the gate.
     let has_gate = shelf
         .plugins
@@ -316,6 +330,9 @@ mod tests {
     use std::collections::BTreeMap;
 
     fn found(recipe: &Value) -> Vec<String> {
+        found_in(recipe, &Value::Null)
+    }
+    fn found_in(recipe: &Value, stored: &Value) -> Vec<String> {
         // The second and third are in Oxidal's presets: a clean amp and a high gain one.
         let captures: BTreeMap<_, _> = [
             ("1:1", "pedal"),
@@ -352,7 +369,7 @@ mod tests {
             profile: String::new(),
             interface: Interface::default(),
         };
-        review(recipe, &shelf)
+        review(recipe, stored, &shelf)
             .iter()
             .map(|f| format!("{} {}", f["blocks"], f["about"]))
             .collect()
@@ -427,6 +444,23 @@ mod tests {
         rig["scenes"][1]["off"] = json!([]);
         rig["paths"] = json!({"dry": [], "wet": []});
         assert!(found(&rig).is_empty());
+    }
+    #[test]
+    fn scenes_that_drive_the_amp_differently_are_not_the_same() {
+        let rig = json!({"after": [{"gear": CLEAN}],
+            "scenes": [{"id": "a", "name": "Warm"}, {"id": "b", "name": "Solo"}]});
+        let stored = |solo: f64| {
+            let gain = |v: f64| json!([{"node": "scene-feed-0-0", "port": 0, "value": v}]);
+            json!({"extensions": {"urn:oxidal:scenes:2": {"scenes": [
+                {"id": "a", "gains": gain(0.4)}, {"id": "b", "gains": gain(solo)}]}}})
+        };
+        let same = |stored: &Value| {
+            let all = found_in(&rig, stored);
+            all.iter().any(|f| f.contains("exactly the same"))
+        };
+        assert!(!same(&stored(1.0)));
+        assert!(same(&stored(0.4)));
+        assert!(same(&Value::Null));
     }
     #[test]
     fn a_hold_that_opens_switched_on_is_found() {
