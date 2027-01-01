@@ -306,23 +306,6 @@ pub(super) fn reference(kind: Kind, root: &str) -> Option<LibraryReference> {
     })
 }
 
-/// Presets of one kind that are on the unit now: how many, and their bytes.
-fn usage(layout: &Layout, wanted: Kind) -> Result<(usize, u64), String> {
-    let mut roots = BTreeSet::new();
-    let mut bytes = 0;
-    for (name, _, size) in layout.files(false).map_err(|e| e.to_string())? {
-        if let Belongs::To { kind, root } = contents::belongs(&name)
-            && kind == wanted
-        {
-            roots.insert(root.to_owned());
-            if name.ends_with(".t3kpreset") {
-                bytes += size;
-            }
-        }
-    }
-    Ok((roots.len(), bytes))
-}
-
 /// Opens an unpacked item with the code the library reads it with.
 fn verify(layout: &Layout, kind: Kind, root: &str) -> Result<(), String> {
     let folder = layout.staged_presets();
@@ -468,7 +451,6 @@ pub(super) fn check(layout: &Layout, unit: &Unit<'_>, watch: &Watch) -> Result<C
                 .is_some_and(|m| arriving.contains(m))
     });
 
-    check_room(layout, &items)?;
     let settings_bytes: u64 = settings.iter().map(|n: &usize| entries[*n].size).sum();
     check_space(layout, &items, settings_bytes)?;
 
@@ -580,20 +562,6 @@ fn settings_name(settings: RestoreSettings) -> &'static str {
         RestoreSettings::DownloadedCaptures => "List of downloaded captures",
         RestoreSettings::Taste => "Notes for your assistant",
     }
-}
-
-fn check_room(layout: &Layout, items: &BTreeMap<String, Item>) -> Result<(), String> {
-    for kind in [Kind::Original, Kind::Owned, Kind::Graph] {
-        let new = items.values().filter(|i| i.kind == kind && !i.here);
-        let (add, add_bytes) = new.fold((0, 0), |(n, b), item| (n + 1, b + item.bytes));
-        if add > 0 {
-            let (count, bytes) = usage(layout, kind)?;
-            let kind = library_kind(kind).expect("a preset kind");
-            oxidal_presets::check_room(kind, count + add, bytes + add_bytes)
-                .map_err(|e| format!("{e}. Remove some presets, then load the backup again."))?;
-        }
-    }
-    Ok(())
 }
 
 fn check_space(

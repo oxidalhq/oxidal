@@ -8,7 +8,7 @@ mod keep_ready;
 fn is_zero_sequence(value: &u64) -> bool {
     *value == 0
 }
-pub use join::{Joined, check_room, join_entries};
+pub use join::{Joined, join_entries};
 pub use keep_ready::{BankEntry, KeepReady};
 mod occurrences;
 pub use occurrences::{
@@ -17,7 +17,7 @@ pub use occurrences::{
 };
 mod versions;
 mod waiting;
-use crate::{Error, Result};
+use crate::{Error, Result, room::LIBRARY_FILE_BYTES};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -297,9 +297,6 @@ impl CatalogStore {
         // Waiting sounds that were saved since join the list in their place.
         let settled = self.settle_waiting(&catalog, &mut candidate)?;
         if first_inventory || settled || candidate.order != self.preferences.order {
-            if candidate.order.len() > 4096 {
-                return Err(Error::Invalid("Set list exceeds library capacity"));
-            }
             self.persist(candidate)?;
         }
         self.view(items)
@@ -393,9 +390,6 @@ impl CatalogStore {
         candidate.archived.insert(old.clone());
         candidate.superseded.insert(old);
         candidate.superseded.remove(&new);
-        if candidate.order.len() > 4096 || candidate.superseded.len() > 65536 {
-            return Err(Error::Invalid("Library preferences exceed limit"));
-        }
         Ok(())
     }
 
@@ -406,9 +400,6 @@ impl CatalogStore {
         kind.key(source)?;
         let mut candidate = self.preferences.clone();
         candidate.working.insert(key, source.into());
-        if candidate.working.len() > 4096 {
-            return Err(Error::Invalid("Too many unsaved working copies"));
-        }
         self.persist(candidate)
     }
     /// The source of an unsaved working preset, if any.
@@ -450,7 +441,7 @@ impl CatalogStore {
         let path = root.join("library.json");
         let preferences = match fs::symlink_metadata(&path) {
             Ok(m) => {
-                if !m.file_type().is_file() || m.len() > 1024 * 1024 {
+                if !m.file_type().is_file() || m.len() > LIBRARY_FILE_BYTES {
                     return Err(Error::Invalid("Invalid library preferences"));
                 }
                 serde_json::from_slice::<Preferences>(&fs::read(path)?)
@@ -460,22 +451,14 @@ impl CatalogStore {
             Err(e) => return Err(e.into()),
         };
         if preferences.occurrences.as_ref().is_some_and(|rows| {
-            rows.len() > 4096
-                || rows.iter().any(|r| !r.valid())
+            rows.iter().any(|r| !r.valid())
                 || rows.iter().map(|r| &r.id).collect::<BTreeSet<_>>().len() != rows.len()
         }) || preferences.version_receipts.len() > 32
-            || preferences.families.len() > 4096
             || !preferences
                 .families
                 .iter()
                 .all(|(key, family)| family.valid(key))
-            || preferences.labels.len() > 4096
             || preferences.superseded.len() > 65536
-            || preferences.archived.len() > 65536 + 4096
-            || preferences.order.len() > 4096
-            || preferences.left_out.len() > 4096
-            || preferences.added.len() > 4096
-            || preferences.waiting.len() > 4096
             || !preferences.waiting.iter().all(WaitingSound::valid)
         {
             return Err(Error::Invalid("Library preferences exceed limit"));
@@ -492,7 +475,7 @@ impl CatalogStore {
         if preferences
             .added_at
             .as_ref()
-            .is_some_and(|dates| dates.len() > 4096 || dates.keys().any(|key| !valid_key(key)))
+            .is_some_and(|dates| dates.keys().any(|key| !valid_key(key)))
         {
             return Err(Error::Invalid("Invalid catalog publication dates"));
         }
@@ -625,9 +608,6 @@ impl CatalogStore {
             .map_or(candidate.order.len(), |i| i + 1);
         candidate.order.insert(place, key.clone());
         candidate.left_out.insert(key);
-        if candidate.order.len() > 4096 || candidate.left_out.len() > 4096 {
-            return Err(Error::Invalid("Library preferences exceed limit"));
-        }
         self.persist(candidate)
     }
     pub fn position(&self, kind: LibraryKind, id: &str) -> Result<usize> {
@@ -662,9 +642,6 @@ impl CatalogStore {
             let starter = matches!(request.action, LibraryAction::Starter { .. });
             if starter && entries.len() + waiting.len() > 64 {
                 return Err(Error::Invalid("A starter set list has at most 64 presets"));
-            }
-            if entries.len() > 4096 {
-                return Err(Error::Invalid("A set list has at most 4096 presets"));
             }
             let mut order = catalog
                 .items
@@ -884,15 +861,6 @@ impl CatalogStore {
         candidate: Preferences,
         items: Vec<LibraryItem>,
     ) -> Result<LibraryCatalog> {
-        if candidate.labels.len() > 4096
-            || candidate.archived.len() > 4096
-            || candidate.order.len() > 4096
-            || candidate.left_out.len() > 4096
-            || candidate.added.len() > 4096
-            || candidate.waiting.len() > 4096
-        {
-            return Err(Error::Invalid("Library preferences exceed limit"));
-        }
         self.persist(candidate)?;
         self.view(items)
     }
@@ -1008,9 +976,10 @@ impl CatalogStore {
         let revision = candidate.revision()?;
         let bytes = serde_json::to_vec(&candidate)
             .map_err(|_| Error::Invalid("Invalid library preferences"))?;
-        if bytes.len() > 1024 * 1024 {
+        if bytes.len() as u64 > LIBRARY_FILE_BYTES {
             return Err(Error::Invalid("Library preferences exceed storage limit"));
         }
+        crate::admit(&self.root, bytes.len() as u64)?;
         fs::create_dir_all(&self.root)?;
         // Bundle publication and catalog editing can run in different workers.
         // Compare the durable revision under one lock before replacing its file.
@@ -1041,7 +1010,7 @@ impl CatalogStore {
                     Ok(()) => fs::File::open(&self.root)?.sync_all()?,
                     Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
                         let metadata = fs::symlink_metadata(&backup)?;
-                        if !metadata.is_file() || metadata.len() > 1024 * 1024 {
+                        if !metadata.is_file() || metadata.len() > LIBRARY_FILE_BYTES {
                             return Err(Error::Invalid("Invalid pre-version library backup"));
                         }
                         serde_json::from_slice::<Preferences>(&fs::read(backup)?)

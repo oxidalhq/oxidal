@@ -260,14 +260,9 @@ impl CatalogStore {
         let mut candidate = self.preferences.clone();
         match edit.action {
             OccurrenceAction::Repeat { new_id } => {
-                if !safe_id(&new_id)
-                    || new_id.contains(':')
-                    || rows.iter().any(|r| r.id == new_id)
-                    || rows.len() >= 4096
+                if !safe_id(&new_id) || new_id.contains(':') || rows.iter().any(|r| r.id == new_id)
                 {
-                    return Err(Error::Invalid(
-                        "Use a unique entry ID within the set-list capacity",
-                    ));
+                    return Err(Error::Invalid("Use a unique entry ID"));
                 }
                 let mut duplicate = rows[source].clone();
                 duplicate.id = new_id;

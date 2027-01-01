@@ -31,7 +31,7 @@ struct Saved<'a> {
     stomp_groups: &'a [String],
 }
 
-const LIMIT: u64 = 16 * 1024 * 1024;
+const LIMIT: u64 = crate::room::LIBRARY_FILE_BYTES;
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
 /// Which kind of preset assignment a [`Disabled`] marker refers to.

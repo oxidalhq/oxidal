@@ -16,11 +16,13 @@ pub use catalog::{
     LibraryCatalog, LibraryItem, LibraryKind, LibraryOrigin, LibraryUpdate, OccurrenceAction,
     OccurrenceEdit, PresetFamily, PresetVersion, ResolvedOccurrence, SetOccurrence, SetOrder,
     VersionAction, VersionEdit, VersionView, WaitingEntry, WaitingRequest, WaitingSound,
-    check_room, join_entries,
+    join_entries,
 };
 mod bundle;
 mod remembered;
+mod room;
 pub use remembered::{Remembered, Stamp, stamp};
+pub use room::admit;
 mod graph;
 pub mod manifest;
 pub use bundle::{Bundle, BundleStore};

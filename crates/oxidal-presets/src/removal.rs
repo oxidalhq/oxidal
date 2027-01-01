@@ -1065,8 +1065,9 @@ impl RemovalStore {
                 fs::File::open(&self.root)?.sync_all()?;
                 continue;
             }
-            let journal: Journal = serde_json::from_slice(&file(&intent, 4 * 1024 * 1024)?)
-                .map_err(|_| Error::Invalid("Unreadable removal recovery journal"))?;
+            let journal: Journal =
+                serde_json::from_slice(&file(&intent, crate::room::LIBRARY_FILE_BYTES)?)
+                    .map_err(|_| Error::Invalid("Unreadable removal recovery journal"))?;
             let target = match (journal.schema, journal.deleted, journal.model) {
                 (1, Some(deleted), None) if hash(&deleted.id) => Target::Entry(deleted),
                 (2, None, Some(model)) if hash(&model) => Target::Model(model),
@@ -1288,21 +1289,11 @@ impl RemovalStore {
                 if p.extension().and_then(|s| s.to_str()) == Some("json") {
                     paths.push(p);
                 }
-                if paths.len() > 4096 {
-                    return Err(Error::Invalid("Too many remembered sessions"));
-                }
             }
         }
         let mut sessions = Vec::new();
-        let mut session_bytes = 0;
         for path in paths {
             let bytes = file(&path, 1024 * 1024)?;
-            session_bytes += bytes.len();
-            if session_bytes > 16 * 1024 * 1024 {
-                return Err(Error::Invalid(
-                    "Remembered sessions exceed deletion review capacity",
-                ));
-            }
             let value: serde_json::Value = serde_json::from_slice(&bytes)
                 .map_err(|_| Error::Invalid("A remembered session could not be checked"))?;
             let source = reference(&value);
@@ -1447,9 +1438,8 @@ impl RemovalStore {
         let store = ModelStore::new(self.root.join("audition-models"));
         let mut cursor = None;
         let mut models = BTreeMap::new();
-        let mut metadata_bytes = 0;
         let mut inventory_unavailable = None;
-        'inventory: loop {
+        loop {
             let (page, next) = match store.page(cursor.as_deref(), true) {
                 Ok(page) => page,
                 Err(_) => {
@@ -1462,14 +1452,6 @@ impl RemovalStore {
                 }
             };
             for (id, asset) in page {
-                metadata_bytes += serde_json::to_vec(&asset)
-                    .map_err(|_| Error::Invalid("Invalid model metadata"))?
-                    .len();
-                if metadata_bytes > 32 * 1024 * 1024 {
-                    inventory_unavailable = Some("Model metadata exceeds bounded cleanup review capacity. Keep separate files.".into());
-                    models.clear();
-                    break 'inventory;
-                }
                 models.insert(id, asset);
             }
             cursor = next;
@@ -1809,8 +1791,6 @@ impl RemovalStore {
         );
         Ok((preview, path))
     }
-    /// The most files one folder deletion takes.
-    const FOLDER_FILES: usize = 4096;
     /// One check for every file in a folder: each file's own preview, and a
     /// token over all of them.
     fn plan_folder(
@@ -1820,11 +1800,6 @@ impl RemovalStore {
     ) -> Result<(FolderRemovalPreview, Vec<FilePlan>)> {
         let store = ModelStore::new(self.root.join("audition-models"));
         let ids = store.ids_in_folder(path)?;
-        if ids.len() > Self::FOLDER_FILES {
-            return Err(Error::Invalid(
-                "This folder holds too many files to delete at once",
-            ));
-        }
         let review = self.review_models()?;
         let mut files = Vec::with_capacity(ids.len());
         let mut tokens = Vec::with_capacity(ids.len());

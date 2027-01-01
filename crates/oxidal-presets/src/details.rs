@@ -18,7 +18,7 @@ use std::{
     path::PathBuf,
     sync::atomic::{AtomicU64, Ordering},
 };
-const LIMIT: u64 = 16 * 1024 * 1024;
+const LIMIT: u64 = crate::room::LIBRARY_FILE_BYTES;
 static NEXT: AtomicU64 = AtomicU64::new(0);
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -279,8 +279,8 @@ impl DetailsStore {
         }
         let book: Book = serde_json::from_slice(&bytes)
             .map_err(|_| Error::Invalid("Preset details could not be read"))?;
-        if book.schema != 1 || book.entries.len() > 4096 {
-            return Err(Error::Invalid("Unsupported or oversized preset details"));
+        if book.schema != 1 {
+            return Err(Error::Invalid("Unsupported preset details"));
         }
         for (key, details) in &book.entries {
             identity(key)?;
@@ -327,9 +327,6 @@ impl DetailsStore {
         Ok(file)
     }
     fn write(&self, book: &Book) -> Result<()> {
-        if book.entries.len() > 4096 {
-            return Err(Error::Invalid("Preset details entry limit reached"));
-        }
         let bytes =
             serde_json::to_vec(book).map_err(|_| Error::Invalid("Invalid preset details"))?;
         if bytes.len() as u64 > LIMIT {
@@ -362,9 +359,6 @@ impl DetailsStore {
         let _lock = self.lock()?;
         let mut book = self.read()?;
         let joined = crate::join_entries(&mut book.entries, &theirs.entries);
-        if book.entries.len() > 4096 {
-            return Err(Error::Invalid("Preset details entry limit reached"));
-        }
         if apply && joined.added > 0 {
             self.write(&book)?;
         }
